@@ -627,7 +627,7 @@ function ontoThisApp(location: string, selfUrl: string | undefined): string | un
  * `content-length` header goes for the same reason.
  *
  * The `location` header is kept only because the identity-provider callback needs it. The provider
- * returns the browser to `/__nextgen/idp/{slug}/callback`, and the server answers `303` back to the
+ * returns the browser to `/__nextgen/idp/{project_id}/{slug}/callback`, and the server answers `303` back to the
  * page where the sign-in started. That is a top-level navigation with no JavaScript in the loop, so
  * a dropped `Location` leaves the browser on an empty page.
  *
@@ -1628,7 +1628,7 @@ export interface ZitadelMiddlewareOptions {
    * The widgets call this prefix on the origin of the app, so the session cookie is first-party and
    * no CORS setup is needed. Keep it equal to the `proxyPath` of the widgets. Sign-in with an
    * external identity provider currently requires the default, because the provider returns to
-   * `/__nextgen/idp/{slug}/callback`, which is proxied only under the default prefix. So does the
+   * `/__nextgen/idp/{project_id}/{slug}/callback`, which is proxied only under the default prefix. So does the
    * OAuth issuer of the project, `{origin}/__nextgen/oauth/{projectId}`: the proxy also serves its
    * metadata at `/.well-known/oauth-authorization-server/__nextgen/oauth/{projectId}`, and answers
    * `404` for an OAuth path of any other project (`proxyRoute` in `@zitadel/sdk-core`).

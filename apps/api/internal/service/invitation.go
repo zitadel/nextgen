@@ -126,7 +126,7 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	}
 	var encryptedMetadata *string
 	if input.Metadata != nil {
-		encryptedMetadata, err = s.encryptMetadata(ctx, input.ProjectID, input.Metadata)
+		encryptedMetadata, err = s.encryptMetadata(ctx, input.Metadata)
 		if err != nil {
 			return nil, err
 		}
@@ -624,12 +624,18 @@ func validateCreateInvitation(input *CreateInvitationInput) error {
 	return nil
 }
 
-func (s *InvitationService) encryptMetadata(ctx context.Context, projectID string, metadata *domain.InvitationMetadata) (*string, error) {
+// encryptMetadata seals an invitation's metadata with the platform project's
+// key. An invitation is part of a project's access, which is the platform's
+// (ADR 103 §4), so its data is sealed with a key the platform holds: the
+// project's own keys are in its cell, which may be another server. An
+// invitation sealed with its project's key by an earlier release is still
+// read, by the key its value names (decrypterOfWritingKey).
+func (s *InvitationService) encryptMetadata(ctx context.Context, metadata *domain.InvitationMetadata) (*string, error) {
 	plain, err := json.Marshal(metadata)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to encode invitation metadata")
 	}
-	crypter, err := s.keys.GetProjectCrypter(ctx, projectID, domain.EncryptionKeyPurposeSecret)
+	crypter, err := s.keys.GetProjectCrypter(ctx, s.platformProjectID, domain.EncryptionKeyPurposeSecret)
 	if err != nil {
 		return nil, err
 	}

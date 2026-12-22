@@ -11,6 +11,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/cell/cphttp"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -101,6 +102,12 @@ type CellConfig struct {
 	// such as https://platform.internal. A cell needs it; nothing else reads
 	// it.
 	PlatformURL string `mapstructure:"platform_url"`
+	// PlatformAuth is how a cell proves to the network in front of the
+	// platform that it may call it, besides the assertion every call
+	// carries: empty for nothing more, or "google" for a Google ID token of
+	// the cell's service account (cphttp.PlatformAuthGoogle), which a
+	// platform on Cloud Run that admits only its cells requires.
+	PlatformAuth string `mapstructure:"platform_auth"`
 	// JoinToken is the one-time token a platform admin got when adding the
 	// cell (POST /api/v1/platform/cells). A cell joins with it at its first
 	// start and keeps its key in its database, so a later start needs none.
@@ -140,6 +147,9 @@ func (c Config) validateRole() error {
 	case RoleCell:
 		if _, err := domain.NormalizeCellURL(c.Cell.PlatformURL); err != nil {
 			return fmt.Errorf("role cell (NEXTGEN_ROLE) needs cell.platform_url (NEXTGEN_CELL_PLATFORM_URL), the platform's URL with scheme and host and no path, got %q", c.Cell.PlatformURL)
+		}
+		if _, err := cphttp.PlatformTransport(c.Cell.PlatformAuth, c.Cell.PlatformURL, nil); err != nil {
+			return err
 		}
 		if c.Platform.ResolvedProjectID() != "" || len(c.Platform.Admins()) > 0 {
 			return errors.New("role cell (NEXTGEN_ROLE) holds no platform project: leave platform.bootstrap_project, platform.project_id, platform.operators and platform.root_user_id unset; the platform has them")

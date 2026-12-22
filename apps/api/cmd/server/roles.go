@@ -18,6 +18,7 @@ import (
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/cell/cphttp"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -84,7 +85,7 @@ func bySide(sideOf func(*http.Request) api.Side, platformSide, cellSide http.Han
 // check, outside the API's chain: a cell's call carries no session, no CSRF
 // token and no credential of the API.
 func mountCellCalls(cfg cphttp.PlatformConfig) muxMount {
-	return func(mux *http.ServeMux, _, observe func(http.Handler) http.Handler, _ api.Servers) error {
+	return func(mux httputil.Mux, _, observe func(http.Handler) http.Handler, _ api.Servers) error {
 		mux.Handle("/_cp/v1/", observe(cphttp.PlatformHandler(cfg)))
 		return nil
 	}
@@ -191,6 +192,15 @@ func (p *platformClaimer) CompleteClaim(ctx context.Context, req cell.ClaimCompl
 		return nil, domain.ErrPlatformUnavailable().WithParent(errors.New("the cell has not joined the platform yet"))
 	}
 	return client.CompleteClaim(ctx, req)
+}
+
+// CompleteClaimForTeam implements [service.PlatformClaimer].
+func (p *platformClaimer) CompleteClaimForTeam(ctx context.Context, req cell.ClaimCompleteRequest) (*cell.ClaimCompleteResponse, error) {
+	client := p.client.Load()
+	if client == nil {
+		return nil, domain.ErrPlatformUnavailable().WithParent(errors.New("the cell has not joined the platform yet"))
+	}
+	return client.CompleteClaimForTeam(ctx, req)
 }
 
 // Forward implements [api.PlatformForwarder]: the cell forwards a secret's

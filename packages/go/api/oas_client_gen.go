@@ -1022,28 +1022,39 @@ type Invoker interface {
 	// A project is the top-level boundary that holds users, sessions and configuration.
 	//
 	// With a person's token, an access token issued for them or one of their personal access tokens, the
-	// project is owned from the start by the person's personal team in the platform project, as a claim
-	// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
-	// without an active personal team is refused, with `claim.no_personal_team` or
-	// `claim.personal_team_not_active`.
+	// project is owned from the start by a team of the platform project, as a claim would attach it, and
+	// the answer's `team_id` names that team. The token needs the `project.write` scope.
+	//
+	// The request's `team_id` names that team: it must be an active team of the platform project that the
+	// person is an active admin of. A team that does not exist, lives in another project, is deactivated
+	// or does not have the person as an active member is refused alike with `404 team.team_not_found`, so
+	// nobody learns of a team they cannot see; list yours with `listMyPlatformTeams`
+	// (`GET /platform/users/me/teams`). A team the person belongs to without being its admin is
+	// `403 team.admin_required`. Without `team_id`, the person's personal team owns the project, which
+	// each person has exactly one of; a person without an active one is refused, with
+	// `claim.no_personal_team` or `claim.personal_team_not_active`. Nothing is created when the team is
+	// refused.
 	//
 	// In a deployment with cells, the project is created in a cell and claimed on the platform. A person
-	// names the cell with `residency`, or their personal team's default residency is used, or the
-	// platform's built-in cell when it names none. When a request without `residency` reaches another cell
-	// than that default, nothing is created and the answer is a `307` whose `Location` is this request
-	// with `residency` set: send it again there with the same method, body and credential, as an HTTP
-	// client that follows redirects does. When `residency` names another cell than the one the request
-	// reached, the answer is `421 cell.misdirected` naming the right cell. A residency that names no cell
-	// a project can be created in is `400 proj.residency_unknown`, and one on a server without cells is
+	// names the cell with `residency`; without it the project goes to the default residency of the team
+	// that owns it, the one `team_id` names or else their personal team, or to the platform's built-in
+	// cell when that team names none. When a request without `residency` reaches another cell than that
+	// default, nothing is created and the answer is a `307` whose `Location` is this request with
+	// `residency` set: send it again there with the same method, body and credential, as an HTTP client
+	// that follows redirects does. When `residency` names another cell than the one the request reached,
+	// the answer is `421 cell.misdirected` naming the right cell. A residency that names no cell a project
+	// can be created in is `400 proj.residency_unknown`, and one on a server without cells is
 	// `400 proj.residency_unsupported`. When the platform refuses the person's credential, the project is
 	// not kept and the answer is `401`. When the platform refuses the claim for another reason, or cannot
-	// be reached, the project is kept unclaimed and `claimed` is `false`: claim it later with its project
-	// secret.
+	// be reached, a create that names `team_id` is not kept either, and the answer is that failure, since
+	// a later claim could not attach the named team; without `team_id` the project is kept unclaimed and
+	// `claimed` is `false`: claim it later with its project secret.
 	//
 	// Without a credential, the project has no owning team until someone claims it; see
 	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
 	// credential here: a secret names no person whose team could own the project. Such a create names no
-	// residency (`400 proj.residency_anonymous`): it is created in the cell it reaches, the nearest one.
+	// residency (`400 proj.residency_anonymous`) and no team (`400 proj.team_anonymous`): it is created in
+	// the cell it reaches, the nearest one.
 	//
 	// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 	// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
@@ -4486,6 +4497,22 @@ type Invoker interface {
 	//
 	// POST /platform/search
 	Search(ctx context.Context, request *SearchRequest, params SearchParams) (SearchRes, error)
+	// SearchProject invokes searchProject operation.
+	//
+	// Finds the resources of one project that match a text, across resource types. It answers as `search`
+	// (`POST /platform/search`) does with `project_id` set to the path's project, and is served by the
+	// project's own cell (ADR 103 §8), so an edge routes it by its path.
+	//
+	// `query`, `types` and `limit_per_type` work as they do for `search`. `searched_project_ids` names the
+	// path's project, and `more_projects` is always false.
+	//
+	// Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
+	// secret of another project is refused with `403` `auth.project_mismatch`, as on every path of a
+	// project. An access token issued for a person also needs the read scope of each type it names in
+	// `types`.
+	//
+	// POST /projects/{project_id}/search
+	SearchProject(ctx context.Context, request *SearchRequest, params SearchProjectParams) (SearchProjectRes, error)
 	// SetPlatformTeamRole invokes setPlatformTeamRole operation.
 	//
 	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
@@ -10716,28 +10743,39 @@ func (c *Client) sendCreatePlatformUserPasskeyRegistration(ctx context.Context, 
 // A project is the top-level boundary that holds users, sessions and configuration.
 //
 // With a person's token, an access token issued for them or one of their personal access tokens, the
-// project is owned from the start by the person's personal team in the platform project, as a claim
-// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
-// without an active personal team is refused, with `claim.no_personal_team` or
-// `claim.personal_team_not_active`.
+// project is owned from the start by a team of the platform project, as a claim would attach it, and
+// the answer's `team_id` names that team. The token needs the `project.write` scope.
+//
+// The request's `team_id` names that team: it must be an active team of the platform project that the
+// person is an active admin of. A team that does not exist, lives in another project, is deactivated
+// or does not have the person as an active member is refused alike with `404 team.team_not_found`, so
+// nobody learns of a team they cannot see; list yours with `listMyPlatformTeams`
+// (`GET /platform/users/me/teams`). A team the person belongs to without being its admin is
+// `403 team.admin_required`. Without `team_id`, the person's personal team owns the project, which
+// each person has exactly one of; a person without an active one is refused, with
+// `claim.no_personal_team` or `claim.personal_team_not_active`. Nothing is created when the team is
+// refused.
 //
 // In a deployment with cells, the project is created in a cell and claimed on the platform. A person
-// names the cell with `residency`, or their personal team's default residency is used, or the
-// platform's built-in cell when it names none. When a request without `residency` reaches another cell
-// than that default, nothing is created and the answer is a `307` whose `Location` is this request
-// with `residency` set: send it again there with the same method, body and credential, as an HTTP
-// client that follows redirects does. When `residency` names another cell than the one the request
-// reached, the answer is `421 cell.misdirected` naming the right cell. A residency that names no cell
-// a project can be created in is `400 proj.residency_unknown`, and one on a server without cells is
+// names the cell with `residency`; without it the project goes to the default residency of the team
+// that owns it, the one `team_id` names or else their personal team, or to the platform's built-in
+// cell when that team names none. When a request without `residency` reaches another cell than that
+// default, nothing is created and the answer is a `307` whose `Location` is this request with
+// `residency` set: send it again there with the same method, body and credential, as an HTTP client
+// that follows redirects does. When `residency` names another cell than the one the request reached,
+// the answer is `421 cell.misdirected` naming the right cell. A residency that names no cell a project
+// can be created in is `400 proj.residency_unknown`, and one on a server without cells is
 // `400 proj.residency_unsupported`. When the platform refuses the person's credential, the project is
 // not kept and the answer is `401`. When the platform refuses the claim for another reason, or cannot
-// be reached, the project is kept unclaimed and `claimed` is `false`: claim it later with its project
-// secret.
+// be reached, a create that names `team_id` is not kept either, and the answer is that failure, since
+// a later claim could not attach the named team; without `team_id` the project is kept unclaimed and
+// `claimed` is `false`: claim it later with its project secret.
 //
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
 // credential here: a secret names no person whose team could own the project. Such a create names no
-// residency (`400 proj.residency_anonymous`): it is created in the cell it reaches, the nearest one.
+// residency (`400 proj.residency_anonymous`) and no team (`400 proj.team_anonymous`): it is created in
+// the cell it reaches, the nearest one.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 // project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
@@ -44053,6 +44091,175 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 
 	stage = "DecodeResponse"
 	result, err := decodeSearchResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// SearchProject invokes searchProject operation.
+//
+// Finds the resources of one project that match a text, across resource types. It answers as `search`
+// (`POST /platform/search`) does with `project_id` set to the path's project, and is served by the
+// project's own cell (ADR 103 §8), so an edge routes it by its path.
+//
+// `query`, `types` and `limit_per_type` work as they do for `search`. `searched_project_ids` names the
+// path's project, and `more_projects` is always false.
+//
+// Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
+// secret of another project is refused with `403` `auth.project_mismatch`, as on every path of a
+// project. An access token issued for a person also needs the read scope of each type it names in
+// `types`.
+//
+// POST /projects/{project_id}/search
+func (c *Client) SearchProject(ctx context.Context, request *SearchRequest, params SearchProjectParams) (SearchProjectRes, error) {
+	res, err := c.sendSearchProject(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendSearchProject(ctx context.Context, request *SearchRequest, params SearchProjectParams) (res SearchProjectRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("searchProject"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/search"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, SearchProjectOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/search"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeSearchProjectRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, SearchProjectOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, SearchProjectOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeSearchProjectResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

@@ -270,7 +270,9 @@ const BASES = [
 ];
 
 describe("a LocalPath built from any string", () => {
-  it("never leaves the origin of the page it is put on", () => {
+  // 200,000 rounds take about 3 s alone and over 7 s on a busy CI runner, past
+  // vitest's 5 s default, so this test gets its own budget.
+  it("never leaves the origin of the page it is put on", { timeout: 30_000 }, () => {
     faker.seed(4189);
     let built = 0;
     for (let round = 0; round < 200_000; round += 1) {

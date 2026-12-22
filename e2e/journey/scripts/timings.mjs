@@ -16,8 +16,8 @@ import { readFile } from "node:fs/promises";
  * The table's phase columns in the order a lane runs them; a table shows the
  * ones its lanes recorded.
  *
- * - oidc-mock: starting the mock OIDC provider before prepare-app (framework
- *   lanes, when its binary is built).
+ * - oidc-mock: starting the mock OIDC provider after prepare-app (framework
+ *   lanes, when its binary is built), for the project it created.
  * - copy, install: prepare-app copying the framework's conformance app and
  *   installing it from the journey registry.
  * - doctor, start, project-create, deploy: prepare-app's CLI steps. doctor is

@@ -107,7 +107,7 @@ func (a *LocalPlatformAuthority) verify(ctx context.Context, req cell.AuthorizeR
 		if err != nil {
 			return nil, platformVerifyFailure(err)
 		}
-		if !s.issuedForEndpoint(req.Endpoint, token.Audience) {
+		if !s.issuedForEndpoint(req.Endpoint, req.ProjectID, token.Audience) {
 			return nil, refusedCredential("the access token was not issued for this endpoint")
 		}
 		return &platformCredential{kind: kind, token: token.SessionToken(), accessToken: token}, nil
@@ -188,10 +188,21 @@ func (a *LocalPlatformAuthority) answer(ctx context.Context, credential *platfor
 }
 
 // placement adds to answer where its person creates a project: their
-// personal team's default residency, or the built-in cell, and the cells a
-// create may name.
+// personal team's default residency, or the built-in cell; the teams a
+// create may name instead, with theirs; and the cells a create may name.
 func (a *LocalPlatformAuthority) placement(ctx context.Context, answer *cell.Answer) error {
 	stmts := a.pool.Statements()
+	teams, err := service.NewPlatformAccess(a.security.platformProjectID).HoldableTeams(ctx, stmts, answer.Principal.UserID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("the platform could not read the person's teams")
+	}
+	for _, team := range teams {
+		residency := team.DefaultResidency
+		if residency == "" {
+			residency = a.builtinCell
+		}
+		answer.Principal.Teams = append(answer.Principal.Teams, cell.Team{ID: team.ID, Admin: team.Admin, DefaultResidency: residency})
+	}
 	answer.Principal.DefaultResidency = a.builtinCell
 	team, err := stmts.GetPersonalTeamForUser(ctx, a.security.platformProjectID, answer.Principal.UserID)
 	switch {
@@ -269,10 +280,17 @@ func platformVerifyFailure(err error) error {
 	return domain.ErrInternal(err)
 }
 
-// issuedForEndpoint is issuedFor for the endpoint a question names.
-func (s SecurityHandler) issuedForEndpoint(endpoint cell.Endpoint, audiences []string) bool {
+// issuedForEndpoint is issuedFor for the endpoint and project a question
+// names. A cell serves only projects' own MCP endpoints, so a question about
+// its endpoint takes a token issued for the platform's endpoint or for that
+// project's.
+func (s SecurityHandler) issuedForEndpoint(endpoint cell.Endpoint, projectID string, audiences []string) bool {
 	if s.audience != "" && slices.Contains(audiences, s.audience) {
 		return true
 	}
-	return endpoint == cell.EndpointMCP && s.endpointAudience != "" && slices.Contains(audiences, s.endpointAudience)
+	if endpoint != cell.EndpointMCP || s.endpointAudience == "" {
+		return false
+	}
+	return slices.Contains(audiences, s.endpointAudience) ||
+		(projectID != "" && slices.Contains(audiences, ProjectEndpointAudience(s.endpointAudience, projectID)))
 }

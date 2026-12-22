@@ -33761,6 +33761,7 @@ type CreateProjectBadRequest struct {
 	ProjNameInvalid          ProjNameInvalid
 	ProjResidencyAnonymous   ProjResidencyAnonymous
 	ProjResidencyUnsupported ProjResidencyUnsupported
+	ProjTeamAnonymous        ProjTeamAnonymous
 	ReqInvalid               ReqInvalid
 }
 
@@ -33776,6 +33777,7 @@ const (
 	ProjNameInvalidCreateProjectBadRequest          CreateProjectBadRequestType = "proj.name_invalid"
 	ProjResidencyAnonymousCreateProjectBadRequest   CreateProjectBadRequestType = "proj.residency_anonymous"
 	ProjResidencyUnsupportedCreateProjectBadRequest CreateProjectBadRequestType = "proj.residency_unsupported"
+	ProjTeamAnonymousCreateProjectBadRequest        CreateProjectBadRequestType = "proj.team_anonymous"
 	ReqInvalidCreateProjectBadRequest               CreateProjectBadRequestType = "req.invalid"
 )
 
@@ -33812,6 +33814,11 @@ func (s CreateProjectBadRequest) IsProjResidencyAnonymous() bool {
 // IsProjResidencyUnsupported reports whether CreateProjectBadRequest is ProjResidencyUnsupported.
 func (s CreateProjectBadRequest) IsProjResidencyUnsupported() bool {
 	return s.Type == ProjResidencyUnsupportedCreateProjectBadRequest
+}
+
+// IsProjTeamAnonymous reports whether CreateProjectBadRequest is ProjTeamAnonymous.
+func (s CreateProjectBadRequest) IsProjTeamAnonymous() bool {
+	return s.Type == ProjTeamAnonymousCreateProjectBadRequest
 }
 
 // IsReqInvalid reports whether CreateProjectBadRequest is ReqInvalid.
@@ -33963,6 +33970,27 @@ func (s CreateProjectBadRequest) GetProjResidencyUnsupported() (v ProjResidencyU
 func NewProjResidencyUnsupportedCreateProjectBadRequest(v ProjResidencyUnsupported) CreateProjectBadRequest {
 	var s CreateProjectBadRequest
 	s.SetProjResidencyUnsupported(v)
+	return s
+}
+
+// SetProjTeamAnonymous sets CreateProjectBadRequest to ProjTeamAnonymous.
+func (s *CreateProjectBadRequest) SetProjTeamAnonymous(v ProjTeamAnonymous) {
+	s.Type = ProjTeamAnonymousCreateProjectBadRequest
+	s.ProjTeamAnonymous = v
+}
+
+// GetProjTeamAnonymous returns ProjTeamAnonymous and true boolean if CreateProjectBadRequest is ProjTeamAnonymous.
+func (s CreateProjectBadRequest) GetProjTeamAnonymous() (v ProjTeamAnonymous, ok bool) {
+	if !s.IsProjTeamAnonymous() {
+		return v, false
+	}
+	return s.ProjTeamAnonymous, true
+}
+
+// NewProjTeamAnonymousCreateProjectBadRequest returns new CreateProjectBadRequest from ProjTeamAnonymous.
+func NewProjTeamAnonymousCreateProjectBadRequest(v ProjTeamAnonymous) CreateProjectBadRequest {
+	var s CreateProjectBadRequest
+	s.SetProjTeamAnonymous(v)
 	return s
 }
 
@@ -34237,6 +34265,7 @@ type CreateProjectForbidden struct {
 	AuthScopeInsufficient      AuthScopeInsufficient
 	ClaimNoPersonalTeam        ClaimNoPersonalTeam
 	ClaimPersonalTeamNotActive ClaimPersonalTeamNotActive
+	TeamAdminRequired          TeamAdminRequired
 }
 
 // CreateProjectForbiddenType is oneOf type of CreateProjectForbidden.
@@ -34247,6 +34276,7 @@ const (
 	AuthScopeInsufficientCreateProjectForbidden      CreateProjectForbiddenType = "auth.scope_insufficient"
 	ClaimNoPersonalTeamCreateProjectForbidden        CreateProjectForbiddenType = "claim.no_personal_team"
 	ClaimPersonalTeamNotActiveCreateProjectForbidden CreateProjectForbiddenType = "claim.personal_team_not_active"
+	TeamAdminRequiredCreateProjectForbidden          CreateProjectForbiddenType = "team.admin_required"
 )
 
 // IsAuthScopeInsufficient reports whether CreateProjectForbidden is AuthScopeInsufficient.
@@ -34262,6 +34292,11 @@ func (s CreateProjectForbidden) IsClaimNoPersonalTeam() bool {
 // IsClaimPersonalTeamNotActive reports whether CreateProjectForbidden is ClaimPersonalTeamNotActive.
 func (s CreateProjectForbidden) IsClaimPersonalTeamNotActive() bool {
 	return s.Type == ClaimPersonalTeamNotActiveCreateProjectForbidden
+}
+
+// IsTeamAdminRequired reports whether CreateProjectForbidden is TeamAdminRequired.
+func (s CreateProjectForbidden) IsTeamAdminRequired() bool {
+	return s.Type == TeamAdminRequiredCreateProjectForbidden
 }
 
 // SetAuthScopeInsufficient sets CreateProjectForbidden to AuthScopeInsufficient.
@@ -34324,6 +34359,27 @@ func (s CreateProjectForbidden) GetClaimPersonalTeamNotActive() (v ClaimPersonal
 func NewClaimPersonalTeamNotActiveCreateProjectForbidden(v ClaimPersonalTeamNotActive) CreateProjectForbidden {
 	var s CreateProjectForbidden
 	s.SetClaimPersonalTeamNotActive(v)
+	return s
+}
+
+// SetTeamAdminRequired sets CreateProjectForbidden to TeamAdminRequired.
+func (s *CreateProjectForbidden) SetTeamAdminRequired(v TeamAdminRequired) {
+	s.Type = TeamAdminRequiredCreateProjectForbidden
+	s.TeamAdminRequired = v
+}
+
+// GetTeamAdminRequired returns TeamAdminRequired and true boolean if CreateProjectForbidden is TeamAdminRequired.
+func (s CreateProjectForbidden) GetTeamAdminRequired() (v TeamAdminRequired, ok bool) {
+	if !s.IsTeamAdminRequired() {
+		return v, false
+	}
+	return s.TeamAdminRequired, true
+}
+
+// NewTeamAdminRequiredCreateProjectForbidden returns new CreateProjectForbidden from TeamAdminRequired.
+func NewTeamAdminRequiredCreateProjectForbidden(v TeamAdminRequired) CreateProjectForbidden {
+	var s CreateProjectForbidden
+	s.SetTeamAdminRequired(v)
 	return s
 }
 
@@ -34512,6 +34568,49 @@ func NewEncKeyUnknownAlgCreateProjectInternalServerError(v EncKeyUnknownAlg) Cre
 
 func (*CreateProjectInternalServerError) createProjectRes() {}
 
+// CreateProjectNotFound represents sum type.
+type CreateProjectNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type             CreateProjectNotFoundType
+	TeamTeamNotFound TeamTeamNotFound
+}
+
+// CreateProjectNotFoundType is oneOf type of CreateProjectNotFound.
+type CreateProjectNotFoundType string
+
+// Possible values for CreateProjectNotFoundType.
+const (
+	TeamTeamNotFoundCreateProjectNotFound CreateProjectNotFoundType = "team.team_not_found"
+)
+
+// IsTeamTeamNotFound reports whether CreateProjectNotFound is TeamTeamNotFound.
+func (s CreateProjectNotFound) IsTeamTeamNotFound() bool {
+	return s.Type == TeamTeamNotFoundCreateProjectNotFound
+}
+
+// SetTeamTeamNotFound sets CreateProjectNotFound to TeamTeamNotFound.
+func (s *CreateProjectNotFound) SetTeamTeamNotFound(v TeamTeamNotFound) {
+	s.Type = TeamTeamNotFoundCreateProjectNotFound
+	s.TeamTeamNotFound = v
+}
+
+// GetTeamTeamNotFound returns TeamTeamNotFound and true boolean if CreateProjectNotFound is TeamTeamNotFound.
+func (s CreateProjectNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool) {
+	if !s.IsTeamTeamNotFound() {
+		return v, false
+	}
+	return s.TeamTeamNotFound, true
+}
+
+// NewTeamTeamNotFoundCreateProjectNotFound returns new CreateProjectNotFound from TeamTeamNotFound.
+func NewTeamTeamNotFoundCreateProjectNotFound(v TeamTeamNotFound) CreateProjectNotFound {
+	var s CreateProjectNotFound
+	s.SetTeamTeamNotFound(v)
+	return s
+}
+
+func (*CreateProjectNotFound) createProjectRes() {}
+
 // Ref: #
 type CreateProjectRequest struct {
 	// The name of the project.
@@ -34522,6 +34621,10 @@ type CreateProjectRequest struct {
 	// Whether the server creates a default user schema and flow for the project. CLI-managed projects set
 	// this to `false` and upload their local `.zitadel/` files through the schema and flow APIs.
 	SeedDefaults OptBool `json:"seed_defaults"`
+	// The team of the platform that owns the project from the start: one the person whose token creates it
+	// is an active admin of, such as a company team, in place of their personal team. Only a person's
+	// token chooses one. Without a `residency`, the project goes to this team's default residency.
+	TeamID OptTeamID `json:"team_id"`
 }
 
 // GetName returns the value of Name.
@@ -34539,6 +34642,11 @@ func (s *CreateProjectRequest) GetSeedDefaults() OptBool {
 	return s.SeedDefaults
 }
 
+// GetTeamID returns the value of TeamID.
+func (s *CreateProjectRequest) GetTeamID() OptTeamID {
+	return s.TeamID
+}
+
 // SetName sets the value of Name.
 func (s *CreateProjectRequest) SetName(val string) {
 	s.Name = val
@@ -34552,6 +34660,11 @@ func (s *CreateProjectRequest) SetOrigins(val []ProjectOrigin) {
 // SetSeedDefaults sets the value of SeedDefaults.
 func (s *CreateProjectRequest) SetSeedDefaults(val OptBool) {
 	s.SeedDefaults = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *CreateProjectRequest) SetTeamID(val OptTeamID) {
+	s.TeamID = val
 }
 
 // Ref: #
@@ -34569,8 +34682,9 @@ type CreateProjectResponse struct {
 	Origins []ProjectOrigin `json:"origins"`
 	// The time when the project was created.
 	CreatedAt time.Time `json:"created_at"`
-	// The team that owns the project: the personal team of the person whose token created it. Absent when
-	// the request carried no credential, since such a project has no owning team until it is claimed.
+	// The team that owns the project: the one the request's `team_id` named, or else the personal team of
+	// the person whose token created it. Absent when the request carried no credential, since such a
+	// project has no owning team until it is claimed.
 	TeamID OptTeamID `json:"team_id"`
 	// Whether a team holds the project: `true` when `team_id` names it. `false` for a project created
 	// without a credential, and for a person's project whose claim the platform refused or could not be
@@ -43493,6 +43607,7 @@ func (*ErrorDetailsStatusCode) rollbackDeploymentRes()                      {}
 func (*ErrorDetailsStatusCode) rollbackPlatformDeploymentRes()              {}
 func (*ErrorDetailsStatusCode) rotateApplicationClientSecretRes()           {}
 func (*ErrorDetailsStatusCode) rotatePlatformApplicationClientSecretRes()   {}
+func (*ErrorDetailsStatusCode) searchProjectRes()                           {}
 func (*ErrorDetailsStatusCode) searchRes()                                  {}
 func (*ErrorDetailsStatusCode) setPlatformTeamRoleRes()                     {}
 func (*ErrorDetailsStatusCode) setPlatformUserPasswordRes()                 {}
@@ -59672,6 +59787,7 @@ func (*InternalServerErrorResponse) revokeSessionRes()                          
 func (*InternalServerErrorResponse) revokeUserConsentsRes()                      {}
 func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()           {}
 func (*InternalServerErrorResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*InternalServerErrorResponse) searchProjectRes()                           {}
 func (*InternalServerErrorResponse) searchRes()                                  {}
 func (*InternalServerErrorResponse) setPlatformTeamRoleRes()                     {}
 func (*InternalServerErrorResponse) setPlatformUserPasswordRes()                 {}
@@ -70486,6 +70602,7 @@ func (*MisdirectedRequestResponse) rollbackDeploymentRes()                      
 func (*MisdirectedRequestResponse) rollbackPlatformDeploymentRes()              {}
 func (*MisdirectedRequestResponse) rotateApplicationClientSecretRes()           {}
 func (*MisdirectedRequestResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*MisdirectedRequestResponse) searchProjectRes()                           {}
 func (*MisdirectedRequestResponse) searchRes()                                  {}
 func (*MisdirectedRequestResponse) setPlatformTeamRoleRes()                     {}
 func (*MisdirectedRequestResponse) setPlatformUserPasswordRes()                 {}
@@ -71036,6 +71153,7 @@ func (*NotImplementedResponse) rollbackDeploymentRes()                      {}
 func (*NotImplementedResponse) rollbackPlatformDeploymentRes()              {}
 func (*NotImplementedResponse) rotateApplicationClientSecretRes()           {}
 func (*NotImplementedResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*NotImplementedResponse) searchProjectRes()                           {}
 func (*NotImplementedResponse) searchRes()                                  {}
 func (*NotImplementedResponse) setPlatformTeamRoleRes()                     {}
 func (*NotImplementedResponse) setPlatformUserPasswordRes()                 {}
@@ -91298,6 +91416,52 @@ func (o OptProjResidencyUnsupportedDetails) Or(d ProjResidencyUnsupportedDetails
 	return d
 }
 
+// NewOptProjTeamAnonymousDetails returns new OptProjTeamAnonymousDetails with value set to v.
+func NewOptProjTeamAnonymousDetails(v ProjTeamAnonymousDetails) OptProjTeamAnonymousDetails {
+	return OptProjTeamAnonymousDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjTeamAnonymousDetails is optional ProjTeamAnonymousDetails.
+type OptProjTeamAnonymousDetails struct {
+	Value ProjTeamAnonymousDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjTeamAnonymousDetails was set.
+func (o OptProjTeamAnonymousDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjTeamAnonymousDetails) Reset() {
+	var v ProjTeamAnonymousDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjTeamAnonymousDetails) SetTo(v ProjTeamAnonymousDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjTeamAnonymousDetails) Get() (v ProjTeamAnonymousDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjTeamAnonymousDetails) Or(d ProjTeamAnonymousDetails) ProjTeamAnonymousDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptProjectCreatedEventDelegationType returns new OptProjectCreatedEventDelegationType with value set to v.
 func NewOptProjectCreatedEventDelegationType(v ProjectCreatedEventDelegationType) OptProjectCreatedEventDelegationType {
 	return OptProjectCreatedEventDelegationType{
@@ -94650,6 +94814,52 @@ func (o OptString) Get() (v string, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTeamAdminRequiredDetails returns new OptTeamAdminRequiredDetails with value set to v.
+func NewOptTeamAdminRequiredDetails(v TeamAdminRequiredDetails) OptTeamAdminRequiredDetails {
+	return OptTeamAdminRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamAdminRequiredDetails is optional TeamAdminRequiredDetails.
+type OptTeamAdminRequiredDetails struct {
+	Value TeamAdminRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTeamAdminRequiredDetails was set.
+func (o OptTeamAdminRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamAdminRequiredDetails) Reset() {
+	var v TeamAdminRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamAdminRequiredDetails) SetTo(v TeamAdminRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamAdminRequiredDetails) Get() (v TeamAdminRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamAdminRequiredDetails) Or(d TeamAdminRequiredDetails) TeamAdminRequiredDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -104881,6 +105091,59 @@ func (s *ProjResidencyUnsupported) SetDetails(val OptProjResidencyUnsupportedDet
 type ProjResidencyUnsupportedDetails map[string]jx.Raw
 
 func (s *ProjResidencyUnsupportedDetails) init() ProjResidencyUnsupportedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ProjTeamAnonymous struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjTeamAnonymousDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjTeamAnonymous) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjTeamAnonymous) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjTeamAnonymous) GetDetails() OptProjTeamAnonymousDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjTeamAnonymous) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjTeamAnonymous) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjTeamAnonymous) SetDetails(val OptProjTeamAnonymousDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjTeamAnonymousDetails map[string]jx.Raw
+
+func (s *ProjTeamAnonymousDetails) init() ProjTeamAnonymousDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -122833,6 +123096,402 @@ func NewTeamProjectNotFoundSearchNotFound(v TeamProjectNotFound) SearchNotFound 
 
 func (*SearchNotFound) searchRes() {}
 
+// SearchProjectBadRequest represents sum type.
+type SearchProjectBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    SearchProjectBadRequestType
+	FlowdefInvalid          FlowdefInvalid
+	FlowdefMissingProjectID FlowdefMissingProjectID
+	ReqInvalid              ReqInvalid
+}
+
+// SearchProjectBadRequestType is oneOf type of SearchProjectBadRequest.
+type SearchProjectBadRequestType string
+
+// Possible values for SearchProjectBadRequestType.
+const (
+	FlowdefInvalidSearchProjectBadRequest          SearchProjectBadRequestType = "flowdef.invalid"
+	FlowdefMissingProjectIDSearchProjectBadRequest SearchProjectBadRequestType = "flowdef.missing_project_id"
+	ReqInvalidSearchProjectBadRequest              SearchProjectBadRequestType = "req.invalid"
+)
+
+// IsFlowdefInvalid reports whether SearchProjectBadRequest is FlowdefInvalid.
+func (s SearchProjectBadRequest) IsFlowdefInvalid() bool {
+	return s.Type == FlowdefInvalidSearchProjectBadRequest
+}
+
+// IsFlowdefMissingProjectID reports whether SearchProjectBadRequest is FlowdefMissingProjectID.
+func (s SearchProjectBadRequest) IsFlowdefMissingProjectID() bool {
+	return s.Type == FlowdefMissingProjectIDSearchProjectBadRequest
+}
+
+// IsReqInvalid reports whether SearchProjectBadRequest is ReqInvalid.
+func (s SearchProjectBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidSearchProjectBadRequest
+}
+
+// SetFlowdefInvalid sets SearchProjectBadRequest to FlowdefInvalid.
+func (s *SearchProjectBadRequest) SetFlowdefInvalid(v FlowdefInvalid) {
+	s.Type = FlowdefInvalidSearchProjectBadRequest
+	s.FlowdefInvalid = v
+}
+
+// GetFlowdefInvalid returns FlowdefInvalid and true boolean if SearchProjectBadRequest is FlowdefInvalid.
+func (s SearchProjectBadRequest) GetFlowdefInvalid() (v FlowdefInvalid, ok bool) {
+	if !s.IsFlowdefInvalid() {
+		return v, false
+	}
+	return s.FlowdefInvalid, true
+}
+
+// NewFlowdefInvalidSearchProjectBadRequest returns new SearchProjectBadRequest from FlowdefInvalid.
+func NewFlowdefInvalidSearchProjectBadRequest(v FlowdefInvalid) SearchProjectBadRequest {
+	var s SearchProjectBadRequest
+	s.SetFlowdefInvalid(v)
+	return s
+}
+
+// SetFlowdefMissingProjectID sets SearchProjectBadRequest to FlowdefMissingProjectID.
+func (s *SearchProjectBadRequest) SetFlowdefMissingProjectID(v FlowdefMissingProjectID) {
+	s.Type = FlowdefMissingProjectIDSearchProjectBadRequest
+	s.FlowdefMissingProjectID = v
+}
+
+// GetFlowdefMissingProjectID returns FlowdefMissingProjectID and true boolean if SearchProjectBadRequest is FlowdefMissingProjectID.
+func (s SearchProjectBadRequest) GetFlowdefMissingProjectID() (v FlowdefMissingProjectID, ok bool) {
+	if !s.IsFlowdefMissingProjectID() {
+		return v, false
+	}
+	return s.FlowdefMissingProjectID, true
+}
+
+// NewFlowdefMissingProjectIDSearchProjectBadRequest returns new SearchProjectBadRequest from FlowdefMissingProjectID.
+func NewFlowdefMissingProjectIDSearchProjectBadRequest(v FlowdefMissingProjectID) SearchProjectBadRequest {
+	var s SearchProjectBadRequest
+	s.SetFlowdefMissingProjectID(v)
+	return s
+}
+
+// SetReqInvalid sets SearchProjectBadRequest to ReqInvalid.
+func (s *SearchProjectBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidSearchProjectBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if SearchProjectBadRequest is ReqInvalid.
+func (s SearchProjectBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidSearchProjectBadRequest returns new SearchProjectBadRequest from ReqInvalid.
+func NewReqInvalidSearchProjectBadRequest(v ReqInvalid) SearchProjectBadRequest {
+	var s SearchProjectBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*SearchProjectBadRequest) searchProjectRes() {}
+
+// SearchProjectForbidden represents sum type.
+type SearchProjectForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  SearchProjectForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	ProjPermissionDenied  ProjPermissionDenied
+	SessProjectMismatch   SessProjectMismatch
+}
+
+// SearchProjectForbiddenType is oneOf type of SearchProjectForbidden.
+type SearchProjectForbiddenType string
+
+// Possible values for SearchProjectForbiddenType.
+const (
+	AuthCsrfInvalidSearchProjectForbidden       SearchProjectForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchSearchProjectForbidden   SearchProjectForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientSearchProjectForbidden SearchProjectForbiddenType = "auth.scope_insufficient"
+	ProjPermissionDeniedSearchProjectForbidden  SearchProjectForbiddenType = "proj.permission_denied"
+	SessProjectMismatchSearchProjectForbidden   SearchProjectForbiddenType = "sess.project_mismatch"
+)
+
+// IsAuthCsrfInvalid reports whether SearchProjectForbidden is AuthCsrfInvalid.
+func (s SearchProjectForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidSearchProjectForbidden
+}
+
+// IsAuthProjectMismatch reports whether SearchProjectForbidden is AuthProjectMismatch.
+func (s SearchProjectForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchSearchProjectForbidden
+}
+
+// IsAuthScopeInsufficient reports whether SearchProjectForbidden is AuthScopeInsufficient.
+func (s SearchProjectForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientSearchProjectForbidden
+}
+
+// IsProjPermissionDenied reports whether SearchProjectForbidden is ProjPermissionDenied.
+func (s SearchProjectForbidden) IsProjPermissionDenied() bool {
+	return s.Type == ProjPermissionDeniedSearchProjectForbidden
+}
+
+// IsSessProjectMismatch reports whether SearchProjectForbidden is SessProjectMismatch.
+func (s SearchProjectForbidden) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchSearchProjectForbidden
+}
+
+// SetAuthCsrfInvalid sets SearchProjectForbidden to AuthCsrfInvalid.
+func (s *SearchProjectForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidSearchProjectForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if SearchProjectForbidden is AuthCsrfInvalid.
+func (s SearchProjectForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidSearchProjectForbidden returns new SearchProjectForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidSearchProjectForbidden(v AuthCsrfInvalid) SearchProjectForbidden {
+	var s SearchProjectForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets SearchProjectForbidden to AuthProjectMismatch.
+func (s *SearchProjectForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchSearchProjectForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if SearchProjectForbidden is AuthProjectMismatch.
+func (s SearchProjectForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchSearchProjectForbidden returns new SearchProjectForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchSearchProjectForbidden(v AuthProjectMismatch) SearchProjectForbidden {
+	var s SearchProjectForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets SearchProjectForbidden to AuthScopeInsufficient.
+func (s *SearchProjectForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientSearchProjectForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if SearchProjectForbidden is AuthScopeInsufficient.
+func (s SearchProjectForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientSearchProjectForbidden returns new SearchProjectForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientSearchProjectForbidden(v AuthScopeInsufficient) SearchProjectForbidden {
+	var s SearchProjectForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetProjPermissionDenied sets SearchProjectForbidden to ProjPermissionDenied.
+func (s *SearchProjectForbidden) SetProjPermissionDenied(v ProjPermissionDenied) {
+	s.Type = ProjPermissionDeniedSearchProjectForbidden
+	s.ProjPermissionDenied = v
+}
+
+// GetProjPermissionDenied returns ProjPermissionDenied and true boolean if SearchProjectForbidden is ProjPermissionDenied.
+func (s SearchProjectForbidden) GetProjPermissionDenied() (v ProjPermissionDenied, ok bool) {
+	if !s.IsProjPermissionDenied() {
+		return v, false
+	}
+	return s.ProjPermissionDenied, true
+}
+
+// NewProjPermissionDeniedSearchProjectForbidden returns new SearchProjectForbidden from ProjPermissionDenied.
+func NewProjPermissionDeniedSearchProjectForbidden(v ProjPermissionDenied) SearchProjectForbidden {
+	var s SearchProjectForbidden
+	s.SetProjPermissionDenied(v)
+	return s
+}
+
+// SetSessProjectMismatch sets SearchProjectForbidden to SessProjectMismatch.
+func (s *SearchProjectForbidden) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchSearchProjectForbidden
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if SearchProjectForbidden is SessProjectMismatch.
+func (s SearchProjectForbidden) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchSearchProjectForbidden returns new SearchProjectForbidden from SessProjectMismatch.
+func NewSessProjectMismatchSearchProjectForbidden(v SessProjectMismatch) SearchProjectForbidden {
+	var s SearchProjectForbidden
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+func (*SearchProjectForbidden) searchProjectRes() {}
+
+// SearchProjectNotFound represents sum type.
+type SearchProjectNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                SearchProjectNotFoundType
+	ProjNotFound        ProjNotFound
+	TeamProjectNotFound TeamProjectNotFound
+}
+
+// SearchProjectNotFoundType is oneOf type of SearchProjectNotFound.
+type SearchProjectNotFoundType string
+
+// Possible values for SearchProjectNotFoundType.
+const (
+	ProjNotFoundSearchProjectNotFound        SearchProjectNotFoundType = "proj.not_found"
+	TeamProjectNotFoundSearchProjectNotFound SearchProjectNotFoundType = "team.project_not_found"
+)
+
+// IsProjNotFound reports whether SearchProjectNotFound is ProjNotFound.
+func (s SearchProjectNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundSearchProjectNotFound
+}
+
+// IsTeamProjectNotFound reports whether SearchProjectNotFound is TeamProjectNotFound.
+func (s SearchProjectNotFound) IsTeamProjectNotFound() bool {
+	return s.Type == TeamProjectNotFoundSearchProjectNotFound
+}
+
+// SetProjNotFound sets SearchProjectNotFound to ProjNotFound.
+func (s *SearchProjectNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundSearchProjectNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if SearchProjectNotFound is ProjNotFound.
+func (s SearchProjectNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundSearchProjectNotFound returns new SearchProjectNotFound from ProjNotFound.
+func NewProjNotFoundSearchProjectNotFound(v ProjNotFound) SearchProjectNotFound {
+	var s SearchProjectNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetTeamProjectNotFound sets SearchProjectNotFound to TeamProjectNotFound.
+func (s *SearchProjectNotFound) SetTeamProjectNotFound(v TeamProjectNotFound) {
+	s.Type = TeamProjectNotFoundSearchProjectNotFound
+	s.TeamProjectNotFound = v
+}
+
+// GetTeamProjectNotFound returns TeamProjectNotFound and true boolean if SearchProjectNotFound is TeamProjectNotFound.
+func (s SearchProjectNotFound) GetTeamProjectNotFound() (v TeamProjectNotFound, ok bool) {
+	if !s.IsTeamProjectNotFound() {
+		return v, false
+	}
+	return s.TeamProjectNotFound, true
+}
+
+// NewTeamProjectNotFoundSearchProjectNotFound returns new SearchProjectNotFound from TeamProjectNotFound.
+func NewTeamProjectNotFoundSearchProjectNotFound(v TeamProjectNotFound) SearchProjectNotFound {
+	var s SearchProjectNotFound
+	s.SetTeamProjectNotFound(v)
+	return s
+}
+
+func (*SearchProjectNotFound) searchProjectRes() {}
+
+// SearchProjectUnauthorized represents sum type.
+type SearchProjectUnauthorized struct {
+	// Type selects the active sum variant, switch on this field.
+	Type             SearchProjectUnauthorizedType
+	AuthUnauthorized AuthUnauthorized
+	SessTokenInvalid SessTokenInvalid
+}
+
+// SearchProjectUnauthorizedType is oneOf type of SearchProjectUnauthorized.
+type SearchProjectUnauthorizedType string
+
+// Possible values for SearchProjectUnauthorizedType.
+const (
+	AuthUnauthorizedSearchProjectUnauthorized SearchProjectUnauthorizedType = "auth.unauthorized"
+	SessTokenInvalidSearchProjectUnauthorized SearchProjectUnauthorizedType = "sess.token_invalid"
+)
+
+// IsAuthUnauthorized reports whether SearchProjectUnauthorized is AuthUnauthorized.
+func (s SearchProjectUnauthorized) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedSearchProjectUnauthorized
+}
+
+// IsSessTokenInvalid reports whether SearchProjectUnauthorized is SessTokenInvalid.
+func (s SearchProjectUnauthorized) IsSessTokenInvalid() bool {
+	return s.Type == SessTokenInvalidSearchProjectUnauthorized
+}
+
+// SetAuthUnauthorized sets SearchProjectUnauthorized to AuthUnauthorized.
+func (s *SearchProjectUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedSearchProjectUnauthorized
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if SearchProjectUnauthorized is AuthUnauthorized.
+func (s SearchProjectUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedSearchProjectUnauthorized returns new SearchProjectUnauthorized from AuthUnauthorized.
+func NewAuthUnauthorizedSearchProjectUnauthorized(v AuthUnauthorized) SearchProjectUnauthorized {
+	var s SearchProjectUnauthorized
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetSessTokenInvalid sets SearchProjectUnauthorized to SessTokenInvalid.
+func (s *SearchProjectUnauthorized) SetSessTokenInvalid(v SessTokenInvalid) {
+	s.Type = SessTokenInvalidSearchProjectUnauthorized
+	s.SessTokenInvalid = v
+}
+
+// GetSessTokenInvalid returns SessTokenInvalid and true boolean if SearchProjectUnauthorized is SessTokenInvalid.
+func (s SearchProjectUnauthorized) GetSessTokenInvalid() (v SessTokenInvalid, ok bool) {
+	if !s.IsSessTokenInvalid() {
+		return v, false
+	}
+	return s.SessTokenInvalid, true
+}
+
+// NewSessTokenInvalidSearchProjectUnauthorized returns new SearchProjectUnauthorized from SessTokenInvalid.
+func NewSessTokenInvalidSearchProjectUnauthorized(v SessTokenInvalid) SearchProjectUnauthorized {
+	var s SearchProjectUnauthorized
+	s.SetSessTokenInvalid(v)
+	return s
+}
+
+func (*SearchProjectUnauthorized) searchProjectRes() {}
+
 // Request to search a project.
 // Ref: #
 type SearchRequest struct {
@@ -122895,8 +123554,8 @@ type SearchResponse struct {
 	SearchedProjectIds []ProjectID `json:"searched_project_ids"`
 	// The projects, among the newest the person can act on, whose data lives in another cell of the
 	// deployment, newest first. This search did not read them, since only their cell holds their data:
-	// search each one by naming it in `project_id`, which reaches its cell. Empty when the request names a
-	// project, uses a project secret, or the deployment has no other cells.
+	// search each one at `POST /projects/{project_id}/search`, which reaches its cell. Empty when the
+	// request names a project, uses a project secret, or the deployment has no other cells.
 	OtherCellProjectIds []ProjectID `json:"other_cell_project_ids"`
 }
 
@@ -122950,7 +123609,8 @@ func (s *SearchResponse) SetOtherCellProjectIds(val []ProjectID) {
 	s.OtherCellProjectIds = val
 }
 
-func (*SearchResponse) searchRes() {}
+func (*SearchResponse) searchProjectRes() {}
+func (*SearchResponse) searchRes()        {}
 
 // One match: a reference to a resource, not the resource. Every type has this shape.
 // Ref: #
@@ -123522,6 +124182,7 @@ func (*ServiceUnavailableResponse) rollbackDeploymentRes()                      
 func (*ServiceUnavailableResponse) rollbackPlatformDeploymentRes()              {}
 func (*ServiceUnavailableResponse) rotateApplicationClientSecretRes()           {}
 func (*ServiceUnavailableResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*ServiceUnavailableResponse) searchProjectRes()                           {}
 func (*ServiceUnavailableResponse) searchRes()                                  {}
 func (*ServiceUnavailableResponse) setPlatformTeamRoleRes()                     {}
 func (*ServiceUnavailableResponse) setPlatformUserPasswordRes()                 {}
@@ -129296,6 +129957,59 @@ func (s *SubmitPlatformFlowStepBadRequestHeaders) SetResponse(val SubmitPlatform
 }
 
 func (*SubmitPlatformFlowStepBadRequestHeaders) submitPlatformFlowStepRes() {}
+
+// Merged schema.
+// Ref: #
+type TeamAdminRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTeamAdminRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TeamAdminRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TeamAdminRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TeamAdminRequired) GetDetails() OptTeamAdminRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TeamAdminRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TeamAdminRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TeamAdminRequired) SetDetails(val OptTeamAdminRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TeamAdminRequiredDetails map[string]jx.Raw
+
+func (s *TeamAdminRequiredDetails) init() TeamAdminRequiredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
 
 // Merged schema.
 // Ref: #

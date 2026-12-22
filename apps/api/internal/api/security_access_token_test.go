@@ -18,6 +18,7 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/service/mocks"
@@ -245,6 +246,48 @@ func TestCredentialOfBearerForAPersonsToken(t *testing.T) {
 	assert.False(t, credential.Covers("deleteUser", []string{"user.delete"}), "project.write stands for no other scope")
 	assert.False(t, credential.Covers("createProjectClaim", []string{"project.write"}), "only a project secret calls it")
 	assert.False(t, credential.Covers("", nil))
+}
+
+// A token issued for a project's own MCP endpoint (ADR 103 §12) is taken on
+// that endpoint's calls for that project alone: not off the endpoint, not on
+// the platform's endpoint, and not on another project's.
+func TestCredentialOfBearerForAProjectEndpointsToken(t *testing.T) {
+	t.Parallel()
+	const project = "proj_us1_01JABCDEFGHJKMNPQRSTVWXYZ0"
+	audience := ProjectEndpointAudience(testEndpointAudience, project)
+	assert.Equal(t, "https://zitadel.example/api/v1/projects/"+project+"/mcp", audience)
+	handler := accessTokenHandler(&stubAccessTokens{token: personToken(audience, "user.read")})
+
+	for name, ctx := range map[string]context.Context{
+		"off the endpoint":              t.Context(),
+		"on the platform's endpoint":    ThroughEndpointContext(t.Context()),
+		"on another project's endpoint": ThroughProjectEndpointContext(t.Context(), "proj_us1_01JZZZZZZZZZZZZZZZZZZZZZZZ0"),
+	} {
+		_, ok, err := handler.CredentialOfBearer(ctx, testAccessToken)
+		require.NoError(t, err, name)
+		assert.False(t, ok, name)
+	}
+
+	credential, ok, err := handler.CredentialOfBearer(ThroughProjectEndpointContext(t.Context(), project), testAccessToken)
+	require.NoError(t, err)
+	require.True(t, ok, "on its project's endpoint")
+	assert.True(t, credential.Covers("queryUsers", []string{"user.read"}))
+}
+
+// The platform answers a cell's question about its MCP endpoint for a token
+// issued for the platform's endpoint, or for the named project's own.
+func TestIssuedForEndpointTakesTheProjectsOwnEndpoint(t *testing.T) {
+	t.Parallel()
+	const project = "proj_us1_01JABCDEFGHJKMNPQRSTVWXYZ0"
+	handler := accessTokenHandler(&stubAccessTokens{})
+	own := []string{ProjectEndpointAudience(testEndpointAudience, project)}
+
+	assert.True(t, handler.issuedForEndpoint(cell.EndpointMCP, project, own))
+	assert.True(t, handler.issuedForEndpoint(cell.EndpointMCP, project, []string{testEndpointAudience}))
+	assert.True(t, handler.issuedForEndpoint(cell.EndpointAPI, project, []string{testAPIAudience}))
+	assert.False(t, handler.issuedForEndpoint(cell.EndpointMCP, "proj_us1_01JZZZZZZZZZZZZZZZZZZZZZZZ0", own), "another project")
+	assert.False(t, handler.issuedForEndpoint(cell.EndpointMCP, "", own), "no project")
+	assert.False(t, handler.issuedForEndpoint(cell.EndpointAPI, project, own), "the API")
 }
 
 // A person's token reaches what a Console session of theirs reaches: every

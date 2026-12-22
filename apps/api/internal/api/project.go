@@ -73,16 +73,21 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 }
 
 // createHere is CreateProject on a server without cells, which keeps every
-// project where it runs: a person's project is owned from the start, in the
-// transaction that creates it, and no residency is taken.
+// project where it runs: a person's project is owned from the start, by the
+// team the create names or else their personal team, in the transaction that
+// creates it, and no residency is taken.
 func (h *Handler) createHere(ctx context.Context, req *api.CreateProjectRequest, params api.CreateProjectParams) (*domain.Project, bool, error) {
 	if params.Residency.IsSet() {
 		return nil, false, domain.ErrProjectResidencyUnsupported()
 	}
 	origins, seedDefaults := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true)
+	teamID := string(req.TeamID.Or(""))
 	if person, ok := projectCreator(ctx); ok {
-		project, err := h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, person)
+		project, err := h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, person, teamID)
 		return project, err == nil, err
+	}
+	if teamID != "" {
+		return nil, false, domain.ErrProjectTeamAnonymous()
 	}
 	project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults)
 	return project, false, err
@@ -455,7 +460,7 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code,
 		domain.ErrProjectPasswordHashInvalid().Code,
 		domain.ErrProjectResidencyUnknown().Code, domain.ErrProjectResidencyUnsupported().Code,
-		domain.ErrProjectResidencyAnonymous().Code:
+		domain.ErrProjectResidencyAnonymous().Code, domain.ErrProjectTeamAnonymous().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
 		domain.ErrProjectLastOwner(nil).Code:

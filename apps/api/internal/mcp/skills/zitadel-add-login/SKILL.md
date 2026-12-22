@@ -144,18 +144,30 @@ reached the server. Claim first when you need them.
 
 ## 7. Keep the project
 
-A project on a hosted server stays temporary until a person claims it, within
-14 days of its creation. Claiming signs them in with their own Zitadel account
+A project created on a hosted server without the user's credential stays
+temporary until a person claims it, within 14 days of its creation. Claiming signs them in with their own Zitadel account
 in a browser, so it is their step: never open the link yourself. Run
 `npx @zitadel/cli@latest claim --no-wait --non-interactive --json`, give the
 user `data.claim_url` as it is (it works for about 10 minutes), then run the
 `claim --challenge-id …` command in `data.next_commands`, which waits for them
 to finish.
 
+A project created with the user's token needs no claim: `project create`
+runs with `ZITADEL_TOKEN`, else the user's `zitadel login` sign-in, and the
+user's personal team owns the project from the start; the envelope names it
+in `data.team_id` and suggests no `claim`. To hand the project to a shared
+team the user is an admin of, such as their company's, add
+`--team <name or id>`: that team owns it, and without `--residency` the
+project goes to that team's default region. When it is unclear whether the
+project is the user's own or a shared team's, or which team, ask the user
+before you run `project create`; never pick a team for them.
+
 A project on a local server that `zitadel start` started in this folder or a
-parent of it needs no claim: `project create` attaches it to the local admin's
-team, its envelope names that team in `data.team_id`, and it suggests no
-`claim`. When it warns that it found no local admin, claim it as above.
+parent of it gets the local admin's team only when it is created without the
+user's credential (`--anonymous`, or with neither a token nor a sign-in):
+`project create` then attaches it to the local admin's team, names that team
+in `data.team_id`, and suggests no `claim`. When it warns that it found no
+local admin, claim it as above.
 
 ## 8. Later: social sign-in and production
 

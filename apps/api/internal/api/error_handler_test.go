@@ -280,6 +280,7 @@ func TestOgenErrorHandlerDualSchemeInvalidCookieStaysCredentialNeutral(t *testin
 		api.QueryUsersOperation,
 		api.QueryTeamsOperation,
 		api.SearchOperation,
+		api.SearchProjectOperation,
 		api.GetTeamOperation,
 		api.CreateUserOperation,
 		api.GetUserOperation,

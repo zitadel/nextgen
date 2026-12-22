@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -61,7 +62,102 @@ func callbackMux(t *testing.T, handler http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(api.IDPCallbackPattern, handler)
 	mux.Handle(api.IDPCallbackUpstreamPattern, handler)
+	mux.Handle(api.IDPProjectCallbackPattern, handler)
+	mux.Handle(api.IDPProjectCallbackUpstreamPattern, handler)
 	return mux
+}
+
+// A project whose id names its cell has the project in its callback path
+// (ADR 103 §8), so the edge routes the provider's redirect to that cell. The
+// path without a project stays for every project registered before: a server
+// sends one of another cell's project on to its own path, and answers 421 to
+// a project path of another cell.
+func TestIDPCallbackHandler_SendsACallbackToItsProjectsCell(t *testing.T) {
+	t.Parallel()
+	const us, eu = "proj_us1_01JABC", "proj_eu1_01JABC"
+	for _, tc := range []struct {
+		name, target    string
+		wantStatus      int
+		wantLocation    string
+		wantProcessed   bool
+		wantPathProject string
+	}{
+		{
+			name:          "a project path of this cell is processed, the project with it",
+			target:        api.IDPProjectCallbackPath(eu, "google") + "?state=" + eu + ".rand&code=c",
+			wantStatus:    http.StatusSeeOther,
+			wantLocation:  "https://app.example.com/login",
+			wantProcessed: true, wantPathProject: eu,
+		},
+		{
+			name:          "through the SDK's proxy too",
+			target:        api.IDPProjectCallbackUpstreamPath(eu, "google") + "?state=" + eu + ".rand&code=c",
+			wantStatus:    http.StatusSeeOther,
+			wantLocation:  "https://app.example.com/login",
+			wantProcessed: true, wantPathProject: eu,
+		},
+		{
+			name:       "a project path of another cell is misdirected",
+			target:     api.IDPProjectCallbackPath(us, "google") + "?state=" + us + ".rand&code=c",
+			wantStatus: http.StatusMisdirectedRequest,
+		},
+		{
+			name:         "the path without a project sends another cell's project on to its path",
+			target:       api.IDPCallbackPath("google") + "?state=" + us + ".rand&code=c&iss=https%3A%2F%2Fidp",
+			wantStatus:   http.StatusSeeOther,
+			wantLocation: "../" + us + "/google/callback?state=" + us + ".rand&code=c&iss=https%3A%2F%2Fidp",
+		},
+		{
+			name:         "and so does its stripped form",
+			target:       api.IDPCallbackUpstreamPath("acme sso") + "?state=" + us + ".rand",
+			wantStatus:   http.StatusSeeOther,
+			wantLocation: "../" + us + "/acme%20sso/callback?state=" + us + ".rand",
+		},
+		{
+			name:          "the path without a project processes this cell's project",
+			target:        api.IDPCallbackPath("google") + "?state=" + eu + ".rand&code=c",
+			wantStatus:    http.StatusSeeOther,
+			wantLocation:  "https://app.example.com/login",
+			wantProcessed: true,
+		},
+		{
+			name:          "and leaves a state whose project is no minted id to the processor",
+			target:        api.IDPCallbackPath("google") + "?state=" + url.QueryEscape("proj_us1_X/../") + ".rand&code=c",
+			wantStatus:    http.StatusSeeOther,
+			wantLocation:  "https://app.example.com/login",
+			wantProcessed: true,
+		},
+		{
+			name:          "and leaves a state naming no cell to the processor",
+			target:        api.IDPCallbackPath("google") + "?state=proj-1.rand&code=c",
+			wantStatus:    http.StatusSeeOther,
+			wantLocation:  "https://app.example.com/login",
+			wantProcessed: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			stub := &stubSSOCallback{out: service.FlowSSOCallbackOutput{ReturnTarget: "https://app.example.com/login"}}
+			rec := httptest.NewRecorder()
+			callbackMux(t, api.NewIDPCallbackHandler(stub).WithCell("eu1")).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.target, nil))
+
+			assert.Equal(t, tc.wantStatus, rec.Code)
+			assert.Equal(t, tc.wantLocation, rec.Header().Get("Location"))
+			assert.Equal(t, tc.wantProcessed, stub.calls == 1)
+			assert.Equal(t, tc.wantPathProject, stub.in.PathProjectID)
+			assert.Contains(t, rec.Header().Get("Cache-Control"), "no-store")
+		})
+	}
+}
+
+// The redirect URI names the project when its id names a cell, and keeps the
+// form registered before cells otherwise.
+func TestIDPCallbackPathFor(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, "/__nextgen/idp/proj_us1_01JABC/google/callback", api.IDPCallbackPathFor("proj_us1_01JABC", "google"))
+	assert.Equal(t, "/__nextgen/idp/proj_local_01JABC/google/callback", api.IDPCallbackPathFor("proj_local_01JABC", "google"))
+	assert.Equal(t, "/__nextgen/idp/google/callback", api.IDPCallbackPathFor("proj_01JABCDEFGHJKMNPQRSTVWXYZ0", "google"))
+	assert.Equal(t, "/__nextgen/idp/google/callback", api.IDPCallbackPathFor("proj_platform", "google"))
 }
 
 func TestIDPCallbackHandler(t *testing.T) {

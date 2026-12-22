@@ -49,8 +49,8 @@ properties:
     description: |
       The projects, among the newest the person can act on, whose data lives
       in another cell of the deployment, newest first. This search did not
-      read them, since only their cell holds their data: search each one by
-      naming it in `project_id`, which reaches its cell. Empty
+      read them, since only their cell holds their data: search each one at
+      `POST /projects/{project_id}/search`, which reaches its cell. Empty
       when the request names a project, uses a project secret, or the
       deployment has no other cells.
     items:

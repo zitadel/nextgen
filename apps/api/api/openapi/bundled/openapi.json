@@ -4730,7 +4730,7 @@
         "operationId": "createProject",
         "x-zitadel-returns-secret": true,
         "summary": "Create a project",
-        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nWith a person's token, an access token issued for them or one of their\npersonal access tokens, the project is owned from the start by the\nperson's personal team in the platform project, as a claim would attach\nit, and `team_id` names that team. The token needs the `project.write`\nscope. A person without an active personal team is refused, with\n`claim.no_personal_team` or `claim.personal_team_not_active`.\n\nIn a deployment with cells, the project is created in a cell and claimed\non the platform. A person names the cell with `residency`, or their\npersonal team's default residency is used, or the platform's built-in\ncell when it names none. When a request without `residency` reaches\nanother cell than that default, nothing is created and the answer is a\n`307` whose `Location` is this request with `residency` set: send it again\nthere with the same method, body and credential, as an HTTP client that\nfollows redirects does. When `residency` names another cell than the one\nthe request reached, the answer is `421 cell.misdirected` naming the right\ncell. A residency that names no cell a project can be created in is\n`400 proj.residency_unknown`, and one on a server without cells is\n`400 proj.residency_unsupported`. When the platform refuses the person's\ncredential, the project is not kept and the answer is `401`. When the\nplatform refuses the claim for another reason,\nor cannot be reached, the project is kept unclaimed and `claimed` is\n`false`: claim it later with its project secret.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project. Such a create names no residency\n(`400 proj.residency_anonymous`): it is created in the cell it reaches,\nthe nearest one.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
+        "description": "Creates a project and returns its project secret and preview secret, which no\nother endpoint returns.\n\nA project is the top-level boundary that holds users, sessions and\nconfiguration.\n\nWith a person's token, an access token issued for them or one of their\npersonal access tokens, the project is owned from the start by a team of\nthe platform project, as a claim would attach it, and the answer's\n`team_id` names that team. The token needs the `project.write` scope.\n\nThe request's `team_id` names that team: it must be an active team of the\nplatform project that the person is an active admin of. A team that does\nnot exist, lives in another project, is deactivated or does not have the\nperson as an active member is refused alike with `404 team.team_not_found`,\nso nobody learns of a team they cannot see; list yours with\n`listMyPlatformTeams` (`GET /platform/users/me/teams`). A team the person\nbelongs to without being its admin is `403 team.admin_required`. Without\n`team_id`, the person's personal team owns the project, which each person\nhas exactly one of; a person without an active one is refused, with\n`claim.no_personal_team` or `claim.personal_team_not_active`. Nothing is\ncreated when the team is refused.\n\nIn a deployment with cells, the project is created in a cell and claimed\non the platform. A person names the cell with `residency`; without it the\nproject goes to the default residency of the team that owns it, the one\n`team_id` names or else their personal team, or to the platform's\nbuilt-in cell when that team names none. When a request without\n`residency` reaches another cell than that default, nothing is created\nand the answer is a `307` whose `Location` is this request with\n`residency` set: send it again there with the same method, body and\ncredential, as an HTTP client that follows redirects does. When\n`residency` names another cell than the one the request reached, the\nanswer is `421 cell.misdirected` naming the right cell. A residency that\nnames no cell a project can be created in is `400 proj.residency_unknown`,\nand one on a server without cells is `400 proj.residency_unsupported`. When the\nplatform refuses the person's credential, the project is not kept and the\nanswer is `401`. When the platform refuses the claim for another reason,\nor cannot be reached, a create that names `team_id` is not kept either,\nand the answer is that failure, since a later claim could not attach the\nnamed team; without `team_id` the project is kept unclaimed and `claimed`\nis `false`: claim it later with its project secret.\n\nWithout a credential, the project has no owning team until someone claims\nit; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A\nproject secret counts as no credential here: a secret names no person\nwhose team could own the project. Such a create names no residency\n(`400 proj.residency_anonymous`) and no team (`400 proj.team_anonymous`):\nit is created in the cell it reaches, the nearest one.\n\nThe request is rate-limited. On `429`, wait and retry.\nUnless `seed_defaults` is `false`, the project starts with a default user schema\nand flow. The CLI sets it to `false` and uploads its own from `.zitadel/`.\n",
         "tags": [
           "Projects"
         ],
@@ -4789,6 +4789,9 @@
           },
           "403": {
             "$ref": "#/components/responses/createProject-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createProject-not-found"
           },
           "409": {
             "$ref": "#/components/responses/createProject-conflict"
@@ -8707,6 +8710,96 @@
           },
           "404": {
             "$ref": "#/components/responses/search-not-found",
+            "description": "Project not found."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/search": {
+      "post": {
+        "operationId": "searchProject",
+        "x-zitadel-availability": "project",
+        "x-zitadel-read-only": true,
+        "x-zitadel-lists": "results",
+        "x-zitadel-agent-note": "Searches one project. To search the projects a person can act on, or a project secret's own project without naming it, use `search`.",
+        "summary": "Search a project's resources",
+        "description": "Finds the resources of one project that match a text, across resource\ntypes. It answers as `search` (`POST /platform/search`) does with\n`project_id` set to the path's project, and is served by the project's\nown cell (ADR 103 §8), so an edge routes it by its path.\n\n`query`, `types` and `limit_per_type` work as they do for `search`.\n`searched_project_ids` names the path's project, and `more_projects` is\nalways false.\n\nAuthenticate with the project secret (`oauth2`) or a console session\ncookie (`sessionCookie`). A secret of another project is refused with\n`403` `auth.project_mismatch`, as on every path of a project. An access\ntoken issued for a person also needs the read scope of each type it\nnames in `types`.\n",
+        "tags": [
+          "Search"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "requestBody": {
+          "description": "The text to find and the types to look for.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/search-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The best matches of each requested type in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/search-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/searchProject-bad-request",
+            "description": "Invalid request, for example no `types`."
+          },
+          "401": {
+            "$ref": "#/components/responses/searchProject-unauthorized",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/searchProject-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/searchProject-not-found",
             "description": "Project not found."
           },
           "421": {
@@ -35470,6 +35563,10 @@
             "type": "boolean",
             "default": true,
             "description": "Whether the server creates a default user schema and flow for the project.\nCLI-managed projects set this to `false` and upload their local `.zitadel/`\nfiles through the schema and flow APIs.\n"
+          },
+          "team_id": {
+            "$ref": "#/components/schemas/team-id",
+            "description": "The team of the platform that owns the project from the start: one the\nperson whose token creates it is an active admin of, such as a company\nteam, in place of their personal team. Only a person's token chooses\none. Without a `residency`, the project goes to this team's default\nresidency.\n"
           }
         }
       },
@@ -35515,7 +35612,7 @@
           },
           "team_id": {
             "$ref": "#/components/schemas/team-id",
-            "description": "The team that owns the project: the personal team of the person whose\ntoken created it. Absent when the request carried no credential, since\nsuch a project has no owning team until it is claimed.\n"
+            "description": "The team that owns the project: the one the request's `team_id` named,\nor else the personal team of the person whose token created it. Absent\nwhen the request carried no credential, since such a project has no\nowning team until it is claimed.\n"
           },
           "claimed": {
             "type": "boolean",
@@ -35609,7 +35706,7 @@
         ]
       },
       "proj-residency_anonymous": {
-        "description": "Only a person who is signed in chooses a residency: leave it out to create the project in the nearest cell, or sign in.\n\nError code: proj.residency_anonymous\n",
+        "description": "A residency is chosen only by a create that carries a person's token, a personal access token or an OAuth access token; a console session does not count. Leave it out to create the project in the nearest cell, or send a token.\n\nError code: proj.residency_anonymous\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -35640,6 +35737,26 @@
               "code": {
                 "type": "string",
                 "const": "proj.residency_unsupported"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "proj-team_anonymous": {
+        "description": "A team is chosen only by a create that carries a person's token, a personal access token or an OAuth access token; a project secret or a console session does not count. Leave team_id out to create the project unowned, or send a token of an admin of the team.\n\nError code: proj.team_anonymous\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.team_anonymous"
               }
             },
             "required": [
@@ -35680,6 +35797,26 @@
               "code": {
                 "type": "string",
                 "const": "claim.personal_team_not_active"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-admin_required": {
+        "description": "Only an admin of the team may have it hold a project. Ask one of its admins to make you an admin of it, or name another team.\n\nError code: team.admin_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.admin_required"
               }
             },
             "required": [
@@ -38302,7 +38439,7 @@
           "other_cell_project_ids": {
             "type": "array",
             "uniqueItems": true,
-            "description": "The projects, among the newest the person can act on, whose data lives\nin another cell of the deployment, newest first. This search did not\nread them, since only their cell holds their data: search each one by\nnaming it in `project_id`, which reaches its cell. Empty\nwhen the request names a project, uses a project secret, or the\ndeployment has no other cells.\n",
+            "description": "The projects, among the newest the person can act on, whose data lives\nin another cell of the deployment, newest first. This search did not\nread them, since only their cell holds their data: search each one at\n`POST /projects/{project_id}/search`, which reaches its cell. Empty\nwhen the request names a project, uses a project secret, or the\ndeployment has no other cells.\n",
             "items": {
               "$ref": "#/components/schemas/project-id"
             }
@@ -48143,7 +48280,7 @@
         "summary": "proj.residency_anonymous",
         "value": {
           "code": "proj.residency_anonymous",
-          "message": "Only a person who is signed in chooses a residency: leave it out to create the project in the nearest cell, or sign in."
+          "message": "A residency is chosen only by a create that carries a person's token, a personal access token or an OAuth access token; a console session does not count. Leave it out to create the project in the nearest cell, or send a token."
         }
       },
       "proj-residency_unsupported": {
@@ -48151,6 +48288,13 @@
         "value": {
           "code": "proj.residency_unsupported",
           "message": "This server keeps every project where it runs and takes no residency."
+        }
+      },
+      "proj-team_anonymous": {
+        "summary": "proj.team_anonymous",
+        "value": {
+          "code": "proj.team_anonymous",
+          "message": "A team is chosen only by a create that carries a person's token, a personal access token or an OAuth access token; a project secret or a console session does not count. Leave team_id out to create the project unowned, or send a token of an admin of the team."
         }
       },
       "claim-no_personal_team": {
@@ -48165,6 +48309,13 @@
         "value": {
           "code": "claim.personal_team_not_active",
           "message": "The user's personal team in the platform project is not active."
+        }
+      },
+      "team-admin_required": {
+        "summary": "team.admin_required",
+        "value": {
+          "code": "team.admin_required",
+          "message": "Only an admin of the team may have it hold a project. Ask one of its admins to make you an admin of it, or name another team."
         }
       },
       "origin-kind_conflict": {
@@ -54986,6 +55137,9 @@
                   "$ref": "#/components/schemas/proj-residency_unsupported"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-team_anonymous"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 }
               ],
@@ -54999,6 +55153,7 @@
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
                   "proj.residency_anonymous": "#/components/schemas/proj-residency_anonymous",
                   "proj.residency_unsupported": "#/components/schemas/proj-residency_unsupported",
+                  "proj.team_anonymous": "#/components/schemas/proj-team_anonymous",
                   "req.invalid": "#/components/schemas/req-invalid"
                 }
               }
@@ -55025,6 +55180,9 @@
               "proj.residency_unsupported": {
                 "$ref": "#/components/examples/proj-residency_unsupported"
               },
+              "proj.team_anonymous": {
+                "$ref": "#/components/examples/proj-team_anonymous"
+              },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
               }
@@ -55046,6 +55204,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/claim-personal_team_not_active"
+                },
+                {
+                  "$ref": "#/components/schemas/team-admin_required"
                 }
               ],
               "discriminator": {
@@ -55053,7 +55214,8 @@
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "claim.no_personal_team": "#/components/schemas/claim-no_personal_team",
-                  "claim.personal_team_not_active": "#/components/schemas/claim-personal_team_not_active"
+                  "claim.personal_team_not_active": "#/components/schemas/claim-personal_team_not_active",
+                  "team.admin_required": "#/components/schemas/team-admin_required"
                 }
               }
             },
@@ -55066,6 +55228,34 @@
               },
               "claim.personal_team_not_active": {
                 "$ref": "#/components/examples/claim-personal_team_not_active"
+              },
+              "team.admin_required": {
+                "$ref": "#/components/examples/team-admin_required"
+              }
+            }
+          }
+        }
+      },
+      "createProject-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/team-team_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "team.team_not_found": "#/components/schemas/team-team_not_found"
+                }
+              }
+            },
+            "examples": {
+              "team.team_not_found": {
+                "$ref": "#/components/examples/team-team_not_found"
               }
             }
           }
@@ -58501,6 +58691,162 @@
         }
       },
       "search-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-project_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "team.project_not_found": "#/components/schemas/team-project_not_found"
+                }
+              }
+            },
+            "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "team.project_not_found": {
+                "$ref": "#/components/examples/team-project_not_found"
+              }
+            }
+          }
+        }
+      },
+      "searchProject-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/flowdef-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-missing_project_id"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "flowdef.invalid": "#/components/schemas/flowdef-invalid",
+                  "flowdef.missing_project_id": "#/components/schemas/flowdef-missing_project_id",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "flowdef.invalid": {
+                "$ref": "#/components/examples/flowdef-invalid"
+              },
+              "flowdef.missing_project_id": {
+                "$ref": "#/components/examples/flowdef-missing_project_id"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "searchProject-unauthorized": {
+        "description": "Unauthorized",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-token_invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "sess.token_invalid": "#/components/schemas/sess-token_invalid"
+                }
+              }
+            },
+            "examples": {
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "sess.token_invalid": {
+                "$ref": "#/components/examples/sess-token_invalid"
+              }
+            }
+          }
+        }
+      },
+      "searchProject-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "proj.permission_denied": "#/components/schemas/proj-permission_denied",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "proj.permission_denied": {
+                "$ref": "#/components/examples/proj-permission_denied"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              }
+            }
+          }
+        }
+      },
+      "searchProject-not-found": {
         "description": "Not Found",
         "content": {
           "application/json": {

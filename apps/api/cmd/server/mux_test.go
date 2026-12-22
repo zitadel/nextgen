@@ -348,7 +348,10 @@ func TestBuildHTTPMuxServesTheMCPEndpointsMetadata(t *testing.T) {
 func TestBuildHTTPMuxMountsTheIDPCallback(t *testing.T) {
 	mux := newTestMux(t, uiConfig(false))
 
-	for _, path := range []string{api.IDPCallbackPath("google"), api.IDPCallbackUpstreamPath("google")} {
+	for _, path := range []string{
+		api.IDPCallbackPath("google"), api.IDPCallbackUpstreamPath("google"),
+		api.IDPProjectCallbackPath("proj_local_01J", "google"), api.IDPProjectCallbackUpstreamPath("proj_local_01J", "google"),
+	} {
 		rec := get(t, mux, path+"?state=s&code=c")
 		assert.Equal(t, "idp-callback", rec.Header().Get("X-Test-Handler"), path)
 		assert.Empty(t, rec.Header().Get("Deprecation"), path)
@@ -381,7 +384,10 @@ func (s *slugRecorder) Process(_ context.Context, in service.FlowSSOCallbackInpu
 // request would drop the path wildcard, and every callback would then fail the
 // connection check.
 func TestBuildHTTPMuxHandsTheCallbackItsConnectionSlug(t *testing.T) {
-	for _, path := range []string{api.IDPCallbackPath("google"), api.IDPCallbackUpstreamPath("google")} {
+	for _, path := range []string{
+		api.IDPCallbackPath("google"), api.IDPCallbackUpstreamPath("google"),
+		api.IDPProjectCallbackPath("proj_local_01J", "google"), api.IDPProjectCallbackUpstreamPath("proj_local_01J", "google"),
+	} {
 		recorder := &slugRecorder{}
 		mux, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), api.NewIDPCallbackHandler(recorder),
 			staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil),

@@ -7442,28 +7442,39 @@ func (s *Server) handleCreatePlatformUserPasskeyRegistrationRequest(args [1]stri
 // A project is the top-level boundary that holds users, sessions and configuration.
 //
 // With a person's token, an access token issued for them or one of their personal access tokens, the
-// project is owned from the start by the person's personal team in the platform project, as a claim
-// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
-// without an active personal team is refused, with `claim.no_personal_team` or
-// `claim.personal_team_not_active`.
+// project is owned from the start by a team of the platform project, as a claim would attach it, and
+// the answer's `team_id` names that team. The token needs the `project.write` scope.
+//
+// The request's `team_id` names that team: it must be an active team of the platform project that the
+// person is an active admin of. A team that does not exist, lives in another project, is deactivated
+// or does not have the person as an active member is refused alike with `404 team.team_not_found`, so
+// nobody learns of a team they cannot see; list yours with `listMyPlatformTeams`
+// (`GET /platform/users/me/teams`). A team the person belongs to without being its admin is
+// `403 team.admin_required`. Without `team_id`, the person's personal team owns the project, which
+// each person has exactly one of; a person without an active one is refused, with
+// `claim.no_personal_team` or `claim.personal_team_not_active`. Nothing is created when the team is
+// refused.
 //
 // In a deployment with cells, the project is created in a cell and claimed on the platform. A person
-// names the cell with `residency`, or their personal team's default residency is used, or the
-// platform's built-in cell when it names none. When a request without `residency` reaches another cell
-// than that default, nothing is created and the answer is a `307` whose `Location` is this request
-// with `residency` set: send it again there with the same method, body and credential, as an HTTP
-// client that follows redirects does. When `residency` names another cell than the one the request
-// reached, the answer is `421 cell.misdirected` naming the right cell. A residency that names no cell
-// a project can be created in is `400 proj.residency_unknown`, and one on a server without cells is
+// names the cell with `residency`; without it the project goes to the default residency of the team
+// that owns it, the one `team_id` names or else their personal team, or to the platform's built-in
+// cell when that team names none. When a request without `residency` reaches another cell than that
+// default, nothing is created and the answer is a `307` whose `Location` is this request with
+// `residency` set: send it again there with the same method, body and credential, as an HTTP client
+// that follows redirects does. When `residency` names another cell than the one the request reached,
+// the answer is `421 cell.misdirected` naming the right cell. A residency that names no cell a project
+// can be created in is `400 proj.residency_unknown`, and one on a server without cells is
 // `400 proj.residency_unsupported`. When the platform refuses the person's credential, the project is
 // not kept and the answer is `401`. When the platform refuses the claim for another reason, or cannot
-// be reached, the project is kept unclaimed and `claimed` is `false`: claim it later with its project
-// secret.
+// be reached, a create that names `team_id` is not kept either, and the answer is that failure, since
+// a later claim could not attach the named team; without `team_id` the project is kept unclaimed and
+// `claimed` is `false`: claim it later with its project secret.
 //
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
 // credential here: a secret names no person whose team could own the project. Such a create names no
-// residency (`400 proj.residency_anonymous`): it is created in the cell it reaches, the nearest one.
+// residency (`400 proj.residency_anonymous`) and no team (`400 proj.team_anonymous`): it is created in
+// the cell it reaches, the nearest one.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 // project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
@@ -48297,6 +48308,236 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 	}
 
 	if err := encodeSearchResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleSearchProjectRequest handles searchProject operation.
+//
+// Finds the resources of one project that match a text, across resource types. It answers as `search`
+// (`POST /platform/search`) does with `project_id` set to the path's project, and is served by the
+// project's own cell (ADR 103 §8), so an edge routes it by its path.
+//
+// `query`, `types` and `limit_per_type` work as they do for `search`. `searched_project_ids` names the
+// path's project, and `more_projects` is always false.
+//
+// Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
+// secret of another project is refused with `403` `auth.project_mismatch`, as on every path of a
+// project. An access token issued for a person also needs the read scope of each type it names in
+// `types`.
+//
+// POST /projects/{project_id}/search
+func (s *Server) handleSearchProjectRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("searchProject"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/search"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), SearchProjectOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SearchProjectOperation,
+			ID:   "searchProject",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, SearchProjectOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+		{
+			sctx, ok, err := s.securitySessionCookie(ctx, SearchProjectOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "SessionCookie",
+					Err:              err,
+				}
+				defer recordError("Security:SessionCookie", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 1
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeSearchProjectParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeSearchProjectRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response SearchProjectRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SearchProjectOperation,
+			OperationSummary: "Search a project's resources",
+			OperationID:      "searchProject",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *SearchRequest
+			Params   = SearchProjectParams
+			Response = SearchProjectRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSearchProjectParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SearchProject(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SearchProject(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSearchProjectResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

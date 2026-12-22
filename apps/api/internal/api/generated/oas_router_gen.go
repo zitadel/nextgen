@@ -43,7 +43,7 @@ var (
 	rn45AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
 	}
-	rn297AllowedHeaders = map[string]string{
+	rn299AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type,Idempotency-Key",
 	}
 	rn47AllowedHeaders = map[string]string{
@@ -113,7 +113,7 @@ var (
 	rn49AllowedHeaders = map[string]string{
 		"POST": "Content-Type,Origin",
 	}
-	rn291AllowedHeaders = map[string]string{
+	rn293AllowedHeaders = map[string]string{
 		"POST": "Content-Type,Origin",
 	}
 	rn1AllowedHeaders = map[string]string{
@@ -336,7 +336,7 @@ var (
 	rn29AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
 	}
-	rn294AllowedHeaders = map[string]string{
+	rn296AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type,Idempotency-Key",
 	}
 	rn31AllowedHeaders = map[string]string{
@@ -411,7 +411,7 @@ var (
 	rn34AllowedHeaders = map[string]string{
 		"POST": "Content-Type,Origin",
 	}
-	rn290AllowedHeaders = map[string]string{
+	rn292AllowedHeaders = map[string]string{
 		"POST": "Content-Type,Origin",
 	}
 	rn35AllowedHeaders = map[string]string{
@@ -485,6 +485,9 @@ var (
 	}
 	rn195AllowedHeaders = map[string]string{
 		"GET": "Authorization",
+	}
+	rn291AllowedHeaders = map[string]string{
+		"POST": "Authorization,Content-Type",
 	}
 	rn64AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
@@ -1093,7 +1096,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 														default:
 															s.notAllowed(w, r, notAllowedParams{
 																allowedMethods: "POST",
-																allowedHeaders: rn297AllowedHeaders,
+																allowedHeaders: rn299AllowedHeaders,
 																acceptPost:     "application/json",
 																acceptPatch:    "",
 															})
@@ -1861,7 +1864,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 											default:
 												s.notAllowed(w, r, notAllowedParams{
 													allowedMethods: "POST",
-													allowedHeaders: rn291AllowedHeaders,
+													allowedHeaders: rn293AllowedHeaders,
 													acceptPost:     "application/json",
 													acceptPatch:    "",
 												})
@@ -4362,7 +4365,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 															default:
 																s.notAllowed(w, r, notAllowedParams{
 																	allowedMethods: "POST",
-																	allowedHeaders: rn294AllowedHeaders,
+																	allowedHeaders: rn296AllowedHeaders,
 																	acceptPost:     "application/json",
 																	acceptPatch:    "",
 																})
@@ -5261,7 +5264,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 												default:
 													s.notAllowed(w, r, notAllowedParams{
 														allowedMethods: "POST",
-														allowedHeaders: rn290AllowedHeaders,
+														allowedHeaders: rn292AllowedHeaders,
 														acceptPost:     "application/json",
 														acceptPatch:    "",
 													})
@@ -6050,105 +6053,86 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 									}
 
-								case 'e': // Prefix: "essions"
+								case 'e': // Prefix: "e"
 
-									if l := len("essions"); len(elem) >= l && elem[0:l] == "essions" {
+									if l := len("e"); len(elem) >= l && elem[0:l] == "e" {
 										elem = elem[l:]
 									} else {
 										break
 									}
 
 									if len(elem) == 0 {
-										switch r.Method {
-										case "POST":
-											s.handleCreateSessionRequest([1]string{
-												args[0],
-											}, elemIsEscaped, w, r)
-										default:
-											s.notAllowed(w, r, notAllowedParams{
-												allowedMethods: "POST",
-												allowedHeaders: rn64AllowedHeaders,
-												acceptPost:     "application/json",
-												acceptPatch:    "",
-											})
-										}
-
-										return
+										break
 									}
 									switch elem[0] {
-									case '/': // Prefix: "/"
+									case 'a': // Prefix: "arch"
 
-										if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+										if l := len("arch"); len(elem) >= l && elem[0:l] == "arch" {
 											elem = elem[l:]
 										} else {
 											break
 										}
 
 										if len(elem) == 0 {
+											// Leaf node.
+											switch r.Method {
+											case "POST":
+												s.handleSearchProjectRequest([1]string{
+													args[0],
+												}, elemIsEscaped, w, r)
+											default:
+												s.notAllowed(w, r, notAllowedParams{
+													allowedMethods: "POST",
+													allowedHeaders: rn291AllowedHeaders,
+													acceptPost:     "application/json",
+													acceptPatch:    "",
+												})
+											}
+
+											return
+										}
+
+									case 's': // Prefix: "ssions"
+
+										if l := len("ssions"); len(elem) >= l && elem[0:l] == "ssions" {
+											elem = elem[l:]
+										} else {
 											break
 										}
+
+										if len(elem) == 0 {
+											switch r.Method {
+											case "POST":
+												s.handleCreateSessionRequest([1]string{
+													args[0],
+												}, elemIsEscaped, w, r)
+											default:
+												s.notAllowed(w, r, notAllowedParams{
+													allowedMethods: "POST",
+													allowedHeaders: rn64AllowedHeaders,
+													acceptPost:     "application/json",
+													acceptPatch:    "",
+												})
+											}
+
+											return
+										}
 										switch elem[0] {
-										case 'e': // Prefix: "exchange"
-											origElem := elem
-											if l := len("exchange"); len(elem) >= l && elem[0:l] == "exchange" {
+										case '/': // Prefix: "/"
+
+											if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 												elem = elem[l:]
 											} else {
 												break
 											}
 
 											if len(elem) == 0 {
-												// Leaf node.
-												switch r.Method {
-												case "POST":
-													s.handleExchangeHandoffRequest([1]string{
-														args[0],
-													}, elemIsEscaped, w, r)
-												default:
-													s.notAllowed(w, r, notAllowedParams{
-														allowedMethods: "POST",
-														allowedHeaders: rn100AllowedHeaders,
-														acceptPost:     "application/json",
-														acceptPatch:    "",
-													})
-												}
-
-												return
-											}
-
-											elem = origElem
-										case 'm': // Prefix: "me"
-											origElem := elem
-											if l := len("me"); len(elem) >= l && elem[0:l] == "me" {
-												elem = elem[l:]
-											} else {
 												break
-											}
-
-											if len(elem) == 0 {
-												switch r.Method {
-												case "DELETE":
-													s.handleRevokeMySessionRequest([1]string{
-														args[0],
-													}, elemIsEscaped, w, r)
-												case "GET":
-													s.handleGetMySessionRequest([1]string{
-														args[0],
-													}, elemIsEscaped, w, r)
-												default:
-													s.notAllowed(w, r, notAllowedParams{
-														allowedMethods: "DELETE,GET",
-														allowedHeaders: nil,
-														acceptPost:     "",
-														acceptPatch:    "",
-													})
-												}
-
-												return
 											}
 											switch elem[0] {
-											case '/': // Prefix: "/csrf"
-
-												if l := len("/csrf"); len(elem) >= l && elem[0:l] == "/csrf" {
+											case 'e': // Prefix: "exchange"
+												origElem := elem
+												if l := len("exchange"); len(elem) >= l && elem[0:l] == "exchange" {
 													elem = elem[l:]
 												} else {
 													break
@@ -6157,13 +6141,44 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 												if len(elem) == 0 {
 													// Leaf node.
 													switch r.Method {
-													case "GET":
-														s.handleGetMySessionCsrfTokenRequest([1]string{
+													case "POST":
+														s.handleExchangeHandoffRequest([1]string{
 															args[0],
 														}, elemIsEscaped, w, r)
 													default:
 														s.notAllowed(w, r, notAllowedParams{
-															allowedMethods: "GET",
+															allowedMethods: "POST",
+															allowedHeaders: rn100AllowedHeaders,
+															acceptPost:     "application/json",
+															acceptPatch:    "",
+														})
+													}
+
+													return
+												}
+
+												elem = origElem
+											case 'm': // Prefix: "me"
+												origElem := elem
+												if l := len("me"); len(elem) >= l && elem[0:l] == "me" {
+													elem = elem[l:]
+												} else {
+													break
+												}
+
+												if len(elem) == 0 {
+													switch r.Method {
+													case "DELETE":
+														s.handleRevokeMySessionRequest([1]string{
+															args[0],
+														}, elemIsEscaped, w, r)
+													case "GET":
+														s.handleGetMySessionRequest([1]string{
+															args[0],
+														}, elemIsEscaped, w, r)
+													default:
+														s.notAllowed(w, r, notAllowedParams{
+															allowedMethods: "DELETE,GET",
 															allowedHeaders: nil,
 															acceptPost:     "",
 															acceptPatch:    "",
@@ -6172,30 +6187,93 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 													return
 												}
+												switch elem[0] {
+												case '/': // Prefix: "/csrf"
 
+													if l := len("/csrf"); len(elem) >= l && elem[0:l] == "/csrf" {
+														elem = elem[l:]
+													} else {
+														break
+													}
+
+													if len(elem) == 0 {
+														// Leaf node.
+														switch r.Method {
+														case "GET":
+															s.handleGetMySessionCsrfTokenRequest([1]string{
+																args[0],
+															}, elemIsEscaped, w, r)
+														default:
+															s.notAllowed(w, r, notAllowedParams{
+																allowedMethods: "GET",
+																allowedHeaders: nil,
+																acceptPost:     "",
+																acceptPatch:    "",
+															})
+														}
+
+														return
+													}
+
+												}
+
+												elem = origElem
+											case 'q': // Prefix: "query"
+												origElem := elem
+												if l := len("query"); len(elem) >= l && elem[0:l] == "query" {
+													elem = elem[l:]
+												} else {
+													break
+												}
+
+												if len(elem) == 0 {
+													// Leaf node.
+													switch r.Method {
+													case "POST":
+														s.handleQuerySessionsRequest([1]string{
+															args[0],
+														}, elemIsEscaped, w, r)
+													default:
+														s.notAllowed(w, r, notAllowedParams{
+															allowedMethods: "POST",
+															allowedHeaders: rn262AllowedHeaders,
+															acceptPost:     "application/json",
+															acceptPatch:    "",
+														})
+													}
+
+													return
+												}
+
+												elem = origElem
 											}
-
-											elem = origElem
-										case 'q': // Prefix: "query"
-											origElem := elem
-											if l := len("query"); len(elem) >= l && elem[0:l] == "query" {
-												elem = elem[l:]
-											} else {
+											// Param: "session_id"
+											// Leaf parameter, slashes are prohibited
+											idx := strings.IndexByte(elem, '/')
+											if idx >= 0 {
 												break
 											}
+											args[1] = elem
+											elem = ""
 
 											if len(elem) == 0 {
 												// Leaf node.
 												switch r.Method {
-												case "POST":
-													s.handleQuerySessionsRequest([1]string{
+												case "DELETE":
+													s.handleRevokeSessionRequest([2]string{
 														args[0],
+														args[1],
+													}, elemIsEscaped, w, r)
+												case "GET":
+													s.handleGetSessionRequest([2]string{
+														args[0],
+														args[1],
 													}, elemIsEscaped, w, r)
 												default:
 													s.notAllowed(w, r, notAllowedParams{
-														allowedMethods: "POST",
-														allowedHeaders: rn262AllowedHeaders,
-														acceptPost:     "application/json",
+														allowedMethods: "DELETE,GET",
+														allowedHeaders: rn196AllowedHeaders,
+														acceptPost:     "",
 														acceptPatch:    "",
 													})
 												}
@@ -6203,40 +6281,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 												return
 											}
 
-											elem = origElem
-										}
-										// Param: "session_id"
-										// Leaf parameter, slashes are prohibited
-										idx := strings.IndexByte(elem, '/')
-										if idx >= 0 {
-											break
-										}
-										args[1] = elem
-										elem = ""
-
-										if len(elem) == 0 {
-											// Leaf node.
-											switch r.Method {
-											case "DELETE":
-												s.handleRevokeSessionRequest([2]string{
-													args[0],
-													args[1],
-												}, elemIsEscaped, w, r)
-											case "GET":
-												s.handleGetSessionRequest([2]string{
-													args[0],
-													args[1],
-												}, elemIsEscaped, w, r)
-											default:
-												s.notAllowed(w, r, notAllowedParams{
-													allowedMethods: "DELETE,GET",
-													allowedHeaders: rn196AllowedHeaders,
-													acceptPost:     "",
-													acceptPatch:    "",
-												})
-											}
-
-											return
 										}
 
 									}
@@ -12828,104 +12872,82 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 
 									}
 
-								case 'e': // Prefix: "essions"
+								case 'e': // Prefix: "e"
 
-									if l := len("essions"); len(elem) >= l && elem[0:l] == "essions" {
+									if l := len("e"); len(elem) >= l && elem[0:l] == "e" {
 										elem = elem[l:]
 									} else {
 										break
 									}
 
 									if len(elem) == 0 {
-										switch method {
-										case "POST":
-											r.name = CreateSessionOperation
-											r.summary = "Create an anonymous session"
-											r.operationID = "createSession"
-											r.operationGroup = ""
-											r.pathPattern = "/projects/{project_id}/sessions"
-											r.args = args
-											r.count = 1
-											return r, true
-										default:
-											return
-										}
+										break
 									}
 									switch elem[0] {
-									case '/': // Prefix: "/"
+									case 'a': // Prefix: "arch"
 
-										if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+										if l := len("arch"); len(elem) >= l && elem[0:l] == "arch" {
 											elem = elem[l:]
 										} else {
 											break
 										}
 
 										if len(elem) == 0 {
+											// Leaf node.
+											switch method {
+											case "POST":
+												r.name = SearchProjectOperation
+												r.summary = "Search a project's resources"
+												r.operationID = "searchProject"
+												r.operationGroup = ""
+												r.pathPattern = "/projects/{project_id}/search"
+												r.args = args
+												r.count = 1
+												return r, true
+											default:
+												return
+											}
+										}
+
+									case 's': // Prefix: "ssions"
+
+										if l := len("ssions"); len(elem) >= l && elem[0:l] == "ssions" {
+											elem = elem[l:]
+										} else {
 											break
 										}
+
+										if len(elem) == 0 {
+											switch method {
+											case "POST":
+												r.name = CreateSessionOperation
+												r.summary = "Create an anonymous session"
+												r.operationID = "createSession"
+												r.operationGroup = ""
+												r.pathPattern = "/projects/{project_id}/sessions"
+												r.args = args
+												r.count = 1
+												return r, true
+											default:
+												return
+											}
+										}
 										switch elem[0] {
-										case 'e': // Prefix: "exchange"
-											origElem := elem
-											if l := len("exchange"); len(elem) >= l && elem[0:l] == "exchange" {
+										case '/': // Prefix: "/"
+
+											if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
 												elem = elem[l:]
 											} else {
 												break
 											}
 
 											if len(elem) == 0 {
-												// Leaf node.
-												switch method {
-												case "POST":
-													r.name = ExchangeHandoffOperation
-													r.summary = "Exchange a handoff token for a session"
-													r.operationID = "exchangeHandoff"
-													r.operationGroup = ""
-													r.pathPattern = "/projects/{project_id}/sessions/exchange"
-													r.args = args
-													r.count = 1
-													return r, true
-												default:
-													return
-												}
-											}
-
-											elem = origElem
-										case 'm': // Prefix: "me"
-											origElem := elem
-											if l := len("me"); len(elem) >= l && elem[0:l] == "me" {
-												elem = elem[l:]
-											} else {
 												break
-											}
-
-											if len(elem) == 0 {
-												switch method {
-												case "DELETE":
-													r.name = RevokeMySessionOperation
-													r.summary = "Revoke my session"
-													r.operationID = "revokeMySession"
-													r.operationGroup = ""
-													r.pathPattern = "/projects/{project_id}/sessions/me"
-													r.args = args
-													r.count = 1
-													return r, true
-												case "GET":
-													r.name = GetMySessionOperation
-													r.summary = "Get my session"
-													r.operationID = "getMySession"
-													r.operationGroup = ""
-													r.pathPattern = "/projects/{project_id}/sessions/me"
-													r.args = args
-													r.count = 1
-													return r, true
-												default:
-													return
-												}
 											}
 											switch elem[0] {
-											case '/': // Prefix: "/csrf"
-
-												if l := len("/csrf"); len(elem) >= l && elem[0:l] == "/csrf" {
+											case 'e': // Prefix: "exchange"
+												origElem := elem
+												if l := len("exchange"); len(elem) >= l && elem[0:l] == "exchange" {
 													elem = elem[l:]
 												} else {
 													break
@@ -12934,12 +12956,12 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												if len(elem) == 0 {
 													// Leaf node.
 													switch method {
-													case "GET":
-														r.name = GetMySessionCsrfTokenOperation
-														r.summary = "Get my session's CSRF token"
-														r.operationID = "getMySessionCsrfToken"
+													case "POST":
+														r.name = ExchangeHandoffOperation
+														r.summary = "Exchange a handoff token for a session"
+														r.operationID = "exchangeHandoff"
 														r.operationGroup = ""
-														r.pathPattern = "/projects/{project_id}/sessions/me/csrf"
+														r.pathPattern = "/projects/{project_id}/sessions/exchange"
 														r.args = args
 														r.count = 1
 														return r, true
@@ -12948,69 +12970,130 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													}
 												}
 
-											}
+												elem = origElem
+											case 'm': // Prefix: "me"
+												origElem := elem
+												if l := len("me"); len(elem) >= l && elem[0:l] == "me" {
+													elem = elem[l:]
+												} else {
+													break
+												}
 
-											elem = origElem
-										case 'q': // Prefix: "query"
-											origElem := elem
-											if l := len("query"); len(elem) >= l && elem[0:l] == "query" {
-												elem = elem[l:]
-											} else {
+												if len(elem) == 0 {
+													switch method {
+													case "DELETE":
+														r.name = RevokeMySessionOperation
+														r.summary = "Revoke my session"
+														r.operationID = "revokeMySession"
+														r.operationGroup = ""
+														r.pathPattern = "/projects/{project_id}/sessions/me"
+														r.args = args
+														r.count = 1
+														return r, true
+													case "GET":
+														r.name = GetMySessionOperation
+														r.summary = "Get my session"
+														r.operationID = "getMySession"
+														r.operationGroup = ""
+														r.pathPattern = "/projects/{project_id}/sessions/me"
+														r.args = args
+														r.count = 1
+														return r, true
+													default:
+														return
+													}
+												}
+												switch elem[0] {
+												case '/': // Prefix: "/csrf"
+
+													if l := len("/csrf"); len(elem) >= l && elem[0:l] == "/csrf" {
+														elem = elem[l:]
+													} else {
+														break
+													}
+
+													if len(elem) == 0 {
+														// Leaf node.
+														switch method {
+														case "GET":
+															r.name = GetMySessionCsrfTokenOperation
+															r.summary = "Get my session's CSRF token"
+															r.operationID = "getMySessionCsrfToken"
+															r.operationGroup = ""
+															r.pathPattern = "/projects/{project_id}/sessions/me/csrf"
+															r.args = args
+															r.count = 1
+															return r, true
+														default:
+															return
+														}
+													}
+
+												}
+
+												elem = origElem
+											case 'q': // Prefix: "query"
+												origElem := elem
+												if l := len("query"); len(elem) >= l && elem[0:l] == "query" {
+													elem = elem[l:]
+												} else {
+													break
+												}
+
+												if len(elem) == 0 {
+													// Leaf node.
+													switch method {
+													case "POST":
+														r.name = QuerySessionsOperation
+														r.summary = "Query sessions"
+														r.operationID = "querySessions"
+														r.operationGroup = ""
+														r.pathPattern = "/projects/{project_id}/sessions/query"
+														r.args = args
+														r.count = 1
+														return r, true
+													default:
+														return
+													}
+												}
+
+												elem = origElem
+											}
+											// Param: "session_id"
+											// Leaf parameter, slashes are prohibited
+											idx := strings.IndexByte(elem, '/')
+											if idx >= 0 {
 												break
 											}
+											args[1] = elem
+											elem = ""
 
 											if len(elem) == 0 {
 												// Leaf node.
 												switch method {
-												case "POST":
-													r.name = QuerySessionsOperation
-													r.summary = "Query sessions"
-													r.operationID = "querySessions"
+												case "DELETE":
+													r.name = RevokeSessionOperation
+													r.summary = "Revoke a session"
+													r.operationID = "revokeSession"
 													r.operationGroup = ""
-													r.pathPattern = "/projects/{project_id}/sessions/query"
+													r.pathPattern = "/projects/{project_id}/sessions/{session_id}"
 													r.args = args
-													r.count = 1
+													r.count = 2
+													return r, true
+												case "GET":
+													r.name = GetSessionOperation
+													r.summary = "Get a session by ID"
+													r.operationID = "getSession"
+													r.operationGroup = ""
+													r.pathPattern = "/projects/{project_id}/sessions/{session_id}"
+													r.args = args
+													r.count = 2
 													return r, true
 												default:
 													return
 												}
 											}
 
-											elem = origElem
-										}
-										// Param: "session_id"
-										// Leaf parameter, slashes are prohibited
-										idx := strings.IndexByte(elem, '/')
-										if idx >= 0 {
-											break
-										}
-										args[1] = elem
-										elem = ""
-
-										if len(elem) == 0 {
-											// Leaf node.
-											switch method {
-											case "DELETE":
-												r.name = RevokeSessionOperation
-												r.summary = "Revoke a session"
-												r.operationID = "revokeSession"
-												r.operationGroup = ""
-												r.pathPattern = "/projects/{project_id}/sessions/{session_id}"
-												r.args = args
-												r.count = 2
-												return r, true
-											case "GET":
-												r.name = GetSessionOperation
-												r.summary = "Get a session by ID"
-												r.operationID = "getSession"
-												r.operationGroup = ""
-												r.pathPattern = "/projects/{project_id}/sessions/{session_id}"
-												r.args = args
-												r.count = 2
-												return r, true
-											default:
-												return
-											}
 										}
 
 									}

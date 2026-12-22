@@ -20,6 +20,7 @@ import (
 	generated "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/cell/cphttp"
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
 	"go.opentelemetry.io/otel"
@@ -75,15 +76,18 @@ func (h *Harness) newTestServer(t testing.TB, servers api.Servers) *httptest.Ser
 		h.EnsureKeyService(t),
 		h.EnsureVariableService(t),
 		h.EnsureHttpClient(t),
-	)))
+	)).WithCell(domain.DefaultCellID))
 	// The same paths as the production mux (buildHTTPMux), not its
-	// middleware chain: the callback on both its spellings, then the API's
+	// middleware chain: the callback on its spellings with and without the
+	// project (ADR 103 §12), then the API's
 	// mounts (prefix, OpenAPI document, probes and root alias). Only the
 	// API's chain is checked against the spec: the callback and the
 	// document are no operations.
 	mux := http.NewServeMux()
 	mux.Handle(api.IDPCallbackPattern, callback)
 	mux.Handle(api.IDPCallbackUpstreamPattern, callback)
+	mux.Handle(api.IDPProjectCallbackPattern, callback)
+	mux.Handle(api.IDPProjectCallbackUpstreamPattern, callback)
 	api.MountAPI(mux, func(next http.Handler) http.Handler {
 		return h.SpecChecked(t, h.withServerLog(api.WithSessionStateNoStore(api.WithCSRFRequest(api.WithAuthRequestBinding(api.WithFlowCookies(api.WithBrowserSessionCookie(next)))))))
 	}, h.withServerLog, servers)

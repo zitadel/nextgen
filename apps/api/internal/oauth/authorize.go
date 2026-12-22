@@ -448,6 +448,47 @@ type ProtectedAPI struct {
 	// neither the request nor the assertion names any: the read scopes a
 	// person's token can use. Nil, the issuer takes no assertion.
 	AssertedScopes func() ([]string, error)
+	// Projects are identifiers with {project_id} in them, each naming one
+	// project's own MCP endpoint (ADR 103 §12): a resource that is one of
+	// them with a project's id, or a URL below it as for Narrowed, is that
+	// project's endpoint, which its token carries as its audience.
+	Projects []string
+}
+
+// projectWildcard is how Projects name the project.
+const projectWildcard = "{project_id}"
+
+// projectResource is the identifier of a project's own endpoint requested
+// names, itself or a URL below it, or "" when it names none.
+func (a *ProtectedAPI) projectResource(requested string) string {
+	for _, template := range a.Projects {
+		before, after, ok := strings.Cut(template, projectWildcard)
+		if !ok {
+			continue
+		}
+		rest, ok := strings.CutPrefix(requested, before)
+		if !ok {
+			continue
+		}
+		project, _, _ := strings.Cut(rest, "/")
+		if _, named := domain.ProjectCell(project); !named {
+			continue
+		}
+		identifier := before + project + after
+		if requested == identifier {
+			return identifier
+		}
+		if below, ok := strings.CutPrefix(requested, identifier+"/"); ok && strings.Trim(below, "abcdefghijklmnopqrstuvwxyz0123456789_,/") == "" {
+			return identifier
+		}
+	}
+	return ""
+}
+
+// names reports whether resource is an identifier of the API: one of
+// Identifiers, or a project's own endpoint.
+func (a *ProtectedAPI) names(resource string) bool {
+	return slices.Contains(a.Identifiers, resource) || (resource != "" && a.projectResource(resource) == resource)
 }
 
 // resourceOf is the resource a request names, as the issuer reads it: an
@@ -464,6 +505,9 @@ func (a *ProtectedAPI) resourceOf(requested string) string {
 		if ok && strings.Trim(below, "abcdefghijklmnopqrstuvwxyz0123456789_,/") == "" {
 			return identifier
 		}
+	}
+	if identifier := a.projectResource(requested); identifier != "" {
+		return identifier
 	}
 	return requested
 }
@@ -517,7 +561,7 @@ func (s opServer) definedScopes(platform bool, resource string) ([]string, error
 	if resource == "" {
 		return nil, nil
 	}
-	if !platform || s.platformAPI == nil || !slices.Contains(s.platformAPI.Identifiers, resource) {
+	if !platform || s.platformAPI == nil || !s.platformAPI.names(resource) {
 		return nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource names no API of this issuer")
 	}
 	defined, err := s.platformAPI.Scopes()

@@ -19,3 +19,11 @@ properties:
       Whether the server creates a default user schema and flow for the project.
       CLI-managed projects set this to `false` and upload their local `.zitadel/`
       files through the schema and flow APIs.
+  team_id:
+    $ref: ../../components/schemas/team-id.yaml
+    description: |
+      The team of the platform that owns the project from the start: one the
+      person whose token creates it is an active admin of, such as a company
+      team, in place of their personal team. Only a person's token chooses
+      one. Without a `residency`, the project goes to this team's default
+      residency.

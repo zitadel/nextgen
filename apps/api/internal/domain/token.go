@@ -139,6 +139,8 @@ func (t *Token) ValidatePersisted() error {
 // project's token key ([EncryptionKey.Crypter]): it names that project in the
 // JWE protected header ([JWEHeaderProject]), which [ParseAndValidateToken]
 // requires and a cell sorts the token by before decrypting it (ADR 103 §5).
+// A project secret or preview credential of a project in a cell starts
+// with that cell's [CellSecretPrefix], for the edge to route it by.
 func (t *Token) JWE(encrypter op.Encrypter) (string, error) {
 	payload, err := json.Marshal(t)
 	if err != nil {
@@ -150,19 +152,25 @@ func (t *Token) JWE(encrypter op.Encrypter) (string, error) {
 		return "", ErrInternal(err).WithMessage("failed to encrypt token payload")
 	}
 
-	return token, nil
+	return withCellSecretPrefix(t.Type, t.ProjectID, token), nil
 }
 
 // ParseAndValidateToken decrypts a token the server sealed and returns its
-// payload. A token names its project in the protected header, and that
-// project must be the payload's (ADR 103 §5). A token without the header was
-// sealed by a release before it existed: it is still read, but only for a
-// project whose id names no cell ([LegacyProjectID]), which only such a
-// release created; for any other project it is refused.
+// payload. A cell prefix ([CellSecretPrefix]) is taken off first and must
+// name the cell of the project the protected header names. A token names its
+// project in the protected header, and that project must be the payload's
+// (ADR 103 §5). A token without the header was sealed by a release before it
+// existed: it is still read, but only for a project whose id names no cell
+// ([LegacyProjectID]), which only such a release created, and never with a
+// prefix; for any other project it is refused.
 func ParseAndValidateToken(ctx context.Context, token string, decrypter crypto2.DecrypterFactory) (*Token, error) {
+	cellID, token, prefixed := SplitCellSecret(token)
 	header, err := DecodeStoredKeyJWEHeader(token)
 	if err != nil {
 		return nil, err
+	}
+	if !CellSecretMatches(cellID, prefixed, header.Project) {
+		return nil, ErrInvalidToken().WithDetails("the token's prefix names another cell than its project's")
 	}
 
 	crypt, err := decrypter(ctx, header.KeyID, header.EncryptionAlgorithm)
@@ -185,6 +193,9 @@ func ParseAndValidateToken(ctx context.Context, token string, decrypter crypto2.
 		return nil, ErrInvalidToken().WithDetails("the token names no project")
 	case header.Project != "" && payload.ProjectID != header.Project:
 		return nil, ErrInvalidToken().WithDetails("the token names another project than its payload")
+	}
+	if prefixed && !cellSecretTokenType(payload.Type) {
+		return nil, ErrInvalidToken().WithDetails("only a project's secret carries a cell prefix")
 	}
 
 	return payload, nil

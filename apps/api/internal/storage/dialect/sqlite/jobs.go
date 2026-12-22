@@ -33,7 +33,10 @@ const (
 	insertJobScheduleStmt = `INSERT INTO job_schedules` +
 		` (id, name, period, run_at, attempt)` +
 		` VALUES (?, ?, ?, ?, 0)` +
-		` ON CONFLICT (name) DO UPDATE SET period = excluded.period` +
+		` ON CONFLICT (name) DO UPDATE SET period = excluded.period,` +
+		// A shorter period takes effect now: the next run is never later
+		// than one new period away. A run already due keeps its place.
+		` run_at = MIN(job_schedules.run_at, excluded.run_at)` +
 		` RETURNING ` + jobScheduleColumns
 
 	expireJobsStmt = `

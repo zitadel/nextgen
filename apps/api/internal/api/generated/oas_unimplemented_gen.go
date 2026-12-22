@@ -1105,28 +1105,39 @@ func (UnimplementedHandler) CreatePlatformUserPasskeyRegistration(ctx context.Co
 // A project is the top-level boundary that holds users, sessions and configuration.
 //
 // With a person's token, an access token issued for them or one of their personal access tokens, the
-// project is owned from the start by the person's personal team in the platform project, as a claim
-// would attach it, and `team_id` names that team. The token needs the `project.write` scope. A person
-// without an active personal team is refused, with `claim.no_personal_team` or
-// `claim.personal_team_not_active`.
+// project is owned from the start by a team of the platform project, as a claim would attach it, and
+// the answer's `team_id` names that team. The token needs the `project.write` scope.
+//
+// The request's `team_id` names that team: it must be an active team of the platform project that the
+// person is an active admin of. A team that does not exist, lives in another project, is deactivated
+// or does not have the person as an active member is refused alike with `404 team.team_not_found`, so
+// nobody learns of a team they cannot see; list yours with `listMyPlatformTeams`
+// (`GET /platform/users/me/teams`). A team the person belongs to without being its admin is
+// `403 team.admin_required`. Without `team_id`, the person's personal team owns the project, which
+// each person has exactly one of; a person without an active one is refused, with
+// `claim.no_personal_team` or `claim.personal_team_not_active`. Nothing is created when the team is
+// refused.
 //
 // In a deployment with cells, the project is created in a cell and claimed on the platform. A person
-// names the cell with `residency`, or their personal team's default residency is used, or the
-// platform's built-in cell when it names none. When a request without `residency` reaches another cell
-// than that default, nothing is created and the answer is a `307` whose `Location` is this request
-// with `residency` set: send it again there with the same method, body and credential, as an HTTP
-// client that follows redirects does. When `residency` names another cell than the one the request
-// reached, the answer is `421 cell.misdirected` naming the right cell. A residency that names no cell
-// a project can be created in is `400 proj.residency_unknown`, and one on a server without cells is
+// names the cell with `residency`; without it the project goes to the default residency of the team
+// that owns it, the one `team_id` names or else their personal team, or to the platform's built-in
+// cell when that team names none. When a request without `residency` reaches another cell than that
+// default, nothing is created and the answer is a `307` whose `Location` is this request with
+// `residency` set: send it again there with the same method, body and credential, as an HTTP client
+// that follows redirects does. When `residency` names another cell than the one the request reached,
+// the answer is `421 cell.misdirected` naming the right cell. A residency that names no cell a project
+// can be created in is `400 proj.residency_unknown`, and one on a server without cells is
 // `400 proj.residency_unsupported`. When the platform refuses the person's credential, the project is
 // not kept and the answer is `401`. When the platform refuses the claim for another reason, or cannot
-// be reached, the project is kept unclaimed and `claimed` is `false`: claim it later with its project
-// secret.
+// be reached, a create that names `team_id` is not kept either, and the answer is that failure, since
+// a later claim could not attach the named team; without `team_id` the project is kept unclaimed and
+// `claimed` is `false`: claim it later with its project secret.
 //
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
 // credential here: a secret names no person whose team could own the project. Such a create names no
-// residency (`400 proj.residency_anonymous`): it is created in the cell it reaches, the nearest one.
+// residency (`400 proj.residency_anonymous`) and no team (`400 proj.team_anonymous`): it is created in
+// the cell it reaches, the nearest one.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 // project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
@@ -5136,6 +5147,25 @@ func (UnimplementedHandler) RotatePlatformApplicationClientSecret(ctx context.Co
 //
 // POST /platform/search
 func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, params SearchParams) (r SearchRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SearchProject implements searchProject operation.
+//
+// Finds the resources of one project that match a text, across resource types. It answers as `search`
+// (`POST /platform/search`) does with `project_id` set to the path's project, and is served by the
+// project's own cell (ADR 103 §8), so an edge routes it by its path.
+//
+// `query`, `types` and `limit_per_type` work as they do for `search`. `searched_project_ids` names the
+// path's project, and `more_projects` is always false.
+//
+// Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
+// secret of another project is refused with `403` `auth.project_mismatch`, as on every path of a
+// project. An access token issued for a person also needs the read scope of each type it names in
+// `types`.
+//
+// POST /projects/{project_id}/search
+func (UnimplementedHandler) SearchProject(ctx context.Context, req *SearchRequest, params SearchProjectParams) (r SearchProjectRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

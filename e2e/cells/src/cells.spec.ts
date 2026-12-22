@@ -128,7 +128,7 @@ test("an anonymous create lands in us1, a signed-in person claims it, and the pl
 });
 
 // The router cannot know a person's team default (it routes a create by its
-// query and the client's region alone, deploy/cells/README.md rule 4), so a
+// query and the client's region alone, deploy/cells/README.md rule 6), so a
 // signed-in create that names no residency reaches eu1, which redirects it
 // (307) to the same path with the team's default as `?residency=`; the router
 // sends that to us1.
@@ -241,6 +241,73 @@ test.describe("a signed-in create without a residency ends in the team's default
     expect(envelope.data.region, envelope.transcript).toBe("us1");
     expect(envelope.data.team_id, envelope.transcript).toBe(rootTeam);
   });
+});
+
+test("the CLI creates a team's project in that team's default cell, us1, without --residency", async () => {
+  const name = unique("US Admins");
+  const team = expectStatus(
+    await call(stack.router, "POST", "/api/v1/platform/teams", { session: root, body: { name } }),
+    201,
+  ).body.id;
+  // The root is a platform admin, whom creating a team does not make a member.
+  const { id: rootUser } = expectStatus(
+    await call(stack.router, "GET", "/api/v1/platform/users/me", { session: root }),
+    200,
+  ).body;
+  expectStatus(
+    await call(stack.router, "POST", `/api/v1/platform/teams/${team}/memberships`, {
+      session: root,
+      body: { user_id: rootUser },
+    }),
+    201,
+  );
+  expectStatus(
+    await call(stack.router, "PUT", `/api/v1/platform/teams/${team}/memberships/${rootUser}/role`, {
+      session: root,
+      body: { role: "admin" },
+    }),
+    200,
+  );
+  expectStatus(
+    await call(stack.router, "PATCH", `/api/v1/platform/teams/${team}`, {
+      session: root,
+      body: { default_residency: "us1" },
+    }),
+    200,
+  );
+  // A token of its own: a cell may keep its answer about the root's PAT from
+  // before the team existed (ANSWER_FOR_MS).
+  const { body: minted } = expectStatus(
+    await call(stack.router, "POST", "/api/v1/platform/users/me/personal_access_tokens", {
+      session: root,
+      body: {
+        name: unique("e2e team"),
+        scopes: ["project.write", "team.read"],
+        expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+      },
+    }),
+    201,
+  );
+
+  const envelope = await zitadel(
+    [
+      "project",
+      "create",
+      "--server",
+      stack.router,
+      "--team",
+      name,
+      "--name",
+      unique("e2e cli team"),
+      "--origin",
+      APP_ORIGIN,
+    ],
+    { ZITADEL_TOKEN: minted.token },
+  );
+  expect(envelope.status, envelope.transcript).toBe("ok");
+  expect(envelope.data.project_id, envelope.transcript).toMatch(/^proj_us1_/);
+  expect(envelope.data.region, envelope.transcript).toBe("us1");
+  expect(envelope.data.team_id, envelope.transcript).toBe(team);
 });
 
 test("one session and one personal access token work in both cells through the router", async () => {
@@ -452,13 +519,16 @@ test("a project's sealed credential is refused on another project, in either cel
   }
 
   // Relabelled for the other project, the secret does not open: its key is
-  // the project's own, and the header is sealed with it.
-  const [header = "", ...rest] = sealedFor.secret.split(".");
+  // the project's own, and the header is sealed with it. A secret of us1's
+  // carries the cell prefix zs_us1_ before the sealed token, which both
+  // projects share.
+  const prefix = /^zs_[a-z0-9]+_/.exec(sealedFor.secret)?.[0] ?? "";
+  expect(prefix, "a secret of a cell's project names the cell").toBe("zs_us1_");
+  const [header = "", ...rest] = sealedFor.secret.slice(prefix.length).split(".");
   const claimed = JSON.parse(Buffer.from(header, "base64url").toString("utf8"));
   claimed.zitadel_project = otherInUs1.id;
-  const relabelled = [Buffer.from(JSON.stringify(claimed)).toString("base64url"), ...rest].join(
-    ".",
-  );
+  const relabelled =
+    prefix + [Buffer.from(JSON.stringify(claimed)).toString("base64url"), ...rest].join(".");
   const forged = await call(stack.router, "GET", projectPath(otherInUs1.id), {
     bearer: relabelled,
   });

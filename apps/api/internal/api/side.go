@@ -20,8 +20,10 @@ type Side int
 
 const (
 	// SideAny is served by every server: the probes, the OpenAPI document,
-	// the operators' triggers, CSP reports, the IdP callbacks (which name no
-	// project yet), and every path no operation answers.
+	// the operators' triggers, CSP reports, the IdP callback of a project
+	// whose id names no cell (the callback handler sends one of another
+	// cell's project on to its own path), and every path no operation
+	// answers.
 	SideAny Side = iota
 	// SidePlatform is served by the platform only: /platform/…, the list of
 	// a person's projects, a project's access (role assignments, members,
@@ -29,7 +31,8 @@ const (
 	// cells' calls (/_cp/v1).
 	SidePlatform
 	// SideCell is served by the cell holding the path's project: everything
-	// else about a project, its issuer, and project create.
+	// else about a project, its issuer, its IdP callbacks, and project
+	// create.
 	SideCell
 )
 
@@ -76,6 +79,9 @@ func SideOfPath(path string) Side {
 		}
 		return SideCell
 	}
+	if _, ok := idpCallbackProject(path); ok {
+		return SideCell
+	}
 	// A project's issuer is /oauth/{project_id}, the platform project's
 	// /oauth; their metadata sits under /.well-known with the issuer's path.
 	if hasSegmentPrefix(path, "/oauth") || hasSegmentPrefix(path, "/.well-known") {
@@ -89,20 +95,32 @@ func SideOfPath(path string) Side {
 	return SideAny
 }
 
+// idpCallbackProject is the project an IdP callback path names
+// (IDPProjectCallbackUpstreamPattern, also under the proxy prefix).
+func idpCallbackProject(path string) (string, bool) {
+	rest, ok := strings.CutPrefix(path, idpCallbackProxyPrefix)
+	if !ok || (rest != "" && rest[0] != '/') {
+		rest = path
+	}
+	rest, ok = strings.CutPrefix(rest, idpCallbackUpstreamPrefix+"/")
+	if !ok {
+		return "", false
+	}
+	parts := strings.Split(rest, "/")
+	if len(parts) != 3 || parts[1] == "" || parts[2] != "callback" || !domain.PrefixProject.Matches(parts[0]) {
+		return "", false
+	}
+	return parts[0], true
+}
+
 // SideOfRequest is the side that serves r: its path's (SideOfPath), except
-// that a search naming a project (/platform/search?project_id=…) is served
-// by that project's cell, which holds what it searches (ADR 103 §8), and a
-// secret of a cell's project on the platform's paths it uses is its cell's
-// (cellSecretOnPlatformPath). A search naming no project, or the platform
-// project, is the platform's.
+// that a secret of a cell's project on the platform's paths it uses is its
+// cell's (cellSecretOnPlatformPath). A search of one project is served at
+// the project's own path (searchProject), so its path routes it; a
+// search naming a project in its query is the platform's, which answers
+// 421 naming the project's cell when that is another one.
 func SideOfRequest(r *http.Request) Side {
 	path := r.URL.EscapedPath()
-	if _, ok := searchedProject(r, path, client.PathPrefix); ok {
-		return SideCell
-	}
-	if _, ok := searchedProject(r, path, ""); ok {
-		return SideCell
-	}
 	side := SideOfPath(path)
 	if side == SidePlatform && r.Header.Get(cell.VouchHeader) == "" {
 		if _, ok := cellSecretOnPlatformPath(r, path); ok {
@@ -115,7 +133,8 @@ func SideOfRequest(r *http.Request) Side {
 // cellSecretOnPlatformPath is the project of the secret r carries as its
 // bearer, when r, at path, is one of the platform's requests a secret of a
 // cell's project makes: the project's access (role assignments, members,
-// invitations), or the list of the secret's own project (/projects/query).
+// invitations), the list of the secret's own project (/projects/query), or
+// a search of it that names no project (/platform/search).
 // Only the secret's cell can open it, so its cell takes the request: it
 // serves the list itself and forwards the access, which the platform keeps,
 // with its word for the secret (ADR 103 §5, [cell.Vouch]). A request the
@@ -124,12 +143,16 @@ func SideOfRequest(r *http.Request) Side {
 // The protected header is read without decrypting anything, only to route,
 // as the router does: whoever opens the secret holds it to its header.
 func cellSecretOnPlatformPath(r *http.Request, path string) (string, bool) {
-	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok || strings.Count(raw, ".") != 4 {
+	bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok {
+		return "", false
+	}
+	cellID, raw, prefixed := domain.SplitCellSecret(bearer)
+	if strings.Count(raw, ".") != 4 {
 		return "", false
 	}
 	header, err := domain.DecodeJWEHeader(raw)
-	if err != nil {
+	if err != nil || !domain.CellSecretMatches(cellID, prefixed, header.Project) {
 		return "", false
 	}
 	if _, ok := domain.ProjectCell(header.Project); !ok {
@@ -143,6 +166,11 @@ func cellSecretOnPlatformPath(r *http.Request, path string) (string, bool) {
 		rest = after
 	}
 	if rest == "/projects/query" {
+		return header.Project, true
+	}
+	// A secret's search naming no project searches its own project, whose
+	// rows only its cell holds.
+	if strings.TrimSuffix(rest, "/") == searchPath && !r.URL.Query().Has("project_id") {
 		return header.Project, true
 	}
 	// A secret of another project than the path's is the cell's to refuse

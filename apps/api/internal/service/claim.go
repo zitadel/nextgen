@@ -33,8 +33,10 @@ type ClaimService interface {
 	// marks it claimed here (ADR 103 §11). Only a cell claims this way
 	// (WithPlatformClaims); without it, it is domain.ErrInternal. A
 	// credential the platform refuses is cell.ErrRefused; any other error
-	// leaves the project unclaimed, to be claimed later.
-	ClaimCreated(ctx context.Context, project *domain.Project, credential, clientAddress string) (*ClaimCompleteResult, error)
+	// leaves the project unclaimed, to be claimed later. teamID is the team
+	// the create named to hold the project (ADR 054 §7), which the platform
+	// holds to PlatformAccess.TeamToHold; empty, the person's personal team.
+	ClaimCreated(ctx context.Context, project *domain.Project, credential, clientAddress, teamID string) (*ClaimCompleteResult, error)
 	// Window reports when the project's claim window closes. Authorized by the
 	// challenge alone, so the claim page can show the deadline before the
 	// developer has signed in.
@@ -106,6 +108,10 @@ type claimService struct {
 // cell.ErrRefused; a platform that cannot be reached a server fault.
 type PlatformClaimer interface {
 	CompleteClaim(ctx context.Context, req cell.ClaimCompleteRequest) (*cell.ClaimCompleteResponse, error)
+	// CompleteClaimForTeam is CompleteClaim for a req that names the team to
+	// hold the project (ADR 054 §7): the platform's refusal of that team is
+	// domain.ErrTeamNotFound (TeamNotHoldableMessage) or domain.ErrTeamAdminRequired.
+	CompleteClaimForTeam(ctx context.Context, req cell.ClaimCompleteRequest) (*cell.ClaimCompleteResponse, error)
 	// ForgetProject drops the platform's answers the cell keeps about
 	// projectID: those from before a claim give no grant on it.
 	ForgetProject(projectID string)
@@ -336,7 +342,7 @@ func (s *claimService) completeOnPlatform(ctx context.Context, input ClaimComple
 	if err != nil {
 		return nil, s.completeError(ctx, projectID, err)
 	}
-	held, err := s.claimOnPlatform(ctx, project, input.Credential, input.ClientAddress)
+	held, err := s.claimOnPlatform(ctx, project, input.Credential, input.ClientAddress, "")
 	if err != nil {
 		return nil, s.completeError(ctx, projectID, err)
 	}
@@ -359,14 +365,14 @@ func (s *claimService) completeOnPlatform(ctx context.Context, input ClaimComple
 	return &ClaimCompleteResult{ProjectID: projectID, TeamID: held.TeamID, ClaimedAt: held.ClaimedAt}, nil
 }
 
-func (s *claimService) ClaimCreated(ctx context.Context, project *domain.Project, credential, clientAddress string) (_ *ClaimCompleteResult, err error) {
+func (s *claimService) ClaimCreated(ctx context.Context, project *domain.Project, credential, clientAddress, teamID string) (_ *ClaimCompleteResult, err error) {
 	ctx, end := startSpan(ctx, "ClaimService.ClaimCreated")
 	defer end(&err)
 
 	if s.platform == nil {
 		return nil, domain.ErrInternal(nil).WithMessage("this server claims a project it creates in the same transaction")
 	}
-	held, err := s.claimOnPlatform(ctx, project, credential, clientAddress)
+	held, err := s.claimOnPlatform(ctx, project, credential, clientAddress, teamID)
 	if err != nil {
 		return nil, err
 	}
@@ -385,10 +391,12 @@ func (s *claimService) ClaimCreated(ctx context.Context, project *domain.Project
 
 // claimOnPlatform is the platform's step of a claim on a cell (ADR 103 §4,
 // §11): the platform checks credential, records the project in its registry
-// with its summary, and records the person's personal team as holding it.
-func (s *claimService) claimOnPlatform(ctx context.Context, project *domain.Project, credential, clientAddress string) (*cell.ClaimCompleteResponse, error) {
-	return s.platform.CompleteClaim(ctx, cell.ClaimCompleteRequest{
+// with its summary, and records teamID, or the person's personal team when it
+// is empty, as holding it.
+func (s *claimService) claimOnPlatform(ctx context.Context, project *domain.Project, credential, clientAddress, teamID string) (*cell.ClaimCompleteResponse, error) {
+	req := cell.ClaimCompleteRequest{
 		Credential:    credential,
+		TeamID:        teamID,
 		ClientAddress: clientAddress,
 		Project: cell.ProjectSummary{
 			ProjectID:   project.ID,
@@ -398,7 +406,11 @@ func (s *claimService) claimOnPlatform(ctx context.Context, project *domain.Proj
 			CreatedAt:   project.CreatedAt,
 			UpdatedAt:   project.UpdatedAt,
 		},
-	})
+	}
+	if teamID != "" {
+		return s.platform.CompleteClaimForTeam(ctx, req)
+	}
+	return s.platform.CompleteClaim(ctx, req)
 }
 
 // markClaimedHere is the cell's step of a claim (ADR 103 §11): its registry

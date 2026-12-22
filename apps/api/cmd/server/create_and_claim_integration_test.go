@@ -353,7 +353,56 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		assert.Nil(t, set.body["default_residency"])
 	})
 
-	t.Run("a project's search is served by its cell", func(t *testing.T) {
+	t.Run("a create that names a team goes to that team's default, refused first when the team is", func(t *testing.T) {
+		token, _ := ada.pat(t, platform)
+		// The creator of a platform team is its first admin.
+		made := withCookie(t, platformServer, http.MethodPost, "/api/v1/platform/teams", ada.cookie, `{"name":"`+unique("US Admins")+`"}`)
+		require.Equal(t, http.StatusCreated, made.status, made.body)
+		team := made.body["id"].(string)
+		set := call(t, platformServer, http.MethodPatch, "/api/v1/platform/teams/"+team, token, `{"default_residency":"us1"}`)
+		require.Equal(t, http.StatusOK, set.status, set.body)
+		inTeam := func(server *httptest.Server, bearer, path, name, teamID string) answer {
+			return call(t, server, http.MethodPost, path, bearer, `{"name":"`+name+`","seed_defaults":false,"team_id":"`+teamID+`"}`)
+		}
+
+		token, _ = ada.pat(t, platform)
+		name := unique("for a team")
+		got := inTeam(platformServer, token, "/api/v1/projects", name, team)
+		require.Equal(t, http.StatusTemporaryRedirect, got.status, got.body)
+		assert.Equal(t, "/api/v1/projects?residency=us1", got.location, "the team's default, not the personal team's eu1")
+		assert.Empty(t, projectsOf(t, platform, name), "nothing is created before the redirect")
+
+		got = inTeam(us1Server, token, got.location, name, team)
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		assert.Equal(t, team, got.body["team_id"])
+		assert.True(t, strings.HasPrefix(got.body["id"].(string), "proj_us1_"), got.body["id"])
+
+		// The MCP endpoint reads the team's default too.
+		name = unique("a tool's team project")
+		result := callTool(t, platformServer, token, "createProject", map[string]any{"body": map[string]any{"name": name, "team_id": team}})
+		assert.True(t, result.IsError)
+		said, _ := result.StructuredContent.(map[string]any)
+		assert.Equal(t, "us1", said["residency"], said)
+		assert.Empty(t, projectsOf(t, platform, name))
+
+		// us1 is not the personal team's default, so a redirect would hide
+		// the refusal.
+		got = inTeam(us1Server, token, "/api/v1/projects", unique("refused"), "team_unknown")
+		assert.Equal(t, http.StatusNotFound, got.status, got.body)
+		assert.Equal(t, domain.ErrTeamNotFound().Code, got.body["code"])
+
+		grace := signUp(t, platform)
+		joined := withCookie(t, platformServer, http.MethodPost, "/api/v1/platform/teams/"+team+"/memberships", ada.cookie, `{"user_id":"`+grace.userID+`"}`)
+		require.Equal(t, http.StatusCreated, joined.status, joined.body)
+		role := withCookie(t, platformServer, http.MethodPut, "/api/v1/platform/teams/"+team+"/memberships/"+grace.userID+"/role", ada.cookie, `{"role":"viewer"}`)
+		require.Equal(t, http.StatusOK, role.status, role.body)
+		token, _ = grace.pat(t, platform)
+		got = inTeam(platformServer, token, "/api/v1/projects", unique("refused"), team)
+		assert.Equal(t, http.StatusForbidden, got.status, got.body)
+		assert.Equal(t, domain.ErrTeamAdminRequired().Code, got.body["code"])
+	})
+
+	t.Run("a project's search is served by its cell at the project's path", func(t *testing.T) {
 		token, _ := ada.pat(t, platform)
 		got := create(t, us1Server, token, "?residency=us1")
 		require.Equal(t, http.StatusCreated, got.status, got.body)
@@ -362,7 +411,7 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		team := call(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/teams", token, `{"name":"`+name+`"}`)
 		require.Equal(t, http.StatusCreated, team.status, team.body)
 
-		found := call(t, us1Server, http.MethodPost, "/api/v1/platform/search?project_id="+id, token,
+		found := call(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/search", token,
 			`{"query":"`+name+`","types":["team"]}`)
 		require.Equal(t, http.StatusOK, found.status, found.body)
 		assert.Equal(t, []any{id}, found.body["searched_project_ids"])
@@ -374,6 +423,15 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 			`{"query":"`+name+`","types":["team"]}`)
 		assert.Equal(t, http.StatusMisdirectedRequest, elsewhere.status, elsewhere.body)
 		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, elsewhere.misdirectedTo())
+		elsewhere = call(t, platformServer, http.MethodPost, "/api/v1/projects/"+id+"/search", token,
+			`{"query":"`+name+`","types":["team"]}`)
+		assert.Equal(t, http.StatusMisdirectedRequest, elsewhere.status, elsewhere.body)
+		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, elsewhere.misdirectedTo())
+		// us1 serves no search that names its project in the query any more:
+		// that path is the platform's.
+		misplaced := call(t, us1Server, http.MethodPost, "/api/v1/platform/search?project_id="+id, token,
+			`{"query":"`+name+`","types":["team"]}`)
+		assert.Equal(t, http.StatusMisdirectedRequest, misplaced.status, misplaced.body)
 	})
 
 	t.Run("a project's secret manages its access through its cell", func(t *testing.T) {

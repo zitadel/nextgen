@@ -1,0 +1,326 @@
+{
+  "cells": [
+    {
+      "id": "eu1",
+      "service": "platform",
+      "region": "europe-west3",
+      "jurisdiction": "eu"
+    },
+    {
+      "id": "us1",
+      "service": "us1",
+      "region": "us-east4",
+      "jurisdiction": "us"
+    }
+  ],
+  "backends": [
+    {
+      "name": "platform",
+      "cells": [
+        "eu1"
+      ]
+    },
+    {
+      "name": "us1",
+      "cells": [
+        "us1"
+      ]
+    },
+    {
+      "name": "cells-nearest",
+      "cells": [
+        "eu1",
+        "us1"
+      ]
+    }
+  ],
+  "default_service": "platform",
+  "request_headers_to_remove": [
+    "X-Zitadel-Cell-Assertion",
+    "X-Zitadel-Cell-Vouch",
+    "X-Zitadel-Invoked-By"
+  ],
+  "route_rules": [
+    {
+      "priority": 1000,
+      "description": "the cells' calls: a cell reaches the platform directly",
+      "match_rules": [
+        {
+          "full": "/_cp"
+        },
+        {
+          "prefix": "/_cp/"
+        },
+        {
+          "full": "/_cell"
+        },
+        {
+          "prefix": "/_cell/"
+        }
+      ],
+      "abort_status": 404
+    },
+    {
+      "priority": 2000,
+      "description": "a search naming its project in the query: the platform's",
+      "match_rules": [
+        {
+          "full": "/api/v1/platform/search",
+          "query": [
+            {
+              "name": "project_id",
+              "present": true
+            }
+          ]
+        },
+        {
+          "full": "/platform/search",
+          "query": [
+            {
+              "name": "project_id",
+              "present": true
+            }
+          ]
+        }
+      ],
+      "service": "platform"
+    },
+    {
+      "priority": 3000,
+      "description": "a secret of a us1 project: us1 opens it",
+      "match_rules": [
+        {
+          "prefix": "/api/v1/projects/proj_us1_",
+          "headers": [
+            {
+              "name": "Authorization",
+              "prefix": "Bearer zs_us1_"
+            }
+          ]
+        },
+        {
+          "full": "/api/v1/projects/query",
+          "headers": [
+            {
+              "name": "Authorization",
+              "prefix": "Bearer zs_us1_"
+            }
+          ]
+        },
+        {
+          "full": "/api/v1/platform/search",
+          "headers": [
+            {
+              "name": "Authorization",
+              "prefix": "Bearer zs_us1_"
+            }
+          ]
+        },
+        {
+          "prefix": "/projects/proj_us1_",
+          "headers": [
+            {
+              "name": "Authorization",
+              "prefix": "Bearer zs_us1_"
+            }
+          ]
+        },
+        {
+          "full": "/projects/query",
+          "headers": [
+            {
+              "name": "Authorization",
+              "prefix": "Bearer zs_us1_"
+            }
+          ]
+        },
+        {
+          "full": "/platform/search",
+          "headers": [
+            {
+              "name": "Authorization",
+              "prefix": "Bearer zs_us1_"
+            }
+          ]
+        }
+      ],
+      "service": "us1"
+    },
+    {
+      "priority": 4000,
+      "description": "a project's access: the platform's",
+      "match_rules": [
+        {
+          "template": "/api/v1/projects/*/role_assignments"
+        },
+        {
+          "template": "/api/v1/projects/*/role_assignments/**"
+        },
+        {
+          "template": "/api/v1/projects/*/members"
+        },
+        {
+          "template": "/api/v1/projects/*/members/**"
+        },
+        {
+          "template": "/api/v1/projects/*/invitations"
+        },
+        {
+          "template": "/api/v1/projects/*/invitations/**"
+        },
+        {
+          "template": "/projects/*/role_assignments"
+        },
+        {
+          "template": "/projects/*/role_assignments/**"
+        },
+        {
+          "template": "/projects/*/members"
+        },
+        {
+          "template": "/projects/*/members/**"
+        },
+        {
+          "template": "/projects/*/invitations"
+        },
+        {
+          "template": "/projects/*/invitations/**"
+        }
+      ],
+      "service": "platform"
+    },
+    {
+      "priority": 5000,
+      "description": "a us1 project's paths, issuer, metadata and IdP callbacks",
+      "match_rules": [
+        {
+          "prefix": "/api/v1/projects/proj_us1_"
+        },
+        {
+          "prefix": "/projects/proj_us1_"
+        },
+        {
+          "prefix": "/oauth/proj_us1_"
+        },
+        {
+          "prefix": "/.well-known/oauth-authorization-server/oauth/proj_us1_"
+        },
+        {
+          "prefix": "/.well-known/openid-configuration/oauth/proj_us1_"
+        },
+        {
+          "prefix": "/.well-known/oauth-protected-resource/api/v1/projects/proj_us1_"
+        },
+        {
+          "prefix": "/.well-known/oauth-protected-resource/projects/proj_us1_"
+        },
+        {
+          "prefix": "/idp/proj_us1_"
+        },
+        {
+          "prefix": "/__nextgen/idp/proj_us1_"
+        }
+      ],
+      "service": "us1"
+    },
+    {
+      "priority": 6000,
+      "description": "a create in us1",
+      "match_rules": [
+        {
+          "full": "/api/v1/projects",
+          "headers": [
+            {
+              "name": ":method",
+              "exact": "POST"
+            }
+          ],
+          "query": [
+            {
+              "name": "residency",
+              "exact": "us1"
+            }
+          ]
+        },
+        {
+          "full": "/projects",
+          "headers": [
+            {
+              "name": ":method",
+              "exact": "POST"
+            }
+          ],
+          "query": [
+            {
+              "name": "residency",
+              "exact": "us1"
+            }
+          ]
+        }
+      ],
+      "service": "us1"
+    },
+    {
+      "priority": 7000,
+      "description": "a create in the platform's cell, or in a residency no cell here serves, which the platform refuses",
+      "match_rules": [
+        {
+          "full": "/api/v1/projects",
+          "headers": [
+            {
+              "name": ":method",
+              "exact": "POST"
+            }
+          ],
+          "query": [
+            {
+              "name": "residency",
+              "present": true
+            }
+          ]
+        },
+        {
+          "full": "/projects",
+          "headers": [
+            {
+              "name": ":method",
+              "exact": "POST"
+            }
+          ],
+          "query": [
+            {
+              "name": "residency",
+              "present": true
+            }
+          ]
+        }
+      ],
+      "service": "platform"
+    },
+    {
+      "priority": 7001,
+      "description": "a create naming no residency: the nearest cell",
+      "match_rules": [
+        {
+          "full": "/api/v1/projects",
+          "headers": [
+            {
+              "name": ":method",
+              "exact": "POST"
+            }
+          ]
+        },
+        {
+          "full": "/projects",
+          "headers": [
+            {
+              "name": ":method",
+              "exact": "POST"
+            }
+          ]
+        }
+      ],
+      "service": "cells-nearest"
+    }
+  ]
+}

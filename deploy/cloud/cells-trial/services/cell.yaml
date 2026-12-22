@@ -1,0 +1,87 @@
+# A remote cell (NEXTGEN_ROLE=cell), rendered by deploy.sh once per cell. It
+# sends all its traffic through its region's subnet, so it reaches the
+# platform's internal ingress at the platform's own URL, with a Google ID
+# token besides its signed assertion (NEXTGEN_CELL_PLATFORM_AUTH=google).
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ${SERVICE}
+  labels:
+    trial: cells
+  annotations:
+    run.googleapis.com/ingress: internal-and-cloud-load-balancing
+    run.googleapis.com/invoker-iam-disabled: "true"
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "1"
+        run.googleapis.com/cloudsql-instances: ${SQL_CONNECTION}
+        run.googleapis.com/cpu-throttling: "false"
+        run.googleapis.com/startup-cpu-boost: "true"
+        run.googleapis.com/network-interfaces: '[{"network":"${NETWORK}","subnetwork":"${SUBNET}"}]'
+        run.googleapis.com/vpc-access-egress: all-traffic
+    spec:
+      serviceAccountName: ${SERVICE_ACCOUNT}
+      timeoutSeconds: 300
+      containers:
+        - image: ${IMAGE}
+          args: ["--config", "/etc/nextgen/config/nextgen.yaml", "--migrate"]
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 60
+          env:
+            - name: NEXTGEN_SERVER_ADDRESS
+              value: ":8080"
+            - name: NEXTGEN_SERVER_PUBLIC_BASE
+              value: ${URL}
+            - name: NEXTGEN_SERVER_CONSOLE_PATH
+              value: /console
+            - name: NEXTGEN_SERVER_TRUSTED_PROXY_HOPS
+              value: "2"
+            - name: NEXTGEN_OAUTH_ENABLED
+              value: "true"
+            - name: NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED
+              value: "true"
+            - name: NEXTGEN_ROLE
+              value: cell
+            - name: NEXTGEN_CELL_ID
+              value: ${CELL_ID}
+            - name: NEXTGEN_CELL_PLATFORM_URL
+              value: ${PLATFORM_URL}
+            - name: NEXTGEN_CELL_PLATFORM_AUTH
+              value: google
+            - name: NEXTGEN_CELL_JOIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cells-${CELL_ID}-join-token
+                  key: latest
+            - name: NEXTGEN_DATABASE_POSTGRES
+              valueFrom:
+                secretKeyRef:
+                  name: cells-${CELL_ID}-db-url
+                  key: latest
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nextgen/config
+      volumes:
+        - name: config
+          secret:
+            secretName: cells-${CELL_ID}-config
+            items:
+              - key: latest
+                path: nextgen.yaml
+  traffic:
+    - latestRevision: true
+      percent: 100

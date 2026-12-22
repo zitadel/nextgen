@@ -42,6 +42,7 @@ var csrfTokenExemptOperations = map[api.OperationName]bool{
 	api.QueryApplicationsOperation:    true,
 	api.LookupInvitationOperation:     true,
 	api.SearchOperation:               true,
+	api.SearchProjectOperation:        true,
 }
 
 type csrfRequestKey struct{}

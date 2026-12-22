@@ -1,4 +1,5 @@
 import { api } from "@/api/zitadel";
+import { getPlatformProjectId } from "@/runtime/runtime";
 
 import type { SearchAnswer, SearchHit, SearchResultType } from "./model";
 
@@ -9,14 +10,16 @@ interface Found {
 }
 
 /**
- * Up to `limit` of each of `types` that match `query`, best match first, from
- * `POST /search` (root ADR 087): in `projectId`, or with none in the projects
- * the person can act on, the newest ten of them (`moreProjects` says there are
- * more). The platform reads only the projects of its own cell: those of
- * another cell it names, and each is searched by naming it, which reaches its
- * cell (ADR 103 §8), and its matches added to the platform's. Each hit says
- * which project it is in. The server matches and ranks; a caller only names
- * what it wants to hear about.
+ * Up to `limit` of each of `types` that match `query`, best match first (root
+ * ADR 087): in `projectId`, at the project's own path (`searchProject`), which
+ * reaches the project's cell (ADR 103 §8); or with none, from
+ * `POST /platform/search`, in the projects the person can act on, the newest
+ * ten of them (`moreProjects` says there are more). The platform reads only
+ * the projects of its own cell: those of another cell it names, and each is
+ * searched at its own path, which reaches its cell, and its matches added to
+ * the platform's. The platform project has no project paths, so it is
+ * searched by name there. Each hit says which project it is in. The server
+ * matches and ranks; a caller only names what it wants to hear about.
  */
 export async function search(
   projectId: string | undefined,
@@ -25,6 +28,10 @@ export async function search(
   limit: number,
 ): Promise<SearchAnswer> {
   const body = { query, types: [...types], limit_per_type: limit };
+  if (projectId && projectId !== getPlatformProjectId()) {
+    const found = await api.searchProject(projectId, body);
+    return { term: query, ...read(found), moreProjects: found.more_projects };
+  }
   const found = await api.search(body, projectId ? { project_id: projectId } : undefined);
   const elsewhere = found.other_cell_project_ids ?? [];
   const own = read(found);
@@ -33,7 +40,7 @@ export async function search(
   }
   const answers = await Promise.allSettled(
     elsewhere.map((id) => {
-      return api.search(body, { project_id: id });
+      return api.searchProject(id, body);
     }),
   );
   // The platform marks every type incomplete while another cell holds some

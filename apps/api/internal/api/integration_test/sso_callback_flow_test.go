@@ -192,7 +192,7 @@ func (f *ssoCallbackFixture) submitSSO(t *testing.T, flow ssoFlow) (authorize *u
 	f.provider.nonce = query.Get("nonce")
 	f.provider.challenge = query.Get("code_challenge")
 	f.provider.redirectURI = query.Get("redirect_uri")
-	require.Equal(t, "https://login.example.test"+iapi.IDPCallbackPath("google"), f.provider.redirectURI)
+	require.Equal(t, "https://login.example.test"+iapi.IDPCallbackPathFor(string(f.projectID()), "google"), f.provider.redirectURI)
 	return &redirect, binding
 }
 
@@ -318,7 +318,7 @@ func TestSSOCallbackOnAnotherConnectionsPathIsRefused(t *testing.T) {
 	flow := f.startFlow(t, nil)
 	authorize, binding := f.submitSSO(t, flow)
 
-	resp := f.callback(t, iapi.IDPCallbackPath("other"), "state="+url.QueryEscape(authorize.Query().Get("state"))+"&code=the-code", binding)
+	resp := f.callback(t, iapi.IDPCallbackPathFor(string(f.projectID()), "other"), "state="+url.QueryEscape(authorize.Query().Get("state"))+"&code=the-code", binding)
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 	assert.Equal(t, "https://login.example.test/login?flow="+flow.id, resp.Header.Get("Location"))
 	assert.Equal(t, 0, f.provider.tokenCalls, "the code must not reach the pinned connection's token endpoint")

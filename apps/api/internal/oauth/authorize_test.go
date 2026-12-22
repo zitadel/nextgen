@@ -695,6 +695,7 @@ var platformAPI = &ProtectedAPI{
 	Identifiers: []string{"https://api.example.com/api/v1", "https://api.example.com/api/v1/mcp"},
 	Narrowed:    []string{"https://api.example.com/api/v1/mcp"},
 	Scopes:      func() ([]string, error) { return []string{"team.read", "user.read", "user.write"}, nil },
+	Projects:    []string{"https://api.example.com/api/v1/projects/{project_id}/mcp"},
 }
 
 // The platform project's issuer signs tokens for the server's own API: a
@@ -720,6 +721,11 @@ func TestAuthorizeForTheAPI(t *testing.T) {
 		{name: "the MCP endpoint's URL that reads only", resource: "https://api.example.com/api/v1/mcp/readonly", scope: "user.read",
 			wantScopes: []string{"user.read"}, wantResource: "https://api.example.com/api/v1/mcp"},
 		{name: "the MCP endpoint", resource: "https://api.example.com/api/v1/mcp", scope: "user.read", wantScopes: []string{"user.read"}},
+		// A project's own MCP endpoint (ADR 103 §12) is a resource of its
+		// own, which its token carries; a URL below it is read as it.
+		{name: "a project's own MCP endpoint", resource: "https://api.example.com/api/v1/projects/proj_us1_01JABC/mcp", scope: "user.read", wantScopes: []string{"user.read"}},
+		{name: "a URL below a project's own MCP endpoint", resource: "https://api.example.com/api/v1/projects/proj_us1_01JABC/mcp/x/users/readonly", scope: "user.read",
+			wantScopes: []string{"user.read"}, wantResource: "https://api.example.com/api/v1/projects/proj_us1_01JABC/mcp"},
 		{name: "no scope", resource: "https://api.example.com/api/v1", wantScopes: []string{}},
 		{name: "a scope asked for twice", resource: "https://api.example.com/api/v1", scope: "user.read user.read", wantScopes: []string{"user.read"}},
 		{name: "beside the standard scopes", resource: "https://api.example.com/api/v1", scope: "openid offline_access user.write", wantScopes: []string{"user.write"}},
@@ -866,6 +872,12 @@ func TestAuthorizeRefusesAResourceOrScopeItCannotServe(t *testing.T) {
 			resource: "https://api.example.com/api/v1/mcp/../users", wantError: "invalid_target"},
 		{name: "a name that only starts like the MCP endpoint's", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
 			resource: "https://api.example.com/api/v1/mcpx", wantError: "invalid_target"},
+		{name: "a project's MCP endpoint whose id names no cell", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1/projects/query/mcp", wantError: "invalid_target"},
+		{name: "a project's path that is not its MCP endpoint", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1/projects/proj_us1_01JABC/users", wantError: "invalid_target"},
+		{name: "a URL below a project's MCP endpoint that climbs out of it", path: "/oauth/authorize", host: "api.example.com", api: platformAPI,
+			resource: "https://api.example.com/api/v1/projects/proj_us1_01JABC/mcp/../users", wantError: "invalid_target"},
 		{name: "a URL below the MCP endpoint at a customer project's issuer", path: authorizePath, host: "app.example.com", api: platformAPI,
 			resource: "https://api.example.com/api/v1/mcp/readonly", wantError: "invalid_target"},
 		{name: "a customer project's issuer has no API yet", path: authorizePath, host: "app.example.com", api: platformAPI,

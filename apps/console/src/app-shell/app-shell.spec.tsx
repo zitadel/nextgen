@@ -126,7 +126,18 @@ function actsOnPlatform() {
 }
 
 // What the palette asks once something is typed: users, then the other types.
-const SEARCH = "*/api/v1/platform/search";
+// A search of one project is served at its own path (ADR 103 §8); one across
+// the person's projects, or of the platform project, at the platform's.
+const SEARCH = /\/api\/v1\/(platform|projects\/[^/]+)\/search(\?.*)?$/;
+
+/** The project a search named: its path's, else its query's. */
+function searchedProjectOf(request: Request): string | null {
+  const url = new URL(request.url);
+  return (
+    url.pathname.match(/\/projects\/([^/]+)\/search$/)?.[1] ?? url.searchParams.get("project_id")
+  );
+}
+
 interface SearchBody {
   query: string;
   types: string[];
@@ -701,7 +712,7 @@ describe("platform root", () => {
     const asked: (string | null)[] = [];
     server.use(
       http.post(SEARCH, ({ request }) => {
-        asked.push(new URL(request.url).searchParams.get("project_id"));
+        asked.push(searchedProjectOf(request));
         return HttpResponse.json({ results: [], incomplete_types: [], more_projects: false });
       }),
     );
@@ -2603,7 +2614,7 @@ describe("search", () => {
         }),
       ),
       http.post(SEARCH, ({ request }) => {
-        asked.push(new URL(request.url).searchParams.get("project_id"));
+        asked.push(searchedProjectOf(request));
         return HttpResponse.json({ results: [], incomplete_types: [], more_projects: false });
       }),
     );
@@ -2746,7 +2757,7 @@ describe("search", () => {
         }),
       ),
       http.post(SEARCH, async ({ request }) => {
-        asked.push(new URL(request.url).searchParams.get("project_id"));
+        asked.push(searchedProjectOf(request));
         const body = (await request.json()) as SearchBody;
         return HttpResponse.json({
           results: body.types.includes("team")
@@ -2882,7 +2893,7 @@ describe("search", () => {
     const asked: (string | null)[] = [];
     server.use(
       http.post(SEARCH, ({ request }) => {
-        asked.push(new URL(request.url).searchParams.get("project_id"));
+        asked.push(searchedProjectOf(request));
         return HttpResponse.json({ results: [], incomplete_types: [], more_projects: false });
       }),
     );

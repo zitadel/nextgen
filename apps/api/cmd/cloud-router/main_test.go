@@ -236,3 +236,109 @@ func TestRouterTracesARequestThroughToItsService(t *testing.T) {
 		t.Errorf("the service got traceparent %q, not in trace %s", traceparent, server.SpanContext().TraceID())
 	}
 }
+
+func TestRouterMatchesMethodsAndHasConditions(t *testing.T) {
+	config := []byte(`{"rewrites": [
+		{"source": "/a", "methods": ["post"], "destination": {"service": "one"}},
+		{"source": "/b", "has": [{"type": "query", "key": "q"}], "destination": {"service": "one"}},
+		{"source": "/c", "has": [{"type": "query", "key": "q", "value": "x|y"}], "destination": {"service": "one"}},
+		{"source": "/d", "has": [{"type": "header", "key": "x-region", "value": "(?i)us"}, {"type": "query", "key": "q", "value": "1"}], "destination": {"service": "one"}},
+		{"source": "/e", "has": [{"type": "host", "value": "one.example.com"}, {"type": "header", "key": "X-Any"}], "destination": {"service": "one"}},
+		{"source": "/f", "destination": {"status": 403}},
+		{"source": "/(.*)", "destination": {"service": "two"}}
+	]}`)
+	router, err := newRouter(config, map[string]*url.URL{"one": backend(t, "one"), "two": backend(t, "two")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		method, target, host string
+		header               map[string]string
+		want                 string
+	}{
+		{"POST", "/a", "", nil, "one"},
+		{"GET", "/a", "", nil, "two"},
+		{"GET", "/b?q", "", nil, "one"},
+		{"GET", "/b?q=anything", "", nil, "one"},
+		{"GET", "/b?r=1", "", nil, "two"},
+		{"GET", "/c?q=x", "", nil, "one"},
+		{"GET", "/c?q=y", "", nil, "one"},
+		{"GET", "/c?q=xy", "", nil, "two"},
+		{"GET", "/c?q=y&q=x", "", nil, "one"},
+		{"GET", "/c?q=z&q=x", "", nil, "two"}, // the first value counts
+		{"GET", "/d?q=1", "", map[string]string{"X-Region": "US"}, "one"},
+		{"GET", "/d?q=2", "", map[string]string{"X-Region": "us"}, "two"},
+		{"GET", "/d?q=1", "", nil, "two"},
+		{"GET", "/e", "one.example.com:443", map[string]string{"X-Any": ""}, "one"},
+		{"GET", "/e", "two.example.com", map[string]string{"X-Any": "1"}, "two"},
+		{"GET", "/e", "one.example.com", nil, "two"},
+		{"GET", "/f", "", nil, "refused Forbidden"},
+	} {
+		req := httptest.NewRequest(tc.method, tc.target, nil)
+		if tc.host != "" {
+			req.Host = tc.host
+		}
+		for k, v := range tc.header {
+			req.Header.Set(k, v)
+		}
+		if got := decided(router, req); got != tc.want {
+			t.Errorf("%s %s %s %v: routed to %q, want %q", tc.method, tc.target, tc.host, tc.header, got, tc.want)
+		}
+	}
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/f", nil))
+	if body, _ := io.ReadAll(rec.Body); rec.Code != http.StatusForbidden || strings.HasPrefix(string(body), "two") {
+		t.Errorf("/f: %d %q, want the router's 403", rec.Code, body)
+	}
+}
+
+func TestRouterRefusesARuleItCannotHonour(t *testing.T) {
+	services := map[string]*url.URL{"one": {Scheme: "http", Host: "one"}}
+	for _, config := range []string{
+		`{"rewrites": [{"source": "/a", "destination": "/b"}]}`,
+		`{"rewrites": [{"source": "/a", "destination": {}}]}`,
+		`{"rewrites": [{"source": "/a", "destination": {"service": "one", "status": 404}}]}`,
+		`{"rewrites": [{"source": "/a", "destination": {"status": 302}}]}`,
+		`{"rewrites": [{"source": "/a", "methods": [""], "destination": {"service": "one"}}]}`,
+		`{"rewrites": [{"source": "/a", "has": [{"type": "cookie", "key": "c"}], "destination": {"service": "one"}}]}`,
+		`{"rewrites": [{"source": "/a", "has": [{"type": "header", "value": "x"}], "destination": {"service": "one"}}]}`,
+		`{"rewrites": [{"source": "/a", "has": [{"type": "query", "key": "q", "value": "("}], "destination": {"service": "one"}}]}`,
+		`{"rewrites": [{"source": "/a", "has": [{"type": "host"}], "destination": {"service": "one"}}]}`,
+		`{"rewrites": [{"source": "/a", "has": [{"type": "bearer_project", "value": "x"}], "destination": {"service": "one"}}]}`,
+		`{"rewrites": [{"source": "/a", "has": [{"type": "header", "key": "h", "value": {"eq": "x"}}], "destination": {"service": "one"}}]}`,
+		`{"dropRequestHeaders": ["*"], "rewrites": []}`,
+		`{"dropRequestHeaders": ["X-*-a"], "rewrites": []}`,
+		`{"keepRequestHeaders": ["X-*"], "rewrites": []}`,
+	} {
+		if _, err := newRouter([]byte(config), services); err == nil {
+			t.Errorf("%s: loaded, want an error", config)
+		}
+	}
+}
+
+func TestURLMapRefusesWhatOnlyTheRouterHonours(t *testing.T) {
+	backends := map[string]string{"one": "one"}
+	for _, config := range []string{
+		`{"rewrites": [{"source": "/a", "methods": ["POST"], "destination": {"service": "one"}}, {"source": "/(.*)", "destination": {"service": "one"}}]}`,
+		`{"rewrites": [{"source": "/a", "has": [{"type": "query", "key": "q"}], "destination": {"service": "one"}}, {"source": "/(.*)", "destination": {"service": "one"}}]}`,
+		`{"rewrites": [{"source": "/a", "destination": {"status": 404}}, {"source": "/(.*)", "destination": {"service": "one"}}]}`,
+		`{"dropRequestHeaders": ["X-A"], "rewrites": [{"source": "/(.*)", "destination": {"service": "one"}}]}`,
+	} {
+		if _, err := buildURLMap([]byte(config), backends); err == nil {
+			t.Errorf("%s: translated, want an error", config)
+		}
+	}
+}
+
+// decided is where the router sends req: a service, "refused <status>", or
+// "none".
+func decided(r *Router, req *http.Request) string {
+	rule := r.route(req)
+	switch {
+	case rule == nil:
+		return "none"
+	case rule.status != 0:
+		return "refused " + http.StatusText(rule.status)
+	}
+	return rule.service
+}

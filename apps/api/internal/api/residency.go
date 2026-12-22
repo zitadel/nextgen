@@ -70,19 +70,26 @@ func (h *Handler) ListResidencies(ctx context.Context) (api.ListResidenciesRes, 
 
 // createOnCell is CreateProject on a cell (ADR 103 §11). An anonymous
 // project is created here, the cell the client reached, and stays unclaimed.
-// A person's project is created in the cell its residency names, or their
-// team's default. Another cell creates nothing: it answers a residency the
-// request names 421 naming its cell, and a default with [createElsewhere],
-// which CreateProject sends the client on to. This cell creates it,
-// then completes the claim on the platform: a credential the platform
-// refuses drops the project and answers 401; any other failure keeps it
+// A person's project is created in the cell its residency names, or the
+// default residency of the team that will hold it: the team the create names
+// (ADR 054 §7), else their personal team. Another cell creates nothing: it
+// answers a residency the request names 421 naming its cell, and a default
+// with [createElsewhere], which CreateProject sends the client on to. This
+// cell creates it, then completes the claim on the platform: a credential the
+// platform refuses drops the project and answers 401. A create that names a
+// team drops it on any failed claim, answering the failure, since only this
+// claim attaches the named team; without one, any other failure keeps it
 // unclaimed, to be claimed later with its secret.
 func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectRequest, params api.CreateProjectParams) (*domain.Project, bool, error) {
 	origins, seedDefaults := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true)
 	residency, named := params.Residency.Get()
+	teamID := string(req.TeamID.Or(""))
 	if _, signedIn := projectCreator(ctx); !signedIn {
 		if named {
 			return nil, false, domain.ErrProjectResidencyAnonymous()
+		}
+		if teamID != "" {
+			return nil, false, domain.ErrProjectTeamAnonymous()
 		}
 		if err := h.placement.refuseClosed(ctx); err != nil {
 			return nil, false, err
@@ -91,7 +98,7 @@ func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectReques
 		return project, false, err
 	}
 	credential, answer := platformBearerOf(ctx)
-	if err := h.placement.refuseElsewhere(answer, string(residency), named); err != nil {
+	if err := h.placement.refuseElsewhere(answer, string(residency), named, teamID); err != nil {
 		return nil, false, err
 	}
 	project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults)
@@ -102,7 +109,7 @@ func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectReques
 	if ua, ok := middleware.UserAgentFromContext(ctx); ok {
 		clientAddress = ua.IP
 	}
-	held, err := h.claimService.ClaimCreated(ctx, project, credential, clientAddress)
+	held, err := h.claimService.ClaimCreated(ctx, project, credential, clientAddress, teamID)
 	switch {
 	case err == nil:
 		project.OwningTeamID = held.TeamID
@@ -110,14 +117,28 @@ func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectReques
 	case errors.Is(err, cell.ErrRefused):
 		// The platform does not take the person's credential: nobody would
 		// hold the project, and nobody who asked for it may claim it.
-		if derr := h.projectService.Delete(context.WithoutCancel(ctx), project.ID); derr != nil {
-			slog.ErrorContext(ctx, "could not drop a project whose creator the platform refused", slog.String("project_id", project.ID), slogctx.Err(derr))
-		}
+		h.dropUnheld(ctx, project.ID, "could not drop a project whose creator the platform refused")
 		return nil, false, domain.ErrAuthUnauthorized(err).WithMessage("The platform refused the credential, so the project was not kept. Sign in again.")
+	case teamID != "":
+		// The platform did not attach the team the person named: it refused
+		// the team, which this cell's answer still took (it may be up to
+		// platformAnswerFor old), or the claim failed. Either way the person
+		// asked for that team, not for an unclaimed project, and a later
+		// claim would attach their personal team instead.
+		h.dropUnheld(ctx, project.ID, "could not drop a project whose team the platform did not attach")
+		return nil, false, err
 	default:
 		// Kept unclaimed: the answer says so, and its secret claims it later.
 		slog.WarnContext(ctx, "a project was created but its claim was not completed on the platform", slog.String("project_id", project.ID), slogctx.Err(err))
 		return project, false, nil
+	}
+}
+
+// dropUnheld deletes a project this cell just created and the platform would
+// not have held, logging why when it cannot.
+func (h *Handler) dropUnheld(ctx context.Context, projectID, failure string) {
+	if err := h.projectService.Delete(context.WithoutCancel(ctx), projectID); err != nil {
+		slog.ErrorContext(ctx, failure, slog.String("project_id", projectID), slogctx.Err(err))
 	}
 }
 
@@ -139,17 +160,29 @@ func (p CellPlacement) refuseClosed(ctx context.Context) error {
 }
 
 // refuseElsewhere refuses a person's create this cell does not serve: a
-// residency, named or their team's default (answer.Principal.DefaultResidency),
-// that is not one of the cells the platform takes new projects in
-// (answer.Residencies: its active cells, so not a draining one), or one of
-// another cell. A named one is 421 naming its cell: the request said where it
-// goes and still came here, so sending it again changes nothing. The team's
-// default is [createElsewhere]: neither the client nor the edge could know it.
-func (p CellPlacement) refuseElsewhere(answer *cell.Answer, residency string, named bool) error {
+// residency, named, or the default of the team that will hold the project
+// (teamID's, from answer.Principal.Teams, else the personal team's,
+// answer.Principal.DefaultResidency), that is not one of the cells the
+// platform takes new projects in (answer.Residencies: its active cells, so
+// not a draining one), or one of another cell. A named one is 421 naming its
+// cell: the request said where it goes and still came here, so sending it
+// again changes nothing. The team's default is [createElsewhere]: neither the
+// client nor the edge could know it. A teamID the person may not have hold a
+// project is refused as the platform would refuse it
+// (domain.ChooseTeamToHold), whatever the residency.
+func (p CellPlacement) refuseElsewhere(answer *cell.Answer, residency string, named bool, teamID string) error {
 	target := residency
 	if answer != nil {
+		defaultResidency := answer.Principal.DefaultResidency
+		if teamID != "" {
+			team, err := domain.ChooseTeamToHold(holdableTeams(answer.Principal.Teams), teamID)
+			if err != nil {
+				return err
+			}
+			defaultResidency = team.DefaultResidency
+		}
 		if !named {
-			target = answer.Principal.DefaultResidency
+			target = defaultResidency
 		}
 		if target != "" && len(answer.Residencies) > 0 && !slices.Contains(answer.Residencies, target) {
 			if named {
@@ -203,6 +236,16 @@ func createElsewhereResponse(ctx context.Context, cell string) *api.CreateProjec
 	}
 	query.Set("residency", cell)
 	return &api.CreateProjectTemporaryRedirect{Location: client.PathPrefix + "/projects?" + query.Encode()}
+}
+
+// holdableTeams are the teams of the platform's answer as
+// domain.ChooseTeamToHold weighs them.
+func holdableTeams(teams []cell.Team) []domain.HoldableTeam {
+	out := make([]domain.HoldableTeam, 0, len(teams))
+	for _, team := range teams {
+		out = append(out, domain.HoldableTeam{ID: team.ID, Admin: team.Admin, DefaultResidency: team.DefaultResidency})
+	}
+	return out
 }
 
 // platformBearerOf is the bearer a request presented and the platform's

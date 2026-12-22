@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-var update = flag.Bool("update", false, "rewrite deploy/cloud/base/routes.json")
+var update = flag.Bool("update", false, "rewrite deploy/cloud/base/routes.json and deploy/cells/urlmap.json")
 
 // lbBackends is how staging and production run vercel.json's services: one
 // Cloud Run service each, with the console embedded in the server.

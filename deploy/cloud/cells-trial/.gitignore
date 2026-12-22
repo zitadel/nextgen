@@ -1,0 +1,7 @@
+.terraform/
+tfplan
+plan.json
+*.tfstate
+*.tfstate.*
+# The try-out's domain (README.md, "Run it").
+*.tfvars
