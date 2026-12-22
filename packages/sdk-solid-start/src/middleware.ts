@@ -628,8 +628,8 @@ export function getAuth(event: ZitadelSolidFetchEvent): ZitadelAuthResult {
  * @throws {Response} A `303` redirect to the sign-in page, or a `503` when the session could not be judged.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- *   purpose, `accountName` has more than 254 characters or a control character, or `teamId`
- *   has more than 128 characters or a control character.
+ *   purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ *   has more than 128 characters or a control or bidirectional control character.
  * @example
  * ```ts
  * import { getRequestEvent } from "solid-js/web";
