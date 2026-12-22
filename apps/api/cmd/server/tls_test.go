@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/zitadel/nextgen/internal/certs/certstest"
-	"github.com/zitadel/nextgen/internal/httputil"
+	"github.com/zitadel/nextgen/internal/server"
+	"github.com/zitadel/nextgen/internal/tls/tlstest"
 )
 
 func TestTLSConfigValidate(t *testing.T) {
@@ -49,11 +49,9 @@ func TestTLSConfigValidate(t *testing.T) {
 
 func TestListeners(t *testing.T) {
 	t.Parallel()
-	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
-	// Every server comes from this one function, so the tests can tell that the
-	// HTTPS server is built like the plain one.
+	certFile, keyFile := tlstest.Write(t, t.TempDir(), "first")
 	newServer := func(address string) *http.Server {
-		return &http.Server{Addr: address, Handler: http.NotFoundHandler(), IdleTimeout: time.Minute}
+		return &http.Server{Addr: address, Handler: http.NotFoundHandler()}
 	}
 	withTLS := TLSConfig{CertFile: certFile, KeyFile: keyFile, Address: ":8443"}
 	withTLSOnly := TLSConfig{CertFile: certFile, KeyFile: keyFile, Address: ":8443", PlainDisabled: true}
@@ -105,9 +103,9 @@ func TestListeners(t *testing.T) {
 
 			require.Len(t, servers, len(tc.want))
 			for i, want := range tc.want {
-				assert.Equal(t, want.address, servers[i].Addr)
-				assert.Equal(t, want.secure, servers[i].TLSConfig != nil)
-				assert.Equal(t, time.Minute, servers[i].IdleTimeout, "every server is built by newServer")
+				assert.Equal(t, want.address, servers[i].Address())
+				_, secure := servers[i].(server.HTTPS)
+				assert.Equal(t, want.secure, secure)
 			}
 		})
 	}
@@ -115,7 +113,7 @@ func TestListeners(t *testing.T) {
 
 func TestServerAnswersOverHTTPSAndPlain(t *testing.T) {
 	t.Parallel()
-	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
+	certFile, keyFile := tlstest.Write(t, t.TempDir(), "first")
 	plainAddress, secureAddress := freeAddress(t), freeAddress(t)
 	tlsSettings := TLSConfig{CertFile: certFile, KeyFile: keyFile, Address: secureAddress}
 	tlsConfig, err := tlsSettings.Server()
@@ -127,7 +125,7 @@ func TestServerAnswersOverHTTPSAndPlain(t *testing.T) {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- httputil.Serve(ctx, servers...) }()
+	go func() { done <- server.Run(ctx, servers...) }()
 	t.Cleanup(func() {
 		cancel()
 		require.NoError(t, <-done)

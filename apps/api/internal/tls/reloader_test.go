@@ -1,4 +1,4 @@
-package certs_test
+package tls
 
 import (
 	"bytes"
@@ -15,8 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/zitadel/nextgen/internal/certs"
-	"github.com/zitadel/nextgen/internal/certs/certstest"
+	"github.com/zitadel/nextgen/internal/tls/tlstest"
 )
 
 // pair is a certificate and key on disk with a Reloader serving them. The
@@ -24,14 +23,14 @@ import (
 type pair struct {
 	t                 *testing.T
 	certFile, keyFile string
-	reloader          *certs.Reloader
+	reloader          *Reloader
 }
 
 // newPair writes a certificate named name and starts a reloader on it.
 func newPair(t *testing.T, name string) *pair {
 	t.Helper()
-	certFile, keyFile := certstest.Write(t, t.TempDir(), name)
-	reloader, err := certs.NewReloader(certFile, keyFile)
+	certFile, keyFile := tlstest.Write(t, t.TempDir(), name)
+	reloader, err := NewReloader(certFile, keyFile)
 	require.NoError(t, err)
 	return &pair{t: t, certFile: certFile, keyFile: keyFile, reloader: reloader}
 }
@@ -64,7 +63,7 @@ func overwrite(t *testing.T, file string, content []byte, when time.Time) {
 // renew replaces both files with a new pair named name, stamped at when.
 func (p *pair) renew(name string, when time.Time) {
 	p.t.Helper()
-	newCert, newKey := certstest.Write(p.t, p.t.TempDir(), name)
+	newCert, newKey := tlstest.Write(p.t, p.t.TempDir(), name)
 	p.replaceWith(newCert, newKey, when)
 }
 
@@ -102,8 +101,8 @@ func TestReloaderFollowsASymlinkSwap(t *testing.T) {
 	first, second := filepath.Join(dir, "v1"), filepath.Join(dir, "v2")
 	require.NoError(t, os.Mkdir(first, 0o700))
 	require.NoError(t, os.Mkdir(second, 0o700))
-	certstest.Write(t, first, "first")
-	certstest.Write(t, second, "second")
+	tlstest.Write(t, first, "first")
+	tlstest.Write(t, second, "second")
 	// Stamp the new directory later, so the test does not depend on the clock
 	// of the file system telling two writes apart.
 	for _, name := range []string{"tls.crt", "tls.key"} {
@@ -113,7 +112,7 @@ func TestReloaderFollowsASymlinkSwap(t *testing.T) {
 	require.NoError(t, os.Symlink("v1", data))
 	require.NoError(t, os.Symlink(filepath.Join("..data", "tls.crt"), filepath.Join(dir, "tls.crt")))
 	require.NoError(t, os.Symlink(filepath.Join("..data", "tls.key"), filepath.Join(dir, "tls.key")))
-	reloader, err := certs.NewReloader(filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key"))
+	reloader, err := NewReloader(filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key"))
 	require.NoError(t, err)
 
 	// Swap the directory the link points to, as the kubelet does.
@@ -135,7 +134,7 @@ func TestReloaderSeesAReplacementThatKeepsItsTime(t *testing.T) {
 
 	// A renewal that is longer than the old certificate and gets its time back.
 	// Each file keeps its own time, so only the certificate's size can tell.
-	newCert, newKey := certstest.Write(t, t.TempDir(), "a much longer name than the first one had")
+	newCert, newKey := tlstest.Write(t, t.TempDir(), "a much longer name than the first one had")
 	p.replaceWith(newCert, newKey, certInfo.ModTime())
 	require.NoError(t, os.Chtimes(p.keyFile, keyInfo.ModTime(), keyInfo.ModTime()))
 
@@ -146,7 +145,7 @@ func TestReloaderKeepsTheLastGoodCertificate(t *testing.T) {
 	t.Parallel()
 	// What a bad renewal can look like. The reloader refuses each one and
 	// keeps serving the certificate it has.
-	expiredCert, expiredKey := certstest.WriteExpired(t, t.TempDir(), "expired")
+	expiredCert, expiredKey := tlstest.WriteExpired(t, t.TempDir(), "expired")
 	tests := map[string]func(t *testing.T, p *pair){
 		"a file that is not a certificate": func(t *testing.T, p *pair) {
 			overwrite(t, p.certFile, []byte("not a certificate"), soon())
@@ -169,7 +168,7 @@ func TestReloaderKeepsTheLastGoodCertificate(t *testing.T) {
 
 func TestNewReloaderRefusesWhatCannotBeServed(t *testing.T) {
 	t.Parallel()
-	expiredCert, expiredKey := certstest.WriteExpired(t, t.TempDir(), "expired")
+	expiredCert, expiredKey := tlstest.WriteExpired(t, t.TempDir(), "expired")
 	tests := map[string][2]string{
 		"missing files":       {"/nonexistent/tls.crt", "/nonexistent/tls.key"},
 		"an expired pair":     {expiredCert, expiredKey},
@@ -178,7 +177,7 @@ func TestNewReloaderRefusesWhatCannotBeServed(t *testing.T) {
 	for name, files := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := certs.NewReloader(files[0], files[1])
+			_, err := NewReloader(files[0], files[1])
 			assert.Error(t, err)
 		})
 	}
@@ -187,7 +186,7 @@ func TestNewReloaderRefusesWhatCannotBeServed(t *testing.T) {
 func TestReloaderTriesABadPairOncePerChange(t *testing.T) {
 	t.Parallel()
 	p := newPair(t, "first")
-	renewedCert, renewedKey := certstest.Write(t, t.TempDir(), "second")
+	renewedCert, renewedKey := tlstest.Write(t, t.TempDir(), "second")
 	renewed, err := os.ReadFile(renewedCert)
 	require.NoError(t, err)
 	renewedKeyPEM, err := os.ReadFile(renewedKey)
@@ -214,7 +213,7 @@ func TestReloaderServesACertificateThatIsNotValidYet(t *testing.T) {
 
 	// An issuer whose clock is ahead gives a start date still to come. Refusing
 	// it would not be retried, because the files do not change as time passes.
-	soonCert, soonKey := certstest.WriteNotYetValid(t, t.TempDir(), "soon")
+	soonCert, soonKey := tlstest.WriteNotYetValid(t, t.TempDir(), "soon")
 	p.replaceWith(soonCert, soonKey, soon())
 
 	assert.Equal(t, "soon", p.served())
@@ -223,7 +222,7 @@ func TestReloaderServesACertificateThatIsNotValidYet(t *testing.T) {
 func TestReloaderLoadsAKeyThatLandsAfterAFailedLoad(t *testing.T) {
 	t.Parallel()
 	p := newPair(t, "first")
-	renewedCert, renewedKey := certstest.Write(t, t.TempDir(), "second")
+	renewedCert, renewedKey := tlstest.Write(t, t.TempDir(), "second")
 	renewed, err := os.ReadFile(renewedCert)
 	require.NoError(t, err)
 	renewedKeyPEM, err := os.ReadFile(renewedKey)

@@ -5,14 +5,15 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/zitadel/nextgen/internal/certs"
+	"github.com/zitadel/nextgen/internal/server"
+	internaltls "github.com/zitadel/nextgen/internal/tls"
 )
 
 // TLSConfig lets the server terminate TLS itself. Left empty, the server
 // serves plain HTTP only, as it always has, and TLS ends at a proxy in front.
 type TLSConfig struct {
 	// The certificate, the key and the lowest TLS version.
-	certs.Config `mapstructure:",squash"`
+	internaltls.Config `mapstructure:",squash"`
 	// Address is the address the HTTPS listener binds to.
 	Address string `mapstructure:"address"`
 	// PlainDisabled turns the plain HTTP listener on server.address off, to
@@ -41,15 +42,13 @@ func (c TLSConfig) Validate() error {
 // listeners is the servers to run: the plain one on server.address, unless it
 // is turned off, and an HTTPS one on server.tls.address when tlsConfig is set.
 // newServer gives each the handler and timeouts they share.
-func listeners(cfg ServerConfig, tlsConfig *tls.Config, newServer func(address string) *http.Server) []*http.Server {
-	var servers []*http.Server
+func listeners(cfg ServerConfig, tlsConfig *tls.Config, newServer func(address string) *http.Server) []server.Server {
+	var servers []server.Server
 	if !cfg.TLS.PlainDisabled {
-		servers = append(servers, newServer(cfg.Address))
+		servers = append(servers, server.HTTP{Server: newServer(cfg.Address)})
 	}
 	if tlsConfig == nil {
 		return servers
 	}
-	secure := newServer(cfg.TLS.Address)
-	secure.TLSConfig = tlsConfig
-	return append(servers, secure)
+	return append(servers, server.NewHTTPS(newServer(cfg.TLS.Address), tlsConfig))
 }

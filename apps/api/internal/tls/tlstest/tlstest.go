@@ -1,5 +1,5 @@
-// Package certstest writes throwaway certificates for tests.
-package certstest
+// Package tlstest writes throwaway certificates for tests.
+package tlstest
 
 import (
 	"crypto/ecdsa"

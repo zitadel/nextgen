@@ -1,9 +1,9 @@
-// Package certs serves a TLS certificate that is renewed on disk: it reloads
+// Package tls serves a TLS certificate that is renewed on disk: it reloads
 // the certificate and key files when they change, so a rotated certificate
 // takes effect without a restart. A listener uses it through [Config.Server]
 // and a client, a database connection for one, through
 // [Reloader.GetClientCertificate].
-package certs
+package tls
 
 import (
 	"crypto/tls"

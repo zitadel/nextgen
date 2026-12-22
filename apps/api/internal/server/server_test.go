@@ -1,7 +1,9 @@
-package httputil_test
+package server
 
 import (
 	"context"
+	"crypto/tls"
+	"io"
 	"net"
 	"net/http"
 	"testing"
@@ -10,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/zitadel/nextgen/internal/httputil"
+	"github.com/zitadel/nextgen/internal/tls/tlstest"
 )
 
 // freeAddress is an address nothing listens on.
@@ -39,9 +41,9 @@ func TestServeStopsEveryServerWhenTheContextEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- httputil.Serve(ctx,
-			&http.Server{Addr: first, Handler: http.NotFoundHandler()},
-			&http.Server{Addr: second, Handler: http.NotFoundHandler()})
+		done <- Run(ctx,
+			HTTP{&http.Server{Addr: first, Handler: http.NotFoundHandler()}},
+			HTTP{&http.Server{Addr: second, Handler: http.NotFoundHandler()}})
 	}()
 	// Wait until both servers answer, then end the context.
 	require.Eventually(t, func() bool { return listensAt(first) && listensAt(second) }, 5*time.Second, 10*time.Millisecond)
@@ -62,9 +64,9 @@ func TestServeStopsTheOthersWhenOneFails(t *testing.T) {
 	healthy := freeAddress(t)
 	done := make(chan error, 1)
 	go func() {
-		done <- httputil.Serve(context.Background(),
-			&http.Server{Addr: healthy, Handler: http.NotFoundHandler()},
-			&http.Server{Addr: taken.Addr().String(), Handler: http.NotFoundHandler()})
+		done <- Run(context.Background(),
+			HTTP{&http.Server{Addr: healthy, Handler: http.NotFoundHandler()}},
+			HTTP{&http.Server{Addr: taken.Addr().String(), Handler: http.NotFoundHandler()}})
 	}()
 
 	// One failing server ends Serve with its error, and the healthy one stops too.
@@ -84,12 +86,12 @@ func TestServeStopsAcceptingOnEveryServerWhileOneDrains(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- httputil.Serve(ctx,
-			&http.Server{Addr: slow, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		done <- Run(ctx,
+			HTTP{&http.Server{Addr: slow, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				close(started)
 				<-release
-			})},
-			&http.Server{Addr: other, Handler: http.NotFoundHandler()})
+			})}},
+			HTTP{&http.Server{Addr: other, Handler: http.NotFoundHandler()}})
 	}()
 	require.Eventually(t, func() bool { return listensAt(slow) && listensAt(other) }, 5*time.Second, 10*time.Millisecond)
 	// A request that stays in flight keeps the slow server draining.
@@ -108,4 +110,36 @@ func TestServeStopsAcceptingOnEveryServerWhileOneDrains(t *testing.T) {
 		"the other server stopped accepting while the slow one still drains")
 	close(release)
 	require.NoError(t, <-done)
+}
+
+func TestHTTPSServesOverTLS(t *testing.T) {
+	t.Parallel()
+	certFile, keyFile := tlstest.Write(t, t.TempDir(), "first")
+	pair, err := tls.LoadX509KeyPair(certFile, keyFile)
+	require.NoError(t, err)
+	address := freeAddress(t)
+	srv := NewHTTPS(&http.Server{Addr: address, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "secure")
+	})}, &tls.Config{Certificates: []tls.Certificate{pair}})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- Run(ctx, srv) }()
+	t.Cleanup(func() {
+		cancel()
+		require.NoError(t, <-done)
+	})
+
+	// The test certificate is self-signed, so the client does not verify it.
+	client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}} //nolint:gosec // self-signed test certificate
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		resp, err := client.Get("https://" + address)
+		if !assert.NoError(c, err) {
+			return
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		assert.NoError(c, err)
+		assert.Equal(c, "secure", string(body))
+		assert.NotNil(c, resp.TLS)
+	}, 5*time.Second, 20*time.Millisecond)
 }
