@@ -1324,10 +1324,10 @@ client ID that is no such URL. No project's own issuer admits such clients
 yet, so the file changes nothing when deployed; a self-hosted server sets it
 for its own API with `oauth.client_document_hosts`.
 Two more policies are ones `project create` does not write: `authentication`
-(`mfa_enabled`: `true` or `false`) and `factor_enrollment`
+(`mfa_enforced`: `true` or `false`) and `factor_enrollment`
 (`first_enrollment`: `none`; `factor_enrollment_link_seconds`: 1 to
 2147483647), in `authentication.json` and `factor_enrollment.json`. `deploy`
-carries both and the release pins them. With `mfa_enabled: true` a sign-in
+carries both and the release pins them. With `mfa_enforced: true` a sign-in
 completes only with a password and a passkey, or a passkey that verified the
 user. With a password alone, a passkey without user verification or an
 external sign-in alone, the flow stays on its step with
@@ -1351,18 +1351,18 @@ read do not evaluate `authentication` yet, and no enrollment evaluates
 states the checks in `facts.completed_factors`, each
 `{"method": "password", "verified_at": "<RFC 3339>"}`, a passkey with
 `"payload": {"method": "passkey", "credential_id": "…", "user_verified": true}`.
-With `mfa_enabled: true` a password and a passkey together are allowed, and so
+With `mfa_enforced: true` a password and a passkey together are allowed, and so
 is a passkey with `user_verified: true`. Anything else is refused with the
 violation `mfa`, and for `auth.attempt.hand_off` with the `code`
 `att.unmet_authentication_requirements` when the checks hold a password, a
 passkey or an `sso` check.
-With `mfa_enabled: true`, `deploy`, `deploy --dry-run`, `preview` and
+With `mfa_enforced: true`, `deploy`, `deploy --dry-run`, `preview` and
 `release create` add a `warnings` entry, and `doctor` reports one, per flow with
 a transition that ends it without a passkey action, naming each such step and
 action or outcome. The command still succeeds. Only that last transition is
 checked, so an earlier passkey still counts: a user who has not used one by then
 is refused once the policy is enforced.
-With `mfa_enabled: true` the server refuses the release with `rel.invalid`
+With `mfa_enforced: true` the server refuses the release with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables
 `password` or `sso` but not `passkey` (the message starts with `schema` and

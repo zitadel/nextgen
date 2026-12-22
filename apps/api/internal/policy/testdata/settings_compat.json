@@ -6,7 +6,7 @@
       "session.read": ["mfa"]
     },
     "settings": {
-      "mfa_enabled": { "type": "boolean" }
+      "mfa_enforced": { "type": "boolean" }
     },
     "config_rules": {}
   },
