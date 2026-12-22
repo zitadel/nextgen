@@ -13496,7 +13496,8 @@
               "name": "endings",
               "privacy": "private",
               "readonly": true,
-              "default": "new Set<() => void>()"
+              "default": "new Set<() => void>()",
+              "description": "The onEnded listeners."
             },
             {
               "kind": "method",
