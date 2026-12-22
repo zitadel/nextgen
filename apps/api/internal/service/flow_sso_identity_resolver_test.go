@@ -31,6 +31,8 @@ const (
 	ssoRevisionID = "idprev-1"
 )
 
+var ssoAuthTime = time.Unix(1767225600, 0)
+
 // ssoResolverConnectionDocument is a minimal connection revision the engine parses.
 const ssoResolverConnectionDocument = `{
 	"slug": "google",
@@ -179,6 +181,7 @@ func parkedResult() *domain.SSOCallbackResult {
 		ConnectionRevisionID: ssoRevisionID,
 		Claims:               map[string]any{"email": "alice@example.com"},
 		Verified:             map[string]bool{"email": true},
+		AuthTime:             ssoAuthTime,
 	}
 }
 
@@ -220,6 +223,7 @@ func collectedInput() flowengine.SSOLoadInput {
 func bindInput() flowengine.SSOBindInput {
 	return flowengine.SSOBindInput{
 		ProjectID: ssoProjectID, AttemptID: ssoAttemptID, CheckID: "ch-1", UserID: "user-1", ConnectionID: "idp-1", LinkID: "idplink-1",
+		AuthTime: ssoAuthTime,
 	}
 }
 
@@ -236,6 +240,7 @@ func createInput() flowengine.SSOCreateInput {
 		ConnectionID:  "idp-1",
 		Subject:       "sub-1",
 		Attributes:    map[string]any{"email": "alice@example.com"},
+		AuthTime:      ssoAuthTime,
 	}
 }
 
@@ -366,6 +371,7 @@ func TestFlowSSOIdentityResolver_LoadParked_LinkFound(t *testing.T) {
 		Subject:          "sub-1",
 		Claims:           map[string]any{"email": "alice@example.com"},
 		Verified:         map[string]bool{"email": true},
+		AuthTime:         ssoAuthTime,
 		CreationDisabled: true,
 		Link:             &flowengine.SSOLinkedUser{LinkID: "idplink-1", UserID: "user-1"},
 	}, got)
@@ -550,6 +556,7 @@ func TestFlowSSOIdentityResolver_LoadCollected_ReadsResolvedRow(t *testing.T) {
 		Subject:      "sub-1",
 		Claims:       map[string]any{"email": "alice@example.com"},
 		Verified:     map[string]bool{"email": true},
+		AuthTime:     ssoAuthTime,
 	}, got)
 }
 
@@ -632,7 +639,7 @@ func TestFlowSSOIdentityResolver_BindLinked_WritesBothFactorsAndDeletes(t *testi
 	require.NoError(t, f.resolver.BindLinked(t.Context(), bindInput()))
 	assert.Equal(t, []domain.AuthFactor{
 		&domain.AuthFactorUser{UserID: "user-1"},
-		&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-1", AttemptID: ssoAttemptID},
+		&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-1", AttemptID: ssoAttemptID, AuthTime: ssoAuthTime},
 	}, written)
 }
 
@@ -702,21 +709,44 @@ func TestFlowSSOIdentityResolver_BindLinked_ConcurrentBindRestartsWithoutReread(
 
 // The attempt already carries this user (the identifier step resolved the same
 // account the provider links to): the user factor is kept as it is, and only
-// the sso factor is written.
+// the sso factor is written. It keeps the created marker of an earlier bind of
+// this attempt, and not the one of a factor copied from a session.
 func TestFlowSSOIdentityResolver_BindLinked_SameUserAlreadyBoundSkipsUserFactor(t *testing.T) {
 	t.Parallel()
-	f := newSSOResolverFixture(t)
-	f.inTransaction(t)
-	gomock.InOrder(
-		f.stmts.EXPECT().DeleteSSOCallback(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1").Return(nil),
-		f.expectAttempt(parkedAttempt(parkedResult(), &domain.AuthFactorUser{UserID: "user-1"})),
-	)
-	f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
-	f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID,
-		&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-1", AttemptID: ssoAttemptID}, gomock.Any()).Return("ch-sso", nil)
-	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).Times(1)
+	tests := []struct {
+		name            string
+		earlier         []domain.AuthCheck
+		wantUserCreated bool
+	}{
+		{name: "no earlier sso factor"},
+		{
+			name:            "an earlier bind of this attempt created the user",
+			earlier:         []domain.AuthCheck{&domain.AuthFactorSSO{AttemptID: ssoAttemptID, UserCreated: true}},
+			wantUserCreated: true,
+		},
+		{
+			name:    "a factor copied from a session carries the marker",
+			earlier: []domain.AuthCheck{&domain.AuthFactorSSO{AttemptID: "att-earlier", UserCreated: true}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newSSOResolverFixture(t)
+			f.inTransaction(t)
+			factors := append([]domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}}, tt.earlier...)
+			gomock.InOrder(
+				f.stmts.EXPECT().DeleteSSOCallback(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1").Return(nil),
+				f.expectAttempt(parkedAttempt(parkedResult(), factors...)),
+			)
+			f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+			f.stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID,
+				&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-1", AttemptID: ssoAttemptID, AuthTime: ssoAuthTime, UserCreated: tt.wantUserCreated}, gomock.Any()).Return("ch-sso", nil)
+			f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).Times(1)
 
-	require.NoError(t, f.resolver.BindLinked(t.Context(), bindInput()))
+			require.NoError(t, f.resolver.BindLinked(t.Context(), bindInput()))
+		})
+	}
 }
 
 // A collision binds the found owner the way a typed identifier would: a user
@@ -840,7 +870,7 @@ func TestFlowSSOIdentityResolver_CreateLinked_AppliesActionsInOneTransaction(t *
 			assert.Equal(t, &domain.IDPIdentityLink{ProjectID: ssoProjectID, ID: "idplink-new", ConnectionID: "idp-1", Subject: "sub-1", UserID: "user_new"}, created)
 			assert.Equal(t, []domain.AuthFactor{
 				&domain.AuthFactorUser{UserID: "user_new"},
-				&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-new", AttemptID: ssoAttemptID},
+				&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-new", AttemptID: ssoAttemptID, AuthTime: ssoAuthTime, UserCreated: true},
 			}, written, "the sso factor carries the link id the insert minted")
 			if password != "" {
 				assert.Equal(t, &domain.SetUserPassword{ProjectID: ssoProjectID, UserID: "user_new", EncodedHash: domaintest.Hashed(t, "hash-s3cret")}, stored)

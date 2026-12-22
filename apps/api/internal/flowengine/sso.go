@@ -181,6 +181,7 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 		UserID:       parked.Link.UserID,
 		ConnectionID: parked.ConnectionID,
 		LinkID:       parked.Link.LinkID,
+		AuthTime:     parked.AuthTime,
 	})
 	if errors.Is(err, domain.ErrSSOStateInvalid()) {
 		return r.resolveStaleSSOBind(pc, resolvedFields, loadInput)
@@ -243,6 +244,7 @@ func (r *Runtime) provisionSSOIdentity(ctx context.Context, state *State, step *
 		ConnectionID:  parked.ConnectionID,
 		Subject:       parked.Subject,
 		Attributes:    attributes,
+		AuthTime:      parked.AuthTime,
 	})
 	if errors.Is(err, domain.ErrUserAlreadyExists()) {
 		// Another flow took a unique value since the probe (a request on this
@@ -801,6 +803,7 @@ func (createUserWithSSOHandler) run(r *Runtime, pc *processCtx, resolved domain.
 		ConnectionID:  collected.ConnectionID,
 		Subject:       collected.Subject,
 		Attributes:    attributes,
+		AuthTime:      collected.AuthTime,
 		Password:      state.CollectedData.AuthMethods[domain.AuthMethodPassword],
 	})
 	switch {

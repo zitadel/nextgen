@@ -42,6 +42,8 @@ func startSSOStepFlow(t *testing.T, w *flowTestWorld, def *domain.FlowDefinition
 	return start.State
 }
 
+var ssoAuthTime = time.Unix(1767225600, 0)
+
 var ssoSubmitReturn = &domain.FlowSSOReturn{
 	RedirectURI:  "https://auth.example.com/__nextgen/idp/google/callback",
 	ReturnTarget: "https://auth.example.com/login?flow=flow-1",
@@ -462,6 +464,7 @@ func linkedParked() *flowengine.SSOParkedIdentity {
 		CheckID:      "ch-1",
 		ConnectionID: "idp-1",
 		Subject:      "sub-1",
+		AuthTime:     ssoAuthTime,
 		Link:         &flowengine.SSOLinkedUser{LinkID: "idplink-1", UserID: "user-1"},
 	}
 }
@@ -562,7 +565,7 @@ func TestFlowStateMachine_Render_SSOParkedErrorRendersStepError(t *testing.T) {
 
 // unlinkedParked is an identity with no link under `creation: auto`.
 func unlinkedParked(claims map[string]any, verified map[string]bool) *flowengine.SSOParkedIdentity {
-	return &flowengine.SSOParkedIdentity{CheckID: "ch-1", ConnectionID: "idp-1", Subject: "sub-1", Claims: claims, Verified: verified}
+	return &flowengine.SSOParkedIdentity{CheckID: "ch-1", ConnectionID: "idp-1", Subject: "sub-1", Claims: claims, Verified: verified, AuthTime: ssoAuthTime}
 }
 
 // completeClaims carries every required property of ssoSchemaContent, the
@@ -792,6 +795,7 @@ func TestFlowStateMachine_Render_SSOAutoCreateRoutesAuthenticated(t *testing.T) 
 			ConnectionID:  "idp-1",
 			Subject:       "sub-1",
 			Attributes:    claims,
+			AuthTime:      ssoAuthTime,
 		}).
 		Return("user-new", nil)
 	w.authAttemptService.EXPECT().
@@ -1213,6 +1217,7 @@ var ssoHandoffPaths = []struct {
 					UserID:       "user-1",
 					ConnectionID: "idp-1",
 					LinkID:       "idplink-1",
+					AuthTime:     ssoAuthTime,
 				}).
 				Return(nil)
 		},
@@ -2166,6 +2171,7 @@ func (w *flowTestWorld) expectCreateLinked(attributes map[string]any, password, 
 			Subject:       "sub-1",
 			Attributes:    attributes,
 			Password:      password,
+			AuthTime:      ssoAuthTime,
 		}).
 		Return(userID, err)
 }

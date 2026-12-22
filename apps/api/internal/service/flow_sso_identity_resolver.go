@@ -101,6 +101,7 @@ func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.
 		Subject:          result.Subject,
 		Claims:           result.Claims,
 		Verified:         result.Verified,
+		AuthTime:         result.AuthTime,
 		CreationDisabled: parsed.CreationDisabled,
 		AttemptUserID:    attemptUserID,
 	}
@@ -183,6 +184,7 @@ func (r *FlowSSOIdentityResolver) LoadCollected(ctx context.Context, in flowengi
 		Subject:      result.Subject,
 		Claims:       result.Claims,
 		Verified:     result.Verified,
+		AuthTime:     result.AuthTime,
 	}, nil
 }
 
@@ -270,7 +272,18 @@ func bindSSOIdentity(ctx context.Context, stmts AllStatements, in flowengine.SSO
 	if in.LinkID == "" {
 		return nil
 	}
-	ssoFactor := &domain.AuthFactorSSO{ConnectionID: in.ConnectionID, LinkID: in.LinkID, AttemptID: in.AttemptID}
+	ssoFactor := &domain.AuthFactorSSO{
+		ConnectionID: in.ConnectionID,
+		LinkID:       in.LinkID,
+		AttemptID:    in.AttemptID,
+		AuthTime:     in.AuthTime,
+		UserCreated:  in.UserCreated,
+	}
+	// A second bind in the attempt replaces the factor, and must keep the
+	// marker of the bind that created the user.
+	if earlier, ok := domain.CheckAs[*domain.AuthFactorSSO](attempt, domain.AuthCheckTypeSSO); ok && earlier.AttemptID == attempt.ID && earlier.UserCreated {
+		ssoFactor.UserCreated = true
+	}
 	// The add above, or the bound user it skipped for, is in.UserID unless a
 	// concurrent request changed the user since: then the write is refused
 	// and the flow restarts, as for a lost add.
@@ -302,6 +315,8 @@ func (r *FlowSSOIdentityResolver) CreateLinked(ctx context.Context, in flowengin
 		CheckID:      in.CheckID,
 		UserID:       userID,
 		ConnectionID: in.ConnectionID,
+		AuthTime:     in.AuthTime,
+		UserCreated:  true,
 	}
 	// The parked row is claimed before the user is created, so a concurrent
 	// request on the same attempt loses on the row (ErrSSOStateInvalid), not on

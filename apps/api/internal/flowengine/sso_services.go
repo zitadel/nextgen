@@ -2,6 +2,7 @@ package flowengine
 
 import (
 	"context"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -77,7 +78,9 @@ type SSOParkedIdentity struct {
 	// Claims are keyed by user-schema property.
 	Claims map[string]any
 	// Verified is keyed by user-schema property.
-	Verified         map[string]bool
+	Verified map[string]bool
+	// AuthTime is [domain.SSOCallbackResult.AuthTime].
+	AuthTime         time.Time
 	CreationDisabled bool
 	// Link is nil when the subject has no identity link on the connection.
 	Link *SSOLinkedUser
@@ -101,13 +104,21 @@ type SSOLinkedUser struct{ LinkID, UserID string }
 
 // SSOBindInput settles the parked row CheckID, the one LoadParked or
 // LoadCollected read.
-type SSOBindInput struct{ ProjectID, AttemptID, CheckID, UserID, ConnectionID, LinkID string }
+type SSOBindInput struct {
+	ProjectID, AttemptID, CheckID, UserID, ConnectionID, LinkID string
+	// AuthTime is [SSOParkedIdentity.AuthTime].
+	AuthTime time.Time
+	// UserCreated is set by CreateLinked only.
+	UserCreated bool
+}
 
 // SSOCreateInput creates a user for the parked row CheckID, the one
 // LoadParked or LoadCollected read.
 type SSOCreateInput struct {
 	ProjectID, AttemptID, CheckID, UserSchemaURL, ConnectionID, Subject string
 	Attributes                                                          map[string]any
+	// AuthTime is [SSOParkedIdentity.AuthTime].
+	AuthTime time.Time
 	// Password is empty unless the definition collects one on the way.
 	Password string
 }

@@ -721,6 +721,7 @@ func TestCallback(t *testing.T) {
 		claims["email"] = "ada@example.test"
 		claims["email_verified"] = true
 		claims["given_name"] = "Ada"
+		claims["auth_time"] = 1767225600
 		return claims
 	}
 	const userinfo = `{"sub":"user-1","email":"ada@example.test","email_verified":true,"given_name":"Ada"}`
@@ -729,13 +730,18 @@ func TestCallback(t *testing.T) {
 		Claims:     map[string]any{"email": "ada@example.test", "givenName": "Ada"},
 		Verified:   map[string]bool{"email": true, "givenName": true},
 		RevisionID: "connrev_1",
+		AuthTime:   time.Unix(1767225600, 0).UTC(),
 	}
+	withoutAuthTime := wantIdentity
+	withoutAuthTime.AuthTime = time.Time{}
 
 	tests := []struct {
 		name string
 		conn func(p *provider) Connection
 		// handler serves the provider; nil serves the ceremony above.
-		handler      func(p *provider) http.HandlerFunc
+		handler func(p *provider) http.HandlerFunc
+		// authTime replaces the id_token's auth_time when set.
+		authTime     any
 		req          CallbackRequest
 		want         ExternalIdentity
 		wantErr      error
@@ -762,6 +768,17 @@ func TestCallback(t *testing.T) {
 			},
 			req:  CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "connrev_1", ClientSecret: domain.NewSecret("the-secret")},
 			want: wantIdentity,
+		},
+		{
+			name: "an auth_time in milliseconds is stored as not sent",
+			conn: func(p *provider) Connection {
+				conn := p.connection(ClientSecretPost, false, true)
+				conn.ClaimMapping, conn.VerifiedClaims = mapping, verified
+				return conn
+			},
+			authTime: int64(1767225600000),
+			req:      CallbackRequest{Code: "the-code", Nonce: "the-nonce", RedirectURI: redirectURI, RevisionID: "connrev_1", ClientSecret: domain.NewSecret("the-secret")},
+			want:     withoutAuthTime,
 		},
 		{
 			name: "a subject claim the provider does not send ends the attempt",
@@ -814,7 +831,11 @@ func TestCallback(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			p := newProvider(t)
-			p.handler = p.ceremony(t, profile(p), userinfo)
+			claims := profile(p)
+			if tt.authTime != nil {
+				claims["auth_time"] = tt.authTime
+			}
+			p.handler = p.ceremony(t, claims, userinfo)
 			if tt.handler != nil {
 				p.handler = tt.handler(p)
 			}
