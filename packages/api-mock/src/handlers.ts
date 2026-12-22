@@ -19,11 +19,11 @@ import { signupGate, validSignupProof } from "./fixtures/signup-pow.js";
  * vitest harness clears all five before each test.
  */
 import { getGetFlowStepMockHandler } from "@zitadel/api/generated/endpoints/zitadelNextGen.msw";
+import { CreateFlowBodyPurpose } from "@zitadel/api/generated/model";
 import type {
   CreateFlow201,
   CreateFlow201StepPurpose,
   CreateFlowBody,
-  CreateFlowBodyPurpose,
   ExchangeHandoff200,
   ExchangeHandoffBody,
   SubmitFlowStepBody,
@@ -181,6 +181,13 @@ export type MockHandle = {
 };
 
 const FLOW_ID = "flow_mock";
+
+/**
+ * The purposes the default flow serves, which are the keys of `purposes` in
+ * `packages/config/defaults/default-login.json` (`default-conformance.spec.ts` keeps the two in
+ * step). A project with no flow definition for another purpose answers 404 `flowdef.not_found`.
+ */
+export const SERVED_PURPOSES: readonly CreateFlowBodyPurpose[] = ["login", "register"];
 
 /** The purpose a step of the default flow serves, where the step decides it. */
 const STEP_PURPOSES: Partial<Record<FlowStepName, CreateFlow201StepPurpose>> = {
@@ -714,6 +721,26 @@ export function setupMockHandlers(
             message: "The authorization request has ended or was opened in another browser.",
           },
           { status: 400 },
+        );
+      }
+      // As on the engine: the request decoder refuses a value that is no purpose at all with
+      // `req.invalid` naming the field, and a purpose that no active flow definition serves
+      // starts nothing.
+      if (!Object.values(CreateFlowBodyPurpose).includes(body.purpose)) {
+        return HttpResponse.json(
+          {
+            code: "req.invalid",
+            message:
+              "The request is invalid and fails base validation (missing required fields, wrong types, failed regex, etc.). Check the details for more information.",
+            details: { details: { fields: ["purpose"] } },
+          },
+          { status: 400 },
+        );
+      }
+      if (!SERVED_PURPOSES.includes(body.purpose)) {
+        return HttpResponse.json(
+          { code: "flowdef.not_found", message: "flow definition: not found" },
+          { status: 404 },
         );
       }
       startFlow(body.purpose, answered);
