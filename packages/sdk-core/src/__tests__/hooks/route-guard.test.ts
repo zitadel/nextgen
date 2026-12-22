@@ -283,6 +283,17 @@ describe("guardRoute() for signedIn", () => {
     },
   );
 
+  it("names the page by its path in the behind-guard message, never by its query", async () => {
+    await answeredWith(null);
+
+    await expect(
+      guardRoute("signedIn", { options: {}, url: "/login?account_name=ada%40example.com#top" }),
+    ).rejects.toMatchObject({
+      code: "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
+      message: expect.not.stringMatching(/ada|account_name/),
+    });
+  });
+
   it("throws for hash routing", async () => {
     await answeredWith(null);
 

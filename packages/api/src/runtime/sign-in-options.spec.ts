@@ -57,6 +57,8 @@ describe("isAccountName", () => {
     ["a line feed", "ada\n"],
     ["a NUL", "ada\u0000"],
     ["a DEL", "ada\u007f"],
+    ["a right-to-left override", "ada\u202E"],
+    ["a left-to-right isolate", "ada\u2066"],
   ])("refuses %s", (_name, value) => {
     expect(isAccountName(value)).toBe(false);
   });
@@ -78,13 +80,15 @@ describe("signInOptionsProblem", () => {
   });
 
   it("names the purpose option without its value", () => {
-    expect(signInOptionsProblem({ flowPurpose: "enroll" })).toBe(
-      "flowPurpose must be one of login, register, recovery, profiling, reauth, link_account.",
-    );
+    expect(signInOptionsProblem({ flowPurpose: "enroll" })).toEqual({
+      option: "flowPurpose",
+      message:
+        "flowPurpose must be one of login, register, recovery, profiling, reauth, link_account.",
+    });
   });
 
   it("names the account name option without its value", () => {
-    expect(signInOptionsProblem({ accountName: "secret\n" })).not.toContain("secret");
+    expect(signInOptionsProblem({ accountName: "secret\n" })?.message).not.toContain("secret");
   });
 });
 
@@ -113,14 +117,17 @@ describe("isTeamId", () => {
     expect(isTeamId("t".repeat(TEAM_ID_MAX_LENGTH + 1))).toBe(false);
   });
 
-  it("refuses a control character", () => {
-    expect(isTeamId("team\n1")).toBe(false);
+  it.each([
+    ["control", "team\n1"],
+    ["bidirectional control", "team\u202E1"],
+  ])("refuses a %s character", (_name, value) => {
+    expect(isTeamId(value)).toBe(false);
   });
 
   it("is refused by signInOptionsProblem without echoing the value", () => {
     const problem = signInOptionsProblem({ teamId: "t".repeat(TEAM_ID_MAX_LENGTH + 1) });
-    expect(problem).toContain("teamId");
-    expect(problem).not.toContain("ttt");
+    expect(problem?.option).toBe("teamId");
+    expect(problem?.message).not.toContain("ttt");
   });
 
   it("is left out of the options read from a query", () => {

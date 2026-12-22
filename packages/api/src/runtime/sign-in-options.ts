@@ -15,7 +15,7 @@ export const SIGN_IN_PARAMS = {
 /**
  * The most characters that the server accepts as an account name (`hint.login_name`).
  */
-export const ACCOUNT_NAME_MAX_LENGTH = 254;
+export const ACCOUNT_NAME_MAX_LENGTH: number = 254;
 
 /**
  * The flow purposes that the server knows, the values of `purpose` when a flow starts.
@@ -87,16 +87,16 @@ export function isFlowPurpose(value: string): value is FlowPurpose {
  * ```
  */
 export function isAccountName(value: string): boolean {
-  return [...value].length <= ACCOUNT_NAME_MAX_LENGTH && !/\p{Cc}/u.test(value);
+  return [...value].length <= ACCOUNT_NAME_MAX_LENGTH && !/[\p{Cc}\p{Bidi_Control}]/u.test(value);
 }
 
 /**
  * The longest team id that a sign-in option accepts, in characters.
  */
-export const TEAM_ID_MAX_LENGTH = 128;
+export const TEAM_ID_MAX_LENGTH: number = 128;
 
 /**
- * Whether a value can be a team id: at most {@link TEAM_ID_MAX_LENGTH} characters and no control character.
+ * Whether a value can be a team id: at most {@link TEAM_ID_MAX_LENGTH} characters and no control or bidirectional control character.
  *
  * @param value - The text to check.
  * @returns `true` when the text is acceptable.
@@ -107,7 +107,7 @@ export const TEAM_ID_MAX_LENGTH = 128;
  * ```
  */
 export function isTeamId(value: string): boolean {
-  return [...value].length <= TEAM_ID_MAX_LENGTH && !/\p{Cc}/u.test(value);
+  return [...value].length <= TEAM_ID_MAX_LENGTH && !/[\p{Cc}\p{Bidi_Control}]/u.test(value);
 }
 
 /**
@@ -121,27 +121,53 @@ export const SIGNED_IN_FLOW_PURPOSES: readonly FlowPurpose[] = [
 ];
 
 /**
+ * What is wrong with a sign-in option.
+ */
+export interface SignInOptionsProblem {
+  /**
+   * The name of the option that is not acceptable.
+   */
+  readonly option: keyof SignInOptions;
+
+  /**
+   * What is wrong, for an error message. It never holds the value, because an account name must not
+   * reach a log through an error.
+   */
+  readonly message: string;
+}
+
+/**
  * The first option that is not acceptable, named for an error message. The message never holds the
  * value, because an account name must not reach a log through an error.
  *
  * @param options - The options to check. An empty or missing one is skipped.
- * @returns What is wrong, or `undefined` when every option is acceptable.
+ * @returns The first option that is not acceptable and what is wrong with it, or `undefined` when
+ *   every option is acceptable.
  *
  * @example
  * ```ts
  * signInOptionsProblem({ flowPurpose: "enroll" });
- * // "flowPurpose must be one of login, register, recovery, profiling, reauth, link_account."
+ * // { option: "flowPurpose", message: "flowPurpose must be one of login, register, ..." }
  * ```
  */
-export function signInOptionsProblem(options: SignInOptions): string | undefined {
+export function signInOptionsProblem(options: SignInOptions): SignInOptionsProblem | undefined {
   if (options.flowPurpose && !isFlowPurpose(options.flowPurpose)) {
-    return `flowPurpose must be one of ${FLOW_PURPOSES.join(", ")}.`;
+    return {
+      option: "flowPurpose",
+      message: `flowPurpose must be one of ${FLOW_PURPOSES.join(", ")}.`,
+    };
   }
   if (options.accountName && !isAccountName(options.accountName)) {
-    return `accountName must be at most ${ACCOUNT_NAME_MAX_LENGTH} characters and hold no control character.`;
+    return {
+      option: "accountName",
+      message: `accountName must be at most ${ACCOUNT_NAME_MAX_LENGTH} characters and hold no control or bidirectional control character.`,
+    };
   }
   if (options.teamId && !isTeamId(options.teamId)) {
-    return `teamId must be at most ${TEAM_ID_MAX_LENGTH} characters and hold no control character.`;
+    return {
+      option: "teamId",
+      message: `teamId must be at most ${TEAM_ID_MAX_LENGTH} characters and hold no control or bidirectional control character.`,
+    };
   }
   return undefined;
 }

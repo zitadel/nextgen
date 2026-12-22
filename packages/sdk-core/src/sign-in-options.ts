@@ -92,7 +92,7 @@ export function withLoginPageOptions(
   if (problem !== undefined) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_NAVIGATION_REFUSED",
-      `${caller} refused to navigate: ${problem}`,
+      `${caller} refused to navigate: ${problem.message}`,
     );
   }
   return login.withParams({
