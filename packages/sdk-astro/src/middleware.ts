@@ -13,6 +13,7 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  assertSignInOptions,
   ZitadelRuntimeError,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
@@ -502,6 +503,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
   const projectSecret = options.projectSecret || PROCESS_ENV.ZITADEL_PROJECT_SECRET;
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   return async (event, next) => {
     // A page that Astro renders at build has no request headers or cookies,

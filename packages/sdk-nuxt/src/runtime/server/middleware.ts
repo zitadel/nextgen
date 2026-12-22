@@ -14,6 +14,7 @@ import type { EventHandler, H3Event } from "h3";
 import { useRuntimeConfig } from "#imports";
 import {
   assertLoginPath,
+  assertSignInOptions,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   ENSURE_UNAVAILABLE_STATUS,
@@ -233,6 +234,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
   const url = resolveUrl({ url: options.url });
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   return defineEventHandler(async (event: H3Event) => {
     // Clients never send x-zitadel-auth-token: it is an internal channel. Refuse any

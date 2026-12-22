@@ -13,6 +13,7 @@ import {
   clearSessionCheckCache,
   filterResponseHeaders,
   assertLoginPath,
+  assertSignInOptions,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   loginRedirectUrl,
@@ -2295,6 +2296,35 @@ describe("the middleware module's imports", () => {
     const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
 
     expect(source).not.toContain('from "./config.js"');
+  });
+});
+
+describe("assertSignInOptions", () => {
+  it.each([
+    ["no options", undefined],
+    ["empty options", {}],
+    [
+      "acceptable options",
+      { accountName: "ada@example.com", flowPurpose: "register", teamId: "t" },
+    ],
+  ])("accepts %s", (_name, options) => {
+    expect(() => assertSignInOptions(options as never)).not.toThrow();
+  });
+
+  it.each([
+    ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
+    ["an accountName with a control character", { accountName: "ada\n@example.com" }],
+    ["a teamId with a control character", { teamId: "team\n1" }],
+  ])("refuses %s without echoing the value", (_name, options) => {
+    let thrown: unknown;
+    try {
+      assertSignInOptions(options as never);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    expect(String((thrown as Error).message)).not.toContain("example.com");
   });
 });
 

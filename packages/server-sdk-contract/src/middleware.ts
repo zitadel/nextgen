@@ -353,20 +353,9 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       ["an accountName with a control character", { accountName: "ada\n@example.com" }],
       ["a teamId with a control character", { teamId: "team\n1" }],
     ])("refuses the redirect for %s", async (_name, signInOptions) => {
-      // A framework either lets the error out or turns it into a 500; none redirects.
-      await serve(
-        `${ORIGIN}/admin`,
-        {},
-        { ...OPTIONS, signInOptions: signInOptions as never },
-      ).then(
-        (served) => {
-          expect(served.status).toBe(500);
-          expect(served.headers.get("location")).toBeNull();
-        },
-        (error: unknown) => {
-          expect(error).toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
-        },
-      );
+      await expect(
+        serve(`${ORIGIN}/admin`, {}, { ...OPTIONS, signInOptions: signInOptions as never }),
+      ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
     });
 
     // Routers that canonicalise to a trailing slash request `/profile/`, which

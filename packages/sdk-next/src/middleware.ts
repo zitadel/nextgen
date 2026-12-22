@@ -26,6 +26,7 @@ import type { NextRequest } from "next/server";
 
 import {
   assertLoginPath,
+  assertSignInOptions,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -172,6 +173,7 @@ export async function zitadelMiddleware(
   const url = options.url || process.env.ZITADEL_URL || "http://localhost:8080";
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   // Clients never send an internal header (see INTERNAL_HEADERS): they
   // are an internal channel. Refuse any request that carries one, on every route, before anything

@@ -13,6 +13,7 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  assertSignInOptions,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   ENSURE_UNAVAILABLE_STATUS,
@@ -527,6 +528,7 @@ export function createZitadelHandle(options: ZitadelMiddlewareOptions = {}): Zit
   const projectSecret = options.projectSecret || PROCESS_ENV.ZITADEL_PROJECT_SECRET;
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   return async ({ event, resolve }) => {
     const { pathname } = event.url;

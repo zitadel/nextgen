@@ -12,6 +12,7 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  assertSignInOptions,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   ENSURE_UNAVAILABLE_STATUS,
@@ -537,6 +538,7 @@ export function createZitadelMiddleware(
   const projectSecret = options.projectSecret || PROCESS_ENV.ZITADEL_PROJECT_SECRET;
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   const onRequest = async (event: ZitadelSolidFetchEvent): Promise<Response | undefined> => {
     const url2 = new URL(event.request.url);

@@ -12,6 +12,7 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  assertSignInOptions,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   ENSURE_UNAVAILABLE_STATUS,
@@ -635,6 +636,7 @@ export function createZitadelOnRequest(
   } = options;
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   return async (ev: ZitadelQwikRequestEvent): Promise<void> => {
     const { pathname } = ev.url;
