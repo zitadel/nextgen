@@ -17,11 +17,17 @@ spans() {
     jq -r '.results[] | map({(.field): .value}) | add | "\(.service) \(.spans) spans, \(.traces) traces"'
 }
 
+# A query has to name its metric: the router's requests, and the server's
+# running password checks.
 metrics() {
-  curl -sSf --aws-sigv4 "aws:amz:$region:monitoring" --user "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY" \
-    -H "x-amz-security-token: $AWS_SESSION_TOKEN" "https://monitoring.$region.amazonaws.com/api/v1/query" \
-    --data-urlencode 'query=count by ("@resource.service.name", __name__) ({"@resource.service.name"=~"zitadel.*"})' |
-    jq -r '.data.result[] | "\(.metric["@resource.service.name"]) \(.metric.__name__) \(.value[1]) series"'
+  local metric
+  for metric in http.server.request.duration zitadel.password_hashing.in_flight; do
+    curl -sS --fail-with-body --aws-sigv4 "aws:amz:$region:monitoring" \
+      --user "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY" -H "x-amz-security-token: $AWS_SESSION_TOKEN" \
+      "https://monitoring.$region.amazonaws.com/api/v1/query" \
+      --data-urlencode "query=count by (\"@resource.service.name\") ({\"$metric\"})" |
+      jq -r --arg metric "$metric" '.data.result[]? | "\(.metric["@resource.service.name"]) \($metric) \(.value[1]) series"'
+  done
 }
 
 # expect <signal> <service>...
