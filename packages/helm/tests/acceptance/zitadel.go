@@ -176,6 +176,10 @@ func InstallZitadel(t *testing.T, k *k8s.KubectlOptions, opts ...ZitadelOption) 
 		values["ingress.hostname"] = hostname
 	}
 
+	// The tests only need the server to serve, and a locally built image has no
+	// console.
+	values["zitadel.console.enabled"] = "false"
+
 	if cfg.masterkeySecretName != "" {
 		values["zitadel.masterkeyRef.name"] = cfg.masterkeySecretName
 	}

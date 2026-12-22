@@ -125,7 +125,7 @@ the old one.
 ## Test it
 
 - Lint and render: `turbo run lint --filter=helm`.
-- Cluster tests need Docker: `turbo run test:smoke test:acceptance --filter=helm`.
+- Cluster tests need Docker: `turbo run test:cluster --filter=helm`.
 - Build the image from the branch before testing on a cluster, and load it into
   the cluster with `image.pullPolicy=Never`. The public image can be older than
   the chart.

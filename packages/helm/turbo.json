@@ -54,22 +54,16 @@
     "dev": { "extends": false },
     // The chart is the artifact: there is nothing to compile.
     "build": { "extends": false },
-    // The tests start a K3s cluster through testcontainers, so they need Docker
-    // and take minutes. They are cached: they depend only on the chart, the
-    // tests and the image they install, so a run that changes none of them is a
-    // cache hit. They are not part of `test`, which runs what needs no service;
-    // the gate names both (`pnpm run ci`), as it does the server's `test:postgres`.
+    // Every test of the chart, on a K3s cluster started through testcontainers,
+    // so it needs Docker and takes about half an hour. It is run by hand and is
+    // not part of `test` or CI. It is cached on the chart, the tests, the
+    // Dockerfile and the server's migrate, seed and config code. `-p 1` starts
+    // one cluster at a time.
     "test": { "extends": false },
-    "test:smoke": {
-      "command": ["go", "test", "-count=1", "-timeout", "30m", "./tests/smoke/..."],
-      "inputs": ["Chart.yaml", "values.yaml", "values.schema.json", ".helmignore", "templates/**", "tests/**", "go.mod", "go.sum", ".env"],
-      "env": ["GOFLAGS", "TEST_IMAGE_REPOSITORY", "TEST_IMAGE_TAG"],
-      "passThroughEnv": ["TEST_IMAGE_PULL_SECRET_SERVER", "TEST_IMAGE_PULL_SECRET_USERNAME", "TEST_IMAGE_PULL_SECRET_PASSWORD"]
-    },
-    "test:acceptance": {
-      "command": ["go", "test", "-count=1", "-timeout", "30m", "./tests/acceptance/..."],
-      "inputs": ["Chart.yaml", "values.yaml", "values.schema.json", ".helmignore", "templates/**", "tests/**", "go.mod", "go.sum", ".env"],
-      "env": ["GOFLAGS", "TEST_IMAGE_REPOSITORY", "TEST_IMAGE_TAG"],
+    "test:cluster": {
+      "command": ["go", "test", "-count=1", "-p", "1", "-timeout", "60m", "./tests/..."],
+      "inputs": ["Chart.yaml", "values.yaml", "values.schema.json", ".helmignore", "templates/**", "tests/**", "go.mod", "go.sum", ".env", "$TURBO_ROOT$/Dockerfile", "$TURBO_ROOT$/apps/api/cmd/server/{migrate,seed,config}.go"],
+      "env": ["GOFLAGS", "TEST_IMAGE_REPOSITORY", "TEST_IMAGE_TAG", "TEST_IMAGE_LOCAL"],
       "passThroughEnv": ["TEST_IMAGE_PULL_SECRET_SERVER", "TEST_IMAGE_PULL_SECRET_USERNAME", "TEST_IMAGE_PULL_SECRET_PASSWORD"]
     }
   }

@@ -6,9 +6,11 @@ package root; its tests are the Go module `github.com/zitadel/nextgen/packages/h
 
 - Run `turbo run lint --filter=helm`: `helm lint`, a `helm template` render,
   vet, go fix and gofmt. It needs the Helm CLI on PATH.
-- Run the K3s lanes, which need Docker, with
-  `turbo run test:smoke test:acceptance --filter=helm`; copy `.env.example` to
+- Run the K3s tests, which need Docker, with
+  `turbo run test:cluster --filter=helm`; copy `.env.example` to
   `.env` first. `turbo run test` skips this package on purpose.
+- To test this checkout's server, build a local image and set
+  `TEST_IMAGE_LOCAL=true`, which loads it into K3s instead of pulling it.
 - Edit `values.yaml` and `values.schema.json` together; regenerate the schema
   with `helm schema -f values.yaml -o values.schema.json --draft 2020 --k8s-schema-version v1.30.0`.
 - Never hand-edit `README.md`: edit `README.md.gotmpl` and run

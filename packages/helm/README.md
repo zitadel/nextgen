@@ -681,5 +681,5 @@ turbo run lint --filter=helm
 The smoke and acceptance tests start a K3s cluster and need Docker:
 
 ```bash
-turbo run test:smoke test:acceptance --filter=helm
+turbo run test:cluster --filter=helm
 ```
