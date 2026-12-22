@@ -50,34 +50,72 @@ func TestTLSConfigValidate(t *testing.T) {
 func TestListeners(t *testing.T) {
 	t.Parallel()
 	certFile, keyFile := certstest.Write(t, t.TempDir(), "first")
+	// Every server comes from this one function, so the tests can tell that the
+	// HTTPS server is built like the plain one.
 	newServer := func(address string) *http.Server {
 		return &http.Server{Addr: address, Handler: http.NotFoundHandler(), IdleTimeout: time.Minute}
 	}
-	cfg := ServerConfig{Address: ":8080"}
+	withTLS := TLSConfig{CertFile: certFile, KeyFile: keyFile, Address: ":8443"}
+	withTLSOnly := TLSConfig{CertFile: certFile, KeyFile: keyFile, Address: ":8443", PlainDisabled: true}
 
-	only, err := listeners(cfg, newServer)
-	require.NoError(t, err)
-	require.Len(t, only, 1, "plain only by default")
-	assert.Equal(t, ":8080", only[0].Addr)
-	assert.Nil(t, only[0].TLSConfig)
+	tests := []struct {
+		name string
+		tls  TLSConfig
+		// want is the address of each server, in order, and whether it serves HTTPS.
+		want []struct {
+			address string
+			secure  bool
+		}
+	}{
+		{
+			name: "plain only by default",
+			want: []struct {
+				address string
+				secure  bool
+			}{{":8080", false}},
+		},
+		{
+			name: "plain and HTTPS when a certificate is set",
+			tls:  withTLS,
+			want: []struct {
+				address string
+				secure  bool
+			}{{":8080", false}, {":8443", true}},
+		},
+		{
+			name: "HTTPS only when the plain listener is off",
+			tls:  withTLSOnly,
+			want: []struct {
+				address string
+				secure  bool
+			}{{":8443", true}},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			servers, err := listeners(ServerConfig{Address: ":8080", TLS: tc.tls}, newServer)
+			require.NoError(t, err)
 
-	cfg.TLS = TLSConfig{CertFile: certFile, KeyFile: keyFile, Address: ":8443"}
-	both, err := listeners(cfg, newServer)
-	require.NoError(t, err)
-	require.Len(t, both, 2)
-	assert.Equal(t, ":8080", both[0].Addr)
-	assert.Equal(t, ":8443", both[1].Addr)
-	assert.NotNil(t, both[1].TLSConfig)
-	assert.Equal(t, time.Minute, both[1].IdleTimeout, "the HTTPS server is built like the plain one")
+			require.Len(t, servers, len(tc.want))
+			for i, want := range tc.want {
+				assert.Equal(t, want.address, servers[i].Addr)
+				assert.Equal(t, want.secure, servers[i].TLSConfig != nil)
+				assert.Equal(t, time.Minute, servers[i].IdleTimeout, "every server is built by newServer")
+			}
+		})
+	}
+}
 
-	cfg.TLS.PlainDisabled = true
-	httpsOnly, err := listeners(cfg, newServer)
-	require.NoError(t, err)
-	require.Len(t, httpsOnly, 1)
-	assert.Equal(t, ":8443", httpsOnly[0].Addr)
+func TestListenersRefuseCertificateFilesThatDoNotLoad(t *testing.T) {
+	t.Parallel()
+	cfg := ServerConfig{
+		Address: ":8080",
+		TLS:     TLSConfig{CertFile: "/nonexistent/tls.crt", KeyFile: "/nonexistent/tls.key", Address: ":8443"},
+	}
 
-	cfg.TLS = TLSConfig{CertFile: "/nonexistent/tls.crt", KeyFile: "/nonexistent/tls.key", Address: ":8443"}
-	_, err = listeners(cfg, newServer)
+	_, err := listeners(cfg, func(address string) *http.Server { return &http.Server{Addr: address} })
+
 	assert.Error(t, err)
 }
 

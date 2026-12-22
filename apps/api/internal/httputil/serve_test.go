@@ -43,6 +43,7 @@ func TestServeStopsEveryServerWhenTheContextEnds(t *testing.T) {
 			&http.Server{Addr: first, Handler: http.NotFoundHandler()},
 			&http.Server{Addr: second, Handler: http.NotFoundHandler()})
 	}()
+	// Wait until both servers answer, then end the context.
 	require.Eventually(t, func() bool { return listensAt(first) && listensAt(second) }, 5*time.Second, 10*time.Millisecond)
 
 	cancel()
@@ -54,6 +55,7 @@ func TestServeStopsEveryServerWhenTheContextEnds(t *testing.T) {
 
 func TestServeStopsTheOthersWhenOneFails(t *testing.T) {
 	t.Parallel()
+	// Hold a port, so the second server cannot bind it.
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = taken.Close() })
@@ -65,6 +67,7 @@ func TestServeStopsTheOthersWhenOneFails(t *testing.T) {
 			&http.Server{Addr: taken.Addr().String(), Handler: http.NotFoundHandler()})
 	}()
 
+	// One failing server ends Serve with its error, and the healthy one stops too.
 	select {
 	case err := <-done:
 		assert.ErrorContains(t, err, "address already in use")
@@ -89,6 +92,7 @@ func TestServeStopsAcceptingOnEveryServerWhileOneDrains(t *testing.T) {
 			&http.Server{Addr: other, Handler: http.NotFoundHandler()})
 	}()
 	require.Eventually(t, func() bool { return listensAt(slow) && listensAt(other) }, 5*time.Second, 10*time.Millisecond)
+	// A request that stays in flight keeps the slow server draining.
 	go func() {
 		response, err := http.Get("http://" + slow)
 		if err == nil {
@@ -97,6 +101,7 @@ func TestServeStopsAcceptingOnEveryServerWhileOneDrains(t *testing.T) {
 	}()
 	<-started
 
+	// The other server must stop accepting while the slow one still drains.
 	cancel()
 
 	assert.Eventually(t, func() bool { return !listensAt(other) }, 5*time.Second, 10*time.Millisecond,

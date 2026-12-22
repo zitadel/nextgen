@@ -8,7 +8,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/zitadel/nextgen/internal/certs"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -204,10 +203,6 @@ func TestServerConfigValidate(t *testing.T) {
 		// The hosted cloud serves the console apart from the server, so its
 		// origins are checked with the embedded console off.
 		{name: "a console origin with no scheme errors", cfg: ServerConfig{ConsoleOrigins: []string{"console.example.com"}}, wantKey: "server.console_origins"},
-		{name: "equal plain and TLS addresses error", cfg: ServerConfig{Address: ":8443", TLS: TLSConfig{Config: certs.Config{CertFile: "a", KeyFile: "b", MinVersion: "1.2"}, Address: ":8443"}}, wantKey: "server.tls.address"},
-		{name: "equal addresses validate when the plain listener is off", cfg: ServerConfig{Address: ":8443", TLS: TLSConfig{Config: certs.Config{CertFile: "a", KeyFile: "b", MinVersion: "1.2"}, Address: ":8443", PlainDisabled: true}}},
-		{name: "a wildcard host on the same port errors", cfg: ServerConfig{Address: "0.0.0.0:8443", TLS: TLSConfig{Config: certs.Config{CertFile: "a", KeyFile: "b", MinVersion: "1.2"}, Address: ":8443"}}, wantKey: "server.tls.address"},
-		{name: "different ports validate", cfg: ServerConfig{Address: ":8080", TLS: TLSConfig{Config: certs.Config{CertFile: "a", KeyFile: "b", MinVersion: "1.2"}, Address: ":8443"}}},
 		{name: "trusted proxy hops validate", cfg: ServerConfig{TrustedProxyHops: 2}},
 		{name: "negative trusted proxy hops error", cfg: ServerConfig{TrustedProxyHops: -1}, wantKey: "server.trusted_proxy_hops"},
 	}

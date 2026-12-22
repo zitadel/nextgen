@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"regexp"
 	"slices"
 	"strings"
@@ -412,9 +411,6 @@ func (c ServerConfig) Validate() error {
 	if err := c.TLS.Validate(); err != nil {
 		return err
 	}
-	if c.TLS.Enabled() && !c.TLS.PlainDisabled && sharesPort(c.TLS.Address, c.Address) {
-		return fmt.Errorf("server.tls.address and server.address must differ, both are on %q and %q", c.TLS.Address, c.Address)
-	}
 	if c.TrustedProxyHops < 0 {
 		return fmt.Errorf("server.trusted_proxy_hops must not be negative, got %d", c.TrustedProxyHops)
 	}
@@ -499,32 +495,4 @@ type MasterKeyConfig struct {
 	// which does not; the server warns while one encrypts. See
 	// docs/operations/encryption-keys.md.
 	PrivateKey string `mapstructure:"private_key"`
-}
-
-// sharesPort reports whether two listen addresses would bind the same port on
-// the same interface: the same port and either the same host or a wildcard
-// host, which an empty host, 0.0.0.0 and [::] all are. An address that does not
-// split is left to the bind to refuse.
-func sharesPort(a, b string) bool {
-	hostA, portA, err := net.SplitHostPort(a)
-	if err != nil {
-		return a == b
-	}
-	hostB, portB, err := net.SplitHostPort(b)
-	if err != nil {
-		return false
-	}
-	if portA != portB {
-		return false
-	}
-	return hostA == hostB || isWildcard(hostA) || isWildcard(hostB)
-}
-
-// isWildcard reports whether a listen host binds every interface.
-func isWildcard(host string) bool {
-	if host == "" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsUnspecified()
 }
