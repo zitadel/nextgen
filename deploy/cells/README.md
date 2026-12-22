@@ -12,17 +12,35 @@ fails loudly instead of serving.
 ## Add a cell
 
 1. Add it to `cells.json`: `{"id", "jurisdiction", "region", "nearest"}`.
-   Keep `nearest` `false` until the cell is verified and active, so that no
-   create without a residency lands in it yet.
+   An id is a lowercase letter and 1 to 15 more lowercase letters or digits,
+   a jurisdiction 2 to 8 lowercase letters. Keep `nearest` `false` until the
+   cell is verified and active, so that no create without a residency lands
+   in it yet.
 2. Regenerate the URL map:
    `cd apps/api && go test ./cmd/cloud-router -run TestCellsURLMapMatchesTheCommittedFile -update`
    (or `go run ./cmd/cloud-router cells-urlmap ../../deploy/cells/cells.json`).
 3. Give the router the cell's service in `ROUTER_SERVICES`; it refuses to
    start without one for every cell.
+4. Add it on the platform: `POST /api/v1/platform/cells` with its `id`, its
+   `jurisdiction` and the deployment's public origin as `url`. Only a
+   platform admin's console session may, signed in within the last 15
+   minutes; a personal access token may not. It answers the cell's
+   `join_token`, once.
+5. Start its server on a Postgres of its own, within the token's 15 minutes,
+   with `NEXTGEN_ROLE=cell`, `NEXTGEN_CELL_ID`, `NEXTGEN_CELL_PLATFORM_URL`
+   (the platform itself, not the router) and `NEXTGEN_CELL_JOIN_TOKEN`. Later
+   starts need no token: the cell keeps its key in its database. A cell
+   whose token expired before it joined is added again under a new id.
+
+`GET /api/v1/platform/residencies` lists the cell once it has joined, and
+`zitadel platform cell list` shows a platform admin its state.
 
 No rule names a cell by hand: the generator writes each cell's rules, and
 `go test ./cmd/cloud-router` checks them against the servers with a second
-cell added.
+cell, `ap1`, added. Do not name a cell `ap1`, and give a new cell its service
+in `cellsrouter_test.go` too, whose tests start the router with `platform`
+and `us1` only. [Add a cell to the local stack](#add-a-cell-to-the-local-stack)
+does all of this on one machine.
 
 ## Run the prototype locally
 
@@ -37,9 +55,9 @@ docker compose -f deploy/cells/docker-compose.yaml up --build
 ```
 
 or `pnpm cells:up`, which starts it in the background, waits for the
-bootstrap and prints its output. When the `bootstrap` service exits it prints the console URL, the
-root's email and password, a personal access token, and the CLI and `curl`
-commands to try. Print them again with
+bootstrap and prints its output: the console URL, the root's email and
+password, a personal access token, and the CLI and `curl` commands to try.
+Print them again with
 `docker compose -f deploy/cells/docker-compose.yaml run --rm bootstrap`.
 
 | Service       | What it is                                                                                                                     | Port              |
@@ -71,7 +89,10 @@ pnpm run cli -- project create --server http://localhost:8080 --residency us1 \
   --name demo --origin http://localhost:3000            # signed in, claimed at once
 ```
 
-`--server` goes after the command. A script signs in without a browser
+`--server` goes after the command. `project create` creates the project as
+you: `--team` names a team you administer to own it in place of your personal
+one, and `--anonymous` leaves it unclaimed, which cannot go with
+`--residency`. A script signs in without a browser
 with the root's personal access token, as `ZITADEL_TOKEN` for the CLI or
 `Authorization: Bearer` for the API, or as `bootstrap.mjs` does: the
 platform's login flow with the publishable key from `/console/runtime.json`,
@@ -104,7 +125,76 @@ account with it: `down -v`, then `rm -rf deploy/cells/.data` (the files may
 need `sudo` on Linux). `stop platform` and `start platform` (or
 `us1`) take one server away and back. A stack whose `us1` never joined after
 `enroll` added it cannot recover the one-time join token (valid 15 minutes):
-start over.
+start over. Start over too when a server stops at start on missing
+migrations, after a pull that renumbered them.
+
+### Add a cell to the local stack
+
+The Compose file and `bootstrap.mjs` know `us1` only. To try another cell,
+here `au1`, beside a stack that is already up:
+
+1. Add `{ "id": "au1", "jurisdiction": "au", "region": "australia-southeast1", "nearest": false }`
+   to `cells.json` and regenerate the URL map ([Add a cell](#add-a-cell),
+   steps 1 and 2; this needs Go).
+2. Save this as `deploy/cells/docker-compose.au1.yaml`:
+
+   ```yaml
+   services:
+     router:
+       environment:
+         ROUTER_SERVICES: platform=http://platform:8080,us1=http://us1:8080,au1=http://au1:8080
+     au1-db:
+       extends: { file: docker-compose.yaml, service: us1-db }
+       volumes: !override ["au1-db:/var/lib/postgresql"]
+       ports: !override ["127.0.0.1:15434:5432"]
+     enroll-au1: # bootstrap.mjs adds us1; this runs a copy of it that adds au1
+       extends: { file: docker-compose.yaml, service: enroll }
+       entrypoint:
+         - /bin/sh
+         - -c
+         - >-
+           sed 's/id: "us1", jurisdiction: "us"/id: "au1", jurisdiction: "au"/'
+           deploy/cells/bootstrap.mjs > deploy/cells/au1.mjs
+           && exec node deploy/cells/au1.mjs enroll
+     au1:
+       extends: { file: docker-compose.yaml, service: us1 }
+       entrypoint:
+         - /bin/bash
+         - -c
+         - NEXTGEN_CELL_JOIN_TOKEN="$$(cat /state/au1.join-token 2>/dev/null)" exec /usr/local/bin/nextgen "$$@"
+         - au1
+       environment:
+         NEXTGEN_CELL_ID: au1
+         NEXTGEN_DATABASE_POSTGRES: postgres://zitadel:zitadel@au1-db:5432/zitadel?sslmode=disable
+       volumes: !override
+         - au1-data:/var/lib/zitadel/nextgen-data
+         - ${CELLS_DATA_DIR:-./.data}/state:/state:ro
+       ports: !override ["127.0.0.1:8083:8080"]
+       depends_on: !override
+         platform: { condition: service_healthy }
+         enroll-au1: { condition: service_completed_successfully }
+         au1-db: { condition: service_healthy }
+   volumes:
+     au1-db:
+     au1-data:
+   ```
+
+3. Start it with both files. The router restarts with the new map, `au1` is
+   added on the platform, and its server joins:
+
+   ```sh
+   docker compose -f deploy/cells/docker-compose.yaml -f deploy/cells/docker-compose.au1.yaml up --detach --wait router au1
+   curl -s http://localhost:8080/api/v1/platform/residencies   # au1, eu1 and us1
+   ZITADEL_TOKEN=$(cat deploy/cells/.data/state/root.pat) pnpm run cli -- project create \
+     --server http://localhost:8080 --residency au1 --name demo --origin http://localhost:3000
+   ```
+
+Name both files in every later command, `down -v` included. `pnpm cells:up`
+names only the first, so its router refuses the map that lists `au1`. With
+`"nearest": true` and a regenerated map, a create with `X-Client-Region: au`
+and no residency goes to `au1` too, once the router is restarted. Keep the
+Compose file and the changes to `cells.json` and `urlmap.json` out of your
+commits.
 
 ## Check it end to end
 
@@ -122,10 +212,11 @@ that is already up: `CELLS_E2E_REUSE=1` tests that one and leaves it, and
 ```sh
 cd apps/api && go build -o nextgen-router ./cmd/cloud-router
 ROUTER_URLMAP=../../deploy/cells/urlmap.json \
-ROUTER_SERVICES=platform=http://platform:8080,us1=http://us1:8080 \
-PORT=8080 ./nextgen-router
+ROUTER_SERVICES=platform=http://localhost:8081,us1=http://localhost:8082 \
+PORT=8090 ./nextgen-router
 ```
 
+This one runs on the host, in front of the local stack's servers.
 `ROUTER_SERVICES` names each cell's service: the platform's (`platform`,
 which serves `eu1`) and one per remote cell, named after it.
 
@@ -153,8 +244,10 @@ regular expressions. So a project's cell is read from its id's prefix
    one with the prefix.
 4. **Platform**: any project's `role_assignments`, `members` and
    `invitations`.
-5. **A remote cell's project**: `/api/v1/projects/proj_us1_…`, its issuer
-   `/oauth/proj_us1_…` and its metadata under `/.well-known/…`.
+5. **A remote cell's project**: `/api/v1/projects/proj_us1_…`, its MCP
+   endpoint `/api/v1/projects/proj_us1_…/mcp` included, its issuer
+   `/oauth/proj_us1_…`, its metadata under `/.well-known/…` and its IdP
+   callbacks `/idp/proj_us1_…`, also under the SDK proxy's `/__nextgen`.
 6. **Create**, `POST /api/v1/projects`: `?residency=us1` goes to us1; any
    other `residency` to the platform (eu1, or the platform's
    `400 proj.residency_unknown`); none to `cells-nearest`, the platform and
@@ -164,8 +257,8 @@ regular expressions. So a project's cell is read from its id's prefix
    person whose team's default names another cell gets
    `421 cell.misdirected` naming it, and resends with `?residency=`.
 7. **Everything else** goes to the platform: `/platform/…`, `/mcp`,
-   `/console/…`, probes, the OpenAPI document, IdP callbacks, `eu1`
-   projects, and ids that name an unknown cell or none, which the platform
+   `/console/…`, probes, the OpenAPI document, `eu1` projects and their
+   IdP callbacks, and ids that name an unknown cell or none, which the platform
    answers with `421` or `404`.
 
 Every path is matched at `/api/v1` and at the API's root alias. Before
@@ -179,5 +272,5 @@ what `cells.json` generates, and routes every operation of the OpenAPI
 document, with and without a project secret, against `api.SideOfPath` and
 `api.SideOfRequest` (`internal/api/side.go`): a request side.go gives a cell
 must reach the cell its id names, everything else the platform. It does so
-for `cells.json` and for the same list with a second cell. Change a side in
+for `cells.json` and for the same list with `ap1` added. Change a side in
 side.go and the generator (`cmd/cloud-router/cells.go`) together.
