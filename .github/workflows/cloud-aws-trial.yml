@@ -81,6 +81,9 @@ jobs:
           export ADMIN_PASSWORD
           deploy/cloud/aws/run-local.sh
           deploy/cloud/aws/smoke.sh http://127.0.0.1:8080
+          for name in $(jq -r 'to_entries[] | select(.value.health) | .key' deploy/cloud/aws/bundle.json); do
+            timeout 60 bash -c "until docker ps --filter health=healthy | grep -q trial-$name; do sleep 1; done"
+          done
           docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
 
       # This bundle holds seeded test data only.

@@ -4,6 +4,30 @@
 locals {
   url    = "https://${aws_cloudfront_distribution.trial.domain_name}"
   bundle = jsondecode(replace(file("${path.module}/bundle.json"), "__URL__", local.url))
+  containers = [
+    for name, container in local.bundle : {
+      name        = name
+      image       = var.images[container.image]
+      memory      = container.memory
+      essential   = true
+      entryPoint  = try(container.entryPoint, null)
+      environment = [for key, value in merge(container.environment, local.telemetry) : { name = key, value = value }]
+      secrets = [
+        for key in try(container.secrets, []) :
+        { name = key, valueFrom = "${aws_secretsmanager_secret.server.arn}:${key}::" }
+      ]
+      portMappings = name == "router" ? [{ containerPort = 8080 }] : []
+      # The load balancer asks the router for the server's /readyz, which
+      # says nothing about the others: each of those checks itself.
+      healthCheck = try({
+        command     = concat(["CMD"], container.health)
+        interval    = 10
+        timeout     = 5
+        retries     = 3
+        startPeriod = 60
+      }, null)
+    }
+  ]
 }
 
 resource "aws_cloudwatch_log_group" "bundle" {
@@ -28,8 +52,8 @@ data "aws_iam_policy_document" "execution" {
   }
 }
 
-# What ECS starts the task with: images, logs and the server's secret. The
-# containers themselves get no AWS identity.
+# What ECS starts the task with: images, logs and the server's secret. What
+# the containers may do is in telemetry.tf.
 resource "aws_iam_role" "execution" {
   name               = "${local.name}-execution"
   assume_role_policy = data.aws_iam_policy_document.ecs.json
@@ -57,6 +81,7 @@ resource "aws_ecs_task_definition" "bundle" {
   cpu                      = 2048
   memory                   = 4096
   execution_role_arn       = aws_iam_role.execution.arn
+  task_role_arn            = aws_iam_role.task.arn
 
   runtime_platform {
     cpu_architecture        = "ARM64"
@@ -64,18 +89,7 @@ resource "aws_ecs_task_definition" "bundle" {
   }
 
   container_definitions = jsonencode([
-    for name, container in local.bundle : {
-      name        = name
-      image       = var.images[container.image]
-      memory      = container.memory
-      essential   = true
-      entryPoint  = try(container.entryPoint, null)
-      environment = [for key, value in container.environment : { name = key, value = value }]
-      secrets = [
-        for key in try(container.secrets, []) :
-        { name = key, valueFrom = "${aws_secretsmanager_secret.server.arn}:${key}::" }
-      ]
-      portMappings = name == "router" ? [{ containerPort = 8080 }] : []
+    for container in concat([local.agent], local.containers) : merge(container, {
       logConfiguration = {
         logDriver = "awslogs"
         options = {
@@ -84,7 +98,7 @@ resource "aws_ecs_task_definition" "bundle" {
           awslogs-stream-prefix = "bundle"
         }
       }
-    }
+    })
   ])
 }
 

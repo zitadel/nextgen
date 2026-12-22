@@ -32,6 +32,11 @@
   "cloud-functions": {
     "image": "cloud-functions",
     "memory": 768,
+    "health": [
+      "node",
+      "-e",
+      "require('net').connect(process.env.PORT, '127.0.0.1').on('connect', () => process.exit()).on('error', () => process.exit(1))"
+    ],
     "environment": {
       "PORT": "5180",
       "NEXTGEN_ENV": "preview",
@@ -43,11 +48,21 @@
   "docs": {
     "image": "docs",
     "memory": 1024,
+    "health": [
+      "node",
+      "-e",
+      "require('net').connect(process.env.PORT, '127.0.0.1').on('connect', () => process.exit()).on('error', () => process.exit(1))"
+    ],
     "environment": { "PORT": "3003", "NEXTGEN_ENV": "preview" }
   },
   "website": {
     "image": "website",
     "memory": 768,
+    "health": [
+      "node",
+      "-e",
+      "require('net').connect(process.env.PORT, '127.0.0.1').on('connect', () => process.exit()).on('error', () => process.exit(1))"
+    ],
     "environment": { "PORT": "3004", "NEXTGEN_ENV": "preview" }
   }
 }

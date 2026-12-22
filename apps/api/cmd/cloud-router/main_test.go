@@ -256,3 +256,32 @@ func TestRouterTracesARequestThroughToItsService(t *testing.T) {
 		t.Errorf("the service got traceparent %q, not in trace %s", traceparent, server.SpanContext().TraceID())
 	}
 }
+
+func TestRouterExportsToTheOTLPEndpoint(t *testing.T) {
+	paths := make(chan string, 10)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths <- r.URL.Path
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", srv.URL)
+	t.Setenv("OTEL_SERVICE_NAME", "zitadel.router")
+	t.Setenv("GOOGLE_CLOUD_PROJECT", "")
+	t.Cleanup(func() { otel.SetTracerProvider(noop.NewTracerProvider()) })
+
+	shutdown, err := setupTelemetry(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, span := otel.Tracer("test").Start(t.Context(), "request")
+	span.End()
+	shutdown(t.Context())
+
+	select {
+	case path := <-paths:
+		if path != "/v1/traces" {
+			t.Errorf("the endpoint got %s, want /v1/traces", path)
+		}
+	default:
+		t.Error("the endpoint got nothing")
+	}
+}

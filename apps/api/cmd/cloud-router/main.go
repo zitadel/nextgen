@@ -18,12 +18,12 @@
 // segment before it optional. A source outside that subset stops the router
 // at start rather than misroute.
 //
-// With GOOGLE_CLOUD_PROJECT set (Cloud Run), each request is a server span
-// named after the rule that matched, with the service it went to, and the
+// With an OTLP endpoint or GOOGLE_CLOUD_PROJECT set, each request is a server
+// span named after the rule that matched, with the service it went to, and the
 // request to that service a client span under it, whose context travels on
 // as traceparent: the trace starts here and runs through the server or the
-// Next.js app. Spans and request metrics per route go straight to Google's
-// Telemetry API, as the other containers' do.
+// Next.js app. Spans and request metrics per route go to that endpoint, or
+// else straight to Google's Telemetry API, as the other containers' do.
 //
 // Configuration, from the environment:
 //
@@ -35,9 +35,10 @@
 //	                  in front takes plain HTTP from one that ends TLS and
 //	                  so names the wrong one; unset, X-Forwarded-Proto
 //	                  passes as it arrived
-//	GOOGLE_CLOUD_PROJECT  the project spans and metrics are filed under;
-//	                  unset, nothing is exported
-//	OTEL_*            OpenTelemetry's own variables (service name
+//	OTEL_EXPORTER_OTLP_ENDPOINT  where spans and metrics go
+//	GOOGLE_CLOUD_PROJECT  without that endpoint, the Google project they are
+//	                  filed under; with neither, nothing is exported
+//	OTEL_*            OpenTelemetry's other variables (service name
 //	                  zitadel.router unless OTEL_SERVICE_NAME names another)
 package main
 
@@ -115,13 +116,14 @@ func main() {
 // telemetryAPI is Google's OTLP endpoint (the Telemetry API).
 const telemetryAPI = "https://telemetry.googleapis.com/v1/"
 
-// setupTelemetry exports spans and metrics over OTLP/HTTP to Google's
-// Telemetry API when GOOGLE_CLOUD_PROJECT names the project to file them
-// under, and only propagates trace context otherwise.
+// setupTelemetry exports spans and metrics over OTLP/HTTP: to the endpoint
+// OTEL_EXPORTER_OTLP_ENDPOINT names, or else to Google's Telemetry API when
+// GOOGLE_CLOUD_PROJECT names the project to file them under. With neither it
+// only propagates trace context.
 func setupTelemetry(ctx context.Context) (func(context.Context), error) {
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
-	project := os.Getenv("GOOGLE_CLOUD_PROJECT")
-	if project == "" {
+	endpoint, project := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"), os.Getenv("GOOGLE_CLOUD_PROJECT")
+	if endpoint == "" && project == "" {
 		return func(context.Context) {}, nil
 	}
 	if os.Getenv("OTEL_SERVICE_NAME") == "" {
@@ -130,26 +132,31 @@ func setupTelemetry(ctx context.Context) (func(context.Context), error) {
 	// Google files metrics per instance and location and refuses a batch
 	// that lacks either: the instance is made up here, and the deployment
 	// names its region in OTEL_RESOURCE_ATTRIBUTES (cloud.region).
-	res, err := resource.New(ctx, resource.WithFromEnv(), resource.WithTelemetrySDK(),
-		resource.WithAttributes(
-			attribute.String("gcp.project_id", project),
-			attribute.String("service.instance.id", uuid.NewString()),
-		))
+	attrs := []attribute.KeyValue{attribute.String("service.instance.id", uuid.NewString())}
+	// The exporters read OTEL_EXPORTER_OTLP_ENDPOINT themselves.
+	var spanOpts []otlptracehttp.Option
+	var metricOpts []otlpmetrichttp.Option
+	if endpoint == "" {
+		// Google wants a fresh OAuth token on every export, which a static
+		// OTLP header can't carry: this client signs each request as the
+		// service's own identity.
+		client, err := google.DefaultClient(ctx, "https://www.googleapis.com/auth/cloud-platform")
+		if err != nil {
+			return nil, err
+		}
+		attrs = append(attrs, attribute.String("gcp.project_id", project))
+		spanOpts = append(spanOpts, otlptracehttp.WithEndpointURL(telemetryAPI+"traces"), otlptracehttp.WithHTTPClient(client))
+		metricOpts = append(metricOpts, otlpmetrichttp.WithEndpointURL(telemetryAPI+"metrics"), otlpmetrichttp.WithHTTPClient(client))
+	}
+	res, err := resource.New(ctx, resource.WithFromEnv(), resource.WithTelemetrySDK(), resource.WithAttributes(attrs...))
 	if err != nil {
 		return nil, err
 	}
-	// Google wants a fresh OAuth token on every export, which a static OTLP
-	// header can't carry: this client signs each request as the service's
-	// own identity.
-	client, err := google.DefaultClient(ctx, "https://www.googleapis.com/auth/cloud-platform")
+	spans, err := otlptracehttp.New(ctx, spanOpts...)
 	if err != nil {
 		return nil, err
 	}
-	spans, err := otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(telemetryAPI+"traces"), otlptracehttp.WithHTTPClient(client))
-	if err != nil {
-		return nil, err
-	}
-	metrics, err := otlpmetrichttp.New(ctx, otlpmetrichttp.WithEndpointURL(telemetryAPI+"metrics"), otlpmetrichttp.WithHTTPClient(client))
+	metrics, err := otlpmetrichttp.New(ctx, metricOpts...)
 	if err != nil {
 		return nil, err
 	}

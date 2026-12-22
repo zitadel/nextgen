@@ -51,7 +51,9 @@ for name in $(jq -r 'keys[]' "$here/bundle.json"); do
   fi
   image="$(container .image | tr 'a-z-' 'A-Z_')_IMAGE"
   entrypoint="$(container '.entryPoint[0] // empty')"
+  health="$(container '.health // empty | @sh')"
   docker run -d --name "trial-$name" --network host --env-file "$out/env" \
     --memory "$(container .memory)m" ${entrypoint:+--entrypoint "$entrypoint"} \
+    ${health:+--health-cmd "$health" --health-interval 5s} \
     "${!image}" >/dev/null
 done

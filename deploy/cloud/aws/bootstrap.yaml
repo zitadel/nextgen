@@ -58,12 +58,12 @@ Resources:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
                 token.actions.githubusercontent.com:sub: !Sub repo:zitadel/nextgen:ref:refs/heads/${Branch}
-      # Everything but IAM, and of IAM only the trial's own task role. That
+      # Everything but IAM, and of IAM only the trial's own two roles. That
       # is wide, which is why the account must hold nothing else.
       ManagedPolicyArns:
         - arn:aws:iam::aws:policy/PowerUserAccess
       Policies:
-        - PolicyName: task-role
+        - PolicyName: task-roles
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
@@ -82,7 +82,39 @@ Resources:
                   - iam:PassRole
                   - iam:PutRolePolicy
                   - iam:TagRole
-                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/nextgen-trial-execution
+                Resource:
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/nextgen-trial-execution
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/nextgen-trial-task
+
+  # Transaction Search, for the whole account and region: X-Ray keeps every
+  # span in the log group aws/spans, and makes all of them searchable.
+  SpansPolicy:
+    Type: AWS::Logs::ResourcePolicy
+    Properties:
+      PolicyName: nextgen-trial-spans
+      PolicyDocument: !Sub |
+        {
+          "Version": "2012-10-17",
+          "Statement": [{
+            "Effect": "Allow",
+            "Principal": {"Service": "xray.amazonaws.com"},
+            "Action": "logs:PutLogEvents",
+            "Resource": [
+              "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:aws/spans:*",
+              "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/application-signals/data:*"
+            ],
+            "Condition": {
+              "ArnLike": {"aws:SourceArn": "arn:aws:xray:${AWS::Region}:${AWS::AccountId}:*"},
+              "StringEquals": {"aws:SourceAccount": "${AWS::AccountId}"}
+            }
+          }]
+        }
+
+  Spans:
+    Type: AWS::XRay::TransactionSearchConfig
+    DependsOn: SpansPolicy
+    Properties:
+      IndexingPercentage: 100
 
 Outputs:
   Role:
