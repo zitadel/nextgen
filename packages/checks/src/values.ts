@@ -1,6 +1,26 @@
 import { randomBytes } from "node:crypto";
 
-import type { FlowField } from "./driver";
+/** A value a login asks someone for, with the rules it has to meet. */
+export interface AskedField {
+  name: string;
+  type: string;
+  required?: boolean;
+  value?: unknown;
+  read_only?: boolean;
+  /**
+   * The autofill tokens the server puts on the field. On a password field,
+   * `current-password` means the value is checked against the one the person
+   * has, and `new-password` that it becomes theirs.
+   */
+  autocomplete?: string;
+  validation?: {
+    format?: string;
+    min_length?: number;
+    max_length?: number;
+    enum?: unknown[];
+    const?: unknown;
+  };
+}
 
 /**
  * A made-up person the checks sign up and sign in as. Every value a step asks
@@ -42,7 +62,7 @@ export class Persona {
    * The value this persona submits for `field`. The first call fixes it, so a
    * later step that asks again gets the same answer.
    */
-  valueFor(field: FlowField): unknown {
+  valueFor(field: AskedField): unknown {
     if (field.read_only && field.value !== undefined) {
       return field.value;
     }
@@ -85,7 +105,7 @@ function fieldKey(name: string): string {
 }
 
 /** Whether a field asks for a secret only the person holds, such as a password. */
-export function isCredentialField(field: FlowField): boolean {
+export function isCredentialField(field: AskedField): boolean {
   return field.type === "password" || fieldKey(field.name) === "password";
 }
 
@@ -94,7 +114,7 @@ export function isCredentialField(field: FlowField): boolean {
  * does, and not for one to choose. The server says which with the field's
  * autofill token; without one, a sign-in checks and anything else chooses.
  */
-export function asksForHeldPassword(field: FlowField, purpose: string): boolean {
+export function asksForHeldPassword(field: AskedField, purpose: string): boolean {
   if (!isCredentialField(field)) {
     return false;
   }
@@ -106,7 +126,7 @@ export function asksForHeldPassword(field: FlowField, purpose: string): boolean 
 }
 
 /** A valid value for a field, from the rules the server sends with it. */
-export function generate(field: FlowField, persona: Pick<Persona, "email">): unknown {
+export function generate(field: AskedField, persona: Pick<Persona, "email">): unknown {
   const rules = field.validation ?? {};
   if (rules.const !== undefined) {
     return rules.const;

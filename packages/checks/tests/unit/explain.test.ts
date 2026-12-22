@@ -17,7 +17,7 @@ import {
   type Places,
   type WalkFailure,
 } from "../../src/explain";
-import type { StuckStep } from "../../src/journey";
+import type { StuckStep } from "../../src/login";
 import { MFA_REFUSAL } from "../../src/rules";
 
 const flow = ".zitadel/flows/default-login.json";

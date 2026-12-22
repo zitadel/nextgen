@@ -11,7 +11,7 @@ import {
   type Explanation,
   type Places,
 } from "./explain";
-import type { Credential, StuckStep } from "./journey";
+import type { Credential, StuckStep } from "./login";
 import { PROFILE_PHRASES } from "./profiles";
 import type { CheckStatus, Verdict } from "./rules";
 

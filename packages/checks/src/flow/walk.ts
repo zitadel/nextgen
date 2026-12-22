@@ -1,104 +1,27 @@
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
-import { SoftwareAuthenticator } from "./authenticator";
+import type { IdpDouble } from "../idp";
+import type {
+  CheckTarget,
+  Credential,
+  Holds,
+  JourneyIntent,
+  JourneyResult,
+  Person,
+  StuckStep,
+} from "../login";
+import type { SessionFactor } from "../rules";
+import { asksForHeldPassword, isCredentialField } from "../values";
 import {
   FlowCallError,
   FlowDriver,
-  type DriverTarget,
   type FlowResponse,
   type FlowStep,
   type SubmitInput,
 } from "./driver";
-import type { IdpDouble } from "./idp";
 import { solveSignupPow } from "./pow";
-import type { SessionFactor } from "./rules";
-import { asksForHeldPassword, isCredentialField, Persona } from "./values";
 
 const MAX_HOPS = 14;
-
-/** A credential a person can hold and a step can ask for. */
-export type Credential = "password" | "passkey";
-
-/** What a person can prove themselves with at one moment. */
-export type Holds = Record<Credential, boolean>;
-
-/** A person the checks act as, with a software passkey of their own. */
-export class Person extends Persona {
-  readonly authenticator: SoftwareAuthenticator;
-  /** The provider subject this person signs in as, per connection slug. */
-  readonly subjects = new Map<string, string>();
-  userId: string | undefined;
-
-  constructor(label: string, origin: string, options: { shortestPassword?: boolean } = {}) {
-    super(label, options);
-    this.authenticator = new SoftwareAuthenticator(origin);
-  }
-
-  /** What they hold right now: it grows when a step has them create a passkey or choose a password. */
-  holds(): Holds {
-    return { password: this.hasPassword(), passkey: this.authenticator.hasCredential() };
-  }
-}
-
-export interface JourneyIntent {
-  purpose: "login" | "register";
-  /** Take a skip link on a second-factor step: what someone dodging MFA does. */
-  skipSecondFactor?: boolean;
-  /** Sign in through this connection when a step offers it. */
-  sso?: { slug: string; claims: Record<string, unknown> };
-}
-
-/** The step a walk could not get past, as the person saw it. */
-export interface StuckStep {
-  step: string;
-  /**
-   * How the step stopped them. `refused`: the server refused what they did.
-   * `nothing`: the step offered nothing they can do. `ended`: the flow ended
-   * there without a session. `left`: the only way on led out of what they
-   * came for. `provider`: the step asked for a password or a passkey, and
-   * they came for a provider no step before it had offered.
-   */
-  why: "refused" | "nothing" | "ended" | "left" | "provider";
-  /** The fields the step asked for, by name. */
-  fields: string[];
-  /** What the step offered. */
-  offers: { name: string; kind: string }[];
-  /** What the step asked for that the person does not have. */
-  lacks: Credential[];
-  /** The server's reason, when it refused what the person did. */
-  error?: string;
-}
-
-export interface JourneyResult {
-  ok: boolean;
-  /** Step names in the order the person saw them, with the action taken. */
-  trail: string[];
-  failure?: string;
-  /**
-   * How a walk that is not `ok` stopped. `refused`: the server said no, on a
-   * step or when the flow was started. `stuck`: a step offered nothing this
-   * person can do, or the flow ended without a session. `broken`: anything
-   * else, such as a server error, which says nothing about the person.
-   */
-  stopped?: "refused" | "stuck" | "broken";
-  /** Whether the person got a session, even one that is not what they came for. */
-  signedIn: boolean;
-  /** The purpose no flow serves, when the server would not start one for it. */
-  closed?: "login" | "register";
-  userId?: string;
-  /** What the session holds, as the handoff exchange reports it. */
-  factors: SessionFactor[];
-  /** Fields the person had to type, by the step that asked: prefilled ones excluded. */
-  asked: Map<string, string>;
-  /** What the person came to hold on the way: a passkey they created, a password they chose. */
-  enrolled: Credential[];
-  /** The step whose skip link the person took, when `skipSecondFactor` found one. */
-  skippedAt?: string;
-  /** The step that refused to let the person on, and the server's reason. */
-  refusal?: { step: string; error: string };
-  /** Where the walk stopped, for a report to explain. */
-  stuck?: StuckStep;
-}
 
 /**
  * Walk one flow the way a person would, choosing what a person who wants
@@ -107,8 +30,8 @@ export interface JourneyResult {
  * button. It ends at the handoff (signed in) or at the first step it cannot
  * get past.
  */
-export async function walk(
-  target: DriverTarget,
+export async function walkFlow(
+  target: CheckTarget,
   person: Person,
   intent: JourneyIntent,
   idp: IdpDouble | undefined,
@@ -425,7 +348,7 @@ async function gateProofs(
  * cookie, then read the step the flow resumed on.
  */
 async function providerSignIn(
-  target: DriverTarget,
+  target: CheckTarget,
   driver: FlowDriver,
   slug: string,
   claims: Record<string, unknown>,
@@ -464,7 +387,7 @@ async function providerSignIn(
 }
 
 async function exchange(
-  target: DriverTarget,
+  target: CheckTarget,
   handoffToken: string,
 ): Promise<{ userId?: string; factors: SessionFactor[] }> {
   const response = await fetch(

@@ -23,7 +23,6 @@ import {
   type ConnectionInfo,
   type SchemaProperty,
 } from "./configuration";
-import type { DriverTarget, FlowField } from "./driver";
 import {
   explainApply,
   explainFinding,
@@ -40,8 +39,16 @@ import {
   type Finding,
   type Places,
 } from "./explain";
+import { storedFlow } from "./flow/index";
 import { IdpDouble } from "./idp";
-import { Person, walk, type JourneyIntent, type JourneyResult } from "./journey";
+import {
+  Person,
+  type CheckTarget,
+  type JourneyIntent,
+  type JourneyResult,
+  type OpenLogin,
+  type Walk,
+} from "./login";
 import { comparedWithBefore, deriveProfiles, waysIn, type Profile } from "./profiles";
 import {
   declaredPromises,
@@ -66,7 +73,7 @@ import {
   type CheckStatus,
   type SessionFactor,
 } from "./rules";
-import { generate } from "./values";
+import { generate, type AskedField } from "./values";
 import { ApplyError, CheckProject, type Apply } from "./workspace";
 
 export interface CheckOptions {
@@ -358,7 +365,10 @@ async function walkAll(
     await idp.stop();
     throw error;
   });
+  let login: OpenLogin | undefined;
   try {
+    login = await storedFlow.open(project.target, idp);
+    const { walk } = login;
     const existing: Member[] = [];
     // Ways in that did not work before the change either: nobody to check with.
     const uncovered: { key: string; journey: JourneyResult }[] = [];
@@ -374,7 +384,7 @@ async function walkAll(
       // person picks the shortest password allowed, so a stricter policy
       // shows whether it locks out the people who already have one.
       const earlier = new Person("before-password", origin, { shortestPassword: true });
-      const signedUp = await walk(project.target, earlier, { purpose: "register" }, idp);
+      const signedUp = await walk(earlier, { purpose: "register" });
       if (signedUp.ok) {
         earlier.userId = signedUp.userId;
         existing.push({ person: earlier, key: "password", facts: before });
@@ -383,12 +393,7 @@ async function walkAll(
       }
       for (const connection of before.connections) {
         const person = new Person(`before-${connection.slug}`, origin);
-        const journey = await walk(
-          project.target,
-          person,
-          ssoIntent(person, connection, before),
-          idp,
-        );
+        const journey = await walk(person, ssoIntent(person, connection, before));
         if (journey.ok) {
           person.userId = journey.userId;
           existing.push({ person, key: connection.slug, connection, facts: before });
@@ -400,7 +405,7 @@ async function walkAll(
       // are made before the change, as the people they stand for were; one of
       // each kind tries the configuration before the change, another is kept
       // untouched for the change.
-      subjects = await seedProfiles(project, idp, before, origin, {
+      subjects = await seedProfiles(walk, project, before, origin, {
         tryBefore: true,
         named: namedProfiles,
       });
@@ -414,7 +419,7 @@ async function walkAll(
     if (!before) {
       // Nothing to make them under before the change: they hold what this
       // configuration lets a user hold.
-      subjects = await seedProfiles(project, idp, facts, origin, {
+      subjects = await seedProfiles(walk, project, facts, origin, {
         tryBefore: false,
         named: namedProfiles,
       });
@@ -423,14 +428,14 @@ async function walkAll(
 
     // New people, with a password.
     const newcomer = new Person("new-password", origin);
-    const signUp = await walk(project.target, newcomer, { purpose: "register" }, idp);
+    const signUp = await walk(newcomer, { purpose: "register" });
     results.push(
       await judge(project.target, signUpName("password"), signUp, facts, { ways: ["password"] }),
     );
     if (signUp.ok) {
       newcomer.userId = signUp.userId;
       newcomers.push({ person: newcomer, key: "password", facts });
-      const again = await walk(project.target, newcomer, { purpose: "login" }, idp);
+      const again = await walk(newcomer, { purpose: "login" });
       results.push(
         await judge(project.target, signInAgainName("password"), again, facts, {
           sameUser: newcomer.userId,
@@ -443,7 +448,7 @@ async function walkAll(
     for (const connection of facts.connections) {
       const person = new Person(`new-${connection.slug}`, origin);
       const intent = ssoIntent(person, connection, facts);
-      const first = await walk(project.target, person, intent, idp);
+      const first = await walk(person, intent);
       results.push(
         await judge(project.target, signUpName(connection.slug), first, facts, {
           ways: ["sso"],
@@ -454,7 +459,7 @@ async function walkAll(
       if (first.ok) {
         person.userId = first.userId;
         newcomers.push({ person, key: connection.slug, connection, facts });
-        const again = await walk(project.target, person, intent, idp);
+        const again = await walk(person, intent);
         results.push(
           await judge(project.target, signInAgainName(connection.slug), again, facts, {
             sameUser: person.userId,
@@ -467,7 +472,9 @@ async function walkAll(
 
     // People who were there before the change.
     for (const member of existing) {
-      results.push(await signInAgain(project.target, idp, member, facts, existingName(member.key)));
+      results.push(
+        await signInAgain(walk, project.target, member, facts, existingName(member.key)),
+      );
     }
     // Nobody to try with says nothing about the people who do have such an
     // account, from a configuration older than the baseline.
@@ -486,11 +493,11 @@ async function walkAll(
 
     // Returning users by what they hold.
     for (const subject of subjects) {
-      results.push(await profileCheck(project.target, idp, subject, facts, before !== undefined));
+      results.push(await profileCheck(walk, project.target, subject, facts, before !== undefined));
     }
 
     if (facts.mfa) {
-      results.push(await floorCheck(project, idp, facts, origin));
+      results.push(await floorCheck(walk, project, facts, origin));
     }
 
     // What the change takes away. Removing a protection or a way in also
@@ -520,14 +527,14 @@ async function walkAll(
       for (const member of existing) {
         results.push(
           wayBack(
-            await signInAgain(project.target, idp, member, before, revertExistingName(member.key)),
+            await signInAgain(walk, project.target, member, before, revertExistingName(member.key)),
           ),
         );
       }
       for (const subject of subjects) {
         const { profile, person } = subject;
         if (person) {
-          const journey = await walk(project.target, person, { purpose: "login" }, idp);
+          const journey = await walk(person, { purpose: "login" });
           const result = await judge(project.target, revertProfileName(profile), journey, before, {
             sameUser: person.userId,
             ways: waysIn(person.holds()),
@@ -539,8 +546,8 @@ async function walkAll(
       }
       for (const member of newcomers) {
         const result = await signInAgain(
+          walk,
           project.target,
-          idp,
           member,
           before,
           revertNewName(member.key),
@@ -559,6 +566,7 @@ async function walkAll(
 
     return results;
   } finally {
+    await login?.close();
     await idp.stop();
     await project.dispose();
   }
@@ -571,17 +579,15 @@ async function walkAll(
  * takes it at sign-in instead.
  */
 async function floorCheck(
+  walk: Walk,
   project: CheckProject,
-  idp: IdpDouble,
   facts: ConfigFacts,
   origin: string,
 ): Promise<CheckResult> {
-  let journey = await walk(
-    project.target,
-    new Person("skips-mfa", origin),
-    { purpose: "register", skipSecondFactor: true },
-    idp,
-  );
+  let journey = await walk(new Person("skips-mfa", origin), {
+    purpose: "register",
+    skipSecondFactor: true,
+  });
   let verdict = judgeSkipAttempt(journey);
   const notes: string[] = [];
   if (verdict.status === "unverified" && !journey.skippedAt && facts.userType) {
@@ -596,12 +602,7 @@ async function floorCheck(
           passwordMinLength: facts.passwordMinLength,
         },
       );
-      const attempt = await walk(
-        project.target,
-        returning,
-        { purpose: "login", skipSecondFactor: true },
-        idp,
-      );
+      const attempt = await walk(returning, { purpose: "login", skipSecondFactor: true });
       const second = judgeSkipAttempt(attempt);
       if (second.status !== "unverified" || attempt.skippedAt) {
         notes.push(
@@ -642,8 +643,8 @@ function ssoIntent(person: Person, connection: ConnectionInfo, facts: ConfigFact
 
 /** Someone with an account signs in again the way they signed up, judged against `facts`. */
 async function signInAgain(
-  target: DriverTarget,
-  idp: IdpDouble,
+  walk: Walk,
+  target: CheckTarget,
   member: Member,
   facts: ConfigFacts,
   check: CheckName,
@@ -651,7 +652,7 @@ async function signInAgain(
   const intent: JourneyIntent = member.connection
     ? ssoIntent(member.person, member.connection, member.facts)
     : { purpose: "login" };
-  const journey = await walk(target, member.person, intent, idp);
+  const journey = await walk(member.person, intent);
   return judge(target, check, journey, facts, {
     sameUser: member.person.userId,
     // Whatever they hold by now is theirs to get in with: someone who made a
@@ -669,8 +670,8 @@ async function signInAgain(
  * with the reason, so its check says it was not verified.
  */
 async function seedProfiles(
+  walk: Walk,
   project: CheckProject,
-  idp: IdpDouble,
   facts: ConfigFacts,
   origin: string,
   options: { tryBefore: boolean; named: string[] },
@@ -694,7 +695,7 @@ async function seedProfiles(
     try {
       if (options.tryBefore) {
         const earlier = await make("held");
-        subject.before = await walk(project.target, earlier, { purpose: "login" }, idp);
+        subject.before = await walk(earlier, { purpose: "login" });
       }
       subject.person = await make("holds");
     } catch (error) {
@@ -706,8 +707,8 @@ async function seedProfiles(
 
 /** Someone who holds what a profile says signs in under the change. */
 async function profileCheck(
-  target: DriverTarget,
-  idp: IdpDouble,
+  walk: Walk,
+  target: CheckTarget,
   subject: ProfileSubject,
   facts: ConfigFacts,
   baseline: boolean,
@@ -725,7 +726,7 @@ async function profileCheck(
       warnings: [],
     };
   }
-  const journey = await walk(target, person, { purpose: "login" }, idp);
+  const journey = await walk(person, { purpose: "login" });
   const result = await judge(target, check, journey, facts, {
     sameUser: person.userId,
     ways: waysIn(profile.holds),
@@ -873,7 +874,7 @@ const WAY_NAMES: Record<string, string> = {
  * before a run: a rule added or dropped here changes a sentence there.
  */
 async function judge(
-  target: DriverTarget,
+  target: CheckTarget,
   check: CheckName,
   journey: JourneyResult,
   facts: ConfigFacts,
@@ -1190,7 +1191,7 @@ function standardClaim(claim: string, person: Person, template?: string): unknow
 
 /** What a provider would send: real-looking, and never what a form filler types. */
 function providerValue(property: string, definition: SchemaProperty, person: Person): unknown {
-  const field: FlowField = {
+  const field: AskedField = {
     name: property,
     type: definition.format === "email" ? "email" : "text",
     validation: {
@@ -1209,7 +1210,7 @@ function providerValue(property: string, definition: SchemaProperty, person: Per
 }
 
 async function readAttributes(
-  target: DriverTarget,
+  target: CheckTarget,
   userId: string,
 ): Promise<Record<string, unknown>> {
   const response = await fetch(

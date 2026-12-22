@@ -6,9 +6,8 @@ import { dirname, join, relative, sep } from "node:path";
 import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 
 import { externalReferencedFiles } from "./configuration";
-import type { DriverTarget } from "./driver";
 import { IdpDouble } from "./idp";
-import type { Holds, Person } from "./journey";
+import type { CheckTarget, Holds, Person } from "./login";
 
 /**
  * What a developer's `.zitadel/` holds besides the configuration, none of
@@ -70,11 +69,11 @@ export class ApplyRefusal extends Error {
  * developer wrote.
  */
 export class CheckProject {
-  readonly target: DriverTarget;
+  readonly target: CheckTarget;
   readonly dir: string;
   private readonly applyConfig: Apply;
 
-  private constructor(target: DriverTarget, dir: string, applyConfig: Apply) {
+  private constructor(target: CheckTarget, dir: string, applyConfig: Apply) {
     this.target = target;
     this.dir = dir;
     this.applyConfig = applyConfig;

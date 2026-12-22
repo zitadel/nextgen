@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { FlowDriver, type FlowAction, type FlowField, type FlowStep } from "../../src/driver";
-import { chooseAction, lacking, Person, type Holds } from "../../src/journey";
-import { asksForHeldPassword } from "../../src/values";
+import { FlowDriver, type FlowAction, type FlowStep } from "../../../src/flow/driver";
+import { chooseAction, lacking } from "../../../src/flow/walk";
+import { Person, type Holds } from "../../../src/login";
+import { asksForHeldPassword, type AskedField } from "../../../src/values";
 
-const email: FlowField = { name: "email", type: "email", autocomplete: "username" };
-const currentPassword: FlowField = {
+const email: AskedField = { name: "email", type: "email", autocomplete: "username" };
+const currentPassword: AskedField = {
   name: "x-auth-methods#password",
   type: "password",
   autocomplete: "current-password",
 };
-const newPassword: FlowField = { ...currentPassword, autocomplete: "new-password" };
+const newPassword: AskedField = { ...currentPassword, autocomplete: "new-password" };
 
 const submit: FlowAction = { name: "submit", kind: "submit", primary: true };
 const passkey: FlowAction = { name: "passkey", kind: "passkey" };
@@ -19,7 +20,7 @@ const skip: FlowAction = { name: "skip", kind: "navigate" };
 const register: FlowAction = { name: "register", kind: "navigate" };
 const emailFallback: FlowAction = { name: "email_fallback", kind: "navigate" };
 
-function step(name: string, fields: FlowField[], actions: FlowAction[]): FlowStep {
+function step(name: string, fields: AskedField[], actions: FlowAction[]): FlowStep {
   return { name, purpose: "login", fields, actions, gates: {} };
 }
 
@@ -39,7 +40,7 @@ describe("asksForHeldPassword", () => {
   });
 
   it("goes by the purpose when the server sends no autofill token", () => {
-    const bare: FlowField = { name: "x-auth-methods#password", type: "password" };
+    const bare: AskedField = { name: "x-auth-methods#password", type: "password" };
     expect(asksForHeldPassword(bare, "login")).toBe(true);
     expect(asksForHeldPassword(bare, "register")).toBe(false);
   });
