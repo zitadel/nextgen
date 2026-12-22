@@ -19,6 +19,8 @@ interface Shape {
   passkeys?: boolean;
   /** What `checks.json` promises. */
   promises?: unknown[];
+  /** The app `checks.json` names, which draws the login itself. */
+  app?: Record<string, string>;
 }
 
 const folders: string[] = [];
@@ -64,8 +66,8 @@ async function configuration(shape: Shape = {}): Promise<string> {
   if (shape.mfa) {
     await put("policies/authentication.json", { config: { mfa_enabled: true } });
   }
-  if (shape.promises) {
-    await put("checks.json", { promises: shape.promises });
+  if (shape.promises || shape.app) {
+    await put("checks.json", { promises: shape.promises, app: shape.app });
   }
   return dir;
 }
@@ -392,6 +394,26 @@ describe("listChecks", () => {
     const checks = await listChecks({ configDir: change, baselineDir: before });
 
     expect(named(checks, "signup:password").notes).toEqual([]);
+  });
+
+  it("holds an app's own login to what the app shows, and says so of its pages", async () => {
+    const dir = await configuration({
+      mfa: true,
+      connections: { google: {} },
+      promises: [
+        { name: "google-fills", who: "new", with: "google", from_provider: ["first_name"] },
+      ],
+      app: { command: "npm start", sign_in: "/in", sign_up: "/up", account: "/me" },
+    });
+
+    const checks = await listChecks({ configDir: dir });
+
+    expect(ids(checks)).toContain("profile:password+passkey");
+    expect(named(checks, "signup:password").asserts[0]).toBe(
+      "They get in: /me shows their email address, and Zitadel has a session for them, proven with a password.",
+    );
+    expect(named(checks, "mfa").asserts[0]).toContain("opens /me on every page they come to");
+    expect(JSON.stringify(checks)).not.toMatch(/\bstep\b/);
   });
 
   it("names the configuration a file that cannot be read belongs to", async () => {

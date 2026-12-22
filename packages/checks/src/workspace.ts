@@ -107,7 +107,14 @@ export class CheckProject {
     });
     await writeFile(join(dir, ".zitadel", "secret"), secret, { mode: 0o600 });
     return new CheckProject(
-      { baseUrl, projectId: project.id, projectSecret: project.project_secret, origin, signal },
+      {
+        baseUrl,
+        projectId: project.id,
+        projectSecret: project.project_secret,
+        publishableKey: project.preview_secret,
+        origin,
+        signal,
+      },
       dir,
       host.apply,
     );

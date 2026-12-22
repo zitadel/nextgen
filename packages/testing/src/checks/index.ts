@@ -2,9 +2,10 @@
  * Outcome checks for project configuration: does a change still let people
  * sign up, sign in, use their provider and their second factor, and do the
  * people who signed up before the change still get in. The checks are derived
- * from the configuration and walk the real Flow API on a throwaway project,
- * without a browser. They are the checks `zitadel check` runs; this entry
- * runs them from a test or a script, on an instance the kit booted.
+ * from the configuration and walk the login on a throwaway project: the real
+ * Flow API without a browser, or the pages of an app that draws its own. They
+ * are the checks `zitadel check` runs; this entry runs them from a test or a
+ * script, on an instance the kit booted.
  *
  * @example
  * import { formatReport, runChecks } from "@zitadel/testing/checks";
@@ -31,14 +32,18 @@ export type CheckOptions = Omit<EngineOptions, "apply">;
  * Check a change to a project's configuration by its outcomes: can people
  * sign up, sign in, use their provider and their second factor, and can the
  * people who signed up before the change still get in. The checks are derived
- * from the configuration, so nobody writes them; each one walks the real Flow
- * API on a throwaway project, without a browser.
+ * from the configuration, so nobody writes them; each one walks the login on a
+ * throwaway project.
+ *
+ * @throws {AppError} When `.zitadel/checks.json` names an app and it does not
+ *   start, or there is no browser to walk it with.
  */
 export function runChecks(options: CheckOptions): Promise<CheckReport> {
   return run({ ...options, apply: applyWithCli });
 }
 
 export {
+  AppError,
   formatReport,
   IdpDouble,
   listChecks,

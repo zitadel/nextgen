@@ -5,9 +5,12 @@
  * away on purpose, changes that lock out returning users, and changes in a
  * project that promises things about its login.
  *
- *   ZITADEL_SERVER_BINARY=… pnpm exec tsx examples/checks/demo.ts [id …]
+ *   ZITADEL_SERVER_BINARY=… pnpm exec tsx examples/checks/demo.ts [--app] [id …]
+ *
+ * With `--app` the same changes are checked through the pages of `app.mjs`, an
+ * app that draws its own login, in a browser.
  */
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,7 +18,13 @@ import { bootLocalServer } from "../../src/lifecycle";
 import { formatReport, runChecks } from "../../src/checks/index";
 import { base, intent, promised, returning, scenarios, traps, type Scenario } from "./scenarios";
 
-const only = process.argv.slice(2);
+const only = process.argv.slice(2).filter((argument) => argument !== "--app");
+const app = process.argv.includes("--app") && {
+  command: `node ${JSON.stringify(join(import.meta.dirname, "app.mjs"))}`,
+  sign_in: "/sign-in",
+  sign_up: "/sign-up",
+  account: "/account",
+};
 const server = await bootLocalServer();
 const summary: string[] = [];
 try {
@@ -45,6 +54,11 @@ async function run(scenario: Scenario, baseUrl: string) {
       await scenario.before(before);
     }
     await scenario.edit(dir);
+    if (app) {
+      const file = join(dir, ".zitadel/checks.json");
+      const own = JSON.parse(await readFile(file, "utf8").catch(() => "{}")) as object;
+      await writeFile(file, JSON.stringify({ ...own, app }));
+    }
     return await runChecks({
       configDir: dir,
       baselineDir: scenario.alone ? undefined : before,

@@ -670,9 +670,10 @@ DESCRIPTION
   Check that people can still sign up and sign in under your local configuration.
 
   Reads .zitadel/, works out what its login has to let people do, and walks it as each of them: someone new, with a
-  password and through each identity provider, and returning users by what they hold. With --baseline it also signs
-  people up under the configuration from before the change, so you see whether they still get in. What
-  .zitadel/checks.json promises is checked as well.
+  password and through each identity provider, and returning users by what they hold. That is the login Zitadel serves,
+  or your app's own pages in a browser when .zitadel/checks.json names an "app". With --baseline it also signs people up
+  under the configuration from before the change, so you see whether they still get in. What .zitadel/checks.json
+  promises is checked as well.
 
   The checks run on a local server, in a project they create for themselves. Without --server they start a server for
   the run and stop it again. Nothing is deployed to your own project, and none of your files is changed.

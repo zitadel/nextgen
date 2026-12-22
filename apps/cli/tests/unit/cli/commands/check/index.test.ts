@@ -167,6 +167,7 @@ function aReportOf(...results: CheckResult[]): CheckReport {
       .map((check) => {
         return check.id;
       }),
+    login: "flow",
     durationMs: 1200,
   };
 }
@@ -460,6 +461,7 @@ describe("check", () => {
         data: {
           title: "2 login checks passed",
           verdict: "passed",
+          login: "flow",
           counts: { passed: 2, failed: 0, unverified: 0, accepted: 0 },
           checks: [
             {
@@ -679,6 +681,7 @@ describe("check", () => {
       expect(parseJson(result.stdout)).toMatchObject({
         details: {
           verdict: "failed",
+          login: "flow",
           counts: { passed: 1, failed: 1, unverified: 0, accepted: 0 },
           checks: [
             { id: "signup:password", status: "passed" },
@@ -1342,6 +1345,14 @@ describe("check", () => {
       expect(drawn.where).toBe(
         "The checks ran on a local server started for them and stopped again. Your project was not touched.",
       );
+    });
+
+    it("says of an app's own login that its pages were walked", () => {
+      const run = aRunOf(SIGNED_UP);
+
+      const drawn = aCommand().draw({ ...run, report: { ...run.report, login: "app" } });
+
+      expect(drawn.where).toMatch(/ They walked your app's own pages in a browser\.$/);
     });
 
     it("names a server that was named, and says that the checks' project stays on it", () => {

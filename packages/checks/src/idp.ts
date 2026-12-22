@@ -61,6 +61,11 @@ export class IdpDouble {
     this.queued.set(slug, list);
   }
 
+  /** Forget what is queued for `slug`: the sign-in it was for is over. */
+  clear(slug: string): void {
+    this.queued.delete(slug);
+  }
+
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${this.port}`);
     const [, slug = "", tag = "", ...rest] = url.pathname.split("/");

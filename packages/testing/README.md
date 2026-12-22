@@ -274,7 +274,7 @@ start it inside the test files (in a `beforeAll`, say), configured from
 after a change to `.zitadel/`: a schema field, a provider's claim mapping,
 MFA, the sign-up check. It derives the checks from the configuration, so
 nobody writes them, and runs them on a throwaway local instance in a few
-seconds, without a browser:
+seconds:
 
 ```sh
 npx @zitadel/cli@latest check --baseline git:HEAD   # this folder's .zitadel/ against the last commit
@@ -318,7 +318,15 @@ what such a run checks, without running one: every check with its `id`, its
 `title`, what it `asserts` and its `notes`, read from the two folders. It
 needs no instance, and it is what `zitadel check --list` prints.
 
-Each check walks the real Flow API the way `<zitadel-login>` does: it fills
+An app that draws its own login is checked through its pages: name it under
+`"app"` in `.zitadel/checks.json`, as
+[the guide](https://preview.zitadel.com/docs/guides/check-login-changes#check-a-login-your-app-draws)
+says, and the run starts it and walks it in Chromium, for which the folder
+needs `playwright` or `@playwright/test`. `report.login` is `"app"` then, and
+`"flow"` otherwise. A run that cannot start the app, or finds no browser,
+throws an `AppError`.
+
+Without one, each check walks the real Flow API the way `<zitadel-login>` does: it fills
 every field from the rules the server sends, solves the built-in sign-up
 challenge, and registers and uses a passkey with a software authenticator.
 Every OIDC connection is pointed at an IdP double that answers at once; for
@@ -334,7 +342,10 @@ provider's configuration.
 broken version of three everyday edits, changes that look harmless and are
 not, changes that take something away on purpose, and changes that lock out
 returning users. The integration lane runs the same list and expects each
-verdict, and runs the built `zitadel check` against two of them.
+verdict, and runs the built `zitadel check` against two of them. It also walks
+[`examples/checks/app.mjs`](examples/checks/app.mjs), an app that draws its
+own login, as it should be and with each of five mistakes left in;
+`pnpm run demo:checks --app` runs the example changes against that app.
 
 ### How good are the checks?
 

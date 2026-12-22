@@ -8,6 +8,7 @@
  * say what `judge`, `floorCheck` and `judgePromise` read; change one and the
  * other together.
  */
+import { readApp, type AppSettings } from "./app/settings";
 import {
   applyName,
   existingName,
@@ -87,10 +88,11 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
     : undefined;
   const promisedNow = await readPromises(options.configDir);
   const promises = declaredPromises(promisedBefore, promisedNow);
+  const app = await readApp(options.configDir);
   const before = options.baselineDir
-    ? await fromBaseline(readConfigFacts(options.baselineDir))
+    ? await fromBaseline(readConfigFacts(options.baselineDir, app))
     : undefined;
-  const facts = await readConfigFacts(options.configDir);
+  const facts = await readConfigFacts(options.configDir, app);
   const revert = options.revert === true && before !== undefined;
   // Returning users are made before the change where there is one, so the
   // states come from that configuration, as in a run.
@@ -175,7 +177,9 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
     listed.push({
       ...floorName(),
       asserts: [
-        `Someone who takes every skip link gets no session on one factor type: they end with two all the same, or the server refuses them (${MFA_REFUSAL}).`,
+        app
+          ? `Someone who takes every skip link, and opens ${app.account} on every page they come to, is not let in on one factor type: they end with two all the same, or they are not let in.`
+          : `Someone who takes every skip link gets no session on one factor type: they end with two all the same, or the server refuses them (${MFA_REFUSAL}).`,
       ],
       notes: [
         "Someone new tries it while signing up. Where sign-up does not reach a second factor, someone who holds only a password tries it at sign-in.",
@@ -268,7 +272,7 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
 
   const walks = listed.map(({ id }) => ({ id }));
   for (const declared of promises) {
-    listed.push(promised(declared, walks, revert));
+    listed.push(promised(declared, walks, revert, app));
   }
   return listed;
 }
@@ -351,7 +355,11 @@ function walked(facts: ConfigFacts, held: Held): string[] {
  */
 function returning(facts: ConfigFacts, held: Held): string[] {
   return [
-    `They get a session, proven ${held.proven}.`,
+    ...(facts.places.app
+      ? [
+          `They get in: ${facts.places.app.account} shows their email address, and Zitadel has a session for them, proven ${held.proven}.`,
+        ]
+      : [`They get a session, proven ${held.proven}.`]),
     ...(held.sameAccount
       ? [`The session is for the account ${held.sameAccount}, not for another one.`]
       : []),
@@ -368,7 +376,7 @@ function missingProperty(facts: ConfigFacts): string[] {
     ? [
         `Warns, and still passes, when the user lacks a property the schema requires (${required.join(
           ", ",
-        )}) and no step asks for it.`,
+        )}) and no ${facts.places.app ? "page" : "step"} asks for it.`,
       ]
     : [];
 }
@@ -385,6 +393,7 @@ function promised(
   declared: DeclaredPromise,
   walks: readonly { id: string }[],
   revert: boolean,
+  app: AppSettings | undefined,
 ): ListedCheck {
   const { promise, origin, dropped } = declared;
   const ends = endOf(promise);
@@ -400,7 +409,9 @@ function promised(
   }
   if (promise.from_provider) {
     asserts.push(
-      `The provider fills ${promise.from_provider.join(", ")}, and no step asks the person for it.`,
+      `The provider fills ${promise.from_provider.join(", ")}, and no ${
+        app ? "page" : "step"
+      } asks the person for it.`,
     );
   }
   if (promise.factors) {

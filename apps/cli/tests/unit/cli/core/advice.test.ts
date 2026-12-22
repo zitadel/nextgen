@@ -601,6 +601,14 @@ describe("checks", () => {
         hint: "Name a folder that holds the .zitadel/ folder from before the change, or a commit that has it as git:<ref>, such as git:HEAD.",
       },
       {
+        reason: "checks-no-app" as const,
+        hint: 'Make the command under "app" in .zitadel/checks.json start your app on the port in PORT, then run the checks again.',
+      },
+      {
+        reason: "checks-no-browser" as const,
+        hint: "Install Playwright in this directory, then run the checks again. Only an app that draws its own login needs it.",
+      },
+      {
         reason: "checks-unreadable" as const,
         hint: "Fix the file and run the checks again. A file of a commit cannot be fixed, so compare with another baseline.",
       },

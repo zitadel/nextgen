@@ -23,6 +23,7 @@
     "@zitadel/api": "workspace:*"
   },
   "devDependencies": {
+    "@playwright/test": "catalog:",
     "@types/node": "catalog:",
     "@zitadel/vitest-config": "workspace:*",
     "tsdown": "catalog:",

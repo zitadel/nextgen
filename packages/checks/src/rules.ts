@@ -69,6 +69,13 @@ export interface SkipAttempt {
   /** The step that refused to let the person on, and the server's reason. */
   refusal?: { step: string; error: string };
   failure?: string;
+  /** They got in, though not with a session a check accepts. */
+  signedIn?: boolean;
+  /**
+   * They did not get in, on an app's own pages, where nothing tells one
+   * refusal from another. It counts once they took the skip link.
+   */
+  turnedAway?: boolean;
 }
 
 /** What a rule concludes. Never `accepted`: only a person gives that. */
@@ -122,6 +129,15 @@ export function judgeSkipAttempt(attempt: SkipAttempt): Verdict {
     };
   }
   const stopped = attempt.failure ?? "no reason given";
+  if (attempt.signedIn) {
+    return { status: "failed", reason: stopped };
+  }
+  if (attempt.skippedAt && attempt.turnedAway) {
+    return {
+      status: "passed",
+      note: `took the skip link on "${attempt.skippedAt}" and did not get in (${stopped}), as it should be`,
+    };
+  }
   return {
     status: "unverified",
     reason: attempt.skippedAt
@@ -150,11 +166,11 @@ export function judgeClaim(input: {
   sent: unknown;
   /** What the user holds in the property after the sign-in. */
   stored: unknown;
-  /** The step that made the person type the property, when one did. */
+  /** What made the person type the property, when something did: `step "email"`. */
   askedOn?: string;
 }): ClaimVerdict {
   const { property, claim, provider, sent, stored, askedOn } = input;
-  const typed = askedOn ? `; the person had to type it on step "${askedOn}"` : "";
+  const typed = askedOn ? `; the person had to type it on ${askedOn}` : "";
   if (sent === undefined) {
     const holds =
       stored === undefined

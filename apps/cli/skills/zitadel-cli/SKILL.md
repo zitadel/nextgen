@@ -674,6 +674,18 @@ Each invocation prints one JSON object:
   only warns about). Use it to answer "what does this check?" and to tell the
   developer what a change will be held to before you run it; it takes no
   `--accept`.
+  `data.login` says whose pages were walked: `flow` is the login Zitadel
+  serves, `app` is one the developer's app draws. When the app draws its own
+  sign-in pages, name it in `.zitadel/checks.json` or the run checks a login
+  nobody uses: `{ "app": { "command": "npm run build && npm start", "sign_in":
+  "/sign-in", "sign_up": "/sign-up", "account": "/account" } }`. The command
+  has to listen on `PORT` and gets the `ZITADEL_*` variables of the run's
+  project; `account` is a page that shows the signed-in person's email
+  address. It takes Playwright and its Chromium in that directory (`npm
+  install --save-dev playwright && npx playwright install chromium`). The
+  checks sign people up in the app, so an app with a database of its own needs
+  a test one in `command`. After building or changing such a login, run
+  `check` and fix the pages until it passes.
   What the project promises lives in `.zitadel/checks.json`, which `deploy`
   ignores; a promise a change removes fails as `promise:<name>` until it is
   accepted:

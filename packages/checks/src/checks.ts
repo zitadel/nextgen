@@ -39,6 +39,9 @@ import {
   type Finding,
   type Places,
 } from "./explain";
+import { appLogin } from "./app/index";
+import { freePort } from "./app/server";
+import { readApp, type AppSettings } from "./app/settings";
 import { storedFlow } from "./flow/index";
 import { IdpDouble } from "./idp";
 import {
@@ -90,7 +93,10 @@ export interface CheckOptions {
   apply: Apply;
   /** Stops the run: every request in flight is given up, and the run throws the signal's reason. */
   signal?: AbortSignal;
-  /** The app origin the sign-ins come from. */
+  /**
+   * The app origin the sign-ins come from. An app the checks start has to
+   * listen on its port; without one they pick a free port for it.
+   */
   origin?: string;
   /**
    * Checks the change means not to pass, by id: a removed protection
@@ -108,6 +114,9 @@ export interface CheckOptions {
 }
 
 export type { CheckGroup };
+
+/** The two logins the checks can walk. */
+export type LoginKind = "flow" | "app";
 
 export interface CheckResult {
   /**
@@ -161,6 +170,11 @@ export interface CheckReport {
    * that it is not.
    */
   verdict: ReturnType<typeof runVerdict>;
+  /**
+   * Which login people were walked through: the stored flow, or the pages of
+   * the app that `checks.json` names.
+   */
+  login: LoginKind;
   /** How many checks came to each status. */
   counts: Record<CheckStatus, number>;
   results: CheckResult[];
@@ -173,8 +187,9 @@ export interface CheckReport {
  * Check a change to a project's configuration by its outcomes: can people
  * sign up, sign in, use their provider and their second factor, and can the
  * people who signed up before the change still get in. The checks are derived
- * from the configuration, so nobody writes them; each one walks the real Flow
- * API on a throwaway project, without a browser.
+ * from the configuration, so nobody writes them; each one walks the login on a
+ * throwaway project: the stored flow over the Flow API, or, where
+ * `checks.json` names an app that draws its own, the app's pages in a browser.
  */
 export async function runChecks(options: CheckOptions): Promise<CheckReport> {
   const started = Date.now();
@@ -186,12 +201,16 @@ export async function runChecks(options: CheckOptions): Promise<CheckReport> {
   const promisedNow = await readPromises(options.configDir);
   const promises = declaredPromises(promisedBefore, promisedNow);
   const revert = options.revert === true && options.baselineDir !== undefined;
+  // The app as it is now stands for before the change too: what changes is the
+  // configuration it runs against.
+  const app = await readApp(options.configDir);
   const before = options.baselineDir
-    ? await fromBaseline(readConfigFacts(options.baselineDir))
+    ? await fromBaseline(readConfigFacts(options.baselineDir, app))
     : undefined;
-  const facts = await readConfigFacts(options.configDir);
+  const facts = await readConfigFacts(options.configDir, app);
   const results = await walkAll(
     options,
+    app,
     { before, facts },
     revert,
     promisedProfiles(promises.map(({ promise }) => promise)),
@@ -249,7 +268,7 @@ export async function runChecks(options: CheckOptions): Promise<CheckReport> {
       delete result.suggestedFix;
     }
   }
-  return finish(results, started);
+  return finish(results, app ? "app" : "flow", started);
 }
 
 /**
@@ -350,11 +369,12 @@ interface ProfileSubject {
  */
 async function walkAll(
   options: CheckOptions,
+  app: AppSettings | undefined,
   { before, facts }: { before: ConfigFacts | undefined; facts: ConfigFacts },
   revert: boolean,
   namedProfiles: string[],
 ): Promise<CheckResult[]> {
-  const origin = options.origin ?? "http://localhost:3000";
+  const origin = options.origin ?? `http://localhost:${app ? await freePort() : 3000}`;
   const results: CheckResult[] = [];
   const idp = new IdpDouble();
   await idp.start();
@@ -367,8 +387,13 @@ async function walkAll(
   });
   let login: OpenLogin | undefined;
   try {
-    login = await storedFlow.open(project.target, idp);
-    const { walk } = login;
+    const open = async (): Promise<Walk> => {
+      login ??= await (app ? appLogin(app, options.configDir) : storedFlow).open(
+        project.target,
+        idp,
+      );
+      return login.walk;
+    };
     const existing: Member[] = [];
     // Ways in that did not work before the change either: nobody to check with.
     const uncovered: { key: string; journey: JourneyResult }[] = [];
@@ -380,11 +405,12 @@ async function walkAll(
       if (applied.status !== "passed") {
         return results;
       }
+      const walk = await open();
       // People who signed up before the change, one per way in. The password
       // person picks the shortest password allowed, so a stricter policy
       // shows whether it locks out the people who already have one.
       const earlier = new Person("before-password", origin, { shortestPassword: true });
-      const signedUp = await walk(earlier, { purpose: "register" });
+      const signedUp = await walk(earlier, { purpose: "register" }, before);
       if (signedUp.ok) {
         earlier.userId = signedUp.userId;
         existing.push({ person: earlier, key: "password", facts: before });
@@ -393,7 +419,7 @@ async function walkAll(
       }
       for (const connection of before.connections) {
         const person = new Person(`before-${connection.slug}`, origin);
-        const journey = await walk(person, ssoIntent(person, connection, before));
+        const journey = await walk(person, ssoIntent(person, connection, before), before);
         if (journey.ok) {
           person.userId = journey.userId;
           existing.push({ person, key: connection.slug, connection, facts: before });
@@ -416,6 +442,7 @@ async function walkAll(
     if (applied.status !== "passed") {
       return results;
     }
+    const walk = await open();
     if (!before) {
       // Nothing to make them under before the change: they hold what this
       // configuration lets a user hold.
@@ -428,14 +455,14 @@ async function walkAll(
 
     // New people, with a password.
     const newcomer = new Person("new-password", origin);
-    const signUp = await walk(newcomer, { purpose: "register" });
+    const signUp = await walk(newcomer, { purpose: "register" }, facts);
     results.push(
       await judge(project.target, signUpName("password"), signUp, facts, { ways: ["password"] }),
     );
     if (signUp.ok) {
       newcomer.userId = signUp.userId;
       newcomers.push({ person: newcomer, key: "password", facts });
-      const again = await walk(newcomer, { purpose: "login" });
+      const again = await walk(newcomer, { purpose: "login" }, facts);
       results.push(
         await judge(project.target, signInAgainName("password"), again, facts, {
           sameUser: newcomer.userId,
@@ -448,7 +475,7 @@ async function walkAll(
     for (const connection of facts.connections) {
       const person = new Person(`new-${connection.slug}`, origin);
       const intent = ssoIntent(person, connection, facts);
-      const first = await walk(person, intent);
+      const first = await walk(person, intent, facts);
       results.push(
         await judge(project.target, signUpName(connection.slug), first, facts, {
           ways: ["sso"],
@@ -459,7 +486,7 @@ async function walkAll(
       if (first.ok) {
         person.userId = first.userId;
         newcomers.push({ person, key: connection.slug, connection, facts });
-        const again = await walk(person, intent);
+        const again = await walk(person, intent, facts);
         results.push(
           await judge(project.target, signInAgainName(connection.slug), again, facts, {
             sameUser: person.userId,
@@ -534,7 +561,7 @@ async function walkAll(
       for (const subject of subjects) {
         const { profile, person } = subject;
         if (person) {
-          const journey = await walk(person, { purpose: "login" });
+          const journey = await walk(person, { purpose: "login" }, before);
           const result = await judge(project.target, revertProfileName(profile), journey, before, {
             sameUser: person.userId,
             ways: waysIn(person.holds()),
@@ -584,11 +611,20 @@ async function floorCheck(
   facts: ConfigFacts,
   origin: string,
 ): Promise<CheckResult> {
-  let journey = await walk(new Person("skips-mfa", origin), {
-    purpose: "register",
-    skipSecondFactor: true,
-  });
-  let verdict = judgeSkipAttempt(journey);
+  // The server's own refusal comes from the Flow API. An app words it as it
+  // likes, so there it is enough that whoever took the skip link stays out.
+  const judged = (attempt: JourneyResult) =>
+    judgeSkipAttempt({
+      ...attempt,
+      turnedAway:
+        facts.places.app !== undefined && !attempt.signedIn && attempt.stopped !== "broken",
+    });
+  let journey = await walk(
+    new Person("skips-mfa", origin),
+    { purpose: "register", skipSecondFactor: true },
+    facts,
+  );
+  let verdict = judged(journey);
   const notes: string[] = [];
   if (verdict.status === "unverified" && !journey.skippedAt && facts.userType) {
     const returning = new Person("skips-mfa-at-sign-in", origin);
@@ -602,8 +638,8 @@ async function floorCheck(
           passwordMinLength: facts.passwordMinLength,
         },
       );
-      const attempt = await walk(returning, { purpose: "login", skipSecondFactor: true });
-      const second = judgeSkipAttempt(attempt);
+      const attempt = await walk(returning, { purpose: "login", skipSecondFactor: true }, facts);
+      const second = judged(attempt);
       if (second.status !== "unverified" || attempt.skippedAt) {
         notes.push(
           `sign-up did not get as far as a second factor (${journey.failure ?? "no reason given"}), so someone who holds only a password tried at sign-in`,
@@ -652,7 +688,7 @@ async function signInAgain(
   const intent: JourneyIntent = member.connection
     ? ssoIntent(member.person, member.connection, member.facts)
     : { purpose: "login" };
-  const journey = await walk(member.person, intent);
+  const journey = await walk(member.person, intent, facts);
   return judge(target, check, journey, facts, {
     sameUser: member.person.userId,
     // Whatever they hold by now is theirs to get in with: someone who made a
@@ -695,7 +731,7 @@ async function seedProfiles(
     try {
       if (options.tryBefore) {
         const earlier = await make("held");
-        subject.before = await walk(earlier, { purpose: "login" });
+        subject.before = await walk(earlier, { purpose: "login" }, facts);
       }
       subject.person = await make("holds");
     } catch (error) {
@@ -726,7 +762,7 @@ async function profileCheck(
       warnings: [],
     };
   }
-  const journey = await walk(person, { purpose: "login" });
+  const journey = await walk(person, { purpose: "login" }, facts);
   const result = await judge(target, check, journey, facts, {
     sameUser: person.userId,
     ways: waysIn(profile.holds),
@@ -962,7 +998,9 @@ async function judge(
       // Someone from before the change got in; that no step asks them for
       // the new property is worth knowing, not a lockout.
       if (group === "existing" || group === "profiles") {
-        result.warnings.push(`${message}, and no step of the sign-in asks for it`);
+        result.warnings.push(
+          `${message}, and no ${places.app ? "page" : "step"} of the sign-in asks for it`,
+        );
       } else {
         found(message, {
           kind: "missing_property",
@@ -983,7 +1021,7 @@ async function judge(
         provider: providerName,
         sent: sent[claim],
         stored: attributes[property],
-        askedOn,
+        askedOn: askedOn && `${places.app ? "page" : "step"} "${askedOn}"`,
       });
       if (verdict.ok) {
         result.notes.push(verdict.line);
@@ -1227,13 +1265,14 @@ async function readAttributes(
   return body.attributes ?? {};
 }
 
-function finish(results: CheckResult[], started: number): CheckReport {
+function finish(results: CheckResult[], login: LoginKind, started: number): CheckReport {
   const counts: Record<CheckStatus, number> = { passed: 0, failed: 0, unverified: 0, accepted: 0 };
   for (const result of results) {
     counts[result.status] += 1;
   }
   return {
     verdict: runVerdict(results.map((result) => result.status)),
+    login,
     counts,
     results,
     accepted: results.filter((result) => result.status === "accepted").map((result) => result.id),

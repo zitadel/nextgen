@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { ConfigurationError, notJson } from "./configuration";
+import { CHECKS_FILE, ConfigurationError, notJson } from "./configuration";
 import {
   explainPromiseBreak,
   explainPromiseUnread,
@@ -114,8 +114,8 @@ export function parsePromises(raw: string, path: string): CheckPromise[] {
     return fail('must be an object with "promises"');
   }
   for (const key of Object.keys(parsed)) {
-    if (key !== "promises" && key !== "$schema") {
-      fail(`"${key}" is not something checks.json holds; it holds "promises"`);
+    if (key !== "promises" && key !== "app" && key !== "$schema") {
+      fail(`"${key}" is not something checks.json holds; it holds "promises" and "app"`);
     }
   }
   const list = parsed.promises ?? [];
@@ -191,14 +191,13 @@ export function parsePromises(raw: string, path: string): CheckPromise[] {
  * @param configDir - The folder that holds `.zitadel/`.
  */
 export async function readPromises(configDir: string): Promise<CheckPromise[]> {
-  const file = ".zitadel/checks.json";
   let raw: string;
   try {
-    raw = await readFile(join(configDir, file), "utf8");
+    raw = await readFile(join(configDir, CHECKS_FILE), "utf8");
   } catch {
     return [];
   }
-  return parsePromises(raw, file);
+  return parsePromises(raw, CHECKS_FILE);
 }
 
 function oneOf(

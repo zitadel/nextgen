@@ -1,4 +1,22 @@
-import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from "node:crypto";
+import {
+  createHash,
+  createPrivateKey,
+  generateKeyPairSync,
+  randomBytes,
+  sign,
+  type KeyObject,
+} from "node:crypto";
+
+/** A passkey as a browser's virtual authenticator holds it. */
+export interface VirtualCredential {
+  credentialId: string;
+  isResidentCredential: boolean;
+  rpId?: string;
+  userHandle?: string;
+  /** The key as PKCS #8, base64. */
+  privateKey: string;
+  signCount: number;
+}
 
 /**
  * A software passkey: what a platform authenticator does, in Node, so a check
@@ -24,6 +42,36 @@ export class SoftwareAuthenticator {
 
   hasCredential(): boolean {
     return this.credentials.length > 0;
+  }
+
+  /** The passkeys, to put into a browser's virtual authenticator. */
+  export(): VirtualCredential[] {
+    return this.credentials.map(({ id, rpId, userHandle, key, counter }) => ({
+      credentialId: id.toString("base64"),
+      isResidentCredential: true,
+      rpId,
+      userHandle: Buffer.from(userHandle, "base64url").toString("base64"),
+      privateKey: key.export({ format: "der", type: "pkcs8" }).toString("base64"),
+      signCount: counter,
+    }));
+  }
+
+  /** Hold what a browser's virtual authenticator holds, and nothing else. */
+  import(held: readonly VirtualCredential[]): void {
+    this.credentials.length = 0;
+    for (const credential of held) {
+      this.credentials.push({
+        id: Buffer.from(credential.credentialId, "base64"),
+        rpId: credential.rpId ?? new URL(this.origin).hostname,
+        userHandle: Buffer.from(credential.userHandle ?? "", "base64").toString("base64url"),
+        key: createPrivateKey({
+          key: Buffer.from(credential.privateKey, "base64"),
+          format: "der",
+          type: "pkcs8",
+        }),
+        counter: credential.signCount,
+      });
+    }
   }
 
   /** `navigator.credentials.create()`, serialized as `<zl-passkey>` does. */

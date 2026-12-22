@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { NetworkError } from "@zitadel/api/runtime/fetch";
 import {
+  AppError,
   ConfigurationError,
   ApplyRefusal,
   type ApplyRequest,
@@ -71,6 +72,7 @@ const REPORT: CheckReport = {
   counts: { passed: 0, failed: 0, unverified: 0, accepted: 0 },
   results: [],
   accepted: [],
+  login: "flow",
   durationMs: 1,
 };
 
@@ -490,6 +492,43 @@ describe("Checks.run", () => {
         reason: "checks-unreadable",
         code: "E_VALIDATION",
         message: `The checks cannot read ${named(other)}: not valid JSON`,
+      });
+    });
+  });
+
+  describe("with an app that draws its own login", () => {
+    it("says why the app did not start, with what it printed", async ({ dir }) => {
+      const failure = new AppError("start", "the app did not start: it exited (1)", "no database");
+
+      const error = await rejectionOf(async () => {
+        return checksOf(await aConfigurationIn(dir), anEngineFailingWith(failure)).run(
+          ON_THE_SERVER,
+        );
+      });
+
+      expect(error).toBeInstanceOf(ChecksError);
+      expect(error).toMatchObject({
+        reason: "checks-no-app",
+        code: "E_VALIDATION",
+        message: "The checks could not open your app's login: the app did not start: it exited (1)",
+        details: { output: "no database" },
+      });
+    });
+
+    it("says that there is no browser to walk it with", async ({ dir }) => {
+      const failure = new AppError("browser", "Playwright is not installed here");
+
+      const error = await rejectionOf(async () => {
+        return checksOf(await aConfigurationIn(dir), anEngineFailingWith(failure)).run(
+          ON_THE_SERVER,
+        );
+      });
+
+      expect(error).toBeInstanceOf(ChecksError);
+      expect(error).toMatchObject({
+        reason: "checks-no-browser",
+        code: "E_VALIDATION",
+        message: "The checks could not open your app's login: Playwright is not installed here",
       });
     });
   });
