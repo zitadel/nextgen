@@ -1339,6 +1339,14 @@ passkey without user verification, the next passkey challenge asks for it as
 `required`. The list is empty until a password, a passkey or an external
 sign-in is verified, or taken over from the session of a step-up attempt. It is
 empty for a user who has to enroll a passkey first, which starts from a flow.
+In every project, with or without the policy, a user who signed in only at an
+external provider can add a passkey in a flow only when the provider's
+`auth_time` is in that sign-in. Otherwise `passkey_register` sent with a
+`return_target` returns the `sso-redirect` step for that provider with
+`max_age=0`, and `<zitadel-login>` follows it. After the return the step is
+shown again: with `error.sso_account_mismatch` when the provider account is
+not linked to the user, and with `error.unmet_authentication_requirements` on
+the next `passkey_register` when the sign-in is still not recent.
 A sign-in follows the policy of the release it started under. A session answers an
 authorization request without a sign-in only when its checks meet the policy of the
 release that serves the request; otherwise the user gets the sign-in step, a
