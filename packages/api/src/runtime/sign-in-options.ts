@@ -1,3 +1,5 @@
+import { CreateFlowBodyPurpose } from "../generated/model/createFlowBodyPurpose";
+
 /**
  * The query parameters that carry the sign-in options from an app to the login page, next to `next`,
  * `flow` and `auth_request`. `signIn()` and the server guards write them, and `<zitadel-login>` reads
@@ -15,24 +17,18 @@ export const SIGN_IN_PARAMS = {
 /**
  * The most characters that the server accepts as an account name (`hint.login_name`).
  */
-export const ACCOUNT_NAME_MAX_LENGTH = 254;
+export const ACCOUNT_NAME_MAX_LENGTH: number = 254;
 
 /**
- * The flow purposes that the server knows, the values of `purpose` when a flow starts.
+ * The flow purposes that the server knows, the values of `purpose` when a flow starts. They come
+ * from the generated contract, so a purpose the API adds is known here too.
  */
-export const FLOW_PURPOSES = [
-  "login",
-  "register",
-  "recovery",
-  "profiling",
-  "reauth",
-  "link_account",
-] as const;
+export const FLOW_PURPOSES: readonly CreateFlowBodyPurpose[] = Object.values(CreateFlowBodyPurpose);
 
 /**
  * One of the {@link FLOW_PURPOSES}.
  */
-export type FlowPurpose = (typeof FLOW_PURPOSES)[number];
+export type FlowPurpose = CreateFlowBodyPurpose;
 
 /**
  * The sign-in options that travel in the URL of the login page.
@@ -46,17 +42,17 @@ export interface SignInOptions {
   /**
    * The account name to pre-fill in the sign-in field.
    */
-  accountName?: string | undefined;
+  readonly accountName?: string | undefined;
 
   /**
    * The purpose of the flow, which selects the screen to open.
    */
-  flowPurpose?: string | undefined;
+  readonly flowPurpose?: string | undefined;
 
   /**
    * The team to scope the sign-in to.
    */
-  teamId?: string | undefined;
+  readonly teamId?: string | undefined;
 }
 
 /**
@@ -71,12 +67,34 @@ export interface SignInOptions {
  * ```
  */
 export function isFlowPurpose(value: string): value is FlowPurpose {
-  return (FLOW_PURPOSES as readonly string[]).includes(value);
+  return FLOW_PURPOSES.some((purpose) => {
+    return purpose === value;
+  });
 }
 
 /**
- * Whether `value` is an account name that the server accepts: at most
- * {@link ACCOUNT_NAME_MAX_LENGTH} characters and no control character.
+ * Whether `value` is short enough and holds no control or bidirectional control character. A
+ * character outside the basic plane counts once.
+ *
+ * @param value - The text to check.
+ * @param maxLength - The most characters that the text may have.
+ * @returns `true` when the text is acceptable.
+ *
+ * @example
+ * ```ts
+ * isPlainText("team-1", 128); // true
+ * ```
+ */
+function isPlainText(value: string, maxLength: number): boolean {
+  return [...value].length <= maxLength && !/[\p{Cc}\p{Bidi_Control}]/u.test(value);
+}
+
+/**
+ * Whether `value` can be an account name: at most {@link ACCOUNT_NAME_MAX_LENGTH} characters and no
+ * control or bidirectional control character.
+ *
+ * The server's contract sets only the length. The rule on control characters is the SDK's own,
+ * since the name comes from a link that anyone can write.
  *
  * @param value - The text to check.
  * @returns `true` when the name is acceptable.
@@ -87,16 +105,16 @@ export function isFlowPurpose(value: string): value is FlowPurpose {
  * ```
  */
 export function isAccountName(value: string): boolean {
-  return [...value].length <= ACCOUNT_NAME_MAX_LENGTH && !/\p{Cc}/u.test(value);
+  return isPlainText(value, ACCOUNT_NAME_MAX_LENGTH);
 }
 
 /**
  * The longest team id that a sign-in option accepts, in characters.
  */
-export const TEAM_ID_MAX_LENGTH = 128;
+export const TEAM_ID_MAX_LENGTH: number = 128;
 
 /**
- * Whether a value can be a team id: at most {@link TEAM_ID_MAX_LENGTH} characters and no control character.
+ * Whether a value can be a team id: at most {@link TEAM_ID_MAX_LENGTH} characters and no control or bidirectional control character.
  *
  * @param value - The text to check.
  * @returns `true` when the text is acceptable.
@@ -107,7 +125,7 @@ export const TEAM_ID_MAX_LENGTH = 128;
  * ```
  */
 export function isTeamId(value: string): boolean {
-  return [...value].length <= TEAM_ID_MAX_LENGTH && !/\p{Cc}/u.test(value);
+  return isPlainText(value, TEAM_ID_MAX_LENGTH);
 }
 
 /**
@@ -121,27 +139,53 @@ export const SIGNED_IN_FLOW_PURPOSES: readonly FlowPurpose[] = [
 ];
 
 /**
+ * What is wrong with a sign-in option.
+ */
+export interface SignInOptionsProblem {
+  /**
+   * The name of the option that is not acceptable.
+   */
+  readonly option: keyof SignInOptions;
+
+  /**
+   * What is wrong, for an error message. It never holds the value, because an account name must not
+   * reach a log through an error.
+   */
+  readonly message: string;
+}
+
+/**
  * The first option that is not acceptable, named for an error message. The message never holds the
  * value, because an account name must not reach a log through an error.
  *
  * @param options - The options to check. An empty or missing one is skipped.
- * @returns What is wrong, or `undefined` when every option is acceptable.
+ * @returns The first option that is not acceptable and what is wrong with it, or `undefined` when
+ *   every option is acceptable.
  *
  * @example
  * ```ts
  * signInOptionsProblem({ flowPurpose: "enroll" });
- * // "flowPurpose must be one of login, register, recovery, profiling, reauth, link_account."
+ * // { option: "flowPurpose", message: "flowPurpose must be one of login, register, ..." }
  * ```
  */
-export function signInOptionsProblem(options: SignInOptions): string | undefined {
+export function signInOptionsProblem(options: SignInOptions): SignInOptionsProblem | undefined {
   if (options.flowPurpose && !isFlowPurpose(options.flowPurpose)) {
-    return `flowPurpose must be one of ${FLOW_PURPOSES.join(", ")}.`;
+    return {
+      option: "flowPurpose",
+      message: `flowPurpose must be one of ${FLOW_PURPOSES.join(", ")}.`,
+    };
   }
   if (options.accountName && !isAccountName(options.accountName)) {
-    return `accountName must be at most ${ACCOUNT_NAME_MAX_LENGTH} characters and hold no control character.`;
+    return {
+      option: "accountName",
+      message: `accountName must be at most ${ACCOUNT_NAME_MAX_LENGTH} characters and hold no control or bidirectional control character.`,
+    };
   }
   if (options.teamId && !isTeamId(options.teamId)) {
-    return `teamId must be at most ${TEAM_ID_MAX_LENGTH} characters and hold no control character.`;
+    return {
+      option: "teamId",
+      message: `teamId must be at most ${TEAM_ID_MAX_LENGTH} characters and hold no control or bidirectional control character.`,
+    };
   }
   return undefined;
 }

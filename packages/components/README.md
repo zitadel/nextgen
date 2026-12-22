@@ -289,7 +289,7 @@ Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with th
 | `purpose` | `'login' \| 'register' \| 'recovery' \| 'profiling' \| 'reauth' \| 'link_account'` | Older name of `flowPurpose`, still accepted. `flowPurpose` wins when both are set. |
 | `flowPurpose` / `flow-purpose` | `'login' \| 'register' \| 'recovery' \| 'profiling' \| 'reauth' \| 'link_account'` | Screen to open. Unset, so `purpose` applies. Also read from the `flow_purpose` query parameter |
 | `accountName` / `account-name` | `string` | Pre-fills the sign-in field, at most 254 characters and no control characters. Never submitted or looked up. Also read from the `account_name` query parameter |
-| `teamId` / `team-id` | `string` | Scopes the sign-in to one team. Also read from the `team_id` query parameter |
+| `teamId` / `team-id` | `string` | Scopes the sign-in to one team, at most 128 characters. Also read from the `team_id` query parameter |
 | `flowName` / `flow-name` | `string` | Run the flow definition with this `name` instead of the project default |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property (not an attribute). When unset, the element falls back to the global handle from `getZitadelConfig()` |
 | `lang` | `string` | BCP 47 tag (e.g. `"de"`, `"en-US"`). Resolves to a built-in dictionary; falls back to `<html lang>` / `navigator.language` |

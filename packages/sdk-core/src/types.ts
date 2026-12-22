@@ -610,7 +610,8 @@ export interface ZitadelLoginConfig {
   /**
    * The team to scope the sign-in to.
    *
-   * When unset, the `team_id` query parameter of the page is used.
+   * It must have at most 128 characters and no control character. When unset, the `team_id` query
+   * parameter of the page is used. A value that is not acceptable is ignored with a warning.
    *
    * @example "team-1"
    */

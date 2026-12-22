@@ -31,6 +31,10 @@ declare module "react" {
           "suppress-header"?: boolean;
           suppressPasswordToggle?: ZitadelLogin["suppressPasswordToggle"];
           "suppress-password-toggle"?: boolean;
+          /**
+           * The purpose of the flow. The older name of {@link ZitadelLogin.flowPurpose}: both set the
+           * same thing, and {@link ZitadelLogin.flowPurpose} wins when both are set.
+           */
           purpose?: ZitadelLogin["purpose"];
           /**
            * The screen to open, such as `"register"` for the sign-up screen.
@@ -59,7 +63,8 @@ declare module "react" {
           /**
            * The team to scope the sign-in to.
            *
-           * When unset, the `team_id` query parameter of the page is used.
+           * It must have at most 128 characters and no control character. When unset, the `team_id` query
+           * parameter of the page is used. A value that is not acceptable is ignored with a warning.
            *
            * @example "team-1"
            */
@@ -92,7 +97,8 @@ declare module "react" {
           /**
            * The team to scope the sign-in to.
            *
-           * When unset, the `team_id` query parameter of the page is used.
+           * It must have at most 128 characters and no control character. When unset, the `team_id` query
+           * parameter of the page is used. A value that is not acceptable is ignored with a warning.
            *
            * @example "team-1"
            */
