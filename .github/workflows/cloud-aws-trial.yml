@@ -21,7 +21,7 @@ concurrency:
 env:
   # The bootstrap stack's output. Not secret: AWS checks the token, not the
   # name. Empty means there is no account yet, and nothing deploys.
-  ROLE_ARN: ""
+  ROLE_ARN: arn:aws:iam::605688840594:role/nextgen-trial-deploy
   REGION: eu-central-1
   # apply, or destroy to remove everything but the bootstrap stack.
   ACTION: apply
