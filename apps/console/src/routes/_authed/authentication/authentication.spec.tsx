@@ -55,7 +55,7 @@ const GITHUB = connection("idp_github", "github", "GitHub");
 function schema(id: string, title: string, methods: object, createdAt = CREATED_AT) {
   return {
     id,
-    revision_id: id,
+    revision_id: `${id}_rev`,
     metadata: { created_at: createdAt },
     schema: { title, "x-auth-methods": methods },
   };

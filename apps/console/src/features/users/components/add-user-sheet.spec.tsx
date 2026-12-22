@@ -41,6 +41,11 @@ const MINIMAL = {
   properties: { email: { type: "string", format: "email" } },
 };
 
+/** The newest revision of the schema `id`: an id of its own, as the server mints one. */
+function revisionIdOf(id: string): string {
+  return id.replace("sch_", "schrev_");
+}
+
 function stubSchemas(schemas: Record<string, Record<string, unknown>>) {
   server.use(
     http.post(USERS_QUERY_URL, () => HttpResponse.json({ users: [] })),
@@ -50,7 +55,7 @@ function stubSchemas(schemas: Record<string, Record<string, unknown>>) {
       HttpResponse.json({
         schemas: Object.entries(schemas).map(([id, body]) => ({
           id,
-          revision_id: id,
+          revision_id: revisionIdOf(id),
           schema: body,
           metadata: { created_at: "2026-07-01T00:00:00Z" },
         })),
@@ -289,7 +294,7 @@ describe("add user sheet", () => {
     // An empty optional property must be absent, not sent as "" — an empty
     // string fails format validation instead of reading as absent.
     expect(body).toEqual({
-      schema: "sch_business",
+      schema: "schrev_business",
       attributes: {
         email: "maya.patel@acme.com",
         givenName: "Maya",
@@ -314,7 +319,7 @@ describe("add user sheet", () => {
           schemas: [
             {
               id: page.id,
-              revision_id: page.id,
+              revision_id: revisionIdOf(page.id),
               schema: page.body,
               metadata: { created_at: "2026-07-01T00:00:00Z" },
             },

@@ -51,7 +51,13 @@ export const Route = createFileRoute("/_authed/flow-definitions/$definitionId")(
       // The canvas paints the maintained defaults without it.
       fetchLatestBranding(projectId).catch(() => undefined),
     ]);
-    return { definition, updatedAt: entry.updated_at, branding, ...schema };
+    return {
+      definition,
+      revisionId: entry.revision_id,
+      updatedAt: entry.updated_at,
+      branding,
+      ...schema,
+    };
   },
   component: FlowDefinitionDetail,
 });
@@ -60,7 +66,7 @@ export const Route = createFileRoute("/_authed/flow-definitions/$definitionId")(
 async function resolveSchema(
   objectType: string | undefined,
   projectId: string,
-): Promise<{ schemaName?: string; schemaId?: string }> {
+): Promise<{ schemaName?: string; schemaId?: string; schemaRevisionId?: string }> {
   if (!objectType) return {};
   try {
     const page = await api.listSchemas(projectId, {
@@ -71,7 +77,8 @@ async function resolveSchema(
     if (!latest) return {};
     return {
       schemaName: schemaDisplayName(latest.schema, objectType),
-      schemaId: latest.revision_id,
+      schemaId: latest.id,
+      schemaRevisionId: latest.revision_id,
     };
   } catch {
     return {};
@@ -79,7 +86,8 @@ async function resolveSchema(
 }
 
 function FlowDefinitionDetail() {
-  const { definition, updatedAt, branding, schemaName, schemaId } = Route.useLoaderData();
+  const { definition, revisionId, updatedAt, branding, schemaName, schemaId, schemaRevisionId } =
+    Route.useLoaderData();
   const { definitionId } = Route.useParams();
   const name = flowDisplayName(definition);
   const purposes = flowPurposeSummary(definition);
@@ -91,6 +99,7 @@ function FlowDefinitionDetail() {
         title={name}
         meta={[
           { label: "Flow ID", value: definitionId, copyable: true },
+          { label: "Revision ID", value: revisionId, copyable: true },
           { label: "Last change", value: formatDate(updatedAt) },
         ]}
       />
@@ -106,7 +115,7 @@ function FlowDefinitionDetail() {
               )}
             </DetailRow>
             <DetailRow label="User schema" align="control">
-              {schemaName && schemaId ? (
+              {schemaName && schemaId && schemaRevisionId ? (
                 // The name opens the schema; the box beside it opens the revision
                 // the flow signs into, its newest.
                 <span className="flex min-w-0 flex-wrap items-center gap-3">
@@ -117,7 +126,7 @@ function FlowDefinitionDetail() {
                   >
                     {schemaName}
                   </Link>
-                  <RevisionLink schemaId={schemaId} name={schemaName} />
+                  <RevisionLink schemaId={schemaRevisionId} name={schemaName} />
                 </span>
               ) : definition.user_schema ? (
                 <span className={DETAIL_VALUE}>{definition.user_schema}</span>

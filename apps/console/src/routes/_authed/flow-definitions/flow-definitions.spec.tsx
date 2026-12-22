@@ -53,13 +53,14 @@ const SCHEMA = { title: "Minimal", type: "object" };
 // not the bare document — the row reads the name one level in.
 const SCHEMA_EMBED = {
   id: "sch_minimal",
-  revision_id: "sch_1",
+  revision_id: "schrev_1",
   schema: SCHEMA,
   metadata: { created_at: "2026-01-01T00:00:00Z" },
 };
 
 const DETAIL_RESPONSE = {
   id: "flow_1",
+  revision_id: "flowrev_1",
   project_id: "proj_1",
   flow_definition: DEFINITION,
   created_at: "2026-01-01T00:00:00Z",
@@ -112,7 +113,7 @@ describe("login flows list", () => {
     // The schema name comes from the `expand=user_schema` embed, not the id,
     // and links to the schema it names.
     const schema = screen.getByRole("link", { name: "Minimal" });
-    expect(schema).toHaveAttribute("href", scopedPath("/schemas/sch_1"));
+    expect(schema).toHaveAttribute("href", scopedPath("/schemas/sch_minimal"));
     expectPinnedMenu(
       screen.getByRole("columnheader", { name: "Actions" }),
       screen.getByRole("button", { name: "Actions for Default login" }),
@@ -262,14 +263,17 @@ describe("login flow detail", () => {
     expect(screen.getByText("Login + Register")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Minimal" })).toHaveAttribute(
       "href",
-      scopedPath("/schemas/sch_1"),
+      scopedPath("/schemas/sch_minimal"),
     );
-    expect(screen.getByRole("link", { name: "Minimal sch_1" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Minimal schrev_1" })).toHaveAttribute(
       "href",
-      scopedPath("/schemas/sch_1"),
+      scopedPath("/schemas/revisions/schrev_1"),
     );
     expect(screen.getByRole("table", { name: "Steps" })).toBeInTheDocument();
     expect(screen.getByText("flow_1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy Flow ID" })).toBeInTheDocument();
+    expect(screen.getByText("flowrev_1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy Revision ID" })).toBeInTheDocument();
     expect(screen.getByText("Last change")).toBeInTheDocument();
     expect(screen.getByText(formatDate("2026-01-02T00:00:00Z"))).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "submit, passkey" })).toBeInTheDocument();

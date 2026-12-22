@@ -326,7 +326,7 @@ async function seedAuthentication(): Promise<boolean> {
       },
     });
     if (!customers.ok || !employees.ok) return false;
-    const { id: schema } = (await employees.json()) as { id: string };
+    const { revision_id: schema } = (await employees.json()) as { revision_id: string };
     // Its own warning: the provider and schemas above are seeded either way.
     const employee = await post("/users", {
       schema,
@@ -487,9 +487,9 @@ async function seedNestedSchema(): Promise<boolean> {
       },
     });
     if (!schema.ok) return false;
-    const { id } = (await schema.json()) as { id: string };
+    const { revision_id } = (await schema.json()) as { revision_id: string };
     const user = await post("/users", {
-      schema: id,
+      schema: revision_id,
       attributes: {
         contact: { email: "contractor@zitadel.local", name: "Casey Contractor" },
         preferences: { nickname: "casey", newsletter: false },

@@ -120,8 +120,8 @@ export function UserProfileCard({
               // box beside it is the revision this user is on. `min-h-6` is
               // the 24px touch target, the box's own height.
               <Link
-                to="/schemas/$schemaId"
-                params={{ schemaId: latestSchemaId ?? schemaId }}
+                to="/schemas/revisions/$revisionId"
+                params={{ revisionId: latestSchemaId ?? schemaId }}
                 className={`${SECONDARY_LINK} inline-flex min-h-6 min-w-0 items-center break-words ${FIELD_LABEL_TYPOGRAPHY}`}
               >
                 {name}

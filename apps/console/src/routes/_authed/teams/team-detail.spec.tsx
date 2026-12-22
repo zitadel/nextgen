@@ -338,7 +338,7 @@ describe("team detail", () => {
             schemas: [
               {
                 id: "sch_minimal",
-                revision_id: "sch_minimal",
+                revision_id: "schrev_minimal",
                 schema: {
                   title: "Minimal",
                   kind: "user-schema",
@@ -375,7 +375,7 @@ describe("team detail", () => {
       // One parameter names the team: the server makes an owned user a member.
       expect(Object.fromEntries(created?.url.searchParams ?? [])).toEqual({ [param]: TEAM_ID });
       expect(created?.body).toEqual({
-        schema: "sch_minimal",
+        schema: "schrev_minimal",
         attributes: { email: "maya@acme.com" },
       });
       // The new user is in the relation on screen, so the page stays on it.

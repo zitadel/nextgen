@@ -46,7 +46,7 @@ export const Route = createFileRoute("/_authed/schemas/")({
     // `kind` scopes the list to user schemas. The screen is titled `User
     // schemas` and only knows how to render one, so this is the contract the
     // rows already assume rather than a new restriction. A row is a schema at
-    // its newest revision, and links to that revision.
+    // its newest revision, and links to the schema.
     const page = await api.listSchemas(projectId, {
       kind: "user-schema",
       limit: LIST_PAGE_SIZE,
@@ -61,13 +61,9 @@ export const Route = createFileRoute("/_authed/schemas/")({
 
 // Mapped rather than spread so the wire's `created_at` stops at the loader
 // and the row keeps the console's camelCase.
-function toSchemaRow(entry: {
-  revision_id: string;
-  metadata: { created_at: string };
-  schema: unknown;
-}) {
+function toSchemaRow(entry: { id: string; metadata: { created_at: string }; schema: unknown }) {
   return {
-    id: entry.revision_id,
+    id: entry.id,
     createdAt: entry.metadata.created_at,
     schema: entry.schema as UserSchema,
   };

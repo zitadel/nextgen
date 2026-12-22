@@ -120,8 +120,8 @@ function UserIdentityCard({ user, context }: { user: UserRow; context: IdentityC
         <p className="truncate">{user.name}</p>
         {user.schemaId ? (
           <Link
-            to="/schemas/$schemaId"
-            params={{ schemaId: user.schemaId }}
+            to="/schemas/revisions/$revisionId"
+            params={{ revisionId: user.schemaId }}
             className={cn(SECONDARY_LINK, "w-fit max-w-full truncate")}
           >
             {context.schemaTitle}

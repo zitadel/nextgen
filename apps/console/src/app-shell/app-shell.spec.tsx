@@ -769,7 +769,7 @@ describe("platform root", () => {
   it("reads a hit in the platform project as the root's and opens it there", async () => {
     const platformUser = {
       id: "user_p",
-      schema: "sch_platform",
+      schema: "schrev_platform",
       identifier: "ada@zitadel.example",
       identifier_property: "email",
       attributes: { email: "ada@zitadel.example" },
@@ -803,10 +803,10 @@ describe("platform root", () => {
         });
       }),
       http.get("*/api/v1/projects/:projectId/users/user_p", () => HttpResponse.json(platformUser)),
-      http.get("*/api/v1/projects/:projectId/schemas/revisions/sch_platform", () =>
+      http.get("*/api/v1/projects/:projectId/schemas/revisions/schrev_platform", () =>
         HttpResponse.json({
           id: "sch_platform",
-          revision_id: "sch_platform",
+          revision_id: "schrev_platform",
           schema: { title: "Platform user" },
         }),
       ),
@@ -2145,6 +2145,43 @@ describe("search", () => {
     expect(dialog.getByRole("option", { name: /Partner Portal/ })).toHaveTextContent(
       "partner-sso · console-dev",
     );
+  });
+
+  // A schema stored before revisions had ids of their own shares its id with its
+  // oldest revision, so the link has to name the schema.
+  it("opens a schema hit at its newest revision", async () => {
+    const schemas = "*/api/v1/projects/:projectId/schemas";
+    const revision = (revision_id: string, title: string) => ({
+      id: "sch_1",
+      revision_id,
+      schema: { title },
+      metadata: { created_at: "2026-07-12T09:00:00Z" },
+    });
+    server.use(
+      http.post(SEARCH, async ({ request }) => {
+        const body = (await request.json()) as SearchBody;
+        const hit = { type: "schema", id: "sch_1", project_id: "proj_1", title: "Partner Staff" };
+        return HttpResponse.json({
+          results: body.types.includes("schema") ? [hit] : [],
+          incomplete_types: [],
+        });
+      }),
+      http.get(`${schemas}/sch_1`, () => HttpResponse.json(revision("schrev_2", "Newest staff"))),
+      http.get(`${schemas}/revisions/sch_1`, () =>
+        HttpResponse.json(revision("sch_1", "Oldest staff")),
+      ),
+    );
+    const router = renderShell(scopedPath("/users", "proj_1"));
+    await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
+    await userEvent.type(
+      dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
+      "partner",
+    );
+    await userEvent.click(await dialog.findByRole("option", { name: /Partner Staff/ }));
+
+    expect(await screen.findByRole("heading", { name: "Newest staff" })).toBeInTheDocument();
+    expect(router.state.resolvedLocation?.pathname).toBe("/schemas/sch_1");
   });
 
   it("opens the drawers its actions name, over the screen it was opened on", async () => {

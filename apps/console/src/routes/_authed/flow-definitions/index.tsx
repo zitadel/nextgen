@@ -70,7 +70,7 @@ export interface FlowRow {
   id: string;
   definition: FlowDefinition;
   updatedAt: string;
-  /** The schema's name and the revision the row links to; `undefined` when it does not resolve for this caller. */
+  /** The schema's name and the id the row links to; `undefined` when it does not resolve for this caller. */
   schema: { id: string; name: string } | undefined;
 }
 
@@ -85,7 +85,7 @@ function toFlowRow(entry: FlowDefinitionEntry): FlowRow {
     updatedAt: entry.updated_at,
     schema: embed
       ? {
-          id: embed.revision_id,
+          id: embed.id,
           name: schemaDisplayName(embed.schema, definition.user_schema),
         }
       : undefined,

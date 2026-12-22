@@ -52,7 +52,7 @@ export type UserFilter = NonNullable<Parameters<typeof api.queryUsers>[1]["filte
 /** One schema as the Users filter offers it: its object type, title and newest revision. */
 export interface SchemaOption {
   objectType: string;
-  /** The newest revision's title, else its id. */
+  /** The newest revision's title, else the schema's id. */
   title: string;
   /** The newest revision's id. */
   latestId: string;
@@ -75,7 +75,7 @@ export function schemaOptions(entries: SchemaEntry[]): SchemaOption[] {
     byType.set(objectType, {
       objectType,
       title: schemaDisplayName(entry.schema, entry.id),
-      latestId: entry.id,
+      latestId: entry.revisionId,
       schema: entry.schema,
     });
   }

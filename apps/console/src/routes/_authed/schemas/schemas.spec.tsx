@@ -64,9 +64,14 @@ const CREATED_AT = "2026-07-12T16:59:04Z";
 
 /**
  * One `{id, revision_id, schema, metadata}` wire envelope around a revision's
- * document; `id` is the schema's, which defaults to the revision's.
+ * document; `id` is the schema's, which no revision carries by default.
  */
-function envelope(revisionId: string, doc: object, createdAt = CREATED_AT, id = revisionId) {
+function envelope(
+  revisionId: string,
+  doc: object,
+  createdAt = CREATED_AT,
+  id = revisionId.replace("schrev_", "sch_"),
+) {
   return { id, revision_id: revisionId, schema: doc, metadata: { created_at: createdAt } };
 }
 
@@ -88,13 +93,13 @@ function serveList(
 function serveBusiness() {
   server.use(
     http.get(SCHEMAS_URL, () =>
-      HttpResponse.json({ schemas: [envelope("sch_business", BUSINESS)] }),
+      HttpResponse.json({ schemas: [envelope("schrev_business", BUSINESS)] }),
     ),
-    http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
-      HttpResponse.json(envelope("sch_business", BUSINESS)),
+    http.get(`${SCHEMAS_URL}/sch_business`, () =>
+      HttpResponse.json(envelope("schrev_business", BUSINESS)),
     ),
     http.get(`${SCHEMAS_URL}/sch_business/revisions`, () =>
-      HttpResponse.json({ revisions: [envelope("sch_business", BUSINESS)] }),
+      HttpResponse.json({ revisions: [envelope("schrev_business", BUSINESS)] }),
     ),
   );
 }
@@ -109,7 +114,7 @@ async function renderAt(path: string, project?: string) {
 
 describe("user schemas list", () => {
   it("shows the schema name and its enabled sign-in methods", async () => {
-    serveList(envelope("sch_business", BUSINESS));
+    serveList(envelope("schrev_business", BUSINESS));
     await renderAt("/schemas");
 
     expect(await screen.findByRole("heading", { name: "User schemas" })).toBeInTheDocument();
@@ -131,7 +136,7 @@ describe("user schemas list", () => {
       ...BUSINESS,
       "x-auth-methods": { password: { enabled: true }, passkey: { enabled: true } },
     };
-    serveList(envelope("sch_both", both));
+    serveList(envelope("schrev_both", both));
     await renderAt("/schemas");
     expect(await screen.findByText("Passkey + Password")).toBeInTheDocument();
   });
@@ -144,7 +149,7 @@ describe("user schemas list", () => {
         sso: { enabled: true, providers: ["google", "github"] },
       },
     };
-    serveList(envelope("sch_sso", withSso), envelope("sch_business", BUSINESS));
+    serveList(envelope("schrev_sso", withSso), envelope("schrev_business", BUSINESS));
     await renderAt("/schemas");
     expect(await screen.findByText("Passkey + SSO (google, github)")).toBeInTheDocument();
     // No `sso` at all: no provider list.
@@ -152,7 +157,7 @@ describe("user schemas list", () => {
   });
 
   it("lays the directory out as a resource table with a created column (D17)", async () => {
-    serveList(envelope("sch_business", BUSINESS));
+    serveList(envelope("schrev_business", BUSINESS));
     await renderAt("/schemas");
     await screen.findByRole("link", { name: "Business" });
 
@@ -185,7 +190,7 @@ describe("user schemas list", () => {
   });
 
   it("offers no way to create, edit or delete a schema (D0b)", async () => {
-    serveList(envelope("sch_business", BUSINESS));
+    serveList(envelope("schrev_business", BUSINESS));
     await renderAt("/schemas");
     await screen.findByRole("link", { name: "Business" });
 
@@ -205,9 +210,9 @@ describe("user schemas list", () => {
         const token = new URL(request.url).searchParams.get("page_token");
         asked = token;
         return token
-          ? HttpResponse.json({ schemas: [envelope("sch_deep", DEEP)] })
+          ? HttpResponse.json({ schemas: [envelope("schrev_deep", DEEP)] })
           : HttpResponse.json({
-              schemas: [envelope("sch_business", BUSINESS)],
+              schemas: [envelope("schrev_business", BUSINESS)],
               next_page_token: "tok_2",
             });
       }),
@@ -234,7 +239,7 @@ describe("user schemas list", () => {
         const token = new URL(request.url).searchParams.get("page_token");
         if (!token) {
           return HttpResponse.json({
-            schemas: [envelope("sch_business", BUSINESS)],
+            schemas: [envelope("schrev_business", BUSINESS)],
             next_page_token: "tok_2",
           });
         }
@@ -242,7 +247,7 @@ describe("user schemas list", () => {
           failNextPage = false;
           return HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 });
         }
-        return HttpResponse.json({ schemas: [envelope("sch_deep", DEEP)] });
+        return HttpResponse.json({ schemas: [envelope("schrev_deep", DEEP)] });
       }),
     );
     await renderAt("/schemas");
@@ -273,13 +278,13 @@ describe("user schemas list", () => {
         const token = new URL(request.url).searchParams.get("page_token");
         if (token) {
           await secondPageSent;
-          return HttpResponse.json({ schemas: [envelope("sch_stale", DEEP)] });
+          return HttpResponse.json({ schemas: [envelope("schrev_stale", DEEP)] });
         }
         firstPageCalls += 1;
         // Titled per generation: the row shows the name, not the id.
         return HttpResponse.json({
           schemas: [
-            envelope(`sch_page1_${firstPageCalls}`, {
+            envelope(`schrev_page1_${firstPageCalls}`, {
               ...BUSINESS,
               title: `Business ${firstPageCalls}`,
             }),
@@ -321,7 +326,7 @@ describe("user schemas list", () => {
     server.use(
       http.get(SCHEMAS_URL, () => {
         listCalls();
-        return HttpResponse.json({ schemas: [envelope("sch_business", BUSINESS)] });
+        return HttpResponse.json({ schemas: [envelope("schrev_business", BUSINESS)] });
       }),
     );
     await renderAt("/schemas");
@@ -366,8 +371,8 @@ describe("user schema detail", () => {
     };
     serveBusiness();
     server.use(
-      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
-        HttpResponse.json(envelope("sch_business", designated)),
+      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+        HttpResponse.json(envelope("schrev_business", designated)),
       ),
     );
     await renderAt("/schemas/sch_business");
@@ -382,30 +387,44 @@ describe("user schema detail", () => {
     expect(table().getByRole("cell", { name: "street" })).toBeInTheDocument();
   });
 
-  it("carries the schema id and created date under the title", async () => {
-    // The id, copyable, beside the created date, in one line under the title.
+  it("carries the schema id, the revision id and the created date under the title", async () => {
     serveBusiness();
     await renderAt("/schemas/sch_business");
     await screen.findByRole("heading", { name: "Business" });
 
     expect(screen.getByText("Schema ID")).toBeInTheDocument();
-    // Once under the title, once in the revision picker.
-    expect(screen.getAllByText("sch_business")).toHaveLength(2);
+    expect(screen.getAllByText("sch_business")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Copy Schema ID" })).toBeInTheDocument();
+    expect(screen.getByText("Revision ID")).toBeInTheDocument();
+    // Once under the title, once in the revision picker.
+    expect(screen.getAllByText("schrev_business")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Copy Revision ID" })).toBeInTheDocument();
     expect(screen.getByText("Created")).toBeInTheDocument();
     expect(screen.getByText(formatDate(CREATED_AT))).toBeInTheDocument();
   });
 
   it("lists every revision of the schema, newest marked Latest, and opens the chosen one", async () => {
-    // Revisions share an `objectType` and are listed by it, each named by its
-    // id and creation time (decisions log D10: several can be minted minutes
-    // apart), and marked `In use` while some user is on it. None is called
-    // active: which revision serves new registrations is the release's
-    // choice.
-    const NEWER_AT = "2026-08-01T09:30:00Z";
-    const plain = envelope("sch_business_2", BUSINESS, NEWER_AT, "sch_business");
+    // Each revision is named by its id and creation time (decisions log D10:
+    // several can be minted minutes apart), and marked `In use` while some
+    // user is on it. None is called active: which revision serves new
+    // registrations is the release's choice.
+    //
+    // The oldest carries the schema's own id, as in a project stored before
+    // revisions had ids of their own: the schema's page still shows the
+    // newest, and the picker's link to the oldest shows the oldest.
+    const plain = envelope(
+      "schrev_business_2",
+      { ...BUSINESS, title: "Business newest" },
+      "2026-08-01T09:30:00Z",
+      "sch_business",
+    );
     const newer = { ...plain, metadata: { ...plain.metadata, in_use: true } };
-    const older = envelope("sch_business", BUSINESS);
+    const older = envelope(
+      "sch_business",
+      { ...BUSINESS, title: "Business oldest" },
+      CREATED_AT,
+      "sch_business",
+    );
     const lists: URLSearchParams[] = [];
     const histories: URLSearchParams[] = [];
     server.use(
@@ -413,15 +432,16 @@ describe("user schema detail", () => {
         lists.push(new URL(request.url).searchParams);
         return HttpResponse.json({ schemas: [newer] });
       }),
+      http.get(`${SCHEMAS_URL}/sch_business`, () => HttpResponse.json(newer)),
       http.get(`${SCHEMAS_URL}/sch_business/revisions`, ({ request }) => {
         histories.push(new URL(request.url).searchParams);
         return HttpResponse.json({ revisions: [newer, older] });
       }),
       http.get(`${SCHEMAS_URL}/revisions/sch_business`, () => HttpResponse.json(older)),
-      http.get(`${SCHEMAS_URL}/revisions/sch_business_2`, () => HttpResponse.json(newer)),
+      http.get(`${SCHEMAS_URL}/revisions/schrev_business_2`, () => HttpResponse.json(newer)),
     );
     const router = await renderAt("/schemas/sch_business");
-    await screen.findByRole("heading", { name: "Business" });
+    await screen.findByRole("heading", { name: "Business newest" });
 
     // The latest of the type, which names `Latest`, and its schema's history,
     // with what is in use.
@@ -433,39 +453,54 @@ describe("user schema detail", () => {
     expect(histories).toHaveLength(1);
     expect(histories[0]?.get("expand")).toBe("in_use");
     const picker = screen.getByRole("combobox", { name: "Schema revision" });
-    expect(picker).toHaveTextContent("Revisionsch_business");
-    expect(picker).not.toHaveTextContent("Latest");
+    expect(picker).toHaveTextContent("LatestIn use");
 
     await userEvent.click(picker);
     const options = within(await screen.findByRole("listbox")).getAllByRole("option");
     expect(options.map((option) => option.getAttribute("title"))).toEqual([
-      "sch_business_2",
+      "schrev_business_2",
       "sch_business",
     ]);
-    await userEvent.click(options[0] as HTMLElement);
+    await userEvent.click(options[1] as HTMLElement);
 
-    await waitFor(() =>
-      expect(router.state.resolvedLocation?.pathname).toBe("/schemas/sch_business_2"),
-    );
-    await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Schema revision" })).toHaveTextContent(
-        "LatestIn use",
+    expect(await screen.findByRole("heading", { name: "Business oldest" })).toBeInTheDocument();
+    expect(router.state.resolvedLocation?.pathname).toBe("/schemas/revisions/sch_business");
+    const reopened = screen.getByRole("combobox", { name: "Schema revision" });
+    expect(reopened).toHaveTextContent("Revisionsch_business");
+    expect(reopened).not.toHaveTextContent("Latest");
+  });
+
+  it("sends an older link that holds a revision id to that revision", async () => {
+    server.use(
+      http.get("*/api/v1/projects/proj_other", () =>
+        HttpResponse.json({ id: "proj_other", name: "Other project" }),
+      ),
+      http.get(`${SCHEMAS_URL}/schrev_deep`, () =>
+        HttpResponse.json({ code: "sch.not_found", message: "Not found." }, { status: 404 }),
+      ),
+      http.get(`${SCHEMAS_URL}/revisions/schrev_deep`, () =>
+        HttpResponse.json(envelope("schrev_deep", DEEP)),
       ),
     );
+    const router = await renderAt("/schemas/schrev_deep", "proj_other");
+
+    expect(await screen.findByRole("heading", { name: "Deep" })).toBeInTheDocument();
+    expect(router.state.resolvedLocation?.pathname).toBe("/schemas/revisions/schrev_deep");
+    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_other" });
   });
 
   it("offers no revision picker for a schema the history leaves out", async () => {
     // The list reads `kind` from the document and leaves out one stored
     // without it; `GET /schemas/{schema_id}` does not. A schema absent from its own
     // history is not on the picker.
-    const newer = envelope("sch_business_2", BUSINESS, "2026-08-01T09:30:00Z", "sch_business");
+    const newer = envelope("schrev_business_2", BUSINESS, "2026-08-01T09:30:00Z", "sch_business");
     server.use(
       http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [newer] })),
       http.get(`${SCHEMAS_URL}/sch_business/revisions`, () =>
         HttpResponse.json({ revisions: [newer] }),
       ),
-      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
-        HttpResponse.json(envelope("sch_business", BUSINESS)),
+      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+        HttpResponse.json(envelope("schrev_business", BUSINESS)),
       ),
     );
     await renderAt("/schemas/sch_business");
@@ -480,8 +515,8 @@ describe("user schema detail", () => {
       http.get(SCHEMAS_URL, () =>
         HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 }),
       ),
-      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
-        HttpResponse.json(envelope("sch_business", BUSINESS)),
+      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+        HttpResponse.json(envelope("schrev_business", BUSINESS)),
       ),
     );
     await renderAt("/schemas/sch_business");
@@ -491,21 +526,6 @@ describe("user schema detail", () => {
     expect(screen.getByRole("heading", { name: "Field definitions" })).toBeInTheDocument();
   });
 
-  it("opens a schema by its own id at its newest revision", async () => {
-    // Search links the schema's id, which no revision carries.
-    server.use(
-      http.get(`${SCHEMAS_URL}/revisions/sch_lineage`, () =>
-        HttpResponse.json({ code: "not_found", message: "Not found." }, { status: 404 }),
-      ),
-      http.get(`${SCHEMAS_URL}/sch_lineage`, () =>
-        HttpResponse.json(envelope("sch_deep", DEEP, CREATED_AT, "sch_lineage")),
-      ),
-    );
-    await renderAt("/schemas/sch_lineage");
-
-    expect(await screen.findByRole("heading", { name: "Deep" })).toBeInTheDocument();
-  });
-
   it("offers no revision picker for a schema with no object type", async () => {
     // Stored without `objectType`, a schema is a revision of nothing: there is
     // no history to list, so nothing is read for one.
@@ -513,11 +533,9 @@ describe("user schema detail", () => {
     server.use(
       http.get(SCHEMAS_URL, () => {
         lists += 1;
-        return HttpResponse.json({ schemas: [envelope("sch_deep", DEEP)] });
+        return HttpResponse.json({ schemas: [envelope("schrev_deep", DEEP)] });
       }),
-      http.get(`${SCHEMAS_URL}/revisions/sch_deep`, () =>
-        HttpResponse.json(envelope("sch_deep", DEEP)),
-      ),
+      http.get(`${SCHEMAS_URL}/sch_deep`, () => HttpResponse.json(envelope("schrev_deep", DEEP))),
     );
     await renderAt("/schemas/sch_deep");
     await screen.findByRole("heading", { name: "Deep" });
@@ -534,18 +552,18 @@ describe("user schema detail", () => {
       http.get("*/api/v1/projects/proj_other", () =>
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
-      http.get(`${SCHEMAS_URL}/revisions/sch_business`, ({ request }) => {
+      http.get(`${SCHEMAS_URL}/sch_business`, ({ request }) => {
         projects.push(projectOf(request.url));
-        return HttpResponse.json(envelope("sch_business", BUSINESS));
+        return HttpResponse.json(envelope("schrev_business", BUSINESS));
       }),
       // The history and latest reads are scoped the same way.
       http.get(SCHEMAS_URL, ({ request }) => {
         projects.push(projectOf(request.url));
-        return HttpResponse.json({ schemas: [envelope("sch_business", BUSINESS)] });
+        return HttpResponse.json({ schemas: [envelope("schrev_business", BUSINESS)] });
       }),
       http.get(`${SCHEMAS_URL}/sch_business/revisions`, ({ request }) => {
         projects.push(projectOf(request.url));
-        return HttpResponse.json({ revisions: [envelope("sch_business", BUSINESS)] });
+        return HttpResponse.json({ revisions: [envelope("schrev_business", BUSINESS)] });
       }),
     );
     await renderAt("/schemas/sch_business", "proj_other");
@@ -559,10 +577,8 @@ describe("user schema detail", () => {
     // more than one level, so it is inert; the segments either side of it still
     // navigate.
     server.use(
-      http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [envelope("sch_deep", DEEP)] })),
-      http.get(`${SCHEMAS_URL}/revisions/sch_deep`, () =>
-        HttpResponse.json(envelope("sch_deep", DEEP)),
-      ),
+      http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [envelope("schrev_deep", DEEP)] })),
+      http.get(`${SCHEMAS_URL}/sch_deep`, () => HttpResponse.json(envelope("schrev_deep", DEEP))),
     );
     await renderAt("/schemas/sch_deep");
     await screen.findByRole("heading", { name: "Deep" });
@@ -612,8 +628,8 @@ describe("user schema detail", () => {
     };
     serveBusiness();
     server.use(
-      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
-        HttpResponse.json(envelope("sch_business", withSso)),
+      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+        HttpResponse.json(envelope("schrev_business", withSso)),
       ),
     );
     await renderAt("/schemas/sch_business");
@@ -638,8 +654,8 @@ describe("user schema detail", () => {
     };
     serveBusiness();
     server.use(
-      http.get(`${SCHEMAS_URL}/revisions/sch_business`, () =>
-        HttpResponse.json(envelope("sch_business", disabled)),
+      http.get(`${SCHEMAS_URL}/sch_business`, () =>
+        HttpResponse.json(envelope("schrev_business", disabled)),
       ),
     );
     await renderAt("/schemas/sch_business");

@@ -1,5 +1,6 @@
 import { api } from "@/api/zitadel";
 import { readAllPages } from "@/lib/paging";
+import { field } from "@/lib/record";
 import { HttpForbiddenError } from "@zitadel/api/runtime/fetch";
 import type { UserSchema, SchemaEntry, SchemaRevision } from "./model";
 
@@ -14,7 +15,8 @@ export async function fetchAllSchemas(projectId: string): Promise<SchemaEntry[]>
     return { items: page.schemas, next: page.next_page_token };
   });
   return entries.map((entry) => ({
-    id: entry.revision_id,
+    id: entry.id,
+    revisionId: entry.revision_id,
     schema: entry.schema as UserSchema,
     createdAt: entry.metadata.created_at,
   }));
@@ -71,4 +73,46 @@ export async function fetchSchemaRevisions(
     createdAt: entry.metadata.created_at,
     ...(entry.metadata.in_use === undefined ? {} : { inUse: entry.metadata.in_use }),
   }));
+}
+
+/** What the schema screen shows: one revision, and where it stands in the history. */
+export interface SchemaDetail {
+  /** The id the schema keeps across revisions. */
+  id: string;
+  /** The revision shown. */
+  revisionId: string;
+  schema: UserSchema;
+  createdAt: string;
+  revisions: SchemaRevision[];
+  latestId: string | undefined;
+}
+
+/**
+ * The schema screen's data around a revision already read.
+ *
+ * The history is read by the document's own `objectType`, so a schema stored
+ * without one lists none. It is chrome: a failed read leaves the schema on
+ * screen without a picker. `latestId` comes from the latest-of-type read, since
+ * the history leaves out a revision the viewer may not read.
+ */
+export async function fetchSchemaDetail(
+  projectId: string,
+  entry: Awaited<ReturnType<typeof api.getSchemaRevision>>,
+): Promise<SchemaDetail> {
+  const schema = entry.schema as UserSchema;
+  const objectType = field(schema, "objectType");
+  const [revisions, latestId] = objectType
+    ? await Promise.all([
+        fetchSchemaRevisions(projectId, objectType, { inUse: true }).catch(() => []),
+        fetchLatestSchemaId(projectId, objectType).catch(() => undefined),
+      ])
+    : [[], undefined];
+  return {
+    id: entry.id,
+    revisionId: entry.revision_id,
+    schema,
+    createdAt: entry.metadata.created_at,
+    revisions,
+    latestId,
+  };
 }

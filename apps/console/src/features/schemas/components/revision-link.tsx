@@ -20,8 +20,8 @@ export function RevisionLink({ schemaId, name }: { schemaId: string; name?: stri
       className="h-auto min-h-6 max-w-full justify-start py-0.5 has-[>svg]:px-2"
     >
       <Link
-        to="/schemas/$schemaId"
-        params={{ schemaId }}
+        to="/schemas/revisions/$revisionId"
+        params={{ revisionId: schemaId }}
         aria-label={name && name !== schemaId ? `${name} ${schemaId}` : undefined}
       >
         <GitCommitHorizontal className="size-4" strokeWidth={1.5} aria-hidden />
