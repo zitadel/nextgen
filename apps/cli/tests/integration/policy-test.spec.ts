@@ -219,7 +219,7 @@ describe("policy test", () => {
           );
         await app.writeProjectFile(
           ".zitadel/policies/authentication.json",
-          JSON.stringify({ policy: "authentication", config: { mfa_enabled: true } }),
+          JSON.stringify({ policy: "authentication", config: { mfa_enforced: true } }),
         );
 
         await writeTest(cases);

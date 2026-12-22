@@ -71,7 +71,7 @@ post:
     `error.sso_unavailable`.
 
     The release the flow started under can hold an `authentication` policy,
-    for example with `mfa_enabled`. When an action would complete the flow
+    for example with `mfa_enforced`. When an action would complete the flow
     and the verified checks do not meet that policy, the response is the
     step of the action with `error.unmet_authentication_requirements` and no
     `handoff_token`. The user then verifies another check, such as a passkey

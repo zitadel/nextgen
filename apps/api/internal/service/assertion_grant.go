@@ -300,9 +300,7 @@ func delegationCreatedSpec(delegation *domain.Delegation) audit.EmitSpec {
 // makes anything else a fault: 503 for a store that did not answer, 500
 // otherwise.
 func assertionGrantError(err error, message string) error {
-	if mapped := mapStorageError(err); mapped != err {
-		return mapped
-	}
+	err = mapStorageError(err)
 	if _, ok := errors.AsType[domain.Error](err); ok {
 		return err
 	}

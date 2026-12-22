@@ -2406,7 +2406,7 @@ describe("api-mock releases and deployments", () => {
         headers: { authorization: `Bearer ${project.secret}`, "content-type": "application/json" },
         body: JSON.stringify({
           policy: "authentication",
-          config: { mfa_enabled: true },
+          config: { mfa_enforced: true },
           operation: "auth.attempt.hand_off",
           ...body,
         }),
@@ -4018,7 +4018,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
       await expectRefusal(await send("GET", missing), 404, "pol.not_found");
     }
     for (const body of [
-      { policy: "authentication", config: { mfa_enabled: true } },
+      { policy: "authentication", config: { mfa_enforced: true } },
       {
         policy: "factor_enrollment",
         config: { first_enrollment: "none", factor_enrollment_link_seconds: 86400 },
@@ -4275,6 +4275,17 @@ describe("api-mock error paths — each refusal a handler names", () => {
         }),
         400,
         "flow.auth_request_invalid",
+      );
+
+      await expectRefusal(
+        await call("POST", "/projects/proj_in_process/flows", { purpose: "enroll" }),
+        400,
+        "req.invalid",
+      );
+      await expectRefusal(
+        await call("POST", "/projects/proj_in_process/flows", { purpose: "reauth" }),
+        404,
+        "flowdef.not_found",
       );
     });
 

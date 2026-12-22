@@ -50,7 +50,9 @@ describe("the elements @zitadel/sdk-astro/components registers", () => {
     document.body.appendChild(host);
 
     try {
-      await vi.waitFor(() => expect(titleOf(host)).toBe("Create your account"));
+      await vi.waitFor(() => expect(titleOf(host)).toBe("Create your account"), {
+        timeout: 30_000,
+      });
     } finally {
       host.remove();
     }

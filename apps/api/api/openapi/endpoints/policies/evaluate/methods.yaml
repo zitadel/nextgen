@@ -93,7 +93,7 @@ post:
             value:
               policy: authentication
               config:
-                mfa_enabled: true
+                mfa_enforced: true
               operation: auth.attempt.hand_off
               facts:
                 completed_factors:

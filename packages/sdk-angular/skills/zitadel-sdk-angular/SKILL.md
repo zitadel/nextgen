@@ -62,7 +62,6 @@ and hook then reads it without a `project` input.
      standalone: true,
      imports: [ZitadelLogin],
      template: `<zitadel-auth-login
-       purpose="login"
        postSignInUrl="/"
      />`,
    })

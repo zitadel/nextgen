@@ -34,7 +34,7 @@ properties:
         type: string
         description: |
           The user verification the caller asks for. When the release the auth
-          attempt was created under sets `mfa_enabled: true` in its
+          attempt was created under sets `mfa_enforced: true` in its
           `authentication` policy, the server raises it. It becomes `required`
           when the user of the attempt is known and their user schema does not
           enable `password`, and when the attempt holds a passkey verified
