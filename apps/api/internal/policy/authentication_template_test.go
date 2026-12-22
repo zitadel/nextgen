@@ -21,9 +21,9 @@ func TestAuthentication_Bind(t *testing.T) {
 		wantSetting string // the setting the refusal names; empty when accepted
 	}{
 		{name: "empty config", config: `{}`},
-		{name: "mfa required", config: `{"mfa_enabled": true}`},
-		{name: "mfa not required", config: `{"mfa_enabled": false}`},
-		{name: "mfa as a string", config: `{"mfa_enabled": "yes"}`, wantSetting: "mfa_enabled"},
+		{name: "mfa required", config: `{"mfa_enforced": true}`},
+		{name: "mfa not required", config: `{"mfa_enforced": false}`},
+		{name: "mfa as a string", config: `{"mfa_enforced": "yes"}`, wantSetting: "mfa_enforced"},
 		{name: "a setting the template does not define", config: `{"phishing_resistance_enabled": true}`, wantSetting: "phishing_resistance_enabled"},
 	}
 	for _, tt := range tests {
@@ -54,10 +54,10 @@ func TestAuthentication_Mfa(t *testing.T) {
 		allow       bool
 	}{
 		{name: "not set, no factor type", config: `{}`, factorTypes: 0, allow: true},
-		{name: "not required, one factor type", config: `{"mfa_enabled": false}`, factorTypes: 1, allow: true},
-		{name: "required, no factor type", config: `{"mfa_enabled": true}`, factorTypes: 0},
-		{name: "required, one factor type", config: `{"mfa_enabled": true}`, factorTypes: 1},
-		{name: "required, two factor types", config: `{"mfa_enabled": true}`, factorTypes: 2, allow: true},
+		{name: "not required, one factor type", config: `{"mfa_enforced": false}`, factorTypes: 1, allow: true},
+		{name: "required, no factor type", config: `{"mfa_enforced": true}`, factorTypes: 0},
+		{name: "required, one factor type", config: `{"mfa_enforced": true}`, factorTypes: 1},
+		{name: "required, two factor types", config: `{"mfa_enforced": true}`, factorTypes: 2, allow: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

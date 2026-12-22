@@ -289,7 +289,7 @@ func TestSSOResolutionExistingLinkRoutesAuthenticated(t *testing.T) {
 	assert.Equal(t, before.Attributes, after.Attributes, "resolution does not touch the user")
 }
 
-// Under mfa_enabled an external sign-in alone is refused. On a passkey step
+// Under mfa_enforced an external sign-in alone is refused. On a passkey step
 // a passkey enrolled without user verification is refused too, and one
 // enrolled with it completes (#3478, rows 5, 11 and 12).
 func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
@@ -311,7 +311,7 @@ func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
-			publishMFAEnabled(t, f.project)
+			publishMFAEnforced(t, f.project)
 			// The preset's login flow, with the provider on its first step.
 			def := passwordPasskeyFlow(t)
 			def.Name = "sso-login"

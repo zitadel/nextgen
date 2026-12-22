@@ -179,7 +179,7 @@ func TestDefaultLoginFlowDefinition(t *testing.T) {
 	require.Equal(t, domain.FlowDefinitionPurposeLogin, *registerStep.Transitions["sign_in"].Purpose)
 }
 
-// TestShippedFlowsUnderMFA releases the shipped flows with mfa_enabled: the
+// TestShippedFlowsUnderMFA releases the shipped flows with mfa_enforced: the
 // passkey-first preset passes, and the default login flow is refused because
 // its login purpose reaches no passkey action.
 func TestShippedFlowsUnderMFA(t *testing.T) {
@@ -187,7 +187,7 @@ func TestShippedFlowsUnderMFA(t *testing.T) {
 
 	const defaults = "../../../../../../packages/config/defaults"
 	policies := []*domain.Policy{
-		{RevisionID: "polrev_1", Name: domain.PolicyAuthentication, Config: []byte(`{"mfa_enabled": true}`)},
+		{RevisionID: "polrev_1", Name: domain.PolicyAuthentication, Config: []byte(`{"mfa_enforced": true}`)},
 		{RevisionID: "polrev_2", Name: domain.PolicyFactorEnrollment, Config: []byte(`{"first_enrollment": "none"}`)},
 	}
 	release := func(t *testing.T, flowPath, schemaPath string) error {
@@ -217,6 +217,6 @@ func TestShippedFlowsUnderMFA(t *testing.T) {
 		domErr, ok := errors.AsType[domain.Error](err)
 		require.True(t, ok)
 		require.Equal(t, "flow_definition default-login: invalid", domErr.Message)
-		require.Equal(t, "add an action of kind passkey to a step the login purpose reaches (identifier, password), because mfa_enabled: true needs it, or remove the flow definition if your application draws its own login", domErr.Details)
+		require.Equal(t, "add an action of kind passkey to a step the login purpose reaches (identifier, password), because mfa_enforced: true needs it, or remove the flow definition if your application draws its own login", domErr.Details)
 	})
 }

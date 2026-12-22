@@ -412,9 +412,14 @@ type ServerConfig struct {
 	// front of that balancer, such as an SDK's, appends one more: counted or
 	// not, the entry taken is then that proxy's address, not the client's.
 	TrustedProxyHops int `mapstructure:"trusted_proxy_hops"`
+	// TLS lets the server terminate TLS itself; see TLSConfig.
+	TLS TLSConfig `mapstructure:"tls"`
 }
 
 func (c ServerConfig) Validate() error {
+	if err := c.TLS.Validate(); err != nil {
+		return err
+	}
 	if c.TrustedProxyHops < 0 {
 		return fmt.Errorf("server.trusted_proxy_hops must not be negative, got %d", c.TrustedProxyHops)
 	}

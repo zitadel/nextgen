@@ -3,6 +3,7 @@ package server
 import (
 	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -61,6 +62,7 @@ import (
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/securityheaders"
+	"github.com/zitadel/nextgen/internal/server"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/serviceping"
 	"github.com/zitadel/nextgen/internal/staticui/console"
@@ -251,6 +253,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 		slog.Info("shut down application")
 	}()
+
+	// Loaded first, so a wrong certificate path stops the start before the
+	// database and the rest are set up.
+	var tlsConfig *tls.Config
+	if cfg.Server.TLS.Enabled() {
+		tlsConfig, err = cfg.Server.TLS.Server()
+		if err != nil {
+			return fmt.Errorf("failed to set up TLS: %w", err)
+		}
+	}
 
 	slog.Info("building server")
 
@@ -902,25 +914,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The idle flush wraps the server span, so the span it flushes has ended.
 	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
 		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux))
-	httpServer := &http.Server{
-		Addr:              cfg.Server.Address,
-		Handler:           handler,
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       idleTimeout(cfg.Server.IdleTimeout),
-	}
-
-	serverErr := make(chan error, 1)
-
-	go func() {
-		slog.Info("server listening for requests", slog.String("address", httpServer.Addr))
-		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			serverErr <- err
+	servers := listeners(cfg.Server, tlsConfig, func(address string) *http.Server {
+		return &http.Server{
+			Addr:              address,
+			Handler:           handler,
+			ReadHeaderTimeout: 10 * time.Second,
+			ReadTimeout:       30 * time.Second,
+			WriteTimeout:      30 * time.Second,
+			IdleTimeout:       idleTimeout(cfg.Server.IdleTimeout),
 		}
-		slog.Debug("stopped listening")
-		close(serverErr)
-	}()
+	})
 
 	// Re-wraps what a master key that is being rotated out still wraps. With
 	// one master key configured it has nothing to look for and returns at once.
@@ -935,18 +938,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 	}()
 
-	select {
-	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		if err := httpServer.Shutdown(shutdownCtx); err != nil {
-			return fmt.Errorf("shutdown server: %w", err)
-		}
-		slog.Info("server shut down")
-		return nil
-	case err := <-serverErr:
-		return err
-	}
+	return server.Run(ctx, servers...)
 }
 
 // startJobsEngine builds the shared jobs.Engine, optionally registers
@@ -1179,6 +1171,11 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("server.public_base", "https://nextgen.zitadel.cloud")
 	v.SetDefault("server.console_origins", []string{})
 	v.SetDefault("server.idle_timeout", 60*time.Second)
+	// TLS stays off until a certificate is configured; the plain listener
+	// stays on beside it unless turned off.
+	v.SetDefault("server.tls.address", ":8443")
+	v.SetDefault("server.tls.min_version", "1.2")
+	v.SetDefault("server.tls.plain_disabled", false)
 	// Generation on by default: a first local start has to work with no
 	// configuration at all. Production turns it off, per ADR 029.
 	v.SetDefault("server.generate_master_key", true)
@@ -1354,6 +1351,11 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// Vercel, which pauses an idle instance.
 	v.SetDefault("instrumentation.idle_flush", time.Duration(0))
 
+	// The names many tools use for a certificate and its key also work. The
+	// prefixed name is listed first, so it wins when both are set.
+	mustBindEnv(v, "server.tls.cert_file", "NEXTGEN_SERVER_TLS_CERT_FILE", "TLS_CERT_FILE")
+	mustBindEnv(v, "server.tls.key_file", "NEXTGEN_SERVER_TLS_KEY_FILE", "TLS_KEY_FILE")
+
 	// AutomaticEnv only resolves nested keys viper already knows about
 	// (via default, config file, fields of config struct or explicit BindEnv).
 	// We need to bind all possible env keys of fields which use `mapstructure:",remain"` to ensure they are resolved from env vars.
@@ -1452,9 +1454,10 @@ func stringToRegexpHookFunc() mapstructure.DecodeHookFunc {
 
 // mustBindEnv panics on viper's documented "this can't fail in
 // normal use" BindEnv error path. Keeps the env wiring readable
-// without sprinkling error handling at every binding.
-func mustBindEnv(v *viper.Viper, key string) {
-	if err := v.BindEnv(key); err != nil {
+// without sprinkling error handling at every binding. With names, the
+// key reads those variables in order, as written and without the prefix.
+func mustBindEnv(v *viper.Viper, key string, names ...string) {
+	if err := v.BindEnv(append([]string{key}, names...)...); err != nil {
 		panic(fmt.Errorf("bind env %q: %w", key, err))
 	}
 }

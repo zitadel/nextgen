@@ -10,7 +10,7 @@ import (
 	"github.com/ianlancetaylor/jsonschema"
 )
 
-// mfaFlowNeeds is the passkey action each purpose needs under mfa_enabled,
+// mfaFlowNeeds is the passkey action each purpose needs under mfa_enforced,
 // and the outcomes the walk does not follow under the purpose. Some change
 // the purpose (applyOutcomeFlip in the flow engine). Under login, only an SSO
 // collision or a passkey registration raises user_already_exists, so a typed
@@ -208,16 +208,16 @@ func validateReleaseFlowDefinitions(content ReleaseContent, documents map[string
 }
 
 // validateReleaseMFA refuses a release whose users could never meet
-// mfa_enabled in its authentication policy (ADR 097 §2). The
+// mfa_enforced in its authentication policy (ADR 097 §2). The
 // factor_enrollment policy must set first_enrollment, and every schema whose
 // users sign in must pass validateReleaseMFASchema.
 func validateReleaseMFA(content ReleaseContent, documents map[string]*jsonschema.Schema) error {
-	mfaEnabled, firstEnrollment, err := releaseMFASettings(content.Policies)
-	if err != nil || !mfaEnabled {
+	mfaEnforced, firstEnrollment, err := releaseMFASettings(content.Policies)
+	if err != nil || !mfaEnforced {
 		return err
 	}
 	if firstEnrollment == "" {
-		return ErrReleaseInvalid("set first_enrollment in the factor_enrollment policy, or add that policy if the release has none, because mfa_enabled: true needs it", nil).
+		return ErrReleaseInvalid("set first_enrollment in the factor_enrollment policy, or add that policy if the release has none, because mfa_enforced: true needs it", nil).
 			WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindPolicy, PolicyFactorEnrollment))
 	}
 	for _, schema := range content.Schemas {
@@ -235,18 +235,18 @@ func validateReleaseMFA(content ReleaseContent, documents map[string]*jsonschema
 	return nil
 }
 
-// PolicyMFAEnabled reads mfa_enabled from an authentication policy revision.
-func PolicyMFAEnabled(authentication *Policy) (bool, error) {
-	mfaEnabled, _, err := releaseMFASettings([]*Policy{authentication})
-	return mfaEnabled, err
+// PolicyMFAEnforced reads mfa_enforced from an authentication policy revision.
+func PolicyMFAEnforced(authentication *Policy) (bool, error) {
+	mfaEnforced, _, err := releaseMFASettings([]*Policy{authentication})
+	return mfaEnforced, err
 }
 
-// releaseMFASettings reads mfa_enabled from the authentication policy and
+// releaseMFASettings reads mfa_enforced from the authentication policy and
 // first_enrollment from the factor_enrollment policy. A release without the
 // policy leaves the setting at its zero value.
-func releaseMFASettings(policies []*Policy) (mfaEnabled bool, firstEnrollment string, err error) {
+func releaseMFASettings(policies []*Policy) (mfaEnforced bool, firstEnrollment string, err error) {
 	var authentication struct {
-		MFAEnabled bool `json:"mfa_enabled"`
+		MFAEnforced bool `json:"mfa_enforced"`
 	}
 	var enrollment struct {
 		FirstEnrollment string `json:"first_enrollment"`
@@ -265,11 +265,11 @@ func releaseMFASettings(policies []*Policy) (mfaEnabled bool, firstEnrollment st
 			return false, "", ErrInternal(err).WithMessage("failed to decode policy config")
 		}
 	}
-	return authentication.MFAEnabled, enrollment.FirstEnrollment, nil
+	return authentication.MFAEnforced, enrollment.FirstEnrollment, nil
 }
 
 // validateReleaseMFASchema requires a schema whose users sign in to enable
-// passkey, the only method that meets mfa_enabled so far, and each of its
+// passkey, the only method that meets mfa_enforced so far, and each of its
 // flow definitions to offer one.
 func validateReleaseMFASchema(objectType string, document *jsonschema.Schema, flows []*FlowDefinition) error {
 	authMethods, err := NewSchemaReader(document).AuthMethods()
@@ -281,7 +281,7 @@ func validateReleaseMFASchema(objectType string, document *jsonschema.Schema, fl
 		return nil
 	}
 	if !authMethods.IsEnabled("passkey") {
-		return ErrReleaseInvalid("enable passkey in x-auth-methods, because only a passkey meets mfa_enabled: true so far", nil).
+		return ErrReleaseInvalid("enable passkey in x-auth-methods, because only a passkey meets mfa_enforced: true so far", nil).
 			WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindSchema, objectType))
 	}
 	for _, flow := range flows {
@@ -337,7 +337,7 @@ func validateReleaseMFAFlow(flow *FlowDefinition) error {
 		}
 		// A purpose that reaches only end steps lets nobody in.
 		if !found && len(counted) > 0 {
-			return ErrReleaseInvalid(fmt.Sprintf("add an action of kind %s to a step the %s purpose reaches (%s), because mfa_enabled: true needs it, or remove the flow definition if your application draws its own login",
+			return ErrReleaseInvalid(fmt.Sprintf("add an action of kind %s to a step the %s purpose reaches (%s), because mfa_enforced: true needs it, or remove the flow definition if your application draws its own login",
 				need.kind, need.purpose, strings.Join(counted, ", ")), nil).
 				WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindFlowDefinition, flow.Name))
 		}

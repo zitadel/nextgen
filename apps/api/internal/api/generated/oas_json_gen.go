@@ -22008,15 +22008,15 @@ func (s *AuthenticationConfig) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *AuthenticationConfig) encodeFields(e *jx.Encoder) {
 	{
-		if s.MfaEnabled.Set {
-			e.FieldStart("mfa_enabled")
-			s.MfaEnabled.Encode(e)
+		if s.MfaEnforced.Set {
+			e.FieldStart("mfa_enforced")
+			s.MfaEnforced.Encode(e)
 		}
 	}
 }
 
 var jsonFieldsNameOfAuthenticationConfig = [1]string{
-	0: "mfa_enabled",
+	0: "mfa_enforced",
 }
 
 // Decode decodes AuthenticationConfig from json.
@@ -22027,15 +22027,15 @@ func (s *AuthenticationConfig) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "mfa_enabled":
+		case "mfa_enforced":
 			if err := func() error {
-				s.MfaEnabled.Reset()
-				if err := s.MfaEnabled.Decode(d); err != nil {
+				s.MfaEnforced.Reset()
+				if err := s.MfaEnforced.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"mfa_enabled\"")
+				return errors.Wrap(err, "decode field \"mfa_enforced\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)

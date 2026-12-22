@@ -30,8 +30,8 @@ func TestAuthenticationPolicy_Check(t *testing.T) {
 		allow    bool
 	}{
 		{name: "no policy", resolver: service.NoPolicyResolver{}, checks: password, allow: true},
-		{name: "mfa required, one factor type", resolver: userCreatePolicy{config: map[string]any{"mfa_enabled": true}}, checks: password},
-		{name: "mfa required, two factor types", resolver: userCreatePolicy{config: map[string]any{"mfa_enabled": true}}, checks: passkeyUV, allow: true},
+		{name: "mfa required, one factor type", resolver: userCreatePolicy{config: map[string]any{"mfa_enforced": true}}, checks: password},
+		{name: "mfa required, two factor types", resolver: userCreatePolicy{config: map[string]any{"mfa_enforced": true}}, checks: passkeyUV, allow: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
