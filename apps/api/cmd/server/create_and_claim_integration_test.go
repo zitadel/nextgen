@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	configdefaults "github.com/zitadel/nextgen/packages/config/defaults"
@@ -122,6 +124,31 @@ func withCookie(t *testing.T, server *httptest.Server, method, path, cookie, bod
 // unique is a project name no other create of the test uses.
 func unique(prefix string) string {
 	return prefix + " " + time.Now().Format("150405.000000000")
+}
+
+// callTool calls a tool of server's MCP endpoint as an MCP client holding
+// bearer does.
+func callTool(t *testing.T, server *httptest.Server, bearer, tool string, arguments map[string]any) *sdk.CallToolResult {
+	t.Helper()
+	client := sdk.NewClient(&sdk.Implementation{Name: "test", Version: "0"}, nil)
+	session, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{
+		Endpoint:   server.URL + mcp.Path,
+		HTTPClient: &http.Client{Transport: bearerTransport(bearer)},
+	}, nil)
+	require.NoError(t, err)
+	defer session.Close()
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: tool, Arguments: arguments})
+	require.NoError(t, err)
+	return result
+}
+
+// bearerTransport sends its token with every request.
+type bearerTransport string
+
+func (token bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+string(token))
+	return http.DefaultTransport.RoundTrip(r)
 }
 
 // ADR 103 §11: a project is created in a cell and held on the platform. An
@@ -303,6 +330,23 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		require.Equal(t, http.StatusCreated, got.status, got.body)
 		assert.Equal(t, true, got.body["claimed"])
 		assert.True(t, strings.HasPrefix(got.body["id"].(string), "proj_us1_"), got.body["id"])
+
+		// An MCP tool calls the API of the server it is on, where no redirect
+		// can be followed: the answer says so, and what it says holds.
+		name = unique("a tool's project")
+		result := callTool(t, platformServer, token, "createProject", map[string]any{"body": map[string]any{"name": name}})
+		assert.True(t, result.IsError)
+		said, _ := result.StructuredContent.(map[string]any)
+		assert.Equal(t, "us1", said["residency"], said)
+		assert.Equal(t, "/api/v1/projects?residency=us1", said["location"], said)
+		assert.Contains(t, said["message"], "Nothing was created", said)
+		assert.Empty(t, projectsOf(t, platform, name))
+		assert.Empty(t, projectsOf(t, us1, name))
+		result = callTool(t, platformServer, token, "createProject", map[string]any{"body": map[string]any{"name": name}, "residency": "us1"})
+		assert.True(t, result.IsError)
+		said, _ = result.StructuredContent.(map[string]any)
+		assert.Equal(t, json.Number("421"), said["status"], "naming the residency creates nothing here either: %v", said)
+		assert.Empty(t, projectsOf(t, platform, name))
 
 		set = call(t, platformServer, http.MethodPatch, "/api/v1/platform/teams/"+ada.teamID, token, `{"default_residency":null}`)
 		require.Equal(t, http.StatusOK, set.status, set.body)
