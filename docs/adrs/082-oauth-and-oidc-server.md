@@ -1266,10 +1266,11 @@ beside such a proof.
   `Authorization: DPoP`, and that its key is the one the token names. The
   scheme and the token must agree: a bound token sent as `Bearer` is refused,
   and so is a token without a key, a secret or a personal access token sent
-  as `DPoP`. A refusal carries a challenge for each scheme, and the MCP
-  endpoint's follows
-  [MCP's DPoP profile](https://github.com/modelcontextprotocol/ext-auth/blob/main/specification/experimental/dpop.mdx),
-  which is still experimental.
+  as `DPoP`. Such a refusal carries a challenge for each scheme, and the DPoP
+  one says what was wrong. The MCP endpoint offers both on every `401`, as
+  [MCP's DPoP profile](https://github.com/modelcontextprotocol/ext-auth/blob/main/specification/experimental/dpop.mdx)
+  asks, which is still experimental. Bearer comes first, because some clients
+  read no other challenge.
 - **Checking ships before issuing,** so that no instance, during a deploy,
   meets a bound token it would take for a bearer token.
 - **Two algorithms: ES256 and EdDSA,** listed as

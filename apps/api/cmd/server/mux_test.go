@@ -346,7 +346,8 @@ func TestBuildHTTPMuxServesTheMCPEndpointsMetadata(t *testing.T) {
 		"resource": "https://api.example.com/api/v1/mcp",
 		"authorization_servers": ["https://api.example.com/oauth"],
 		"scopes_supported": ["user.read"],
-		"bearer_methods_supported": ["header"]
+		"bearer_methods_supported": ["header"],
+		"dpop_signing_alg_values_supported": ["ES256", "EdDSA"]
 	}`, metadata.Body.String())
 	assert.NotEmpty(t, metadata.Header().Get("X-Request-Id"), "the request ID chain")
 
