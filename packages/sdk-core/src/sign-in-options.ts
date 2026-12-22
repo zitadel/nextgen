@@ -100,3 +100,32 @@ export function withLoginPageOptions(
     [SIGN_IN_PARAMS.teamId]: options.teamId,
   });
 }
+
+/**
+ * Refuses sign-in options that the login redirect could not carry.
+ *
+ * The middleware of every SDK checks its `signInOptions` with this once, when it is created, so a
+ * bad value fails the app at start and never turns up on a visitor's request. The redirect checks
+ * the options again when it is built.
+ *
+ * @param options - The sign-in options of the middleware, or `undefined` when none are set.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ * purpose, or `accountName` or `teamId` is too long or holds a control character. The message never
+ * holds the value.
+ *
+ * @example
+ * ```ts
+ * assertSignInOptions({ teamId: "team-1" });
+ * ```
+ *
+ * @internal
+ */
+export function assertSignInOptions(options?: ZitadelLoginPageOptions): void {
+  const problem = options === undefined ? undefined : signInOptionsProblem(options);
+  if (problem !== undefined) {
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_NAVIGATION_REFUSED",
+      `protectedRoutes refused to navigate: ${problem}`,
+    );
+  }
+}
