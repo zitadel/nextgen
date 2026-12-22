@@ -38123,7 +38123,7 @@
           },
           "id": {
             "type": "string",
-            "description": "The resource's `id`, as its type's own operations take it. For a schema\nand a flow definition, the `id` of the newest revision.\n",
+            "description": "The resource's `id`, as its type's own operations take it. A schema and\na flow definition keep it across revisions: it names the resource, not\none of its revisions, and reading by it answers the newest one.\n",
             "example": "user_01KWH3B72K7M7F0N9WD3P2E4YM"
           },
           "project_id": {
