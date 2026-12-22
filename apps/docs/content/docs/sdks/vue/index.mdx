@@ -68,7 +68,7 @@ import { ZitadelLogin, ZitadelLogout } from "@zitadel/sdk-vue";
 </script>
 
 <template>
-  <ZitadelLogin purpose="login" postSignInUrl="/" />
+  <ZitadelLogin postSignInUrl="/" />
   <ZitadelLogout postSignOutUrl="/login" />
 </template>
 ```
@@ -144,7 +144,7 @@ export default defineConfig({
 | `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides, merged over the built-in dictionaries and keyed by primary language subtag. For example, `{ en: { "identifier.title": "Welcome back" } }`. |
 | `lang` | `string` | browser language | Login | A BCP-47 language override. |
 
-`accountName`, `flowPurpose` and `teamId` win over their query parameters. The default `purpose` of `login` does not override the `flow_purpose` query parameter; any other `purpose` does.
+`accountName`, `flowPurpose` and `teamId` win over their query parameters. A `purpose` that is set, `login` included, wins over the `flow_purpose` query parameter; when it is unset, the parameter decides.
 
 **Security:** the account name is visible in the URL, in logs and in browser history. It carries no secret and the server never trusts it, so pass an address and never a password or token.
 
@@ -246,13 +246,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```vue
-<ZitadelLogin :project="project" purpose="login" postSignInUrl="/" />
+<ZitadelLogin :project="project" postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```vue
-<ZitadelLogin :project="project" purpose="login" postSignInUrl="/base/" />
+<ZitadelLogin :project="project" postSignInUrl="/base/" />
 ```
 
 ## Render on the server

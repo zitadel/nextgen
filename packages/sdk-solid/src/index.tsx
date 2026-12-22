@@ -94,8 +94,8 @@ declare module "solid-js" {
         "publishable-key"?: string;
         /**
          * The purpose of the flow. The older name of `flow-purpose`: both set the same thing, and
-         * `flow-purpose` wins when both are set. The default is `login`, and it does not override
-         * the page's `flow_purpose` query parameter; any other `purpose` does.
+         * `flow-purpose` wins when both are set. A purpose that is set, `login` included, wins over
+         * the page's `flow_purpose` query parameter.
          */
         purpose?: string;
         /**
@@ -546,7 +546,7 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
       prop:locales={props.locales}
       lang={props.lang}
       {...projectAttributes(props)}
-      purpose={props.purpose ?? "login"}
+      purpose={props.purpose}
       flow-name={props.flowName}
       flow-purpose={props.flowPurpose}
       account-name={props.accountName}

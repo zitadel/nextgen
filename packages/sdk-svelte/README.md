@@ -26,7 +26,7 @@ TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes]
   });
 </script>
 
-<ZitadelLogin {project} purpose="login" postSignInUrl="/" />
+<ZitadelLogin {project} postSignInUrl="/" />
 ```
 
 `<ZitadelLogout {project} postSignOutUrl="/login" />` works the same way.
@@ -64,7 +64,7 @@ The signed-in session card is `<ZitadelSession {project} />` (exported as `Zitad
 | `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides merged over the builtin dictionaries, keyed by primary language subtag, for example `{ en: { "identifier.title": "Welcome back" } }`. |
 | `lang` | `string` | browser language | Login | BCP-47 language override. |
 
-`accountName`, `flowPurpose` and `teamId` start the sign-in the way the URL parameters of the same meaning do. The widget reads `account_name`, `flow_purpose` and `team_id` from the page's query string, as it reads `next`. A prop wins over the parameter of the same meaning, and an invalid parameter value is ignored. The default `purpose` of `login` does not override the `flow_purpose` query parameter; any other `purpose` does. Only `login` and `register` run on the default flow, and a purpose from the URL that the project has no flow for falls back to the page's own `purpose`. The widget sends `accountName` as the flow's `hint.login_name`, `flowPurpose` as its `purpose` and `teamId` as its `hint.team_id`, and pre-fills the identifier field. It never submits the account name for the visitor and never looks it up. An authorization request's own login hint takes precedence over `accountName`. `purpose` is the older name of `flowPurpose`; it still works, and `flowPurpose` wins when both are set.
+`accountName`, `flowPurpose` and `teamId` start the sign-in the way the URL parameters of the same meaning do. The widget reads `account_name`, `flow_purpose` and `team_id` from the page's query string, as it reads `next`. A prop wins over the parameter of the same meaning, and an invalid parameter value is ignored. A `purpose` that is set, `login` included, wins over the `flow_purpose` query parameter; when it is unset, the parameter decides. Only `login` and `register` run on the default flow, and a purpose from the URL that the project has no flow for falls back to the page's own `purpose`. The widget sends `accountName` as the flow's `hint.login_name`, `flowPurpose` as its `purpose` and `teamId` as its `hint.team_id`, and pre-fills the identifier field. It never submits the account name for the visitor and never looks it up. An authorization request's own login hint takes precedence over `accountName`. `purpose` is the older name of `flowPurpose`; it still works, and `flowPurpose` wins when both are set.
 
 **Security:** the account name is visible in the URL, in logs and in browser history. It carries no secret and the server never trusts it, so pass an address and never a password or token.
 
@@ -234,13 +234,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```svelte
-<ZitadelLogin {project} purpose="login" postSignInUrl="/" />
+<ZitadelLogin {project} postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```svelte
-<ZitadelLogin {project} purpose="login" postSignInUrl="/base/" />
+<ZitadelLogin {project} postSignInUrl="/base/" />
 ```
 
 ## Proxying to the backend (deployment)

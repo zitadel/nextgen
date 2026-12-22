@@ -74,7 +74,7 @@ import { ZitadelLogin } from "@zitadel/sdk-angular";
 @Component({
   standalone: true,
   imports: [ZitadelLogin],
-  template: `<zitadel-auth-login purpose="login" postSignInUrl="/" />`,
+  template: `<zitadel-auth-login postSignInUrl="/" />`,
 })
 export class LoginPage {}
 ```
@@ -168,7 +168,7 @@ Name it in `angular.json`, under the project's `architect.serve.options`: `"prox
 | `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides, merged over the built-in dictionaries and keyed by primary language subtag. For example, `{ en: { "identifier.title": "Welcome back" } }`. |
 | `lang` | `string` | browser language | Login | A BCP-47 language override. |
 
-`accountName`, `flowPurpose` and `teamId` win over their query parameters. The default `purpose` of `login` does not override the `flow_purpose` query parameter; any other `purpose` does.
+`accountName`, `flowPurpose` and `teamId` win over their query parameters. A `purpose` that is set, `login` included, wins over the `flow_purpose` query parameter; when it is unset, the parameter decides.
 
 **Security:** the account name is visible in the URL, in logs and in browser history. It carries no secret and the server never trusts it, so pass an address and never a password or token.
 
@@ -282,13 +282,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```html
-<zitadel-auth-login purpose="login" postSignInUrl="/" />
+<zitadel-auth-login postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```html
-<zitadel-auth-login purpose="login" postSignInUrl="/base/" />
+<zitadel-auth-login postSignInUrl="/base/" />
 ```
 
 ## Build for production

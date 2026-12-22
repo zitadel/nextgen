@@ -110,7 +110,7 @@ The widgets are the `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>
 // src/pages/login.astro
 export const prerender = false;
 ---
-<zitadel-login purpose="login" post-sign-in-url="/admin"></zitadel-login>
+<zitadel-login post-sign-in-url="/admin"></zitadel-login>
 
 <script>
   import { configureZitadel } from '@zitadel/sdk-astro/components';

@@ -74,18 +74,17 @@ const Base = defineComponent({
     proxyPath: { type: String, default: undefined },
     /**
      * The purpose of the flow. The older name of {@link ZitadelLoginProps.flowPurpose}: both set
-     * the same thing, and {@link ZitadelLoginProps.flowPurpose} wins when both are set. The default
-     * is `login`, and it does not override the page's `flow_purpose` query parameter; any other
-     * `purpose` does.
+     * the same thing, and {@link ZitadelLoginProps.flowPurpose} wins when both are set. A purpose
+     * that is set, `login` included, wins over the page's `flow_purpose` query parameter.
      *
      * Use `"login"` for a sign-in page and the other purposes for registration or recovery pages.
      * The flow starts when the widget mounts, so changing the value later does not restart it.
      *
-     * @defaultValue "login"
+     * @defaultValue unset, which starts a `login` flow unless the page's `flow_purpose` says otherwise
      */
     purpose: {
       type: String as PropType<ZitadelFlowPurpose>,
-      default: "login",
+      default: undefined,
     },
     /**
      * The address to navigate to after a completed sign-in.

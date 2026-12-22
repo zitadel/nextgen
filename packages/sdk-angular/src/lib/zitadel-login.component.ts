@@ -59,7 +59,6 @@ import "@zitadel/components";
  * ```html
  * <zitadel-auth-login
  *   [project]="project"
- *   purpose="login"
  *   postSignInUrl="/"
  *   [onFlowComplete]="onComplete"
  * />
@@ -151,21 +150,21 @@ export class ZitadelLogin {
   readonly proxyPath = input<string>();
   /**
    * The purpose of the flow. The older name of {@link ZitadelLogin.flowPurpose}: both set the same
-   * thing, and {@link ZitadelLogin.flowPurpose} wins when both are set. The default is `login`, and
-   * it does not override the page's `flow_purpose` query parameter; any other `purpose` does.
+   * thing, and {@link ZitadelLogin.flowPurpose} wins when both are set. A purpose that is set,
+   * `login` included, wins over the page's `flow_purpose` query parameter.
    *
    * Use `"login"` on a sign-in page and the registration purpose on a sign-up page. It is ignored
    * when {@link ZitadelLogin.resumeFlowId} resolves to an existing flow. It is written as
    * the `purpose` attribute.
    *
-   * @defaultValue "login"
+   * @defaultValue unset, which starts a `login` flow unless the page's `flow_purpose` says otherwise
    *
    * @example
    * ```html
    * <zitadel-auth-login purpose="register" />
    * ```
    */
-  readonly purpose = input<ZitadelFlowPurpose | undefined>("login");
+  readonly purpose = input<ZitadelFlowPurpose | undefined>(undefined);
   /**
    * The screen to open, such as `"register"` for the sign-up screen.
    *

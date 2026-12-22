@@ -94,7 +94,7 @@ const project = configureZitadel({
 });
 
 export default component$(() => (
-  <ZitadelLogin project={project} purpose="login" postSignInUrl="/admin" />
+  <ZitadelLogin project={project} postSignInUrl="/admin" />
 ));
 ```
 

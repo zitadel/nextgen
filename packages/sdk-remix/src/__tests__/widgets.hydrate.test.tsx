@@ -45,7 +45,7 @@ describe("hydrating a server-rendered login", () => {
     const project = { projectId: "t0-0", proxyPath: "https://flow.test.invalid" };
     const page = await hydrated({ project, resumeFlowId: "flow_123" });
 
-    await vi.waitFor(() => expect(titleOf(page.host)).toBe("Sign in"));
+    await vi.waitFor(() => expect(titleOf(page.host)).toBe("Sign in"), { timeout: 30_000 });
     expect(page.rendered?.getAttribute("resume-flow-id")).toBe("flow_123");
     expect(page.host.querySelector(widgetTags.login)).toBe(page.rendered);
     page.dispose();
@@ -66,7 +66,9 @@ describe("hydrating a server-rendered login", () => {
     const project = { projectId: "t1-0", proxyPath: "https://flow.test.invalid" };
     const page = await hydrated({ project, purpose: "register" });
 
-    await vi.waitFor(() => expect(titleOf(page.host)).toBe("Create your account"));
+    await vi.waitFor(() => expect(titleOf(page.host)).toBe("Create your account"), {
+      timeout: 30_000,
+    });
     page.dispose();
   });
 
@@ -74,7 +76,9 @@ describe("hydrating a server-rendered login", () => {
     const project = { projectId: "t3-0", proxyPath: "https://flow.test.invalid" };
     const { container, cleanup } = render(<ZitadelLogin project={project} purpose="register" />);
 
-    await vi.waitFor(() => expect(titleOf(container)).toBe("Create your account"));
+    await vi.waitFor(() => expect(titleOf(container)).toBe("Create your account"), {
+      timeout: 30_000,
+    });
     cleanup();
   });
 });

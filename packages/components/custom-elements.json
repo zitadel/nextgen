@@ -10522,10 +10522,10 @@
               "kind": "field",
               "name": "purpose",
               "type": {
-                "text": "CreateFlowBodyPurpose"
+                "text": "CreateFlowBodyPurpose | undefined"
               },
-              "default": "\"login\"",
-              "description": "What the visitor is doing, which selects the entry step of the flow. The older name of\nflowPurpose: both set the same thing, and flowPurpose wins when both are set.\nThe default is `login`, and it does not override the page's `flow_purpose` query parameter; any\nother `purpose` does.",
+              "default": "undefined",
+              "description": "What the visitor is doing, which selects the entry step of the flow. The older name of\nflowPurpose: both set the same thing, and flowPurpose wins when both are set.\nA `purpose` that is set, `login` included, wins over the page's `flow_purpose` query\nparameter. When it is unset, the parameter decides, and `login` applies when there is none.",
               "attribute": "purpose"
             },
             {
@@ -11914,10 +11914,10 @@
             {
               "name": "purpose",
               "type": {
-                "text": "CreateFlowBodyPurpose"
+                "text": "CreateFlowBodyPurpose | undefined"
               },
-              "default": "\"login\"",
-              "description": "What the visitor is doing, which selects the entry step of the flow. The older name of\nflowPurpose: both set the same thing, and flowPurpose wins when both are set.\nThe default is `login`, and it does not override the page's `flow_purpose` query parameter; any\nother `purpose` does.",
+              "default": "undefined",
+              "description": "What the visitor is doing, which selects the entry step of the flow. The older name of\nflowPurpose: both set the same thing, and flowPurpose wins when both are set.\nA `purpose` that is set, `login` included, wins over the page's `flow_purpose` query\nparameter. When it is unset, the parameter decides, and `login` applies when there is none.",
               "fieldName": "purpose"
             },
             {

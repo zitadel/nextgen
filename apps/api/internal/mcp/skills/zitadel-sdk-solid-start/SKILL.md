@@ -121,7 +121,6 @@ export default function Login() {
     <ZitadelLogin
       projectId={import.meta.env.VITE_ZITADEL_PROJECT_ID}
       proxyPath="/__nextgen"
-      purpose="login"
       postSignInUrl="/admin"
     />
   );
