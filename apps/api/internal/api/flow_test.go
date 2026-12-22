@@ -1115,30 +1115,20 @@ func TestSubmitFlowStep_ReturnTargetOnAnotherAction(t *testing.T) {
 		name         string
 		provider     string
 		returnTarget string
-		wantStatus   int
 		wantReturn   *domain.FlowSSOReturn
 	}{
 		{
 			name:         "a flow that left for a provider",
 			provider:     "google",
 			returnTarget: origin + "/login?flow=flow_1",
-			wantStatus:   http.StatusOK,
 			wantReturn: &domain.FlowSSOReturn{
 				RedirectURI:  origin + "/__nextgen/idp/google/callback",
 				ReturnTarget: origin + "/login?flow=flow_1",
 			},
 		},
-		{
-			name:         "a flow that left for none",
-			returnTarget: origin + "/login?flow=flow_1",
-			wantStatus:   http.StatusOK,
-		},
-		{
-			name:         "a return_target on another origin",
-			provider:     "google",
-			returnTarget: "https://evil.example.com/login",
-			wantStatus:   http.StatusBadRequest,
-		},
+		{name: "a flow that left for none", returnTarget: origin + "/login?flow=flow_1"},
+		{name: "a return_target on another origin is dropped", provider: "google", returnTarget: "https://evil.example.com/login"},
+		{name: "a return_target that does not parse is dropped", provider: "google", returnTarget: origin + "//evil.example.com/login"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1150,11 +1140,8 @@ func TestSubmitFlowStep_ReturnTargetOnAnotherAction(t *testing.T) {
 				"action":        "passkey_register",
 				"return_target": tt.returnTarget,
 			}, ts.sealCookie(t, state), origin)
-			require.Equal(t, tt.wantStatus, resp.StatusCode, string(body))
-			if tt.wantStatus != http.StatusOK {
-				require.Empty(t, ts.fake.gotSubmitReq.Action, "the submission does not reach the engine")
-				return
-			}
+			require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+			require.Equal(t, "passkey_register", ts.fake.gotSubmitReq.Action)
 			require.Equal(t, tt.wantReturn, ts.fake.gotSubmitReq.SSOReturn)
 		})
 	}

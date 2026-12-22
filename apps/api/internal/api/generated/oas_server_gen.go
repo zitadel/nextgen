@@ -4623,9 +4623,11 @@ type Handler interface {
 	// with, including a reference with no variable behind it, re-renders the step with
 	// `error.sso_unavailable`.
 	//
-	// A submission of another action may carry `return_target` too. The server uses it when the action
-	// needs the user's external sign-in to be recent: a passkey enrollment by a user whose only sign-in in
-	// the flow is an external one, where the provider did not report an authentication during the flow.
+	// A submission of another action may carry `return_target` too. The server reads it only after the
+	// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
+	// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
+	// enrollment by a user whose only sign-in in the flow is an external one, where the provider did not
+	// report an authentication during the flow.
 	//
 	//  - The response is the `sso-redirect` step for the provider the user last left for. The authorize
 	//    request carries `max_age=0`, so the provider authenticates the user again.
@@ -4633,8 +4635,9 @@ type Handler interface {
 	//    submits the action again. A return with an identity that is not linked to the user shows that
 	//    step with `error.sso_account_mismatch`.
 	//  - A step with an `sso_authenticated` transition handles the return as it does after action `sso`.
-	//  - Without `return_target`, in a flow with no external sign-in, or when the sign-in after the return
-	//    is not recent either, the step is returned with `error.unmet_authentication_requirements`.
+	//  - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
+	//    when the sign-in after the return is not recent either, the step is returned with
+	//    `error.unmet_authentication_requirements`.
 	//  - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
 	//
 	// The release the flow started under can hold an `authentication` policy, for example with
@@ -4718,9 +4721,11 @@ type Handler interface {
 	// with, including a reference with no variable behind it, re-renders the step with
 	// `error.sso_unavailable`.
 	//
-	// A submission of another action may carry `return_target` too. The server uses it when the action
-	// needs the user's external sign-in to be recent: a passkey enrollment by a user whose only sign-in in
-	// the flow is an external one, where the provider did not report an authentication during the flow.
+	// A submission of another action may carry `return_target` too. The server reads it only after the
+	// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
+	// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
+	// enrollment by a user whose only sign-in in the flow is an external one, where the provider did not
+	// report an authentication during the flow.
 	//
 	//  - The response is the `sso-redirect` step for the provider the user last left for. The authorize
 	//    request carries `max_age=0`, so the provider authenticates the user again.
@@ -4728,8 +4733,9 @@ type Handler interface {
 	//    submits the action again. A return with an identity that is not linked to the user shows that
 	//    step with `error.sso_account_mismatch`.
 	//  - A step with an `sso_authenticated` transition handles the return as it does after action `sso`.
-	//  - Without `return_target`, in a flow with no external sign-in, or when the sign-in after the return
-	//    is not recent either, the step is returned with `error.unmet_authentication_requirements`.
+	//  - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
+	//    when the sign-in after the return is not recent either, the step is returned with
+	//    `error.unmet_authentication_requirements`.
 	//  - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
 	//
 	// The release the flow started under can hold an `authentication` policy, for example with

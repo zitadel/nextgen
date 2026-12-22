@@ -71,9 +71,11 @@ properties:
       external sign-in: the callback sends the browser here unchanged, and
       the page loads `GET /flows/{flow_id}` to render the next step. The client
       puts the flow ID in it; the login component reads `?flow=<id>` on the
-      reload. Required when `action` is "sso", optional on any other action
-      (see External sign-in on the submit operation). An absolute URL; the server
+      reload. Required when `action` is "sso". Optional on any other action,
+      where the server reads it only after the flow sent the user to a
+      provider (see External sign-in on the submit operation). An absolute URL; the server
       parses it and keeps a fragment, so a hash-routed page returns to its
-      route. Its origin must equal the request origin; any other origin is
-      rejected and no sign-in is started.
+      route. Its origin must equal the request origin; with action "sso" any
+      other origin is rejected and no sign-in is started, and with another
+      action the value is ignored.
     example: https://login.example.com/login?flow=flow_2
