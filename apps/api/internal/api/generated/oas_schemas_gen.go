@@ -119168,8 +119168,9 @@ func (*SearchResponse) searchRes() {}
 // Ref: #
 type SearchResult struct {
 	Type SearchResultType `json:"type"`
-	// The resource's `id`, as its type's own operations take it. For a schema and a flow definition, the
-	// `id` of the newest revision.
+	// The resource's `id`, as its type's own operations take it. A schema and a flow definition keep it
+	// across revisions: it names the resource, not one of its revisions, and reading by it answers the
+	// newest one.
 	ID string `json:"id"`
 	// The project the resource belongs to.
 	ProjectID ProjectID `json:"project_id"`
