@@ -37,7 +37,7 @@ import { ZitadelLogin } from '@zitadel/sdk-vue';
 </script>
 
 <template>
-  <ZitadelLogin purpose="login" postSignInUrl="/" />
+  <ZitadelLogin postSignInUrl="/" />
 </template>
 ```
 
@@ -58,7 +58,7 @@ const project = configureZitadel({
 </script>
 
 <template>
-  <ZitadelLogin :project="project" purpose="login" postSignInUrl="/" />
+  <ZitadelLogin :project="project" postSignInUrl="/" />
 </template>
 ```
 
@@ -284,13 +284,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```vue
-<ZitadelLogin :project="project" purpose="login" postSignInUrl="/" />
+<ZitadelLogin :project="project" postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```vue
-<ZitadelLogin :project="project" purpose="login" postSignInUrl="/base/" />
+<ZitadelLogin :project="project" postSignInUrl="/base/" />
 ```
 
 ## Proxying to the backend (deployment)

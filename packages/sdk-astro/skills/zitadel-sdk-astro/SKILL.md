@@ -117,7 +117,7 @@ reads) on the server.
 importing `@zitadel/sdk-astro/components`, which registers the elements:
 
 ```astro
-<zitadel-login purpose="login" post-sign-in-url="/admin"></zitadel-login>
+<zitadel-login post-sign-in-url="/admin"></zitadel-login>
 
 <script>
   import { configureZitadel } from '@zitadel/sdk-astro/components';

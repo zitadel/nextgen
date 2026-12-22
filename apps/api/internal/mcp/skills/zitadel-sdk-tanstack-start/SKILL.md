@@ -122,7 +122,7 @@ const project = configureZitadel({
 });
 
 export function LoginPage() {
-  return <ZitadelLogin project={project} purpose="login" postSignInUrl="/admin" />;
+  return <ZitadelLogin project={project} postSignInUrl="/admin" />;
 }
 ```
 

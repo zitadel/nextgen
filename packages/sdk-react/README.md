@@ -31,7 +31,7 @@ const project = configureZitadel({
 });
 
 export function LoginPage() {
-  return <ZitadelLogin project={project} purpose="login" postSignInUrl="/" />;
+  return <ZitadelLogin project={project} postSignInUrl="/" />;
 }
 
 export function ProfilePage() {
@@ -258,13 +258,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```tsx
-<ZitadelLogin project={project} purpose="login" postSignInUrl="/" />
+<ZitadelLogin project={project} postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```tsx
-<ZitadelLogin project={project} purpose="login" postSignInUrl="/base/" />
+<ZitadelLogin project={project} postSignInUrl="/base/" />
 ```
 
 ## Proxying to the backend (deployment)

@@ -146,7 +146,7 @@ Render `ZitadelLogin` from `@zitadel/sdk-sveltekit/components`. It re-exports th
 </script>
 
 {#if mounted}
-  <ZitadelLogin {project} purpose="login" postSignInUrl="/admin" />
+  <ZitadelLogin {project} postSignInUrl="/admin" />
 {/if}
 ```
 

@@ -26,7 +26,7 @@ TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes]
   });
 </script>
 
-<ZitadelLogin {project} purpose="login" postSignInUrl="/" />
+<ZitadelLogin {project} postSignInUrl="/" />
 ```
 
 `<ZitadelLogout {project} postSignOutUrl="/login" />` works the same way.
@@ -234,13 +234,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```svelte
-<ZitadelLogin {project} purpose="login" postSignInUrl="/" />
+<ZitadelLogin {project} postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```svelte
-<ZitadelLogin {project} purpose="login" postSignInUrl="/base/" />
+<ZitadelLogin {project} postSignInUrl="/base/" />
 ```
 
 ## Proxying to the backend (deployment)

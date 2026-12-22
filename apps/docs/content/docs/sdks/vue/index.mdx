@@ -68,7 +68,7 @@ import { ZitadelLogin, ZitadelLogout } from "@zitadel/sdk-vue";
 </script>
 
 <template>
-  <ZitadelLogin purpose="login" postSignInUrl="/" />
+  <ZitadelLogin postSignInUrl="/" />
   <ZitadelLogout postSignOutUrl="/login" />
 </template>
 ```
@@ -246,13 +246,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```vue
-<ZitadelLogin :project="project" purpose="login" postSignInUrl="/" />
+<ZitadelLogin :project="project" postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```vue
-<ZitadelLogin :project="project" purpose="login" postSignInUrl="/base/" />
+<ZitadelLogin :project="project" postSignInUrl="/base/" />
 ```
 
 ## Render on the server

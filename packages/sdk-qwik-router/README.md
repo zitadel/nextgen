@@ -121,7 +121,7 @@ import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-qwik-router/compone
 const project = configureZitadel({ projectId: 'demo', proxyPath: '/__nextgen' });
 
 export default component$(() => {
-  return <ZitadelLogin project={project} purpose="login" postSignInUrl="/admin" />;
+  return <ZitadelLogin project={project} postSignInUrl="/admin" />;
 });
 ```
 

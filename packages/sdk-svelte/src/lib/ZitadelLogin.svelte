@@ -158,5 +158,5 @@
     import { ZitadelLogin } from '@zitadel/sdk-svelte';
   </script>
 
-  <ZitadelLogin {project} purpose="login" postSignInUrl="/" />
+  <ZitadelLogin {project} postSignInUrl="/" />
 -->

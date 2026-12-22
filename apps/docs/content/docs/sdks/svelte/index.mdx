@@ -58,7 +58,7 @@ Configure Zitadel once, then render the login and logout components. `VITE_ZITAD
   });
 </script>
 
-<ZitadelLogin {project} purpose="login" postSignInUrl="/" />
+<ZitadelLogin {project} postSignInUrl="/" />
 <ZitadelLogout {project} postSignOutUrl="/login" />
 ```
 
@@ -204,13 +204,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```svelte
-<ZitadelLogin {project} purpose="login" postSignInUrl="/" />
+<ZitadelLogin {project} postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```svelte
-<ZitadelLogin {project} purpose="login" postSignInUrl="/base/" />
+<ZitadelLogin {project} postSignInUrl="/base/" />
 ```
 
 ## Render on the server

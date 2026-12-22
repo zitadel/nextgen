@@ -117,7 +117,7 @@ are not available.
 </script>
 
 {#if mounted}
-  <ZitadelLogin {project} purpose="login" postSignInUrl="/admin" />
+  <ZitadelLogin {project} postSignInUrl="/admin" />
 {/if}
 ```
 

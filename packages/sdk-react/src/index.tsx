@@ -387,7 +387,7 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  * const project = configureZitadel({ projectId: "296547382910273", proxyPath: "/__nextgen" });
  *
  * export function LoginPage() {
- *   return <ZitadelLogin project={project} purpose="login" postSignInUrl="/" />;
+ *   return <ZitadelLogin project={project} postSignInUrl="/" />;
  * }
  * ```
  *

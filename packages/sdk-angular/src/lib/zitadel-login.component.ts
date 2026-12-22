@@ -59,7 +59,7 @@ import "@zitadel/components";
  * ```html
  * <zitadel-auth-login
  *   [project]="project"
- *   purpose="login"
+ *
  *   postSignInUrl="/"
  *   [onFlowComplete]="onComplete"
  * />

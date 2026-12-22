@@ -50,7 +50,7 @@ The widgets are **browser** components. In SvelteKit, mount them in a
   });
 </script>
 
-<ZitadelLogin {project} purpose="login" postSignInUrl="/" />
+<ZitadelLogin {project} postSignInUrl="/" />
 <ZitadelLogout {project} postSignOutUrl="/login" />
 ```
 

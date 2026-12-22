@@ -62,7 +62,7 @@ language. `<zitadel-login>` reads the global project handle from
 
 <!-- variant="page" = a dedicated login route that owns the viewport.
      Omit it to embed a content-sized widget inside your own layout. -->
-<zitadel-login id="login" variant="page" purpose="login"></zitadel-login>
+<zitadel-login id="login" variant="page"></zitadel-login>
 ```
 
 What `<zitadel-login>` handles for you:
@@ -103,7 +103,6 @@ const project = configureZitadel({
 export function Login({ locales }: Props) {
   return (
     <zitadel-login
-      purpose="login"
       ref={(el) => {
         if (!el) return;
         el.project = project;

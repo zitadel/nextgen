@@ -39,7 +39,7 @@ import { ZitadelLogin } from '@zitadel/sdk-angular';
 @Component({
   standalone: true,
   imports: [ZitadelLogin],
-  template: `<zitadel-auth-login purpose="login" postSignInUrl="/" />`,
+  template: `<zitadel-auth-login postSignInUrl="/" />`,
 })
 export class LoginPage {}
 ```
@@ -59,7 +59,7 @@ const project = configureZitadel({ projectId: '…', proxyPath: '/__nextgen' });
 @Component({
   standalone: true,
   imports: [ZitadelLogin],
-  template: `<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />`,
+  template: `<zitadel-auth-login [project]="project" postSignInUrl="/" />`,
 })
 export class OtherLoginPage {
   project = project;
@@ -360,13 +360,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```html
-<zitadel-auth-login purpose="login" postSignInUrl="/" />
+<zitadel-auth-login postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```html
-<zitadel-auth-login purpose="login" postSignInUrl="/base/" />
+<zitadel-auth-login postSignInUrl="/base/" />
 ```
 
 ## Proxying to the backend (deployment)
