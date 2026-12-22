@@ -457,13 +457,15 @@ describe("ensureAuthenticated", () => {
 
   it("puts the sign-in options on the redirect, the same URL signIn() builds", () => {
     const event = requestEvent("/reports", SIGNED_OUT);
-    thrown(() => {
-      return ensureAuthenticated(event, {
-        accountName: "ada@example.com",
-        flowPurpose: "register",
-        teamId: "team-1",
-      });
-    });
+    expect(
+      thrown(() => {
+        return ensureAuthenticated(event, {
+          accountName: "ada@example.com",
+          flowPurpose: "register",
+          teamId: "team-1",
+        });
+      }),
+    ).toMatchObject({ statusCode: 303 });
     expect(event.node.res.getHeader("location")).toBe(
       "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Freports",
     );
