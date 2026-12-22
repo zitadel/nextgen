@@ -609,7 +609,8 @@ export function getAuth(event: Pick<APIContext, "locals">): ZitadelAuthResult {
  * @returns The state of the signed-in visitor, or `{ redirect }` holding the response to return from the page.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the sign-in path.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- *   purpose, or `accountName` has more than 254 characters or a control character.
+ *   purpose, `accountName` has more than 254 characters or a control character, or `teamId`
+ *   has more than 128 characters or a control character.
  * @example
  * ```html
  * ---

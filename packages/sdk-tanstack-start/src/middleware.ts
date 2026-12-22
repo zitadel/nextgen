@@ -789,7 +789,8 @@ function requestUrlOf(context: ZitadelEnsureContext | undefined): string {
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
  *   sign-in path itself, because the redirect would loop.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- *   purpose, or `accountName` has more than 254 characters or a control character.
+ *   purpose, `accountName` has more than 254 characters or a control character, or `teamId`
+ *   has more than 128 characters or a control character.
  *
  * @example
  * ```ts

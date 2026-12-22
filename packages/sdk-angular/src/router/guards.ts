@@ -161,7 +161,7 @@ function sessionOf(service: ZitadelSessionService): ZitadelGuardSession {
  *
  * @param options - Where the sign-in route is, and the account name, screen and team to open it
  *   with, passed on its URL as `account_name`, `flow_purpose` and `team_id`. An invalid
- *   `flowPurpose` or `accountName` is refused and nothing is navigated.
+ *   `flowPurpose`, `accountName` or `teamId` is refused and nothing is navigated.
  * @returns A guard for `canActivate` or `canActivateChild`.
  * @throws {ZitadelRuntimeError} When the session stays unknown after a second read, on a server, and with hash
  *   routing.

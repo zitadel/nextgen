@@ -71,7 +71,8 @@ export interface ZitadelLoginPageOptions {
  * @param caller - The name of the function that refuses a bad option, such as `"signIn()"`.
  * @returns The login page with the options set.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- * purpose, or `accountName` is longer than 254 characters or holds a control character. The message
+ * purpose, `accountName` is longer than 254 characters or holds a control character, or `teamId`
+ * is longer than 128 characters or holds a control character. The message
  * never holds the value.
  *
  * @example
