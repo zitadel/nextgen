@@ -1,0 +1,62 @@
+post:
+  operationId: createSignUp
+  x-zitadel-availability: project
+  x-zitadel-plane: app
+  x-zitadel-returns-secret: true
+  summary: Create an account from your own sign-up page
+  description: |
+    Creates an account for a stranger and signs them in. Use `createUser`
+    (`POST /users`) for people your application already knows.
+
+    The project's `sign_up` policy applies: whether sign-up is open, and which
+    captcha your page must show. You own the widget and its account, and Zitadel
+    checks the token with the provider, before it creates anything. A closed
+    sign-up answers `403` with `sign_up.closed`, a captcha that was not solved
+    `403` with `sign_up.captcha_refused`: a token is good for one try, so show
+    the captcha again.
+
+    Call it from your server with the project secret.
+  tags:
+    - Sign In
+  security:
+    - oauth2:
+        - auth_attempt.write
+  parameters:
+    - $ref: ../../components/parameters/project-id-path.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: create-sign-up-request.yaml
+  responses:
+    '200':
+      description: Where the sign-in stands.
+      content:
+        application/json:
+          schema:
+            $ref: ../sign_ins/sign-in-response.yaml
+    '400':
+      $ref: errors/createSignUp-bad-request.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/createSignUp-forbidden.yaml
+    '404':
+      $ref: errors/createSignUp-not-found.yaml
+    '409':
+      $ref: errors/createSignUp-conflict.yaml
+    '500':
+      $ref: errors/createSignUp-internal-server-error.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    '429':
+      $ref: errors/createSignUp-too-many-requests.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

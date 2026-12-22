@@ -1,0 +1,54 @@
+post:
+  operationId: verifySignIn
+  x-zitadel-availability: project
+  x-zitadel-plane: app
+  x-zitadel-returns-secret: true
+  summary: Continue a sign-in with the next proof
+  description: |
+    Checks the next proof of a sign-in in progress: a password, or the browser's
+    answer to the `passkey` options the sign-in returned last.
+  tags:
+    - Sign In
+  security:
+    - oauth2:
+        - auth_attempt.write
+  parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../components/parameters/attempt-id.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: verify-sign-in-request.yaml
+  responses:
+    '200':
+      description: Where the sign-in stands.
+      content:
+        application/json:
+          schema:
+            $ref: ../../sign-in-response.yaml
+    '400':
+      $ref: errors/verifySignIn-bad-request.yaml
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/verifySignIn-forbidden.yaml
+    '404':
+      $ref: errors/verifySignIn-not-found.yaml
+    '409':
+      $ref: errors/verifySignIn-conflict.yaml
+    '500':
+      $ref: errors/verifySignIn-internal-server-error.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    '429':
+      $ref: errors/verifySignIn-too-many-requests.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

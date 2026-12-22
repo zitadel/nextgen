@@ -563,6 +563,19 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return err
 	}
 	signupProtection := service.NewSignupProtection(serviceDBPool, keyService, userCreatePolicy)
+	signInService := service.NewSignInService(service.SignInDeps{
+		DB:        serviceDBPool,
+		Attempts:  authAttemptSvc,
+		Sessions:  sessionService,
+		Users:     userService,
+		Schemas:   schemaStore,
+		Hashers:   projectHashers,
+		Passwords: passwordPolicy,
+		SignUps:   userCreatePolicy,
+		Variables: variableService,
+		Keys:      keyService,
+		Turnstile: service.NewTurnstileVerifier(egressClient, cfg.Captcha.TurnstileVerifyURL),
+	})
 	// A client of an OAuth request is an application's, or one that presents
 	// the URL of its metadata document (ADR 082 §9). That URL is an unknown
 	// caller's choice, so it is fetched with the egress policy, without a
@@ -751,6 +764,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPersonalTeamEnsurer(personalTeams).
 			WithBuiltinSchemaBases(builtinBases).
 			WithRuntimeResolver(runtimeResolver).
+			WithSignInService(signInService).
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).

@@ -30,6 +30,10 @@
       "description": "Flow definitions are templates for user journeys such as sign-in,\nregistration and recovery. These operations create, list and read them;\neach create publishes a new revision under the flow's name.\n"
     },
     {
+      "name": "Sign In",
+      "description": "Sign people in and up from a login you draw yourself, in any language. Your\nserver sends what the person typed; Zitadel applies the project's rules and\nanswers with a session or with what is still missing.\n"
+    },
+    {
       "name": "Authentication Attempts",
       "description": "An authentication attempt is one sign-in round, and it expires 15 minutes\nafter creation. These operations create an attempt, issue challenges,\nverify proofs and create the handoff token that the session exchange takes.\n"
     },
@@ -3946,6 +3950,261 @@
           },
           "500": {
             "$ref": "#/components/responses/submitFlowStep-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/sign_ins": {
+      "post": {
+        "operationId": "createSignIn",
+        "x-zitadel-availability": "project",
+        "x-zitadel-plane": "app",
+        "x-zitadel-returns-secret": true,
+        "summary": "Sign a person in from your own login",
+        "description": "Starts a sign-in from a login page you draw yourself, and checks the password\nwhen you send one. With a correct password and no second factor required,\nthis one call returns the session.\n\nCall it from your server with the project secret. A wrong password and an\nunknown login name answer the same `403` with `sign_in.refused`.\n\nWhen `state` is `in_progress`, continue with `verifySignIn`\n(`POST /sign_ins/{attempt_id}/verify`).\n",
+        "tags": [
+          "Sign In"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "auth_attempt.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-sign-in-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the sign-in stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sign-in-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createSignIn-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/createSignIn-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createSignIn-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createSignIn-conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/createSignIn-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/createSignIn-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/sign_ins/{attempt_id}/verify": {
+      "post": {
+        "operationId": "verifySignIn",
+        "x-zitadel-availability": "project",
+        "x-zitadel-plane": "app",
+        "x-zitadel-returns-secret": true,
+        "summary": "Continue a sign-in with the next proof",
+        "description": "Checks the next proof of a sign-in in progress: a password, or the browser's\nanswer to the `passkey` options the sign-in returned last.\n",
+        "tags": [
+          "Sign In"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "auth_attempt.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/attempt-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/verify-sign-in-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the sign-in stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sign-in-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/verifySignIn-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/verifySignIn-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/verifySignIn-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/verifySignIn-conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/verifySignIn-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/verifySignIn-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/sign_ups": {
+      "post": {
+        "operationId": "createSignUp",
+        "x-zitadel-availability": "project",
+        "x-zitadel-plane": "app",
+        "x-zitadel-returns-secret": true,
+        "summary": "Create an account from your own sign-up page",
+        "description": "Creates an account for a stranger and signs them in. Use `createUser`\n(`POST /users`) for people your application already knows.\n\nThe project's `sign_up` policy applies: whether sign-up is open, and which\ncaptcha your page must show. You own the widget and its account, and Zitadel\nchecks the token with the provider, before it creates anything. A closed\nsign-up answers `403` with `sign_up.closed`, a captcha that was not solved\n`403` with `sign_up.captcha_refused`: a token is good for one try, so show\nthe captcha again.\n\nCall it from your server with the project secret.\n",
+        "tags": [
+          "Sign In"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "auth_attempt.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-sign-up-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the sign-in stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sign-in-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createSignUp-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/createSignUp-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createSignUp-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createSignUp-conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/createSignUp-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/createSignUp-internal-server-error"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -33694,6 +33953,26 @@
           }
         ]
       },
+      "sign_up-closed": {
+        "description": "Sign-up is closed for this project.\n\nError code: sign_up.closed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_up.closed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "flow-not_found": {
         "description": "Flow not found\n\nError code: flow.not_found\n",
         "allOf": [
@@ -33766,6 +34045,460 @@
               "code": {
                 "type": "string",
                 "const": "flow.sso_user_schema_mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "app-origin": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "description": "The origin your login page runs on, one of the project's origins. It picks\nthe deployment whose rules apply, previews included, and passkeys are bound\nto its host.\n",
+        "example": "https://shop.example.com"
+      },
+      "sign-in-client": {
+        "title": "SignInClient",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The visitor your server speaks for. The call comes from your server, so\nwithout this the project's events name your server as the client.\n",
+        "properties": {
+          "ip": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The visitor's IP address. A captcha provider gets it as well.",
+            "example": "203.0.113.9"
+          },
+          "user_agent": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "The visitor's `User-Agent` header."
+          }
+        }
+      },
+      "create-sign-in-request": {
+        "title": "CreateSignInRequest",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A sign-in from your own login page. Send the `identifier` and `password` the\nperson typed to check them at once, or only `origin` to learn what the page\ncan offer.\n",
+        "required": [
+          "origin"
+        ],
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/app-origin"
+          },
+          "client": {
+            "$ref": "#/components/schemas/sign-in-client"
+          },
+          "identifier": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The login name the person typed, the property the user schema marks as its identifier.",
+            "example": "maya@acme.com"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "The password the person typed. Keep it out of your logs."
+          }
+        }
+      },
+      "sign-in-method": {
+        "title": "SignInMethod",
+        "type": "string",
+        "description": "A way to sign in.",
+        "enum": [
+          "password",
+          "passkey"
+        ]
+      },
+      "sign-in-response": {
+        "title": "SignIn",
+        "type": "object",
+        "description": "Where a sign-in stands. When `state` is `done`, set `session_token` as your\nsession cookie. Otherwise show what `missing` names, or, before the first\nproof, any of the `allowed` methods.\n",
+        "required": [
+          "attempt_id",
+          "state",
+          "allowed",
+          "missing",
+          "expires_at"
+        ],
+        "properties": {
+          "attempt_id": {
+            "$ref": "#/components/schemas/attempt-id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "done"
+            ],
+            "description": "Whether the person is signed in."
+          },
+          "allowed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/sign-in-method"
+            },
+            "description": "The methods the project's user schema enables. It is the same for\neveryone, so it says nothing about the person signing in.\n"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/sign-in-method"
+            },
+            "description": "The methods that finish this sign-in. It is empty until a first proof\nsucceeded, because it depends on what the person has set up.\n"
+          },
+          "passkey": {
+            "title": "SignInPasskey",
+            "type": "object",
+            "description": "A passkey prompt that takes the sign-in further. Hand `options` to the\nbrowser and send its answer to `verifySignIn`\n(`POST /sign_ins/{attempt_id}/verify`).\n",
+            "required": [
+              "action",
+              "options"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "get",
+                  "create"
+                ],
+                "description": "`get` asks for a passkey the person has: `navigator.credentials.get`.\n`create` sets one up, because the project requires a second factor and\nthe person has none: `navigator.credentials.create`.\n"
+              },
+              "options": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "The options in the WebAuthn JSON form that\n`PublicKeyCredential.parseRequestOptionsFromJSON` and\n`parseCreationOptionsFromJSON` read.\n"
+              }
+            }
+          },
+          "session": {
+            "$ref": "#/components/schemas/session-response"
+          },
+          "session_token": {
+            "type": "string",
+            "description": "The session's token, set once `state` is `done`. Keep it in an `HttpOnly` cookie."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this sign-in can no longer be continued."
+          }
+        }
+      },
+      "origin-invalid": {
+        "description": "Origin: must be scheme://host[:port], lowercase, with no path\n\nError code: origin.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "origin.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-exchange_conflict": {
+        "description": "The exchange resulted in a conflict. Either the target session was revoked or verified factors could not be promoted consistently.\n\nError code: sess.exchange_conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.exchange_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-invalid_handoff_token": {
+        "description": "The handoff token is invalid. Either the token does not exists, was already consumed or has expired\n\nError code: sess.invalid_handoff_token\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.invalid_handoff_token"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-invalid_ttl": {
+        "description": "The session TTL is invalid. It must be positive and not exceed the configured maximum.\n\nError code: sess.invalid_ttl\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.invalid_ttl"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "proj-mismatch": {
+        "description": "The project named in the request is not the one the credential belongs to\n\nError code: proj.mismatch\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sign_in-method_not_allowed": {
+        "description": "The project does not allow this sign-in method.\n\nError code: sign_in.method_not_allowed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_in.method_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sign_in-refused": {
+        "description": "The sign-in details are wrong.\n\nError code: sign_in.refused\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_in.refused"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-not_found": {
+        "description": "The session was not found\n\nError code: sess.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-token_creation_failed": {
+        "description": "The session token could not be created\n\nError code: sess.token_creation_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.token_creation_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "passkey-credential": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "What the browser returned for the last `passkey` options, as\n`credential.toJSON()` writes it.\n"
+      },
+      "verify-sign-in-request": {
+        "title": "VerifySignInRequest",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The next proof for a sign-in in progress, a password or a passkey.",
+        "required": [
+          "origin"
+        ],
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/app-origin"
+          },
+          "client": {
+            "$ref": "#/components/schemas/sign-in-client"
+          },
+          "identifier": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The login name the person typed, with a `password`.",
+            "example": "maya@acme.com"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "The password the person typed. Keep it out of your logs."
+          },
+          "passkey": {
+            "$ref": "#/components/schemas/passkey-credential"
+          }
+        }
+      },
+      "create-sign-up-request": {
+        "title": "CreateSignUpRequest",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A stranger creating an account on your own sign-up page.",
+        "required": [
+          "origin",
+          "attributes",
+          "password"
+        ],
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/app-origin"
+          },
+          "client": {
+            "$ref": "#/components/schemas/sign-in-client"
+          },
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name of the user schema. Leave it out when the project has one."
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The user's content, checked against the project's user schema."
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "The password the person chose. Keep it out of your logs."
+          },
+          "captcha": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "The token of the captcha widget on your page. Zitadel checks it with the\nprovider the `sign_up` policy names.\n"
+          }
+        }
+      },
+      "sign_up-captcha_refused": {
+        "description": "The captcha was not solved. Show it again and retry.\n\nError code: sign_up.captcha_refused\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_up.captcha_refused"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sign_up-captcha_not_configured": {
+        "description": "The project's captcha is not set up.\n\nError code: sign_up.captcha_not_configured\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_up.captcha_not_configured"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-decryption_failed": {
+        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.decryption_failed"
               }
             },
             "required": [
@@ -34050,26 +34783,6 @@
           }
         }
       },
-      "proj-mismatch": {
-        "description": "The project named in the request is not the one the credential belongs to\n\nError code: proj.mismatch\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.mismatch"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "issue-challenge-request": {
         "type": "object",
         "description": "Request to issue a challenge for one factor.\n\nThe `method` field selects which factor to challenge. Additional fields are\nonly relevant for specific methods:\n- `passkey_options` is optional and only used when `method` is `passkey`.\n- `idp_provider` is required when `method` is `idp` and must be omitted otherwise.\n  The server enforces this conditional requirement.\n",
@@ -34291,26 +35004,6 @@
               "code": {
                 "type": "string",
                 "const": "sch.invalid_request"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "origin-invalid": {
-        "description": "Origin: must be scheme://host[:port], lowercase, with no path\n\nError code: origin.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "origin.invalid"
               }
             },
             "required": [
@@ -35251,26 +35944,6 @@
           }
         }
       },
-      "sess-token_creation_failed": {
-        "description": "The session token could not be created\n\nError code: sess.token_creation_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.token_creation_failed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "session-sort-field": {
         "type": "string",
         "description": "Field to sort sessions by. Only stored values are sortable, because a\ncomputed value such as `state` could skip or repeat rows between pages.\n",
@@ -35369,26 +36042,6 @@
           }
         ]
       },
-      "sess-not_found": {
-        "description": "The session was not found\n\nError code: sess.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "exchange-request": {
         "type": "object",
         "description": "Request to exchange a handoff token for a session and session_token.",
@@ -35409,66 +36062,6 @@
             "example": "PT1H"
           }
         }
-      },
-      "sess-exchange_conflict": {
-        "description": "The exchange resulted in a conflict. Either the target session was revoked or verified factors could not be promoted consistently.\n\nError code: sess.exchange_conflict\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.exchange_conflict"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "sess-invalid_handoff_token": {
-        "description": "The handoff token is invalid. Either the token does not exists, was already consumed or has expired\n\nError code: sess.invalid_handoff_token\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.invalid_handoff_token"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "sess-invalid_ttl": {
-        "description": "The session TTL is invalid. It must be positive and not exceed the configured maximum.\n\nError code: sess.invalid_ttl\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.invalid_ttl"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "csrf-token-response": {
         "type": "object",
@@ -38612,12 +39205,17 @@
         "additionalProperties": false,
         "description": "The settings of a `sign_up` policy, checked before a sign-up creates a\nuser. Every setting is optional; a setting left out switches its rule off,\nand `{}` switches every rule off. Zitadel's own sign-up protection, a proof\nof work on every sign-up with a password or a passkey and limits per\nsign-up flow, applies either way: a policy chooses among challenges and\nnever switches it off. Sign-ups through a sign-in provider are not\nchallenged: each needs an account at the provider.\n",
         "properties": {
+          "open": {
+            "type": "boolean",
+            "description": "Whether strangers can create an account. `false` refuses every sign-up,\nwhatever the login page shows. Left out, sign-up is open.\n"
+          },
           "challenge": {
             "type": "string",
             "enum": [
-              "zitadel_pow"
+              "zitadel_pow",
+              "turnstile"
             ],
-            "description": "The challenge a sign-up with a password or a passkey must solve before\nthe user is created. `zitadel_pow` is Zitadel's built-in proof of work,\nwhich every such sign-up solves when no policy names a challenge.\n"
+            "description": "The challenge a sign-up with a password or a passkey must solve before\nthe user is created. `zitadel_pow` is Zitadel's built-in proof of work,\nwhich every such sign-up solves when no policy names a challenge.\n`turnstile` is a Cloudflare Turnstile widget on your own sign-up page; its\nsecret key is the project's secret variable `TURNSTILE_SECRET_KEY`.\n"
           }
         }
       },
@@ -39045,9 +39643,10 @@
           "solved_challenge": {
             "type": "string",
             "enum": [
-              "zitadel_pow"
+              "zitadel_pow",
+              "turnstile"
             ],
-            "description": "The challenge the sign-up solved. `zitadel_pow` is Zitadel's built-in\nproof of work.\n"
+            "description": "The challenge the sign-up solved. `zitadel_pow` is Zitadel's built-in\nproof of work, `turnstile` a Cloudflare Turnstile widget.\n"
           }
         }
       },
@@ -45798,26 +46397,6 @@
           }
         }
       },
-      "var-decryption_failed": {
-        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.decryption_failed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "rollback-deployment-request": {
         "title": "RollbackDeploymentRequest",
         "type": "object",
@@ -46470,6 +47049,13 @@
           "message": "signup proof is missing, invalid, expired or already used; refresh the step"
         }
       },
+      "sign_up-closed": {
+        "summary": "sign_up.closed",
+        "value": {
+          "code": "sign_up.closed",
+          "message": "Sign-up is closed for this project."
+        }
+      },
       "flow-not_found": {
         "summary": "flow.not_found",
         "value": {
@@ -46498,6 +47084,34 @@
           "message": "the linked account cannot sign in through this flow"
         }
       },
+      "origin-invalid": {
+        "summary": "origin.invalid",
+        "value": {
+          "code": "origin.invalid",
+          "message": "origin: must be scheme://host[:port], lowercase, with no path"
+        }
+      },
+      "sess-exchange_conflict": {
+        "summary": "sess.exchange_conflict",
+        "value": {
+          "code": "sess.exchange_conflict",
+          "message": "The exchange resulted in a conflict. Either the target session was revoked or verified factors could not be promoted consistently."
+        }
+      },
+      "sess-invalid_handoff_token": {
+        "summary": "sess.invalid_handoff_token",
+        "value": {
+          "code": "sess.invalid_handoff_token",
+          "message": "The handoff token is invalid. Either the token does not exists, was already consumed or has expired"
+        }
+      },
+      "sess-invalid_ttl": {
+        "summary": "sess.invalid_ttl",
+        "value": {
+          "code": "sess.invalid_ttl",
+          "message": "The session TTL is invalid. It must be positive and not exceed the configured maximum."
+        }
+      },
       "proj-mismatch": {
         "summary": "proj.mismatch",
         "value": {
@@ -46505,18 +47119,60 @@
           "message": "the project named in the request is not the one the credential belongs to"
         }
       },
+      "sign_in-method_not_allowed": {
+        "summary": "sign_in.method_not_allowed",
+        "value": {
+          "code": "sign_in.method_not_allowed",
+          "message": "The project does not allow this sign-in method."
+        }
+      },
+      "sign_in-refused": {
+        "summary": "sign_in.refused",
+        "value": {
+          "code": "sign_in.refused",
+          "message": "The sign-in details are wrong."
+        }
+      },
+      "sess-not_found": {
+        "summary": "sess.not_found",
+        "value": {
+          "code": "sess.not_found",
+          "message": "The session was not found"
+        }
+      },
+      "sess-token_creation_failed": {
+        "summary": "sess.token_creation_failed",
+        "value": {
+          "code": "sess.token_creation_failed",
+          "message": "The session token could not be created"
+        }
+      },
+      "sign_up-captcha_refused": {
+        "summary": "sign_up.captcha_refused",
+        "value": {
+          "code": "sign_up.captcha_refused",
+          "message": "The captcha was not solved. Show it again and retry."
+        }
+      },
+      "sign_up-captcha_not_configured": {
+        "summary": "sign_up.captcha_not_configured",
+        "value": {
+          "code": "sign_up.captcha_not_configured",
+          "message": "The project's captcha is not set up."
+        }
+      },
+      "var-decryption_failed": {
+        "summary": "var.decryption_failed",
+        "value": {
+          "code": "var.decryption_failed",
+          "message": "failed to decrypt variable"
+        }
+      },
       "sch-invalid_request": {
         "summary": "sch.invalid_request",
         "value": {
           "code": "sch.invalid_request",
           "message": "invalid request"
-        }
-      },
-      "origin-invalid": {
-        "summary": "origin.invalid",
-        "value": {
-          "code": "origin.invalid",
-          "message": "origin: must be scheme://host[:port], lowercase, with no path"
         }
       },
       "origin-primary_not_exact": {
@@ -46610,46 +47266,11 @@
           "message": "project not found"
         }
       },
-      "sess-token_creation_failed": {
-        "summary": "sess.token_creation_failed",
-        "value": {
-          "code": "sess.token_creation_failed",
-          "message": "The session token could not be created"
-        }
-      },
       "sess-permission_denied": {
         "summary": "sess.permission_denied",
         "value": {
           "code": "sess.permission_denied",
           "message": "session: requires a session scope bound to the project"
-        }
-      },
-      "sess-not_found": {
-        "summary": "sess.not_found",
-        "value": {
-          "code": "sess.not_found",
-          "message": "The session was not found"
-        }
-      },
-      "sess-exchange_conflict": {
-        "summary": "sess.exchange_conflict",
-        "value": {
-          "code": "sess.exchange_conflict",
-          "message": "The exchange resulted in a conflict. Either the target session was revoked or verified factors could not be promoted consistently."
-        }
-      },
-      "sess-invalid_handoff_token": {
-        "summary": "sess.invalid_handoff_token",
-        "value": {
-          "code": "sess.invalid_handoff_token",
-          "message": "The handoff token is invalid. Either the token does not exists, was already consumed or has expired"
-        }
-      },
-      "sess-invalid_ttl": {
-        "summary": "sess.invalid_ttl",
-        "value": {
-          "code": "sess.invalid_ttl",
-          "message": "The session TTL is invalid. It must be positive and not exceed the configured maximum."
         }
       },
       "sch-permission_denied": {
@@ -47182,13 +47803,6 @@
         "value": {
           "code": "var.limit_exceeded",
           "message": "the variables of this kind would not fit in one deployment"
-        }
-      },
-      "var-decryption_failed": {
-        "summary": "var.decryption_failed",
-        "value": {
-          "code": "var.decryption_failed",
-          "message": "failed to decrypt variable"
         }
       },
       "dep-invalid": {
@@ -52014,6 +52628,9 @@
                   "$ref": "#/components/schemas/proj-preview_not_live"
                 },
                 {
+                  "$ref": "#/components/schemas/sign_up-closed"
+                },
+                {
                   "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
@@ -52023,6 +52640,7 @@
                   "flow.proof_invalid": "#/components/schemas/flow-proof_invalid",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sign_up.closed": "#/components/schemas/sign_up-closed",
                   "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
@@ -52036,6 +52654,9 @@
               },
               "proj.preview_not_live": {
                 "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sign_up.closed": {
+                "$ref": "#/components/examples/sign_up-closed"
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
@@ -52314,6 +52935,1184 @@
               },
               "tkn.invalid": {
                 "$ref": "#/components/examples/tkn-invalid"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              }
+            }
+          }
+        }
+      },
+      "createSignIn-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-invalid_request"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/origin-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-exchange_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-invalid_handoff_token"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-invalid_ttl"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "origin.invalid": "#/components/schemas/origin-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.exchange_conflict": "#/components/schemas/sess-exchange_conflict",
+                  "sess.invalid_handoff_token": "#/components/schemas/sess-invalid_handoff_token",
+                  "sess.invalid_ttl": "#/components/schemas/sess-invalid_ttl",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                }
+              }
+            },
+            "examples": {
+              "att.invalid_request": {
+                "$ref": "#/components/examples/att-invalid_request"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "origin.invalid": {
+                "$ref": "#/components/examples/origin-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.exchange_conflict": {
+                "$ref": "#/components/examples/sess-exchange_conflict"
+              },
+              "sess.invalid_handoff_token": {
+                "$ref": "#/components/examples/sess-invalid_handoff_token"
+              },
+              "sess.invalid_ttl": {
+                "$ref": "#/components/examples/sess-invalid_ttl"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
+              }
+            }
+          }
+        }
+      },
+      "createSignIn-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-method_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-refused"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "proj.mismatch": "#/components/schemas/proj-mismatch",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
+                  "sign_in.refused": "#/components/schemas/sign_in-refused"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "proj.mismatch": {
+                "$ref": "#/components/examples/proj-mismatch"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sign_in.method_not_allowed": {
+                "$ref": "#/components/examples/sign_in-method_not_allowed"
+              },
+              "sign_in.refused": {
+                "$ref": "#/components/examples/sign_in-refused"
+              }
+            }
+          }
+        }
+      },
+      "createSignIn-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createSignIn-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-not_completed"
+                },
+                {
+                  "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/user-already_exists"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.not_completed": "#/components/schemas/att-not_completed",
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "user.already_exists": "#/components/schemas/user-already_exists"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.not_completed": {
+                "$ref": "#/components/examples/att-not_completed"
+              },
+              "att.stale_challenge": {
+                "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "user.already_exists": {
+                "$ref": "#/components/examples/user-already_exists"
+              }
+            }
+          }
+        }
+      },
+      "createSignIn-too-many-requests": {
+        "description": "Too Many Requests",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy"
+                }
+              }
+            },
+            "examples": {
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
+              }
+            }
+          }
+        }
+      },
+      "createSignIn-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid_tknid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-token_creation_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
+                  "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
+                  "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
+                  "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
+                }
+              }
+            },
+            "examples": {
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
+              },
+              "tkn.invalid_tknid": {
+                "$ref": "#/components/examples/tkn-invalid_tknid"
+              },
+              "sess.token_creation_failed": {
+                "$ref": "#/components/examples/sess-token_creation_failed"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              }
+            }
+          }
+        }
+      },
+      "verifySignIn-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-invalid_request"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/origin-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-exchange_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-invalid_handoff_token"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-invalid_ttl"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "origin.invalid": "#/components/schemas/origin-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.exchange_conflict": "#/components/schemas/sess-exchange_conflict",
+                  "sess.invalid_handoff_token": "#/components/schemas/sess-invalid_handoff_token",
+                  "sess.invalid_ttl": "#/components/schemas/sess-invalid_ttl",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                }
+              }
+            },
+            "examples": {
+              "att.invalid_request": {
+                "$ref": "#/components/examples/att-invalid_request"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "origin.invalid": {
+                "$ref": "#/components/examples/origin-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.exchange_conflict": {
+                "$ref": "#/components/examples/sess-exchange_conflict"
+              },
+              "sess.invalid_handoff_token": {
+                "$ref": "#/components/examples/sess-invalid_handoff_token"
+              },
+              "sess.invalid_ttl": {
+                "$ref": "#/components/examples/sess-invalid_ttl"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
+              }
+            }
+          }
+        }
+      },
+      "verifySignIn-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-method_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-refused"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "proj.mismatch": "#/components/schemas/proj-mismatch",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
+                  "sign_in.refused": "#/components/schemas/sign_in-refused"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "proj.mismatch": {
+                "$ref": "#/components/examples/proj-mismatch"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sign_in.method_not_allowed": {
+                "$ref": "#/components/examples/sign_in-method_not_allowed"
+              },
+              "sign_in.refused": {
+                "$ref": "#/components/examples/sign_in-refused"
+              }
+            }
+          }
+        }
+      },
+      "verifySignIn-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "verifySignIn-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-not_completed"
+                },
+                {
+                  "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/user-already_exists"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.not_completed": "#/components/schemas/att-not_completed",
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "user.already_exists": "#/components/schemas/user-already_exists"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.not_completed": {
+                "$ref": "#/components/examples/att-not_completed"
+              },
+              "att.stale_challenge": {
+                "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "user.already_exists": {
+                "$ref": "#/components/examples/user-already_exists"
+              }
+            }
+          }
+        }
+      },
+      "verifySignIn-too-many-requests": {
+        "description": "Too Many Requests",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy"
+                }
+              }
+            },
+            "examples": {
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
+              }
+            }
+          }
+        }
+      },
+      "verifySignIn-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid_tknid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-token_creation_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
+                  "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
+                  "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
+                  "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
+                }
+              }
+            },
+            "examples": {
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
+              },
+              "tkn.invalid_tknid": {
+                "$ref": "#/components/examples/tkn-invalid_tknid"
+              },
+              "sess.token_creation_failed": {
+                "$ref": "#/components/examples/sess-token_creation_failed"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              }
+            }
+          }
+        }
+      },
+      "createSignUp-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-invalid_request"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/origin-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-exchange_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-invalid_handoff_token"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-invalid_ttl"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "origin.invalid": "#/components/schemas/origin-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.exchange_conflict": "#/components/schemas/sess-exchange_conflict",
+                  "sess.invalid_handoff_token": "#/components/schemas/sess-invalid_handoff_token",
+                  "sess.invalid_ttl": "#/components/schemas/sess-invalid_ttl",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                }
+              }
+            },
+            "examples": {
+              "att.invalid_request": {
+                "$ref": "#/components/examples/att-invalid_request"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "origin.invalid": {
+                "$ref": "#/components/examples/origin-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.exchange_conflict": {
+                "$ref": "#/components/examples/sess-exchange_conflict"
+              },
+              "sess.invalid_handoff_token": {
+                "$ref": "#/components/examples/sess-invalid_handoff_token"
+              },
+              "sess.invalid_ttl": {
+                "$ref": "#/components/examples/sess-invalid_ttl"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
+              }
+            }
+          }
+        }
+      },
+      "createSignUp-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-proof_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-method_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_up-captcha_refused"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_up-closed"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "flow.proof_invalid": "#/components/schemas/flow-proof_invalid",
+                  "proj.mismatch": "#/components/schemas/proj-mismatch",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
+                  "sign_up.captcha_refused": "#/components/schemas/sign_up-captcha_refused",
+                  "sign_up.closed": "#/components/schemas/sign_up-closed"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "flow.proof_invalid": {
+                "$ref": "#/components/examples/flow-proof_invalid"
+              },
+              "proj.mismatch": {
+                "$ref": "#/components/examples/proj-mismatch"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sign_in.method_not_allowed": {
+                "$ref": "#/components/examples/sign_in-method_not_allowed"
+              },
+              "sign_up.captcha_refused": {
+                "$ref": "#/components/examples/sign_up-captcha_refused"
+              },
+              "sign_up.closed": {
+                "$ref": "#/components/examples/sign_up-closed"
+              }
+            }
+          }
+        }
+      },
+      "createSignUp-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createSignUp-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-not_completed"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-restart_required"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_up-captcha_not_configured"
+                },
+                {
+                  "$ref": "#/components/schemas/user-already_exists"
+                },
+                {
+                  "$ref": "#/components/schemas/user-conflict"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.not_completed": "#/components/schemas/att-not_completed",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "flow.restart_required": "#/components/schemas/flow-restart_required",
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "sign_up.captcha_not_configured": "#/components/schemas/sign_up-captcha_not_configured",
+                  "user.already_exists": "#/components/schemas/user-already_exists",
+                  "user.conflict": "#/components/schemas/user-conflict"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.not_completed": {
+                "$ref": "#/components/examples/att-not_completed"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "flow.restart_required": {
+                "$ref": "#/components/examples/flow-restart_required"
+              },
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "sign_up.captcha_not_configured": {
+                "$ref": "#/components/examples/sign_up-captcha_not_configured"
+              },
+              "user.already_exists": {
+                "$ref": "#/components/examples/user-already_exists"
+              },
+              "user.conflict": {
+                "$ref": "#/components/examples/user-conflict"
+              }
+            }
+          }
+        }
+      },
+      "createSignUp-too-many-requests": {
+        "description": "Too Many Requests",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy"
+                }
+              }
+            },
+            "examples": {
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
+              }
+            }
+          }
+        }
+      },
+      "createSignUp-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid_tknid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-token_creation_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
+                  "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
+                  "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
+                }
+              }
+            },
+            "examples": {
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
+              },
+              "tkn.invalid_tknid": {
+                "$ref": "#/components/examples/tkn-invalid_tknid"
+              },
+              "sess.token_creation_failed": {
+                "$ref": "#/components/examples/sess-token_creation_failed"
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"

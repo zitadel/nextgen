@@ -301,7 +301,10 @@ func fromAPIClientAdmitConfig(in api.ClientAdmitConfig) map[string]any {
 }
 
 func fromAPIUserCreateConfig(in api.UserCreateConfig) map[string]any {
-	config := make(map[string]any, 1)
+	config := make(map[string]any, 2)
+	if v, ok := in.Open.Get(); ok {
+		config["open"] = v
+	}
 	if v, ok := in.Challenge.Get(); ok {
 		config["challenge"] = string(v)
 	}

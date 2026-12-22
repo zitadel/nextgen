@@ -1233,6 +1233,38 @@ func (UnimplementedHandler) CreateSession(ctx context.Context, req *CreateSessio
 	return r, ht.ErrNotImplemented
 }
 
+// CreateSignIn implements createSignIn operation.
+//
+// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+// With a correct password and no second factor required, this one call returns the session.
+//
+// Call it from your server with the project secret. A wrong password and an unknown login name answer
+// the same `403` with `sign_in.refused`.
+//
+// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// POST /projects/{project_id}/sign_ins
+func (UnimplementedHandler) CreateSignIn(ctx context.Context, req *CreateSignInRequest, params CreateSignInParams) (r CreateSignInRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateSignUp implements createSignUp operation.
+//
+// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+// your application already knows.
+//
+// The project's `sign_up` policy applies: whether sign-up is open, and which captcha your page must
+// show. You own the widget and its account, and Zitadel checks the token with the provider, before it
+// creates anything. A closed sign-up answers `403` with `sign_up.closed`, a captcha that was not
+// solved `403` with `sign_up.captcha_refused`: a token is good for one try, so show the captcha again.
+//
+// Call it from your server with the project secret.
+//
+// POST /projects/{project_id}/sign_ups
+func (UnimplementedHandler) CreateSignUp(ctx context.Context, req *CreateSignUpRequest, params CreateSignUpParams) (r CreateSignUpRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateTeam implements createTeam operation.
 //
 // Creates a team in the project, with a name no other team in the project has.
@@ -5689,5 +5721,15 @@ func (UnimplementedHandler) VerifyAuthAttemptChallenge(ctx context.Context, req 
 //
 // POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 func (UnimplementedHandler) VerifyPlatformAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (r VerifyPlatformAuthAttemptChallengeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// VerifySignIn implements verifySignIn operation.
+//
+// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the `passkey`
+// options the sign-in returned last.
+//
+// POST /projects/{project_id}/sign_ins/{attempt_id}/verify
+func (UnimplementedHandler) VerifySignIn(ctx context.Context, req *VerifySignInRequest, params VerifySignInParams) (r VerifySignInRes, _ error) {
 	return r, ht.ErrNotImplemented
 }

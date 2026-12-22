@@ -1,0 +1,71 @@
+title: SignIn
+type: object
+description: |
+  Where a sign-in stands. When `state` is `done`, set `session_token` as your
+  session cookie. Otherwise show what `missing` names, or, before the first
+  proof, any of the `allowed` methods.
+required:
+  - attempt_id
+  - state
+  - allowed
+  - missing
+  - expires_at
+properties:
+  attempt_id:
+    $ref: ../../components/schemas/attempt-id.yaml
+  state:
+    type: string
+    enum:
+      - in_progress
+      - done
+    description: Whether the person is signed in.
+  allowed:
+    type: array
+    items:
+      $ref: sign-in-method.yaml
+    description: |
+      The methods the project's user schema enables. It is the same for
+      everyone, so it says nothing about the person signing in.
+  missing:
+    type: array
+    items:
+      $ref: sign-in-method.yaml
+    description: |
+      The methods that finish this sign-in. It is empty until a first proof
+      succeeded, because it depends on what the person has set up.
+  passkey:
+    title: SignInPasskey
+    type: object
+    description: |
+      A passkey prompt that takes the sign-in further. Hand `options` to the
+      browser and send its answer to `verifySignIn`
+      (`POST /sign_ins/{attempt_id}/verify`).
+    required:
+      - action
+      - options
+    properties:
+      action:
+        type: string
+        enum:
+          - get
+          - create
+        description: |
+          `get` asks for a passkey the person has: `navigator.credentials.get`.
+          `create` sets one up, because the project requires a second factor and
+          the person has none: `navigator.credentials.create`.
+      options:
+        type: object
+        additionalProperties: true
+        description: |
+          The options in the WebAuthn JSON form that
+          `PublicKeyCredential.parseRequestOptionsFromJSON` and
+          `parseCreationOptionsFromJSON` read.
+  session:
+    $ref: ../sessions/session-response.yaml
+  session_token:
+    type: string
+    description: The session's token, set once `state` is `done`. Keep it in an `HttpOnly` cookie.
+  expires_at:
+    type: string
+    format: date-time
+    description: When this sign-in can no longer be continued.

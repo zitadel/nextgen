@@ -1,0 +1,32 @@
+title: CreateSignUpRequest
+type: object
+additionalProperties: false
+description: A stranger creating an account on your own sign-up page.
+required:
+  - origin
+  - attributes
+  - password
+properties:
+  origin:
+    $ref: ../sign_ins/app-origin.yaml
+  client:
+    $ref: ../sign_ins/sign-in-client.yaml
+  schema:
+    type: string
+    minLength: 1
+    maxLength: 200
+    description: The name of the user schema. Leave it out when the project has one.
+  attributes:
+    type: object
+    additionalProperties: true
+    description: The user's content, checked against the project's user schema.
+  password:
+    type: string
+    maxLength: 1024
+    description: The password the person chose. Keep it out of your logs.
+  captcha:
+    type: string
+    maxLength: 4096
+    description: |
+      The token of the captcha widget on your page. Zitadel checks it with the
+      provider the `sign_up` policy names.

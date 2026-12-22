@@ -1,0 +1,72 @@
+{{define "top"}}<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>{{.}} · Shop</title>
+<link rel="stylesheet" href="/static/shop.css">
+<script type="module" src="/static/passkey.js"></script>
+<main>
+<p class="shop">Shop</p>
+<h1>{{.}}</h1>{{end}}
+
+{{define "passkey-form"}}<input type="hidden" name="credential">
+<output></output>{{end}}
+
+{{define "home"}}{{if .Caller}}{{template "top" "You're signed in"}}
+<p>Hello, {{.Caller.Name}}.</p>
+<div class="stack">
+<a class="button" href="/passkey">Add a passkey</a>
+<form method="post" action="/sign-out"><button class="quiet">Sign out</button></form>
+</div>
+{{else}}{{template "top" "Welcome to the Shop"}}
+<p>Sign in to see your orders.</p>
+<div class="stack">
+<a class="button" href="/sign-in">Sign in</a>
+<a class="button quiet" href="/sign-up">Create an account</a>
+</div>
+{{end}}</main>{{end}}
+
+{{define "sign-in"}}{{template "top" "Sign in"}}
+{{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+{{if .Step.Offers "password"}}<form method="post" action="/sign-in">
+<label>Email <input name="email" type="email" autocomplete="username" value="{{.Email}}" required></label>
+<label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+<button>Sign in</button>
+</form>{{end}}
+{{with .Passkey}}<p class="or">or</p>
+<form method="post" action="/sign-in/passkey" data-passkey="{{json .}}">
+<button class="quiet">Use a passkey</button>
+{{template "passkey-form"}}
+</form>{{end}}
+<p class="foot">New here? <a href="/sign-up">Create an account</a></p>
+</main>{{end}}
+
+{{define "second-step"}}{{template "top" "One more step"}}
+{{if eq .Passkey.Action "create"}}<p>This shop asks for a second proof. Set up a passkey now, and use it from then on.</p>
+{{else}}<p>Confirm with your passkey to finish signing in.</p>{{end}}
+<form method="post" action="/sign-in/passkey" data-passkey="{{json .Passkey}}">
+<button>{{if eq .Passkey.Action "create"}}Set up a passkey{{else}}Use your passkey{{end}}</button>
+{{template "passkey-form"}}
+</form>
+</main>{{end}}
+
+{{define "sign-up"}}{{template "top" "Create an account"}}
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+{{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+<form method="post" action="/sign-up">
+<label>Email <input name="email" type="email" autocomplete="username" value="{{.Email}}" required></label>
+<label>Password <input name="password" type="password" autocomplete="new-password" required></label>
+<div class="cf-turnstile" data-sitekey="{{.SiteKey}}"></div>
+<button>Create account</button>
+</form>
+<p class="foot">Have an account? <a href="/sign-in">Sign in</a></p>
+</main>{{end}}
+
+{{define "passkey"}}{{template "top" "Add a passkey"}}
+<p>Sign in next time with your fingerprint, face or screen lock.</p>
+<form method="post" action="/passkey" data-passkey="{{json .Passkey}}">
+<button>Create a passkey</button>
+{{template "passkey-form"}}
+</form>
+<p class="foot"><a href="/">Not now</a></p>
+</main>{{end}}
