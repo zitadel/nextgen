@@ -28,6 +28,7 @@ import {
   requiresProjectSecret,
   resolveSession,
 } from "@zitadel/sdk-core/middleware";
+import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 /**
  * The process environment, or an empty map when there is none.
@@ -453,6 +454,10 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
    * The path of the login page that an unauthenticated visitor is sent to.
    */
   readonly loginPath: string;
+  /**
+   * The sign-in options that the redirect to the login page carries.
+   */
+  readonly signInOptions?: ZitadelLoginPageOptions;
 }
 
 /**
@@ -483,7 +488,7 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
  *   route.
  */
 async function handleAuth(ev: ZitadelQwikRequestEvent, opts: AuthHandlerOptions): Promise<void> {
-  const { protectedRoutes, loginPath, ...verification } = opts;
+  const { protectedRoutes, loginPath, signInOptions, ...verification } = opts;
   const { pathname } = ev.url;
 
   const cookies = parseCookieHeader(ev.request.headers.get("cookie"));
@@ -541,7 +546,7 @@ async function handleAuth(ev: ZitadelQwikRequestEvent, opts: AuthHandlerOptions)
   }
 
   if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
-    throw ev.redirect(302, loginRedirectUrl(loginPath, ev.url).toString());
+    throw ev.redirect(302, loginRedirectUrl(loginPath, ev.url, signInOptions).toString());
   }
 }
 
@@ -618,6 +623,7 @@ export function createZitadelOnRequest(
     protectedRoutes = [],
     ignoredRoutes = [],
     loginPath = "/login",
+    signInOptions,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -679,6 +685,7 @@ export function createZitadelOnRequest(
       projectId,
       protectedRoutes,
       loginPath,
+      signInOptions,
       allowedAlgorithms,
       clockSkewMs,
       audience,

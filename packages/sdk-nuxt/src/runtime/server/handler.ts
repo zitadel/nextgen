@@ -1,4 +1,5 @@
 import type { ZitadelMiddlewareOptions } from "@zitadel/sdk-core/middleware";
+import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 import { useRuntimeConfig } from "#imports";
 
@@ -52,6 +53,33 @@ function finiteNumber(value: unknown): number | undefined {
 }
 
 /**
+ * Reads the sign-in options of `runtimeConfig.zitadel.signInOptions`.
+ *
+ * An empty string, or a value that is not a string, counts as unset. A value that is not
+ * acceptable is kept as it is and refuses the redirect, as it does in every other SDK.
+ *
+ * @param value - The `signInOptions` entry of the runtime configuration.
+ * @returns The options, or `undefined` when none is set.
+ */
+function signInOptionsOf(value: unknown): ZitadelMiddlewareOptions["signInOptions"] {
+  const options =
+    typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+  const accountName = nonEmptyString(options.accountName);
+  const flowPurpose = nonEmptyString(options.flowPurpose);
+  const teamId = nonEmptyString(options.teamId);
+  if (accountName === undefined && flowPurpose === undefined && teamId === undefined) {
+    return undefined;
+  }
+  return {
+    ...(accountName === undefined ? {} : { accountName }),
+    ...(flowPurpose === undefined
+      ? {}
+      : { flowPurpose: flowPurpose as ZitadelLoginPageOptions["flowPurpose"] }),
+    ...(teamId === undefined ? {} : { teamId }),
+  };
+}
+
+/**
  * Turns the module's `runtimeConfig.zitadel` into middleware options.
  *
  * Nitro stores an option the app left unset as an empty string, which keeps it settable at
@@ -85,6 +113,7 @@ export function middlewareOptions(
     proxyPath: nonEmptyString(zitadel.proxyPath) ?? "/__nextgen",
     loginPath: nonEmptyString(zitadel.loginPath) ?? "/login",
     protectedRoutes: stringList(zitadel.protectedRoutes) ?? [],
+    signInOptions: signInOptionsOf(zitadel.signInOptions),
     ignoredRoutes: stringList(zitadel.ignoredRoutes),
     allowedAlgorithms: stringList(zitadel.allowedAlgorithms),
     allowedTokenTypes: stringList(zitadel.allowedTokenTypes),

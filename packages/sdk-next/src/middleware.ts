@@ -39,6 +39,7 @@ import {
   resolveSession,
 } from "@zitadel/sdk-core/middleware";
 import { NextResponse } from "next/server";
+import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 /**
  * Clones the incoming request headers, injects extra headers, and registers them with the Next.js
@@ -159,6 +160,7 @@ export async function zitadelMiddleware(
     protectedRoutes = [],
     ignoredRoutes = [],
     loginPath = "/login",
+    signInOptions,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -199,6 +201,7 @@ export async function zitadelMiddleware(
     projectId,
     protectedRoutes,
     loginPath,
+    signInOptions,
     allowedAlgorithms,
     clockSkewMs,
     audience,
@@ -356,6 +359,10 @@ async function proxyRequest(
 interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
   readonly protectedRoutes: readonly string[];
   readonly loginPath: string;
+  /**
+   * The sign-in options that the redirect to the login page carries.
+   */
+  readonly signInOptions?: ZitadelLoginPageOptions;
   readonly pathname: string;
 }
 
@@ -374,7 +381,7 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
  * @returns A response that continues, redirects, or answers `503`.
  */
 async function handleAuth(req: NextRequest, opts: AuthHandlerOptions): Promise<NextResponse> {
-  const { protectedRoutes, loginPath, pathname, ...verification } = opts;
+  const { protectedRoutes, loginPath, signInOptions, pathname, ...verification } = opts;
   const isProtected = matchesRoutes(pathname, protectedRoutes);
 
   const authHeader = req.headers.get("authorization");
@@ -412,7 +419,9 @@ async function handleAuth(req: NextRequest, opts: AuthHandlerOptions): Promise<N
     // the login page.
     return new NextResponse("Service Unavailable", { status: 503 });
   } else if (isProtected) {
-    response = NextResponse.redirect(loginRedirectUrl(loginPath, req.url), { status: 302 });
+    response = NextResponse.redirect(loginRedirectUrl(loginPath, req.url, signInOptions), {
+      status: 302,
+    });
   } else {
     const tunnelled = tunnelHeaders(req, {
       "x-zitadel-auth-token": unchecked ?? "",

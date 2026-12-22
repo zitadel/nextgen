@@ -270,6 +270,44 @@ describe("loginRedirectUrl", () => {
 
     expect(loginRedirectUrl("/login", requested).href).toBe(`${APP}/login?next=%2Fadmin`);
   });
+
+  it("puts the sign-in options beside next, the same URL ensureAuthenticated() builds", () => {
+    const url = loginRedirectUrl("/login", `${APP}/admin?tab=x`, {
+      accountName: "ada@example.com",
+      flowPurpose: "register",
+      teamId: "team-1",
+    });
+
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      account_name: "ada@example.com",
+      flow_purpose: "register",
+      team_id: "team-1",
+      next: "/admin?tab=x",
+    });
+  });
+
+  it("adds nothing when no option is set, so the query keeps its text", () => {
+    expect(loginRedirectUrl("/login", `${APP}/admin?q=a%20b+c`, {}).href).toBe(
+      loginRedirectUrl("/login", `${APP}/admin?q=a%20b+c`).href,
+    );
+  });
+
+  it.each([
+    ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
+    ["an accountName with a control character", { accountName: "ada\n@example.com" }],
+    ["a teamId with a control character", { teamId: "team\n1" }],
+  ])("refuses %s without echoing the value", (_name, options) => {
+    let thrown: unknown;
+    try {
+      loginRedirectUrl("/login", `${APP}/admin`, options as never);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    expect(String((thrown as Error).message)).toContain("protectedRoutes");
+    expect(String((thrown as Error).message)).not.toContain("example.com");
+  });
 });
 
 describe("HOP_BY_HOP", () => {

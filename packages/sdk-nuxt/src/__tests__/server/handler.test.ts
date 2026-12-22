@@ -217,6 +217,22 @@ describe("middlewareOptions", () => {
     expect(middlewareOptions({ protectedRoutes: routes }).protectedRoutes).toEqual(routes);
   });
 
+  it("reads the sign-in options of the runtime configuration and drops the empty ones", () => {
+    expect(
+      middlewareOptions({
+        signInOptions: { accountName: "", flowPurpose: "register", teamId: "team-1" },
+      }).signInOptions,
+    ).toEqual({ flowPurpose: "register", teamId: "team-1" });
+  });
+
+  it.each([
+    ["nothing", undefined],
+    ["empty strings", { accountName: "", flowPurpose: "", teamId: "" }],
+    ["a value that is not an object", "team-1"],
+  ])("reads %s as no sign-in options", (_name, value) => {
+    expect(middlewareOptions({ signInOptions: value }).signInOptions).toBeUndefined();
+  });
+
   it("refuses to start when only the running server's environment has an old name", async () => {
     vi.stubEnv("NUXT_NEXTGEN_PROTECTED_ROUTES", '["/admin*"]');
 

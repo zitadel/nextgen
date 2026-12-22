@@ -31,6 +31,7 @@ import {
   resolveSession,
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
+import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 /**
  * The process environment, or an empty record where there is no `process`.
@@ -289,6 +290,10 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
    * The relative path that a signed-out visitor to a protected route is redirected to.
    */
   readonly loginPath: string;
+  /**
+   * The sign-in options that the redirect to the login page carries.
+   */
+  readonly signInOptions?: ZitadelLoginPageOptions;
 }
 
 /**
@@ -319,7 +324,7 @@ async function handleAuth(
   next: () => Promise<Response>,
   opts: AuthHandlerOptions,
 ): Promise<Response> {
-  const { protectedRoutes, loginPath, ...verification } = opts;
+  const { protectedRoutes, loginPath, signInOptions, ...verification } = opts;
   const { pathname } = event.url;
 
   const authHeader = event.request.headers.get("authorization");
@@ -358,7 +363,9 @@ async function handleAuth(
   // anonymous one, whose sign-in may still complete, or one of another project)
   // keeps its cookie, and so does one the backend gave no verdict on.
   if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
-    const headers = new Headers({ location: loginRedirectUrl(loginPath, event.url).toString() });
+    const headers = new Headers({
+      location: loginRedirectUrl(loginPath, event.url, signInOptions).toString(),
+    });
     for (const cookie of setCookies) {
       headers.append("set-cookie", cookie);
     }
@@ -482,6 +489,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
     protectedRoutes = [],
     ignoredRoutes = [],
     loginPath = "/login",
+    signInOptions,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -536,6 +544,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
       projectId,
       protectedRoutes,
       loginPath,
+      signInOptions,
       allowedAlgorithms,
       clockSkewMs,
       audience,

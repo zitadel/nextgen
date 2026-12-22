@@ -29,6 +29,7 @@ import {
   resolveSession,
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
+import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 /**
  * The process environment, or an empty map where there is no `process`.
@@ -349,6 +350,10 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
    * The relative path that signed-out visitors are redirected to.
    */
   readonly loginPath: string;
+  /**
+   * The sign-in options that the redirect to the login page carries.
+   */
+  readonly signInOptions?: ZitadelLoginPageOptions;
 }
 
 /**
@@ -369,7 +374,7 @@ async function handleAuth(
   url2: URL,
   opts: AuthHandlerOptions,
 ): Promise<Response | undefined> {
-  const { protectedRoutes, loginPath, ...verification } = opts;
+  const { protectedRoutes, loginPath, signInOptions, ...verification } = opts;
   const { pathname } = url2;
 
   const cookies = parseCookieHeader(event.request.headers.get("cookie"));
@@ -410,7 +415,9 @@ async function handleAuth(
   }
 
   if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
-    const headers = new Headers({ location: loginRedirectUrl(loginPath, url2).toString() });
+    const headers = new Headers({
+      location: loginRedirectUrl(loginPath, url2, signInOptions).toString(),
+    });
     for (const cookie of setCookies) {
       headers.append("set-cookie", cookie);
     }
@@ -517,6 +524,7 @@ export function createZitadelMiddleware(
     protectedRoutes = [],
     ignoredRoutes = [],
     loginPath = "/login",
+    signInOptions,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -559,6 +567,7 @@ export function createZitadelMiddleware(
       projectId,
       protectedRoutes,
       loginPath,
+      signInOptions,
       allowedAlgorithms,
       clockSkewMs,
       audience,

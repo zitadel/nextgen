@@ -173,6 +173,7 @@ An empty `url` or `projectSecret`, whether in the options or in the environment,
 | `protectedRoutes`   | `string[]`           | `[]`                         | Paths requiring a valid session. Trailing `*` matches sub-paths      |
 | `ignoredRoutes`     | `string[]`           | `[]`                         | Paths skipped entirely — no JWT check. Trailing `*` matches sub-paths |
 | `loginPath`         | `string`             | `"/login"`                   | Where to redirect unauthenticated users                              |
+| `signInOptions`     | `object`             | unset                        | The `ensureAuthenticated()` options, for the redirect                |
 | `allowedAlgorithms` | `string[]`           | `["RS256", "ES256"]`         | JWT `alg` values to accept                                           |
 | `allowedTokenTypes` | `string[]`           | `["JWT", "at+JWT"]`          | Accepted `typ` header values (case-insensitive)                     |
 | `clockSkewMs`       | `number`             | `5000`                       | Clock skew tolerance in ms for `exp`, `nbf`, `iat`                  |
