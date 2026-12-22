@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -39,10 +40,6 @@ func newKeyIssuer(t *testing.T) *keyIssuer {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /issuers/org-1/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
 		k.fetches.Add(1)
-		if k.status != http.StatusOK {
-			w.WriteHeader(k.status)
-			return
-		}
 		named, jwks := k.named, k.jwksURI
 		if named == "" {
 			named = k.issuer
@@ -50,6 +47,9 @@ func newKeyIssuer(t *testing.T) *keyIssuer {
 		if jwks == "" {
 			jwks = k.server.URL + "/jwks"
 		}
+		// The document is whole whatever the status, so a status refused is
+		// refused for itself.
+		w.WriteHeader(k.status)
 		_ = json.NewEncoder(w).Encode(map[string]string{"issuer": named, "jwks_uri": jwks, "token_endpoint": "https://ignored.example/token"})
 	})
 	mux.HandleFunc("GET /jwks", func(w http.ResponseWriter, _ *http.Request) {
@@ -120,6 +120,8 @@ func TestIssuerKeysRefusals(t *testing.T) {
 	t.Parallel()
 	smallRSA, err := rsa.GenerateKey(rand.Reader, 1024)
 	require.NoError(t, err)
+	goodRSA, err := rsa.GenerateKey(rand.Reader, minRSAKeyBits)
+	require.NoError(t, err)
 	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	require.NoError(t, err)
 	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -127,16 +129,21 @@ func TestIssuerKeysRefusals(t *testing.T) {
 	for _, tt := range []struct {
 		name            string
 		change          func(*keyIssuer)
+		alg             jose.SignatureAlgorithm // ES256 when empty
 		wantUnavailable bool
 	}{
 		{name: "a document naming another issuer", change: func(k *keyIssuer) { k.named = k.issuer + "-other" }},
 		{name: "a document naming the issuer with a trailing slash", change: func(k *keyIssuer) { k.named = k.issuer + "/" }},
 		{name: "an http jwks_uri", change: func(k *keyIssuer) { k.jwksURI = "http://keys.example/jwks" }},
+		{name: "a jwks_uri with credentials", change: func(k *keyIssuer) { k.jwksURI = "https://user:secret@keys.example/jwks" }},
 		{name: "no key of an algorithm it may use", change: func(k *keyIssuer) {
 			k.keys = []jose.JSONWebKey{{Key: []byte("symmetric-key-material-32-bytes!"), KeyID: "ec-1", Algorithm: string(jose.HS256)}}
 		}},
-		{name: "an RSA key too small to trust", change: func(k *keyIssuer) {
+		{name: "an RSA key too small to trust", alg: jose.RS256, change: func(k *keyIssuer) {
 			k.keys = []jose.JSONWebKey{{Key: &smallRSA.PublicKey, KeyID: "ec-1"}}
+		}},
+		{name: "a key for another algorithm of its type", alg: jose.RS256, change: func(k *keyIssuer) {
+			k.keys = []jose.JSONWebKey{{Key: &goodRSA.PublicKey, KeyID: "ec-1", Algorithm: string(jose.PS256)}}
 		}},
 		{name: "a key of another curve", change: func(k *keyIssuer) {
 			k.keys = []jose.JSONWebKey{{Key: &p384.PublicKey, KeyID: "ec-1"}}
@@ -161,7 +168,7 @@ func TestIssuerKeysRefusals(t *testing.T) {
 			k.keys = []jose.JSONWebKey{ecPublic(t, "ec-1")}
 			tt.change(k)
 
-			_, err := NewIssuerKeys(k.server.Client()).Key(context.Background(), k.issuer, "ec-1", jose.ES256)
+			_, err := NewIssuerKeys(k.server.Client()).Key(context.Background(), k.issuer, "ec-1", cmp.Or(tt.alg, jose.ES256))
 
 			require.Error(t, err)
 			assert.Equal(t, tt.wantUnavailable, errIsIssuerUnavailable(err), "%v", err)
@@ -220,7 +227,12 @@ func TestIssuerKeysUseTheKeysHeldWhileTheIssuerFails(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, k.fetches.Load())
 
-	at(issuerKeysTTL)
-	_, err = keys.Key(t.Context(), k.issuer, "ec-1", jose.ES256)
-	assert.True(t, errIsIssuerUnavailable(err), "a key is not used past its time: %v", err)
+	// Past its time a key is not used: not when the issuer is asked again and
+	// fails, nor while that failure is held.
+	for _, d := range []time.Duration{issuerKeysTTL, issuerKeysTTL + time.Second} {
+		at(d)
+		_, err = keys.Key(t.Context(), k.issuer, "ec-1", jose.ES256)
+		assert.True(t, errIsIssuerUnavailable(err), "%s after it was read: %v", d, err)
+	}
+	assert.EqualValues(t, 3, k.fetches.Load())
 }

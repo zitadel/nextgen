@@ -174,21 +174,42 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 		assert.ErrorIs(t, err, domain.ErrUserNotFound())
 	})
 
-	t.Run("an email outside the connection's domains", func(t *testing.T) {
-		outside := "outside-" + helpers.RandString(6) + "@other.example.com"
-		other, err := domain.NewCreateAttribute("email", outside, domain.AttributeUniquenessProject)
+	// newUser makes a user of projectID with an email at emailDomain.
+	newUser := func(t *testing.T, projectID, emailDomain string) (userID, email string) {
+		t.Helper()
+		userID, email = "user_"+helpers.RandString(8), "other-"+strings.ToLower(helpers.RandString(6))+"@"+emailDomain
+		attribute, err := domain.NewCreateAttribute("email", email, domain.AttributeUniquenessProject)
 		require.NoError(t, err)
-		otherID := "user_" + helpers.RandString(8)
 		require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-			ProjectID:  platform.ID,
+			ProjectID:  projectID,
 			SchemaURL:  apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-			ID:         otherID,
-			Attributes: domain.CreateAttributes{*other},
+			ID:         userID,
+			Attributes: domain.CreateAttributes{*attribute},
 		}))
 		t.Cleanup(func() {
-			_ = harness.EnsureServiceDB(t).Statements().DeleteUserByID(context.Background(), platform.ID, otherID)
+			_ = harness.EnsureServiceDB(t).Statements().DeleteUserByID(context.Background(), projectID, userID)
 		})
-		_, err = grant(t, outside, helpers.RandString(16))
+		return userID, email
+	}
+
+	t.Run("the email of a user turned off", func(t *testing.T) {
+		userID, email := newUser(t, platform.ID, member.domain())
+		_, err := grant(t, email, helpers.RandString(16))
+		require.NoError(t, err)
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().DeactivateUser(t.Context(), platform.ID, userID))
+		_, err = grant(t, email, helpers.RandString(16))
+		assert.ErrorIs(t, err, domain.ErrUserNotFound())
+	})
+
+	t.Run("the email of another project's user", func(t *testing.T) {
+		_, email := newUser(t, project.ID, member.domain())
+		_, err := grant(t, email, helpers.RandString(16))
+		assert.ErrorIs(t, err, domain.ErrUserNotFound())
+	})
+
+	t.Run("an email outside the connection's domains", func(t *testing.T) {
+		_, email := newUser(t, platform.ID, "other.example.com")
+		_, err := grant(t, email, helpers.RandString(16))
 		assert.ErrorIs(t, err, domain.ErrUserNotFound(), "a user at another domain is not the issuer's to name")
 	})
 

@@ -254,7 +254,8 @@ func TestAssertionGrantService_Grant(t *testing.T) {
 				pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
 						callbackErr = fn(ctx, statementer)
-						return callbackErr
+						// As the dialects do, which join the rollback's error.
+						return errors.Join(callbackErr)
 					},
 				)
 				share := tx.EXPECT().ShareIDPConnection(gomock.Any(), "proj_1", "idp_1").Return(failure(stepShare))
