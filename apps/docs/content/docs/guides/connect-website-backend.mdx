@@ -178,33 +178,26 @@ curl -sS -X POST "<token-endpoint>" \
 
 Then verify the access token (`aud`, expiry) and read `sub`. This is OAuth only — ID tokens and the `openid` scope are not the path yet.
 
-To ask Zitadel instead, send the access token from your own code exchange to
+Alternatively, send your exchanged access token to
 the metadata's `userinfo_endpoint` as `Authorization: Bearer <access-token>`.
-It answers `{"sub": "<user-id>"}`. Userinfo takes the token of any client of
-the project, so do not use it to vet tokens other clients send you; check
-their `aud` as above.
+It answers `{"sub": "<user-id>"}`. Userinfo accepts any project client's token;
+check `aud`, not userinfo, to vet other clients' tokens.
 
-To get the user's name or email address as well, add `scope=profile email`
-to the authorize request. The token response then names the scopes it was
-granted in `scope`. Userinfo answers each claim of those scopes that the user
-has a value for:
+Add `scope=profile email` to authorize for the user's name and email. The token
+response lists granted scopes in `scope`; userinfo returns claims with values:
 
 ```json
-{"sub": "<user-id>", "given_name": "Ada", "family_name": "Lovelace", "email": "ada@example.com"}
+{"sub": "<user-id>", "given_name": "Ada", "email": "ada@example.com"}
 ```
 
-The `address` and `phone` scopes work the same way. A claim is a named piece
-of user data. Userinfo takes it from the user property whose `x-claim`
-annotation names it in your user schema, for example
-`"givenName": {"type": "string", "x-claim": "given_name"}`. A property
-without `x-claim` is never released. Userinfo releases only the standard
-claims of OpenID Connect Core §5.4, and never `email_verified`.
+`address` and `phone` work likewise. Claims name user data. The user schema's
+`x-claim` maps a property to a claim, for example
+`"givenName": {"type": "string", "x-claim": "given_name"}`. Properties without
+it are never released. Userinfo releases only standard OpenID Connect Core §5.4
+claims, never `email_verified`.
 
-Userinfo answers `401` with `invalid_token` once the token is no longer
-valid. That happens when the token expires, 5 minutes after it was issued.
-It also happens when the user's sign-in ends, or the user is deactivated.
-So a 401 alone does not tell you the user signed out. To ask again, get a
-new token by starting sign-in again.
+Userinfo returns `401 invalid_token` on expiry (5 minutes), session end, or user
+deactivation. A 401 does not prove sign-out. Sign in again for a new token.
 
 Registered Applications via the API are a separate path ([Applications API](/docs/reference/api/applications)); this guide is the declared file + deploy path.
 
