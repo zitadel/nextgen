@@ -30,6 +30,7 @@ import { isCancellation, toZitadelError, ZitadelError } from "@/lib/errors";
 import { File } from "@/lib/folder";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { Project } from "@/lib/project";
+import { cellOfProject } from "@/lib/project/cell";
 import { Runtime } from "@/lib/runtime";
 import { LocalRuntime } from "@/lib/server";
 import { Spelling } from "@/lib/suggestion";
@@ -513,7 +514,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       }
       throw this.namingTheProject(error, created.id);
     });
-    const mcp = await this.connectMcpClient(project, server);
+    const mcp = await this.connectMcpClient(project, server, created.id);
     const ownership =
       created.team_id === undefined
         ? await this.attachToLocalAdmin(project, created, server)
@@ -728,7 +729,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     projectId: string,
     residencies: readonly Residency[],
   ): { cell: string; label: string } | undefined {
-    const cell = /^proj_([a-z][a-z0-9]{1,15})_[^_]+$/.exec(projectId)?.[1];
+    const cell = cellOfProject(projectId);
     if (cell === undefined || residencies.length === 0) {
       return undefined;
     }
@@ -1028,27 +1029,29 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   }
 
   /**
-   * Names the server's MCP endpoint in `.mcp.json`. The project and its files
+   * Names the project's MCP endpoint in `.mcp.json`. The project and its files
    * are there already, and an agent can be connected by hand, so a failure,
    * or a file that names another endpoint, is a warning.
    *
    * @param project - The folder's project.
    * @param server - The server it is on.
+   * @param projectId - The project's id.
    * @returns Whether the file was written, and the warning, if any.
    */
   private async connectMcpClient(
     project: Project,
     server: string,
+    projectId: string,
   ): Promise<{ written: boolean; warning?: string }> {
     try {
-      const written = await project.connectMcpClient(server);
-      const other = await project.otherMcpEndpoint(server);
+      const written = await project.connectMcpClient(server, projectId);
+      const other = await project.otherMcpEndpoint(server, projectId);
       return other === undefined
         ? { written }
         : {
             written,
             warning: escapeControlCharacters(
-              `.mcp.json already points its "zitadel" server at ${other}, so an agent started here talks to that endpoint rather than ${server}'s. Change its url if that is not meant.`,
+              `.mcp.json already points its "zitadel" server at ${other.configured}, so an agent started here talks to that endpoint rather than this project's. Change its url to ${other.own} if that is not meant.`,
             ),
           };
     } catch (error) {
@@ -1057,7 +1060,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       }
       return {
         written: false,
-        warning: `Could not write .mcp.json, so no agent is connected to the server's MCP endpoint: ${toZitadelError(error).message}`,
+        warning: `Could not write .mcp.json, so no agent is connected to the project's MCP endpoint: ${toZitadelError(error).message}`,
       };
     }
   }

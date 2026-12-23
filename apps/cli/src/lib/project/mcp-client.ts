@@ -1,7 +1,7 @@
 /**
  * The MCP client configuration written beside the app (ADR 092, open
  * question 1) by `project create`: a root `.mcp.json`, the file Claude Code and the Copilot agent
- * in VS Code read, naming the server's MCP endpoint, so that a coding agent
+ * in VS Code read, naming the project's MCP endpoint, so that a coding agent
  * started in the project is connected to the project with no step of its own.
  *
  * The file is committed, so it holds no secret. Claude Code takes the bearer
@@ -17,6 +17,7 @@
  */
 import { apiBaseUrl } from "@/lib/backend/transport";
 import { isObject, parseJsonOrUndefined, setJsonValue } from "@/lib/json";
+import { cellOfProject } from "./cell";
 
 /** The file `project create` writes, at the project's root. */
 export const MCP_CONFIG_FILE = ".mcp.json";
@@ -41,6 +42,12 @@ export const MCP_HEADERS_HELPER =
  */
 const STATIC_AUTHORIZATION = "Bearer ${ZITADEL_PROJECT_SECRET:-}";
 
+/**
+ * The cell of a server that is configured with none (`domain.DefaultCellID`):
+ * one server that holds every project, as a local or self-hosted one does.
+ */
+const DEFAULT_CELL = "local";
+
 /** The server entry `project create` writes, in the order a person reads it. */
 type McpServerEntry = Readonly<{
   type: "http";
@@ -50,11 +57,25 @@ type McpServerEntry = Readonly<{
 }>;
 
 /**
+ * The MCP endpoint that takes a project's secret.
+ *
+ * @remarks
+ * A project in a cell has an endpoint of its own, which the cell serves (ADR
+ * 103 §12). The server's shared endpoint is the platform's there, which holds
+ * no key of another cell's project and refuses its secret with a `401`. The
+ * id alone decides, so a list of cells that cannot be read never leaves an
+ * agent with an endpoint that refuses it.
+ *
+ * A server without cells keeps the shared endpoint: it takes every project's
+ * secret, and has the tools for a project's members, roles and invitations,
+ * which a project's own endpoint leaves out.
+ *
  * @param server - The server `project create` created the project on.
- * @returns The endpoint's URL on it, or `undefined` for a server that is not
+ * @param projectId - The project's id.
+ * @returns The endpoint's URL, or `undefined` for a server that is not
  * one (`mock`), which has no endpoint to connect to.
  */
-export function mcpEndpointOf(server: string): string | undefined {
+export function mcpEndpointOf(server: string, projectId: string): string | undefined {
   if (!URL.canParse(server)) {
     return undefined;
   }
@@ -62,7 +83,11 @@ export function mcpEndpointOf(server: string): string | undefined {
   if (protocol !== "http:" && protocol !== "https:") {
     return undefined;
   }
-  return `${apiBaseUrl(server)}/mcp`;
+  const cell = cellOfProject(projectId);
+  const base = apiBaseUrl(server);
+  return cell === undefined || cell === DEFAULT_CELL
+    ? `${base}/mcp`
+    : `${base}/projects/${encodeURIComponent(projectId)}/mcp`;
 }
 
 /**

@@ -1010,9 +1010,12 @@ and warns when `.env.example` is; `doctor --fix` appends `!.env.example` while
 the file names variables without values.
 
 `.mcp.json` at the app's root is the file Claude Code and the Copilot agent in
-VS Code read: the server `zitadel` at the server's MCP endpoint,
-`<server>/api/v1/mcp`, whose tools are the API's operations and whose
-resources are the Zitadel skills. The file is committed and holds no secret:
+VS Code read: the server `zitadel` at the project's MCP endpoint, whose tools
+are the API's operations and whose resources are the Zitadel skills. That is
+`<server>/api/v1/projects/<project id>/mcp` for a project in a region (its id
+names one, as `proj_us1_…` does), whose tools act on that project alone and
+leave out its members, roles and invitations, and `<server>/api/v1/mcp` for
+any other, such as a local server's (`proj_local_…`). The file is committed and holds no secret:
 its `headersHelper` reads the project secret from `.zitadel/secret` for Claude
 Code, and its `headers` name `${ZITADEL_PROJECT_SECRET}` for a client that
 fills it from its environment. `project create` adds its server to a
