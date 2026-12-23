@@ -224,13 +224,13 @@ export async function readConfigFacts(configDir: string, app?: AppSettings): Pro
       throw new ConfigurationError(file, notJson(error));
     }
   };
-  const authentication = await policy<{ mfa_enabled?: boolean }>("authentication");
+  const authentication = await policy<{ mfa_enforced?: boolean }>("authentication");
   const password = await policy<{ min_length?: number }>("password");
   return {
     properties,
     required,
     connections,
-    mfa: authentication?.mfa_enabled === true,
+    mfa: authentication?.mfa_enforced === true,
     methods: {
       password: enabled.password,
       passkey: enabled.passkey && createsPasskeys,

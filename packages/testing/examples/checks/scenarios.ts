@@ -701,7 +701,7 @@ export async function requireMfa(dir: string, options: { enrollment: boolean }):
   );
   await writeFile(
     join(dir, ".zitadel", "policies", "authentication.json"),
-    JSON.stringify({ policy: "authentication", config: { mfa_enabled: true } }, null, 2),
+    JSON.stringify({ policy: "authentication", config: { mfa_enforced: true } }, null, 2),
   );
   await writeFile(
     join(dir, ".zitadel", "policies", "factor_enrollment.json"),
@@ -740,7 +740,7 @@ export async function passkeySignUp(dir: string): Promise<void> {
 async function mfaOff(dir: string): Promise<void> {
   await writeFile(
     join(dir, ".zitadel", "policies", "authentication.json"),
-    JSON.stringify({ policy: "authentication", config: { mfa_enabled: false } }, null, 2),
+    JSON.stringify({ policy: "authentication", config: { mfa_enforced: false } }, null, 2),
   );
 }
 

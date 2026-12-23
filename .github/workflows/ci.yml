@@ -123,6 +123,9 @@ jobs:
             done
           ' -- "$image" </dev/null >"$RUNNER_TEMP/postgres-image-pull.log" 2>&1 &
 
+      # The Helm chart's lint (packages/helm) runs the Helm CLI.
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+
       - id: go
         uses: actions/setup-go@v7
         with:

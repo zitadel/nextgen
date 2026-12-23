@@ -36,6 +36,7 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   path, a major-version suffix keeping the element before it: `nextgen`
   (`apps/api`), `zitadel/v5` (`packages/go`), `bench` (`tools/bench`),
   `oidc-mock` (`tools/oidc-mock`), `terraform-provider` (`apps/terraform-provider`),
+  `helm` (`packages/helm`),
   `defaults` and `design-tokens`. A module
   has no scripts: its `turbo.json` gives each task its command as a `command`
   array (`experimentalTaskCommand`, no shell, run in the module). Turbo adds
@@ -68,10 +69,11 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   run) stay apart; the gate names both.
 - The e2e lanes are `@zitadel/e2e`'s
   `console-smoke`, `console-real`, `console-embedded`, `console-platform`,
-  `console-deployment`, `demo-next-mock`, `demo-next-real`, `demo-nuxt-mock`,
-  `journey` (the journey runner with the caller's options), `journey-local`
-  (the umbrella over one `journey:<id>` task per CI journey), plus the docs'
-  `e2e` and `e2e-deployment`, and `conformance`, one task per SDK fixture
+  `console-deployment`, `oauth-clients`, `demo-next-mock`, `demo-next-real`,
+  `demo-nuxt-mock`, `journey` (the journey runner with the caller's options),
+  `journey-local` (the umbrella over one `journey:<id>` task per CI journey),
+  plus the docs' `e2e` and `e2e-deployment`, and `conformance`, one task per
+  SDK fixture
   ([conformance/README.md](../../../conformance/README.md)). There is no
   aggregate: a `turbo run` names the lanes it runs.
 

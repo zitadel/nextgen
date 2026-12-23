@@ -80,7 +80,9 @@ type AssertionJTIStatements interface {
 	Statements
 	// UseAssertionJTI records the hash of an identity assertion's jti for
 	// its issuer until expiresAt, deleting the issuer's records that expired
-	// before now, and reports whether it was new: false is a replay.
+	// before now, and reports whether it was new: false is a replay. The
+	// DPoP proofs of token requests are kept here too, under an issuer of
+	// their own ([DPoPProofService]).
 	UseAssertionJTI(ctx context.Context, projectID, issuer, jtiHash string, expiresAt, now time.Time) (bool, error)
 }
 

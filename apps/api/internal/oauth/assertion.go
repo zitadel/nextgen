@@ -107,6 +107,10 @@ func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileG
 	if err != nil {
 		return nil, err
 	}
+	key, err := s.provenKey(ctx, r.Header, projectID, platform, c.public)
+	if err != nil {
+		return nil, err
+	}
 	tokens, err := s.assertions.Grant(ctx, service.AssertionGrantInput{
 		ProjectID: projectID,
 		Issuer:    issuer.URL.String(),
@@ -117,11 +121,12 @@ func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileG
 		ClientID:  clientID,
 		Resource:  resource,
 		Scopes:    scopes,
+		Key:       key,
 	})
 	if err != nil {
 		return nil, assertionGrantError(err)
 	}
-	return tokenResponse(tokens), nil
+	return tokenResponse(tokens, key), nil
 }
 
 // platformAssertionTarget is what an assertion's token on the platform

@@ -4997,7 +4997,8 @@ type AuthAttemptResponse struct {
 	// The list is filled only for an `in_progress` attempt with a verified `password`, `passkey` or `sso`
 	// factor, which a step-up attempt can take over from its session. It is empty before that, after an
 	// `identifier` too, so it does not show which methods a user has. It is empty for an attempt that is
-	// not `in_progress`, and under a release with no `authentication` policy or with `mfa_enabled: false`.
+	// not `in_progress`, and under a release with no `authentication` policy or with
+	// `mfa_enforced: false`.
 	//
 	// Any one of the listed methods completes the attempt. `passkey` is listed after a passkey verified
 	// without user verification too: the next passkey challenge asks for user verification as `required`,
@@ -14064,17 +14065,17 @@ func (*AuthUnauthorizedHeaders) getMySessionRes()                  {}
 // Ref: #
 type AuthenticationConfig struct {
 	// Whether a session has to prove at least two different factor types.
-	MfaEnabled OptBool `json:"mfa_enabled"`
+	MfaEnforced OptBool `json:"mfa_enforced"`
 }
 
-// GetMfaEnabled returns the value of MfaEnabled.
-func (s *AuthenticationConfig) GetMfaEnabled() OptBool {
-	return s.MfaEnabled
+// GetMfaEnforced returns the value of MfaEnforced.
+func (s *AuthenticationConfig) GetMfaEnforced() OptBool {
+	return s.MfaEnforced
 }
 
-// SetMfaEnabled sets the value of MfaEnabled.
-func (s *AuthenticationConfig) SetMfaEnabled(val OptBool) {
-	s.MfaEnabled = val
+// SetMfaEnforced sets the value of MfaEnforced.
+func (s *AuthenticationConfig) SetMfaEnforced(val OptBool) {
+	s.MfaEnforced = val
 }
 
 // What the operation looks up instead of reading from the request: the checks the user completed. A
@@ -61557,8 +61558,8 @@ type IssueChallengeRequestPasskeyOptions struct {
 	// default value.
 	RpOrigins []url.URL `json:"rp_origins"`
 	// The user verification the caller asks for. When the release the auth attempt was created under sets
-	// `mfa_enabled: true` in its `authentication` policy, the server raises it. It becomes `required` when
-	// the user of the attempt is known and their user schema does not enable `password`, and when the
+	// `mfa_enforced: true` in its `authentication` policy, the server raises it. It becomes `required`
+	// when the user of the attempt is known and their user schema does not enable `password`, and when the
 	// attempt holds a passkey verified without user verification and no password, so only a passkey with
 	// user verification can complete it. Otherwise it becomes at least `preferred`, also for a challenge
 	// issued before a user is known. The response field `payload.public_key.user_verification` holds the
@@ -61597,8 +61598,8 @@ func (s *IssueChallengeRequestPasskeyOptions) SetUserVerification(val OptIssueCh
 }
 
 // The user verification the caller asks for. When the release the auth attempt was created under sets
-// `mfa_enabled: true` in its `authentication` policy, the server raises it. It becomes `required` when
-// the user of the attempt is known and their user schema does not enable `password`, and when the
+// `mfa_enforced: true` in its `authentication` policy, the server raises it. It becomes `required`
+// when the user of the attempt is known and their user schema does not enable `password`, and when the
 // attempt holds a passkey verified without user verification and no password, so only a passkey with
 // user verification can complete it. Otherwise it becomes at least `preferred`, also for a challenge
 // issued before a user is known. The response field `payload.public_key.user_verification` holds the

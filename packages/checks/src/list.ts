@@ -364,7 +364,7 @@ function returning(facts: ConfigFacts, held: Held): string[] {
       ? [`The session is for the account ${held.sameAccount}, not for another one.`]
       : []),
     ...(facts.mfa
-      ? ["The session holds two factor types, because the authentication policy sets mfa_enabled."]
+      ? ["The session holds two factor types, because the authentication policy sets mfa_enforced."]
       : []),
   ];
 }

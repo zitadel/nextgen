@@ -22,7 +22,7 @@ import (
 // A user who has a passkey adds another only after a passkey check with user
 // verification in the same flow; a user without one adds it after the
 // password (#3479, ADR 097 §4.3, rule 1). The results are the same with no
-// policy deployed and with mfa_enabled.
+// policy deployed and with mfa_enforced.
 func TestPasskeyEnrollmentCheck(t *testing.T) {
 	const (
 		password    = "password"
@@ -43,12 +43,12 @@ func TestPasskeyEnrollmentCheck(t *testing.T) {
 			"5 a user with a passkey is refused after the password and a passkey without user verification": {withPasskey: true, checks: []string{password, passkeyNoUV}},
 		} {
 			if mfa {
-				name = "mfa_enabled " + name
+				name = "mfa_enforced " + name
 			}
 			t.Run(name, func(t *testing.T) {
 				f := newReuseFixture(t, tc.withPasskey)
 				if mfa {
-					publishMFAEnabled(t, f.project)
+					publishMFAEnforced(t, f.project)
 				}
 				def, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 					FlowDefinition: enrollmentCheckFlowDefinition(defaultSchemaURL()),
@@ -129,7 +129,7 @@ func TestPasskeyEnrollmentCheck(t *testing.T) {
 	}
 }
 
-// Under mfa_enabled a registration for a user of a schema without password
+// Under mfa_enforced a registration for a user of a schema without password
 // requires user verification.
 func TestPasskeyEnrollmentCheck_RequiredUserVerification(t *testing.T) {
 	project, team := uvProject(t)
