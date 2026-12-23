@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,10 +33,8 @@ func (p *proofs) Use(_ context.Context, projectID string, proof dpop.Proof) (boo
 		return false, p.err
 	}
 	id := projectID + " " + proof.Thumbprint + " " + proof.ID
-	for _, used := range p.used {
-		if used == id {
-			return false, nil
-		}
+	if slices.Contains(p.used, id) {
+		return false, nil
 	}
 	p.used = append(p.used, id)
 	return true, nil
