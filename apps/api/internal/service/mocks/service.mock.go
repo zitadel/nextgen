@@ -10551,6 +10551,44 @@ func (c *MockAllStatementsSetPeriodicCall) DoAndReturn(f func(context.Context, s
 	return c
 }
 
+// SetProjectLinkTarget mocks base method.
+func (m *MockAllStatements) SetProjectLinkTarget(ctx context.Context, projectID string, target *domain.LinkTarget) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetProjectLinkTarget", ctx, projectID, target)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetProjectLinkTarget indicates an expected call of SetProjectLinkTarget.
+func (mr *MockAllStatementsMockRecorder) SetProjectLinkTarget(ctx, projectID, target any) *MockAllStatementsSetProjectLinkTargetCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetProjectLinkTarget", reflect.TypeOf((*MockAllStatements)(nil).SetProjectLinkTarget), ctx, projectID, target)
+	return &MockAllStatementsSetProjectLinkTargetCall{Call: call}
+}
+
+// MockAllStatementsSetProjectLinkTargetCall wrap *gomock.Call
+type MockAllStatementsSetProjectLinkTargetCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsSetProjectLinkTargetCall) Return(arg0 error) *MockAllStatementsSetProjectLinkTargetCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsSetProjectLinkTargetCall) Do(f func(context.Context, string, *domain.LinkTarget) error) *MockAllStatementsSetProjectLinkTargetCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsSetProjectLinkTargetCall) DoAndReturn(f func(context.Context, string, *domain.LinkTarget) error) *MockAllStatementsSetProjectLinkTargetCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // SetProjectPasswordHashPolicy mocks base method.
 func (m *MockAllStatements) SetProjectPasswordHashPolicy(ctx context.Context, projectID string, policy *domain.PasswordHashPolicy) error {
 	m.ctrl.T.Helper()
@@ -11735,6 +11773,44 @@ func (c *MockProjectStatementsLockProjectCall) Do(f func(context.Context, string
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockProjectStatementsLockProjectCall) DoAndReturn(f func(context.Context, string) error) *MockProjectStatementsLockProjectCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// SetProjectLinkTarget mocks base method.
+func (m *MockProjectStatements) SetProjectLinkTarget(ctx context.Context, projectID string, target *domain.LinkTarget) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetProjectLinkTarget", ctx, projectID, target)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetProjectLinkTarget indicates an expected call of SetProjectLinkTarget.
+func (mr *MockProjectStatementsMockRecorder) SetProjectLinkTarget(ctx, projectID, target any) *MockProjectStatementsSetProjectLinkTargetCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetProjectLinkTarget", reflect.TypeOf((*MockProjectStatements)(nil).SetProjectLinkTarget), ctx, projectID, target)
+	return &MockProjectStatementsSetProjectLinkTargetCall{Call: call}
+}
+
+// MockProjectStatementsSetProjectLinkTargetCall wrap *gomock.Call
+type MockProjectStatementsSetProjectLinkTargetCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectStatementsSetProjectLinkTargetCall) Return(arg0 error) *MockProjectStatementsSetProjectLinkTargetCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectStatementsSetProjectLinkTargetCall) Do(f func(context.Context, string, *domain.LinkTarget) error) *MockProjectStatementsSetProjectLinkTargetCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectStatementsSetProjectLinkTargetCall) DoAndReturn(f func(context.Context, string, *domain.LinkTarget) error) *MockProjectStatementsSetProjectLinkTargetCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
