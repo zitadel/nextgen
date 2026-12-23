@@ -136,8 +136,9 @@ func Check(request Request, window time.Duration, now time.Time) (Proof, error) 
 		return refuse("the proof's htm must be the request's method, "+request.Method, nil)
 	}
 	expected := canonical(request.URL)
-	if htu, err := url.Parse(proof.URL); err != nil || canonical(htu) != expected {
-		return refuse("the proof's htu must be "+expected, err)
+	// The parser's error is left out: it repeats the text the client sent.
+	if htu, err := url.Parse(proof.URL); err != nil || htu.User != nil || canonical(htu) != expected {
+		return refuse("the proof's htu must be "+expected, nil)
 	}
 	if request.AccessToken != "" {
 		hash := sha256.Sum256([]byte(request.AccessToken))

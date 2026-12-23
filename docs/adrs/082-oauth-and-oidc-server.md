@@ -1257,11 +1257,22 @@ beside such a proof.
 - **Every grant issues them:** the code redemption, the refresh and the
   identity assertion. The access token names the key in `cnf.jkt`, its
   SHA-256 thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)).
-- **A public client's refresh token is bound too.** The thumbprint is sealed
-  into the token's encrypted payload and carried over each rotation, so a
-  refresh needs a proof of the same key. A confidential client authenticates
-  on each refresh, so its refresh token is not bound, and it may change its
-  key ([RFC 9449 §5](https://www.rfc-editor.org/rfc/rfc9449#section-5)).
+- **An identity assertion may be bound to a key itself.** One whose issuer put
+  a `cnf.jkt` in it is taken only with a proof of that key. One bound another
+  way, such as to a client's certificate, is refused as `invalid_grant`,
+  since this server checks no other method.
+- **A public client's refresh token is bound too.** The grant keeps the
+  thumbprint, so a refresh needs a proof of the same key, whichever of the
+  grant's tokens it presents. One without it is refused, and the grant stays
+  for the client that holds the key. A grant that is not bound yet is bound
+  from the first rotation with a proof on, and the token that rotation
+  replaced is no way around the key. A confidential client authenticates on
+  each refresh, so its refresh token is not bound, and it may change its key
+  ([RFC 9449 §5](https://www.rfc-editor.org/rfc/rfc9449#section-5)).
+- **Revoking needs no proof.** A public client revokes with the token alone
+  ([RFC 7009 §2.1](https://www.rfc-editor.org/rfc/rfc7009#section-2.1)), and
+  client libraries send no proof there. So whoever copied a bound refresh
+  token can end its grant, and not use it.
 - **The API and the MCP endpoint check the proof** of a request that sends
   `Authorization: DPoP`, and that its key is the one the token names. The
   scheme and the token must agree: a bound token sent as `Bearer` is refused,

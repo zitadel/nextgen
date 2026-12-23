@@ -157,6 +157,12 @@ func TestAssertionGrantService_Grant(t *testing.T) {
 		wantErr error
 	}{
 		{name: "granted", users: one, reach: stepEvents},
+		{
+			name: "granted_to_a_key", users: one, reach: stepEvents,
+			change: func(in *service.AssertionGrantInput) {
+				in.Key = service.KeyBinding{Thumbprint: "key_1", RefreshToken: true}
+			},
+		},
 
 		// An input the caller did not check whole is a fault of the server.
 		{name: "no_project", change: func(in *service.AssertionGrantInput) { in.ProjectID = "" }, wantErr: domain.ErrInternal(nil)},
@@ -320,7 +326,7 @@ func TestAssertionGrantService_Grant(t *testing.T) {
 			assert.InDelta(t, float64(delegation.ExpiresAt.Unix()), claims["exp"], 1)
 			delete(claims, "exp")
 			delete(claims, "iat")
-			assert.Equal(t, map[string]any{
+			want := map[string]any{
 				"iss":                              "https://zitadel.example.com/oauth",
 				"sub":                              "user_1",
 				"aud":                              []any{"https://zitadel.example.com/api/v1/mcp"},
@@ -328,7 +334,11 @@ func TestAssertionGrantService_Grant(t *testing.T) {
 				"scope":                            "team.read user.read",
 				"jti":                              "tkn_access",
 				service.AccessTokenDelegationClaim: "delegation_1",
-			}, claims, "the token names its delegation, and no session")
+			}
+			if input.Key.Thumbprint != "" {
+				want["cnf"] = map[string]any{"jkt": "key_1"}
+			}
+			assert.Equal(t, want, claims, "the token names its delegation, and no session")
 
 			require.Len(t, events, 2)
 			assert.Equal(t, domain.EventTypeAuthzDelegationCreated, events[0].EventType)

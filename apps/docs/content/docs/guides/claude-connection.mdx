@@ -67,7 +67,7 @@ The token endpoint answers Claude with an OAuth error. Claude shows it as a fail
 | Error | Why |
 | --- | --- |
 | `access_denied` | The assertion's email is not at one of the connection's domains, or no active platform user has it. Add the domain, or fix the person's email. |
-| `invalid_grant` | No connection trusts the issuer, or it is turned off; or the assertion is expired, lives longer than 5 minutes, was used before, or names another audience, client or tenant. |
+| `invalid_grant` | No connection trusts the issuer, or it is turned off; or the assertion is expired, lives longer than 5 minutes, was used before, names another audience, client or tenant, or is bound to a key the client did not prove. |
 | `invalid_target` | Claude asked for something other than Zitadel's MCP endpoint. |
 | `invalid_scope` | None of the scopes Claude asked for is a read scope. Scopes that write are left out of the token rather than refused, so this means Claude asked only for those, or for scopes that do not exist. |
 | `invalid_client` | Claude's client could not be identified: its client ID metadata document could not be read. |
