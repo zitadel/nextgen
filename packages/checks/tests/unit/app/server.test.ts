@@ -65,6 +65,8 @@ describe("startApp", () => {
 
     // Behind another command, as a package manager's script is.
     const app = await startApp("echo building && node app.mjs", dir, target);
+    // The request that found the app up is printed too, and may arrive after the answer.
+    await expect.poll(() => app.output()).toContain("asked");
     const before = app.printed();
     const said = await answers(target.origin);
 
