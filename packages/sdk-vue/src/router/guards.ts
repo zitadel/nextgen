@@ -124,18 +124,17 @@ function outcome(
  *
  * Use path routing; hash routing is not supported.
  *
- * @param options - Where the sign-in route is, and the account name, screen and team to open it
- *   with, passed on its URL as `account_name`, `flow_purpose` and `team_id`. An invalid
- *   `flowPurpose`, `accountName` or `teamId` is refused and nothing is navigated.
+ * @param options - Where the sign-in route is, and the account name and screen to open it with,
+ *   passed on its URL as `account_name` and `purpose`. An invalid `purpose` or `accountName` is
+ *   refused and nothing is navigated.
  * @returns A guard for a route's `beforeEnter`. Vue Router does not run it again when only the
  *   route's params or query change.
  * @throws {ZitadelRuntimeError} When the session stays unknown after a second read, on a server,
  *   with hash routing, when `loginPath` is not a router path, and when the sign-in route is behind the
  *   guard.
- * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
- *   purpose, `accountName` has more than 254 characters or a control or bidirectional control
- *   character, or `teamId` has more than 128 characters or a control or bidirectional control
- *   character.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `purpose` is neither `login`
+ *   nor `register`, or `accountName` has more than 254 characters or a control or bidirectional
+ *   control character.
  * @example
  * ```ts
  * import { signedIn } from "@zitadel/sdk-vue";
@@ -168,8 +167,7 @@ export function signedIn(
  * redirect leads back to the guarded page, the page opens. Everyone else gets the page, including
  * when the read fails twice and during server rendering: a sign-in page must stay reachable when
  * nobody can tell who is signed in. A signed-in visitor also gets the page when its URL carries
- * `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`, because
- * the sign-in component has a request to answer.
+ * `auth_request` or `sign_in`, because the sign-in component has a request to answer.
  *
  * @param options - Where a signed-in visitor goes.
  * @returns A guard for a route's `beforeEnter`. Vue Router does not run it again when only the

@@ -18,7 +18,7 @@ import { platformPaths } from "./platform-paths";
  *   #1300): the session cookie rides along, as in production.
  * - **Production** — the built console is embedded in the Go binary, which
  *   serves the API under `/api/v1` (`buildHTTPMux`, ADR 077). Requests go
- *   to `/api/v1/platform/flows`, `/api/v1/projects/{project_id}/sessions/me`, … on the same origin, carrying
+ *   to `/api/v1/platform/sign_ins`, `/api/v1/projects/{project_id}/sessions/me`, … on the same origin, carrying
  *   the session cookie and (on public-plane calls) the
  *   runtime-discovered publishable key.
  *

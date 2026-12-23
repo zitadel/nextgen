@@ -1,4 +1,5 @@
 import type { StoryObj } from "@storybook/web-components-vite";
+import { applySignInSettings } from "@zitadel/api-mock";
 import { html } from "lit";
 
 import {
@@ -38,8 +39,8 @@ type Story = StoryObj<OrchestratorArgs>;
 /**
  * The identifier step once a project has enabled providers: the buttons sit
  * under the email field, on the tenant's own surface rather than the bare
- * atom canvas. Choosing one asks the server for a redirect, which the mock
- * answers with an `sso-redirect` step.
+ * atom canvas. Choosing one asks the server for the provider's address and
+ * leaves the page for it.
  */
 export const WithSsoProviders: Story = { args: { sso: "on" } };
 
@@ -48,25 +49,34 @@ export const SignUpWithSsoProviders: Story = { args: { sso: "on", purpose: "regi
 
 /**
  * Coming back from the provider as a new identity: the step collects what the
- * provider did not supply, which is the name the schema wants and Google's
- * claim does not always carry.
+ * provider did not supply, which is the name this project's schema wants and
+ * Google's claim does not always carry.
  *
  * The browser's trip to the provider cannot happen inside a story — choosing a
  * button navigates the whole page to the authorization endpoint — so the mock
  * is put where the callback leaves it (`returnFromProvider`) and the
- * orchestrator resumes that flow, which is exactly what the real callback page
- * does with `?flow=<id>`.
+ * orchestrator resumes that sign-in, which is exactly what the page does with
+ * the `?sign_in=<id>` the callback sends it back with.
  */
 export const RegisterAfterProvider: Story = {
   args: { sso: "on" },
+  beforeEach: () => {
+    applySignInSettings({
+      providers: [{ slug: "google", name: "Google", template: "google" }],
+      fields: [
+        { name: "email", type: "email", required: true, autocomplete: "username" },
+        { name: "given_name", type: "text", required: true, autocomplete: "given-name" },
+      ],
+    });
+  },
   render: ({ purpose, variant, theme, previewState }) => {
-    const flowId = mock.returnFromProvider({ provider: "google", email: "ada@example.com" });
+    const attemptId = mock.returnFromProvider({ provider: "google", email: "ada@example.com" });
     return html`<zitadel-login
       variant=${variant}
       .purpose=${purpose}
       theme=${theme}
       preview-state=${previewState}
-      resume-flow-id=${flowId}
+      resume-attempt-id=${attemptId}
     ></zitadel-login>`;
   },
 };
@@ -79,13 +89,13 @@ export const RegisterAfterProvider: Story = {
 export const ConflictAfterProvider: Story = {
   args: { sso: "on" },
   render: ({ purpose, variant, theme, previewState }) => {
-    const flowId = mock.returnFromProvider({ provider: "google", email: "exists@example.com" });
+    const attemptId = mock.returnFromProvider({ provider: "google", email: "exists@example.com" });
     return html`<zitadel-login
       variant=${variant}
       .purpose=${purpose}
       theme=${theme}
       preview-state=${previewState}
-      resume-flow-id=${flowId}
+      resume-attempt-id=${attemptId}
     ></zitadel-login>`;
   },
 };

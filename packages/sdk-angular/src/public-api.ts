@@ -61,14 +61,14 @@ export type { ZitadelConfig, ZitadelProject } from "@zitadel/sdk-core/config";
 // deliberate list and core's internals (widget tags, standard-attribute
 // helpers, event-name constants) never leak through.
 export type {
-  ZitadelFlowPurpose,
-  ZitadelFlowStep,
-  ZitadelFlowBehavior,
-  ZitadelFlowCompleteDetail,
-  ZitadelFlowErrorDetail,
-  ZitadelFlowInputDetail,
-  ZitadelFlowRedirectDetail,
-  ZitadelFlowStepDetail,
+  ZitadelSignInPurpose,
+  ZitadelLoginStep,
+  ZitadelLoginBehavior,
+  ZitadelLoginCompleteDetail,
+  ZitadelLoginErrorDetail,
+  ZitadelLoginInputDetail,
+  ZitadelLoginRedirectDetail,
+  ZitadelLoginStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-core/types";

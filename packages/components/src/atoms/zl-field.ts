@@ -1,4 +1,4 @@
-import type { CreateFlow201StepFieldsItemType } from "@zitadel/api/generated/model";
+import type { CreateSignIn200FieldsItemType } from "@zitadel/api/generated/model";
 import { html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
@@ -9,7 +9,6 @@ import fieldStyles from "./zl-field.css?inline";
 
 import { emit } from "../internal/emit.js";
 import { FormAtom } from "../internal/form-atom.js";
-import { hookName } from "../internal/hook-name.js";
 import { nextUid } from "../internal/unique-id.js";
 import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, sharedStyles, surfaceStyles } from "../styles/index.js";
@@ -22,7 +21,7 @@ import type { IconName } from "./zl-icon.js";
  * Alias of the orval-generated wire enum for field types so the atom's
  * accepted `type` values track the API contract exactly.
  */
-export type ZlFieldType = CreateFlow201StepFieldsItemType;
+export type ZlFieldType = CreateSignIn200FieldsItemType;
 
 /** The HTML input for a wire type: the same name, except for `date_time`. */
 function nativeInputType(type: ZlFieldType): string {
@@ -58,7 +57,7 @@ export type ZlFieldInputDetail = { name: string; value: string };
  * Form participation: `<zl-field>` is a form-associated custom element.
  *
  * @fires {CustomEvent<ZlFieldInputDetail>} zl-input - The field value changed; carries the field name and value.
- * @fires {CustomEvent<ZlSubmitDetail>} zl-submit - A field affordance (e.g. forgot-password) requests a flow action.
+ * @fires {CustomEvent<ZlSubmitDetail>} zl-submit - A field affordance (e.g. forgot-password) requests an action.
  */
 @customElement("zl-field")
 export class ZlField extends FormAtom {
@@ -79,7 +78,7 @@ export class ZlField extends FormAtom {
   @property({ attribute: "forgot-password-label" }) accessor forgotPasswordLabel =
     "Forgot password?";
   /**
-   * Flow action the forgot-password link runs. Set it and the link stops being
+   * Action the forgot-password link runs. Set it and the link stops being
    * a navigation and becomes a step transition, emitting `zl-submit` like a
    * button does — the orchestrator's click delegation can't reach it, because
    * an event crossing this shadow boundary retargets to the host and its
@@ -503,10 +502,8 @@ export class ZlField extends FormAtom {
 
   private nativeInputTestId(): string | undefined {
     // Field host hooks use zitadel-field-*; native hooks can be name-first
-    // without colliding with the host, unlike action buttons. The hook
-    // token is normalised (x-auth-methods#password → password) while
-    // `name` stays the raw form key.
-    return this.nativeTestId("input", "input", hookName(this.name));
+    // without colliding with the host, unlike action buttons.
+    return this.nativeTestId("input", "input", this.name);
   }
 
   private dispatchNativeInput(source?: Event): void {

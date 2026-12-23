@@ -14,7 +14,7 @@ import "../atoms/zl-icon.js";
 
 /**
  * `<zitadel-logout>` — orchestrator-tier element that lets the signed-in user
- * sign out without touching the flow API.
+ * sign out without touching the sign-in calls.
  *
  * Reads the user's identity from the typed `getMySession` operation
  * (`GET /projects/{project_id}/sessions/me`, credentialed) — the same source as `<zitadel-session>`,
@@ -45,7 +45,7 @@ import "../atoms/zl-icon.js";
  * template's clone into its light DOM with `{{display}}`, `{{identifier}}`,
  * and `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy
  * aliases of the first two). Any element with `data-action="logout"` inside
- * the cloned template triggers the sign-out flow. This mirrors the
+ * the cloned template triggers the sign-out. This mirrors the
  * placeholder element's contract so existing markup keeps working.
  *
  * Default styles consume the `--zl-*` design tokens so tenant branding

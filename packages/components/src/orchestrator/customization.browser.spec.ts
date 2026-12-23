@@ -315,10 +315,10 @@ describe("<zitadel-login> host-app customisation (chromium)", () => {
     expect(link?.href).toBe(TENANT_FONT_HREF);
   });
 
-  it("emits flow events the host app can drive its own UI from", async () => {
+  it("emits step events the host app can drive its own UI from", async () => {
     const steps: string[] = [];
     const element = document.createElement("zitadel-login") as ZitadelLogin;
-    element.addEventListener("zitadel-flow-step", (event) => {
+    element.addEventListener("zitadel-login-step", (event) => {
       steps.push((event as CustomEvent<{ step: { name: string } }>).detail.step.name);
     });
     element.purpose = "login";

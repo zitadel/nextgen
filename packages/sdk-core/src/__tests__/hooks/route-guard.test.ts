@@ -33,7 +33,6 @@ const HOSTILE_PATHS: [string, string][] = [
 const REFUSED_OPTIONS: [string, ZitadelSignedInOptions][] = [
   ["an account name of 255 characters", { accountName: `secret-${"a".repeat(248)}` }],
   ["an account name with a control character", { accountName: "secret-ada\n" }],
-  ["a team id of 129 characters", { teamId: `secret-${"t".repeat(122)}` }],
 ];
 
 const PROJECT_ID = "core-guards";
@@ -59,11 +58,8 @@ async function answeredWith(session: typeof SIGNED_IN | null): Promise<void> {
 describe("hasPendingSignIn()", () => {
   it.each([
     ["auth_request in a query", ["auth_request=1"], true],
-    ["flow in a later query", ["a=1", "flow=abc"], true],
-    ["a signed-in purpose in a query", ["flow_purpose=reauth"], true],
-    ["a signed-in purpose in a later query", ["a=1", "flow_purpose=reauth"], true],
-    ["an unknown purpose in a query", ["flow_purpose=foo"], false],
-    ["the login purpose in a query", ["flow_purpose=login"], false],
+    ["sign_in in a later query", ["a=1", "sign_in=abc"], true],
+    ["a purpose in a query", ["purpose=register"], false],
     ["no pending parameter", ["a=1", "b=2"], false],
     ["no query", [], false],
   ])("answers %s", (_name, queries, expected) => {
@@ -71,7 +67,7 @@ describe("hasPendingSignIn()", () => {
   });
 
   it("skips a missing query", () => {
-    expect(hasPendingSignIn(undefined, new URLSearchParams("flow=abc"))).toBe(true);
+    expect(hasPendingSignIn(undefined, new URLSearchParams("sign_in=abc"))).toBe(true);
     expect(hasPendingSignIn(undefined)).toBe(false);
   });
 });
@@ -197,12 +193,12 @@ describe("guardRoute() for signedIn", () => {
 
     await expect(
       guardRoute("signedIn", {
-        options: { accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" },
+        options: { accountName: "ada@example.com", purpose: "register" },
         url: "/profile",
       }),
     ).resolves.toMatchObject({
       action: "redirect",
-      to: "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Fprofile",
+      to: "/login?account_name=ada%40example.com&purpose=register&next=%2Fprofile",
     });
   });
 
@@ -220,7 +216,7 @@ describe("guardRoute() for signedIn", () => {
 
     await expect(
       guardRoute("signedIn", {
-        options: { accountName: "ada\n", teamId: "t".repeat(129) },
+        options: { accountName: "ada\n" },
         url: "/profile",
       }),
     ).resolves.toMatchObject({ action: "open" });
@@ -346,7 +342,7 @@ describe("guardRoute() for signedOut", () => {
     ).resolves.toMatchObject({ action: "redirect", to: "/profile" });
   });
 
-  it.each(["auth_request=abc", "flow=abc", "flow_purpose=reauth"])(
+  it.each(["auth_request=abc", "sign_in=abc"])(
     "opens for a signed-in visitor whose URL carries %s",
     async (query) => {
       await answeredWith(SIGNED_IN);

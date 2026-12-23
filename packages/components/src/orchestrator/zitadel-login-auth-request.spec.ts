@@ -1,14 +1,15 @@
 import {
   applyBranding,
+  applySession,
   clearBranding,
+  clearSession,
+  clearSignInSettings,
   MOCK_AUTHORIZATION_CODE,
   setupMockHandlers,
   type MockAuthRequest,
   type MockHandle,
 } from "@zitadel/api-mock";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
-import type { CreateFlow201 } from "@zitadel/api/generated/model";
-import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,12 +23,12 @@ import type { ZitadelLogin } from "./zitadel-login.js";
 /**
  * A sign-in that answers an OAuth authorization request: the page was opened
  * by the authorization endpoint with `?auth_request=<handle>`, the server may
- * put a `consent` step before its answer, and the flow ends in a redirect to
- * the client. The mock API plays the server, with the request a test opens.
+ * ask for the person's consent, and the sign-in ends in a redirect to the
+ * client. The mock API plays the server, with the request a test opens.
  */
 
-const API = "https://flow.test.invalid";
-const ISSUER = "https://flow.test.invalid/oauth";
+const API = "https://sign-in.test.invalid";
+const ISSUER = "https://sign-in.test.invalid/oauth";
 
 const REQUEST: MockAuthRequest = {
   id: "authreq_1",
@@ -47,12 +48,17 @@ let navigations: { target: string; seen: string[] }[];
 let assign: ReturnType<typeof vi.fn>;
 const realLocation = window.location;
 
-/** What reached the server, in order: each request's kind, and a submit's action. */
+/** What reached the server, in order: each call, and what a `verifySignIn` sent. */
 function seen(): string[] {
   return mock.getCaptured().map((request) => {
-    return request.kind === "submitFlowStep" ? `submit:${request.body.action}` : request.kind;
+    if (request.kind !== "verifySignIn") return request.kind;
+    const { consent } = request.body;
+    return `verify:${consent?.decision ?? Object.keys(request.body).join("+")}`;
   });
 }
+
+/** The calls of a person who signs in as far as the consent. */
+const SIGNED_IN = ["createSignIn", "verify:identifier+password"];
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
@@ -62,6 +68,8 @@ beforeEach(() => {
   mock = setupMockHandlers({ iss: ISSUER });
   server.resetHandlers(...mock.handlers);
   clearBranding();
+  clearSignInSettings();
+  clearSession();
   mock.openAuthRequest(REQUEST);
   navigations = [];
   assign = vi.fn((target: string) => navigations.push({ target, seen: seen() }));
@@ -76,13 +84,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Opens the login page at `path` and waits for its flow to start. */
+/** Opens the login page at `path` and waits for its sign-in to start. */
 async function open(path: string): Promise<void> {
   history.replaceState(null, "", path);
   const { location } = window;
   Object.defineProperty(window, "location", { configurable: true, value: { ...location, assign } });
   document.body.appendChild(element);
-  await vi.waitFor(() => expect(seen()).toContain("createFlow"));
+  await vi.waitFor(() => expect(seen()).toContain("createSignIn"));
   await element.updateComplete;
 }
 
@@ -142,12 +150,13 @@ async function tick(summary: ZlConsent, name: string, checked: boolean): Promise
   await summary.updateComplete;
 }
 
-/** The fields of the accept that reached the server. */
-function acceptedFields(): unknown {
-  const accept = mock
-    .getCaptured()
-    .find((request) => request.kind === "submitFlowStep" && request.body.action === "accept");
-  return accept?.kind === "submitFlowStep" ? accept.body.fields : undefined;
+/** The permissions the accept that reached the server names. */
+function acceptedScopes(): string[] | undefined {
+  for (const request of mock.getCaptured()) {
+    if (request.kind !== "verifySignIn" || !request.body.consent) continue;
+    if (request.body.consent.decision === "accept") return request.body.consent.scopes;
+  }
+  return undefined;
 }
 
 function shown(summary: ZlConsent, testid: string): string | undefined {
@@ -155,22 +164,56 @@ function shown(summary: ZlConsent, testid: string): string | undefined {
 }
 
 describe("the request's handle", () => {
-  it("is sent with the flow the page starts", async () => {
+  it("is sent with the first call", async () => {
     await open("/login?auth_request=authreq_1&next=%2Fprojects");
     expect(mock.getCaptured()[0]).toEqual({
-      kind: "createFlow",
+      kind: "createSignIn",
       projectId: "demo-project",
-      body: { purpose: "login", auth_request_id: "authreq_1" },
+      body: { can: expect.arrayContaining(["consent"]), auth_request_id: "authreq_1" },
     });
+  });
+
+  it("is sent with the first call of a sign-up as well", async () => {
+    element.purpose = "register";
+    history.replaceState(null, "", "/login?auth_request=authreq_1");
+    document.body.appendChild(element);
+
+    await vi.waitFor(() => expect(seen()).toEqual(["createSignUp"]));
+    expect(mock.getCaptured()[0]).toMatchObject({ body: { auth_request_id: "authreq_1" } });
   });
 
   it("is left out when the page was not opened for a request", async () => {
     await open("/login");
     expect(mock.getCaptured()[0]).toEqual({
-      kind: "createFlow",
+      kind: "createSignIn",
       projectId: "demo-project",
-      body: { purpose: "login" },
+      body: { can: expect.any(Array) },
     });
+  });
+});
+
+describe("what the application wishes", () => {
+  it("opens the sign-up with prompt=create, and the sign-in once the person chooses it", async () => {
+    mock.openAuthRequest({ ...REQUEST, sign_up: true });
+    await open("/login?auth_request=authreq_1");
+    const title = () => root().querySelector(".zl-card-title")?.textContent;
+    await vi.waitFor(() => expect(title()).toBe("Create your account"));
+
+    press("sign_in");
+
+    await vi.waitFor(() => expect(title()).toBe("Sign in"));
+    expect(seen()).toEqual(["createSignIn", "createSignUp", "createSignIn"]);
+  });
+
+  it("fills in the login name it expects", async () => {
+    mock.openAuthRequest({ ...REQUEST, login_hint: "alice@example.com" });
+    await open("/login?auth_request=authreq_1");
+
+    await vi.waitFor(() =>
+      expect(root().querySelector('zl-field[name="email"]')?.getAttribute("value")).toBe(
+        "alice@example.com",
+      ),
+    );
   });
 });
 
@@ -229,19 +272,24 @@ describe("the application that asks", () => {
     const texts = await Translations.load("en");
     const description_key = "register-sso.description";
     const fields = [
-      { name: "email", type: "email", text_key: "register.field.email", autocomplete: "username" },
+      {
+        name: "email",
+        type: "email",
+        text_key: "register.field.email",
+        autocomplete: "username",
+        required: true,
+      },
     ] as const;
 
-    expect(stepTexts({ description_key }, fields, texts, true).description_key).toBe(
-      description_key,
-    );
+    const step = { title_key: "register-sso.title", description_key };
+    expect(stepTexts(step, fields, texts, true).description_key).toBe(description_key);
   });
 });
 
 describe("a request this browser cannot answer", () => {
   it("says what happened and what to do, in place of the server's message", async () => {
     const failed = vi.fn();
-    element.addEventListener("zitadel-flow-error", failed);
+    element.addEventListener("zitadel-login-error", failed);
     await open("/login?auth_request=authreq_gone");
 
     const message =
@@ -369,7 +417,7 @@ describe("the consent step", () => {
     // and the visitor is taken to the choice instead.
     pressPrimary();
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(seen()).not.toContain("submit:accept");
+    expect(seen()).not.toContain("verify:accept");
     const write = summary.shadowRoot!.querySelector<HTMLInputElement>(
       '[data-testid="zitadel-consent-scope-user.write"]',
     )!;
@@ -393,17 +441,10 @@ describe("the consent step", () => {
   // Its step stands, so the visitor chooses again or denies.
   it("keeps the step when the server refuses the grant, and says why", async () => {
     const summary = await signIn();
-    server.use(
-      http.post(
-        "*/flows/:id/submit",
-        () =>
-          HttpResponse.json(
-            { code: "flow.consent_scopes_invalid", message: "The scopes are invalid." },
-            { status: 400 },
-          ),
-        { once: true },
-      ),
-    );
+    mock.refuseNextSignInCall(400, {
+      code: "flow.consent_scopes_invalid",
+      message: "The scopes are invalid.",
+    });
 
     pressPrimary();
 
@@ -548,8 +589,8 @@ describe("the consent step's choice under a project's own template", () => {
 
     expect(first!.formValue).toBe("user.read");
     pressPrimary();
-    await vi.waitFor(() => expect(seen()).toContain("submit:accept"));
-    expect(acceptedFields()).toEqual({ scopes: ["user.read"] });
+    await vi.waitFor(() => expect(seen()).toContain("verify:accept"));
+    expect(acceptedScopes()).toEqual(["user.read"]);
   });
 
   it("keeps allow in step with a choice the template left unnamed", async () => {
@@ -577,13 +618,7 @@ describe("the answer", () => {
     expect(answer.searchParams.get("code")).toBe(MOCK_AUTHORIZATION_CODE);
     expect(answer.searchParams.get("state")).toBe("s");
     expect(answer.searchParams.get("iss")).toBe(ISSUER);
-    expect(navigations[0]!.seen).toEqual([
-      "createFlow",
-      "submit:submit",
-      "submit:submit",
-      "submit:accept",
-      "exchangeHandoff",
-    ]);
+    expect(navigations[0]!.seen).toEqual([...SIGNED_IN, "verify:accept", "exchangeHandoff"]);
   });
 
   it("names the scopes the person ticked", async () => {
@@ -598,13 +633,8 @@ describe("the answer", () => {
 
     pressPrimary();
 
-    await vi.waitFor(() => expect(seen()).toContain("submit:accept"));
-    const accept = mock
-      .getCaptured()
-      .find((request) => request.kind === "submitFlowStep" && request.body.action === "accept");
-    expect(accept?.kind === "submitFlowStep" && accept.body.fields).toEqual({
-      scopes: ["user.read"],
-    });
+    await vi.waitFor(() => expect(seen()).toContain("verify:accept"));
+    expect(acceptedScopes()).toEqual(["user.read"]);
   });
 
   // A client that names no API asks for no API scope: staying connected, or
@@ -620,13 +650,13 @@ describe("the answer", () => {
 
     pressPrimary();
 
-    await vi.waitFor(() => expect(seen()).toContain("submit:accept"));
-    expect(acceptedFields()).toEqual({ scopes: [] });
+    await vi.waitFor(() => expect(seen()).toContain("verify:accept"));
+    expect(acceptedScopes()).toEqual([]);
   });
 
   it("is not followed when the exchange fails", async () => {
     const failed = vi.fn();
-    element.addEventListener("zitadel-flow-error", failed);
+    element.addEventListener("zitadel-login-error", failed);
     await signIn();
     mock.failNextExchange();
 
@@ -653,54 +683,20 @@ describe("the answer", () => {
     const refusal = new URL(navigations[0]!.target);
     expect(refusal.searchParams.get("error")).toBe("access_denied");
     expect(refusal.searchParams.get("code")).toBeNull();
-    expect(navigations[0]!.seen).toEqual([
-      "createFlow",
-      "submit:submit",
-      "submit:submit",
-      "submit:deny",
-    ]);
+    expect(navigations[0]!.seen).toEqual([...SIGNED_IN, "verify:deny"]);
   });
 
-  it("of a flow for no request leaves the handoff to the host, as before", async () => {
-    // The mock ends a flow that answers no request on its `done` step, so the
-    // redirect a project's own flow may end in is served for this one start.
-    const redirected: CreateFlow201 = {
-      id: "flow_1",
-      session_id: "sess_1",
-      step: {
-        name: "done",
-        texts: { title_key: "done.title" },
-        complete: "redirect",
-        fields: [],
-        actions: [],
-        gates: {},
-      },
-      redirect_uri: "https://app.example.invalid/welcome",
-      handoff_token: "handoff_1",
-      handoff_token_expires_at: "2030-01-01T00:00:00Z",
-    };
-    let started = false;
-    server.use(
-      http.post(
-        "*/flows",
-        () => {
-          started = true;
-          return HttpResponse.json(redirected, { status: 201 });
-        },
-        { once: true },
-      ),
-    );
-    history.replaceState(null, "", "/login");
-    const { location } = window;
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...location, assign },
-    });
-    document.body.appendChild(element);
+  it("comes at once for a person who is signed in, when the project's own client asks", async () => {
+    applySession({ session_id: "sess_1", project_id: "demo-project", user_id: "user_1" });
+    mock.openAuthRequest({ ...REQUEST, client: { ...REQUEST.client, first_party: true } });
+
+    await open("/login?auth_request=authreq_1");
 
     await vi.waitFor(() => expect(assign).toHaveBeenCalled());
-    expect(started).toBe(true);
-    expect(navigations[0]).toEqual({ target: "https://app.example.invalid/welcome", seen: [] });
+    const answer = new URL(navigations[0]!.target);
+    expect(answer.searchParams.get("code")).toBe(MOCK_AUTHORIZATION_CODE);
+    // The session holds the sign-in already, so there is nothing to exchange.
+    expect(navigations[0]!.seen).toEqual(["createSignIn"]);
   });
 
   it("to the project's own client needs no consent, and still waits for the handoff", async () => {
@@ -711,11 +707,6 @@ describe("the answer", () => {
 
     await vi.waitFor(() => expect(assign).toHaveBeenCalled());
     expect(root().querySelector("zl-consent")).toBeNull();
-    expect(navigations[0]!.seen).toEqual([
-      "createFlow",
-      "submit:submit",
-      "submit:submit",
-      "exchangeHandoff",
-    ]);
+    expect(navigations[0]!.seen).toEqual([...SIGNED_IN, "exchangeHandoff"]);
   });
 });

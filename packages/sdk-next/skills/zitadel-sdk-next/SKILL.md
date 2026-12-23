@@ -100,7 +100,7 @@ async function Greeting() {
 }
 ```
 
-To guard a page, call `ensureAuthenticated()` instead. It returns the signed-in state, so `session` needs no null check. A signed-out visitor goes to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. A session that cannot be judged yet never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because Next.js cannot answer `503` from a page. `ensureUnauthenticated({ redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` stays. Both take only options and are awaited. The middleware `matcher` must cover the guarded route, because the guard reads the visited URL from `x-zitadel-request-url`.
+To guard a page, call `ensureAuthenticated()` instead. It returns the signed-in state, so `session` needs no null check. A signed-out visitor goes to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. A session that cannot be judged yet never redirects and throws `E_ZITADEL_ENSURE_SESSION_UNKNOWN`, because Next.js cannot answer `503` from a page. `ensureUnauthenticated({ redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `sign_in` stays. Both take only options and are awaited. The middleware `matcher` must cover the guarded route, because the guard reads the visited URL from `x-zitadel-request-url`.
 
 **3. Seed client components** by rendering `ZitadelProvider` (server-only — it
 strips the raw token before the server→client boundary) in your root layout,
@@ -156,15 +156,15 @@ Each widget event reaches the callback in the last column, which receives the ev
 
 | Widget event | Fires when | Detail | Widgets | Callback |
 | --- | --- | --- | --- | --- |
-| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step }` | Login | `onFlowStep` |
-| `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `onFlowInput` |
-| `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onFlowComplete` |
-| `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
-| `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
+| `zitadel-login-step` | The login shows a step, the first one included. | `{ step }` | Login | `onLoginStep` |
+| `zitadel-login-input` | The visitor edits a field. | `{ name, value }` | Login | `onLoginInput` |
+| `zitadel-login-complete` | The sign-in succeeded. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onLoginComplete` |
+| `zitadel-login-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onLoginRedirect` |
+| `zitadel-login-error` | The sign-in failed. | `{ message }` | Login | `onLoginError` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
 
 ```tsx
-<ZitadelLogin project={project} theme="light" onFlowComplete={(detail) => track(detail)} />
+<ZitadelLogin project={project} theme="light" onLoginComplete={(detail) => track(detail)} />
 ```
 
 ## Read these, don't guess
@@ -223,7 +223,7 @@ Confirm names against those before writing code.
   unknown, not signed out, and its `error` status means no answer yet, so never
   redirect to sign-in on `error` and keep no auth state of your own. A sign-out
   in place updates every component by itself: the hook shares the session with `signOut()` and the stock session and logout
-  components, so it shows their sign-out without another read. It does not read again on the flow-complete event,
+  components, so it shows their sign-out without another read. It does not read again on the `zitadel-login-complete` event,
   which fires before the sign-in is exchanged for the session cookie; an app
   that completes a sign-in in place and exchanges the handoff itself calls
   `refresh` once its exchange is done. It reads the project that

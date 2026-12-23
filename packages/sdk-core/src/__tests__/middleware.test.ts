@@ -60,7 +60,6 @@ const HOSTILE_PATHS: [string, string][] = [
 const REFUSED_OPTIONS: [string, ZitadelEnsureAuthenticatedOptions][] = [
   ["an account name of 255 characters", { accountName: `secret-${"a".repeat(248)}` }],
   ["an account name with a control character", { accountName: "secret-ada\n" }],
-  ["a team id of 129 characters", { teamId: `secret-${"t".repeat(122)}` }],
 ];
 
 /** The upstream response headers for one proxied call. */
@@ -78,32 +77,32 @@ describe("filterResponseHeaders", () => {
     // sign-in started on. It is a top-level navigation with no JavaScript in
     // the loop, so dropping this header leaves the browser on an empty page.
     const filtered = filterResponseHeaders(
-      upstream({ location: `${APP}/login?flow=flow_123` }),
+      upstream({ location: `${APP}/login?sign_in=att_123` }),
       CALLBACK,
     );
 
-    expect(filtered.get("location")).toBe(`${APP}/login?flow=flow_123`);
+    expect(filtered.get("location")).toBe(`${APP}/login?sign_in=att_123`);
   });
 
   it("resolves a path-relative redirect against the request, not the origin root", () => {
     // RFC 3986 §5: a relative reference resolves against the URL it came from.
-    // `next?flow=x` answered to `/__nextgen/idp/google/callback` means a sibling of
+    // `next?sign_in=x` answered to `/__nextgen/idp/google/callback` means a sibling of
     // that path, and resolving from `/` would send the browser elsewhere.
     expect(
-      filterResponseHeaders(upstream({ location: "next?flow=x" }), CALLBACK).get("location"),
-    ).toBe(`${APP}/__nextgen/idp/google/next?flow=x`);
+      filterResponseHeaders(upstream({ location: "next?sign_in=x" }), CALLBACK).get("location"),
+    ).toBe(`${APP}/__nextgen/idp/google/next?sign_in=x`);
   });
 
   it("keeps a query-only reference on the same path", () => {
-    expect(filterResponseHeaders(upstream({ location: "?flow=x" }), CALLBACK).get("location")).toBe(
-      `${APP}/__nextgen/idp/google/callback?flow=x`,
-    );
+    expect(
+      filterResponseHeaders(upstream({ location: "?sign_in=x" }), CALLBACK).get("location"),
+    ).toBe(`${APP}/__nextgen/idp/google/callback?sign_in=x`);
   });
 
   it("makes a root-relative redirect absolute, because Next rejects a relative one", () => {
     expect(
-      filterResponseHeaders(upstream({ location: "/login?flow=x" }), CALLBACK).get("location"),
-    ).toBe(`${APP}/login?flow=x`);
+      filterResponseHeaders(upstream({ location: "/login?sign_in=x" }), CALLBACK).get("location"),
+    ).toBe(`${APP}/login?sign_in=x`);
   });
 
   it("keeps the path but never the origin an upstream named", () => {
@@ -113,10 +112,10 @@ describe("filterResponseHeaders", () => {
     // redirect dropped for naming an origin this process cannot recognise.
     expect(
       filterResponseHeaders(
-        upstream({ location: "http://zitadel.internal:8080/login?flow=x" }),
+        upstream({ location: "http://zitadel.internal:8080/login?sign_in=x" }),
         CALLBACK,
       ).get("location"),
-    ).toBe(`${APP}/login?flow=x`);
+    ).toBe(`${APP}/login?sign_in=x`);
   });
 
   it("cannot be turned into a redirect off this app", () => {
@@ -286,14 +285,12 @@ describe("loginRedirectUrl", () => {
   it("puts the sign-in options beside next, the same URL ensureAuthenticated() builds", () => {
     const url = loginRedirectUrl("/login", `${APP}/admin?tab=x`, {
       accountName: "ada@example.com",
-      flowPurpose: "register",
-      teamId: "team-1",
+      purpose: "register",
     });
 
     expect(Object.fromEntries(url.searchParams)).toEqual({
       account_name: "ada@example.com",
-      flow_purpose: "register",
-      team_id: "team-1",
+      purpose: "register",
       next: "/admin?tab=x",
     });
   });
@@ -305,9 +302,8 @@ describe("loginRedirectUrl", () => {
   });
 
   it.each([
-    ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
+    ["a purpose there is none of", { purpose: "foo" }],
     ["an accountName with a control character", { accountName: "ada\n@example.com" }],
-    ["a teamId with a control character", { teamId: "team\n1" }],
   ])("refuses %s without echoing the value", (_name, options) => {
     let thrown: unknown;
     try {
@@ -381,8 +377,8 @@ describe("proxyRoute", () => {
   const METADATA = "/.well-known/oauth-authorization-server";
 
   it("sends a path under the proxy path to the server without the prefix", () => {
-    expect(proxyRoute("/__nextgen/api/v1/flows", options)).toMatchObject({
-      path: "/api/v1/flows",
+    expect(proxyRoute("/__nextgen/api/v1/sign_ins", options)).toMatchObject({
+      path: "/api/v1/sign_ins",
       refused: false,
     });
     expect(proxyRoute("/__nextgen", options)).toMatchObject({ path: "", refused: false });
@@ -455,7 +451,7 @@ describe("proxyRoute", () => {
     const anonymous = { ...options, projectId: undefined };
     expect(proxyRoute("/__nextgen/oauth/proj_app/authorize", anonymous)?.refused).toBe(true);
     expect(proxyRoute(`${METADATA}/__nextgen/oauth/proj_app`, anonymous)?.refused).toBe(true);
-    expect(proxyRoute("/__nextgen/api/v1/flows", anonymous)?.refused).toBe(false);
+    expect(proxyRoute("/__nextgen/api/v1/sign_ins", anonymous)?.refused).toBe(false);
   });
 
   it("follows a proxy path of the app's own", () => {
@@ -470,7 +466,7 @@ describe("proxyRoute", () => {
 
   it("names the proxy path and the login page's path in the headers", () => {
     expect(
-      proxyRoute("/__nextgen/api/v1/flows", { ...options, loginPath: "/signin?from=app#top" })
+      proxyRoute("/__nextgen/api/v1/sign_ins", { ...options, loginPath: "/signin?from=app#top" })
         ?.headers,
     ).toEqual({ "x-forwarded-prefix": "/__nextgen", "x-zitadel-login-path": "/signin" });
   });
@@ -493,7 +489,7 @@ describe("proxyRoute", () => {
       const route = await fresh();
       const anonymous = { ...options, projectId: undefined };
 
-      route("/__nextgen/api/v1/flows", anonymous);
+      route("/__nextgen/api/v1/sign_ins", anonymous);
       expect(logged).not.toHaveBeenCalled();
 
       route("/__nextgen/oauth/proj_app/authorize", anonymous);
@@ -506,7 +502,7 @@ describe("proxyRoute", () => {
       const route = await fresh();
       const custom = { ...options, proxyPath: "/auth" };
 
-      route("/auth/api/v1/flows", custom);
+      route("/auth/api/v1/sign_ins", custom);
       route("/auth/oauth/proj_other/authorize", custom);
       expect(logged).not.toHaveBeenCalled();
 
@@ -607,8 +603,8 @@ describe("requiresProjectSecret", () => {
   it.each([
     ["GET", "/projects/proj_app/sessions/exchange"],
     ["PUT", "/projects/proj_app/sessions/exchange"],
-    ["POST", "/v1/flows"],
-    ["GET", "/v1/flows"],
+    ["POST", "/v1/sign_ins"],
+    ["GET", "/v1/sign_ins"],
     ["POST", "/projects/proj_app/sessions/exchange/"],
     ["POST", "/projects/proj_app/sessions/exchangex"],
     ["POST", "/sessions"],
@@ -1065,15 +1061,15 @@ describe("proxySessionCookies", () => {
   /** The server's session cookie on a loopback host, where the Console keeps its own. */
   const SHARED = "zitadel_session";
   const UPSTREAM = { url: "http://auth.test", timeoutMs: 1000 };
-  const HTTPS_APP = "https://app.example.com/__nextgen/flows";
+  const HTTPS_APP = "https://app.example.com/__nextgen/sign_ins";
 
   function proxied(overrides: Partial<ZitadelProxiedRequest> = {}): ZitadelProxiedRequest {
     return {
       method: "GET",
-      path: "/flows",
+      path: "/sign_ins",
       search: "",
       cookie: null,
-      requestUrl: "http://localhost:3000/__nextgen/flows",
+      requestUrl: "http://localhost:3000/__nextgen/sign_ins",
       ...overrides,
     };
   }
@@ -1088,12 +1084,14 @@ describe("proxySessionCookies", () => {
 
   it("sends the project's session cookie up once, under the server's canonical name", () => {
     const cookies = proxySessionCookies(
-      proxied({ cookie: `theme=dark; ${OWN}=mine; _zflow_flow_1=f` }),
+      proxied({ cookie: `theme=dark; ${OWN}=mine; _zsignin_att_1=f` }),
       PROJECT,
       UPSTREAM,
     );
 
-    expect(cookies.upstreamCookie).toBe("theme=dark; _zflow_flow_1=f; __Host-zitadel_session=mine");
+    expect(cookies.upstreamCookie).toBe(
+      "theme=dark; _zsignin_att_1=f; __Host-zitadel_session=mine",
+    );
   });
 
   it("sends the project's session cookie of an https app up under the same name", () => {
@@ -1114,12 +1112,12 @@ describe("proxySessionCookies", () => {
     ],
   ])("keeps %s session cookies back", (_label, sessions) => {
     const cookies = proxySessionCookies(
-      proxied({ cookie: `${sessions}; _zflow_flow_1=f` }),
+      proxied({ cookie: `${sessions}; _zsignin_att_1=f` }),
       PROJECT,
       UPSTREAM,
     );
 
-    expect(cookies.upstreamCookie).toBe("_zflow_flow_1=f");
+    expect(cookies.upstreamCookie).toBe("_zsignin_att_1=f");
   });
 
   // Any sibling host can plant an unprefixed cookie, and an https app never
@@ -1161,12 +1159,12 @@ describe("proxySessionCookies", () => {
       const cookies = proxySessionCookies(proxied(), PROJECT, UPSTREAM);
 
       const { setCookies } = await cookies.toBrowser(
-        answer(200, {}, [setCookie, "_zflow_flow_1=; Path=/; Max-Age=0"]),
+        answer(200, {}, [setCookie, "_zsignin_att_1=; Path=/; Max-Age=0"]),
       );
 
       expect(setCookies).toEqual([
         `${OWN}=tok; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax`,
-        "_zflow_flow_1=; Path=/; Max-Age=0",
+        "_zsignin_att_1=; Path=/; Max-Age=0",
       ]);
     },
   );
@@ -2314,18 +2312,14 @@ describe("assertSignInOptions", () => {
   it.each([
     ["no options", undefined],
     ["empty options", {}],
-    [
-      "acceptable options",
-      { accountName: "ada@example.com", flowPurpose: "register", teamId: "t" },
-    ],
+    ["acceptable options", { accountName: "ada@example.com", purpose: "register" }],
   ])("accepts %s", (_name, options) => {
     expect(() => assertSignInOptions(options as never)).not.toThrow();
   });
 
   it.each([
-    ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
+    ["a purpose there is none of", { purpose: "foo" }],
     ["an accountName with a control character", { accountName: "ada\n@example.com" }],
-    ["a teamId with a control character", { teamId: "team\n1" }],
   ])("refuses %s without echoing the value", (_name, options) => {
     let thrown: unknown;
     try {
@@ -2430,11 +2424,11 @@ describe("decideEnsureAuthenticated", () => {
     expect(
       decideEnsureAuthenticated(
         { auth: signedOut, url: `${APP}/reports` },
-        { accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" },
+        { accountName: "ada@example.com", purpose: "register" },
       ),
     ).toEqual({
       action: "redirect",
-      to: "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Freports",
+      to: "/login?account_name=ada%40example.com&purpose=register&next=%2Freports",
     });
   });
 
@@ -2442,7 +2436,7 @@ describe("decideEnsureAuthenticated", () => {
     expect(
       decideEnsureAuthenticated(
         { auth: signedOut, url: `${APP}/reports` },
-        { accountName: undefined, flowPurpose: undefined, teamId: undefined },
+        { accountName: undefined, purpose: undefined },
       ),
     ).toEqual({ action: "redirect", to: "/login?next=%2Freports" });
   });
@@ -2467,7 +2461,6 @@ describe("decideEnsureAuthenticated", () => {
         { auth: signedIn, url: `${APP}/reports` },
         {
           accountName: "ada\n",
-          teamId: "t".repeat(129),
         },
       ),
     ).toEqual({ action: "open", auth: signedIn });
@@ -2623,7 +2616,9 @@ describe("decideEnsureUnauthenticated", () => {
   });
 
   it("stays on a request path that starts with two slashes and carries a pending sign-in", () => {
-    expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}//login?flow=abc` })).toEqual({
+    expect(
+      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}//login?sign_in=abc` }),
+    ).toEqual({
       action: "open",
       auth: signedIn,
     });
@@ -2642,13 +2637,13 @@ describe("decideEnsureUnauthenticated", () => {
     expect(
       decideEnsureUnauthenticated(
         { auth: signedIn, url: `${APP}/_serverFn/abc` },
-        { pageUrl: "/login?flow=abc" },
+        { pageUrl: "/login?sign_in=abc" },
       ),
     ).toEqual({ action: "open", auth: signedIn });
   });
 
-  it.each(["flow_purpose=foo", "flow_purpose=login", "flow_purpose=register"])(
-    "redirects a signed-in visitor when the purpose needs no signed-in visitor: %s",
+  it.each(["purpose=login", "purpose=register"])(
+    "redirects a signed-in visitor whatever the purpose: %s",
     (query) => {
       expect(
         decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
@@ -2676,13 +2671,7 @@ describe("decideEnsureUnauthenticated", () => {
     });
   });
 
-  it.each([
-    "auth_request=abc",
-    "flow=abc",
-    "flow_purpose=reauth",
-    "flow_purpose=link_account",
-    "flow_purpose=profiling",
-  ])("keeps a pending sign-in open: %s", (query) => {
+  it.each(["auth_request=abc", "sign_in=abc"])("keeps a pending sign-in open: %s", (query) => {
     expect(
       decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
     ).toBe("open");

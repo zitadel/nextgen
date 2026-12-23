@@ -58,15 +58,15 @@ export function describeEdgeRender(render: EdgeRender): void {
       },
     );
 
-    it("writes the purpose and the resumed flow into the login markup", async () => {
+    it("writes the purpose and the resumed sign-in into the login markup", async () => {
       const html = await render("login", {
         projectId: "p1",
         proxyPath: "/px",
         purpose: "register",
-        resumeFlowId: "flow_123",
+        resumeAttemptId: "att_123",
       });
       expect(html).toContain('purpose="register"');
-      expect(html).toContain('resume-flow-id="flow_123"');
+      expect(html).toContain('resume-attempt-id="att_123"');
     });
 
     it("omits the language when none is set", async () => {

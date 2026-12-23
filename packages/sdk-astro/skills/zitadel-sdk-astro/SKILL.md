@@ -103,7 +103,7 @@ if ("redirect" in guard) {
 
 `ensureUnauthenticated(Astro, { redirectTo })` is the mirror for a sign-in page: it returns
 `{ redirect }` for a signed-in visitor (sent to `redirectTo`, default `/`), and `undefined`
-when a sign-in is pending through `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`, or the visitor is signed out.
+when a sign-in is pending through `auth_request` or `sign_in`, or the visitor is signed out.
 Keep `getAuth(Astro)` to read the state without stopping the request, and pass only
 client-safe fields to an island, never the raw token.
 

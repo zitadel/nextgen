@@ -95,7 +95,7 @@ variables below.
 ### Console sign-in (Console ADR 0003)
 
 Console users sign in through the embedded `<zitadel-login>` widget on
-`/login` (via `@zitadel/sdk-react`). Completing the flow exchanges the
+`/login` (via `@zitadel/sdk-react`). Completing the sign-in exchanges the
 widget's handoff token for the HttpOnly session cookie; the
 pathless `_authed` layout guards every screen by confirming that cookie
 against `GET /sessions/me` and redirects unauthenticated visitors to
@@ -156,7 +156,7 @@ production build.
 
 The runtime document also carries the default project's **publishable key**
 (root ADR 036): a browser-safe, origin-scoped bearer the login widget sends
-on flow calls and the handoff exchange. Sign-in therefore needs no server-side
+on the sign-in calls and the handoff exchange. Sign-in therefore needs no server-side
 credential either. The server serves the document whether or not it embeds the
 console.
 
@@ -200,7 +200,7 @@ turbo run dev --filter=@zitadel/console      # terminal 2
 
 Fast and offline, and the full sign-in loop works (the mock serves
 `/sessions/exchange` and `/sessions/me`), with the same split
-`identifier` → `password` flow the real server emits. Use it only for chrome that
+`identifier` → `password` screens as against the real server. Use it only for chrome that
 needs no real data: it has **no user store**, so list screens cannot be
 meaningful and nothing about authorization can be proven there. It serves its
 own `/console/runtime.json`, naming the mock's platform project as the one the

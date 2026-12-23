@@ -57,14 +57,14 @@ export type {
 } from "@zitadel/sdk-core/session";
 export type { ZitadelConfig, ZitadelProject } from "@zitadel/sdk-core/config";
 export type {
-  ZitadelFlowPurpose,
-  ZitadelFlowStep,
-  ZitadelFlowBehavior,
-  ZitadelFlowCompleteDetail,
-  ZitadelFlowErrorDetail,
-  ZitadelFlowInputDetail,
-  ZitadelFlowRedirectDetail,
-  ZitadelFlowStepDetail,
+  ZitadelSignInPurpose,
+  ZitadelLoginStep,
+  ZitadelLoginBehavior,
+  ZitadelLoginCompleteDetail,
+  ZitadelLoginErrorDetail,
+  ZitadelLoginInputDetail,
+  ZitadelLoginRedirectDetail,
+  ZitadelLoginStepDetail,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,

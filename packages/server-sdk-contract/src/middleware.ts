@@ -331,8 +331,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
           ...OPTIONS,
           signInOptions: {
             accountName: "ada@example.com",
-            flowPurpose: "register",
-            teamId: "team-1",
+            purpose: "register",
           },
         },
       );
@@ -342,16 +341,14 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(location.pathname).toBe("/login");
       expect(Object.fromEntries(location.searchParams)).toEqual({
         account_name: "ada@example.com",
-        flow_purpose: "register",
-        team_id: "team-1",
+        purpose: "register",
         next: "/admin?tab=x",
       });
     });
 
     it.each([
-      ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
+      ["a purpose there is none of", { purpose: "foo" }],
       ["an accountName with a control character", { accountName: "ada\n@example.com" }],
-      ["a teamId with a control character", { teamId: "team\n1" }],
     ])("refuses the redirect for %s", async (_name, signInOptions) => {
       await expect(
         serve(`${ORIGIN}/admin`, {}, { ...OPTIONS, signInOptions: signInOptions as never }),
@@ -546,7 +543,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       const calls = captureFetch();
 
       const served = await serve(
-        `${ORIGIN}/__nextgen/v1/flows`,
+        `${ORIGIN}/__nextgen/v1/sign_ins`,
         { headers: { "x-zitadel-auth-token": "forged" } },
         PROXY,
       );
@@ -575,7 +572,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       upstream.append("set-cookie", `${SHARED}=abc; HttpOnly; SameSite=Lax`);
       captureFetch(() => new Response("{}", { status: 200, headers: upstream }));
 
-      const served = await serve(`${ORIGIN}/__nextgen/v1/flows`, {}, PROXY);
+      const served = await serve(`${ORIGIN}/__nextgen/v1/sign_ins`, {}, PROXY);
 
       expect(served.headers.get("set-cookie")).toBe(`${SHARED}=abc; HttpOnly; SameSite=Lax`);
     });
@@ -654,14 +651,14 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
               `${SERVER_SESSION}=console`,
               `zitadel_session_${OTHER_PROJECT}=other`,
               `__Host-zitadel_session_${OTHER_PROJECT}=other`,
-              "_zflow=f",
+              "_zsignin_att_1=f",
             ].join("; "),
           },
         },
         APP_PROXY,
       );
 
-      expect(calls[0]?.headers.get("cookie")).toBe("_zflow=f");
+      expect(calls[0]?.headers.get("cookie")).toBe("_zsignin_att_1=f");
       expect(calls.map((call) => call.headers.get("cookie") ?? "").join("; ")).not.toContain(
         "other",
       );
@@ -820,7 +817,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       const calls = captureFetch();
 
       await serve(
-        `${ORIGIN}/__nextgen/v1/flows`,
+        `${ORIGIN}/__nextgen/v1/sign_ins`,
         { headers: { "x-forwarded-for": "10.0.0.1" }, clientIp: "10.0.0.2" },
         PROXY,
       );
@@ -831,7 +828,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
     it("sets X-Forwarded-For from the client IP when no chain exists", async () => {
       const calls = captureFetch();
 
-      await serve(`${ORIGIN}/__nextgen/v1/flows`, { clientIp: "10.0.0.2" }, PROXY);
+      await serve(`${ORIGIN}/__nextgen/v1/sign_ins`, { clientIp: "10.0.0.2" }, PROXY);
 
       expect(calls[0]?.headers.get("x-forwarded-for")).toBe("10.0.0.2");
     });
@@ -839,7 +836,11 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
     it("omits X-Forwarded-For when no client IP is available", async () => {
       const calls = captureFetch();
 
-      await serve(`${ORIGIN}/__nextgen/v1/flows`, { headers: { "x-real-ip": "10.9.9.9" } }, PROXY);
+      await serve(
+        `${ORIGIN}/__nextgen/v1/sign_ins`,
+        { headers: { "x-real-ip": "10.9.9.9" } },
+        PROXY,
+      );
 
       expect(calls[0]?.headers.has("x-forwarded-for")).toBe(false);
     });
@@ -848,7 +849,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       const calls = captureFetch();
 
       await serve(
-        `${ORIGIN}/__nextgen/v1/flows`,
+        `${ORIGIN}/__nextgen/v1/sign_ins`,
         { headers: { "x-real-ip": "10.9.9.9" }, clientIp: "10.0.0.2" },
         PROXY,
       );
@@ -860,7 +861,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       const calls = captureFetch();
 
       await serve(
-        `${ORIGIN}/__nextgen/v1/flows`,
+        `${ORIGIN}/__nextgen/v1/sign_ins`,
         {
           headers: { "x-forwarded-for": "10.0.0.1", "x-real-ip": "10.9.9.9" },
           clientIp: "10.0.0.2",
@@ -1474,9 +1475,9 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
     it.each([
       ["GET", "/__nextgen/api/v1/projects/proj_app/sessions/me"],
       ["DELETE", "/__nextgen/api/v1/projects/proj_app/sessions/me"],
-      ["POST", "/__nextgen/api/v1/projects/proj_app/flows"],
-      ["POST", "/__nextgen/api/v1/projects/proj_app/flows/flow_1/submit"],
-      ["POST", "/__nextgen/flows"],
+      ["POST", "/__nextgen/api/v1/projects/proj_app/sign_ins"],
+      ["POST", "/__nextgen/api/v1/projects/proj_app/sign_ins/att_1/verify"],
+      ["POST", "/__nextgen/sign_ins"],
       ["GET", "/__nextgen/projects"],
       ["GET", "/__nextgen/api/v1/projects/proj_app/sessions/exchange"],
       ["POST", "/__nextgen/api/v1/projects/proj_app/sessions/exchange/extra"],
@@ -1531,7 +1532,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
           }),
       );
 
-      const served = await serve(`${ORIGIN}/__nextgen/v1/flows`, {}, PROXY);
+      const served = await serve(`${ORIGIN}/__nextgen/v1/sign_ins`, {}, PROXY);
 
       // Only the path is taken, so the upstream's own host never reaches the browser.
       expect(served.headers.get("location")).toBe("http://localhost:3000/callback");
@@ -1543,7 +1544,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       const calls = captureFetch();
 
       const served = await serve(
-        `${ORIGIN}/__nextgen/v1/flows`,
+        `${ORIGIN}/__nextgen/v1/sign_ins`,
         { headers: { "x-middleware-override-headers": "x-evil-header,x-another-evil" } },
         PROXY,
       );
@@ -1564,7 +1565,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
     it("proxies paths under proxyPath", async () => {
       const calls = captureFetch();
 
-      const served = await serve(`${ORIGIN}/__nextgen/v1/flows`, {}, PROXY);
+      const served = await serve(`${ORIGIN}/__nextgen/v1/sign_ins`, {}, PROXY);
 
       expect(calls).toHaveLength(1);
       expect(served.status).toBe(200);
@@ -1680,7 +1681,7 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       vi.stubEnv("ZITADEL_URL", environment);
       const calls = captureFetch();
 
-      await serve(`${ORIGIN}/__nextgen/v1/flows`, {}, { url: option });
+      await serve(`${ORIGIN}/__nextgen/v1/sign_ins`, {}, { url: option });
 
       expect(calls[0]?.url.startsWith(expected)).toBe(true);
     });
@@ -1689,12 +1690,12 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       vi.stubEnv("ZITADEL_URL", "http://env.test:4000/");
       const calls = captureFetch();
 
-      await serve(`${ORIGIN}/__nextgen/v1/flows`, {}, { url: "http://option.test:4000/" });
-      await serve(`${ORIGIN}/__nextgen/v1/flows`, {}, {});
+      await serve(`${ORIGIN}/__nextgen/v1/sign_ins`, {}, { url: "http://option.test:4000/" });
+      await serve(`${ORIGIN}/__nextgen/v1/sign_ins`, {}, {});
 
       expect(calls.map(({ url }) => url)).toEqual([
-        "http://option.test:4000/v1/flows",
-        "http://env.test:4000/v1/flows",
+        "http://option.test:4000/v1/sign_ins",
+        "http://env.test:4000/v1/sign_ins",
       ]);
     });
 

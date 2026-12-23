@@ -11,15 +11,15 @@ import type {
  * The inputs of the {@link ZitadelLogin} component, spelled as the shared widget configuration.
  *
  * It is the configuration of the `<zitadel-login>` widget that every SDK of the package family
- * shares, plus the same `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect` and
- * `onFlowError` callback props the other SDKs take. Every one of them is a signal input of the
+ * shares, plus the same `onLoginStep`, `onLoginInput`, `onLoginComplete`, `onLoginRedirect` and
+ * `onLoginError` callback props the other SDKs take. Every one of them is a signal input of the
  * component, callbacks included, so the type describes exactly what you bind on the component tag.
  * The callbacks are inputs rather than outputs because the component forwards what a callback
  * returns to the event detail's `waitUntil`, which an output cannot capture. A unit test fails
  * when the signal inputs of the component and the keys of this type differ.
  *
  * Use it to type a value that you spread onto several tags or pass between components, handlers
- * included: bind one with `[onFlowComplete]="options.onFlowComplete"` in the template.
+ * included: bind one with `[onLoginComplete]="options.onLoginComplete"` in the template.
  *
  * @example
  * ```ts
@@ -32,7 +32,7 @@ import type {
  *   template: `<zitadel-auth-login
  *     [project]="options.project"
  *     [variant]="options.variant"
- *     [onFlowComplete]="onComplete"
+ *     [onLoginComplete]="onComplete"
  *   />`,
  * })
  * export class LoginPage {

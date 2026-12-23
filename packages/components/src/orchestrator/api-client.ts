@@ -2,9 +2,9 @@
  * Thin wrappers around the orval-generated `@zitadel/api` fetch
  * functions for the API operations the orchestrator drives:
  *
- * - `POST   /flows`              — `createFlow`
- * - `POST   /flows/{flow_id}/submit`  — `submitFlowStep`
- * - `GET    /flows/{flow_id}`         — `getFlowStep`
+ * - `POST   /sign_ins`           — `createSignIn`
+ * - `POST   /sign_ins/{attempt_id}/verify` — `verifySignIn`
+ * - `POST   /sign_ups`           — `createSignUp`
  * - `POST   /sessions/exchange` — `exchangeHandoff`
  * - `GET    /sessions/me`       — `getMySession`
  * - `GET    /sessions/me/csrf`  — `getMySessionCsrfToken`
@@ -12,47 +12,42 @@
  *
  * The platform (Zitadel's console signs in to it) is not a project path: a
  * project handle marked `platform` calls the platform's own operations,
- * `/platform/flows/...` and `/platform/sessions/...` (`createPlatformFlow`,
- * `getMyPlatformSession`, …), which name no project.
+ * `/platform/sign_ins/...` and `/platform/sessions/...`
+ * (`createPlatformSignIn`, `getMyPlatformSession`, …), which name no project.
  *
  * The wrappers exist for one reason: every API call must run with
- * `credentials: "include"` so the stateless `_zflow_{flow_id}` and session
- * HttpOnly cookies round-trip. Centralising that here keeps every call site
+ * `credentials: "include"` so the HttpOnly cookies of the sign-in and of the
+ * session round-trip. Centralising that here keeps every call site
  * honest.
  *
  * Each operation is imported on its own and called with the element's
  * {@link ZitadelClient}, so a bundle carries these and none of the rest,
  * and nothing another client on the page sets reaches the element's requests.
- *
- * Types come straight from `@zitadel/api/generated/model`. Orval
- * emits per-operation aliases (`CreateFlow201`, `GetFlowStep200`,
- * `SubmitFlowStep200`) for what is structurally the same response; the
- * orchestrator stores them as `CreateFlow201` because that is the alias
- * orval gives the start-of-flow response.
  */
 import {
-  createFlow,
-  createPlatformFlow,
+  createPlatformSignIn,
+  createPlatformSignUp,
+  createSignIn,
+  createSignUp,
   exchangeHandoff,
   exchangePlatformHandoff,
-  getFlowStep,
   getMyPlatformSession,
   getMyPlatformSessionCsrfToken,
   getMySession,
   getMySessionCsrfToken,
-  getPlatformFlowStep,
   revokeMyPlatformSession,
   revokeMySession,
-  submitFlowStep,
-  submitPlatformFlowStep,
+  verifyPlatformSignIn,
+  verifySignIn,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type {
-  CreateFlow201,
-  CreateFlowBody,
+  CreateSignIn200,
+  CreateSignInBody,
+  CreateSignUpBody,
   ExchangeHandoff200,
   ExchangeHandoffBody,
   GetMySession200,
-  SubmitFlowStepBody,
+  VerifySignInBody,
 } from "@zitadel/api/generated/model";
 import {
   AuthUnauthorizedError,
@@ -60,7 +55,6 @@ import {
   SessProjectMismatchError,
 } from "@zitadel/api/generated/errors";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
-import { HttpBadRequestError } from "@zitadel/api/runtime/fetch";
 
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
 const CSRF_HEADER = "X-Zitadel-CSRF";
@@ -86,70 +80,52 @@ export type SessionIdentity = GetMySession200;
  */
 export type SessionProject = Readonly<{ projectId: string; platform?: boolean }>;
 
-/** A flow call's project: a project's id, or the handle that may say it is the platform. */
-export type FlowProject = string | SessionProject;
-
 /**
  * The project's id when `project` is a project's, or `undefined` for the
  * platform, whose operations are its own and name no project.
  */
-function projectIdOf(project: FlowProject): string | undefined {
-  if (typeof project === "string") {
-    return project;
-  }
+function projectIdOf(project: SessionProject): string | undefined {
   return project.platform ? undefined : project.projectId;
 }
 
-export async function startFlow(
-  client: ZitadelClient,
-  project: FlowProject,
-  input: CreateFlowBody,
-): Promise<CreateFlow201> {
-  const projectId = projectIdOf(project);
-  return projectId === undefined
-    ? createPlatformFlow(client, input, apiRequestInit)
-    : createFlow(client, projectId, input, apiRequestInit);
-}
-
-// Field validation errors come back as 400 with the step echoed and
-// `step.error` set. Unwrap that shape so it flows through like a 200;
-// everything else bubbles.
-export async function submitStep(
-  client: ZitadelClient,
-  project: FlowProject,
-  id: string,
-  body: SubmitFlowStepBody,
-): Promise<CreateFlow201> {
-  try {
-    const projectId = projectIdOf(project);
-    return projectId === undefined
-      ? await submitPlatformFlowStep(client, id, body, apiRequestInit)
-      : await submitFlowStep(client, projectId, id, body, apiRequestInit);
-  } catch (error) {
-    if (error instanceof HttpBadRequestError && isFlowResponse(error.body)) {
-      return error.body;
-    }
-    throw error;
-  }
-}
-
-function isFlowResponse(body: unknown): body is CreateFlow201 {
-  return typeof body === "object" && body !== null && "step" in body;
-}
-
-export async function getCurrentStep(
-  client: ZitadelClient,
-  project: FlowProject,
-  id: string,
-): Promise<CreateFlow201> {
-  const projectId = projectIdOf(project);
-  return projectId === undefined
-    ? getPlatformFlowStep(client, id, apiRequestInit)
-    : getFlowStep(client, projectId, id, apiRequestInit);
+/**
+ * The three calls a login is made of, bound to one project. All three answer
+ * the same: what the person can do next.
+ */
+export interface SignInCalls {
+  /** Starts a sign-in. */
+  signIn(body: CreateSignInBody): Promise<CreateSignIn200>;
+  /** Takes a sign-in further, or says where it stands when `body` is empty. */
+  verify(attemptId: string, body: VerifySignInBody): Promise<CreateSignIn200>;
+  /** Says what a sign-up page has to show, or creates the account. */
+  signUp(body: CreateSignUpBody): Promise<CreateSignIn200>;
 }
 
 /**
- * Exchange a terminal-flow `handoff_token` for an authenticated session of
+ * Binds the sign-in calls to a client and a project.
+ *
+ * @param client - The API client to send the calls with.
+ * @param project - The project to sign in to, or the platform.
+ * @returns The calls.
+ */
+export function signInCalls(client: ZitadelClient, project: SessionProject): SignInCalls {
+  const id = projectIdOf(project);
+  if (id === undefined) {
+    return {
+      signIn: (body) => createPlatformSignIn(client, body, apiRequestInit),
+      verify: (attemptId, body) => verifyPlatformSignIn(client, attemptId, body, apiRequestInit),
+      signUp: (body) => createPlatformSignUp(client, body, apiRequestInit),
+    };
+  }
+  return {
+    signIn: (body) => createSignIn(client, id, body, apiRequestInit),
+    verify: (attemptId, body) => verifySignIn(client, id, attemptId, body, apiRequestInit),
+    signUp: (body) => createSignUp(client, id, body, apiRequestInit),
+  };
+}
+
+/**
+ * Exchange a finished sign-in's `handoff_token` for an authenticated session of
  * the project. The server sets the HttpOnly session cookie on success.
  */
 export async function exchangeSession(

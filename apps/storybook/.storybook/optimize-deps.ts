@@ -14,7 +14,7 @@ import apiPackage from "@zitadel/api/package.json" with { type: "json" };
  *
  * Every `optimizeDepsInclude` entry must be resolvable from this app, so the
  * transitive deps of the excluded workspace packages (`@lit/task`, `dompurify`,
- * `liquidjs`, `lucide`, `xstate`, `@faker-js/faker`) are declared as
+ * `liquidjs`, `lucide`, `@faker-js/faker`) are declared as
  * devDependencies in `apps/storybook/package.json`. Under pnpm's strict
  * node_modules they are otherwise unresolvable from here on a clean install, so
  * Vite cannot pre-bundle them and falls back to the mid-test reload above —
@@ -51,7 +51,6 @@ export const optimizeDepsInclude = [
   "react-dom",
   "react-dom/client",
   "react/jsx-runtime",
-  "xstate",
   "@faker-js/faker",
 ];
 

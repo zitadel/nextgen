@@ -116,15 +116,17 @@ export default defineConfig({
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle that `configureZitadel` returns. Wins over `projectId` and `proxyPath`. |
 | `projectId` | `string` | unset | Login, Logout, Session | The project ID. Read when you pass no `project` handle. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | The same-origin path the component calls. |
-| `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Older name of `flowPurpose`, still accepted. `flowPurpose` wins when both are set. |
-| `flowPurpose` | `ZitadelFlowPurpose` | unset | Login | Screen to open: `login`, `register`, `recovery`, `profiling`, `reauth` or `link_account`. Also read from the `flow_purpose` query parameter. |
+| `purpose` | `"login"` or `"register"` | unset | Login | Screen to open. Unset reads the `purpose` query parameter of the page, and then opens the sign-in screen. |
+| `steps` | `"one"` or `"two"` | `"two"` | Login | Asks for the login name and the password on one screen or on two. |
+| `first` | `"password"` or `"passkey"` | `"password"` | Login | The way to sign in that is offered first where the project allows both. |
+| `offerPasskey` | `boolean` | `false` | Login | Asks people who signed in with a password and have no passkey yet to add one. They can skip it. |
+| `solveCaptcha` | `() => Promise<string>` | unset | Login | Resolves with the token of the project's own captcha, such as Cloudflare Turnstile. Zitadel's own captcha needs no function. |
 | `accountName` | `string` | unset | Login | Pre-fills the sign-in field, at most 254 characters and no control or bidirectional control characters. Never submitted or looked up. Also read from the `account_name` query parameter. |
-| `teamId` | `string` | unset | Login | Scopes the sign-in to one team, at most 128 characters and no control or bidirectional control characters. Also read from the `team_id` query parameter. |
-| `flowName` | `string` | unset | Login | Runs the flow definition with this `name`. Unset runs the project's default flow for the `purpose`. |
+| `userSchema` | `string` | unset | Login | The user schema a new account gets, by its file name in `.zitadel/schemas`. Needed only in a project with several. |
 | `postSignInUrl` | `string` | unset | Login | Where to navigate after a completed sign-in. If the page's `next` query parameter names a path on the same origin, the component goes there instead. The server SDKs' middleware sets `next` when a signed-out visitor requests a protected route. |
 | `forcePostSignInUrl` | `boolean` | `false` | Login | Navigates to `postSignInUrl` even when `next` names a path. Use it on a page that uses `next` for something of its own. |
 | `postSignOutUrl` | `string` | unset | Logout, Session | Where to navigate after sign-out. |
-| `resumeFlowId` | `string` or `null` | unset | Login | The ID of an existing flow to resume instead of starting a new one. Unset, `null` or `""` falls back to the `flow` query parameter. An ID that no longer resolves starts a new flow. |
+| `resumeAttemptId` | `string` or `null` | unset | Login | The id of a sign-in to resume instead of starting a new one; unset, `null` or `""` falls back to the `sign_in` query parameter, and a sign-in that is over starts a new one. |
 | `variant` | `"widget"` or `"page"` | `"widget"` | Login, Session | `widget` is content-sized and paints no page chrome. `page` claims the viewport, paints the surface background and loads the brand font. On Login, `page` also focuses the first field. |
 | `theme` | `"light"`, `"dark"` or `"auto"` | unset | Login, Logout, Session | The colour mode. Unset on Login follows the project's branding theme, then the variant default: `dark` for `page`, `auto` for `widget`. Logout defaults to `auto`. `auto` follows `prefers-color-scheme`. |
 | `suppressHeader` | `boolean` | `false` | Login, Session | Hides the component's own heading block visually but keeps it in the accessibility tree. Use it on pages that already carry the heading. |
@@ -134,7 +136,7 @@ export default defineConfig({
 | `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides, merged over the built-in dictionaries and keyed by primary language subtag. For example, `{ en: { "identifier.title": "Welcome back" } }`. |
 | `lang` | `string` | browser language | Login | A BCP-47 language override. |
 
-`accountName`, `flowPurpose` and `teamId` win over their query parameters. A `purpose` that is set, `login` included, wins over the `flow_purpose` query parameter; when it is unset, the parameter decides.
+`accountName` and `purpose` win over their query parameters.
 
 **Security:** the account name is visible in the URL, in logs and in browser history. It carries no secret and the server never trusts it, so pass an address and never a password or token.
 
@@ -142,18 +144,18 @@ Each component event reaches the callback in the last column. The callback recei
 
 | Event | Fires when | Detail | Components | Callback |
 | --- | --- | --- | --- | --- |
-| `zitadel-flow-step` | Login shows a step, including the first one. | `{ step }` | Login | `onFlowStep` |
-| `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `onFlowInput` |
-| `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onFlowComplete` |
-| `zitadel-flow-redirect` | The component hands the browser to an identity provider. Nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
-| `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
+| `zitadel-login-step` | Login shows a step, including the first one. | `{ step }` | Login | `onLoginStep` |
+| `zitadel-login-input` | The visitor edits a field. | `{ name, value }` | Login | `onLoginInput` |
+| `zitadel-login-complete` | The sign-in succeeded. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `onLoginComplete` |
+| `zitadel-login-redirect` | The component hands the browser to an identity provider. Nobody is signed in yet. | `{ redirect_url, step }` | Login | `onLoginRedirect` |
+| `zitadel-login-error` | The sign-in failed. | `{ message }` | Login | `onLoginError` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
 | `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session | `onSessionError` |
 
-`handoff_token` is the short-lived credential that a completed flow returns. The proxy exchanges it for a session.
+`handoff_token` is the short-lived credential that a completed sign-in returns. The proxy exchanges it for a session.
 
 ```tsx
-<ZitadelLogin project={project} theme="light" onFlowComplete={(detail) => track(detail.behavior)} />
+<ZitadelLogin project={project} theme="light" onLoginComplete={(detail) => track(detail.behavior)} />
 ```
 
 ## Standard HTML attributes
@@ -212,14 +214,14 @@ export const router = createBrowserRouter([
 ]);
 ```
 
-- If the visitor is signed out, `signedIn()` redirects to `/login` with the requested page in `?next=`, and the login component returns there if it has a `postSignInUrl` and the flow finishes on the page. Pass `loginPath` for another path.
-- If the visitor is signed in, `signedOut()` redirects to `redirectTo`, or to `/`. It opens the page if the URL carries `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`, because the sign-in component has a request to answer.
+- If the visitor is signed out, `signedIn()` redirects to `/login` with the requested page in `?next=`, and the login component returns there if it has a `postSignInUrl` and the sign-in finishes on the page. Pass `loginPath` for another path.
+- If the visitor is signed in, `signedOut()` redirects to `redirectTo`, or to `/`. It opens the page if the URL carries `auth_request` or `sign_in`, because the sign-in component has a request to answer.
 - If the session cannot be read, the guard reads it once more. If that fails too, `signedIn()` fails the navigation and does not redirect, unless the visitor was signed in before the reads started to fail, and `signedOut()` opens the page.
 - If the redirect leads back to the guarded page, `signedOut()` opens it, and `signedIn()` reports that the sign-in route is behind the guard. Keep the sign-in route outside the routes that `signedIn()` guards.
 
-`signIn({ redirectTo, loginPath, accountName, flowPurpose, teamId })` also puts `accountName`, `flowPurpose` and `teamId` on the login URL as the `account_name`, `flow_purpose` and `team_id` query parameters, next to `next`. Omitted options add nothing. An invalid `flowPurpose`, `accountName` or `teamId` is refused with the error code `E_ZITADEL_NAVIGATION_REFUSED`, and nothing is navigated; the message never holds the account name. For example, `signIn({ accountName: "ada@example.com", flowPurpose: "register" })` goes to `/login?account_name=ada%40example.com&flow_purpose=register`.
+`signIn({ redirectTo, loginPath, accountName, purpose })` also puts `accountName` and `purpose` on the login URL as the `account_name` and `purpose` query parameters, next to `next`. Omitted options add nothing. An invalid `purpose` or `accountName` is refused with the error code `E_ZITADEL_NAVIGATION_REFUSED`, and nothing is navigated; the message never holds the account name. For example, `signIn({ accountName: "ada@example.com", purpose: "register" })` goes to `/login?account_name=ada%40example.com&purpose=register`.
 
-`signedIn({ loginPath, accountName, flowPurpose, teamId })` takes the same three options as `signIn()`, next to `loginPath`, and passes them on the login URL the same way when it redirects a signed-out visitor.
+`signedIn({ loginPath, accountName, purpose })` takes the same two options as `signIn()`, next to `loginPath`, and passes them on the login URL the same way when it redirects a signed-out visitor.
 
 The session is read in the browser, so `signedIn()` throws on a server. In React Router's framework mode a `loader` runs on the server, so use `clientLoader` there, and set `clientLoader.hydrate = true` when the route also has a server `loader`, because React Router skips a `clientLoader` while it hydrates otherwise.
 
@@ -253,7 +255,7 @@ Under `/base`:
 
 ## Render on the server
 
-If your app renders on the server, mount the component on the client only, after hydration. Or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings: it writes them as the `project-id` and `proxy-path` attributes. Use those hyphenated names only on a raw `<zitadel-login>` element. A component that starts before its configuration arrives shows an error instead of the flow.
+If your app renders on the server, mount the component on the client only, after hydration. Or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings: it writes them as the `project-id` and `proxy-path` attributes. Use those hyphenated names only on a raw `<zitadel-login>` element. A component that starts before its configuration arrives shows an error instead of the login.
 
 React 19 does not apply an object property such as `project` while hydrating a server-rendered custom element. So on a server-rendered page, pass `projectId` and `proxyPath` as strings instead of a `project` handle.
 

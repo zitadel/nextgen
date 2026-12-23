@@ -19,7 +19,7 @@ export interface ProjectAttrs {
  * Cache of project handles synthesized from attributes, keyed by their value
  * tuple. `getClient()` caches its client in a `WeakMap` keyed by the project's
  * identity, so the same attribute values must yield the *same* frozen object
- * across the several `resolveApi()` calls a single flow makes — otherwise
+ * across the several `resolveApi()` calls a single sign-in makes — otherwise
  * every call misses the cache and makes a fresh client. A real page uses a
  * handful of distinct configs at most; the FIFO bound below is just a guard so
  * a pathological page that churns through unique configs can't leak memory.

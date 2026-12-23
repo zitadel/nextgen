@@ -7,7 +7,6 @@
  * jsdom never loads images, so failure is injected the way the browser
  * reports it — an `error` event on the element.
  */
-import type { CreateFlow201Step } from "@zitadel/api/generated/model";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import heroTemplate from "./__fixtures__/legacy-designs/hero.liquid";
@@ -16,6 +15,7 @@ import splitTemplate from "./__fixtures__/legacy-designs/split.liquid";
 import { armAssetFallbacks } from "./asset-fallback.js";
 import { createLiquidEngine } from "./liquid.js";
 import { createSanitiser } from "./sanitiser/index.js";
+import type { LoginStep } from "./step.js";
 
 const sanitiser = await createSanitiser();
 
@@ -25,11 +25,10 @@ const locale: Record<string, string> = {
   "submit.continue": "Continue",
 };
 
-const step: CreateFlow201Step = {
+const step: Pick<LoginStep, "name" | "fields" | "actions"> = {
   name: "identifier",
   fields: [{ name: "email", type: "email", text_key: "identifier.field.email", required: true }],
   actions: [{ name: "submit", kind: "submit", text_key: "submit.continue", primary: true }],
-  gates: {},
 };
 
 const LEGACY_TEMPLATES: Record<string, string> = {
@@ -45,7 +44,6 @@ async function render(design: string, branding: Record<string, string>): Promise
     step: { name: step.name, texts: { title_key: "identifier.title" } },
     fields: step.fields,
     actions: step.actions,
-    gates: [],
     messages: [],
     errors: [],
     identity: null,

@@ -1,10 +1,9 @@
-import type { CreateFlow201StepConsentScopesItem } from "@zitadel/api/generated/model";
-
 import type { ConsentChoice } from "../atoms/zl-consent.js";
 import type { Locale } from "./locales/en.js";
+import type { LoginConsentScope } from "./step.js";
 
 /** The field an accept of the consent step names the granted scopes in. */
-export const CONSENT_SCOPES_FIELD = "scopes";
+const CONSENT_SCOPES_FIELD = "scopes";
 
 /**
  * The consent step's scopes as `<zl-consent>`'s `choices`, worded: a scope's
@@ -18,7 +17,7 @@ export const CONSENT_SCOPES_FIELD = "scopes";
 export function consentChoices(scopes: unknown, locale: Locale): ConsentChoice[] {
   if (!Array.isArray(scopes)) return [];
   return scopes.flatMap((entry: unknown): ConsentChoice[] => {
-    const scope = (entry ?? {}) as Partial<CreateFlow201StepConsentScopesItem>;
+    const scope = (entry ?? {}) as Partial<LoginConsentScope>;
     if (typeof scope.name !== "string" || scope.name === "") return [];
     const group = typeof scope.group === "string" ? scope.group : "";
     return [

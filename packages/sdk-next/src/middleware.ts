@@ -307,7 +307,7 @@ async function proxyRequest(
 
   const hasBody = !["GET", "HEAD"].includes(req.method);
 
-  // ADR 036: the current browser flow needs the confidential project secret
+  // ADR 036: the current browser sign-in needs the confidential project secret
   // only for the handoff exchange. Stamping it onto every proxied operation
   // turns this public request boundary into an operator-capable open relay.
   // Preserve an explicit caller credential so the exchange can use the future

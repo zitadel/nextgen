@@ -187,7 +187,6 @@ catalog:
   vue-router-4: npm:vue-router@^4.5.1
   vue-tsc: ^3.3.13
   workflow: ^5.4.0
-  xstate: ^5.33.4
   yaml: ^2.9.1
   zod: ^4.6.6
 

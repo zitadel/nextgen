@@ -1,25 +1,26 @@
-import type { CreateFlow201Step, CreateFlow201StepFieldsItem } from "@zitadel/api/generated/model";
 import { describe, expect, it } from "vitest";
 
 import { mandatoryGatesMarkerComment, patchMandatoryGates } from "./mandatory-gates.js";
+import type { LoginField, LoginStep } from "./step.js";
 
 const locale: Record<string, string> = {
   "identifier.field.email": "Work email",
   "submit.continue": "Continue",
 };
 
-const emailField: CreateFlow201StepFieldsItem = {
+const emailField: LoginField = {
   name: "email",
   type: "email",
   text_key: "identifier.field.email",
   required: true,
 };
 
-const step: CreateFlow201Step = {
+const step: LoginStep = {
   name: "identifier",
+  purpose: "login",
+  texts: { title_key: "identifier.title", description_key: "identifier.description" },
   fields: [emailField],
   actions: [{ name: "submit", kind: "submit", text_key: "submit.continue", primary: true }],
-  gates: {},
 };
 
 describe("patchMandatoryGates", () => {
@@ -33,7 +34,7 @@ describe("patchMandatoryGates", () => {
   });
 
   it("keeps a missing required field read-only", () => {
-    const locked: CreateFlow201Step = {
+    const locked: LoginStep = {
       ...step,
       fields: [{ ...emailField, read_only: true }],
     };
@@ -75,7 +76,7 @@ describe("patchMandatoryGates", () => {
     // A required `select` renders as <zl-select>, not <zl-field>. The safety
     // net must recognise it so it doesn't append a duplicate generic text
     // field (with a raw text_key label) at the bottom of the form.
-    const selectStep: CreateFlow201Step = {
+    const selectStep: LoginStep = {
       ...step,
       fields: [
         { name: "country", type: "select", text_key: "register.field.country", required: true },
@@ -91,7 +92,7 @@ describe("patchMandatoryGates", () => {
   });
 
   it("does not duplicate a required checkbox already rendered as <zl-checkbox>", () => {
-    const checkboxStep: CreateFlow201Step = {
+    const checkboxStep: LoginStep = {
       ...step,
       fields: [
         { name: "terms", type: "checkbox", text_key: "register.field.terms", required: true },
@@ -114,7 +115,7 @@ describe("patchMandatoryGates", () => {
   });
 
   it("escapes attribute values in injected fields so the payload can't break out", () => {
-    const malicious: CreateFlow201Step = {
+    const malicious: LoginStep = {
       ...step,
       fields: [
         {
@@ -160,19 +161,21 @@ describe("patchMandatoryGates on the consent step", () => {
     "consent.access.read": "View",
   };
 
-  const consentStep: CreateFlow201Step = {
+  const consentStep: LoginStep = {
     name: "consent",
+    purpose: "login",
+    texts: { title_key: "consent.title", description_key: "consent.description" },
     fields: [],
     actions: [
-      { name: "accept", kind: "submit", text_key: "consent.action.accept", primary: true },
-      { name: "deny", kind: "submit", text_key: "consent.action.deny" },
+      { name: "accept", kind: "navigate", text_key: "consent.action.accept", primary: true },
+      { name: "deny", kind: "navigate", text_key: "consent.action.deny" },
     ],
-    gates: {},
     consent: {
       client: {
         client_id: "client_1",
         name: "Acme Reports",
         redirect_host: "reports.acme.example",
+        first_party: false,
       },
       resource: "https://zitadel.example/api/v1",
       scopes: [
@@ -253,7 +256,7 @@ describe("patchMandatoryGates on the consent step", () => {
   });
 
   it("says who vouches for a client nobody registered, and warns of an answer to this device", () => {
-    const unregistered: CreateFlow201Step = {
+    const unregistered: LoginStep = {
       ...consentStep,
       consent: {
         ...consentStep.consent!,
@@ -261,6 +264,7 @@ describe("patchMandatoryGates on the consent step", () => {
           client_id: "https://client.example/oauth/client-metadata.json",
           name: "Example Code",
           redirect_host: "127.0.0.1:51004",
+          first_party: false,
           document_host: "client.example",
           loopback: true,
         },
@@ -333,7 +337,7 @@ describe("patchMandatoryGates on the consent step", () => {
   });
 
   it("escapes what the client calls itself", () => {
-    const hostile: CreateFlow201Step = {
+    const hostile: LoginStep = {
       ...consentStep,
       consent: {
         ...consentStep.consent!,
@@ -341,6 +345,7 @@ describe("patchMandatoryGates on the consent step", () => {
           client_id: "client_1",
           name: `"><img src=x onerror=alert(1)>`,
           redirect_host: "reports.acme.example",
+          first_party: false,
         },
       },
     };

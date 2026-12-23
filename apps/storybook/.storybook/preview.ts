@@ -25,16 +25,16 @@ import "@zitadel/components";
 // Workbench chrome (dark canvas, the login surface's default mode).
 import "../src/preview.css";
 
-// Point the typed Flow API client at the story origin so the orchestrator's
+// Point the typed API client at the story origin so the orchestrator's
 // MSW mock (wired per-story in orchestrator.stories.ts) has an absolute URL to
-// intercept. The host need not resolve — the api-mock handlers match `*/flows*`
+// intercept. The host need not resolve — the api-mock handlers match any host
 // regardless. Harmless for atom stories, which make no requests.
 configureZitadel({ proxyPath: window.location.origin, projectId: "storybook" });
 
 // The MSW worker unregisters itself when its last client closes. A page opened
 // while that is settling re-registers the same, already active worker: no
 // `activate` fires, so nothing claims the page, and its requests reach the dev
-// server (`POST /flows` answers 404). MSW reloads an uncontrolled page only when
+// server (`POST …/sign_ins` answers 404). MSW reloads an uncontrolled page only when
 // it can already see the registration, which it cannot at that moment. Apply
 // the same remedy once the worker has started; the flag stops a reload loop if
 // the page stays uncontrolled.
@@ -78,7 +78,7 @@ const preview: Preview = {
   // Key the story subtree so lit-html tears the DOM down and rebuilds it rather
   // than reusing it across renders. The mock-backed stories hold a stateful
   // custom element (`<zitadel-login>` / `<zitadel-session>`); without a fresh
-  // element, a flow driven to its terminal "signed-in" step leaks into the next
+  // element, a login driven to its terminal "signed-in" step leaks into the next
   // render -- the next story renders blank, or a knob change silently does
   // nothing -- until a full reload.
   //

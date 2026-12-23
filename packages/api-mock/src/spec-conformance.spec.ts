@@ -21,7 +21,7 @@ import type { Server } from "node:http";
 import { API_PREFIX } from "@zitadel/api/runtime/base-url";
 import { setupServer } from "msw/node";
 import { getDefaultHumanUserSchema } from "@zitadel/config/defaults";
-import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi, onTestFinished } from "vitest";
 
 import {
   IN_PROCESS_ORIGIN,
@@ -33,7 +33,7 @@ import {
 import { OUT_OF_SPEC_ROUTES } from "./__tests__/spec-exceptions.js";
 import { specOperations } from "./__tests__/spec-contract.js";
 import { signHandoffToken } from "./crypto.js";
-import { PASSWORD_FIELD } from "./fixtures/login.js";
+import { signupProof } from "./fixtures/signup-pow.js";
 import { setupMockHandlers } from "./handlers.js";
 import {
   acceptInvitation,
@@ -46,6 +46,7 @@ import {
 } from "./platform-handlers.js";
 import { PLATFORM_PROJECT_ID, createMockApp, csrfTokenFor, startMockServer } from "./server.js";
 import { applySession, clearSession, currentSession, csrfTokenOf } from "./session.js";
+import { applySignInSettings, clearSignInSettings } from "./sign-in-settings.js";
 
 /**
  * Every request below goes through the contract: an answer to a spec
@@ -3987,111 +3988,56 @@ describe("api-mock error paths — each refusal a handler names", () => {
     );
   });
 
-  describe("the login flow", () => {
-    const start = async (purpose: "login" | "register") => {
-      const res = await send("POST", "/projects/proj_error_paths/flows", { purpose });
-      expect(res.status).toBe(201);
-      return (await res.json()) as { id: string; session_token: string };
+  describe("the sign-in calls", () => {
+    const SIGN_INS = "/projects/proj_error_paths/sign_ins";
+    type Answer = { attempt_id: string; state: string; actions: { type: string }[] };
+    const answerOf = async (res: Response) => {
+      expect(res.status).toBe(200);
+      return (await res.json()) as Answer;
     };
 
-    test("starts, reads back and advances a sign-in", async () => {
-      const flow = await start("login");
-      expect((await send("GET", `/projects/proj_error_paths/flows/${flow.id}`)).status).toBe(200);
-      const next = await send("POST", `/projects/proj_error_paths/flows/${flow.id}/submit`, {
-        session_token: flow.session_token,
-        action: "submit",
-        fields: { email: "error-paths@example.com" },
-      });
-      expect(next.status).toBe(200);
+    test("sign somebody in, and refuse what does not", async () => {
+      const start = await answerOf(await send("POST", SIGN_INS, {}));
+      const verify = `${SIGN_INS}/${start.attempt_id}/verify`;
+
+      expect((await answerOf(await send("POST", verify, {}))).state).toBe("in_progress");
+      await expectRefusal(
+        await send("POST", verify, { identifier: "wrong@example.com", password: "x" }),
+        403,
+        "sign_in.refused",
+      );
+      await expectRefusal(await send("POST", verify, { password: "x" }), 400, "req.invalid");
+      const done = await answerOf(
+        await send("POST", verify, { identifier: "alice@example.com", password: "x" }),
+      );
+      expect(done.state).toBe("done");
+      await expectRefusal(await send("POST", verify, {}), 409, "att.already_handed_off");
+      await expectRefusal(
+        await send("POST", `${SIGN_INS}/att_missing/verify`, {}),
+        404,
+        "att.not_found",
+      );
     });
 
-    test("refuses an sso submission without return_target, and any submit on sso-redirect", async () => {
-      const flow = await start("login");
-      const sso = {
-        session_token: flow.session_token,
-        action: "sso",
-        fields: {},
-        sso_provider_id: "google",
+    test("sign somebody up, once the captcha is solved", async () => {
+      const page = await answerOf(await send("POST", "/projects/proj_error_paths/sign_ups", {}));
+      const account = {
+        attempt_id: page.attempt_id,
+        attributes: { email: "error-paths-signup@example.com" },
+        password: "hunter2-hunter2",
       };
       await expectRefusal(
-        await send("POST", `/projects/proj_error_paths/flows/${flow.id}/submit`, sso),
-        400,
-        "req.invalid",
-      );
-      const redirect = await send("POST", `/projects/proj_error_paths/flows/${flow.id}/submit`, {
-        ...sso,
-        return_target: `${BASE}/login`,
-      });
-      expect(redirect.status).toBe(200);
-      await expectRefusal(
-        await send("POST", `/projects/proj_error_paths/flows/${flow.id}/submit`, {
-          action: "submit",
-          fields: {},
-        }),
-        400,
-        "flow.invalid_action",
-      );
-    });
-
-    test.each([
-      ["a path", "/dashboard"],
-      ["an absolute URL on the request origin", `${BASE}/dashboard?tab=1`],
-    ])("starts a flow whose redirect_uri is %s", async (_title, redirectUri) => {
-      const res = await send(
-        "POST",
-        "/projects/proj_error_paths/flows",
-        { purpose: "login", redirect_uri: redirectUri },
-        { origin: BASE },
-      );
-      expect(res.status).toBe(201);
-    });
-
-    test.each([
-      ["on another site", { redirect_uri: "https://evil.example/login" }, { origin: BASE }],
-      ["naming another host with //", { redirect_uri: "//evil.example/login" }, { origin: BASE }],
-      ["without a request origin", { redirect_uri: `${BASE}/dashboard` }, {}],
-      [
-        "whose host leaves out the origin's explicit default port",
-        { redirect_uri: "https://app.test/dashboard" },
-        { origin: "https://app.test:443" },
-      ],
-      [
-        "sent with auth_request_id",
-        { redirect_uri: `${BASE}/dashboard`, auth_request_id: "authreq_1" },
-        { origin: BASE },
-      ],
-    ])("refuses a redirect_uri %s", async (_title, fields, headers) => {
-      await expectRefusal(
-        await send(
-          "POST",
-          "/projects/proj_error_paths/flows",
-          { purpose: "login", ...fields },
-          headers,
-        ),
-        400,
-        "req.invalid",
-      );
-    });
-
-    test("refuses a sign-up without its proof of work", async () => {
-      const flow = await start("register");
-      const password = (await (
-        await send("POST", `/projects/proj_error_paths/flows/${flow.id}/submit`, {
-          session_token: flow.session_token,
-          action: "submit",
-          fields: { email: "error-paths-signup@example.com", given_name: "E", family_name: "P" },
-        })
-      ).json()) as { id: string; session_token: string; step: { name: string } };
-      expect(password.step.name).toBe("register-password");
-      await expectRefusal(
-        await send("POST", `/projects/proj_error_paths/flows/${password.id}/submit`, {
-          session_token: password.session_token,
-          action: "submit",
-          fields: { [PASSWORD_FIELD]: "hunter2-hunter2" },
-        }),
+        await send("POST", "/projects/proj_error_paths/sign_ups", account),
         403,
-        "flow.proof_invalid",
+        "sign_up.captcha_refused",
       );
+      const done = await answerOf(
+        await send("POST", "/projects/proj_error_paths/sign_ups", {
+          ...account,
+          captcha: signupProof(page.attempt_id),
+        }),
+      );
+      expect(done.state).toBe("done");
     });
   });
 
@@ -4128,26 +4074,9 @@ describe("api-mock error paths — each refusal a handler names", () => {
       );
     });
 
-    // submitFlowStep's 400 is either shape: this is the step with its error,
-    // the server-transport tests above send the error envelope.
-    test("refuses a submit as the same step with an error when told to", async () => {
-      const start = await call("POST", "/projects/proj_in_process/flows", {
-        purpose: "login",
-      });
-      const flow = (await start.json()) as { id: string; session_token: string };
-      mock.rejectNextSubmit("error.invalid_credentials");
-      const res = await call("POST", `/projects/proj_in_process/flows/${flow.id}/submit`, {
-        session_token: flow.session_token,
-        action: "submit",
-        fields: { email: "in-process@example.com" },
-      });
-      expect(res.status).toBe(400);
-      expect(((await res.json()) as { step: { error: string } }).step.error).toBe(
-        "error.invalid_credentials",
-      );
-    });
-
-    test("answers an authorization request through the consent step, and refuses a handle nobody opened", async () => {
+    test("answers an authorization request once the person agreed, and none nobody opened", async () => {
+      const SIGN_INS = "/projects/proj_in_process/sign_ins";
+      type Answer = { attempt_id: string; actions: { type: string }[]; redirect_to?: string };
       mock.openAuthRequest({
         id: "authreq_in_process",
         client: { client_id: "client_reports", name: "Acme Reports" },
@@ -4156,85 +4085,75 @@ describe("api-mock error paths — each refusal a handler names", () => {
         resource: "https://zitadel.example/api/v1/mcp",
         scopes: ["user.read"],
       });
-      const start = await call("POST", "/projects/proj_in_process/flows", {
-        purpose: "login",
-        auth_request_id: "authreq_in_process",
-      });
-      expect(start.status).toBe(201);
-      let flow = (await start.json()) as {
-        id: string;
-        session_token: string;
-        redirect_uri?: string;
-        step: { name: string };
-      };
-      for (const fields of [
-        { email: "in-process@example.com" },
-        { [PASSWORD_FIELD]: "hunter2-hunter2" },
-      ]) {
-        const res = await call("POST", `/projects/proj_in_process/flows/${flow.id}/submit`, {
-          session_token: flow.session_token,
-          action: "submit",
-          fields,
-        });
-        expect(res.status).toBe(200);
-        flow = (await res.json()) as typeof flow;
-      }
-      expect(flow.step.name).toBe("consent");
-      expect((await call("GET", `/projects/proj_in_process/flows/${flow.id}`)).status).toBe(200);
+      const start = (await (
+        await call("POST", SIGN_INS, {
+          can: ["password", "consent"],
+          auth_request_id: "authreq_in_process",
+        })
+      ).json()) as Answer;
+      const verify = `${SIGN_INS}/${start.attempt_id}/verify`;
+      const asked = (await (
+        await call("POST", verify, { identifier: "in-process@example.com", password: "hunter2" })
+      ).json()) as Answer;
+      expect(asked.actions[0]?.type).toBe("consent");
 
-      // An allow that grants what the request did not ask for is refused,
-      // and the step stays.
       await expectRefusal(
-        await call("POST", `/projects/proj_in_process/flows/${flow.id}/submit`, {
-          session_token: flow.session_token,
-          action: "accept",
-          fields: { scopes: ["user.read", "user.delete"] },
+        await call("POST", verify, {
+          consent: { decision: "accept", scopes: ["user.read", "user.delete"] },
         }),
         400,
         "flow.consent_scopes_invalid",
       );
 
-      // An allow must name what it grants when the request asks for an API
-      // scope.
-      await expectRefusal(
-        await call("POST", `/projects/proj_in_process/flows/${flow.id}/submit`, {
-          session_token: flow.session_token,
-          action: "accept",
-          fields: {},
-        }),
-        400,
-        "flow.consent_scopes_invalid",
-      );
-
-      const answered = await call("POST", `/projects/proj_in_process/flows/${flow.id}/submit`, {
-        session_token: flow.session_token,
-        action: "accept",
-        fields: { scopes: ["user.read"] },
+      const answered = await call("POST", verify, {
+        consent: { decision: "accept", scopes: ["user.read"] },
       });
       expect(answered.status).toBe(200);
-      flow = (await answered.json()) as typeof flow;
-      expect(flow.step.name).toBe("done");
-      expect(flow.redirect_uri).toContain("https://reports.acme.example/callback?code=");
+      expect(((await answered.json()) as Answer).redirect_to).toContain(
+        "https://reports.acme.example/callback?code=",
+      );
 
       await expectRefusal(
-        await call("POST", "/projects/proj_in_process/flows", {
-          purpose: "login",
-
-          auth_request_id: "authreq_of_nobody",
-        }),
+        await call("POST", SIGN_INS, { auth_request_id: "authreq_of_nobody" }),
         400,
         "flow.auth_request_invalid",
       );
+    });
 
+    test("signs in through a provider, and asks who a named account belongs to", async () => {
+      applySignInSettings({
+        providers: [{ slug: "google", name: "Google", template: "google" }],
+        fields: [
+          { name: "email", type: "email", required: true, autocomplete: "username" },
+          { name: "given_name", type: "text", required: true },
+        ],
+      });
+      onTestFinished(clearSignInSettings);
+      const SIGN_INS = "/projects/proj_in_process/sign_ins";
+      const start = (await (await call("POST", SIGN_INS, { can: ["redirect"] })).json()) as {
+        attempt_id: string;
+      };
+      const leave = (return_to: string) =>
+        call("POST", `${SIGN_INS}/${start.attempt_id}/verify`, {
+          redirect: { connection: "google", return_to },
+        });
+      await expectRefusal(await leave("https://evil.example/"), 400, "req.invalid");
+      expect((await leave(`${IN_PROCESS_ORIGIN}/login`)).status).toBe(200);
+
+      const resumed = async (email: string, error?: string) => {
+        const attempt = mock.returnFromProvider({ provider: "google", email, error });
+        return call("POST", `${SIGN_INS}/${attempt}/verify`, {});
+      };
+      expect(await (await resumed("new@example.com")).json()).toMatchObject({
+        actions: [{ type: "collect" }],
+      });
+      expect(await (await resumed("exists@example.com")).json()).toMatchObject({
+        reason: "account_exists",
+      });
       await expectRefusal(
-        await call("POST", "/projects/proj_in_process/flows", { purpose: "enroll" }),
-        400,
-        "req.invalid",
-      );
-      await expectRefusal(
-        await call("POST", "/projects/proj_in_process/flows", { purpose: "reauth" }),
-        404,
-        "flowdef.not_found",
+        await resumed("new@example.com", "access_denied"),
+        403,
+        "sign_in.provider_cancelled",
       );
     });
 

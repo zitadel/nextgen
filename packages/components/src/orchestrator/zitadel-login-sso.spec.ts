@@ -1,11 +1,13 @@
 import {
-  applySsoProviders,
+  applySignInSettings,
   clearBranding,
-  clearSsoProviders,
+  clearSignInSettings,
   setupMockHandlers,
+  type CapturedRequest,
   type MockHandle,
 } from "@zitadel/api-mock";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import type { CreateSignIn200 } from "@zitadel/api/generated/model";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,26 +17,29 @@ import type { ZlSsoProviders } from "../atoms/zl-sso-providers.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
 
 /**
- * The provider journey end to end through the orchestrator: the step offers
- * providers, choosing one submits the reserved `sso` action with the
- * connection id, and the browser is handed to the provider's authorize URL.
+ * Signing in with an identity provider, from the button to the page the
+ * provider sends the person back to: the choice names the provider's `slug`
+ * and the page to return to, and the browser goes to the provider's own page.
  *
  * Driven by the shared mock rather than bespoke handlers, so the request the
- * orchestrator actually sends is validated against the generated client.
+ * login actually sends is typed by the generated client.
  */
-// The SDK proxy on the page's own origin, the only setup external sign-in
-// supports: the provider returns to `/__nextgen/idp/callback` there, and the
-// engine binds the `return_target` to the request origin. Node's fetch sends no
-// `Origin` header, so the request host stands in for it, as on the engine.
+// The SDK proxy on the page's own origin, the only setup sign-in with a
+// provider supports: the provider returns to `/__nextgen/idp/callback` there,
+// and the server takes a `return_to` on the request's origin only. Node's
+// fetch sends no `Origin` header, so the request's host stands in for it.
 const API_BASE = `${window.location.origin}/__nextgen`;
+const CALLS = "/api/v1/projects/demo-project";
 
 /** A request as `METHOD /path`, the path relative to the proxy. */
 function apiCall(request: Request): string {
   return `${request.method} ${request.url.slice(API_BASE.length).split("?")[0]}`;
 }
 
-const GOOGLE = { id: "google", name: "Google", template: "google" };
-const ACME = { id: "acme-sso", name: "Acme SSO", template: "oidc-generic" };
+const GOOGLE = { slug: "google", name: "Google", template: "google" } as const;
+const ACME = { slug: "acme-sso", name: "Acme SSO" } as const;
+/** What the mock answers when the person chose Google. */
+const GOOGLE_PAGE = /^https:\/\/idp\.mock\.invalid\/authorize\?connection=google&state=/;
 
 let mock: MockHandle = setupMockHandlers();
 const server = setupServer(...mock.handlers);
@@ -52,11 +57,11 @@ beforeEach(() => {
   mock.reset();
   server.resetHandlers(...mock.handlers);
   clearBranding();
-  applySsoProviders([GOOGLE, ACME]);
+  applySignInSettings({ providers: [GOOGLE, ACME] });
 });
 
 afterEach(() => {
-  clearSsoProviders();
+  clearSignInSettings();
   server.resetHandlers();
 });
 
@@ -72,6 +77,15 @@ async function waitFor<T>(probe: () => T | null | undefined, timeout = 10_000): 
     await new Promise((resolve) => setTimeout(resolve, 16));
   }
   throw new Error("waitFor timed out");
+}
+
+type Choice = Extract<CapturedRequest, { kind: "verifySignIn" }>;
+
+/** The calls that chose a provider. */
+function choices(): Choice[] {
+  return mock
+    .getCaptured()
+    .filter((call): call is Choice => call.kind === "verifySignIn" && !!call.body.redirect);
 }
 
 describe("<zitadel-login> with identity providers", () => {
@@ -131,6 +145,17 @@ describe("<zitadel-login> with identity providers", () => {
     return { element, seen, url };
   }
 
+  function press(target: Element | null | undefined): void {
+    target?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+  }
+
+  /** Chooses the first provider, Google. */
+  async function chooseGoogle(element: ZitadelLogin): Promise<void> {
+    const atom = providerAtom(element);
+    await atom.updateComplete;
+    press(atom.shadowRoot?.querySelectorAll("zl-button")[0]);
+  }
+
   /** Stub navigation for the duration of `run`, returning the calls made. */
   async function withStubbedNavigation(
     run: (assign: ReturnType<typeof vi.fn>) => Promise<void>,
@@ -161,93 +186,64 @@ describe("<zitadel-login> with identity providers", () => {
     expect(labels).toEqual(["Continue with Google", "Continue with Acme SSO"]);
   });
 
-  it("submits the reserved sso action with the chosen connection id", async () => {
+  it("asks for the page of the provider the person chose, once", async () => {
     const element = await mountLogin();
-    const atom = providerAtom(element);
-    await atom.updateComplete;
 
     await withStubbedNavigation(async () => {
-      atom.shadowRoot
-        ?.querySelectorAll("zl-button")[0]
-        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
-      await waitFor(() =>
-        mock.getCaptured().some((entry) => entry.kind === "submitFlowStep") ? true : null,
-      );
+      await chooseGoogle(element);
+      await waitFor(() => (choices().length > 0 ? true : null));
     });
 
-    const submits = mock
-      .getCaptured()
-      .filter(
-        (entry): entry is Extract<typeof entry, { kind: "submitFlowStep" }> =>
-          entry.kind === "submitFlowStep",
-      );
-    expect(submits).toHaveLength(1);
-    expect(submits[0]?.body.action).toBe("sso");
-    expect(submits[0]?.body.sso_provider_id).toBe(GOOGLE.id);
+    expect(choices()).toHaveLength(1);
+    expect(choices()[0]?.body).toEqual({
+      redirect: { connection: GOOGLE.slug, return_to: expect.any(String) },
+    });
   });
 
-  it("sends the page URL with this flow's id as the return target", async () => {
+  it("sends the page's own address with this sign-in's id as the one to return to", async () => {
     const { href } = window.location;
     window.history.replaceState(null, "", "/login?tab=sso#top");
     try {
       const element = await mountLogin();
-      const atom = providerAtom(element);
-      await atom.updateComplete;
 
       await withStubbedNavigation(async () => {
-        atom.shadowRoot
-          ?.querySelectorAll("zl-button")[0]
-          ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
-        await waitFor(() =>
-          mock.getCaptured().some((entry) => entry.kind === "submitFlowStep") ? true : null,
-        );
+        await chooseGoogle(element);
+        await waitFor(() => (choices().length > 0 ? true : null));
       });
 
-      const submit = mock
-        .getCaptured()
-        .find(
-          (entry): entry is Extract<typeof entry, { kind: "submitFlowStep" }> =>
-            entry.kind === "submitFlowStep",
-        );
-      const target = new URL(submit?.body.return_target ?? "");
-      expect(target.searchParams.get("flow")).toBe(submit?.flowId);
+      const [choice] = choices();
+      const target = new URL(choice?.body.redirect?.return_to ?? "");
+      expect(target.searchParams.get("sign_in")).toBe(choice?.attemptId);
       expect(target.origin + target.pathname).toBe(`${window.location.origin}/login`);
       expect(target.searchParams.get("tab")).toBe("sso");
+      expect(target.searchParams.get("purpose")).toBe("login");
       expect(target.hash).toBe("#top");
     } finally {
       window.history.replaceState(null, "", href);
     }
   });
 
-  it("hands the browser to the provider's authorize URL", async () => {
+  it("hands the browser to the provider's page", async () => {
     const element = await mountLogin();
-    const atom = providerAtom(element);
-    await atom.updateComplete;
 
-    const navigations = await withStubbedNavigation(async () => {
-      atom.shadowRoot
-        ?.querySelectorAll("zl-button")[0]
-        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
-      await new Promise((resolve) => setTimeout(resolve, 200));
+    const navigations = await withStubbedNavigation(async (assign) => {
+      await chooseGoogle(element);
+      await vi.waitFor(() => expect(assign).toHaveBeenCalled());
     });
 
-    expect(navigations).toEqual(["https://idp.mock.invalid/authorize"]);
+    expect(navigations).toEqual([expect.stringMatching(GOOGLE_PAGE)]);
   });
 
-  it("does not leave for the provider when removed before the provider answers", async () => {
+  it("does not leave for the provider when removed before the server answers", async () => {
     const element = await mountLogin();
-    const atom = providerAtom(element);
-    await atom.updateComplete;
     const redirects: CustomEvent[] = [];
-    element.addEventListener("zitadel-flow-redirect", (e) => redirects.push(e as CustomEvent));
+    element.addEventListener("zitadel-login-redirect", (e) => redirects.push(e as CustomEvent));
     const stepped = new Promise((resolve) => {
-      element.addEventListener("zitadel-flow-step", resolve, { once: true });
+      element.addEventListener("zitadel-login-step", resolve, { once: true });
     });
 
     const navigations = await withStubbedNavigation(async () => {
-      atom.shadowRoot
-        ?.querySelectorAll("zl-button")[0]
-        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+      await chooseGoogle(element);
       element.remove();
       await stepped;
       await new Promise((resolve) => setTimeout(resolve, 200));
@@ -257,35 +253,29 @@ describe("<zitadel-login> with identity providers", () => {
     expect(redirects).toHaveLength(0);
   });
 
-  it("emits zitadel-flow-redirect rather than flow-complete on the way out", async () => {
+  it("emits zitadel-login-redirect rather than login-complete on the way out", async () => {
     // A host listening for completion must not treat leaving for the provider
-    // as a finished sign-in: the flow resumes at the callback.
+    // as a finished sign-in: it goes on when the person comes back.
     const element = await mountLogin();
-    const atom = providerAtom(element);
-    await atom.updateComplete;
     const redirects: CustomEvent[] = [];
     const completes: CustomEvent[] = [];
-    element.addEventListener("zitadel-flow-redirect", (e) => redirects.push(e as CustomEvent));
-    element.addEventListener("zitadel-flow-complete", (e) => completes.push(e as CustomEvent));
+    element.addEventListener("zitadel-login-redirect", (e) => redirects.push(e as CustomEvent));
+    element.addEventListener("zitadel-login-complete", (e) => completes.push(e as CustomEvent));
 
     await withStubbedNavigation(async () => {
-      atom.shadowRoot
-        ?.querySelectorAll("zl-button")[0]
-        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+      await chooseGoogle(element);
       await waitFor(() => (redirects.length > 0 ? redirects : null));
     });
 
-    expect(redirects[0]?.detail.redirect_url).toBe("https://idp.mock.invalid/authorize");
+    expect(redirects[0]?.detail.redirect_url).toMatch(GOOGLE_PAGE);
     expect(completes).toHaveLength(0);
   });
 
-  it("waits for work a zitadel-flow-redirect listener registers before navigating", async () => {
+  it("waits for work a zitadel-login-redirect listener registers before navigating", async () => {
     const element = await mountLogin();
-    const atom = providerAtom(element);
-    await atom.updateComplete;
     const finish = new AbortController();
     const redirected = vi.fn();
-    element.addEventListener("zitadel-flow-redirect", (event) => {
+    element.addEventListener("zitadel-login-redirect", (event) => {
       redirected();
       if (event instanceof CustomEvent) {
         event.detail.waitUntil(
@@ -295,9 +285,7 @@ describe("<zitadel-login> with identity providers", () => {
     });
 
     const calls = await withStubbedNavigation(async (assign) => {
-      atom.shadowRoot
-        ?.querySelectorAll("zl-button")[0]
-        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+      await chooseGoogle(element);
       await vi.waitFor(() => expect(redirected).toHaveBeenCalledOnce());
       await element.updateComplete;
       expect(assign).not.toHaveBeenCalled();
@@ -306,103 +294,86 @@ describe("<zitadel-login> with identity providers", () => {
       await vi.waitFor(() => expect(assign).toHaveBeenCalledOnce());
     });
 
-    expect(calls).toEqual(["https://idp.mock.invalid/authorize"]);
+    expect(calls).toEqual([expect.stringMatching(GOOGLE_PAGE)]);
   });
 
-  it("does not paint the redirect step it is navigating away from", async () => {
+  it("keeps the loader up while the browser leaves for the provider", async () => {
     const element = await mountLogin();
-    const atom = providerAtom(element);
-    await atom.updateComplete;
 
-    await withStubbedNavigation(async () => {
-      atom.shadowRoot
-        ?.querySelectorAll("zl-button")[0]
-        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
-      await new Promise((resolve) => setTimeout(resolve, 200));
+    await withStubbedNavigation(async (assign) => {
+      await chooseGoogle(element);
+      await vi.waitFor(() => expect(assign).toHaveBeenCalled());
+      await element.updateComplete;
     });
 
     expect(element.shadowRoot?.querySelector('slot[name="loader"]')).not.toBeNull();
   });
 
-  it("still completes a terminal redirect rather than treating it as a provider hop", async () => {
-    // The engine copies the relying party's redirect_uri onto `redirect_url`
-    // when a sign-in completes, so a terminal step carries the same field a
-    // provider hop does. Reading only that field made every OIDC/SAML
-    // sign-in emit flow-redirect and stop calling the host back.
-    clearSsoProviders();
-    const element = document.createElement("zitadel-login") as ZitadelLogin;
-    element.purpose = "login";
-    element.project = testProject;
-    host.appendChild(element);
-    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+  /** Answers the first call with a sign-in that is over and belongs to an application. */
+  function endWith(redirect_to: string): void {
+    const done: CreateSignIn200 = { state: "done", actions: [], redirect_to };
+    server.use(http.post("*/sign_ins", () => HttpResponse.json(done), { once: true }));
+  }
 
+  /** Answers the choice of a provider with its page at `url`. */
+  function sendToProviderAt(url: string): void {
+    server.use(
+      http.post<{ id: string }>(
+        "*/sign_ins/:id/verify",
+        ({ params }) =>
+          HttpResponse.json<CreateSignIn200>({
+            attempt_id: params.id,
+            state: "in_progress",
+            actions: [{ type: "redirect", connection: GOOGLE, url }],
+          }),
+        { once: true },
+      ),
+    );
+  }
+
+  it("completes a sign-in that goes back to an application, which is no trip to a provider", async () => {
+    // Both send the browser to an address the server named. Only one of them
+    // is a finished sign-in a host may act on.
+    endWith("https://rp.example.invalid/cb?code=abc");
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.project = testProject;
     const completes: CustomEvent[] = [];
     const redirects: CustomEvent[] = [];
-    element.addEventListener("zitadel-flow-complete", (e) => completes.push(e as CustomEvent));
-    element.addEventListener("zitadel-flow-redirect", (e) => redirects.push(e as CustomEvent));
+    element.addEventListener("zitadel-login-complete", (e) => completes.push(e as CustomEvent));
+    element.addEventListener("zitadel-login-redirect", (e) => redirects.push(e as CustomEvent));
 
-    await withStubbedNavigation(async () => {
-      // Drive applyResponse directly: the shared mock has no fixture pairing
-      // a terminal step with a redirect_url, which is why this escaped.
-      (element as unknown as { applyResponse(wire: unknown): void }).applyResponse({
-        id: "flow_terminal",
-        session_id: "sess",
-        session_token: "tok",
-        step: {
-          name: "done",
-          complete: "redirect",
-          redirect_url: "https://rp.example.invalid/cb?code=abc",
-          fields: [],
-          actions: [],
-          gates: {},
-        },
-        redirect_uri: "https://rp.example.invalid/cb?code=abc",
-      });
-      await waitFor(() => (completes.length > 0 ? completes : null));
+    const navigations = await withStubbedNavigation(async (assign) => {
+      host.appendChild(element);
+      await vi.waitFor(() => expect(assign).toHaveBeenCalled());
     });
 
+    expect(navigations).toEqual(["https://rp.example.invalid/cb?code=abc"]);
     expect(completes).toHaveLength(1);
     expect(completes[0]?.detail.behavior).toBe("redirect");
     expect(redirects).toHaveLength(0);
   });
 
   describe("the navigation scheme check", () => {
-    /** Apply a wire response whose step carries `url` and report what the page did. */
+    /** Has the server send the browser to `url` and reports what the page did. */
     async function navigateWith(
-      kind: "provider" | "terminal",
+      kind: "provider" | "application",
       url: string,
     ): Promise<{ navigations: string[]; errors: string[] }> {
-      clearSsoProviders();
       const element = document.createElement("zitadel-login") as ZitadelLogin;
-      element.purpose = "login";
       element.project = testProject;
-      host.appendChild(element);
-      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
       const errors: string[] = [];
-      element.addEventListener("zitadel-flow-error", (e) =>
+      element.addEventListener("zitadel-login-error", (e) =>
         errors.push((e as CustomEvent).detail.message),
       );
-      const navigations = await withStubbedNavigation(async () => {
-        await (element as unknown as { applyResponse(wire: unknown): Promise<void> }).applyResponse(
-          {
-            id: "flow_nav",
-            session_id: "sess",
-            session_token: "tok",
-            step:
-              kind === "provider"
-                ? { name: "idp", redirect_url: url, fields: [], actions: [], gates: {} }
-                : {
-                    name: "done",
-                    complete: "redirect",
-                    redirect_url: url,
-                    fields: [],
-                    actions: [],
-                    gates: {},
-                  },
-            ...(kind === "terminal" ? { redirect_uri: url } : {}),
-          },
-        );
-        await new Promise((resolve) => setTimeout(resolve, 50));
+      if (kind === "application") endWith(url);
+      const navigations = await withStubbedNavigation(async (assign) => {
+        host.appendChild(element);
+        if (kind === "provider") {
+          await waitFor(() => element.shadowRoot?.querySelector("zl-sso-providers"));
+          sendToProviderAt(url);
+          await chooseGoogle(element);
+        }
+        await waitFor(() => assign.mock.calls.length > 0 || errors.length > 0);
       });
       return { navigations, errors };
     }
@@ -410,9 +381,9 @@ describe("<zitadel-login> with identity providers", () => {
     it.each([
       ["provider", "javascript:alert(1)"],
       ["provider", "data:text/html,x"],
-      ["terminal", "javascript:alert(1)"],
-      ["terminal", "data:text/html,x"],
-    ] as const)("refuses a %s target of %s and reports it", async (kind, url) => {
+      ["application", "javascript:alert(1)"],
+      ["application", "data:text/html,x"],
+    ] as const)("refuses to send the browser to the %s at %s and says so", async (kind, url) => {
       const { navigations, errors } = await navigateWith(kind, url);
 
       expect(navigations).toEqual([]);
@@ -420,13 +391,13 @@ describe("<zitadel-login> with identity providers", () => {
     });
 
     it.each([
-      ["provider", "//evil.example/cb"],
+      ["provider", "//idp.example/authorize"],
       ["provider", "/home"],
-      ["provider", "https://rp.example.invalid/cb"],
-      ["terminal", "//evil.example/cb"],
-      ["terminal", "/home"],
-      ["terminal", "https://rp.example.invalid/cb"],
-    ] as const)("allows a %s target of %s", async (kind, url) => {
+      ["provider", "https://idp.example.invalid/authorize"],
+      ["application", "//rp.example/cb"],
+      ["application", "/home"],
+      ["application", "https://rp.example.invalid/cb"],
+    ] as const)("sends the browser to the %s at %s", async (kind, url) => {
       const { navigations, errors } = await navigateWith(kind, url);
 
       expect(navigations).toEqual([url]);
@@ -435,35 +406,28 @@ describe("<zitadel-login> with identity providers", () => {
   });
 
   /**
-   * The whole round trip against the mock, the way the engine runs it: the
-   * provider button assigns `redirect_url`, the provider sends the browser to
-   * the callback route, the callback answers `303` to the `return_target` the
-   * submission carried, and the fresh page load resumes with `GET /flows/{flow_id}`.
-   * Only the provider itself is missing, so the test makes its redirect.
+   * The whole round trip against the mock, the way the server runs it: the
+   * browser goes to the provider's page, the provider sends it to the callback
+   * route, the callback answers `303` to the `return_to` the choice carried,
+   * and the fresh page load asks where that sign-in stands. Only the provider
+   * itself is missing, so the test makes its redirect.
    */
   describe("the provider round trip", () => {
-    /** Choose the first provider and return where the page was sent and asked to come back to. */
-    async function leaveForProvider(): Promise<{ redirectUrl: string; returnTarget: string }> {
+    /** Leave for Google and return the page it is asked to send the browser back to. */
+    async function leaveForProvider(before?: (element: ZitadelLogin) => Promise<unknown>) {
       const element = await mountLogin();
-      const atom = providerAtom(element);
-      await atom.updateComplete;
-      const navigations = await withStubbedNavigation(async () => {
-        atom.shadowRoot
-          ?.querySelectorAll("zl-button")[0]
-          ?.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
-        // The loader paints after the navigation, so the redirect has happened.
-        await waitFor(() =>
-          element.shadowRoot?.querySelector('slot[name="loader"]') ? true : null,
-        );
+      await before?.(element);
+      const [page = ""] = await withStubbedNavigation(async (assign) => {
+        await chooseGoogle(element);
+        await vi.waitFor(() => expect(assign).toHaveBeenCalled());
       });
       element.remove();
-      const submit = mock
-        .getCaptured()
-        .find(
-          (entry): entry is Extract<typeof entry, { kind: "submitFlowStep" }> =>
-            entry.kind === "submitFlowStep",
-        );
-      return { redirectUrl: navigations[0] ?? "", returnTarget: submit?.body.return_target ?? "" };
+      const choice = choices().at(-1);
+      return {
+        state: new URL(page).searchParams.get("state") ?? "",
+        attemptId: choice?.attemptId,
+        returnTo: choice?.body.redirect?.return_to ?? "",
+      };
     }
 
     /** The provider redirecting to the callback; answers where the callback sends the browser. */
@@ -475,79 +439,84 @@ describe("<zitadel-login> with identity providers", () => {
       return res.headers.get("location") ?? "";
     }
 
-    it("comes back through the callback and resumes onto the next step", async () => {
-      const { redirectUrl, returnTarget } = await leaveForProvider();
-      expect(redirectUrl).toBe("https://idp.mock.invalid/authorize");
+    /** What a sign-up asks for that the provider does not say. */
+    const NICKNAME = {
+      fields: [
+        { name: "email", type: "email", required: true, autocomplete: "username" },
+        { name: "nickname", type: "text", required: true },
+      ],
+    } as const;
 
-      const location = await provider({ state: "s", code: "c", email: "ada@example.test" });
-      expect(location).toBe(returnTarget);
+    it("comes back through the callback and asks for what is still missing", async () => {
+      applySignInSettings({ providers: [GOOGLE, ACME], ...NICKNAME });
+      const { state, attemptId, returnTo } = await leaveForProvider();
 
-      // A fresh page load: a widget that ignored `?flow=` would start a new
-      // flow and leave the user on a blank sign-in screen.
-      const { element, seen } = await landOn(location, 'zl-field[name="given_name"]');
-      expect(seen).toContain("GET /api/v1/projects/demo-project/flows/flow_mock");
-      expect(seen).not.toContain("POST /api/v1/projects/demo-project/flows");
-      expect(element.shadowRoot?.querySelector('zl-field[name="given_name"]')).not.toBeNull();
+      const location = await provider({ state, code: "c", email: "ada@example.test" });
+      expect(location).toBe(returnTo);
+
+      // A fresh page load: a login that ignored `?sign_in=` would start a new
+      // sign-in and leave the person on an empty first screen.
+      const { element, seen } = await landOn(location, 'zl-field[name="nickname"]');
+      expect(seen).toEqual([`POST ${CALLS}/sign_ins/${attemptId}/verify`]);
+      const email = element.shadowRoot?.querySelector('zl-field[name="email"]');
+      expect(email?.getAttribute("value")).toBe("ada@example.test");
+      expect(email?.hasAttribute("readonly")).toBe(true);
     });
 
     it.each([
       ["access_denied", "Sign-in cancelled"],
       ["server_error", "Sign-in failed"],
     ])("shows the localised error on the step it started from after %s", async (error, title) => {
-      const { returnTarget } = await leaveForProvider();
+      const { state, returnTo } = await leaveForProvider();
 
-      const location = await provider({ state: "s", error });
-      expect(location).toBe(returnTarget);
+      const location = await provider({ state, error });
+      expect(location).toBe(returnTo);
 
       const { element } = await landOn(location, "zl-alert");
       const alert = element.shadowRoot?.querySelector("zl-alert");
       expect(alert?.getAttribute("heading")).toBe(title);
-      // Back on the identifier, not stranded on the redirect step.
       expect(element.shadowRoot?.querySelector('zl-field[name="email"]')).not.toBeNull();
+    });
+
+    it("comes back to the sign-up when the person had switched to it", async () => {
+      const { state } = await leaveForProvider(async (element) => {
+        press(element.shadowRoot?.querySelector('[data-action="register"]'));
+        await waitFor(() => element.shadowRoot?.querySelector('[data-action="sign_in"]'));
+      });
+
+      // The page itself still opens on the sign-in (`purpose="login"`).
+      const { element } = await landOn(
+        await provider({ state, error: "access_denied" }),
+        "zl-alert",
+      );
+
+      expect(element.shadowRoot?.querySelector(".zl-card-title")?.textContent).toBe(
+        "Create your account",
+      );
     });
   });
 
-  describe("a flow that names the provider to start (Continue with Claude)", () => {
-    /** The mock's own start response, with the server's `sso_hint` added. */
-    async function hintedStart(hint: string): Promise<void> {
-      const res = await fetch(`${API_BASE}/api/v1/projects/demo-project/flows`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ purpose: "login" }),
-      });
-      const base = (await res.json()) as { step: Record<string, unknown> };
-      server.use(
-        http.post(
-          "*/flows",
-          () =>
-            HttpResponse.json({ ...base, step: { ...base.step, sso_hint: hint } }, { status: 201 }),
-          { once: true },
-        ),
-      );
-    }
+  describe("an application that names the provider to start (Continue with Claude)", () => {
+    const request = {
+      client: { client_id: "client_1", name: "Acme Reports" },
+      redirect_uri: "https://reports.acme.example/callback",
+    };
 
-    /** Mount on `location`, with navigation stubbed, and wait a little for a submit. */
-    async function mountOn(
-      location: string,
-    ): Promise<{ submits: unknown[]; navigations: string[] }> {
+    /** Mount on `location`, with navigation stubbed, and wait a little for a choice. */
+    async function mountOn(location: string): Promise<string[]> {
       const original = window.location.href;
       window.history.replaceState({}, "", location);
       try {
-        const navigations = await withStubbedNavigation(async () => {
+        return await withStubbedNavigation(async () => {
           const element = document.createElement("zitadel-login") as ZitadelLogin;
-          element.purpose = "login";
           element.project = testProject;
           host.appendChild(element);
           // A started sign-in shows the loader, not the buttons.
           await waitFor(
-            () =>
-              element.shadowRoot?.querySelector("zl-sso-providers") ??
-              mock.getCaptured().find((entry) => entry.kind === "submitFlowStep"),
+            () => element.shadowRoot?.querySelector("zl-sso-providers") ?? choices()[0],
           );
           await new Promise((resolve) => setTimeout(resolve, 200));
         });
-        const submits = mock.getCaptured().filter((entry) => entry.kind === "submitFlowStep");
-        return { submits, navigations };
       } finally {
         window.history.replaceState({}, "", original);
       }
@@ -558,271 +527,132 @@ describe("<zitadel-login> with identity providers", () => {
     });
 
     it("starts that provider's sign-in without a click", async () => {
-      await hintedStart(ACME.id);
+      mock.openAuthRequest({ ...request, id: "authreq_hint", connection: ACME.slug });
 
-      const { submits, navigations } = await mountOn("/login?auth_request=authreq_hint");
+      const navigations = await mountOn("/login?auth_request=authreq_hint");
 
-      expect(submits).toHaveLength(1);
-      expect(submits[0]).toMatchObject({ body: { action: "sso", sso_provider_id: ACME.id } });
-      expect(navigations).toEqual(["https://idp.mock.invalid/authorize"]);
+      expect(choices().map(({ body }) => body.redirect?.connection)).toEqual([ACME.slug]);
+      expect(navigations).toEqual([expect.stringContaining("connection=acme-sso")]);
     });
 
     it("starts it once per authorization request, so a person who comes back can choose", async () => {
-      await hintedStart(ACME.id);
+      mock.openAuthRequest({ ...request, id: "authreq_once", connection: ACME.slug });
       await mountOn("/login?auth_request=authreq_once");
       host.replaceChildren();
-      mock.reset();
-      await hintedStart(ACME.id);
 
-      const { submits } = await mountOn("/login?auth_request=authreq_once");
+      await mountOn("/login?auth_request=authreq_once");
 
-      expect(submits).toHaveLength(0);
+      expect(choices()).toHaveLength(1);
     });
 
-    it("ignores a hint without an authorization request", async () => {
-      await hintedStart(ACME.id);
+    it("ignores a wish without an authorization request", async () => {
+      const answer: CreateSignIn200 = {
+        attempt_id: "att_1",
+        state: "in_progress",
+        actions: [{ type: "redirect", connection: ACME }],
+        start_with: { connection: ACME.slug },
+      };
+      server.use(http.post("*/sign_ins", () => HttpResponse.json(answer), { once: true }));
 
-      const { submits } = await mountOn("/login");
+      await mountOn("/login");
 
-      expect(submits).toHaveLength(0);
+      expect(choices()).toHaveLength(0);
     });
 
-    it("ignores a hint naming a provider the step does not offer", async () => {
-      await hintedStart("claude");
+    it("ignores a wish for a provider the project does not have", async () => {
+      mock.openAuthRequest({ ...request, id: "authreq_other", connection: "claude" });
 
-      const { submits } = await mountOn("/login?auth_request=authreq_other");
+      await mountOn("/login?auth_request=authreq_other");
 
-      expect(submits).toHaveLength(0);
+      expect(choices()).toHaveLength(0);
     });
   });
 
-  describe("when the server answers flow.sso_user_schema_mismatch", () => {
-    it("starts a fresh flow whose notice does not ask the visitor to start again", async () => {
-      server.use(
-        http.get(
-          "*/flows/:id",
-          () =>
-            HttpResponse.json(
-              {
-                code: "flow.sso_user_schema_mismatch",
-                message: "the linked account cannot sign in through this flow",
-              },
-              { status: 409 },
-            ),
-          { once: true },
-        ),
-      );
+  describe("a page that names a sign-in to go on with", () => {
+    const RESTART = "Your sign-in could not be continued. Please start again.";
+    const opened = `POST ${CALLS}/sign_ins`;
+    const resumeStale = () => landOn("/login?keep=1&sign_in=att_stale#top", "zl-field, zl-alert");
 
-      const { element } = await landOn("/login?keep=1&flow=flow_stale#top", "zl-field, zl-alert");
+    it.each([
+      ["att.invalid_state", 409],
+      ["flow.restart_required", 409],
+    ])("starts anew and says why when it ran out (%s)", async (code, status) => {
+      mock.refuseNextSignInCall(status, { code, message: "The sign-in ended." });
+
+      const { element, seen, url } = await resumeStale();
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+
+      expect(seen).toEqual([`POST ${CALLS}/sign_ins/att_stale/verify`, opened]);
+      // Loading the page again must not resume the one that ended.
+      expect(url).toBe("?keep=1#top");
+      expect(element.shadowRoot?.textContent).toContain(RESTART);
+    });
+
+    it("says that an account may not use the provider, without asking to start again", async () => {
+      mock.refuseNextSignInCall(403, { code: "sign_in.refused", message: "refused" });
+
+      const { element } = await resumeStale();
       await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
 
       const text = element.shadowRoot?.textContent ?? "";
       expect(text).toContain("This account can't sign in with this provider.");
       expect(text).not.toContain("Please start again");
     });
-  });
 
-  describe("when the server answers flow.restart_required", () => {
-    const restartRequired = () =>
-      HttpResponse.json(
-        { code: "flow.restart_required", message: "the flow must be restarted" },
-        { status: 409 },
-      );
-
-    const resumeStale = () => landOn("/login?keep=1&flow=flow_stale#top", "zl-field, zl-alert");
-
-    it("starts a fresh flow and tells the user why", async () => {
-      server.use(http.get("*/flows/:id", restartRequired, { once: true }));
-
-      const { element, seen, url } = await resumeStale();
-      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
-
-      expect(seen.filter((r) => r === "POST /api/v1/projects/demo-project/flows")).toHaveLength(1);
-      // A reload must not resume the refused flow again.
-      expect(url).toBe("?keep=1#top");
-      expect(element.shadowRoot?.textContent).toContain(
-        "Your sign-in could not be continued. Please start again.",
-      );
-    });
-
-    it("restarts only once when the fresh flow is refused too", async () => {
-      server.use(http.get("*/flows/:id", restartRequired), http.post("*/flows", restartRequired));
+    it("starts anew only once when the new sign-in is refused too", async () => {
+      const refuse = () =>
+        HttpResponse.json({ code: "flow.restart_required", message: "ended" }, { status: 409 });
+      server.use(http.post("*/sign_ins/:id/verify", refuse), http.post("*/sign_ins", refuse));
 
       const { element, seen } = await resumeStale();
       await new Promise((resolve) => setTimeout(resolve, 100));
 
-      expect(seen.filter((r) => r === "POST /api/v1/projects/demo-project/flows")).toHaveLength(1);
+      expect(seen.filter((call) => call === opened)).toHaveLength(1);
       expect(element.shadowRoot?.querySelector("zl-alert")).not.toBeNull();
     });
 
-    it("does not carry typed values into the replacement flow", async () => {
-      const element = await mountLogin();
-      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
-      const submitted: Array<Record<string, unknown>> = [];
-      const record = async ({ request }: { request: Request }) => {
-        if (request.method === "POST" && new URL(request.url).pathname.endsWith("/submit")) {
-          const body = (await request.clone().json()) as { fields?: Record<string, unknown> };
-          submitted.push(body.fields ?? {});
-        }
-      };
-      server.events.on("request:start", record);
-      try {
-        // The typed value is refused together with its flow.
-        server.use(http.post("*/flows/:id/submit", restartRequired, { once: true }));
-        element.shadowRoot?.dispatchEvent(
-          new CustomEvent("zl-input", {
-            bubbles: true,
-            composed: true,
-            detail: { name: "email", value: "typed@example.test" },
-          }),
-        );
-        element.shadowRoot?.dispatchEvent(
-          new CustomEvent("zl-submit", {
-            bubbles: true,
-            composed: true,
-            detail: { action: "submit" },
-          }),
-        );
-        await waitFor(() =>
-          element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
-            ? true
-            : null,
-        );
-        await element.updateComplete;
-
-        element.shadowRoot?.dispatchEvent(
-          new CustomEvent("zl-submit", {
-            bubbles: true,
-            composed: true,
-            detail: { action: "submit" },
-          }),
-        );
-        await waitFor(() => (submitted.length >= 2 ? true : null));
-      } finally {
-        server.events.removeListener("request:start", record);
-      }
-
-      expect(submitted[0]?.email).toBe("typed@example.test");
-      expect(submitted[1]?.email).not.toBe("typed@example.test");
-    });
-  });
-
-  it("starts a fresh flow and tells the user why when a submit answers flow.cookie_expired", async () => {
-    const element = await mountLogin();
-    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
-    server.use(
-      http.post(
-        "*/flows/:id/submit",
-        () =>
-          HttpResponse.json(
-            { code: "flow.cookie_expired", message: "the flow cookie expired" },
-            { status: 401 },
-          ),
-        { once: true },
-      ),
-    );
-
-    element.shadowRoot?.dispatchEvent(
-      new CustomEvent("zl-submit", {
-        bubbles: true,
-        composed: true,
-        detail: { action: "submit" },
-      }),
-    );
-
-    await waitFor(() =>
-      element.shadowRoot?.textContent?.includes("Your sign-in could not be continued")
-        ? true
-        : null,
-    );
-
-    expect(element.shadowRoot?.textContent).toContain(
-      "Your sign-in could not be continued. Please start again.",
-    );
-  });
-
-  it("asks the user to reload instead of starting a fresh flow when a submit answers flow.cookie_invalid", async () => {
-    const element = await mountLogin();
-    await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
-    server.use(
-      http.post("*/flows/:id/submit", () =>
-        HttpResponse.json(
-          { code: "flow.cookie_invalid", message: "the flow cookie is missing" },
-          { status: 401 },
-        ),
-      ),
-    );
-
-    element.shadowRoot?.dispatchEvent(
-      new CustomEvent("zl-submit", {
-        bubbles: true,
-        composed: true,
-        detail: { action: "submit" },
-      }),
-    );
-
-    await waitFor(() =>
-      element.shadowRoot?.textContent?.includes("did not send its sign-in cookie") ? true : null,
-    );
-
-    expect(element.shadowRoot?.querySelector("zl-field")).toBeNull();
-  });
-
-  // What the server answers when the browser holds no cookie for the flow.
-  const notFound = { code: "flow.not_found", message: "flow not found" };
-
-  it.each([
-    { source: "the URL", status: 404, body: notFound, mount: (el: ZitadelLogin) => el },
-    { source: "the URL", status: 410, body: notFound, mount: (el: ZitadelLogin) => el },
-    {
-      source: "resume-flow-id",
-      status: 404,
-      body: notFound,
-      mount: (el: ZitadelLogin) => {
-        el.resumeFlowId = "flow_stale";
-        return el;
-      },
-    },
-  ])(
-    "starts over when the flow from $source answers $status",
-    async ({ source, status, body, mount }) => {
-      // The cookie window can close during the external sign-in, and a flow
-      // can finish in another tab. The handle then names nothing, and a page
-      // stuck on a startup error has no way forward.
-      const seen: string[] = [];
-      const record = ({ request }: { request: Request }) => {
-        seen.push(apiCall(request));
-      };
-      server.events.on("request:start", record);
-      server.use(http.get("*/flows/:id", () => HttpResponse.json(body, { status })));
+    // What the server answers for a sign-in this browser holds no cookie for,
+    // and for one that somebody finished in another tab.
+    it.each([
+      { source: "the URL", code: "att.not_found", status: 404 },
+      { source: "the URL", code: "att.already_handed_off", status: 409 },
+      { source: "resume-attempt-id", code: "att.not_found", status: 404 },
+    ])("starts anew quietly when the one from $source is over ($code)", async (stale) => {
+      // A page loaded again after the sign-in names one that is done. Stuck
+      // on a startup error, it would have no way forward.
+      mock.refuseNextSignInCall(stale.status, { code: stale.code, message: "over" });
       const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
       const original = window.location.href;
-      if (source === "the URL") window.history.replaceState({}, "", "/login?flow=flow_stale");
-
+      if (stale.source === "the URL") {
+        window.history.replaceState({}, "", "/login?sign_in=att_stale");
+      }
       let warned: string[];
+      let text: string;
       try {
-        const element = mount(document.createElement("zitadel-login") as ZitadelLogin);
-        element.purpose = "login";
+        const element = document.createElement("zitadel-login") as ZitadelLogin;
+        if (stale.source !== "the URL") element.resumeAttemptId = "att_stale";
         element.project = testProject;
         host.appendChild(element);
         await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+        text = element.shadowRoot?.textContent ?? "";
       } finally {
         window.history.replaceState({}, "", original);
-        server.events.removeListener("request:start", record);
         warned = warn.mock.calls.map((call) => String(call[0]));
         warn.mockRestore();
       }
 
-      expect(seen).toContain("GET /api/v1/projects/demo-project/flows/flow_stale");
-      expect(seen).toContain("POST /api/v1/projects/demo-project/flows");
-      expect(warned).toEqual([expect.stringContaining("flow_stale")]);
-    },
-  );
+      expect(mock.getCaptured()).toMatchObject([
+        { kind: "verifySignIn", attemptId: "att_stale", body: {} },
+        { kind: "createSignIn" },
+      ]);
+      expect(warned).toEqual([expect.stringContaining("att_stale")]);
+      expect(text).not.toContain(RESTART);
+    });
+  });
 
-  it("offers no providers when the project has enabled none", async () => {
-    clearSsoProviders();
+  it("offers no providers when the project has none", async () => {
+    clearSignInSettings();
     const element = document.createElement("zitadel-login") as ZitadelLogin;
-    element.purpose = "login";
     element.project = testProject;
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector("zl-field"));

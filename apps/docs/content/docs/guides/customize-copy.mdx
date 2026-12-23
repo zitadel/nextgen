@@ -1,11 +1,11 @@
 ---
 title: Customize the login text
-description: Change the login's wording, translate it, and label the steps you add to a flow.
+description: Change the login's wording, translate it, and label the fields your sign-up asks for.
 ---
 
 import { story as CopyStory } from "@/components/examples/copy.story";
 
-The login component looks up every title, description, field label, button and error message by a key. For example, `identifier.title` is the title of the sign-in screen that asks for the email, "Sign in" in English. The sign-up screen asks for the email too, but its title is `register.title`. The component ships dictionaries in English, German and Italian. They cover every step of the login flow `project create` writes. It picks the visitor's language from the browser.
+The login component looks up every title, description, field label, button and error message by a key. For example, `identifier.title` is the title of the sign-in screen that asks for the email, "Sign in" in English. The sign-up screen asks for the email too, but its title is `register.title`. The component ships dictionaries in English, German and Italian. They cover every screen the login shows. It picks the visitor's language from the browser.
 
 To change a text, pass `locales` to the login component. For each language, list the keys you want to change and their new text. Every key you leave out keeps its built-in text. You need an app with the login component, such as one wired with your framework's SDK. Reload it to see the change. In React, with `@zitadel/sdk-react` or `@zitadel/sdk-next`:
 
@@ -25,13 +25,30 @@ document.querySelector("zitadel-login").locales = {
 
 German and Italian visitors keep the built-in translation of a text you change only in `en` ([Choose the language](#choose-the-language)).
 
-The example sets `identifier.title` this way on a live login. The login runs against a mock of the flow API in your browser. Change the text, or the language it is set for and shown in:
+The example sets `identifier.title` this way on a live login. The login runs against a mock of the sign-in API in your browser. Change the text, or the language it is set for and shown in:
 
 <CopyStory.WithControl />
 
 ## Find the key for a text
 
-A key starts with the name of the step that shows the text. Your flow file, `.zitadel/flows/default-login.json`, names each step:
+A key starts with the name of the step that shows the text. The [`onLoginStep` event](/docs/guides/customize-design#put-the-login-in-your-own-page) tells you the name of each step as the login shows it, in `step.name`:
+
+| Step | Shown when |
+| --- | --- |
+| `identifier` | A sign-in starts. With `steps="one"` it asks for the password too. |
+| `passkey-first` | A sign-in starts with a passkey, because of `first="passkey"` or because the project allows nothing else. |
+| `password` | The visitor entered their login name. |
+| `passkey` | A visitor the login already knows has to use their passkey, as a second factor or to confirm it is them. |
+| `passkey-enroll` | The project needs a passkey and the visitor has none. |
+| `register-passkey` | The login offers a passkey after the password, with `offerPasskey`. |
+| `register` | A sign-up starts. |
+| `register-password` | A new account gets its password. |
+| `register-sso` | A provider such as Google sent someone new, and the account needs more data. |
+| `sso-conflict` | A provider sent someone whose email already has an account. |
+| `consent` | An application asks for access to an API. |
+| `done` | The visitor is signed in. |
+
+Each step looks its texts up this way:
 
 | Text | Key |
 | --- | --- |
@@ -40,38 +57,36 @@ A key starts with the name of the step that shows the text. Your flow file, `.zi
 | Description when the visitor signs in to an application | `<step>.description.client`; set it to `""` to keep the description, under `en` for every language |
 | Field label | `<step>.field.<field>` |
 | Placeholder, help text | `<step>.field.<field>.placeholder`, `<step>.field.<field>.help` |
-| Button | the action's `text_key` in the flow file, or `<step>.action.<action>` if it has none |
+| Button | `<step>.action.<action>` |
 | Back button | `<step>.action.back`, or `action.back` if the step has none |
-| Error message | `error.<code>`, such as `error.invalid_credentials` |
-| Notice that a sign-in went on as a sign-up, or the reverse | `notice.<reason>`, such as `notice.user_not_found`; set it to `""` to show no notice, under `en` for every language |
+| Error message | `error.<code>`, such as `error.sign_in_refused` |
+| Notice that a sign-up went on as a sign-in | `notice.user_already_exists`; set it to `""` to show no notice, under `en` for every language |
 
-`<field>` is the field's name in the step's `fields`. A sign-in method field such as `x-auth-methods#password` uses the method, `password`.
-
-The flows `project create` writes give every button a `text_key`. The email screen's Continue button, for example, is `identifier.action.continue`, not `identifier.action.submit`.
+`<field>` is the name of the property in your user schema, or `password`.
 
 Every built-in key and its English text is in the [English dictionary](https://github.com/zitadel/nextgen/blob/main/packages/components/src/orchestrator/locales/en.ts). Keep any placeholder in braces, such as `{0}` or `{name}`, in a text you replace. The login fills it in with a field's label or a provider's name.
 
-## Label a step you add
+## Label a field you add
 
-A step you add to your flow has no built-in text. Supply its keys in `en`: every visitor sees your English until you add their language. For a step named `company-details` with a `company` field and a `submit` action:
+The sign-up asks for the properties your user schema requires, or for the ones its `x-sign-up` lists. One you added has no built-in text. Supply its keys in `en`: every visitor sees your English until you add their language. For a `company` property:
 
 ```tsx
 <ZitadelLogin
   locales={{
     en: {
-      "company-details.title": "About your company",
-      "company-details.field.company": "Company name",
-      "company-details.action.submit": "Continue",
+      "register.field.company": "Company name",
+      "register.field.company.placeholder": "Acme Inc.",
+      "register-sso.field.company": "Company name",
     },
   }}
 />
 ```
 
-A key that no dictionary has shows on screen as the key itself, and the browser console warns `missing text key`. A button that reads `company-details.action.submit` names the entry to add.
+`register-sso` asks for it when someone new arrives from a provider such as Google.
 
-The reverse gives no warning. A key in `locales` that no step asks for, such as a misspelled `identifer.title`, is ignored without a message. If a text does not change, check the key against the table above.
+A field without a label shows its name made readable, so `dateOfBirth` reads "Date of birth". A missing placeholder or help text shows nothing. Any other key that no dictionary has shows on screen as the key itself, and the browser console warns `missing text key`. Keys that your own [login design](/docs/guides/customize-design) adds to its template work the same way.
 
-Fields are the exception. A missing label shows the field's name made readable, so `dateOfBirth` reads "Date of birth". A missing placeholder or help text shows nothing. Keys that your own [login design](/docs/guides/customize-design) adds to its template work the same way.
+The reverse gives no warning. A key in `locales` that no step asks for, such as a misspelled `identifer.title`, is ignored without a message. If a text does not change, check the key against the tables above.
 
 ## Choose the language
 
@@ -84,7 +99,7 @@ For each key, a visitor gets the first of these that has a text for it:
 3. your `en` entries;
 4. the built-in English texts.
 
-So your English is the fallback for every language. A step you labelled only in `en` reads in English for everyone. A built-in translation still beats it. Change a built-in text for German or Italian visitors with a `de` or `it` entry, or set `lang="en"` to show everyone English.
+So your English is the fallback for every language. A field you labelled only in `en` reads in English for everyone. A built-in translation still beats it. Change a built-in text for German or Italian visitors with a `de` or `it` entry, or set `lang="en"` to show everyone English.
 
 ## Steps that offer sign-in providers
 
@@ -104,6 +119,4 @@ If your user schema's `x-identifier` is not an email address, such as `employee_
 
 If you change a step's `.description` but not its `.description.custom_identifier`, your text shows whatever the identifier is.
 
-The notice that a sign-in went on as a sign-up works the same way. On a step that asks for the identifier, it reads `notice.user_not_found.custom_identifier`: "We couldn't find an account with those details". If you change `notice.user_not_found` but not its variant, your text shows for every identifier.
-
-The texts shown after the identifier step name no identifier, so they suit any schema. A wrong password reads "Wrong password." A sign-up that went on as a sign-in reads "An account with these details already exists."
+The texts shown after the identifier step name no identifier, so they suit any schema. Details that match no account read "These details don't match an account. Please try again.", whether the login name or the password is wrong. A sign-up that went on as a sign-in reads "An account with these details already exists. Sign in to continue."

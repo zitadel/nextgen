@@ -21,7 +21,7 @@ const NO_TRUSTMARK = "[&::part(attribution)]:hidden [&::part(page-shell-footer)]
 /**
  * The console's sign-in screen (Console ADR 0003), for `/login` and the hosted
  * cloud's `/signup`: the Zitadel logo over the embedded `<zitadel-login>`
- * widget, opened on the flow purpose the route names. The card's own heading
+ * widget, opened on the purpose the route names. The card's own heading
  * is the screen's: it follows the visitor from sign-in to sign-up and back,
  * which a title of the screen's could not. The widget's "Secured with
  * Zitadel" mark is hidden, since the logo already says whose sign-in this is.
@@ -35,7 +35,7 @@ const NO_TRUSTMARK = "[&::part(attribution)]:hidden [&::part(page-shell-footer)]
  * property → global `configureZitadel()` → declarative attributes
  * (`resolve-api.ts`), and the console's app-wide `configureZitadel()` call
  * carries an empty project id, so attribute-level config would lose to it and
- * the widget would refuse to start a flow. On a terminal step the widget
+ * the widget would refuse to start a sign-in. When the person is in, the widget
  * exchanges its `handoff_token` for the HttpOnly session cookie before
  * navigating to `postSignInUrl`, a full-document navigation, so the app
  * reboots with the cookie in place.

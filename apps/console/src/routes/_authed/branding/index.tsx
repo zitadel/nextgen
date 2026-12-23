@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Monitor, Paintbrush, Smartphone, Workflow } from "lucide-react";
+import { Monitor, Paintbrush, Smartphone } from "lucide-react";
 import { useState } from "react";
 import {
   LoginPreview,
@@ -30,18 +30,14 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { BrandingRevision } from "@/features/branding/branding-palette";
 import { fetchLatestBranding } from "@/features/branding/api";
-import { flowDisplayName } from "@/features/flow-definitions/model";
-import { fetchAllFlows } from "@/features/flow-definitions/api";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { Page } from "@/components/layout";
 import {
   JOURNEYS,
-  type PreviewFlow,
   type PreviewTheme,
   STATE_LABELS,
   THEMES,
   revisionSide,
-  successStepName,
   unpublishedSide,
 } from "@/features/branding/preview-options";
 
@@ -57,69 +53,29 @@ export const Route = createFileRoute("/_authed/branding/")({
   loader: async ({ deps }) => {
     // A project that has never published branding has no revision, and the
     // panel then shows the maintained defaults.
-    const projectId = requireProjectScope(deps.project);
-    const [revision, flows] = await Promise.all([
-      fetchLatestBranding(projectId),
-      // Every page, one row per flow rather than per revision (#1246), as the
-      // Login flows directory asks for it. The preview starts a flow by name,
-      // so a second revision of one is an ambiguous row rather than another choice.
-      fetchAllFlows(projectId),
-    ]);
-    // The preview runs one of the project's own flows, so the selector lists
-    // what it can actually render rather than a fixed set.
-    //
-    // Each entry carries the purposes it serves. A definition can serve one
-    // without the other, and starting a flow for a purpose it does not serve
-    // answers `flowdef.purpose_mismatch` rather than a preview.
-    const previewFlows: PreviewFlow[] = flows.map((entry) => ({
-      name: entry.flow_definition.name,
-      label: flowDisplayName(entry.flow_definition),
-      purposes: Object.keys(entry.flow_definition.purposes ?? {}),
-      successStep: successStepName(entry.flow_definition.steps),
-    }));
-    return { revision: revision ?? ({} as BrandingRevision), flows: previewFlows };
+    const revision = await fetchLatestBranding(requireProjectScope(deps.project));
+    return { revision: revision ?? ({} as BrandingRevision) };
   },
   component: BrandingScreen,
 });
 
 function BrandingScreen() {
-  const { revision, flows } = Route.useLoaderData();
-  // What the operator last picked; `activeJourney` below is what renders.
+  const { revision } = Route.useLoaderData();
   const [journey, setJourney] = useState<PreviewJourney>("register");
-  // What the operator last picked; `activeFlowName` below is what renders.
-  const [flowName, setFlowName] = useState(flows[0]?.name ?? "");
   const [theme, setTheme] = useState<PreviewTheme>("revision");
   const [state, setState] = useState<PreviewState>("default");
   // The states that show the served step differently from `default`, and the
-  // preview they were reported for. A step with no required field has nothing
+  // screen they were reported for. A step with no required field has nothing
   // to flag, so "Validation errors" is not offered for it.
-  const [served, setServed] = useState<{ preview: string; states: PreviewState[] } | null>(null);
+  const [served, setServed] = useState<{ journey: PreviewJourney; states: PreviewState[] } | null>(
+    null,
+  );
   const [narrow, setNarrow] = useState(false);
 
-  // Only the journeys the chosen flow actually serves: asking it for a purpose
-  // it does not carry answers `flowdef.purpose_mismatch` instead of rendering.
-  // A flow the list did not describe is treated as serving everything, so a
-  // missing `purposes` narrows nothing.
-  //
-  // Switching projects keeps this screen mounted and reloads `flows`, so a pick
-  // from the previous project can name a flow this one does not have. It falls
-  // back to the first flow, derived like `activeJourney` below.
-  const selected = flows.find((flow) => flow.name === flowName) ?? flows[0];
-  const activeFlowName = selected?.name ?? "";
-  const journeys = selected?.purposes.length
-    ? JOURNEYS.filter((entry) => selected.purposes.includes(entry.id))
-    : JOURNEYS;
-  // Derived rather than corrected in state: switching to a flow that does not
-  // serve the picked tab previews one it does, and switching back restores
-  // the pick, without a render-time setState.
-  const activeJourney = journeys.some((entry) => entry.id === journey)
-    ? journey
-    : (journeys[0]?.id ?? journey);
-  // Until the step of the flow on screen has arrived, every state is offered.
-  const preview = `${activeFlowName}:${activeJourney}`;
-  const states = served?.preview === preview ? served.states : null;
-  // Derived like `activeJourney`: a pick this step cannot show previews the
-  // default, and comes back when a step that can show it is served.
+  // Until the step on screen has arrived, every state is offered.
+  const states = served?.journey === journey ? served.states : null;
+  // Derived rather than corrected in state: a pick this step cannot show
+  // previews the default, and comes back when a step that can show it is served.
   const activeState = states && !states.includes(state) ? "default" : state;
   // Derived like `activeState`: a side this revision does not publish is not
   // offered, and a pick of it previews the revision's own until one does.
@@ -137,50 +93,21 @@ function BrandingScreen() {
           toolbar and the preview's minimum, so a short window scrolls the
           page instead of clipping them. */}
       <Card className="mt-3 gap-0 overflow-hidden p-px shadow-xs lg:min-h-[calc(32rem+3.5rem+2px)] lg:flex-1">
-        {/* Three rows on a phone, one on a desktop: the flow selector, then the
-            tabs with the environment buttons edge-aligned, then the state
-            selector, which is too wide to share the tabs' row at that width.
-            The separator only exists inline. */}
+        {/* Two rows on a phone, one on a desktop: the tabs with the environment
+            buttons edge-aligned, then the state selector, which is too wide to
+            share the tabs' row at that width. The separator only exists inline. */}
         <div className="flex flex-col gap-2 border-b border-border px-3 py-2.5 lg:h-14 lg:shrink-0 lg:flex-row lg:items-center lg:gap-1 lg:py-0">
-          {flows.length > 0 && (
-            <Select value={activeFlowName} onValueChange={setFlowName}>
-              {/* A flow's name is the project's own and can outgrow a phone:
-                  the trigger stops at the card and cuts the name instead. */}
-              <SelectTrigger
-                aria-label="Previewed flow"
-                variant="secondary"
-                className="max-w-full *:data-[slot=select-value]:block! *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"
-              >
-                <Workflow />
-                <SelectValue />
-              </SelectTrigger>
-              {/* Item-aligned is the shadcn default: it lays the selected row
-                  over the trigger, so with one flow the menu reads as the
-                  button growing a tick. The design drops it below. */}
-              <SelectContent position="popper" sideOffset={4}>
-                {flows.map((flow) => (
-                  <SelectItem key={flow.name} value={flow.name}>
-                    Flow: {flow.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
           <div className="flex flex-wrap items-center gap-x-1 gap-y-2 lg:flex-1">
-            <Tabs
-              value={activeJourney}
-              onValueChange={(value) => setJourney(value as PreviewJourney)}
-            >
+            <Tabs value={journey} onValueChange={(value) => setJourney(value as PreviewJourney)}>
               <TabsList>
-                {journeys.map((entry) => (
+                {JOURNEYS.map((entry) => (
                   <TabsTrigger key={entry.id} value={entry.id}>
                     {entry.label}
                   </TabsTrigger>
                 ))}
               </TabsList>
             </Tabs>
-            {/* After the tabs, as the design orders the row: flow, screen, state.
-                No icon on this one; the flow selector alone carries its glyph. */}
+            {/* After the tabs, as the design orders the row: screen, then state. */}
             <div className="order-last flex basis-full items-center gap-1 sm:order-none sm:basis-auto">
               {/* The vertical variant sets h-full, which wins over a plain h-5 and
                   collapses to nothing in a centred row, so the height is forced. */}
@@ -286,12 +213,10 @@ function BrandingScreen() {
                 }
               >
                 <LoginPreview
-                  journey={activeJourney}
-                  flowName={activeFlowName}
+                  journey={journey}
                   theme={activeTheme}
                   state={activeState}
-                  successStep={selected?.successStep}
-                  onStates={(next) => setServed({ preview, states: next })}
+                  onStates={(next) => setServed({ journey, states: next })}
                   onGround={onGround}
                 />
               </div>

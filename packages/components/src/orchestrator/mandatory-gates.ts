@@ -5,7 +5,6 @@
  * template finishes rendering this appends:
  *   - any required `fields[*]` with no field atom of that name, and
  *   - the step's primary action as a `<zl-button>`, if none was rendered.
- * It does not append gate consumers.
  *
  * On the consent step it also puts back the summary of what is asked
  * (`<zl-consent>`), when the template rendered none: before the template's
@@ -24,10 +23,9 @@
  * delegates HTML attribute escaping to the browser's serialiser — no manual
  * string-escaping in this module.
  */
-import type { CreateFlow201Step } from "@zitadel/api/generated/model";
-
 import { CONSENT_CHOICE_DATA_ATTRIBUTES, consentChoiceAttributes } from "./consent-choices.js";
 import type { Locale } from "./locales/en.js";
+import type { LoginStep } from "./step.js";
 
 export const MANDATORY_GATES_MARKER = "ZL_MANDATORY_GATES";
 
@@ -36,7 +34,7 @@ const FIELD_ATOM_TAGS = "zl-field, zl-select, zl-checkbox";
 
 export const mandatoryGatesMarkerComment = `<!--${MANDATORY_GATES_MARKER}-->`;
 
-export function patchMandatoryGates(html: string, step: CreateFlow201Step, locale: Locale): string {
+export function patchMandatoryGates(html: string, step: LoginStep, locale: Locale): string {
   const template = document.createElement("template");
   template.innerHTML = html;
   const fragment = template.content;
@@ -72,22 +70,20 @@ export function patchMandatoryGates(html: string, step: CreateFlow201Step, local
 
 function collectMissingAtoms(
   fragment: DocumentFragment,
-  step: CreateFlow201Step,
+  step: LoginStep,
   locale: Locale,
 ): Element[] {
   const additions: Element[] = [];
 
-  if (step.fields) {
-    for (const field of step.fields) {
-      if (!field.required) continue;
-      if (hasFieldFor(fragment, field.name)) continue;
-      additions.push(
-        buildField(field.name, field.text_key, field.type, locale, field.required, field.read_only),
-      );
-    }
+  for (const field of step.fields) {
+    if (!field.required) continue;
+    if (hasFieldFor(fragment, field.name)) continue;
+    additions.push(
+      buildField(field.name, field.text_key, field.type, locale, field.required, field.read_only),
+    );
   }
 
-  if (step.actions && !hasPrimaryButton(fragment)) {
+  if (!hasPrimaryButton(fragment)) {
     const primary = step.actions.find((action) => action.primary);
     if (primary) {
       additions.push(buildSubmit(primary.name, primary.text_key, locale));
@@ -103,7 +99,7 @@ function collectMissingAtoms(
  */
 function missingConsent(
   fragment: DocumentFragment,
-  step: CreateFlow201Step,
+  step: LoginStep,
   locale: Locale,
 ): Element | null {
   const consent = step.consent;
@@ -123,7 +119,7 @@ function missingConsent(
   }
   el.setAttribute(
     "scopes",
-    JSON.stringify((consent.scopes ?? []).map((scope) => locale[scope.text_key] ?? scope.name)),
+    JSON.stringify(consent.scopes.map((scope) => locale[scope.text_key] ?? scope.name)),
   );
   for (const [name, value] of Object.entries(consentChoiceAttributes(consent.scopes, locale))) {
     el.setAttribute(name, value);
@@ -144,11 +140,7 @@ function missingConsent(
  * template that forgot `| json` would otherwise show nothing to choose and
  * leave allow on. Words the template left out come from the locale.
  */
-function offerConsentChoices(
-  fragment: DocumentFragment,
-  step: CreateFlow201Step,
-  locale: Locale,
-): void {
+function offerConsentChoices(fragment: DocumentFragment, step: LoginStep, locale: Locale): void {
   if (!step.consent) return;
   const attributes = consentChoiceAttributes(step.consent.scopes, locale);
   for (const el of fragment.querySelectorAll("zl-consent")) {

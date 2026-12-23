@@ -43,14 +43,14 @@ import { useSession } from "./hooks/session.js";
 export { configureZitadel, getApi, getZitadelConfig };
 export type { ZitadelConfig, ZitadelProject };
 export type {
-  ZitadelFlowPurpose,
-  ZitadelFlowStep,
-  ZitadelFlowBehavior,
-  ZitadelFlowCompleteDetail,
-  ZitadelFlowErrorDetail,
-  ZitadelFlowInputDetail,
-  ZitadelFlowRedirectDetail,
-  ZitadelFlowStepDetail,
+  ZitadelSignInPurpose,
+  ZitadelLoginStep,
+  ZitadelLoginBehavior,
+  ZitadelLoginCompleteDetail,
+  ZitadelLoginErrorDetail,
+  ZitadelLoginInputDetail,
+  ZitadelLoginRedirectDetail,
+  ZitadelLoginStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-core/types";
@@ -158,7 +158,7 @@ function isEventName<Name extends keyof EventDetails>(
  * Returns a widget event name typed with the event it dispatches.
  *
  * @typeParam Name - The widget event name.
- * @param name - The event name, such as `zitadel-flow-complete`.
+ * @param name - The event name, such as `zitadel-login-complete`.
  * @returns The same name, branded with the event type its handler receives.
  * @throws Error when the name is not a widget event.
  */
@@ -175,10 +175,10 @@ function eventName<Name extends keyof EventDetails>(
  * Builds the stand-in element class that makes `createComponent` pass chosen props as attributes.
  *
  * `createComponent` binds every key found on the element's prototype as a DOM property, and a
- * property is never written into server markup. The widget starts its first flow when it
- * upgrades, before React hydrates, so the keys that define that flow must reach the browser as
- * attributes. This hides the given keys from that lookup: they are passed through as plain
- * attributes, server markup included, and the element still reads them as properties.
+ * property is never written into server markup. The widget starts the sign-in when it upgrades,
+ * before React hydrates, so the keys that define it must reach the browser as attributes. This
+ * hides the given keys from that lookup: they are passed through as plain attributes, server markup
+ * included, and the element still reads them as properties.
  *
  * On the server the standard HTML attributes (`id`, `title`, `slot`, `role` and so on) are hidden
  * too, so they are in the server markup. In the browser `createComponent` keeps them as it is,
@@ -259,7 +259,9 @@ const ZitadelLoginElementReact = createComponent({
   elementClass: asAttributes(
     widgetTags.login,
     "purpose",
-    "resumeFlowId",
+    "steps",
+    "first",
+    "resumeAttemptId",
     "postSignInUrl",
     "url",
     "variant",
@@ -267,11 +269,11 @@ const ZitadelLoginElementReact = createComponent({
     "lang",
   ),
   events: {
-    onZitadelFlowStep: eventName("zitadel-flow-step"),
-    onZitadelFlowInput: eventName("zitadel-flow-input"),
-    onZitadelFlowComplete: eventName("zitadel-flow-complete"),
-    onZitadelFlowRedirect: eventName("zitadel-flow-redirect"),
-    onZitadelFlowError: eventName("zitadel-flow-error"),
+    onZitadelLoginStep: eventName("zitadel-login-step"),
+    onZitadelLoginInput: eventName("zitadel-login-input"),
+    onZitadelLoginComplete: eventName("zitadel-login-complete"),
+    onZitadelLoginRedirect: eventName("zitadel-login-redirect"),
+    onZitadelLoginError: eventName("zitadel-login-error"),
   },
 });
 
@@ -299,18 +301,18 @@ const ZitadelSessionElementReact = createComponent({
  * The props of {@link ZitadelLogin}.
  *
  * It is the widget's own props and event callbacks, inherited from `@zitadel/sdk-core` and
- * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`,
- * `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`), `children` and the two preview
- * props. Any other prop is ignored.
+ * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`, `slot`,
+ * `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`), `children` and `previewState`. Any other
+ * prop is ignored.
  */
 export type ZitadelLoginProps = ZitadelLoginWidgetProps &
   ZitadelWidgetAttributes & {
     /**
      * The light-DOM content that fills the widget's slots, such as `attribution-trailing`.
      *
-     * The widget props are framework-agnostic and carry no children, but a React host needs them
-     * to fill the slots. Children are rendered inside the `<zitadel-login>` element and are not
-     * part of the flow, so they never change what the widget submits.
+     * The widget props are framework-agnostic and carry no children, but a React host needs them to
+     * fill the slots. Children are rendered inside the `<zitadel-login>` element and are not part
+     * of the sign-in, so they never change what the widget submits.
      *
      * @defaultValue Unset: the widget renders its own content only.
      */
@@ -318,26 +320,17 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
     /**
      * The state the widget previews, for an operator surface that shows how a step looks.
      *
-     * The flow starts as usual, then the element shows the served step in this state and submits
+     * The sign-in starts as usual, then the element shows its first step in this state and submits
      * nothing. Use it in an admin tool that previews a project's sign-in, never on a page real
      * users sign in on.
      *
-     * @defaultValue Unset: the widget runs the flow for real.
+     * @defaultValue Unset: the widget signs people in for real.
      */
     previewState?: ZitadelLoginElement["previewState"];
-    /**
-     * The terminal step the `success` preview paints.
-     *
-     * It is read only when {@link ZitadelLoginProps | previewState} is `success` and ignored for
-     * every other state.
-     *
-     * @defaultValue Unset: the element paints its own `done` step.
-     */
-    previewSuccessStep?: string;
   };
 
 /**
- * Renders the sign-in or sign-up flow as a React component that wraps the `<zitadel-login>`
+ * Renders the sign-in or sign-up screens as a React component that wraps the `<zitadel-login>`
  * widget.
  *
  * The component binds the project handle as a DOM property and writes its fields, or the discrete
@@ -347,19 +340,19 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * `zitadel-login-complete` and `zitadel-login-redirect` carry `waitUntil`; the other
  * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
- * The attributes `purpose`, `flow-purpose`, `account-name`, `team-id`, `flow-name`,
- * `resume-flow-id`, `post-sign-in-url`, `project-id`, `proxy-path`, `url`, `publishable-key`,
+ * The attributes `purpose`, `steps`, `first`, `offer-passkey`, `account-name`, `user-schema`,
+ * `resume-attempt-id`, `post-sign-in-url`, `project-id`, `proxy-path`, `url`, `publishable-key`,
  * `variant`, `theme`, `lang`, `suppress-header`, `suppress-password-toggle` and
- * `force-post-sign-in-url` are written into server markup, because the widget starts its first
- * flow when it upgrades, before React hydrates. Passing them only as properties would start a
- * default flow first and then restart it. An unset or empty `resumeFlowId` and `postSignInUrl`
- * write no attribute, a `false` flag writes none, and an empty `proxyPath` is written as `/`.
- * Because React 19 does not apply an object property while it hydrates a server-rendered custom
- * element, pass `projectId` and `proxyPath` as strings on a server-rendered page and keep the
- * handle for a client-side app.
+ * `force-post-sign-in-url` are written into server markup, because the widget starts the sign-in
+ * when it upgrades, before React hydrates. Passing them only as properties would start one with the
+ * defaults first and then a second one. `solveCaptcha` and `locales` are properties, set once React
+ * hydrates. An unset or empty `resumeAttemptId` and `postSignInUrl` write no attribute, a `false`
+ * flag writes none, and an empty `proxyPath` is written as `/`. Because React 19 does not apply an
+ * object property while it hydrates a server-rendered custom element, pass `projectId` and
+ * `proxyPath` as strings on a server-rendered page and keep the handle for a client-side app.
  *
  * The publishable key of a project handle is browser-safe, so it is written as the
  * `publishable-key` attribute and the element's first request carries it.
@@ -377,7 +370,7 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * `zitadel-login-complete` and `zitadel-login-redirect` carry `waitUntil`; the other
  * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * @example
@@ -403,13 +396,13 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
   function ZitadelLogin(
     {
       purpose,
-      resumeFlowId,
+      resumeAttemptId,
       postSignInUrl,
-      onFlowStep,
-      onFlowInput,
-      onFlowComplete,
-      onFlowRedirect,
-      onFlowError,
+      onLoginStep,
+      onLoginInput,
+      onLoginComplete,
+      onLoginRedirect,
+      onLoginError,
       ...props
     },
     ref,
@@ -425,26 +418,27 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
         locales={props.locales}
         previewState={props.previewState}
-        previewSuccessStep={props.previewSuccessStep}
+        solveCaptcha={props.solveCaptcha}
         purpose={purpose}
+        steps={props.steps}
+        first={props.first}
         variant={props.variant}
         theme={props.theme}
         lang={props.lang}
         suppress-header={flagAttr(props.suppressHeader)}
         suppress-password-toggle={flagAttr(props.suppressPasswordToggle)}
         force-post-sign-in-url={flagAttr(props.forcePostSignInUrl)}
-        flow-name={props.flowName}
-        flow-purpose={props.flowPurpose}
+        offer-passkey={flagAttr(props.offerPasskey)}
         account-name={props.accountName}
-        team-id={props.teamId}
+        user-schema={props.userSchema}
         {...projectAttributes(props)}
-        resume-flow-id={resumeFlowId || undefined}
+        resume-attempt-id={resumeAttemptId || undefined}
         post-sign-in-url={postSignInUrl || undefined}
-        onZitadelFlowStep={onFlowStep && ((event) => withDetail(event, onFlowStep))}
-        onZitadelFlowInput={onFlowInput && ((event) => withDetail(event, onFlowInput))}
-        onZitadelFlowComplete={onFlowComplete && ((event) => withDetail(event, onFlowComplete))}
-        onZitadelFlowRedirect={onFlowRedirect && ((event) => withDetail(event, onFlowRedirect))}
-        onZitadelFlowError={onFlowError && ((event) => withDetail(event, onFlowError))}
+        onZitadelLoginStep={onLoginStep && ((event) => withDetail(event, onLoginStep))}
+        onZitadelLoginInput={onLoginInput && ((event) => withDetail(event, onLoginInput))}
+        onZitadelLoginComplete={onLoginComplete && ((event) => withDetail(event, onLoginComplete))}
+        onZitadelLoginRedirect={onLoginRedirect && ((event) => withDetail(event, onLoginRedirect))}
+        onZitadelLoginError={onLoginError && ((event) => withDetail(event, onLoginError))}
       >
         {props.children}
       </ZitadelLoginElementReact>

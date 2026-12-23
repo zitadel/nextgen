@@ -188,7 +188,7 @@ export class LocalPath {
    *
    * @example
    * ```ts
-   * LocalPath.parse("/login")?.withParams({ team_id: "t1" }).toString(); // "/login?team_id=t1"
+   * LocalPath.parse("/login")?.withParams({ purpose: "register" }).toString(); // "/login?purpose=register"
    * ```
    */
   withParams(params: Readonly<Record<string, string | undefined>>): LocalPath {

@@ -210,16 +210,18 @@ describe("ZitadelLogin", () => {
     expect(el!.lang).toBe("de");
   });
 
-  it("forwards resumeFlowId to the widget", () => {
-    const { container } = render(() => <ZitadelLogin project={project} resumeFlowId="flow_123" />);
+  it("forwards resumeAttemptId to the widget", () => {
+    const { container } = render(() => (
+      <ZitadelLogin project={project} resumeAttemptId="att_123" />
+    ));
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.resumeFlowId).toBe("flow_123");
+    expect(el!.resumeAttemptId).toBe("att_123");
   });
 
-  it("reads a null resumeFlowId as no handle", () => {
-    const { container } = render(() => <ZitadelLogin project={project} resumeFlowId={null} />);
+  it("reads a null resumeAttemptId as no handle", () => {
+    const { container } = render(() => <ZitadelLogin project={project} resumeAttemptId={null} />);
     const el = container.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.resumeFlowId).toBe("");
+    expect(el!.resumeAttemptId).toBe("");
   });
 
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
@@ -381,7 +383,7 @@ describe("a login with a keyed project handle", () => {
   it("shows the sign-in step for a project that carries a publishable key", async () => {
     const keyedProject = {
       projectId: "t20-0",
-      proxyPath: "https://flow.test.invalid",
+      proxyPath: "https://auth.test.invalid",
       publishableKey: "pk_test_123",
     };
     const { container } = render(() => <ZitadelLogin project={keyedProject} />);
@@ -417,6 +419,9 @@ describe("unset props keep the element's defaults", () => {
     ["suppressHeader", false],
     ["lang", ""],
     ["suppressPasswordToggle", false],
+    ["steps", "two"],
+    ["first", "password"],
+    ["offerPasskey", false],
   ] as const)("ZitadelLogin keeps the default %s", (prop, expected) => {
     const { container } = render(() => <ZitadelLogin project={project} />);
 
@@ -463,6 +468,9 @@ describe("props that become unset restore the element's defaults", () => {
     ["suppressHeader", true, false],
     ["lang", "de", ""],
     ["suppressPasswordToggle", true, false],
+    ["steps", "one", "two"],
+    ["first", "passkey", "password"],
+    ["offerPasskey", true, false],
   ] as const)("ZitadelLogin restores the default %s", (prop, given, expected) => {
     const [value, setValue] = createSignal<unknown>(given);
     const { container } = render(() => (

@@ -70,8 +70,8 @@ export interface ZitadelConfig {
   /**
    * The id of the Zitadel project that the app signs users in to.
    *
-   * It is sent when a flow starts, and a session counts only inside this project. Without it the
-   * widgets show a configuration error instead of starting a flow.
+   * It names the project in every sign-in call, and a session counts only inside this project. Without it the
+   * widgets show a configuration error instead of a login.
    */
   readonly projectId: string;
   /**
@@ -127,7 +127,7 @@ export interface ZitadelProject {
    */
   readonly publishableKey?: string;
   /**
-   * Whether the project is the platform. Its flows and sessions are at `/platform/flows` and
+   * Whether the project is the platform. Its sign-ins and sessions are at `/platform/sign_ins` and
    * `/platform/sessions`, not under a project's path. Only Zitadel's own console signs in to it.
    */
   readonly platform?: boolean;

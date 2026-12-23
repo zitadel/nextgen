@@ -56,7 +56,7 @@ describe("returnPathFromLocation", () => {
   });
 
   it("is undefined when the page has no next parameter", () => {
-    history.replaceState(null, "", "/login?flow=flow_123");
+    history.replaceState(null, "", "/login?sign_in=att_123");
 
     expect(returnPathFromLocation()).toBeUndefined();
   });

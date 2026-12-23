@@ -7,7 +7,7 @@ import type { BrowserCommand } from "vitest/node";
 export interface ServerLoginProps {
   readonly project: { readonly projectId: string; readonly proxyPath: string };
   readonly purpose?: "login" | "register";
-  readonly resumeFlowId?: string;
+  readonly resumeAttemptId?: string;
 }
 
 let serverBuild: Promise<Worker> | undefined;

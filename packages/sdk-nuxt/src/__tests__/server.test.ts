@@ -33,8 +33,8 @@ describe("server entry", () => {
     const app = createApp();
     app.use(createZitadelMiddleware({ url: "" }));
 
-    await toWebHandler(app)(new Request("http://localhost:3000/__nextgen/flows"));
+    await toWebHandler(app)(new Request("http://localhost:3000/__nextgen/sign_ins"));
 
-    expect(upstream).toHaveBeenCalledWith("http://runtime.test/flows", expect.anything());
+    expect(upstream).toHaveBeenCalledWith("http://runtime.test/sign_ins", expect.anything());
   });
 });

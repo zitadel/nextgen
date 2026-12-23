@@ -80,7 +80,7 @@ describe("the widgets @zitadel/sdk-qwik-router/components re-exports", () => {
   it("shows the register step on a client-only render", async () => {
     const project = configureZitadel({
       projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
+      proxyPath: "https://auth.test.invalid",
     });
 
     const host = await renderWidget(<ZitadelLogin project={project} purpose="register" />);

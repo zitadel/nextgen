@@ -1,12 +1,11 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "@/router";
-import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -16,24 +15,22 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-// The preview mounts the real `<zitadel-login>`, which starts a flow on
+// The preview mounts the real `<zitadel-login>`, which opens a sign-in on
 // connect and needs a browser to paint. Neither is what this spec is about:
 // the widget's own behaviour is covered in `@zitadel/components`.
 vi.mock("@/features/branding/components/login-preview", () => ({
   LoginPreview: ({
     journey,
-    flowName,
     theme,
     state,
     onStates,
   }: {
     journey: string;
-    flowName: string;
     theme: string;
     state: string;
     onStates?: (states: string[]) => void;
   }) => (
-    <div data-testid="preview" data-flow={flowName} data-theme={theme} data-state={state}>
+    <div data-testid="preview" data-theme={theme} data-state={state}>
       {journey}
       {/* Stands in for the served step arriving with no required field. */}
       <button
@@ -47,7 +44,6 @@ vi.mock("@/features/branding/components/login-preview", () => ({
 }));
 
 const LIST_URL = `http://localhost/api/v1/projects/:projectId/branding`;
-const FLOWS_URL = `http://localhost/api/v1/projects/:projectId/flow_definitions`;
 const REVISION_URL = `http://localhost/api/v1/projects/:projectId/branding/brnd_1`;
 
 const PUBLISHED = {
@@ -63,19 +59,8 @@ const PUBLISHED = {
   },
 };
 
-const FLOW = {
-  id: "flow_1",
-  flow_definition: {
-    name: "default-login",
-    // Both, as the checked-in default flow definition carries them.
-    purposes: { login: "identifier", register: "register" },
-    steps: [],
-  },
-};
-
 function serveRevision(branding: unknown = PUBLISHED) {
   server.use(
-    http.get(FLOWS_URL, () => HttpResponse.json({ flow_definitions: [FLOW] })),
     http.get(LIST_URL, () =>
       HttpResponse.json({ branding: [{ id: "brnd_1", created_at: "2026-01-01T00:00:00Z" }] }),
     ),
@@ -125,7 +110,7 @@ describe("branding screen", () => {
     const card = panel.closest("[data-slot=card]");
     expect(card).not.toBeNull();
     expect(
-      screen.getByRole("combobox", { name: "Previewed flow" }).closest("[data-slot=card]"),
+      screen.getByRole("combobox", { name: "Previewed state" }).closest("[data-slot=card]"),
     ).toBe(card);
     expect(screen.getByTestId("preview").closest("[data-slot=card]")).toBe(card);
     // The page's h1 names the screen, so the panel starts at its first section.
@@ -145,10 +130,7 @@ describe("branding screen", () => {
   });
 
   it("shows the maintained defaults when nothing has been published", async () => {
-    server.use(
-      http.get(FLOWS_URL, () => HttpResponse.json({ flow_definitions: [FLOW] })),
-      http.get(LIST_URL, () => HttpResponse.json({ branding: [] })),
-    );
+    server.use(http.get(LIST_URL, () => HttpResponse.json({ branding: [] })));
     await renderAt("/branding");
 
     // An omitted key is what the login resolves it to, not a blank.
@@ -237,94 +219,6 @@ describe("branding screen", () => {
     expect(screen.getByTestId("preview")).toHaveTextContent("login");
   });
 
-  it("asks for one row per flow, and offers only the journeys it serves", async () => {
-    const loginOnly = {
-      id: "flow_2",
-      flow_definition: {
-        name: "login-only",
-        purposes: { login: "identifier" },
-        steps: [],
-      },
-    };
-    let asked: string | null = null;
-    server.use(
-      http.get(FLOWS_URL, ({ request }) => {
-        asked = new URL(request.url).searchParams.get("revisions");
-        return HttpResponse.json({ flow_definitions: [FLOW, loginOnly] });
-      }),
-      http.get(LIST_URL, () => HttpResponse.json({ branding: [] })),
-    );
-    await renderAt("/branding");
-
-    await userEvent.click(await screen.findByLabelText("Previewed flow"));
-    // Without this the list is one row per revision, and a revised flow is an
-    // ambiguous repeat of a name the preview starts a flow by.
-    expect(asked).toBe("latest");
-    const menu = await screen.findByRole("listbox");
-
-    // A flow that serves only login cannot start a register preview: asking
-    // for a purpose it does not carry answers flowdef.purpose_mismatch.
-    await userEvent.click(within(menu).getByText("Flow: Login only"));
-    expect(screen.queryByRole("tab", { name: "Sign up" })).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Sign in" })).toHaveAttribute("aria-selected", "true");
-  });
-
-  it("lists the project's own flows to preview", async () => {
-    serveRevision();
-    await renderAt("/branding");
-
-    // `default-login` is a slug on the wire; the selector is where it becomes
-    // a label, as the flow list does.
-    expect(await screen.findByLabelText("Previewed flow")).toHaveTextContent("Default login");
-  });
-
-  it("lists the flows from every page of the project's flows", async () => {
-    const second = {
-      id: "flow_2",
-      flow_definition: { name: "second-login", purposes: { login: "identifier" }, steps: [] },
-    };
-    serveRevision();
-    server.use(
-      http.get(FLOWS_URL, ({ request }) =>
-        new URL(request.url).searchParams.get("page_token")
-          ? HttpResponse.json({ flow_definitions: [second] })
-          : HttpResponse.json({ flow_definitions: [FLOW], next_page_token: "tok_2" }),
-      ),
-    );
-    await renderAt("/branding");
-
-    await userEvent.click(await screen.findByLabelText("Previewed flow"));
-    const menu = await screen.findByRole("listbox");
-    expect(within(menu).getByText("Flow: Default login")).toBeInTheDocument();
-    expect(within(menu).getByText("Flow: Second login")).toBeInTheDocument();
-  });
-
-  it("previews the new project's flow after switching projects", async () => {
-    // Switching projects keeps the screen mounted, so a flow picked from the
-    // previous project must not carry over to one that does not have it.
-    const acme = { ...FLOW, flow_definition: { ...FLOW.flow_definition, name: "acme-login" } };
-    serveRevision();
-    server.use(
-      http.get("*/api/v1/projects/proj_other", () =>
-        HttpResponse.json({ id: "proj_other", name: "Other project" }),
-      ),
-      http.get(FLOWS_URL, ({ request }) =>
-        HttpResponse.json({
-          flow_definitions: projectOf(request.url) === "proj_other" ? [FLOW] : [acme],
-        }),
-      ),
-    );
-    const router = await renderAt("/branding");
-    expect(await screen.findByLabelText("Previewed flow")).toHaveTextContent("Acme login");
-
-    await act(() => router.navigate({ to: "/branding", search: { project: "proj_other" } }));
-
-    await waitFor(() =>
-      expect(screen.getByLabelText("Previewed flow")).toHaveTextContent("Default login"),
-    );
-    expect(screen.getByTestId("preview")).toHaveAttribute("data-flow", "default-login");
-  });
-
   it("names the previewed theme and switches it", async () => {
     serveRevision({ ...PUBLISHED, theme: { mode: "auto", light: {}, dark: {} } });
     await renderAt("/branding");
@@ -401,15 +295,5 @@ describe("branding screen", () => {
         name: "State: Validation errors",
       }),
     ).toHaveAttribute("aria-disabled", "true");
-  });
-
-  it("offers only the journeys it can actually render", async () => {
-    serveRevision();
-    await renderAt("/branding");
-
-    // Passkey needs a step the flow reaches after an identifier, which the
-    // preview cannot ask for.
-    expect(await screen.findByRole("tab", { name: "Sign up" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Passkey" })).not.toBeInTheDocument();
   });
 });

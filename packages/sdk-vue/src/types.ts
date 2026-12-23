@@ -11,14 +11,14 @@ import type { HTMLAttributes } from "vue";
 // and the server-middleware types live in a separate core module that stays out
 // of the browser SDK surface.
 export type {
-  ZitadelFlowPurpose,
-  ZitadelFlowStep,
-  ZitadelFlowBehavior,
-  ZitadelFlowCompleteDetail,
-  ZitadelFlowErrorDetail,
-  ZitadelFlowInputDetail,
-  ZitadelFlowRedirectDetail,
-  ZitadelFlowStepDetail,
+  ZitadelSignInPurpose,
+  ZitadelLoginStep,
+  ZitadelLoginBehavior,
+  ZitadelLoginCompleteDetail,
+  ZitadelLoginErrorDetail,
+  ZitadelLoginInputDetail,
+  ZitadelLoginRedirectDetail,
+  ZitadelLoginStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-core/types";
@@ -26,7 +26,7 @@ export type {
 /**
  * The complete props type of {@link ZitadelLogin}.
  *
- * It combines the widget props that `@zitadel/sdk-core` documents, the `onFlow*` callbacks that
+ * It combines the widget props that `@zitadel/sdk-core` documents, the `onLogin*` callbacks that
  * are Vue's listeners for the re-emitted events, and the standard HTML attributes.
  */
 export type ZitadelLoginProps = CoreLoginProps & ZitadelWidgetAttributes;

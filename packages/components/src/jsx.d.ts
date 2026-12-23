@@ -32,25 +32,61 @@ declare module "react" {
           suppressPasswordToggle?: ZitadelLogin["suppressPasswordToggle"];
           "suppress-password-toggle"?: boolean;
           /**
-           * The purpose of the flow. The older name of {@link ZitadelLogin.flowPurpose}: both set
-           * the same thing, and {@link ZitadelLogin.flowPurpose} wins when both are set. A purpose
-           * that is set, `login` included, wins over the page's `flow_purpose` query parameter.
+           * The screen to open: `"login"` to sign in, `"register"` to create an account.
+           *
+           * When unset, the `purpose` query parameter of the page is used, which `signIn()`, the server
+           * `ensureAuthenticated()` and the `signedIn()` guards set, and `login` applies when there is
+           * none. A value that is neither of the two is ignored, with a warning when it is set here. Both
+           * screens link to each other, and the sign-up screen opens only where the project's sign-up
+           * policy lets people create an account.
+           *
+           * @defaultValue unset, which opens the sign-in screen unless the page's `purpose` says otherwise
+           * @example "register"
            */
           purpose?: ZitadelLogin["purpose"];
           /**
-           * The screen to open, such as `"register"` for the sign-up screen.
+           * How many screens a login name and a password take.
            *
-           * It sets the same thing as {@link ZitadelLogin.purpose}, and wins over it when both are
-           * set. When unset, and `purpose` is unset or `login`, the `flow_purpose` query parameter
-           * of the page is used, which `signIn()`, the server `ensureAuthenticated()` and the
-           * `signedIn()` guards set; a value of that parameter that is not a known purpose is
-           * ignored. A value set here is sent as it is, without a check, and the server refuses a
-           * purpose that it does not know.
+           * `"two"` asks for the login name first and for the password on the next screen. `"one"` asks for
+           * both at once, on the sign-in screen and on the sign-up screen. It changes the look only: what a
+           * person has to prove is the project's setting.
            *
-           * @defaultValue unset, so {@link ZitadelLogin.purpose} applies
-           * @example "register"
+           * @defaultValue "two"
+           * @example "one"
            */
-          flowPurpose?: ZitadelLogin["flowPurpose"];
+          steps?: ZitadelLogin["steps"];
+          /**
+           * The way to sign in that is offered first where the project allows both.
+           *
+           * `"passkey"` opens with the passkey button and keeps the password behind a link. It changes the
+           * look only: which ways there are is set in the project's user schema.
+           *
+           * @defaultValue "password"
+           * @example "passkey"
+           */
+          first?: ZitadelLogin["first"];
+          /**
+           * Whether people who signed in with a password and have no passkey yet are asked to add one. They
+           * can skip it, and are asked again the next time. It has no effect in a project without passkeys.
+           *
+           * @defaultValue false
+           */
+          offerPasskey?: ZitadelLogin["offerPasskey"];
+          /**
+           * Whether people who signed in with a password and have no passkey yet are asked to add one. They
+           * can skip it, and are asked again the next time. It has no effect in a project without passkeys.
+           *
+           * @defaultValue false
+           */
+          "offer-passkey"?: boolean;
+          /**
+           * Gets the token of the captcha for a sign-up, where the project uses a captcha of its own, such
+           * as Cloudflare Turnstile. Show its widget in your page and resolve with the token it gives. It is
+           * called when a person sends the sign-up form, and again when the server refuses a token.
+           *
+           * Leave it unset with Zitadel's own captcha, which needs no widget.
+           */
+          solveCaptcha?: ZitadelLogin["solveCaptcha"];
           /**
            * The account name to pre-fill in the sign-in field, such as an email address.
            *
@@ -63,30 +99,6 @@ declare module "react" {
            */
           accountName?: ZitadelLogin["accountName"];
           /**
-           * The team to scope the sign-in to.
-           *
-           * It must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query
-           * parameter of the page is used. A value that is not acceptable is ignored with a warning.
-           *
-           * @example "team-1"
-           */
-          teamId?: ZitadelLogin["teamId"];
-          "flow-name"?: string;
-          /**
-           * The screen to open, such as `"register"` for the sign-up screen.
-           *
-           * It sets the same thing as {@link ZitadelLogin.purpose}, and wins over it when both are
-           * set. When unset, and `purpose` is unset or `login`, the `flow_purpose` query parameter
-           * of the page is used, which `signIn()`, the server `ensureAuthenticated()` and the
-           * `signedIn()` guards set; a value of that parameter that is not a known purpose is
-           * ignored. A value set here is sent as it is, without a check, and the server refuses a
-           * purpose that it does not know.
-           *
-           * @defaultValue unset, so {@link ZitadelLogin.purpose} applies
-           * @example "register"
-           */
-          "flow-purpose"?: string;
-          /**
            * The account name to pre-fill in the sign-in field, such as an email address.
            *
            * It must have at most 254 characters and no control or bidirectional control character. The widget never submits it for
@@ -98,14 +110,21 @@ declare module "react" {
            */
           "account-name"?: string;
           /**
-           * The team to scope the sign-in to.
+           * The user schema a new account gets, by the name of its file in `.zitadel/schemas`. Leave it
+           * unset in a project with one user schema; a project with several has to name one before anybody
+           * can sign up here.
            *
-           * It must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query
-           * parameter of the page is used. A value that is not acceptable is ignored with a warning.
-           *
-           * @example "team-1"
+           * @example "customer"
            */
-          "team-id"?: string;
+          userSchema?: ZitadelLogin["userSchema"];
+          /**
+           * The user schema a new account gets, by the name of its file in `.zitadel/schemas`. Leave it
+           * unset in a project with one user schema; a project with several has to name one before anybody
+           * can sign up here.
+           *
+           * @example "customer"
+           */
+          "user-schema"?: string;
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;
@@ -113,9 +132,8 @@ declare module "react" {
           "post-sign-in-url"?: string;
           forcePostSignInUrl?: ZitadelLogin["forcePostSignInUrl"];
           "force-post-sign-in-url"?: boolean;
-          "resume-flow-id"?: string;
+          "resume-attempt-id"?: string;
           "preview-state"?: ZitadelLogin["previewState"];
-          "preview-success-step"?: string;
           lang?: string;
           locales?: ZitadelLogin["locales"];
         };

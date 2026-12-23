@@ -40,7 +40,7 @@ export class ZlCheckbox extends FormAtom {
   /**
    * Inline validation message shown under the control (empty = none). Set by
    * the orchestrator's template on a field error; display-only, mirroring
-   * `<zl-field>` / `<zl-select>` so the flow router routes every field type
+   * `<zl-field>` / `<zl-select>` so the orchestrator routes every field type
    * the same way. Submission gating lives in `<zitadel-login>`.
    */
   @property() accessor error = "";

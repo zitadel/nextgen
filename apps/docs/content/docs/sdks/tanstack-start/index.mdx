@@ -91,7 +91,7 @@ export const Route = createFileRoute("/profile")({
 
 Never return `getAuth(context)` itself from a server function: its `session` carries the raw session token, and a server function's result reaches browser scripts. Return only `userId` and other client-safe fields.
 
-Render the widgets from `@zitadel/sdk-tanstack-start/components`. They mount client-only: on the server and during hydration they render nothing, so no flow starts before the app hydrates with its config. The `/components` entry also exports `businessLocales` and the Login, Logout and Session prop types; `@zitadel/sdk-tanstack-start/client` exports only `configureZitadel`, `getApi` and `getZitadelConfig`, with no element classes.
+Render the widgets from `@zitadel/sdk-tanstack-start/components`. They mount client-only: on the server and during hydration they render nothing, so no sign-in starts before the app hydrates with its config. The `/components` entry also exports `businessLocales` and the Login, Logout and Session prop types; `@zitadel/sdk-tanstack-start/client` exports only `configureZitadel`, `getApi` and `getZitadelConfig`, with no element classes.
 
 ```tsx
 import { createFileRoute } from "@tanstack/react-router";
@@ -108,7 +108,7 @@ export const Route = createFileRoute("/profile")({
 });
 ```
 
-`ZitadelLogin` takes the callbacks `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect` and `onFlowError`; `ZitadelLogout` and `ZitadelSession` take `onSignout`. Each receives the event detail. The signed-in card for a profile page is `ZitadelSession`, as above.
+`ZitadelLogin` takes the callbacks `onLoginStep`, `onLoginInput`, `onLoginComplete`, `onLoginRedirect` and `onLoginError`; `ZitadelLogout` and `ZitadelSession` take `onSignout`. Each receives the event detail. The signed-in card for a profile page is `ZitadelSession`, as above.
 
 ## What the middleware does on each request
 
@@ -132,11 +132,11 @@ export const getReports = createServerFn().handler(({ context }) => {
 });
 ```
 
-A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. `accountName`, `flowPurpose` and `teamId` pre-fill the sign-in page or scope it to a team; they go to the login page the way `signIn()` sends them, and the README has the rules. When the session cannot be judged yet, it answers `503` and never redirects. The `503` reaches the browser when a client calls the server function over HTTP. A server-rendered page can await the server function in `beforeLoad` or a loader. Then TanStack Router answers `500` for the thrown `Response`, and a hard load shows an error page instead of `503`. The visitor is still never redirected and never sees the page.
+A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. `accountName` and `purpose` pre-fill the sign-in page or open the sign-up screen; they go to the login page the way `signIn()` sends them, and the README has the rules. When the session cannot be judged yet, it answers `503` and never redirects. The `503` reaches the browser when a client calls the server function over HTTP. A server-rendered page can await the server function in `beforeLoad` or a loader. Then TanStack Router answers `500` for the thrown `Response`, and a hard load shows an error page instead of `503`. The visitor is still never redirected and never sees the page.
 
 The redirect of a `protectedRoutes` page takes the same three options from `signInOptions` in the middleware options.
 
-`ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
+`ensureUnauthenticated(context, { redirectTo })` is the mirror for a sign-in page. A signed-in visitor goes to `redirectTo` (default `/`). A visitor with a sign-in pending, an `auth_request` or `sign_in` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged.
 
 ## Read the signed-in user's data on the server
 

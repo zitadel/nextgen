@@ -1,23 +1,17 @@
 import type { ZitadelProject } from "./config.js";
 
 /**
- * What a visitor is doing when a flow starts, which selects the entry step of the flow definition
- * for that purpose.
- *
- * The SDKs declare this union themselves instead of re-exporting the type that the API client is
- * generated with. The generated client is built from the OpenAPI document and changes whenever the
- * document does, so naming it in an SDK's public types would tie every SDK release to every API
- * change. A check in this package's `types.spec.ts` fails when the two stop being identical, so
- * the union follows the server by decision, not by accident.
+ * What a visitor opens the login page for, which selects the screen the login opens with.
  *
  * - `login` signs an existing user in.
- * - `register` creates an account.
- * - `recovery` starts account recovery, for example after a forgotten password.
- * - `profiling` collects missing profile data from a user who is already signed in.
- * - `reauth` asks a signed-in user to prove who they are again before a sensitive action.
- * - `link_account` links an additional sign-in method or identity provider to the user.
+ * - `register` creates an account. The screen opens only where the project's sign-up policy lets
+ *   people create one.
  *
- * The server may add purposes, so handle an unknown one with a default branch.
+ * Both screens link to each other. A later version may add a purpose, so handle an unknown one with
+ * a default branch.
+ *
+ * The SDKs declare this union themselves, and `types.test.ts` fails when it stops matching the
+ * purposes that the login page reads from its URL.
  *
  * @example
  * ```tsx
@@ -26,77 +20,68 @@ import type { ZitadelProject } from "./config.js";
  *
  * @see {@link ZitadelLoginProps}
  */
-export type ZitadelFlowPurpose =
-  | "login"
-  | "register"
-  | "recovery"
-  | "profiling"
-  | "reauth"
-  | "link_account";
+export type ZitadelSignInPurpose = "login" | "register";
 
 /**
- * What the widget does when a flow reaches its last step.
+ * What the widget does when a login is over.
  *
- * - `redirect` sends the browser on to the address the flow ends with, which is what finishes an
- *   OpenID Connect or SAML sign-in.
- * - `show` renders the last step as a result screen, for example "registration confirmed", and
- *   leaves the page where it is.
+ * - `redirect` sends the browser back to the application that asked for the sign-in, which is what
+ *   finishes an OpenID Connect sign-in.
+ * - `show` renders the last step, "you are signed in", and leaves the page where it is, unless
+ *   `postSignInUrl` names a page to go to.
  *
- * The server may add behaviors, so handle an unknown one with a default branch.
+ * A later version may add behaviors, so handle an unknown one with a default branch.
  *
- * The SDKs declare this union themselves, for the reason given at {@link ZitadelFlowPurpose}, and
- * `types.spec.ts` fails when it stops matching the API.
+ * The SDKs declare this union themselves, and `types.test.ts` fails when it stops matching the
+ * widget's.
  *
- * @see {@link ZitadelFlowCompleteDetail.behavior}
+ * @see {@link ZitadelLoginCompleteDetail.behavior}
  */
-export type ZitadelFlowBehavior = "redirect" | "show";
+export type ZitadelLoginBehavior = "redirect" | "show";
 
 /**
- * The part of a flow step that the SDKs promise to keep stable.
+ * The part of a login step that the SDKs promise to keep stable.
  *
- * The server returns much more for each step: the fields to render, the actions, the challenges and
- * the identity providers. That is the widget's own rendering data, it changes whenever the flow
- * model does, and an app has no reason to read it. So this contract lists only what the host page
- * needs, for example to title the page from the purpose of the step, and the check in
- * `types.spec.ts` fails if the API stops providing any of it.
+ * A step is one screen of the login. The widget knows much more about it: the fields to render, the
+ * actions, the passkey prompt and the identity providers. That is its own rendering data, it changes
+ * with the widget, and an app has no reason to read it. So this contract lists only what the host
+ * page needs, for example to title the page from the purpose of the step, and the check in
+ * `types.test.ts` fails if the widget stops providing any of it.
  *
- * The object a listener receives is the one the server sent, so it can carry more than these
- * fields. Reading anything else is outside the contract and can break on any release.
+ * The object a listener receives is the widget's own, so it can carry more than these fields. Reading anything else is outside the contract and can break on any release.
  *
  * @example
  * ```tsx
  * <ZitadelLogin
  *   project={project}
- *   onFlowStep={({ step }) => setTitle(step.purpose ?? "login")}
+ *   onLoginStep={({ step }) => setTitle(step.purpose ?? "login")}
  * />
  * ```
  *
- * @see {@link ZitadelFlowStepDetail.step}
+ * @see {@link ZitadelLoginStepDetail.step}
  */
-export interface ZitadelFlowStep {
+export interface ZitadelLoginStep {
   /**
-   * The name of the step in the flow definition.
+   * The name of the step, such as `identifier`, `password` or `done`.
    *
-   * A project chooses its own step names, so a listener must not assume a fixed set. To decide what
-   * the page is for, read {@link ZitadelFlowStep.purpose} instead.
+   * A later version may add steps, so a listener must not assume a fixed set. To decide what the
+   * page is for, read {@link ZitadelLoginStep.purpose} instead.
    */
   readonly name: string;
   /**
    * What the visitor is doing on this step.
    *
-   * A login moves between `login` and `register` by itself: an identifier with no account
-   * continues as a sign-up, and one with an account continues a sign-up as a sign-in. A page that
-   * titles itself should follow this value, not {@link ZitadelFlowStep.name}, which the flow
-   * definition chooses.
-   *
-   * @defaultValue unset, when the flow definition gives the step no purpose
+   * A login moves between `login` and `register` when the visitor chooses the other one, and by
+   * itself when somebody who comes back from an identity provider has no account yet, or already
+   * has one. A page that titles itself should follow this value, not
+   * {@link ZitadelLoginStep.name}.
    */
-  readonly purpose?: ZitadelFlowPurpose;
+  readonly purpose?: ZitadelSignInPurpose;
   /**
-   * A localization key that says why the flow moved to this step's purpose without being asked.
+   * A localization key that says why the login moved to this step without being asked.
    *
-   * It is set only on the step right after such a move, for example when an identifier with no
-   * account continues as a sign-up. It is `null` or unset on every other step.
+   * It is set only on the step right after such a move, for example when somebody who signs up
+   * already has an account. It is `null` or unset on every other step.
    *
    * @defaultValue unset
    */
@@ -123,62 +108,59 @@ export interface ZitadelFlowStep {
  */
 
 /**
- * The payload of the `zitadel-flow-step` event.
+ * The payload of the `zitadel-login-step` event.
  *
- * The widget fires the event each time the server moves the flow to a new step, such as the
+ * The widget fires the event for every step it shows, the first one included, such as the
  * identifier, the password or a second factor. Listen to it to mirror progress in the host page or
- * to record analytics. The event carries no user input, only the step the server returned, so it is
- * safe to forward to an analytics tool.
+ * to record analytics. Forward the name and the purpose of the step to an analytics tool, not the
+ * whole step: it can carry the address the visitor typed on an earlier screen.
  *
  * @example
  * ```ts
- * const onFlowStep = (detail: ZitadelFlowStepDetail) => {
+ * const onLoginStep = (detail: ZitadelLoginStepDetail) => {
  *   analytics.track("sign-in-step", { step: detail.step.name, purpose: detail.step.purpose });
  * };
  * ```
  */
-export interface ZitadelFlowStepDetail {
+export interface ZitadelLoginStepDetail {
   /**
-   * The step the flow has just entered.
+   * The step the login now shows.
    *
-   * Only the fields of {@link ZitadelFlowStep} are part of the contract. The step names belong to
-   * the flow definition of the project, so a custom step reaches the listener unchanged and a
-   * listener should ignore a step name it does not know.
+   * Only the fields of {@link ZitadelLoginStep} are part of the contract, and a listener should
+   * ignore a step name it does not know.
    */
-  readonly step: ZitadelFlowStep;
+  readonly step: ZitadelLoginStep;
 }
 
 /**
- * The payload of the `zitadel-flow-input` event.
+ * The payload of the `zitadel-login-input` event.
  *
  * The widget fires the event when the user changes a field in the current step. It lets a host
  * page react to typing, for example to enable its own controls, without owning the form. The
  * widget still owns the form: the listener observes the input and cannot change or cancel it.
  *
- * Do not log or store the value of a field that holds a secret. The event fires for every field of
- * a step, including the password field.
+ * The event does not fire for a password or a one-time code.
  *
  * @example
  * ```ts
- * const onFlowInput = ({ name, value }: ZitadelFlowInputDetail) => {
- *   if (name === "identifier") {
+ * const onLoginInput = ({ name, value }: ZitadelLoginInputDetail) => {
+ *   if (name === "email") {
  *     submitHint.hidden = value.length === 0;
  *   }
  * };
  * ```
  */
-export interface ZitadelFlowInputDetail {
+export interface ZitadelLoginInputDetail {
   /**
    * The name of the field that changed.
    *
-   * The name is the one the flow step declares for the field.
+   * It is the name of the property in the user schema, such as `email`.
    */
   readonly name: string;
   /**
    * The new value of the field.
    *
-   * The value is exactly as typed: it is neither validated nor trimmed. For a password field it is
-   * the plain-text password, so never log or persist it.
+   * The value is exactly as typed: it is neither validated nor trimmed.
    */
   readonly value: string;
 }
@@ -187,12 +169,12 @@ export interface ZitadelFlowInputDetail {
  * The detail carried by every event after which the widget navigates.
  *
  * A listener whose work must finish before the navigation, such as an asynchronous handler or a
- * lazily loaded callback, passes its promise to {@link ZitadelFlowCompleteDetail.waitUntil}. The
+ * lazily loaded callback, passes its promise to {@link ZitadelLoginCompleteDetail.waitUntil}. The
  * widget navigates once every registered promise has settled, or after a short timeout.
  *
- * Only the events after which the widget navigates carry it: `zitadel-flow-complete`,
- * `zitadel-flow-redirect`. The other events, such as
- * `zitadel-flow-step`, have no `waitUntil`.
+ * Only the events after which the widget navigates carry it: `zitadel-login-complete`,
+ * `zitadel-login-redirect`. The other events, such as
+ * `zitadel-login-step`, have no `waitUntil`.
  */
 export interface ZitadelNavigationDetail {
   /**
@@ -210,7 +192,7 @@ export interface ZitadelNavigationDetail {
    *
    * @example
    * ```ts
-   * const onFlowComplete = (detail: ZitadelFlowCompleteDetail) => {
+   * const onLoginComplete = (detail: ZitadelLoginCompleteDetail) => {
    *   detail.waitUntil(saveSessionToStore(detail.handoff_token));
    * };
    * ```
@@ -219,11 +201,12 @@ export interface ZitadelNavigationDetail {
 }
 
 /**
- * The payload of the `zitadel-flow-complete` event.
+ * The payload of the `zitadel-login-complete` event.
  *
- * The widget fires the event when the flow finishes and the user is signed in. The widget
+ * The widget fires the event when the login is over: the user is signed in, or refused the
+ * application that asked for the sign-in. The widget
  * navigates afterwards, so register any work that must finish first with
- * {@link ZitadelFlowCompleteDetail.waitUntil}.
+ * {@link ZitadelLoginCompleteDetail.waitUntil}.
  *
  * The event bubbles and is composed, so any script on the page can listen for it and read the
  * single-use `handoff_token` in its detail. The host should exchange that token itself, or set
@@ -233,30 +216,28 @@ export interface ZitadelNavigationDetail {
  * when that prop is unset, the widget leaves the handoff to the host page, so the listener is the
  * only place that learns the sign-in finished.
  */
-export interface ZitadelFlowCompleteDetail extends ZitadelNavigationDetail {
+export interface ZitadelLoginCompleteDetail extends ZitadelNavigationDetail {
   /**
-   * What the server asked the client to do on completion.
-   *
-   * The value is exactly as the flow returned it.
+   * What the widget does now that the login is over.
    */
-  readonly behavior: ZitadelFlowBehavior;
+  readonly behavior: ZitadelLoginBehavior;
   /**
    * The address the server sends the browser to next.
    *
-   * It is absent when the flow names no destination. Validate it before you navigate to it from
+   * It is absent when no application asked for the sign-in. Validate it before you navigate to it from
    * your own code: it is a server-provided address, not one the page controls.
    */
   readonly redirect_uri?: string;
   /**
    * A short-lived token that lets a different origin pick up the signed-in session.
    *
-   * The server issues it only when the flow completes with a handoff, so it is absent otherwise.
+   * It is absent when nobody was signed in, as when the user refused an application.
    * The token is a credential until it expires: send it only to the origin it was issued for, never
    * log it, and never put it in a URL that other pages can read.
    */
   readonly handoff_token?: string;
   /**
-   * The time at which {@link ZitadelFlowCompleteDetail.handoff_token} stops being accepted.
+   * The time at which {@link ZitadelLoginCompleteDetail.handoff_token} stops being accepted.
    *
    * The value is an ISO 8601 timestamp.
    */
@@ -264,21 +245,21 @@ export interface ZitadelFlowCompleteDetail extends ZitadelNavigationDetail {
 }
 
 /**
- * The payload of the `zitadel-flow-redirect` event.
+ * The payload of the `zitadel-login-redirect` event.
  *
  * The widget fires the event when it is about to hand the browser to an identity provider. It is
- * distinct from `zitadel-flow-complete`: nobody is signed in yet, and the flow resumes when the
- * identity provider returns the browser. The returning browser carries the flow id in the `flow`
- * query parameter, and the widget resumes from it.
+ * distinct from `zitadel-login-complete`: nobody is signed in yet, and the sign-in resumes when the
+ * identity provider returns the browser. The returning browser carries the id of the sign-in in the
+ * `sign_in` query parameter, and the widget resumes from it.
  *
  * @example
  * ```ts
- * const onFlowRedirect = (detail: ZitadelFlowRedirectDetail) => {
+ * const onLoginRedirect = (detail: ZitadelLoginRedirectDetail) => {
  *   detail.waitUntil(flushAnalytics());
  * };
  * ```
  */
-export interface ZitadelFlowRedirectDetail extends ZitadelNavigationDetail {
+export interface ZitadelLoginRedirectDetail extends ZitadelNavigationDetail {
   /**
    * The identity provider address that the widget is about to send the browser to.
    */
@@ -288,24 +269,24 @@ export interface ZitadelFlowRedirectDetail extends ZitadelNavigationDetail {
    *
    * A listener uses it to tell which identity provider the user chose.
    */
-  readonly step: ZitadelFlowStep;
+  readonly step: ZitadelLoginStep;
 }
 
 /**
- * The payload of the `zitadel-flow-error` event.
+ * The payload of the `zitadel-login-error` event.
  *
- * The widget fires the event when the flow fails in a way that it cannot recover from by itself,
+ * The widget fires the event when the login fails in a way that it cannot recover from by itself,
  * such as a network error or a server error. A wrong password or a validation problem is not an
- * error in this sense: the widget shows it inside the step and keeps the flow going.
+ * error in this sense: the widget shows it inside the step and goes on.
  *
  * @example
  * ```ts
- * const onFlowError = ({ message }: ZitadelFlowErrorDetail) => {
+ * const onLoginError = ({ message }: ZitadelLoginErrorDetail) => {
  *   reportToMonitoring(message);
  * };
  * ```
  */
-export interface ZitadelFlowErrorDetail {
+export interface ZitadelLoginErrorDetail {
   /**
    * A human-readable description of what went wrong.
    *
@@ -389,11 +370,11 @@ export interface ZitadelSignoutDetail {
  * @internal
  */
 export interface ZitadelLoginEventMap {
-  "zitadel-flow-step": ZitadelFlowStepDetail;
-  "zitadel-flow-input": ZitadelFlowInputDetail;
-  "zitadel-flow-complete": ZitadelFlowCompleteDetail;
-  "zitadel-flow-redirect": ZitadelFlowRedirectDetail;
-  "zitadel-flow-error": ZitadelFlowErrorDetail;
+  "zitadel-login-step": ZitadelLoginStepDetail;
+  "zitadel-login-input": ZitadelLoginInputDetail;
+  "zitadel-login-complete": ZitadelLoginCompleteDetail;
+  "zitadel-login-redirect": ZitadelLoginRedirectDetail;
+  "zitadel-login-error": ZitadelLoginErrorDetail;
 }
 
 /**
@@ -429,11 +410,11 @@ export interface ZitadelSessionEventMap {
  * @internal
  */
 export const ZITADEL_LOGIN_EVENT_HANDLERS = {
-  "zitadel-flow-step": "onFlowStep",
-  "zitadel-flow-input": "onFlowInput",
-  "zitadel-flow-complete": "onFlowComplete",
-  "zitadel-flow-redirect": "onFlowRedirect",
-  "zitadel-flow-error": "onFlowError",
+  "zitadel-login-step": "onLoginStep",
+  "zitadel-login-input": "onLoginInput",
+  "zitadel-login-complete": "onLoginComplete",
+  "zitadel-login-redirect": "onLoginRedirect",
+  "zitadel-login-error": "onLoginError",
 } as const satisfies Record<keyof ZitadelLoginEventMap, `on${string}`>;
 
 /**
@@ -491,7 +472,10 @@ export const ZITADEL_SESSION_EVENTS = Object.keys(
  * They are the attributes of the `<zitadel-login>` element in camel case, so the SDKs forward them
  * one to one instead of each inventing its own names. Every prop is optional, and the props are
  * read when the widget mounts: do not rely on a change to a prop after mount to restart a running
- * flow.
+ * sign-in.
+ *
+ * They change how the login looks. What a person has to prove, which providers there are and
+ * whether strangers may sign up are settings of the project, and no prop switches one of them off.
  *
  * @example
  * ```tsx
@@ -499,7 +483,7 @@ export const ZITADEL_SESSION_EVENTS = Object.keys(
  *   projectId="296547382910273"
  *   variant="page"
  *   postSignInUrl="/dashboard"
- *   onFlowError={({ message }) => console.error(message)}
+ *   onLoginError={({ message }) => console.error(message)}
  * />
  * ```
  */
@@ -576,26 +560,60 @@ export interface ZitadelLoginConfig {
    */
   readonly suppressPasswordToggle?: boolean;
   /**
-   * The purpose of the flow. The older name of {@link ZitadelLoginProps.flowPurpose}: both set
-   * the same thing, and {@link ZitadelLoginProps.flowPurpose} wins when both are set. A purpose
-   * that is set, `login` included, wins over the page's `flow_purpose` query parameter.
+   * The screen to open: `"login"` to sign in, `"register"` to create an account.
    *
-   * @defaultValue unset, which starts a `login` flow unless the page's `flow_purpose` says otherwise
-   */
-  readonly purpose?: ZitadelFlowPurpose;
-  /**
-   * The screen to open, such as `"register"` for the sign-up screen.
+   * When unset, the `purpose` query parameter of the page is used, which `signIn()`, the server
+   * `ensureAuthenticated()` and the `signedIn()` guards set. A purpose that is set, `login`
+   * included, wins over the parameter. A value that is neither of the two is ignored, with a
+   * warning when it is set here. The sign-up screen opens only where the project's sign-up policy
+   * lets people create an account.
    *
-   * It sets the same thing as {@link ZitadelLoginProps.purpose}, and wins over it when both are
-   * set. When unset, and `purpose` is unset or `login`, the `flow_purpose` query parameter of the
-   * page is used, which `signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards
-   * set; a value of that parameter that is not a known purpose is ignored. A value set here is sent
-   * as it is, without a check, and the server refuses a purpose that it does not know.
-   *
-   * @defaultValue unset, so {@link ZitadelLoginProps.purpose} applies
+   * @defaultValue unset, which opens the sign-in screen unless the page's `purpose` says otherwise
    * @example "register"
    */
-  readonly flowPurpose?: ZitadelFlowPurpose;
+  readonly purpose?: ZitadelSignInPurpose;
+  /**
+   * How many screens a login name and a password take.
+   *
+   * `"two"` asks for the login name first and for the password on the next screen. `"one"` asks for
+   * both at once, on the sign-in screen and on the sign-up screen. It changes the look only: what a
+   * person has to prove is the project's setting.
+   *
+   * @defaultValue "two"
+   * @example "one"
+   */
+  readonly steps?: "one" | "two";
+  /**
+   * The way to sign in that is offered first where the project allows both.
+   *
+   * `"passkey"` opens with the passkey button and keeps the password behind a link. It changes the
+   * look only: which ways there are is set in the project's user schema.
+   *
+   * @defaultValue "password"
+   * @example "passkey"
+   */
+  readonly first?: "password" | "passkey";
+  /**
+   * Whether people who signed in with a password and have no passkey yet are asked to add one.
+   *
+   * They can skip it, and are asked again the next time. It has no effect in a project without
+   * passkeys.
+   *
+   * @defaultValue false
+   */
+  readonly offerPasskey?: boolean;
+  /**
+   * Gets the token of the captcha for a sign-up, where the project uses a captcha of its own, such
+   * as Cloudflare Turnstile.
+   *
+   * Show its widget in your page and resolve with the token it gives. It is called when a person
+   * sends the sign-up form, and again when the server refuses a token. Leave it unset with
+   * Zitadel's own captcha, which needs no widget. It is a function, so it reaches the widget only in
+   * the browser and never through server markup.
+   *
+   * @defaultValue unset, which is right unless the project uses a captcha of its own
+   */
+  readonly solveCaptcha?: () => Promise<string>;
   /**
    * The account name to pre-fill in the sign-in field, such as an email address.
    *
@@ -608,21 +626,14 @@ export interface ZitadelLoginConfig {
    */
   readonly accountName?: string;
   /**
-   * The team to scope the sign-in to.
+   * The user schema that a new account gets, by the name of its file in `.zitadel/schemas`.
    *
-   * It must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query
-   * parameter of the page is used. A value that is not acceptable is ignored with a warning.
+   * Leave it unset in a project with one user schema. A project with several has to name one before
+   * anybody can sign up here.
    *
-   * @example "team-1"
+   * @example "customer"
    */
-  readonly teamId?: string;
-  /**
-   * The name of the flow definition to run.
-   *
-   * It selects a definition by the `name` field of the flow file. When unset, the widget runs the
-   * default flow of the project for the {@link ZitadelLoginProps.purpose}.
-   */
-  readonly flowName?: string;
+  readonly userSchema?: string;
   /**
    * The address to navigate to after a completed sign-in.
    *
@@ -638,7 +649,7 @@ export interface ZitadelLoginConfig {
    * redirect. A refused `next` falls back to this prop.
    *
    * When this prop is unset, the widget does not navigate after sign-in and leaves the handoff to
-   * the host page, which can act in the `zitadel-flow-complete` handler.
+   * the host page, which can act in the `zitadel-login-complete` handler.
    *
    * @example "/dashboard"
    */
@@ -654,24 +665,23 @@ export interface ZitadelLoginConfig {
    */
   readonly forcePostSignInUrl?: boolean;
   /**
-   * The id of an existing flow to resume instead of starting a new one.
+   * The id of a sign-in to resume instead of starting a new one.
    *
-   * Use it to continue a flow that was kept across a reload. When unset or `null`, the widget
-   * falls back to the `flow` query parameter that an identity provider callback brings back. An id
-   * that no longer resolves starts a new flow. An identity provider callback returns the browser
-   * with a `flow` query parameter, and the widget resumes from it without this prop.
+   * When unset or `null`, the widget falls back to the `sign_in` query parameter, which an identity
+   * provider's callback sends the browser back with, so the page needs no code for it. A sign-in
+   * that is over starts a new one instead.
    *
-   * @example "flw_01HZX8"
+   * @example "att_01HZX8"
    */
-  readonly resumeFlowId?: string | null;
+  readonly resumeAttemptId?: string | null;
   /**
    * Copy overrides, keyed by primary language subtag.
    *
    * Each dictionary is merged over the builtin locale dictionary and may be partial, so presets
    * such as the `businessLocales` overlay of the components package are directly assignable. This
-   * is how custom flow steps and actions get their labels: the keys follow the patterns
-   * `<step>.title`, `<step>.action.<name>` and `<step>.field.<field>`. The keys of a language that
-   * the builtin locales lack must cover every string that the step shows.
+   * is how the fields of the project's own user schema get their labels: the keys follow the
+   * patterns `<step>.title`, `<step>.action.<name>` and `<step>.field.<field>`. The keys of a
+   * language that the builtin locales lack must cover every string that the step shows.
    *
    * @example
    * ```tsx
@@ -842,20 +852,20 @@ export interface ZitadelSessionConfig {
 /**
  * The callback props for the `<zitadel-login>` events.
  *
- * The props are `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect` and `onFlowError`.
- * Each receives the matching detail type, such as {@link ZitadelFlowStepDetail}. They are plain
+ * The props are `onLoginStep`, `onLoginInput`, `onLoginComplete`, `onLoginRedirect` and `onLoginError`.
+ * Each receives the matching detail type, such as {@link ZitadelLoginStepDetail}. They are plain
  * callbacks rather than DOM events, so every framework wrapper exposes the same props. The set is
  * derived from the event list of the widget, so it cannot drift from the events that the widget
  * emits.
  *
  * A handler for an event after which the widget navigates may return a promise, but the widget
- * does not wait for it. Register the work with {@link ZitadelFlowCompleteDetail.waitUntil} instead.
+ * does not wait for it. Register the work with {@link ZitadelLoginCompleteDetail.waitUntil} instead.
  *
  * @example
  * ```tsx
  * const handlers: ZitadelLoginHandlers = {
- *   onFlowComplete: (detail) => detail.waitUntil(refreshSession()),
- *   onFlowError: ({ message }) => console.error(message),
+ *   onLoginComplete: (detail) => detail.waitUntil(refreshSession()),
+ *   onLoginError: ({ message }) => console.error(message),
  * };
  * ```
  */
@@ -1128,7 +1138,7 @@ export type ZitadelWidgetTag = (typeof widgetTags)[ZitadelWidgetName];
  * callback the app passed. The forward has to happen synchronously inside the listener, because
  * `waitUntil` only holds the widget back while the event is still being dispatched: a promise
  * registered after the listener returns arrives too late. The two navigating details
- * (flow-complete, flow-redirect) carry `waitUntil`; on the others the call is a no-op, so
+ * (login-complete, login-redirect) carry `waitUntil`; on the others the call is a no-op, so
  * a promise returned from them is ignored.
  *
  * @typeParam Detail - The detail type the event carries.

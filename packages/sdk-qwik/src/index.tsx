@@ -97,14 +97,14 @@ export type {
   ZitadelUserStore,
 } from "@zitadel/sdk-core/session";
 export type {
-  ZitadelFlowPurpose,
-  ZitadelFlowStep,
-  ZitadelFlowBehavior,
-  ZitadelFlowCompleteDetail,
-  ZitadelFlowErrorDetail,
-  ZitadelFlowInputDetail,
-  ZitadelFlowRedirectDetail,
-  ZitadelFlowStepDetail,
+  ZitadelSignInPurpose,
+  ZitadelLoginStep,
+  ZitadelLoginBehavior,
+  ZitadelLoginCompleteDetail,
+  ZitadelLoginErrorDetail,
+  ZitadelLoginInputDetail,
+  ZitadelLoginRedirectDetail,
+  ZitadelLoginStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
 } from "./types.js";
@@ -148,12 +148,12 @@ function setProp<E extends Element, K extends keyof E>(
  * It is emitted declaratively in the JSX. Under server rendering in Qwik Router the widget arrives
  * as server-rendered markup and Qwik resumes it instead of re-rendering, so the `ref` binder never
  * runs, and the visible task re-binds only after the widget has upgraded and rendered "requires a
- * configured project" (and booted a `login` flow on a register page). Attributes are serialized
+ * configured project" (and opened the sign-in screen on a register page). Attributes are serialized
  * into the server HTML, so the widget reads them the moment it upgrades.
  *
- * Qwik renders lower-case kebab-case attributes verbatim. An `undefined` value omits the
- * attribute, and a boolean attribute is present or absent. The property binders still run in the
- * browser, so property-only config (the full project handle, `locales`) is applied on top.
+ * Qwik renders lower-case kebab-case attributes verbatim. An `undefined` value omits the attribute,
+ * and a boolean attribute is present or absent. The property binders still run in the browser, so
+ * property-only config (the full project handle, `solveCaptcha`, `locales`) is applied on top.
  */
 type Attrs = Record<string, string | undefined>;
 
@@ -162,8 +162,8 @@ type Attrs = Record<string, string | undefined>;
  *
  * The project handle wins over the discrete `projectId` and `proxyPath` props when both are set.
  * The `publishable-key` attribute is browser-safe by design, so it can ride in server markup.
- * Without it a resumed widget would start its first flow, or run a single-sign-on handoff
- * exchange, with no bearer token before the property handle is restored in the browser.
+ * Without it a resumed widget would start its sign-in, or run a single-sign-on handoff exchange,
+ * with no bearer token before the property handle is restored in the browser.
  *
  * @param props - The project handle and the discrete project props.
  * @returns The project attributes, with unset values omitted.
@@ -178,7 +178,7 @@ function projectAttrs(props: {
     "proxy-path": proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
     url: props.project?.url,
     // Browser-safe by construction, so it can ride in server markup.
-    // Without it a resumed widget would start its first flow, or run an SSO
+    // Without it a resumed widget would start its sign-in, or run an SSO
     // handoff exchange, with no bearer before the property handle is restored.
     "publishable-key": props.project?.publishableKey,
   };
@@ -187,8 +187,8 @@ function projectAttrs(props: {
 /**
  * Builds the server-renderable attributes of the sign-in widget.
  *
- * The purpose defaults to `login`. The resume flow handle is emitted so a resumed widget boots
- * with it instead of starting a new flow.
+ * The id of a sign-in to resume is emitted, so a resumed widget boots with it instead of starting a
+ * new one.
  *
  * @param props - The sign-in props.
  * @returns The attributes, with unset values omitted.
@@ -197,14 +197,15 @@ function loginAttrs(props: ZitadelLoginProps): Attrs {
   return {
     ...projectAttrs(props),
     purpose: props.purpose,
-    "flow-name": props.flowName,
-    "flow-purpose": props.flowPurpose,
+    steps: props.steps,
+    first: props.first,
+    "offer-passkey": flagAttr(props.offerPasskey),
     "account-name": props.accountName,
-    "team-id": props.teamId,
+    "user-schema": props.userSchema,
     "post-sign-in-url": props.postSignInUrl || undefined,
     "force-post-sign-in-url": flagAttr(props.forcePostSignInUrl),
-    // Without it a resumed widget would boot with no handle and start a new flow.
-    "resume-flow-id": props.resumeFlowId || undefined,
+    // Without it a resumed widget would boot with no id and start a new sign-in.
+    "resume-attempt-id": props.resumeAttemptId || undefined,
     variant: props.variant,
     theme: props.theme,
     "suppress-header": flagAttr(props.suppressHeader),
@@ -251,9 +252,9 @@ function sessionAttrs(props: ZitadelSessionProps): Attrs {
  * This is the only place property-only config, such as the project handle, reaches the widget.
  * It runs in the `ref` callback at mount and again in the visible task whenever a prop changes.
  *
- * Boolean props are written as concrete booleans and the resume flow handle as a concrete string.
- * An `undefined` value would not clear the old state, so going from a handle or from `true` back
- * to unset would keep the previous value.
+ * Boolean props are written as concrete booleans and the id of a sign-in to resume as a concrete
+ * string. An `undefined` value would not clear the old state, so going from an id or from `true`
+ * back to unset would keep the previous value.
  *
  * @param el - The widget element.
  * @param props - The props to apply.
@@ -263,16 +264,19 @@ function bindLoginConfig(el: ZitadelLoginElement, props: ZitadelLoginProps): voi
   setProp(el, "projectId", props.project?.projectId ?? props.projectId);
   setProp(el, "proxyPath", proxyPathAttr(props.project?.proxyPath ?? props.proxyPath));
   setProp(el, "purpose", props.purpose);
-  setProp(el, "flowName", props.flowName);
-  setProp(el, "flowPurpose", props.flowPurpose);
+  setProp(el, "steps", props.steps);
+  setProp(el, "first", props.first);
+  // A concrete boolean, for the reason `suppressPasswordToggle` gives below.
+  setProp(el, "offerPasskey", props.offerPasskey === true);
+  setProp(el, "solveCaptcha", props.solveCaptcha);
   setProp(el, "accountName", props.accountName);
-  setProp(el, "teamId", props.teamId);
+  setProp(el, "userSchema", props.userSchema);
   setProp(el, "postSignInUrl", props.postSignInUrl);
   // A concrete boolean, for the reason `suppressPasswordToggle` gives below.
   setProp(el, "forcePostSignInUrl", props.forcePostSignInUrl === true);
   // A concrete string, not the raw prop: `setProp` skips `undefined`, so
-  // going from a handle back to unset would otherwise keep the old handle.
-  setProp(el, "resumeFlowId", props.resumeFlowId ?? "");
+  // going from an id back to unset would otherwise keep the old id.
+  setProp(el, "resumeAttemptId", props.resumeAttemptId ?? "");
   setProp(el, "variant", props.variant);
   setProp(el, "theme", props.theme);
   setProp(el, "suppressHeader", props.suppressHeader === true);
@@ -322,8 +326,8 @@ function bindSessionConfig(el: ZitadelSessionElement, props: ZitadelSessionProps
 /**
  * Turns the plain-callback handlers of the shared single-page-app contract into Qwik props.
  *
- * Every handler becomes an optional QRL and its name gets a `$` suffix, so `onFlowComplete`
- * becomes `onFlowComplete$`. Qwik can pass a function across the server and browser boundary only
+ * Every handler becomes an optional QRL and its name gets a `$` suffix, so `onLoginComplete`
+ * becomes `onLoginComplete$`. Qwik can pass a function across the server and browser boundary only
  * as a QRL, a lazily loaded and serializable reference, which is why the props carry the suffix.
  * Deriving the prop set from the handlers in `@zitadel/sdk-core` means it cannot drift from the
  * events the widget emits: a new event in the contract surfaces here as a new `on...$` prop with no
@@ -354,14 +358,14 @@ type Qrlify<H> = {
  *
  * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
  * that loads lazily, so the widget can navigate before the handler has run and registered its
- * `waitUntil`, and async work the callback starts can be cut off when the page changes. Only `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other events, `zitadel-signout` included, carry none, so nothing waits for them.
+ * `waitUntil`, and async work the callback starts can be cut off when the page changes. Only `zitadel-login-complete` and `zitadel-login-redirect` carry `waitUntil`; the other events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * @example
  * ```tsx
  * const props: ZitadelLoginProps = {
  *   project,
  *   purpose: "register",
- *   onFlowComplete$: $(async (detail) => {
+ *   onLoginComplete$: $(async (detail) => {
  *     await exchangeHandoff(detail.handoff_token);
  *   }),
  * };
@@ -389,25 +393,25 @@ export type ZitadelLoginProps = ZitadelLoginConfig &
   };
 
 /**
- * Renders the `<zitadel-login>` sign-in widget: the whole login flow in one element, driven by the
- * Zitadel flow API through the same-origin proxy path.
+ * Renders the `<zitadel-login>` sign-in widget: the whole login in one element, driven by Zitadel
+ * through the same-origin proxy path.
  *
  * Use it on a login or register page, with `purpose` choosing which. For a bare sign-out button
  * use {@link ZitadelLogout}, and for a signed-in card use {@link ZitadelSession}.
  *
  * The element is written statically in the component's JSX, not built at render time. Its
  * attribute-backed configuration (`project-id`, `proxy-path`, `url`, `publishable-key`, `purpose`,
- * `flow-purpose`, `account-name`, `team-id`, `flow-name`, `resume-flow-id` and the rest) is emitted
+ * `steps`, `first`, `account-name`, `user-schema`, `resume-attempt-id` and the rest) is emitted
  * into the server-rendered markup, so a resumed widget can read it the moment it upgrades. The
- * publishable key is browser-safe by design. Property-only configuration (the full project
- * handle, `locales`) is applied in the browser: Qwik 2 binds custom-element props as attributes
- * only, so a `ref` callback assigns the DOM properties at mount, before the widget's first render,
- * and a visible task re-applies them whenever a prop changes and wires the native listeners that
- * forward the widget's `zitadel-*` events to the `on...$` callbacks.
+ * publishable key is browser-safe by design. Property-only configuration (the full project handle,
+ * `solveCaptcha`, `locales`) is applied in the browser: Qwik 2 binds custom-element props as
+ * attributes only, so a `ref` callback assigns the DOM properties at mount, before the widget's
+ * first render, and a visible task re-applies them whenever a prop changes and wires the native
+ * listeners that forward the widget's `zitadel-*` events to the `on...$` callbacks.
  *
  * Callbacks are QRLs, which Qwik loads the first time an event needs them. The widget does not wait
  * for a Qwik callback before it navigates, so async work a callback starts can be cut off when the
- * page changes. An unset or empty `resumeFlowId` and `postSignInUrl` write no attribute, a `false`
+ * page changes. An unset or empty `resumeAttemptId` and `postSignInUrl` write no attribute, a `false`
  * flag writes none, and an empty `proxyPath` is written as `/`.
  *
  * The element is defined only in the browser. On the server, and on edge runtimes without a DOM,
@@ -420,7 +424,7 @@ export type ZitadelLoginProps = ZitadelLoginConfig &
  * export default () => (
  *   <ZitadelLogin
  *     project={{ projectId: "my-project", proxyPath: "/__nextgen" }}
- *     onFlowComplete$={async () => {
+ *     onLoginComplete$={async () => {
  *       await markSignedIn();
  *     }}
  *   />
@@ -449,11 +453,11 @@ export const ZitadelLogin = component$<ZitadelLoginProps>((props) => {
   return (
     <zitadel-login
       {...attributes}
-      onZitadel-flow-step$={(event) => withDetail(event, props.onFlowStep$)}
-      onZitadel-flow-input$={(event) => withDetail(event, props.onFlowInput$)}
-      onZitadel-flow-complete$={(event) => withDetail(event, props.onFlowComplete$)}
-      onZitadel-flow-redirect$={(event) => withDetail(event, props.onFlowRedirect$)}
-      onZitadel-flow-error$={(event) => withDetail(event, props.onFlowError$)}
+      onZitadel-login-step$={(event) => withDetail(event, props.onLoginStep$)}
+      onZitadel-login-input$={(event) => withDetail(event, props.onLoginInput$)}
+      onZitadel-login-complete$={(event) => withDetail(event, props.onLoginComplete$)}
+      onZitadel-login-redirect$={(event) => withDetail(event, props.onLoginRedirect$)}
+      onZitadel-login-error$={(event) => withDetail(event, props.onLoginError$)}
       ref={(el) => {
         host.value = el;
         if (props.ref) {

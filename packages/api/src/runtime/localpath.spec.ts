@@ -147,7 +147,7 @@ describe("LocalPath.next", () => {
   });
 
   it.each([
-    ["no next parameter", "https://app.example.com/login?flow=f1"],
+    ["no next parameter", "https://app.example.com/login?sign_in=f1"],
     ["a page that is not a URL", "not a url"],
   ])("is undefined for %s", (_name, page) => {
     expect(LocalPath.next(page)).toBeUndefined();
@@ -158,27 +158,27 @@ describe("LocalPath#withParams", () => {
   it("sets the parameters that have a value", () => {
     expect(
       LocalPath.parse("/login")
-        ?.withParams({ team_id: "t1", account_name: undefined, flow_purpose: "" })
+        ?.withParams({ purpose: "register", account_name: undefined, tab: "" })
         .toString(),
-    ).toBe("/login?team_id=t1");
+    ).toBe("/login?purpose=register");
   });
 
   it("keeps the query and the fragment of the path and replaces a parameter it has", () => {
     expect(
-      LocalPath.parse("/login?theme=dark&team_id=old#top")
-        ?.withParams({ team_id: "t1" })
+      LocalPath.parse("/login?theme=dark&purpose=login#top")
+        ?.withParams({ purpose: "register" })
         .toString(),
-    ).toBe("/login?theme=dark&team_id=t1#top");
+    ).toBe("/login?theme=dark&purpose=register#top");
   });
 
   it("keeps the raw query text when no parameter has a value", () => {
-    expect(LocalPath.parse("/login?sig=a%20b")?.withParams({ team_id: undefined }).toString()).toBe(
+    expect(LocalPath.parse("/login?sig=a%20b")?.withParams({ purpose: undefined }).toString()).toBe(
       "/login?sig=a%20b",
     );
   });
 
   it("leaves the path as it is when no parameter has a value", () => {
-    expect(LocalPath.parse("/login#top")?.withParams({ team_id: undefined }).toString()).toBe(
+    expect(LocalPath.parse("/login#top")?.withParams({ purpose: undefined }).toString()).toBe(
       "/login#top",
     );
   });
@@ -217,7 +217,7 @@ describe("LocalPath#withNext", () => {
 
 describe("LocalPath#query", () => {
   it("reads the query parameters", () => {
-    expect(LocalPath.parse("/login?flow=f1&a=2#x")?.query.get("flow")).toBe("f1");
+    expect(LocalPath.parse("/login?sign_in=f1&a=2#x")?.query.get("sign_in")).toBe("f1");
   });
 
   it("is empty without a query", () => {

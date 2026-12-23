@@ -1,22 +1,21 @@
 /**
- * Unified mock authentication store for the flow API server.
+ * Unified mock authentication store for the sign-in calls.
  *
  * A real RP splits authentication into two concerns backed by separate
  * database tables: a **user-account table** (does this address exist? is the
  * credential valid?) and a **WebAuthn credential table** (which authenticators
  * has this user enrolled?). `AuthnStore` models both in memory so the mock
- * server can reproduce every Figma error-state screen and the full passkey
+ * server can reproduce every error the calls answer and the full passkey
  * enrol-then-login journey without any database or network calls.
  *
  * **User accounts** — a fixed set of "known addresses" that produce
- * deterministic error responses. Adding a new test scenario is a one-liner
- * in the relevant constant map; no handler changes are required.
+ * deterministic error responses, and the accounts that were listed or created.
  *
  * **WebAuthn credentials** — a mutable store keyed on both user handle and
  * credential ID, matching the two lookup paths the W3C WebAuthn spec
  * mandates. Sign-count is incremented on every `authenticate()` call
- * (spec §7.2 step 17). Credentials survive `createFlow` actor resets because
- * credentials outlive individual login sessions in a real system; they are
+ * (spec §7.2 step 17). Credentials outlive the sign-in they were made in,
+ * as in a real system; they are
  * wiped when the caller invokes `MockHandle.reset()`.
  *
  * One `AuthnStore` instance is created per `setupMockHandlers()` closure so
@@ -40,8 +39,7 @@ export type StoredCredential = {
   /** base64url credential ID as returned by `PublicKeyCredential.id`. */
   readonly credentialId: string;
   /**
-   * Opaque user identifier — the email address typed at the identifier step
-   * in this mock.
+   * Opaque user identifier — the email address in this mock.
    */
   readonly userHandle: string;
   /**
@@ -81,8 +79,7 @@ export type StoredCredential = {
 
 /**
  * The relevant fields from the serialised `PublicKeyCredential` that the
- * browser returns after a WebAuthn ceremony and the orchestrator forwards in
- * `challenge_response.proof`.
+ * browser returns after a WebAuthn ceremony and the login sends as `passkey`.
  *
  * This is intentionally narrower than `ZlPasskeyResultDetail["proof"]` —
  * `AuthnStore` only needs the credential ID and attachment hint.
@@ -107,34 +104,14 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-/**
- * Emails that trigger a **field-level error** on the register step.
- * Models the "account already exists" path (Figma `6593:141741`).
- */
-const REGISTRATION_ERRORS: ReadonlyMap<string, string> = new Map([
-  ["exists@example.com", "error.email_exists"],
-]);
+/** An address that has an account, so that a sign-up with it is refused. */
+const TAKEN_EMAIL = "exists@example.com";
 
-/**
- * Emails that trigger an error on the **identifier** step.
- *
- * - `wrong@example.com`  → wrong credentials (Figma `6602:180268`).
- * - `server@example.com` → server-side failure (Figma `6594:125237`).
- */
-const LOGIN_ERRORS: ReadonlyMap<string, string> = new Map([
-  ["wrong@example.com", "error.invalid_credentials"],
-  ["server@example.com", "error.sign_in_server"],
-]);
+/** An address whose password is always wrong (Figma `6602:180268`). */
+const WRONG_EMAIL = "wrong@example.com";
 
-/**
- * Emails that trigger a **form-level error** on the passkey-upsell step when
- * the user attempts to enrol a passkey (Figma `6594:630`).
- */
-const PASSKEY_UPSELL_ERRORS: ReadonlyMap<string, string> = new Map([
-  ["passkey-cancel@example.com", "error.passkey_cancelled"],
-  ["passkey-unsupported@example.com", "error.passkey_unsupported"],
-  ["passkey-fail@example.com", "error.passkey_failed"],
-]);
+/** An address whose sign-in ends in a server error (Figma `6594:125237`). */
+const SERVER_ERROR_EMAIL = "server@example.com";
 
 /**
  * Unified mock authentication store.
@@ -145,88 +122,51 @@ const PASSKEY_UPSELL_ERRORS: ReadonlyMap<string, string> = new Map([
 export class AuthnStore {
   readonly #byUser = new Map<string, StoredCredential[]>();
   readonly #byId = new Map<string, StoredCredential>();
+  readonly #listed: boolean;
   readonly #seededAccounts: ReadonlySet<string>;
   readonly #accounts: Set<string>;
 
   /**
    * @param accounts - Emails that already have an account, as
-   *   `setupMockHandlers({ accounts })` lists them. `clear()` restores this list.
+   *   `setupMockHandlers({ accounts })` lists them. `clear()` restores this
+   *   list. Without one, everybody who signs in has an account.
    */
-  constructor(accounts: readonly string[] = []) {
-    this.#seededAccounts = new Set(accounts.map((email) => email.toLowerCase()));
+  constructor(accounts?: readonly string[]) {
+    this.#listed = accounts !== undefined;
+    this.#seededAccounts = new Set((accounts ?? []).map((email) => email.toLowerCase()));
     this.#accounts = new Set(this.#seededAccounts);
   }
 
-  /** Record an account the mock just created, so a later flow finds it. */
+  /** Record an account the mock just created, so a later sign-in finds it. */
   addAccount(email: string): void {
     this.#accounts.add(email.toLowerCase());
   }
 
   /**
-   * Return the i18n error key to surface on the **register** step for
-   * `email`, or `null` if the address is not a known error fixture.
-   *
-   * @param email - The email typed by the user; compared case-insensitively.
-   * @returns The i18n error key, or `null`.
-   *
-   * @example
-   * authn.registrationError("exists@example.com") // → "error.email_exists"
-   * authn.registrationError("new@example.com")     // → null
-   */
-  /**
-   * Whether this email already has an account here.
-   *
-   * Three signals, because the mock represents an account three ways: an
-   * enrolled WebAuthn credential, the `email_exists` registration fixture that
-   * stands in for a password account, and the accounts listed or created
-   * through {@link addAccount}. Reading only the credentials misses the
-   * password ones, which are the fixtures most callers reach for.
+   * Whether somebody has an account with this email: they were listed or
+   * signed up here, enrolled a passkey, or it is the fixture that always has
+   * one.
    */
   hasAccount(email: string): boolean {
     const normalized = email.toLowerCase();
     return (
-      this.getByUser(email).length > 0 ||
-      REGISTRATION_ERRORS.get(normalized) === "error.email_exists" ||
-      this.#accounts.has(normalized)
+      normalized === TAKEN_EMAIL ||
+      this.#accounts.has(normalized) ||
+      this.getByUser(email).length > 0
     );
   }
 
-  registrationError(email: string): string | null {
-    return REGISTRATION_ERRORS.get(email.toLowerCase()) ?? null;
-  }
-
   /**
-   * Return the i18n error key to surface on the **identifier** step for
-   * `email`, or `null` if the address is not a known error fixture.
-   *
-   * @param email - The email typed by the user; compared case-insensitively.
-   * @returns The i18n error key, or `null`.
-   *
-   * @example
-   * authn.loginError("wrong@example.com")  // → "error.invalid_credentials"
-   * authn.loginError("server@example.com") // → "error.sign_in_server"
-   * authn.loginError("user@example.com")   // → null
+   * What the server says to a password for this email. Any password is right,
+   * so tests type what they like, and only the fixtures and, when the caller
+   * listed the accounts there are, an email without one are turned away. As on
+   * the server, nothing tells the two apart.
    */
-  loginError(email: string): string | null {
-    return LOGIN_ERRORS.get(email.toLowerCase()) ?? null;
-  }
-
-  /**
-   * Return the i18n error key to surface on the **passkey-upsell** step for
-   * `email` when the user attempts to enrol, or `null` if the address is not
-   * a known error fixture.
-   *
-   * @param email - The email captured at the identifier step; compared
-   *   case-insensitively.
-   * @returns The i18n error key, or `null`.
-   *
-   * @example
-   * authn.passkeyUpsellError("passkey-cancel@example.com")      // → "error.passkey_cancelled"
-   * authn.passkeyUpsellError("passkey-unsupported@example.com") // → "error.passkey_unsupported"
-   * authn.passkeyUpsellError("user@example.com")                // → null
-   */
-  passkeyUpsellError(email: string): string | null {
-    return PASSKEY_UPSELL_ERRORS.get(email.toLowerCase()) ?? null;
+  checkPassword(email: string): "ok" | "refused" | "server_error" {
+    const normalized = email.toLowerCase();
+    if (normalized === SERVER_ERROR_EMAIL) return "server_error";
+    if (normalized === WRONG_EMAIL) return "refused";
+    return this.#listed && !this.hasAccount(email) ? "refused" : "ok";
   }
 
   /**
@@ -365,8 +305,8 @@ export class AuthnStore {
    * Wipe all stored credentials and the accounts created since construction.
    *
    * Invoked by `MockHandle.reset()` so each test suite starts from a clean
-   * state. User-account fixture maps are module-level constants, and the
-   * accounts passed to the constructor stay: they are the caller's setup.
+   * state. The accounts passed to the constructor stay: they are the caller's
+   * setup.
    */
   clear(): void {
     this.#byUser.clear();

@@ -38,7 +38,7 @@ describe("<zitadel-login> submit failures and latency (chromium)", () => {
     mock,
   }) => {
     const completed = vi.fn();
-    login.addEventListener("zitadel-flow-complete", completed);
+    login.addEventListener("zitadel-login-complete", completed);
     // Real typing reaches the atoms' native inputs, which jsdom specs bypass
     // by dispatching zl-input on the orchestrator directly.
     const atomEvent = vi.fn();
@@ -52,13 +52,15 @@ describe("<zitadel-login> submit failures and latency (chromium)", () => {
     await email().fill("alice@example.com");
     await userEvent.keyboard("{Enter}");
     await expectPasswordFocus();
-    mock.rejectNextSubmit("error.invalid_credentials");
+    mock.refuseNextSignInCall(403, { code: "sign_in.refused", message: "refused" });
     await password().fill("incorrect-password");
     await userEvent.keyboard("{Enter}");
 
     await expect.element(page.getByRole("alert")).toBeVisible();
     // The alert's message is slotted from its host, outside the role node's textContent.
-    await expect.element(page.getByText("Wrong password.")).toBeVisible();
+    await expect
+      .element(page.getByText("These details don't match an account. Please try again."))
+      .toBeVisible();
     await expectPasswordFocus();
     await expect.element(submit()).toBeEnabled();
     expect(completed).not.toHaveBeenCalled();
@@ -72,7 +74,7 @@ describe("<zitadel-login> submit failures and latency (chromium)", () => {
     expect(atomEvent).not.toHaveBeenCalled();
   });
 
-  it("slow submit: sends one request for repeated submits, shows busy state, and focuses the next step", async ({
+  it("slow submit: sends one request for repeated submits and shows the busy state", async ({
     mock,
   }) => {
     let release!: () => void;
@@ -80,9 +82,11 @@ describe("<zitadel-login> submit failures and latency (chromium)", () => {
       release = resolve;
     });
     onTestFinished(release);
-    mock.delayNextSubmitUntil(released);
-
     await email().fill("alice@example.com");
+    await userEvent.keyboard("{Enter}");
+    await expectPasswordFocus();
+    mock.delayNextSignInCallUntil(released);
+    await password().fill("hunter2-hunter2");
     const form = login.shadowRoot!.querySelector("form")!;
     // The second submit lands in the same tick, before the busy state renders.
     form.requestSubmit();
@@ -92,8 +96,8 @@ describe("<zitadel-login> submit failures and latency (chromium)", () => {
     form.requestSubmit();
     await login.updateComplete;
     release();
-    await expectPasswordFocus();
-    await expect.element(submit()).toBeEnabled();
-    expect(login.shadowRoot!.querySelector("form")!.getAttribute("aria-busy")).toBe("false");
+    await expect.element(page.getByText("You're signed in")).toBeVisible();
+    expect(mock.getCaptured().map(({ kind }) => kind)).toEqual(["createSignIn", "verifySignIn"]);
+    expect(login.getAttribute("aria-busy")).toBe("false");
   });
 });

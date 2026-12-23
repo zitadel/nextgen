@@ -1,7 +1,7 @@
 /**
  * Standalone HTTP server for the api-mock.
  *
- * Flow routes (POST /flows, GET /flows/:flow_id, POST /flows/:flow_id/submit) and the
+ * The sign-in calls (POST /sign_ins, POST /sign_ins/:attempt_id/verify, POST /sign_ups) and the
  * platform CRUD routes (projects, schemas, flow_definitions) are served by
  * reusing the existing MSW handlers via @mswjs/http-middleware — zero
  * duplication of routing logic.
@@ -557,7 +557,7 @@ export function createMockApp(options: { issuer: string }): express.Express {
 }
 
 /**
- * The MSW handlers the app mounts behind its own routes: the flow and session
+ * The MSW handlers the app mounts behind its own routes: the sign-in and session
  * handlers, then the platform handlers. The conformance spec reads its routes
  * from this list, so a handler set mounted anywhere else goes unchecked.
  */
