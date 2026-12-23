@@ -23,9 +23,7 @@
     // app/layout.tsx), and whether crawlers may index the deployment
     // (app/robots.txt/route.ts); strict mode would hide them.
     "build": {
-      "passThroughEnv": ["CLOUD_DEPLOYMENT_ID"],
       "env": [
-        "NEXT_OUTPUT",
         "NODE_ENV",
         "VERCEL_DEPLOYMENT_ID",
         "VERCEL_ENV",

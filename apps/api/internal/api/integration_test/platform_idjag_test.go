@@ -328,6 +328,22 @@ func TestOAuthPlatformIDJAG(t *testing.T) {
 		assert.Equal(t, map[string]any{"jkt": key.Thumbprint}, accessTokenClaimsOf(t, body["access_token"].(string))["cnf"])
 	})
 
+	t.Run("bound to a key by its issuer", func(t *testing.T) {
+		key := dpoptest.NewKey(t)
+		bound := idp.Sign(t, "oauth-id-jag+jwt", claims(map[string]any{"cnf": map[string]any{"jkt": key.Thumbprint}}))
+		for name, proofs := range map[string][]string{
+			"no key":      nil,
+			"another key": {dpoptest.NewKey(t).Proof(t, http.MethodPost, issuer+"/token", "")},
+		} {
+			resp, body := trade(t, bound, nil, proofs...)
+			require.Equal(t, http.StatusBadRequest, resp.StatusCode, "%s: %v", name, body)
+			assert.Equal(t, "invalid_grant", body["error"], name)
+		}
+		resp, body := trade(t, bound, nil, key.Proof(t, http.MethodPost, issuer+"/token", ""))
+		require.Equal(t, http.StatusOK, resp.StatusCode, "the refusals did not use it up: %v", body)
+		assert.Equal(t, "DPoP", body["token_type"])
+	})
+
 	t.Run("a URL below the endpoint is the endpoint", func(t *testing.T) {
 		resp, body := token(t, map[string]any{"scope": "user.read"}, url.Values{"resource": {helpers.EndpointAudience + "/x/users/readonly"}})
 		require.Equal(t, http.StatusOK, resp.StatusCode, body)

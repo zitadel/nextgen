@@ -67,6 +67,10 @@ type RefreshGrant struct {
 	SessionID string
 	CreatedAt time.Time
 	ExpiresAt time.Time
+	// KeyThumbprint is the thumbprint of the key the grant is bound to (RFC
+	// 9449 §5): a refresh needs a DPoP proof of it, whichever of the grant's
+	// tokens it presents. Empty for a grant bound to none.
+	KeyThumbprint string
 }
 
 // RefreshUse is what a grant makes of a token presented to it.
@@ -115,10 +119,6 @@ type RefreshToken struct {
 	Resource string `json:"resource,omitempty"`
 	// Scopes are the granted scopes, `offline_access` among them.
 	Scopes []string `json:"scopes"`
-	// KeyThumbprint is the thumbprint of the key the token is bound to (RFC
-	// 9449 §5): a refresh needs a DPoP proof of it. Empty for a token bound
-	// to none.
-	KeyThumbprint string `json:"jkt,omitempty"`
 }
 
 // Seal encrypts the token for the client to hold.

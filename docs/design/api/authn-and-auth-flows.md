@@ -435,7 +435,7 @@ sequenceDiagram
     M-->>C: The user's projects
 ```
 
-- The assertion's `jti` is recorded (`assertion_jtis`) in its own transaction before the user is looked up or anything is written, so a replay fails even when the grant fails later. The assertion, the client, the target and the scopes are checked before it. The DPoP proofs of every token request ([ADR 082](../../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-22-tokens-bound-to-a-clients-key)) are recorded there too, under the issuer `dpop`.
+- The assertion's `jti` is recorded (`assertion_jtis`) in its own transaction before the user is looked up or anything is written, so a replay fails even when the grant fails later. The assertion, the client, the target, the scopes and the key the assertion is bound to are checked before it. The DPoP proofs of every token request ([ADR 082](../../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-22-tokens-bound-to-a-clients-key)) are recorded there too, under the issuer `dpop`.
 - Two connections of the project with the same issuer, or a disabled one, trust nobody; a new connection with a taken issuer is refused (`conn.issuer_taken`), and `id_jag.issuer` is immutable. `aud_tenant`, when the assertion names one, must be the connection's `id`.
 - Requested scopes are narrowed to the read scopes (`api.AssertionScopes`), and to the assertion's `scope` when it names one; `invalid_scope` only when none is left.
 - The grant locks the connection (`FOR SHARE`) and re-reads its newest revision in the transaction that records the delegation. A new revision locks it `FOR UPDATE` and revokes its delegations (`connection_revised`), so a concurrent revision either waits or sees the delegation and revokes it.

@@ -205,17 +205,17 @@ func TestRefreshService_Refresh(t *testing.T) {
 		},
 		// A refresh that proves a key gets tokens of that key (RFC 9449 §5).
 		{
-			name: "bound_token_with_its_key", reach: stepIssue, wantRotated: true,
+			name: "bound_grant_with_its_key", reach: stepIssue, wantRotated: true,
 			change: func(f *refreshFixture, in *service.RefreshInput) {
-				f.current.KeyThumbprint = "key_1"
+				f.grant.KeyThumbprint = "key_1"
 				in.Key = service.KeyBinding{Thumbprint: "key_1", RefreshToken: true}
 			},
 			wantScopes: []string{"user.read", "user.write", oidc.ScopeOfflineAccess}, wantAccessScope: "user.read user.write",
 		},
 		{
 			// A public client that starts to prove its key: from here on the
-			// refresh token is bound too.
-			name: "unbound_token_with_a_key", reach: stepIssue, wantRotated: true,
+			// grant is bound too.
+			name: "unbound_grant_with_a_key", reach: stepIssue, wantRotated: true,
 			change: func(_ *refreshFixture, in *service.RefreshInput) {
 				in.Key = service.KeyBinding{Thumbprint: "key_1", RefreshToken: true}
 			},
@@ -229,6 +229,38 @@ func TestRefreshService_Refresh(t *testing.T) {
 				in.Key = service.KeyBinding{Thumbprint: "key_1"}
 			},
 			wantScopes: []string{"user.read", "user.write", oidc.ScopeOfflineAccess}, wantAccessScope: "user.read user.write",
+		},
+		// Without its key no token of a bound grant is of use to whoever copied
+		// it, and none ends the grant: not the current one, not the one it
+		// replaced a moment ago, which may be from before the grant was bound,
+		// and not an older one.
+		{
+			name:   "bound_grant_without_a_key",
+			change: func(f *refreshFixture, _ *service.RefreshInput) { f.grant.KeyThumbprint = "key_1" }, wantErr: service.ErrRefreshTokenKeyNotProven,
+		},
+		{
+			name: "bound_grant_with_another_key",
+			change: func(f *refreshFixture, in *service.RefreshInput) {
+				f.grant.KeyThumbprint = "key_1"
+				in.Key = service.KeyBinding{Thumbprint: "key_2", RefreshToken: true}
+			},
+			wantErr: service.ErrRefreshTokenKeyNotProven,
+		},
+		{
+			name: "replaced_token_of_a_bound_grant_without_a_key", present: "tkn_previous", rotatedAgo: 20 * time.Second,
+			change: func(f *refreshFixture, _ *service.RefreshInput) { f.grant.KeyThumbprint = "key_1" }, wantErr: service.ErrRefreshTokenKeyNotProven,
+		},
+		{
+			name: "older_token_of_a_bound_grant_without_a_key", present: "tkn_older",
+			change: func(f *refreshFixture, _ *service.RefreshInput) { f.grant.KeyThumbprint = "key_1" }, wantErr: service.ErrRefreshTokenKeyNotProven,
+		},
+		{
+			name: "older_token_of_a_bound_grant_with_its_key", present: "tkn_older",
+			change: func(f *refreshFixture, in *service.RefreshInput) {
+				f.grant.KeyThumbprint = "key_1"
+				in.Key = service.KeyBinding{Thumbprint: "key_1", RefreshToken: true}
+			},
+			reach: stepEnd, wantErr: domain.ErrRefreshTokenInvalid(),
 		},
 		{name: "grant_read_fails", grantErr: boom, wantErr: domain.ErrInternal(nil), wantRollback: true},
 		{name: "grant_read_unavailable", grantErr: database.NewUnavailableError(nil), wantErr: domain.ErrUnavailable(), wantRollback: true},
@@ -292,12 +324,17 @@ func TestRefreshService_Refresh(t *testing.T) {
 				}
 			}
 			var rotatedTo time.Time
+			// The key the grant is bound to from here on.
+			wantKey := ""
+			if input.Key.RefreshToken {
+				wantKey = input.Key.Thumbprint
+			}
 			if tt.reach == stepIssue {
 				ids := []string{"tkn_access"}
 				if tt.wantRotated {
 					ids = []string{"tkn_next", "tkn_access"}
-					stmts.EXPECT().RotateRefreshGrant(gomock.Any(), "proj_1", "refresh_1", "tkn_current", "tkn_next", gomock.Any(), gomock.Any()).DoAndReturn(
-						func(_ context.Context, _, _, _, _ string, _, expiresAt time.Time) error {
+					stmts.EXPECT().RotateRefreshGrant(gomock.Any(), "proj_1", "refresh_1", "tkn_current", "tkn_next", wantKey, gomock.Any(), gomock.Any()).DoAndReturn(
+						func(_ context.Context, _, _, _, _, _ string, _, expiresAt time.Time) error {
 							rotatedTo = expiresAt
 							return tt.rotateErr
 						},
@@ -358,10 +395,6 @@ func TestRefreshService_Refresh(t *testing.T) {
 			if tt.wantNextScopes != nil {
 				want.Scopes = tt.wantNextScopes
 			}
-			want.KeyThumbprint = ""
-			if input.Key.RefreshToken {
-				want.KeyThumbprint = input.Key.Thumbprint
-			}
 			assert.Equal(t, &want, next, "the next token keeps what the grant is for")
 
 			claims := accessTokenClaims(t, issued.AccessToken.Reveal(), verifyKey)
@@ -387,30 +420,6 @@ func TestRefreshService_Refresh(t *testing.T) {
 			require.NoError(t, json.Unmarshal(events[0].Payload, &payload))
 			assert.Equal(t, "shop", payload.ClientID)
 			assert.Equal(t, "shop", events[0].ClientID)
-		})
-	}
-}
-
-// A bound refresh token is refused without a proof of its key, before the
-// grant is read: whoever copied the token can neither use nor end the grant
-// (RFC 9449 §5).
-func TestRefreshService_RefreshNeedsTheKeyOfABoundToken(t *testing.T) {
-	t.Parallel()
-	for name, key := range map[string]service.KeyBinding{
-		"no_key":      {},
-		"another_key": {Thumbprint: "key_2", RefreshToken: true},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			ctrl := gomock.NewController(t)
-			token := newRefreshFixture(time.Hour).current
-			token.KeyThumbprint = "key_1"
-
-			issued, err := service.NewRefreshService(service.NewPool(servicemocks.NewMockPool(ctrl)), servicemocks.NewMockKeyService(ctrl)).
-				Refresh(t.Context(), service.RefreshInput{Token: &token, ClientID: "shop", Key: key})
-
-			assert.ErrorIs(t, err, service.ErrRefreshTokenKeyNotProven)
-			assert.Zero(t, issued)
 		})
 	}
 }
@@ -532,7 +541,7 @@ func TestRefreshService_RefreshLosesTheRotation(t *testing.T) {
 		stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_loser", nil),
 		stmts.EXPECT().NewManagedID(string(domain.TokenPrefix)).Return("tkn_access", nil),
 	)
-	stmts.EXPECT().RotateRefreshGrant(gomock.Any(), "proj_1", "refresh_1", "tkn_current", "tkn_loser", gomock.Any(), gomock.Any()).
+	stmts.EXPECT().RotateRefreshGrant(gomock.Any(), "proj_1", "refresh_1", "tkn_current", "tkn_loser", "", gomock.Any(), gomock.Any()).
 		Return(database.NewNoRowFoundError(nil))
 	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 
@@ -671,7 +680,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 	tests := []struct {
 		name string
 		key  service.KeyBinding
-		// wantRefreshKey is the key the refresh token is bound to.
+		// wantRefreshKey is the key the grant is bound to.
 		wantRefreshKey string
 		createErr      error
 	}{
@@ -759,6 +768,8 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 				ClientID:  "shop",
 				UserID:    "user_1",
 				SessionID: "sess_1",
+
+				KeyThumbprint: tt.wantRefreshKey,
 			}, stored)
 
 			token, err := domain.OpenRefreshToken(issued.RefreshToken.Reveal(), testTokenCrypter)
@@ -774,8 +785,6 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 				Issuer:    "https://zitadel.example.com/oauth",
 				Resource:  "https://zitadel.example.com/api/v1/mcp",
 				Scopes:    []string{"user.read", oidc.ScopeOfflineAccess},
-
-				KeyThumbprint: tt.wantRefreshKey,
 			}, token)
 
 			claims := accessTokenClaims(t, issued.AccessToken.Reveal(), verifyKey)

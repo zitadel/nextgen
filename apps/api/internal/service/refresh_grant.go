@@ -43,7 +43,7 @@ type RefreshService interface {
 	// whose user is no longer active, ends too; its session ending does not
 	// (ADR 082, amendment of 2026-12-03). Every refusal is [domain.ErrRefreshTokenInvalid],
 	// except a scope the grant does not hold, which is
-	// [domain.ErrRefreshScopeNotGranted], and a token bound to a key the
+	// [domain.ErrRefreshScopeNotGranted], and a grant bound to a key the
 	// caller did not prove, which is [ErrRefreshTokenKeyNotProven]. Both
 	// change nothing.
 	Refresh(ctx context.Context, input RefreshInput) (IssuedTokens, error)
@@ -73,9 +73,9 @@ type RefreshInput struct {
 	Key KeyBinding
 }
 
-// ErrRefreshTokenKeyNotProven refuses a refresh token bound to a key without a
-// proof of that key. The grant stays: the client that holds the key can still
-// use it.
+// ErrRefreshTokenKeyNotProven refuses a refresh token of a grant bound to a
+// key without a proof of that key. The grant stays: the client that holds the
+// key can still use it.
 var ErrRefreshTokenKeyNotProven = errors.New("the refresh token is bound to a key the client did not prove")
 
 // refreshGrantEntity is the entity type of the events a grant's start and
@@ -134,9 +134,6 @@ func (s *refreshService) Refresh(ctx context.Context, input RefreshInput) (_ Iss
 	token := input.Token
 	if token == nil {
 		return IssuedTokens{}, domain.ErrInternal(nil).WithMessage("a refresh needs the token it was asked with")
-	}
-	if token.KeyThumbprint != "" && token.KeyThumbprint != input.Key.Thumbprint {
-		return IssuedTokens{}, ErrRefreshTokenKeyNotProven
 	}
 	signer, err := s.keys.GetProjectSigner(ctx, token.ProjectID, domain.SigningKeyPurposeToken, (&jose.SignerOptions{}).WithType("at+jwt"))
 	if err != nil {
@@ -229,6 +226,12 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 			grant.UserID != token.UserID || grant.SessionID != token.SessionID {
 			return IssuedTokens{}, invalid, nil
 		}
+		// Asked of any token of the grant, and before a reuse ends it: without
+		// the key, whoever copied one can neither use it nor end the grant by
+		// trying, even if it is from before the grant was bound.
+		if grant.KeyThumbprint != "" && grant.KeyThumbprint != input.Key.Thumbprint {
+			return IssuedTokens{}, ErrRefreshTokenKeyNotProven, nil
+		}
 		use := grant.Use(token.TokenID, now)
 		if use == domain.RefreshUseReused || now.After(grant.ExpiresAt) {
 			return IssuedTokens{}, invalid, endRefreshGrant(ctx, stmts, grant, "")
@@ -264,12 +267,11 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		next := *token
 		next.Scopes = granted
 		next.TokenID = grant.TokenID
-		next.KeyThumbprint = input.Key.refreshThumbprint()
 		if use == domain.RefreshUseCurrent {
 			if next.TokenID, err = stmts.NewManagedID(string(domain.TokenPrefix)); err != nil {
 				return IssuedTokens{}, nil, err
 			}
-			err = stmts.RotateRefreshGrant(ctx, grant.ProjectID, grant.ID, token.TokenID, next.TokenID, now, refreshExpiry(grant.CreatedAt, now))
+			err = stmts.RotateRefreshGrant(ctx, grant.ProjectID, grant.ID, token.TokenID, next.TokenID, input.Key.refreshThumbprint(), now, refreshExpiry(grant.CreatedAt, now))
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok && attempt == 0 {
 				continue
 			}
@@ -302,10 +304,10 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 	}
 }
 
-// startRefreshGrant stores a new grant for token and returns its first
-// refresh token, the grant's id, and the auth.token.issued event spec for
-// the caller to batch with the access token's event.
-func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, now time.Time) (domain.Secret, string, *audit.EmitSpec, error) {
+// startRefreshGrant stores a new grant for token, bound to key, and returns
+// its first refresh token, the grant's id, and the auth.token.issued event
+// spec for the caller to batch with the access token's event.
+func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, key KeyBinding, now time.Time) (domain.Secret, string, *audit.EmitSpec, error) {
 	tokenID, err := stmts.NewManagedID(string(domain.TokenPrefix))
 	if err != nil {
 		return domain.Secret{}, "", nil, err
@@ -317,6 +319,8 @@ func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.En
 		UserID:    token.UserID,
 		SessionID: token.SessionID,
 		ExpiresAt: refreshExpiry(now, now),
+
+		KeyThumbprint: key.refreshThumbprint(),
 	}
 	if err := stmts.CreateRefreshGrant(ctx, grant); err != nil {
 		return domain.Secret{}, "", nil, err

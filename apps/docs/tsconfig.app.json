@@ -16,7 +16,6 @@
   "include": [
     "next-env.d.ts",
     "proxy.ts",
-    "instrumentation.ts",
     "app/**/*.ts",
     "app/**/*.tsx",
     "components/**/*.ts",

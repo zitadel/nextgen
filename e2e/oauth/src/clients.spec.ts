@@ -111,7 +111,8 @@ for (const tokens of ["Bearer", "DPoP"] as const) {
     expect(await (await callAs(second)).json()).toMatchObject({ identifier: user.email });
 
     if (tokens === "DPoP") {
-      // Whoever copied the tokens holds another key, or none, and ends nothing.
+      // Whoever copied the tokens holds another key, or none: they cannot use
+      // them, and trying ends nothing.
       for (const thief of [insecure, await proving()]) {
         expect(await refusedWith(callAs(second, thief))).toBe(401);
         await expect(refresh(second, thief)).rejects.toMatchObject({ error: "invalid_grant" });

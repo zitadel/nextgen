@@ -1,6 +1,6 @@
 # Hosted cloud
 
-`@zitadel/cloud` builds the Go launcher and static schemas for the
+`@zitadel/cloud` prepares the database and builds the static schemas for the
 [Vercel project](../../vercel.json). See the [architecture](../../docs/design/cloud/architecture.md)
 for routing and the [runbook](../../docs/runbooks/cloud.md) for deployment and recovery.
 
@@ -17,14 +17,20 @@ The CLI suite creates a project on every origin except the public production dom
 
 ## What builds here
 
-- **Server.** Vercel's Go preset skips `installCommand`, so the build installs
+- **Database.** Vercel's Go preset skips `installCommand`, so the build installs
   dependencies and calls Turbo by path. [Turbo](turbo.json) runs
-  `build → migrate → seed → deploy` uncached. A cached executable could run
+  `build → migrate → seed` uncached. A cached executable could run
   with production secrets, and the build date orders platform releases.
   [build-launcher.sh](build-launcher.sh) stamps the branch and commit into
   the [launcher](../api/cmd/cloud-launcher/) and uses `-tags noconsole` because
-  the console builds separately into the Go embed directory.
-  [deploy.sh](deploy.sh) copies the binary to `$VERCEL_OUTPUT_FILE`.
+  the console builds separately into the Go embed directory. The service
+  deploys a [function that answers 404](../api/cmd/cloud-database/main.go),
+  because Vercel requires one and the build is all we need.
+
+The Go server doesn't build here. Vercel builds its
+[image](../api/cmd/cloud-launcher/Dockerfile) for the server and again for the
+`jobs` daemon, and a test keeps the image's compiler flags equal to
+`build-launcher.sh`.
 - **Schemas.** The [renderer](../../scripts/render-builtin-schemas.mjs) writes
   to `dist/cloud-schemas`. Keep this package free of framework dependencies
   so Vercel detects a static service.

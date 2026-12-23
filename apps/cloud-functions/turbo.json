@@ -35,7 +35,7 @@
     "build": {
       // Next resolves @zitadel/api to its dist/.
       "dependsOn": ["@zitadel/api#build"],
-      "env": ["NEXT_OUTPUT", "VERCEL_DEPLOYMENT_ID"],
+      "env": ["VERCEL_DEPLOYMENT_ID"],
       "inputs": ["$TURBO_EXTENDS$", "!app/.well-known/workflow/**"],
       "outputs": [".next/**", "!.next/cache/**"]
     }

@@ -1,22 +1,19 @@
 #!/bin/sh
 # The `build` task of @zitadel/cloud (apps/cloud/turbo.json): compile the
 # launcher (apps/api/cmd/cloud-launcher, a package of the Go module in
-# apps/api) into the `server` service's function binary,
-# apps/cloud/dist/nextgen-launcher. The service's build command runs it
-# through turbo, before `migrate` and `deploy`.
+# apps/api) into apps/cloud/dist/nextgen-launcher. The `database` service's
+# build command runs it through turbo, before `migrate` and `seed`. The
+# server's image compiles the same package on its own, so a flag changed here
+# changes in apps/api/cmd/cloud-launcher/Dockerfile too.
 #
-# The console is not embedded: it is a service of its own, and the launcher
-# turns the server's console off. The services build one after another in
-# one checkout, and the console service's build lands in the server's embed
-# directory (apps/api/internal/staticui/console/dist), so the launcher is
-# compiled with -tags noconsole; without it, the function would carry the
-# console whenever that service built first.
+# The console is not embedded (-tags noconsole): it is a service of its own,
+# and the launcher turns the server's console off.
 set -eu
 cd "$(dirname "$0")/../.."
 repo="$PWD"
 
-# Vercel supplies GOOS/GOARCH for the function's architecture. Go caches
-# compilation for that target; each deployment links fresh commit/date metadata.
+# Vercel supplies GOOS/GOARCH. Go caches compilation for that target; each
+# deployment links fresh commit/date metadata.
 export CGO_ENABLED=0
 
 # Bound the persistent module cache to the workspace's current dependency set.

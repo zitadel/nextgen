@@ -65,9 +65,11 @@ func (h *Harness) EnsureTestServer(t testing.TB) *httptest.Server {
 		mux := http.NewServeMux()
 		mux.Handle(api.IDPCallbackPattern, callback)
 		mux.Handle(api.IDPCallbackUpstreamPattern, callback)
+		servers := h.EnsureAPIServers(t)
+		servers.Proofs = func(next http.Handler) http.Handler { return WithProofs(t, next) }
 		api.MountAPI(mux, func(next http.Handler) http.Handler {
 			return h.SpecChecked(t, h.withServerLog(api.WithSessionStateNoStore(api.WithCSRFRequest(api.WithAuthRequestBinding(api.WithFlowCookies(api.WithBrowserSessionCookie(next)))))))
-		}, h.withServerLog, h.EnsureAPIServers(t))
+		}, h.withServerLog, servers)
 		// The OAuth authorization server as oauth.enabled mounts it, with
 		// ConsoleOrigin as the server's public base: a forwarded request to
 		// that host is the server's own origin, which no customer project
@@ -77,7 +79,7 @@ func (h *Harness) EnsureTestServer(t testing.TB) *httptest.Server {
 		// and each request with its correlation, which the request context
 		// middleware plants there: a carrier's chain reaches the events of a
 		// request only through it.
-		h.testServer.value = httptest.NewServer(middleware.WithServerSpan(otel.GetTracerProvider())(WithProofs(t, withCorrelation(mux))))
+		h.testServer.value = httptest.NewServer(middleware.WithServerSpan(otel.GetTracerProvider())(withCorrelation(mux)))
 	}
 	return h.testServer.value
 }

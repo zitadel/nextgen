@@ -440,17 +440,19 @@ Vercel (`TURBO_TELEMETRY_DISABLED=1`); set it locally too.
 
 On Vercel, every service of the hosted cloud builds through turbo (repo-root
 `vercel.json`): the console, the docs and the website with
-`turbo run build`, the server with `@zitadel/cloud`'s `build`, `migrate`,
-`seed` and `deploy`, in that order (`dependsOn`), and the schemas with its
-`schemas`. The launcher build, migrations, seeding and deployment always run; Go's compiler cache
+`turbo run build`, the database with `@zitadel/cloud`'s `build`, `migrate`
+and `seed`, in that order (`dependsOn`), and the schemas with its
+`schemas`. The exception is the Go server, whose image compiles the launcher
+itself ([Dockerfile](../../../apps/api/cmd/cloud-launcher/Dockerfile)). The
+launcher build, migrations and seeding always run; Go's compiler cache
 persists in Vercel's branch build cache. See [apps/cloud/turbo.json](../../../apps/cloud/turbo.json)
 for the cache boundary and deployment ordering, and the
 [cloud runbook](../../runbooks/cloud.md#operating) for cache diagnostics.
-The server's build command installs the cloud
+The database's build command installs the cloud
 services and their dependencies before running Turbo: Vercel's Go builder runs
 no `installCommand`, and Turbo comes with the install. `migrate` and `seed` pass the whole environment through
-(`passThroughEnv: ["*"]`): the launcher checks every variable the function
-needs and seeds with the function's configuration, and strict mode would hide
+(`passThroughEnv: ["*"]`): the launcher checks every variable the server
+needs and seeds with the server's configuration, and strict mode would hide
 one nobody listed. Two project variables, `TURBO_TELEMETRY_DISABLED`
 and `TURBO_PLATFORM_ENV_DISABLED`, turn off telemetry and turbo's warning
 about each project variable `turbo.json` does not pass
