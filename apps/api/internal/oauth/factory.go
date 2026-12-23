@@ -35,16 +35,28 @@ func NewEndpointFactory(publicBase *url.URL) EndpointFactory {
 // For returns the endpoint URLs of issuer.
 func (f EndpointFactory) For(issuer Issuer) EndpointURLs {
 	front := strings.TrimSuffix(issuer.URL.String(), "/")
-	back := f.publicBase.JoinPath(Prefix).String()
-	if !issuer.Platform {
-		back += "/" + issuer.ProjectID
-	}
+	back := f.back(issuer.ProjectID, issuer.Platform)
 	return EndpointURLs{
 		Authorization: front + AuthorizePath,
 		EndSession:    front + EndSessionPath,
-		Token:         back + TokenPath,
+		Token:         f.Token(issuer.ProjectID, issuer.Platform),
 		Revocation:    back + RevokePath,
 		JWKS:          back + JWKSPath,
 		Userinfo:      back + UserinfoPath,
 	}
+}
+
+// Token is the URL of a project's token endpoint, which is the same at each
+// of the project's issuers. platform says whether it is the platform project.
+func (f EndpointFactory) Token(projectID string, platform bool) string {
+	return f.back(projectID, platform) + TokenPath
+}
+
+// back is what the back-channel endpoints of a project are under.
+func (f EndpointFactory) back(projectID string, platform bool) string {
+	back := f.publicBase.JoinPath(Prefix).String()
+	if !platform {
+		back += "/" + projectID
+	}
+	return back
 }

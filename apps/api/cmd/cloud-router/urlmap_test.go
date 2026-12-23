@@ -1,19 +1,12 @@
 package main
 
 import (
-	"encoding/json"
-	"flag"
 	"net/url"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
 
-var update = flag.Bool("update", false, "rewrite deploy/cloud/base/routes.json")
-
-// lbBackends is how staging and production run vercel.json's services: one
+// lbBackends is how a load balancer would run vercel.json's services: one
 // Cloud Run service each, with the console embedded in the server.
 const lbBackends = "server=server,console=server,cloud-functions=cloud-functions,docs=docs,website=website"
 
@@ -124,36 +117,6 @@ func TestURLMapRoutesAsTheRouterDoes(t *testing.T) {
 		if got := m.decide(p); got != want {
 			t.Errorf("%s: URL map sends it to %q, the router to %q", p, got, want)
 		}
-	}
-}
-
-func TestURLMapMatchesTheCommittedRoutes(t *testing.T) {
-	backends, err := parseBackends(lbBackends)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := buildURLMap(repoVercelJSON(t), backends)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := json.MarshalIndent(m, "", "  ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got = append(got, '\n')
-	_, file, _, _ := runtime.Caller(0)
-	golden := filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "deploy", "cloud", "base", "routes.json")
-	if *update {
-		if err := os.WriteFile(golden, got, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	want, err := os.ReadFile(golden)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(got) != string(want) {
-		t.Fatalf("%s is out of date with vercel.json: run go test ./cmd/cloud-router -run TestURLMapMatchesTheCommittedRoutes -update", golden)
 	}
 }
 

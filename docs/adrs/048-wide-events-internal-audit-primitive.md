@@ -793,7 +793,8 @@ met the batch's own rows and logged it as dropped.
   request wait, up to that long, until its event is written. The buffer then
   flushes as soon as it holds an event, and requests in flight together
   share a write. Unset, the default, Path A is as §4 has it. The hosted
-  cloud sets two seconds.
+  cloud set two seconds until it moved to containers (2026-12-23), which keep
+  running between requests and flush on SIGTERM. It leaves the wait unset now.
 - **Path A stays best-effort.** Past the wait, or when the flush gives up,
   the request ends without its event.
 - **A duplicate after a failed attempt is a written batch.** An event keeps

@@ -53,10 +53,22 @@ type Proof struct {
 	ExpiresAt time.Time
 }
 
-// Error is why a proof is refused: `invalid_dpop_proof` on the wire.
+// The codes of an [Error] (RFC 9449 §12.2, RFC 6750 §3.1).
+const (
+	// CodeInvalidProof is a proof that does not hold.
+	CodeInvalidProof = "invalid_dpop_proof"
+	// CodeInvalidToken is a token that does not go with the proof, or was
+	// sent without one.
+	CodeInvalidToken = "invalid_token"
+)
+
+// Error is why a proof, or the token sent with it, is refused.
 type Error struct {
+	// Code is the `error` a client is told.
+	Code string
 	// Description tells the client's developer what is wrong. It repeats
-	// nothing the proof says, so it may be sent as the `error_description`.
+	// nothing the client sent but the request's method and path, so it may be
+	// sent as the `error_description`.
 	Description string
 	cause       error
 }
@@ -64,9 +76,9 @@ type Error struct {
 // Error implements error.
 func (e *Error) Error() string {
 	if e.cause == nil {
-		return "DPoP proof refused: " + e.Description
+		return e.Code + ": " + e.Description
 	}
-	return "DPoP proof refused: " + e.Description + ": " + e.cause.Error()
+	return e.Code + ": " + e.Description + ": " + e.cause.Error()
 }
 
 // Unwrap returns the error that made the proof unreadable, if one did.
@@ -88,7 +100,7 @@ type claims struct {
 // proof was not used before. Every refusal is an [*Error].
 func Check(request Request, window time.Duration, now time.Time) (Proof, error) {
 	refuse := func(description string, cause error) (Proof, error) {
-		return Proof{}, &Error{Description: description, cause: cause}
+		return Proof{}, &Error{Code: CodeInvalidProof, Description: description, cause: cause}
 	}
 	if len(request.Proofs) != 1 {
 		return refuse("the request must have one DPoP header", nil)
@@ -124,8 +136,9 @@ func Check(request Request, window time.Duration, now time.Time) (Proof, error) 
 		return refuse("the proof's htm must be the request's method, "+request.Method, nil)
 	}
 	expected := canonical(request.URL)
-	if htu, err := url.Parse(proof.URL); err != nil || canonical(htu) != expected {
-		return refuse("the proof's htu must be "+expected, err)
+	// The parser's error is left out: it repeats the text the client sent.
+	if htu, err := url.Parse(proof.URL); err != nil || htu.User != nil || canonical(htu) != expected {
+		return refuse("the proof's htu must be "+expected, nil)
 	}
 	if request.AccessToken != "" {
 		hash := sha256.Sum256([]byte(request.AccessToken))

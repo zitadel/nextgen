@@ -6,8 +6,6 @@
 //
 //   node apps/cloud/admin-document.mjs --email admin@example.com --out DIR
 //
-// ADMIN_PASSWORD, when set, is the password instead of a random one.
-//
 // Writes, owner-only and never over an existing file:
 //
 //   DIR/admin.json       email, password, ids: the password manager's login item
@@ -51,9 +49,7 @@ if (!values.email || !values.out) {
 
 const admin = {
   email: values.email,
-  // A shared test login (the GCP previews' root admin) passes its password
-  // in the environment; otherwise every admin gets a password of its own.
-  password: process.env.ADMIN_PASSWORD || randomBytes(24).toString("base64url"),
+  password: randomBytes(24).toString("base64url"),
   user_id: values["user-id"],
 };
 

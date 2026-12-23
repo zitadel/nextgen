@@ -49,6 +49,7 @@ import (
 	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -856,6 +857,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			},
 			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService),
 			IssuerKeys: oauth.NewIssuerKeys(issuerKeysClient),
+			// A client that signs DPoP proofs gets tokens bound to its key.
+			Proofs:      service.NewDPoPProofService(serviceDBPool),
+			ProofWindow: cfg.OAuth.DPoPProofWindow,
 		})
 		// The API takes the access tokens the platform project's issuer
 		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
@@ -865,6 +869,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			securityHandler.WithAccessTokens(
 				service.NewAccessTokenVerifier(keyService, serviceDBPool, domain.PlatformProjectID, oauth.PlatformIssuer(publicBase)),
 				apiAudience(publicBase), endpointAudience(publicBase))
+			apiServers.Proofs = dpop.Middleware(publicBase, cfg.OAuth.DPoPProofWindow)
 			// A client that holds no credential learns from the endpoint
 			// where to sign a person in (RFC 9728): the metadata names the
 			// platform project's issuer and the scopes a person's token can
@@ -1296,6 +1301,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("personal_access_tokens.enabled", false)
 	// ADR 039's default propagation window.
 	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
+	v.SetDefault("oauth.dpop_proof_window", time.Minute)
 	// On (ADR 082 §9): with oauth.enabled, the platform project's issuer
 	// admits any client that presents its metadata document.
 	v.SetDefault("oauth.client_documents", true)
@@ -1745,8 +1751,9 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 			return fmt.Errorf("build the MCP endpoint: %w", err)
 		}
 		// The endpoint, and the URLs below it that choose its tool sets.
-		mux.Handle(mcp.Path, observe(handler))
-		mux.Handle(mcp.Path+"/", observe(handler))
+		endpoint := servers.WithProofs(observe(handler))
+		mux.Handle(mcp.Path, endpoint)
+		mux.Handle(mcp.Path+"/", endpoint)
 		// The endpoint's metadata, and that of each URL below it, at paths
 		// of their own ahead of the OAuth server's well-known subtree.
 		// Public: it is what a client reads before it has a credential.

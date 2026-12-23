@@ -381,7 +381,6 @@
         "scripts/cloud-build.test.mjs",
         "vercel.json",
         "apps/cloud/build-launcher.sh",
-        "apps/cloud/deploy.sh",
         "apps/api/internal/build/info.go",
         "go.work",
         "go.work.sum",

@@ -13,13 +13,13 @@ import (
 )
 
 const (
-	refreshGrantColumns    = `project_id, id, token_id, previous_token_id, rotated_at, client_id, user_id, session_id, created_at, expires_at`
+	refreshGrantColumns    = `project_id, id, token_id, previous_token_id, rotated_at, client_id, user_id, session_id, created_at, expires_at, key_thumbprint`
 	createRefreshGrantStmt = `INSERT INTO zitadel_nextgen.refresh_grants` +
-		` (project_id, id, token_id, client_id, user_id, session_id, expires_at)` +
-		` VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING created_at`
+		` (project_id, id, token_id, client_id, user_id, session_id, expires_at, key_thumbprint)` +
+		` VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')) RETURNING created_at`
 	getRefreshGrantStmt                = `SELECT ` + refreshGrantColumns + ` FROM zitadel_nextgen.refresh_grants WHERE project_id = $1 AND id = $2`
 	getRefreshGrantForVerificationStmt = `SELECT g.project_id, g.id, g.token_id, g.previous_token_id, g.rotated_at,` +
-		` g.client_id, g.user_id, g.session_id, g.created_at, g.expires_at,` +
+		` g.client_id, g.user_id, g.session_id, g.created_at, g.expires_at, g.key_thumbprint,` +
 		` COALESCE(u.status = 'active', FALSE),` +
 		` s.id, s.token_id, s.user_id, s.created_at, s.expires_at,` +
 		` CASE WHEN s.id IS NULL THEN FALSE ELSE EXISTS (` +
@@ -30,7 +30,7 @@ const (
 		` LEFT JOIN zitadel_nextgen.users u ON u.project_id = g.project_id AND u.id = g.user_id` +
 		` LEFT JOIN zitadel_nextgen.sessions s ON s.project_id = g.project_id AND s.id = g.session_id` +
 		` WHERE g.project_id = $1 AND g.id = $2`
-	rotateRefreshGrantStmt = `UPDATE zitadel_nextgen.refresh_grants SET previous_token_id = token_id, token_id = $4, rotated_at = $5, expires_at = $6` +
+	rotateRefreshGrantStmt = `UPDATE zitadel_nextgen.refresh_grants SET previous_token_id = token_id, token_id = $4, rotated_at = $5, expires_at = $6, key_thumbprint = NULLIF($7, '')` +
 		` WHERE project_id = $1 AND id = $2 AND token_id = $3`
 	deleteRefreshGrantStmt           = `DELETE FROM zitadel_nextgen.refresh_grants WHERE project_id = $1 AND id = $2`
 	deleteRefreshGrantsBySessionStmt = `DELETE FROM zitadel_nextgen.refresh_grants WHERE project_id = $1 AND session_id = $2`
@@ -55,6 +55,7 @@ func (s refreshGrantStatements) CreateRefreshGrant(ctx context.Context, grant *d
 		grant.UserID,
 		grant.SessionID,
 		grant.ExpiresAt,
+		grant.KeyThumbprint,
 	).Scan(&grant.CreatedAt); err != nil {
 		return wrapError(err)
 	}
@@ -133,8 +134,8 @@ func (s refreshGrantStatements) GetRefreshGrantForVerification(ctx context.Conte
 }
 
 // RotateRefreshGrant implements [service.RefreshGrantStatements].
-func (s refreshGrantStatements) RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error {
-	tag, err := s.client.Exec(ctx, rotateRefreshGrantStmt, projectID, id, tokenID, nextTokenID, now, expiresAt)
+func (s refreshGrantStatements) RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID, keyThumbprint string, now, expiresAt time.Time) error {
+	tag, err := s.client.Exec(ctx, rotateRefreshGrantStmt, projectID, id, tokenID, nextTokenID, now, expiresAt, keyThumbprint)
 	if err != nil {
 		return wrapError(err)
 	}
@@ -167,6 +168,7 @@ func scanRefreshGrantWith(row pgx.CollectableRow, extra ...any) (*domain.Refresh
 	var (
 		grant    domain.RefreshGrant
 		previous *string
+		key      *string
 	)
 	if err := row.Scan(append([]any{
 		&grant.ProjectID,
@@ -179,10 +181,12 @@ func scanRefreshGrantWith(row pgx.CollectableRow, extra ...any) (*domain.Refresh
 		&grant.SessionID,
 		&grant.CreatedAt,
 		&grant.ExpiresAt,
+		&key,
 	}, extra...)...); err != nil {
 		return nil, err
 	}
 	grant.PreviousTokenID = gu.Value(previous)
+	grant.KeyThumbprint = gu.Value(key)
 	return &grant, nil
 }
 

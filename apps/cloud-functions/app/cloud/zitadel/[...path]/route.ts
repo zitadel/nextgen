@@ -1,11 +1,11 @@
 import { checkBotId } from "botid/server";
 
-import { botCheck, forwardSignIn } from "@/sign-in";
+import { forwardSignIn } from "@/sign-in";
 
 // The sign-in widget's calls, forwarded to the server after BotID's check
 // (src/sign-in.ts). checkBotId reads the Vercel Function's request, so it
-// needs no argument here; a preview off Vercel has no BotID (botCheck).
-const forward = (request: Request) => forwardSignIn(request, botCheck(checkBotId));
+// needs no argument here.
+const forward = (request: Request) => forwardSignIn(request, () => checkBotId());
 
 // In the server's region (fra1, repo-root vercel.json): every call here
 // reads from it or forwards to it.

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FLOW_COLLECTIONS, FLOW_WRITES, SIGN_IN_PREFIX } from "./contract";
-import { botCheck, forwardSignIn, isApiPath, isFlowWrite } from "./sign-in";
+import { forwardSignIn, isApiPath, isFlowWrite } from "./sign-in";
 
 const human = async () => ({ isBot: false, isVerifiedBot: false });
 const bot = async () => ({ isBot: true, isVerifiedBot: false });
@@ -279,22 +279,5 @@ describe("the sign-in widget's calls", () => {
     );
     const [url] = upstream.mock.calls[0] as unknown as [URL];
     expect(url.href).toBe("http://localhost:8094/api/v1/platform/flows");
-  });
-});
-
-describe("BotID's check", () => {
-  it.each(["preview", "staging", "production"])(
-    "is skipped in a container (NEXTGEN_ENV '%s'), where BotID cannot answer",
-    async (env) => {
-      vi.stubEnv("NEXTGEN_ENV", env);
-      const check = vi.fn(bot);
-      expect(await botCheck(check)()).toEqual({ isBot: false, isVerifiedBot: false });
-      expect(check).not.toHaveBeenCalled();
-    },
-  );
-
-  it("stays on Vercel (NEXTGEN_ENV unset)", () => {
-    vi.stubEnv("NEXTGEN_ENV", "");
-    expect(botCheck(bot)).toBe(bot);
   });
 });
