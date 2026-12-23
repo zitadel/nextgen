@@ -34,6 +34,7 @@ func (h *Harness) EnsureFlowService(t testing.TB) service.FlowService {
 			Hashers:        h.EnsureProjectHashers(t),
 			Passwords:      h.EnsurePasswordPolicy(t),
 			Protection:     protection,
+			SignUps:        h.EnsureUserCreatePolicy(t),
 			HTTPClient:     h.EnsureHttpClient(t),
 			Root:           h.RootAccount(t),
 		})

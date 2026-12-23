@@ -10,7 +10,8 @@ at most one policy of each name. `project create` writes two:
   It decides how long a new password must be.
   [Set the password policy](/docs/guides/password-policy) has its settings.
 - The sign-up policy, `sign_up`, checked before a sign-up in your login
-  creates a user. It names the challenge a sign-up must solve.
+  creates a user. It says whether strangers can sign up at all, and names the
+  challenge a sign-up must solve.
 
 A policy is a file in your repository, `.zitadel/policies/<policy>.json`,
 like your schemas and flows ([Configuration as code](/docs/concepts/repo-config)).
@@ -23,12 +24,12 @@ server you run yourself, its setting `oauth.client_document_hosts` writes this
 policy for the server's own API and MCP endpoint.
 
 Two more policies are ones that `project create` does not write. `authentication` sets
-what a session has to prove, with the setting `mfa_enabled`.
+what a session has to prove, with the setting `mfa_enforced`.
 `factor_enrollment` sets how a user enrolls an authentication method, with the
 settings `first_enrollment` and `factor_enrollment_link_seconds`. No
 enrollment evaluates `factor_enrollment` yet, so its settings have no effect.
 
-With `"mfa_enabled": true` a sign-in completes only when its checks prove two
+With `"mfa_enforced": true` a sign-in completes only when its checks prove two
 factor types: a password and a passkey, or a passkey that verified the user
 with its PIN or biometric check. A password alone, a passkey without that
 check, and an external sign-in alone do not complete. The login then stays on
@@ -52,13 +53,13 @@ and a session read do not evaluate the policy yet. You can
 [test](/docs/guides/test-policies#test-the-authentication-policy) what the
 policy decides.
 
-With `"mfa_enabled": true`, Zitadel refuses a
+With `"mfa_enforced": true`, Zitadel refuses a
 [release](/docs/concepts/releases-and-deployments) unless all of these hold:
 
 - The `factor_enrollment` policy sets `first_enrollment`.
 - Every user schema that enables `password`, `passkey` or `sso` also enables
   `passkey`. Only a [passkey](/docs/guides/sign-in-methods#enable-passkeys)
-  meets `mfa_enabled` so far.
+  meets `mfa_enforced` so far.
 - Every flow of a checked schema offers a passkey. Its `login` purpose, if it
   has one, reaches a step with a `passkey` action. Its `register` purpose, if
   it has one, reaches a step with a `passkey_register` action. When the flow
@@ -75,7 +76,7 @@ The error shows the policy, the schema or the flow to change. Set
 deploy again. For a flow, the error lists the steps that count.
 
 The default login flow has no passkey action, so it cannot be deployed with
-`"mfa_enabled": true`. Add a `passkey` action to a sign-in step and a
+`"mfa_enforced": true`. Add a `passkey` action to a sign-in step and a
 `passkey_register` action to a sign-up step, as
 [Enable passkeys](/docs/guides/sign-in-methods#enable-passkeys) shows, and
 deploy again.
@@ -88,8 +89,9 @@ Zitadel does without a setting depends on the policy:
 - The password policy has no defaults: what the file sets is what applies. With
   no file, or with `"config": {}`, only Zitadel's fixed limits apply: a
   password may not be empty or longer than 64 characters.
-- The sign-up policy's protection applies with or without its file. Deleting it
-  changes nothing; the file shows the protection beside your other settings.
+- The sign-up policy's protection applies with or without its file: without
+  settings, sign-up is open and every sign-up solves Zitadel's built-in proof
+  of work.
 
 ## Releases
 

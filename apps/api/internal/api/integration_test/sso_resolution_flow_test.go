@@ -289,7 +289,7 @@ func TestSSOResolutionExistingLinkRoutesAuthenticated(t *testing.T) {
 	assert.Equal(t, before.Attributes, after.Attributes, "resolution does not touch the user")
 }
 
-// Under mfa_enabled an external sign-in alone is refused. On a passkey step
+// Under mfa_enforced an external sign-in alone is refused. On a passkey step
 // a passkey enrolled without user verification is refused too, and one
 // enrolled with it completes (#3478, rows 5, 11 and 12).
 func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
@@ -311,7 +311,7 @@ func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
-			publishMFAEnabled(t, f.project)
+			publishMFAEnforced(t, f.project)
 			// The preset's login flow, with the provider on its first step.
 			def := passwordPasskeyFlow(t)
 			def.Name = "sso-login"
@@ -581,6 +581,59 @@ func TestSSOResolutionCreationDisabledRerendersWithError(t *testing.T) {
 	assert.False(t, again.(*api.FlowResponseHeaders).Response.Step.Error.Set)
 }
 
+// A closed sign-up takes no stranger in through a provider either. Whoever has
+// an account still signs in, with the link or by proving they own it.
+func TestSSOResolutionClosedSignUp(t *testing.T) {
+	f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
+	closed, err := f.client.PublishPolicy(t.Context(), api.NewUserCreatePolicyInputPublishPolicyRequest(api.UserCreatePolicyInput{
+		Policy: api.SignUpPolicyNameSignUp,
+		Config: api.UserCreateConfig{Open: api.NewOptBool(false)},
+	}), api.PublishPolicyParams{ProjectID: f.projectID()})
+	require.NoError(t, err)
+	require.False(t, userCreatePolicy(t, closed).Config.Open.Or(true))
+	resolve := func(t *testing.T, subject string, claims map[string]any) (ssoFlow, api.FlowResponse) {
+		t.Helper()
+		flow := f.startFlow(t, nil)
+		parkSSOResult(t, f.project.ID, flow.attemptID, f.connection.RevisionID, subject, claims, map[string]bool{"email": true})
+		resp := f.getStep(t, flow)
+		require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
+		return flow, resp.(*api.FlowResponseHeaders).Response
+	}
+
+	t.Run("a stranger gets no account", func(t *testing.T) {
+		email := helpers.RandString(8) + "@example.com"
+		_, got := resolve(t, "sub-stranger", map[string]any{"email": email})
+		assert.Equal(t, "identifier", got.Step.Name)
+		assert.Equal(t, flowengine.StepErrorSSOCreationDisabled, got.Step.Error.Value)
+		_, err := f.userByEmail(t, email)
+		require.ErrorAs(t, err, new(*database.NoRowFoundError))
+	})
+
+	t.Run("a stranger is not asked for what the provider left out", func(t *testing.T) {
+		_, got := resolve(t, "sub-incomplete", map[string]any{})
+		assert.Equal(t, "identifier", got.Step.Name)
+		assert.Equal(t, flowengine.StepErrorSSOCreationDisabled, got.Step.Error.Value)
+	})
+
+	t.Run("a linked user signs in", func(t *testing.T) {
+		f.link(t, f.connection.ID, "sub-linked", f.createUser(t, defaultSchemaURL()))
+		_, got := resolve(t, "sub-linked", emailClaims())
+		assert.False(t, got.Step.Error.Set)
+		assert.True(t, got.HandoffToken.Set)
+	})
+
+	t.Run("the owner of the email still proves it is theirs", func(t *testing.T) {
+		email := helpers.RandString(8) + "@example.com"
+		ownerID := "user_" + helpers.RandString(8)
+		createAttemptUser(t, f.project, f.team, defaultSchemaURL(), ownerID, map[string]string{"email": email})
+		flow, got := resolve(t, "sub-owner", map[string]any{"email": email})
+		assert.False(t, got.Step.Error.Set)
+		bound, ok := domain.CheckAs[*domain.AuthFactorUser](f.attempt(t, flow), domain.AuthCheckTypeUser)
+		require.True(t, ok)
+		assert.Equal(t, ownerID, bound.UserID)
+	})
+}
+
 func TestSSOResolutionOnBoundAttemptRebindsNothing(t *testing.T) {
 	f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
 	userA := f.createUser(t, defaultSchemaURL())
@@ -749,12 +802,12 @@ func TestSSOResolutionAutoCreateRollsBackOnLinkFailure(t *testing.T) {
 	parkSSOResult(t, f.project.ID, flow.attemptID, f.connection.RevisionID, "sub-taken", emailClaims(), map[string]bool{"email": true})
 	email := helpers.RandString(8) + "@example.com"
 	resolver := service.NewFlowSSOIdentityResolver(
-		harness.EnsureServiceDB(t), harness.EnsureIDPConnectionService(t), harness.EnsureUserService(t), harness.EnsureSchemaStore(t), harness.EnsureProjectHashers(t), harness.EnsurePasswordPolicy(t),
+		harness.EnsureServiceDB(t), harness.EnsureIDPConnectionService(t), harness.EnsureUserService(t), harness.EnsureSchemaStore(t), harness.EnsureProjectHashers(t), harness.EnsurePasswordPolicy(t), harness.EnsureUserCreatePolicy(t),
 	)
 	parked, ok := f.attempt(t, flow).SSOCallback()
 	require.True(t, ok)
 
-	_, err := resolver.CreateLinked(t.Context(), flowengine.SSOCreateInput{
+	_, err := resolver.CreateLinked(releaseContext(t), flowengine.SSOCreateInput{
 		ProjectID:     f.project.ID,
 		AttemptID:     flow.attemptID,
 		CheckID:       parked.ID,

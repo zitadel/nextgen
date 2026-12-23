@@ -33,6 +33,10 @@ describe("policy display", () => {
         config: { challenge: "zitadel_pow" },
       }),
     ).toEqual([{ label: "Challenge", value: "Built-in proof of work" }]);
+    expect(userCreatePolicySettings({ open: false, challenge: "turnstile" })).toEqual([
+      { label: "Sign-up", value: "Closed" },
+      { label: "Challenge", value: "Cloudflare Turnstile" },
+    ]);
     expect(userCreatePolicySettings({})).toEqual([]);
   });
 

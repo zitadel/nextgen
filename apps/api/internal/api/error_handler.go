@@ -119,6 +119,9 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusForbidden, e)
 	case strings.HasPrefix(e.Code, domain.PrefixAuthAttempt.ErrorCodePrefix("")):
 		return authAttemptErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixSignIn.ErrorCodePrefix("")),
+		strings.HasPrefix(e.Code, domain.PrefixSignUp.ErrorCodePrefix("")):
+		return signInErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixFlow.ErrorCodePrefix("")):
 		return flowErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixFlowDefinition.ErrorCodePrefix("")):

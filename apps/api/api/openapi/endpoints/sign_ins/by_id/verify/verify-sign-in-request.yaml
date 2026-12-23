@@ -1,0 +1,22 @@
+title: VerifySignInRequest
+type: object
+additionalProperties: false
+description: The next proof for a sign-in in progress, a password or a passkey.
+required:
+  - origin
+properties:
+  origin:
+    $ref: ../../app-origin.yaml
+  client:
+    $ref: ../../sign-in-client.yaml
+  identifier:
+    type: string
+    maxLength: 320
+    description: The login name the person typed, with a `password`.
+    example: maya@acme.com
+  password:
+    type: string
+    maxLength: 1024
+    description: The password the person typed. Keep it out of your logs.
+  passkey:
+    $ref: ../../passkey-credential.yaml

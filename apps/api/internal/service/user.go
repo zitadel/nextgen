@@ -376,24 +376,29 @@ func emitUserCreateFailedBestEffort(ctx context.Context, stmts AllStatements, pr
 	}
 }
 
+// explainUserConflict records a create that lost on a unique value and names
+// the taken attributes in the error. Any other error stays as it is.
+func explainUserConflict(ctx context.Context, stmts AllStatements, user *domain.CreateUser, err error) error {
+	unique, ok := errors.AsType[*database.UniqueError](err)
+	if !ok {
+		return err
+	}
+	emitUserCreateFailedBestEffort(ctx, stmts, user.ProjectID, unique)
+	conflictingKeys, lookupErr := listConflictingUniqueAttributes(ctx, stmts,
+		user.ProjectID, user.ID, user.Attributes, user.Attributes.UniqueTeamScopes(nil, user.AttributeTeamScope()))
+	if lookupErr != nil || len(conflictingKeys) == 0 {
+		return err
+	}
+	return domain.ErrUserAlreadyExists().WithParent(unique).WithDetails(domain.UserAttributesDetails{Keys: conflictingKeys})
+}
+
 func (s *userService) CreateUser(ctx context.Context, input CreateUserInput) (_ *domain.User, err error) {
 	ctx, end := startSpan(ctx, "UserService.CreateUser")
 	defer end(&err)
 
 	action := NewCreateUserAction(input, s.schemaStore)
 	if err := s.ApplyActions(ctx, action); err != nil {
-		unique, ok := errors.AsType[*database.UniqueError](err)
-		if !ok {
-			return nil, err
-		}
-		user := action.CreateUser
-		emitUserCreateFailedBestEffort(ctx, s.v2Pool.Statements(), user.ProjectID, unique)
-		conflictingKeys, lookupErr := listConflictingUniqueAttributes(ctx, s.v2Pool.Statements(),
-			user.ProjectID, user.ID, user.Attributes, user.Attributes.UniqueTeamScopes(nil, user.AttributeTeamScope()))
-		if lookupErr != nil || len(conflictingKeys) == 0 {
-			return nil, err
-		}
-		return nil, domain.ErrUserAlreadyExists().WithParent(unique).WithDetails(domain.UserAttributesDetails{Keys: conflictingKeys})
+		return nil, explainUserConflict(ctx, s.v2Pool.Statements(), action.CreateUser, err)
 	}
 
 	// The insert does not report the row's timestamps or status.

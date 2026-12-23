@@ -149,6 +149,11 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 		if errors.Is(err, domain.ErrSSOOwnerOtherSchema) {
 			return StepResult{}, false, domain.ErrFlowRestartRequired().WithParent(err)
 		}
+		if errors.Is(err, domain.ErrSignUpClosed()) {
+			// The row stays parked, as under creation disabled.
+			result, err := r.renderStepError(pc, resolvedFields, domain.FlowStepFailed(StepErrorSSOCreationDisabled, err))
+			return result, true, err
+		}
 		if errors.Is(err, errSSOClaimRejected) {
 			// The row stays parked, as under creation disabled.
 			result, err := r.renderStepError(pc, resolvedFields, domain.FlowStepFailed(StepErrorSSOUserCannotBeCreated, err))
@@ -196,7 +201,8 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 // bound (user_already_exists, as for a typed registration collision);
 // otherwise complete, trusted claims create a linked user
 // (sso_authenticated); anything else is collected (sso_user_not_found), with
-// the row left parked for the prefill.
+// the row left parked for the prefill. While sign-up is closed, only the first
+// case is left.
 func (r *Runtime) provisionSSOIdentity(ctx context.Context, state *State, step *domain.FlowDefinitionStep, parked *SSOParkedIdentity) (string, error) {
 	schema, err := r.schemas.Resolve(ctx, r.schemaStore, state.ProjectID, state.UserSchemaURL, nil)
 	if err != nil {
@@ -216,6 +222,9 @@ func (r *Runtime) provisionSSOIdentity(ctx context.Context, state *State, step *
 	// backstop.
 	if ssoBoundUser(state, parked) != "" {
 		return "", domain.ErrFlowRestartRequired()
+	}
+	if parked.SignUpClosed {
+		return "", domain.ErrSignUpClosed()
 	}
 	if ssoVerifiedClaimRejected(schema, parked.Verified, claims) {
 		return "", errSSOClaimRejected
@@ -814,6 +823,8 @@ func (createUserWithSSOHandler) run(r *Runtime, pc *processCtx, resolved domain.
 		return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorUserAlreadyExists, err))
 	case errors.Is(err, domain.ErrSSOStateInvalid()):
 		return r.resolveStaleSSOSubmit(pc, resolved, loadInput)
+	case errors.Is(err, domain.ErrSignUpClosed()):
+		return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorSSOCreationDisabled, err))
 	case errors.Is(err, domain.ErrUserPasswordPolicyViolation(nil)):
 		// The password the user chose breaks the policy: show it on the
 		// password field, as registration does, so they can pick another.

@@ -344,9 +344,9 @@ export function anApplication(client: JsonObject = {}): JsonObject {
 /**
  * The authentication policy's body.
  *
- * @param required - What `mfa_enabled` says.
+ * @param required - What `mfa_enforced` says.
  * @returns The policy file's body.
  */
 export function anAuthenticationPolicy(required = true): JsonObject {
-  return { policy: "authentication", config: { mfa_enabled: required } };
+  return { policy: "authentication", config: { mfa_enforced: required } };
 }

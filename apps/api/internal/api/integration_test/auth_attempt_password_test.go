@@ -26,13 +26,13 @@ import (
 // flow tests cannot, because the flow names the property from its own step.
 
 // A password alone completes the attempt unless the release the attempt was
-// created under sets mfa_enabled: then the attempt stays in progress and the
+// created under sets mfa_enforced: then the attempt stays in progress and the
 // handoff is refused and recorded (#3478, rows 1 and 9). required_factors
 // lists the passkey only when the user has one, and only after the password
 // (#3753, rows 1 to 3).
 func TestAuthAttemptPasswordLogin(t *testing.T) {
-	deployMFAEnabled := func(t *testing.T, project *domain.Project) {
-		publishMFAEnabled(t, project)
+	deployMFAEnforced := func(t *testing.T, project *domain.Project) {
+		publishMFAEnforced(t, project)
 		deployPrimary(t, project.ID)
 	}
 	for name, tc := range map[string]struct {
@@ -50,13 +50,13 @@ func TestAuthAttemptPasswordLogin(t *testing.T) {
 		stepUpRefused bool
 	}{
 		"without an authentication policy": {},
-		"with mfa_enabled":                 {publish: []func(*testing.T, *domain.Project){publishMFAEnabled}, refused: true},
-		"with mfa_enabled for a user with a passkey": {
-			publish: []func(*testing.T, *domain.Project){publishMFAEnabled}, refused: true,
+		"with mfa_enforced":                {publish: []func(*testing.T, *domain.Project){publishMFAEnforced}, refused: true},
+		"with mfa_enforced for a user with a passkey": {
+			publish: []func(*testing.T, *domain.Project){publishMFAEnforced}, refused: true,
 			passkey: true, required: []api.FactorMethod{api.FactorMethodPasskey},
 		},
 		// The attempt keeps the release it was created under.
-		"with mfa_enabled deployed after the attempt was created": {afterCreate: deployMFAEnabled, passkey: true, stepUpRefused: true},
+		"with mfa_enforced deployed after the attempt was created": {afterCreate: deployMFAEnforced, passkey: true, stepUpRefused: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			project, team := attemptProject(t, tc.publish...)
@@ -160,7 +160,7 @@ func TestAuthAttemptIdentifierOnly_CannotHandoff(t *testing.T) {
 	// attempt that has a verified credential.
 	for name, publish := range map[string][]func(*testing.T, *domain.Project){
 		"without an authentication policy": nil,
-		"with mfa_enabled":                 {publishMFAEnabled},
+		"with mfa_enforced":                {publishMFAEnforced},
 	} {
 		t.Run(name, func(t *testing.T) {
 			project, team := attemptProject(t, publish...)
@@ -382,18 +382,24 @@ func completedMethods(attempt *api.AuthAttemptResponse) []api.FactorMethod {
 	return methods
 }
 
-// publishMFAEnabled publishes what a release with mfa_enabled needs: the
+// publishMFAEnforced publishes what a release with mfa_enforced needs: the
 // authentication and factor_enrollment policies, and a login flow that offers
-// a passkey, which the release check asks for under mfa_enabled.
-func publishMFAEnabled(t *testing.T, project *domain.Project) {
+// a passkey, which the release check asks for under mfa_enforced.
+func publishMFAEnforced(t *testing.T, project *domain.Project) {
 	publishPasswordPasskeyFlow(t, project)
+	publishMFAPolicies(t, project)
+}
+
+// publishMFAPolicies requires a second factor of everyone who signs in.
+func publishMFAPolicies(t *testing.T, project *domain.Project) {
+	t.Helper()
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 	for _, policy := range []api.PublishPolicyRequest{
 		api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
 			Policy: api.AuthenticationPolicyNameAuthentication,
-			Config: api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+			Config: api.AuthenticationConfig{MfaEnforced: api.NewOptBool(true)},
 		}),
 		api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
 			Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,

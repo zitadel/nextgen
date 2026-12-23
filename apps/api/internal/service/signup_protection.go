@@ -54,9 +54,9 @@ func NewSignupProtection(db StatementPool, keys KeyService, policy *UserCreatePo
 }
 
 // requireBuiltinChallenge checks that the project's policy asks for the
-// built-in proof of work, the only challenge the server issues. The
-// template's enum admits no other, so any other answer is a server fault,
-// never a sign-up without a challenge.
+// built-in proof of work, the only challenge the server issues. A release that
+// names another one beside a flow that signs people up is refused, so any
+// other answer is a server fault, never a sign-up without a challenge.
 func (s *signupProtection) requireBuiltinChallenge(ctx context.Context, projectID string) error {
 	if s.policy == nil {
 		return domain.ErrInternal(errors.New("signup protection has no user create policy"))

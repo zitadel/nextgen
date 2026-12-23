@@ -216,7 +216,7 @@ func TestValidateReleaseMFA(t *testing.T) {
 	enrollment := func(config string) *domain.Policy {
 		return &domain.Policy{RevisionID: "polrev_2", Name: domain.PolicyFactorEnrollment, Config: []byte(config)}
 	}
-	mfa := []*domain.Policy{authentication(`{"mfa_enabled": true}`), enrollment(`{"first_enrollment": "none"}`)}
+	mfa := []*domain.Policy{authentication(`{"mfa_enforced": true}`), enrollment(`{"first_enrollment": "none"}`)}
 	schema := func(objectType, authMethods string) *domain.JSONSchema {
 		return &domain.JSONSchema{
 			URL:        "sch_" + objectType,
@@ -269,8 +269,8 @@ func TestValidateReleaseMFA(t *testing.T) {
 		message, details string
 	}{
 		{
-			name:     "row 2: mfa_enabled with a factor_enrollment policy without first_enrollment",
-			policies: []*domain.Policy{authentication(`{"mfa_enabled": true}`), enrollment(`{"factor_enrollment_link_seconds": 86400}`)},
+			name:     "row 2: mfa_enforced with a factor_enrollment policy without first_enrollment",
+			policies: []*domain.Policy{authentication(`{"mfa_enforced": true}`), enrollment(`{"factor_enrollment_link_seconds": 86400}`)},
 			schemas:  []*domain.JSONSchema{withPasskey},
 			message:  enrollmentInvalid, details: "first_enrollment",
 		},
@@ -280,8 +280,8 @@ func TestValidateReleaseMFA(t *testing.T) {
 			schemas:  []*domain.JSONSchema{passwordOnly},
 		},
 		{
-			name:     "row 4: mfa_enabled false checks no schema",
-			policies: []*domain.Policy{authentication(`{"mfa_enabled": false}`)},
+			name:     "row 4: mfa_enforced false checks no schema",
+			policies: []*domain.Policy{authentication(`{"mfa_enforced": false}`)},
 			schemas:  []*domain.JSONSchema{passwordOnly},
 		},
 		{
@@ -364,8 +364,8 @@ func TestValidateReleaseMFA(t *testing.T) {
 			message:  "schema other-user: invalid", details: "passkey",
 		},
 		{
-			name:     "row 2: mfa_enabled without a factor_enrollment policy, reported before a schema error",
-			policies: []*domain.Policy{authentication(`{"mfa_enabled": true}`)},
+			name:     "row 2: mfa_enforced without a factor_enrollment policy, reported before a schema error",
+			policies: []*domain.Policy{authentication(`{"mfa_enforced": true}`)},
 			schemas:  []*domain.JSONSchema{passwordOnly},
 			message:  enrollmentInvalid, details: "first_enrollment",
 		},
@@ -400,10 +400,10 @@ func TestValidateReleaseMFAFlows(t *testing.T) {
 	t.Parallel()
 
 	mfa := []*domain.Policy{
-		{RevisionID: "polrev_1", Name: domain.PolicyAuthentication, Config: []byte(`{"mfa_enabled": true}`)},
+		{RevisionID: "polrev_1", Name: domain.PolicyAuthentication, Config: []byte(`{"mfa_enforced": true}`)},
 		{RevisionID: "polrev_2", Name: domain.PolicyFactorEnrollment, Config: []byte(`{"first_enrollment": "none"}`)},
 	}
-	noMFA := []*domain.Policy{{RevisionID: "polrev_1", Name: domain.PolicyAuthentication, Config: []byte(`{"mfa_enabled": false}`)}}
+	noMFA := []*domain.Policy{{RevisionID: "polrev_1", Name: domain.PolicyAuthentication, Config: []byte(`{"mfa_enforced": false}`)}}
 	schema := func(authMethods string) *domain.JSONSchema {
 		return humanUser([]byte(`{
   "type": "object",
@@ -474,7 +474,7 @@ func TestValidateReleaseMFAFlows(t *testing.T) {
 					map[string]domain.FlowStepTransition{"submit": to("done"), "register": {Purpose: &register}},
 					act("submit", domain.FlowActionKindSubmit), act("register", domain.FlowActionKindNavigate)),
 				signUpWithPasskeys),
-			message: flowInvalid, details: "reaches (identify), because mfa_enabled: true needs it",
+			message: flowInvalid, details: "reaches (identify), because mfa_enforced: true needs it",
 		},
 		{
 			name:     "row 10: the passkey action is reached only through user_not_found",
@@ -682,7 +682,7 @@ func TestValidateReleaseMFAFlows(t *testing.T) {
 			message: flowInvalid, details: registerNeeds,
 		},
 		{
-			name:     "row 4: mfa_enabled false checks no flow",
+			name:     "row 4: mfa_enforced false checks no flow",
 			policies: noMFA, schema: withPasskey, flow: loginFlow(),
 		},
 		{
@@ -713,6 +713,55 @@ func TestValidateReleaseMFAFlows(t *testing.T) {
 			details, ok := domErr.Details.(string)
 			require.True(t, ok, "details is a sentence: %v", domErr.Details)
 			assert.Contains(t, details, tt.details)
+		})
+	}
+}
+
+func TestValidateReleaseSignUpChallenge(t *testing.T) {
+	t.Parallel()
+
+	signUp := func(config string) []*domain.Policy {
+		return []*domain.Policy{{RevisionID: "polrev_1", Name: domain.PolicySignUp, Config: []byte(config)}}
+	}
+	registering := func(kind domain.FlowActionKind) *domain.FlowDefinition {
+		flow := loginFlow()
+		flow.Purposes[domain.FlowDefinitionPurposeRegister] = flow.Purposes[domain.FlowDefinitionPurposeLogin]
+		flow.Steps[0].Actions = append(flow.Steps[0].Actions, domain.FlowStepAction{Name: "new", Kind: kind})
+		flow.Steps[0].Transitions["new"] = domain.FlowStepTransition{Target: "done"}
+		return flow
+	}
+	schema := humanUser([]byte(`{
+  "type": "object",
+  "x-identifier": "email",
+  "x-auth-methods": {"password": {"enabled": true}, "passkey": {"enabled": true}},
+  "properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}
+}`))
+	tests := []struct {
+		name     string
+		policies []*domain.Policy
+		flows    []*domain.FlowDefinition
+		refused  bool
+	}{
+		{name: "the application's captcha without a flow", policies: signUp(`{"challenge": "turnstile"}`)},
+		{name: "the application's captcha and a flow that only signs in", policies: signUp(`{"challenge": "turnstile"}`), flows: []*domain.FlowDefinition{loginFlow()}},
+		{name: "the application's captcha and a flow that signs up", policies: signUp(`{"challenge": "turnstile"}`), flows: []*domain.FlowDefinition{registering(domain.FlowActionKindPasskeyRegister)}, refused: true},
+		{name: "the built-in captcha and a flow that signs up", policies: signUp(`{"challenge": "zitadel_pow"}`), flows: []*domain.FlowDefinition{registering(domain.FlowActionKindPasskeyRegister)}},
+		{name: "no captcha named and a flow that signs up", policies: signUp(`{"open": true}`), flows: []*domain.FlowDefinition{registering(domain.FlowActionKindPasskeyRegister)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := domain.ValidateRelease(domain.ReleaseContent{
+				Schemas: []*domain.JSONSchema{schema}, FlowDefinitions: tt.flows, Policies: tt.policies,
+			})
+			if !tt.refused {
+				require.NoError(t, err)
+				return
+			}
+			domErr, ok := errors.AsType[domain.Error](err)
+			require.True(t, ok, "got %v", err)
+			assert.Equal(t, domain.ErrReleaseInvalid("", nil).Code, domErr.Code)
+			assert.Equal(t, "flow_definition default-login: invalid", domErr.Message)
 		})
 	}
 }

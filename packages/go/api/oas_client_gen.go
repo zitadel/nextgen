@@ -108,7 +108,7 @@ type Invoker interface {
 	// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 	// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 	// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-	// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+	// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 	// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 	// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 	// Add the missing resource to the bundle.
@@ -150,7 +150,7 @@ type Invoker interface {
 	// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 	// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 	// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-	// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+	// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 	// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 	// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 	// Add the missing resource to the bundle.
@@ -348,7 +348,7 @@ type Invoker interface {
 	// passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 	//
 	// The release the attempt was created under can hold an `authentication` policy, for example with
-	// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+	// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 	// and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 	// in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 	// as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -691,7 +691,7 @@ type Invoker interface {
 	// passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 	//
 	// The release the attempt was created under can hold an `authentication` policy, for example with
-	// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+	// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 	// and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 	// in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 	// as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -842,7 +842,7 @@ type Invoker interface {
 	//  - Every flow is validated as on save, against the user schema revision in the release. A flow that
 	//    fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 	//    again.
-	//  - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+	//  - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 	//    `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 	//    `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 	//    `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -1061,7 +1061,7 @@ type Invoker interface {
 	//  - Every flow is validated as on save, against the user schema revision in the release. A flow that
 	//    fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 	//    again.
-	//  - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+	//  - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 	//    `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 	//    `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 	//    `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -1138,6 +1138,40 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/sessions
 	CreateSession(ctx context.Context, request *CreateSessionRequest, params CreateSessionParams) (CreateSessionRes, error)
+	// CreateSignIn invokes createSignIn operation.
+	//
+	// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+	// With a correct password and no second factor required, this one call returns the session.
+	//
+	// Call it from your server with the project secret. A wrong password and an unknown login name answer
+	// the same `403` with `sign_in.refused`.
+	//
+	// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+	//
+	// POST /projects/{project_id}/sign_ins
+	CreateSignIn(ctx context.Context, request *CreateSignInRequest, params CreateSignInParams) (CreateSignInRes, error)
+	// CreateSignUp invokes createSignUp operation.
+	//
+	// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+	// your application already knows.
+	//
+	// Call it without `attributes` before you draw the page. It creates no account and answers what the
+	// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
+	// the `attempt_id` of that answer.
+	//
+	// With a `password`, this call creates the account. Without one, it answers the action
+	// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+	// together with the passkey the person set up.
+	//
+	// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+	// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+	// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+	// `sign_up.captcha_refused`.
+	//
+	// Call it from your server with the project secret.
+	//
+	// POST /projects/{project_id}/sign_ups
+	CreateSignUp(ctx context.Context, request *CreateSignUpRequest, params CreateSignUpParams) (CreateSignUpRes, error)
 	// CreateTeam invokes createTeam operation.
 	//
 	// Creates a team in the project, with a name no other team in the project has.
@@ -4646,7 +4680,7 @@ type Invoker interface {
 	// `error.sso_unavailable`.
 	//
 	// The release the flow started under can hold an `authentication` policy, for example with
-	// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+	// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 	// policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 	// `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 	// repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -4728,7 +4762,7 @@ type Invoker interface {
 	// `error.sso_unavailable`.
 	//
 	// The release the flow started under can hold an `authentication` policy, for example with
-	// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+	// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 	// policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 	// `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 	// repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -4991,6 +5025,14 @@ type Invoker interface {
 	//
 	// POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 	VerifyPlatformAuthAttemptChallenge(ctx context.Context, request *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (VerifyPlatformAuthAttemptChallengeRes, error)
+	// VerifySignIn invokes verifySignIn operation.
+	//
+	// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
+	// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
+	// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
+	//
+	// POST /projects/{project_id}/sign_ins/{attempt_id}/verify
+	VerifySignIn(ctx context.Context, request *VerifySignInRequest, params VerifySignInParams) (VerifySignInRes, error)
 }
 
 // Client implements OAS client.
@@ -5528,7 +5570,7 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 // `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 // answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 // the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 // Add the missing resource to the bundle.
@@ -5689,7 +5731,7 @@ func (c *Client) sendBuildPlatformRelease(ctx context.Context, request *BuildRel
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 // `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 // answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 // the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 // Add the missing resource to the bundle.
@@ -7253,7 +7295,7 @@ func (c *Client) sendCreateAuthAttemptChallenge(ctx context.Context, request *Is
 // passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 // and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 // in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 // as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -8984,7 +9026,7 @@ func (c *Client) sendCreatePlatformAuthAttemptChallenge(ctx context.Context, req
 // passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 // and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 // in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 // as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -9515,7 +9557,7 @@ func (c *Client) sendCreatePlatformFlow(ctx context.Context, request *CreateFlow
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -10812,7 +10854,7 @@ func (c *Client) sendCreateProjectClaim(ctx context.Context, params CreateProjec
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -11308,6 +11350,322 @@ func (c *Client) sendCreateSession(ctx context.Context, request *CreateSessionRe
 
 	stage = "DecodeResponse"
 	result, err := decodeCreateSessionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreateSignIn invokes createSignIn operation.
+//
+// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+// With a correct password and no second factor required, this one call returns the session.
+//
+// Call it from your server with the project secret. A wrong password and an unknown login name answer
+// the same `403` with `sign_in.refused`.
+//
+// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// POST /projects/{project_id}/sign_ins
+func (c *Client) CreateSignIn(ctx context.Context, request *CreateSignInRequest, params CreateSignInParams) (CreateSignInRes, error) {
+	res, err := c.sendCreateSignIn(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendCreateSignIn(ctx context.Context, request *CreateSignInRequest, params CreateSignInParams) (res CreateSignInRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createSignIn"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sign_ins"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateSignInOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/sign_ins"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateSignInRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CreateSignInOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateSignInResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreateSignUp invokes createSignUp operation.
+//
+// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+// your application already knows.
+//
+// Call it without `attributes` before you draw the page. It creates no account and answers what the
+// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
+// the `attempt_id` of that answer.
+//
+// With a `password`, this call creates the account. Without one, it answers the action
+// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+// together with the passkey the person set up.
+//
+// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+// `sign_up.captcha_refused`.
+//
+// Call it from your server with the project secret.
+//
+// POST /projects/{project_id}/sign_ups
+func (c *Client) CreateSignUp(ctx context.Context, request *CreateSignUpRequest, params CreateSignUpParams) (CreateSignUpRes, error) {
+	res, err := c.sendCreateSignUp(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendCreateSignUp(ctx context.Context, request *CreateSignUpRequest, params CreateSignUpParams) (res CreateSignUpRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createSignUp"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sign_ups"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateSignUpOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/sign_ups"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateSignUpRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CreateSignUpOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateSignUpResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -44632,7 +44990,7 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 // `error.sso_unavailable`.
 //
 // The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 // policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 // `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 // repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -44858,7 +45216,7 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 // `error.sso_unavailable`.
 //
 // The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 // policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 // `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 // repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -47121,6 +47479,177 @@ func (c *Client) sendVerifyPlatformAuthAttemptChallenge(ctx context.Context, req
 
 	stage = "DecodeResponse"
 	result, err := decodeVerifyPlatformAuthAttemptChallengeResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// VerifySignIn invokes verifySignIn operation.
+//
+// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
+// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
+// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
+//
+// POST /projects/{project_id}/sign_ins/{attempt_id}/verify
+func (c *Client) VerifySignIn(ctx context.Context, request *VerifySignInRequest, params VerifySignInParams) (VerifySignInRes, error) {
+	res, err := c.sendVerifySignIn(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendVerifySignIn(ctx context.Context, request *VerifySignInRequest, params VerifySignInParams) (res VerifySignInRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("verifySignIn"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/sign_ins/{attempt_id}/verify"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, VerifySignInOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/sign_ins/"
+	{
+		// Encode "attempt_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "attempt_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.AttemptID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/verify"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeVerifySignInRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, VerifySignInOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeVerifySignInResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

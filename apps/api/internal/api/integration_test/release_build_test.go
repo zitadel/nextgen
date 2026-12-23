@@ -339,7 +339,7 @@ func TestBuildRelease(t *testing.T) {
 		assert.Equal(t, 12, applied(t))
 	})
 
-	t.Run("refuses mfa_enabled for a schema without passkeys", func(t *testing.T) {
+	t.Run("refuses mfa_enforced for a schema without passkeys", func(t *testing.T) {
 		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
 		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -365,7 +365,7 @@ func TestBuildRelease(t *testing.T) {
 				Policies: []api.PublishPolicyRequest{
 					api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
 						Policy: api.AuthenticationPolicyNameAuthentication,
-						Config: api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+						Config: api.AuthenticationConfig{MfaEnforced: api.NewOptBool(true)},
 					}),
 					api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
 						Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,

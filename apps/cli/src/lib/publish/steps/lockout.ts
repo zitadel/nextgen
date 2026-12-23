@@ -145,6 +145,12 @@ type LiveRelease = {
 };
 
 /**
+ * The releases live on the primary origins, read on first use, or nothing when
+ * they could not be read.
+ */
+type Live = () => Promise<readonly LiveRelease[] | undefined>;
+
+/**
  * Some of the users a query matches, and whether there were more.
  */
 type ReadUsers = {
@@ -184,9 +190,11 @@ const ACTIVE: UserFilter = { field: "status", operation: "equals", value: "activ
  * - a schema whose designated identifier (`x-identifier`) is a property the
  *   existing users of that schema do not carry sends them to registration when
  *   they type their old identifier, once a step on the login path collects it;
- * - users of a schema that no flow in the release serves cannot sign in at all
- *   (a flow moved to another schema leaves them there), and those with a
- *   linked provider account cannot continue an SSO sign-in either;
+ * - users of a schema that no flow in the release serves cannot sign in through
+ *   a flow (one moved to another schema leaves them there), and those with a
+ *   linked provider account cannot continue an SSO sign-in either. A project
+ *   that has no flow and had none live draws its login itself, so nothing is
+ *   taken from its users;
  * - users whose only credential is a method this release disables on their
  *   schema (a passkey, once passkeys are off) have nothing left to sign in with.
  *
@@ -280,12 +288,49 @@ function lazyNames(ctx: StepContext): Names {
 }
 
 /**
+ * The live releases, read once on first use, as {@link lazyNames} reads the schemas.
+ *
+ * @param ctx - The step's context.
+ * @returns The live releases, read on first use.
+ */
+function lazyLive(ctx: StepContext): Live {
+  // biome-ignore lint/plugin: the memoised read, started on first use
+  let read: Promise<readonly LiveRelease[] | undefined> | undefined;
+  return () => {
+    read ??= liveReleases(ctx);
+    return read;
+  };
+}
+
+/**
+ * Whether the application signs its users in without a flow: neither this
+ * release nor a live one has any.
+ *
+ * @param ctx - The step's context.
+ * @param live - The live releases, read on first use.
+ * @returns Whether no flow serves or served a sign-in; `false` when the live
+ *   releases could not be read.
+ */
+async function drawsOwnLogin(ctx: StepContext, live: Live): Promise<boolean> {
+  if (ctx.config.flows.all.length > 0) {
+    return false;
+  }
+  const releases = await live();
+  return (
+    releases !== undefined &&
+    !releases.some((release) => {
+      return release.pinsFlow;
+    })
+  );
+}
+
+/**
  * Why the unserved-schema check cannot run, if it cannot.
  *
  * @remarks
- * A release with no flow definitions runs it like any other: the server serves
- * only what a release pins, so such a release serves no sign-in and strands
- * every user.
+ * A release with no flow definitions runs it like any other when a live one has
+ * some: the server serves only what a release pins, so such a release takes the
+ * flow's sign-in from every user.
  *
  * @param served - The flows served, and what kept a flow's schema unknown.
  * @returns The note saying why it was skipped, or `undefined` when it runs.
@@ -323,10 +368,12 @@ type Found = {
  */
 async function findLockouts(ctx: StepContext): Promise<Found> {
   const names = lazyNames(ctx);
+  const live = lazyLive(ctx);
   const served = await servedFlows(ctx, names);
   const flows = served.flows;
   const ssoSkipped = unservedSkipped(served);
-  const disabling = await disabledMethods(ctx, names, flows);
+  const ownLogin = await drawsOwnLogin(ctx, live);
+  const disabling = await disabledMethods(ctx, names, flows, live);
   // Every scan gets its own share of the cap up front, so none can starve
   // another and the total stays within it.
   const scanned = new Set(
@@ -342,7 +389,7 @@ async function findLockouts(ctx: StepContext): Promise<Found> {
   // One scan failing must not discard what the other found.
   const settled = await Promise.allSettled([
     lookupWarnings(ctx, flows, share),
-    ssoSkipped === undefined ? unservedWarnings(ctx, flows, names, share) : NOTHING,
+    ssoSkipped === undefined && !ownLogin ? unservedWarnings(ctx, flows, names, share) : NOTHING,
     credentialWarnings(ctx, disabling.changes, share),
   ]);
   const scans = settled.flatMap((outcome) => {
@@ -601,7 +648,7 @@ function strandedWarning(entry: Stranded, truncated: boolean, linksUnsure: boole
     entry.linked > 0
       ? ` (${count(entry.linked, linksUnsure)} of them ${new Intl.PluralRules("en").select(entry.linked) === "one" ? "has" : "have"} an SSO link)`
       : "";
-  return `${users} of ${label} ${new Intl.PluralRules("en").select(entry.users) === "one" ? "is" : "are"} on a schema no flow in this release uses${sso}, so they cannot sign in with a password or SSO. Users cannot move between schemas, so keep or restore a flow on ${label}.`;
+  return `${users} of ${label} ${new Intl.PluralRules("en").select(entry.users) === "one" ? "is" : "are"} on a schema no flow in this release uses${sso}, so they cannot sign in through a flow. Users cannot move between schemas, so keep or restore a flow on ${label}, unless your application signs them in with createSignIn.`;
 }
 
 /**
@@ -618,6 +665,7 @@ function strandedWarning(entry: Stranded, truncated: boolean, linksUnsure: boole
  * @param ctx - The step's context.
  * @param names - The project's schemas, read on first use.
  * @param flows - The flows served.
+ * @param live - The live releases, read on first use.
  * @returns Each schema's disabled and kept methods, and whether the live
  *   schemas could not be read.
  */
@@ -625,6 +673,7 @@ async function disabledMethods(
   ctx: StepContext,
   names: Names,
   flows: readonly Served[],
+  live: Live,
 ): Promise<DisabledMethods> {
   // What each schema enables after this release: the release's own revision,
   // or, for a schema a flow names that the release does not carry, the newest
@@ -651,7 +700,7 @@ async function disabledMethods(
   if (bundled.size === 0 && autoPinned.length === 0) {
     return { changes: [], unreadable: false };
   }
-  const releases = await liveReleases(ctx);
+  const releases = await live();
   if (releases === undefined) {
     return { changes: [], unreadable: true };
   }
@@ -663,23 +712,19 @@ async function disabledMethods(
     return { changes: [], unreadable: true };
   }
   // Every primary origin's release counts: a method any of them enables is in
-  // use. A release that pins no flow serves no sign-in, so none of its methods
-  // are in use.
-  const liveIds = releases
-    .filter((release) => {
-      return release.pinsFlow;
-    })
+  // use, with a flow or in a login the application draws itself.
+  const pinned = releases
     .flatMap((release) => {
       return release.schemas;
+    })
+    .map((id) => {
+      return listing.byId.get(id);
     });
-  const live = liveIds.map((id) => {
-    return listing.byId.get(id);
-  });
   // A live revision the listing does not show leaves its methods unknown.
-  const known = live.filter((info): info is SchemaInfo => {
+  const known = pinned.filter((info): info is SchemaInfo => {
     return info !== undefined;
   });
-  if (known.length !== live.length) {
+  if (known.length !== pinned.length) {
     return { changes: [], unreadable: true };
   }
   const newest = autoPinned.flatMap(

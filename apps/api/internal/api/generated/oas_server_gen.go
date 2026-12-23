@@ -87,7 +87,7 @@ type Handler interface {
 	// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 	// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 	// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-	// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+	// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 	// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 	// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 	// Add the missing resource to the bundle.
@@ -129,7 +129,7 @@ type Handler interface {
 	// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 	// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 	// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-	// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+	// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 	// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 	// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 	// Add the missing resource to the bundle.
@@ -327,7 +327,7 @@ type Handler interface {
 	// passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 	//
 	// The release the attempt was created under can hold an `authentication` policy, for example with
-	// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+	// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 	// and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 	// in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 	// as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -670,7 +670,7 @@ type Handler interface {
 	// passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 	//
 	// The release the attempt was created under can hold an `authentication` policy, for example with
-	// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+	// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 	// and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 	// in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 	// as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -821,7 +821,7 @@ type Handler interface {
 	//  - Every flow is validated as on save, against the user schema revision in the release. A flow that
 	//    fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 	//    again.
-	//  - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+	//  - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 	//    `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 	//    `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 	//    `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -1040,7 +1040,7 @@ type Handler interface {
 	//  - Every flow is validated as on save, against the user schema revision in the release. A flow that
 	//    fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 	//    again.
-	//  - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+	//  - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 	//    `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 	//    `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 	//    `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -1117,6 +1117,40 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/sessions
 	CreateSession(ctx context.Context, req *CreateSessionRequest, params CreateSessionParams) (CreateSessionRes, error)
+	// CreateSignIn implements createSignIn operation.
+	//
+	// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+	// With a correct password and no second factor required, this one call returns the session.
+	//
+	// Call it from your server with the project secret. A wrong password and an unknown login name answer
+	// the same `403` with `sign_in.refused`.
+	//
+	// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+	//
+	// POST /projects/{project_id}/sign_ins
+	CreateSignIn(ctx context.Context, req *CreateSignInRequest, params CreateSignInParams) (CreateSignInRes, error)
+	// CreateSignUp implements createSignUp operation.
+	//
+	// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+	// your application already knows.
+	//
+	// Call it without `attributes` before you draw the page. It creates no account and answers what the
+	// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
+	// the `attempt_id` of that answer.
+	//
+	// With a `password`, this call creates the account. Without one, it answers the action
+	// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+	// together with the passkey the person set up.
+	//
+	// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+	// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+	// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+	// `sign_up.captcha_refused`.
+	//
+	// Call it from your server with the project secret.
+	//
+	// POST /projects/{project_id}/sign_ups
+	CreateSignUp(ctx context.Context, req *CreateSignUpRequest, params CreateSignUpParams) (CreateSignUpRes, error)
 	// CreateTeam implements createTeam operation.
 	//
 	// Creates a team in the project, with a name no other team in the project has.
@@ -4625,7 +4659,7 @@ type Handler interface {
 	// `error.sso_unavailable`.
 	//
 	// The release the flow started under can hold an `authentication` policy, for example with
-	// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+	// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 	// policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 	// `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 	// repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -4707,7 +4741,7 @@ type Handler interface {
 	// `error.sso_unavailable`.
 	//
 	// The release the flow started under can hold an `authentication` policy, for example with
-	// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+	// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 	// policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 	// `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 	// repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -4970,6 +5004,14 @@ type Handler interface {
 	//
 	// POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 	VerifyPlatformAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (VerifyPlatformAuthAttemptChallengeRes, error)
+	// VerifySignIn implements verifySignIn operation.
+	//
+	// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
+	// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
+	// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
+	//
+	// POST /projects/{project_id}/sign_ins/{attempt_id}/verify
+	VerifySignIn(ctx context.Context, req *VerifySignInRequest, params VerifySignInParams) (VerifySignInRes, error)
 }
 
 // Server implements http server based on OpenAPI v3 specification and

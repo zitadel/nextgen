@@ -80,17 +80,23 @@ export function clientAdmitPolicySettings(config: ClientAdmitPolicyConfig): Poli
 /** What each challenge a sign-up policy can name is called. */
 const CHALLENGES: Record<NonNullable<UserCreatePolicyConfig["challenge"]>, string> = {
   zitadel_pow: "Built-in proof of work",
+  turnstile: "Cloudflare Turnstile",
 };
 
 /**
- * The sign-up policy's settings as rows: the challenge it names. Left out, it
- * gets no row, as a password rule left out does; the server's own challenge
- * applies then.
+ * The sign-up policy's settings as rows: whether sign-up is open and the
+ * challenge it names. One left out gets no row, as a password rule left out
+ * does; sign-up is open then, with the server's own challenge.
  */
 export function userCreatePolicySettings(config: UserCreatePolicyConfig): PolicySetting[] {
-  return config.challenge === undefined
-    ? []
-    : [{ label: "Challenge", value: CHALLENGES[config.challenge] }];
+  const rows: PolicySetting[] = [];
+  if (config.open !== undefined) {
+    rows.push({ label: "Sign-up", value: config.open ? "Open" : "Closed" });
+  }
+  if (config.challenge !== undefined) {
+    rows.push({ label: "Challenge", value: CHALLENGES[config.challenge] });
+  }
+  return rows;
 }
 
 /**
