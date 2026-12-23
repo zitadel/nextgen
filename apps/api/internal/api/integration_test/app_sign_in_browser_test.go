@@ -256,6 +256,18 @@ func TestBrowserSignIn(t *testing.T) {
 		person.refused(t, signIns, map[string]any{}, http.StatusForbidden, "auth.project_mismatch")
 	})
 
+	t.Run("the publishable key adds nothing to what a browser may", func(t *testing.T) {
+		t.Parallel()
+		key, err := harness.EnsureTokenService(t).GenerateJWE(t.Context(), f.project.PreviewToken())
+		require.NoError(t, err)
+		person := app.visitor()
+		person.headers.Set("Authorization", "Bearer "+key)
+		app.signedIn(t, person.verify(t, person.start(t, map[string]any{}).AttemptID.Value, proof))
+		person.refused(t, signIns, map[string]any{"origin": app.origin}, http.StatusBadRequest, "req.invalid")
+		person.origin = ""
+		person.refused(t, signIns, map[string]any{}, http.StatusUnauthorized, "auth.unauthorized")
+	})
+
 	t.Run("what the connection says is not for the body", func(t *testing.T) {
 		t.Parallel()
 		person := app.visitor()

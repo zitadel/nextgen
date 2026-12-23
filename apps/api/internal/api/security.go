@@ -117,6 +117,11 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	if pathProject, ok := PathProject(ctx); ok && pathProject != payload.ProjectID {
 		return nil, domain.ErrAuthProjectMismatch()
 	}
+	// Every page may show the publishable key, so on a sign-in call it is
+	// worth no more than no credential (ADR 104 §1).
+	if payload.Type == domain.TokenTypeProjectPreview && signInOperations[operationName] {
+		return nil, ogenerrors.ErrSkipServerSecurity
+	}
 
 	scope := ScopeContext{
 		ProjectID:     payload.ProjectID,
@@ -472,6 +477,17 @@ var personalAccessTokenOperations = map[api.OperationName]bool{
 // person whose team could own it, so a secret is shown no such tool.
 var personOrNobodyOperations = map[api.OperationName]bool{
 	api.CreateProjectOperation: true,
+}
+
+// signInOperations are the calls a login page makes from the browser, without
+// a credential, or its application's server with the project secret.
+var signInOperations = map[api.OperationName]bool{
+	api.CreateSignInOperation:         true,
+	api.VerifySignInOperation:         true,
+	api.CreateSignUpOperation:         true,
+	api.CreatePlatformSignInOperation: true,
+	api.VerifyPlatformSignInOperation: true,
+	api.CreatePlatformSignUpOperation: true,
 }
 
 // invitationAnswerOperations answer an invitation for the person the link

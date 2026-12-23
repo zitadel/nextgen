@@ -33,7 +33,9 @@ the session token. This keeps all three.
 
 `createSignIn`, `verifySignIn` and `createSignUp` take a call with the project
 secret, or one without any credential. A credential that is sent and wrong is a
-`401`; it never falls back to the second kind.
+`401`; it never falls back to the second kind. The publishable key is no such
+credential: every page may show it, so a call that sends it counts as one
+without any.
 
 | | With the secret (an app's server) | Without (a browser) |
 |---|---|---|
