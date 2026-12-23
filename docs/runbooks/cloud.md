@@ -462,7 +462,8 @@ datasets, dashboards and monitors in Axiom.
 ### Server telemetry
 
 Set per-signal OTLP/HTTP URLs in Production. Leave `OTEL_EXPORTER_OTLP_ENDPOINT`
-unset. Enable preview exports only for the branch under investigation.
+unset. Enable preview exports of metrics and logs only for the branch under
+investigation.
 Keep ingest tokens in 1Password, scoped to their datasets. CI uses its own.
 
 | Variable | Value |
@@ -471,6 +472,14 @@ Keep ingest tokens in 1Password, scoped to their datasets. CI uses its own.
 | `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | `https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-metrics/metrics` |
 | `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-logs/logs`. Production duplicates the drain here. Remove once no readers depend on it |
 | `OTEL_EXPORTER_OTLP_HEADERS` (sensitive) | `Authorization=Bearer%20<ingest token>`. Check encoding on 401 and dataset rights on 403 |
+
+Without a traces URL the server hands its spans to
+[Vercel's trace collector](../../apps/api/cmd/cloud-launcher/main.go) in the
+instance, as previews do. Vercel then shows them in the request's own trace,
+and `axiom-traces` forwards them to the same dataset. To switch Production,
+remove `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and redeploy; put it back to
+return. Vercel keeps only traces a rule in Settings → Tracing samples, and
+bills per span. The drain forwards the rest too.
 
 Filter `zitadel.server` by `deployment.environment.name` and `cloud.region`.
 Spans and logs carry the short commit as version and the full revision in
