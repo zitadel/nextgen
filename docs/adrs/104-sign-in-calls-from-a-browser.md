@@ -83,7 +83,7 @@ stored flow had.
 
 | Action | When | The page sends |
 |---|---|---|
-| `redirect` | One per connection of the project | the connection it was, and where to come back to; the answer has the address to go to |
+| `redirect` | One per provider the user schema lists | the provider it was, and where to come back to; the answer has the address to go to |
 | `collect` | The provider did not say something the user schema requires | the missing fields |
 | `consent` | Another app asked for the sign-in and needs the person's yes | yes with the scopes, or no |
 
@@ -96,14 +96,22 @@ finish the sign-in is in the list, the call refuses with
 with less.
 
 **A provider's account and an existing one.** A provider that returns an email
-that an account already has signs nobody in. The person proves the existing
-account first, with one of its own methods, and the provider is attached to it
-after that. The rule is the flow's of today. Only where the sign-in ends up is
-bound: no call links two accounts that exist.
+that an account already has signs nobody in. The sign-in is tied to that
+account, and the person proves it with one of its own methods. This is the
+flow's rule of today, and so is what follows from it: the provider is not
+attached to the account, so the next sign-in with it asks again. Attaching one
+is for a person who is signed in, and not part of this.
+
+**An answer about the provider comes once.** A provider that failed, or a
+person who said no there, is an error on the next `verifySignIn`. The call
+after it answers the actions again.
 
 **The way back from a provider.** `return_to` has to be on the origin the
 sign-in started from. A second cookie, the one that exists today, ties the
-provider's answer to the browser that left.
+provider's answer to the browser that left. Without it, someone could send a
+visitor to a provider and collect that visitor's sign-in. A browser's own call
+gets the cookie set. An app's server gets it in `set_cookie` and has to pass it
+on; a server that forgets gets no sign-in, not an unprotected one.
 
 ### 5. Another app's sign-in request
 
@@ -128,11 +136,20 @@ another person's account is refused.
 
 ### 7. What a sign-up asks for comes from the user schema
 
-`createSignUp` without `attributes` answers `fields` as well: every attribute
-the user schema requires, and every one it marks with `"x-sign-up": true`, in
-the order of the schema. Each carries what a page needs to draw it: name,
-type, whether it is required, and the allowed values. The mark takes the place
-of the fields a flow's registration step listed.
+`createSignUp` without `attributes` answers `fields` as well. The user schema
+names them at its root, in the order the page shows them:
+
+```json
+"x-identifier": "email",
+"x-sign-up": ["email", "given_name", "accept_terms"]
+```
+
+An attribute the schema requires is asked for even when the list leaves it
+out. Each field carries what a page needs to draw it: name, type, whether it is
+required, and the allowed values. The list takes the place of the fields a
+flow's registration step had. It is a list at the root, as `x-display` is, and
+not a mark on each attribute, because a stored schema keeps no order of its
+attributes.
 
 ### 8. A sign-in keeps the settings it started with
 
@@ -159,7 +176,7 @@ What a flow decided, and where it is decided now:
 | A flow said | Now |
 |---|---|
 | Which methods the page offers | the user schema and the policies |
-| Which providers it offers | the project's connections |
+| Which providers it offers | the user schema, `x-auth-methods.sso.providers` |
 | Which fields a sign-up asks for | the user schema (§7) |
 | Whether strangers may sign up | the `sign_up` policy, `open` |
 | Whether a captcha is asked | the `sign_up` policy, `captcha` |
