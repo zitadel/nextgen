@@ -53,6 +53,15 @@ func TestAppSignIn(t *testing.T) {
 		app.refused(t, app.signIn(t, email, password), "proj.origin_not_allowed")
 	})
 
+	t.Run("the publishable key signs nobody in", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
+		harness.SetPreviewSecretOnApiClient(t, app.client, app.project)
+		app.refused(t, app.signIn(t, email, password), "auth.unauthorized")
+		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{}), "auth.unauthorized")
+		app.refused(t, app.verify(t, api.AttemptID("att_1"), ""), "auth.unauthorized")
+	})
+
 	t.Run("a closed sign-up refuses whatever the page shows", func(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(false)})
