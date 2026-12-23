@@ -629,8 +629,9 @@ func TestVercelJSONServesGoImportMetadataOnGoHost(t *testing.T) {
 }
 
 // The other services' functions run in the project-wide regions; the server
-// stays beside its database in Frankfurt. @vercel/go matches a functions key
-// against the entrypoint's path and silently ignores one that does not match.
+// stays beside its database in Frankfurt, on either runtime. The builders match
+// a functions key against the entrypoint's path and silently ignore one that
+// does not match.
 func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vercel.json"))
 	require.NoError(t, err)
@@ -644,11 +645,13 @@ func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	server := config.Services["server"]
-	require.Len(t, server.Functions, 1)
-	function, ok := server.Functions[server.Entrypoint]
-	require.True(t, ok, "the server's functions key is its entrypoint, %q", server.Entrypoint)
-	assert.Equal(t, []string{"fra1"}, function.Regions, "the region of the PlanetScale databases")
+	for _, name := range []string{"server", "server-go"} {
+		server := config.Services[name]
+		require.Len(t, server.Functions, 1, name)
+		function, ok := server.Functions[server.Entrypoint]
+		require.True(t, ok, "%s's functions key is its entrypoint, %q", name, server.Entrypoint)
+		assert.Equal(t, []string{"fra1"}, function.Regions, "the region of the PlanetScale databases")
+	}
 }
 
 // The cron job is the only caller of the audit event purge in the cloud, so
@@ -695,7 +698,7 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 		for _, rewrite := range config.Rewrites {
 			// The cron job calls the cloud's own host, so go.zitadel.com's rule
 			// does not apply; every other rule still does.
-			if forGoImportHost(rewrite.Has) {
+			if forGoImportHost(rewrite.Has) || forTrial(rewrite.Has) {
 				continue
 			}
 			if routeMatches(rewrite.Source, path) {
@@ -735,7 +738,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		for _, rewrite := range config.Rewrites {
 			// These paths are the cloud's own host's, so go.zitadel.com's rule
 			// does not apply; every other rule still does.
-			if forGoImportHost(rewrite.Has) || !routeMatches(rewrite.Source, path) {
+			if forGoImportHost(rewrite.Has) || forTrial(rewrite.Has) || !routeMatches(rewrite.Source, path) {
 				continue
 			}
 			var destination struct{ Service string }
@@ -812,7 +815,15 @@ const goImportHost = "go.zitadel.com"
 // property it is conditioned on (host, header, cookie or query) and its value.
 type hasCondition struct {
 	Type  string `json:"type"`
+	Key   string `json:"key"`
 	Value string `json:"value"`
+}
+
+// forTrial reports whether a rule applies only to the container runtime
+// trial's own requests, which ask for the Go runtime by a header no client
+// sends.
+func forTrial(has []hasCondition) bool {
+	return len(has) == 1 && has[0] == hasCondition{Type: "header", Key: "x-trial-runtime", Value: "go"}
 }
 
 // forGoImportHost reports whether a rule applies only on goImportHost, never

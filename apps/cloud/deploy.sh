@@ -11,6 +11,9 @@ if [ -z "${VERCEL_OUTPUT_FILE:-}" ]; then
   echo "no VERCEL_OUTPUT_FILE: the launcher stays in apps/cloud/dist/nextgen-launcher"
   exit 0
 fi
+# The container service's image takes the same binary (container/Dockerfile).
+mkdir -p container/dist
+cp dist/nextgen-launcher container/dist/nextgen-launcher
 mkdir -p "$(dirname "$VERCEL_OUTPUT_FILE")"
 cp dist/nextgen-launcher "$VERCEL_OUTPUT_FILE"
 echo "handed dist/nextgen-launcher to the Go builder"

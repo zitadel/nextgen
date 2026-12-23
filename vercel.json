@@ -1,13 +1,22 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "server": {
+    "server-go": {
       "root": "apps/api",
       "framework": "go",
       "entrypoint": "cmd/cloud-launcher/main.go",
       "buildCommand": "cd ../.. && pnpm -w run install:cloud && GOCACHE=\"$PWD/.vercel/cache/cloud-go/build\" GOMODCACHE=\"$PWD/.vercel/cache/cloud-go/modules\" node_modules/.bin/turbo run deploy --filter=@zitadel/cloud",
       "functions": {
         "cmd/cloud-launcher/main.go": {
+          "regions": ["fra1"]
+        }
+      }
+    },
+    "server": {
+      "root": "apps/cloud/container",
+      "entrypoint": "Dockerfile",
+      "functions": {
+        "Dockerfile": {
           "regions": ["fra1"]
         }
       }
@@ -178,6 +187,19 @@
       ],
       "destination": {
         "service": "go-import"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-trial-runtime",
+          "value": "go"
+        }
+      ],
+      "destination": {
+        "service": "server-go"
       }
     },
     {

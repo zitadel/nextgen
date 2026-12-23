@@ -903,6 +903,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The idle flush wraps the server span, so the span it flushes has ended.
 	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
 		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), withProofs(mux)))
+	if WrapHandler != nil {
+		handler = WrapHandler(handler)
+	}
 	servers := listeners(cfg.Server, tlsConfig, func(address string) *http.Server {
 		return &http.Server{
 			Addr:              address,
@@ -929,6 +932,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	return server.Run(ctx, servers...)
 }
+
+// WrapHandler, when set before the command runs, wraps the whole handler. Only
+// the cloud launcher's container runtime trial sets it.
+var WrapHandler func(http.Handler) http.Handler
 
 // startJobsEngine builds the shared jobs.Engine, optionally registers
 // sessions.gc and SetPeriodic from config, and Start()s the poll loop when
