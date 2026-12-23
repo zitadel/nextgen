@@ -431,7 +431,7 @@ func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *doma
 		if !slices.Contains(allowed, SignInMethodPassword) {
 			return nil, domain.ErrSignInMethodNotAllowed()
 		}
-		attempt, err = s.provePassword(ctx, attempt, proof)
+		attempt, err = s.provePassword(ctx, attempt, proof, allowed)
 	}
 	if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) {
 		return nil, domain.ErrSignInRefused(err)
@@ -442,14 +442,21 @@ func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *doma
 	return s.advance(ctx, in, attempt, allowed)
 }
 
-func (s *signInService) provePassword(ctx context.Context, attempt *domain.AuthAttempt, proof SignInProof) (*domain.AuthAttempt, error) {
+func (s *signInService) provePassword(ctx context.Context, attempt *domain.AuthAttempt, proof SignInProof, allowed []string) (*domain.AuthAttempt, error) {
 	if proof.Identifier == "" {
 		return nil, domain.ErrRequestInvalid().WithMessage("a password needs the identifier it belongs to")
 	}
 	attempt, err := s.answer(ctx, attempt, UserChallenge{}, UserProof{LoginName: proof.Identifier})
+	if err == nil {
+		allowed, err = s.ownMethods(ctx, attempt, allowed)
+	}
+	if err == nil && !slices.Contains(allowed, SignInMethodPassword) {
+		err = domain.ErrAuthAttemptProofRejected(nil)
+	}
 	if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) {
 		// Spend what checking a password costs, so the time to answer does
-		// not tell an unknown identifier from a wrong password.
+		// not tell an unknown identifier, or one whose user schema turned
+		// passwords off, from a wrong password.
 		if hasher, hashErr := s.hashers.HasherForProject(ctx, attempt.ProjectID); hashErr == nil {
 			_, _ = hasher.Hash(ctx, proof.Password)
 		}
@@ -547,6 +554,17 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 	if err := s.attempts.CheckRequirements(ctx, attempt, false); err != nil {
 		return nil, err
 	}
+	allowed, err := s.ownMethods(ctx, attempt, allowed)
+	if err != nil {
+		return nil, err
+	}
+	// Only a verified passkey says whose it is, so what the person's own
+	// schema turned off is refused here, and again on every later call.
+	for _, check := range []domain.AuthCheckType{domain.AuthCheckTypePassword, domain.AuthCheckTypePasskey} {
+		if _, held := attempt.FactorByType(check); held && !slices.Contains(allowed, signInMethod(check)) {
+			return nil, domain.ErrSignInRefused(nil)
+		}
+	}
 	result := &SignInResult{ID: attempt.ID, ExpiresAt: attempt.ExpiresAt()}
 	if attempt.IsCompleted() {
 		handedOff, err := s.attempts.Handoff(ctx, HandoffInput{ProjectID: attempt.ProjectID, AttemptID: attempt.ID})
@@ -579,8 +597,10 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 			return nil, err
 		}
 		methods = nil
-		for _, method := range completing {
-			methods = append(methods, signInMethod(method))
+		for _, check := range completing {
+			if method := signInMethod(check); slices.Contains(allowed, method) {
+				methods = append(methods, method)
+			}
 		}
 		if len(methods) == 0 {
 			// Nothing the person has set up is enough: they set up a passkey
@@ -728,6 +748,35 @@ func allowedMethods(schemas []signInSchema) []string {
 		}
 	}
 	return allowed
+}
+
+// ownMethods narrows allowed to what the person's own user schema enables, once
+// the attempt knows who they are: another schema of the project may enable a
+// method theirs turned off.
+func (s *signInService) ownMethods(ctx context.Context, attempt *domain.AuthAttempt, allowed []string) ([]string, error) {
+	userID := attempt.ResolvedUserID()
+	if userID == "" {
+		return allowed, nil
+	}
+	stmts := s.db.Statements()
+	user, err := activeUser(ctx, stmts, attempt.ProjectID, userID)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to get the user who signs in")
+	}
+	if user == nil {
+		return nil, domain.ErrSignInRefused(nil)
+	}
+	enabled, err := pinnedSignInMethods(ctx, stmts, attempt.ProjectID, user.SchemaURL)
+	if err != nil {
+		return nil, err
+	}
+	var own []string
+	for _, method := range allowed {
+		if (method == SignInMethodPassword && enabled.Password) || (method == SignInMethodPasskey && enabled.Passkey) {
+			own = append(own, method)
+		}
+	}
+	return own, nil
 }
 
 func chooseUserSchema(schemas []signInSchema, name string) (signInSchema, error) {

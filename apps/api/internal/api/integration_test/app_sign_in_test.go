@@ -183,6 +183,60 @@ func TestAppSignIn(t *testing.T) {
 		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
 		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *creation)))
 	})
+
+	t.Run("a method the person's own user schema turned off is refused", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
+		signUp := func(schema, email, password string) any {
+			page := app.askSignUp(t)
+			req := &api.CreateSignUpRequest{
+				AttemptID:  api.NewOptAttemptID(page.AttemptID),
+				Attributes: signUpEmail(email),
+				Captcha:    api.NewOptString(solveCaptcha(t, page)),
+			}
+			if schema != "" {
+				req.Schema = api.NewOptString(schema)
+			}
+			if password != "" {
+				req.Password = api.NewOptString(password)
+			}
+			return app.createSignUp(t, req)
+		}
+		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
+		authenticator, credential := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+		app.done(t, signUp("", email, password))
+		step := app.asksPasskey(t, signUp("", "bob@example.com", ""), api.SignInActionTypePasskeyRegister)
+		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
+		require.NoError(t, err)
+		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
+		authenticator.AddCredential(credential)
+		authenticator.Options.UserHandle = []byte(app.users(t, "bob@example.com")[0])
+		bobSignsIn := func() (api.AttemptID, any) {
+			res, err := app.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.AppOrigin(app.origin)}, api.CreateSignInParams{ProjectID: api.ProjectID(app.project.ID)})
+			require.NoError(t, err)
+			require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
+			start := res.(*api.SignInResponse)
+			require.Len(t, start.Actions, 2, "before a proof, the answer says nothing about whose schema allows what")
+			request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, start.Actions[1].Options))
+			require.NoError(t, err)
+			return start.AttemptID, app.verify(t, start.AttemptID, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *request))
+		}
+
+		// Another schema of the project keeps both methods on throughout.
+		publishUserSchemaOf(t, app.project, "partner", true, true)
+		publishUserSchemaOf(t, app.project, "", false, true)
+		deployPrimary(t, app.project.ID)
+		app.refused(t, app.signIn(t, email, password), "sign_in.refused")
+		_, res := bobSignsIn()
+		app.done(t, res)
+
+		publishUserSchemaOf(t, app.project, "", true, false)
+		deployPrimary(t, app.project.ID)
+		app.done(t, app.signIn(t, email, password))
+		attempt, res := bobSignsIn()
+		app.refused(t, res, "sign_in.refused")
+		app.refused(t, app.verify(t, attempt, ""), "sign_in.refused")
+	})
 }
 
 // loginApp is the server of an application that draws its own login.
@@ -331,10 +385,20 @@ func publishPasskeyOnly(t *testing.T, project *domain.Project) {
 
 func publishUserSchema(t *testing.T, project *domain.Project, passwords bool) {
 	t.Helper()
+	publishUserSchemaOf(t, project, "", passwords, true)
+}
+
+// publishUserSchemaOf publishes a revision of the user schema objectType, the
+// default one when it is empty.
+func publishUserSchemaOf(t *testing.T, project *domain.Project, objectType string, passwords, passkeys bool) {
+	t.Helper()
 	var doc map[string]any
 	require.NoError(t, json.Unmarshal(apischemas.DefaultHumanUserSchema(helpers.BuiltinSchemaBaseURL), &doc))
-	doc["x-auth-methods"] = map[string]any{"password": map[string]any{"enabled": passwords}, "passkey": map[string]any{"enabled": true}}
-	doc["$id"] = fmt.Sprintf("https://shop.example.com/schemas/human-user-passwords-%t.json", passwords)
+	if objectType != "" {
+		doc["objectType"] = objectType
+	}
+	doc["x-auth-methods"] = map[string]any{"password": map[string]any{"enabled": passwords}, "passkey": map[string]any{"enabled": passkeys}}
+	doc["$id"] = fmt.Sprintf("https://shop.example.com/schemas/%v-passwords-%t-passkeys-%t.json", doc["objectType"], passwords, passkeys)
 	raw, err := json.Marshal(doc)
 	require.NoError(t, err)
 	harness.CreateUserSchema(t, project, string(raw))
