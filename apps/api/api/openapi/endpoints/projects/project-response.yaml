@@ -51,7 +51,7 @@ properties:
         on its loopback primary origin, such as `http://localhost:3000`,
         if it has exactly one. Otherwise there is no default.
 
-      The platform project has no default.
+      The platform project has no link target.
     oneOf:
       - $ref: link-target.yaml
       - type: 'null'

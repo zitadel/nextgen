@@ -85782,6 +85782,52 @@ func (o OptOriginRemovedEventDelegationType) Or(d OriginRemovedEventDelegationTy
 	return d
 }
 
+// NewOptOriginUsedByLinkTargetDetails returns new OptOriginUsedByLinkTargetDetails with value set to v.
+func NewOptOriginUsedByLinkTargetDetails(v OriginUsedByLinkTargetDetails) OptOriginUsedByLinkTargetDetails {
+	return OptOriginUsedByLinkTargetDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOriginUsedByLinkTargetDetails is optional OriginUsedByLinkTargetDetails.
+type OptOriginUsedByLinkTargetDetails struct {
+	Value OriginUsedByLinkTargetDetails
+	Set   bool
+}
+
+// IsSet returns true if OptOriginUsedByLinkTargetDetails was set.
+func (o OptOriginUsedByLinkTargetDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOriginUsedByLinkTargetDetails) Reset() {
+	var v OriginUsedByLinkTargetDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOriginUsedByLinkTargetDetails) SetTo(v OriginUsedByLinkTargetDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOriginUsedByLinkTargetDetails) Get() (v OriginUsedByLinkTargetDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOriginUsedByLinkTargetDetails) Or(d OriginUsedByLinkTargetDetails) OriginUsedByLinkTargetDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPageToken returns new OptPageToken with value set to v.
 func NewOptPageToken(v PageToken) OptPageToken {
 	return OptPageToken{
@@ -87064,6 +87110,52 @@ func (o OptProjLastOwnerDetails) Get() (v ProjLastOwnerDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptProjLastOwnerDetails) Or(d ProjLastOwnerDetails) ProjLastOwnerDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptProjLinkTargetInvalidDetails returns new OptProjLinkTargetInvalidDetails with value set to v.
+func NewOptProjLinkTargetInvalidDetails(v ProjLinkTargetInvalidDetails) OptProjLinkTargetInvalidDetails {
+	return OptProjLinkTargetInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjLinkTargetInvalidDetails is optional ProjLinkTargetInvalidDetails.
+type OptProjLinkTargetInvalidDetails struct {
+	Value ProjLinkTargetInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjLinkTargetInvalidDetails was set.
+func (o OptProjLinkTargetInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjLinkTargetInvalidDetails) Reset() {
+	var v ProjLinkTargetInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjLinkTargetInvalidDetails) SetTo(v ProjLinkTargetInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjLinkTargetInvalidDetails) Get() (v ProjLinkTargetInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjLinkTargetInvalidDetails) Or(d ProjLinkTargetInvalidDetails) ProjLinkTargetInvalidDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -95333,6 +95425,59 @@ func (s *OriginRemovedEventDelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
+// Merged schema.
+// Ref: #
+type OriginUsedByLinkTarget struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptOriginUsedByLinkTargetDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *OriginUsedByLinkTarget) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *OriginUsedByLinkTarget) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *OriginUsedByLinkTarget) GetDetails() OptOriginUsedByLinkTargetDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *OriginUsedByLinkTarget) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *OriginUsedByLinkTarget) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *OriginUsedByLinkTarget) SetDetails(val OptOriginUsedByLinkTargetDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type OriginUsedByLinkTargetDetails map[string]jx.Raw
+
+func (s *OriginUsedByLinkTargetDetails) init() OriginUsedByLinkTargetDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 type PageToken string
 
 // The WebAuthn challenge data for passkey authentication.
@@ -100315,6 +100460,59 @@ func (s *ProjLastOwnerDetails) init() ProjLastOwnerDetails {
 
 // Merged schema.
 // Ref: #
+type ProjLinkTargetInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjLinkTargetInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjLinkTargetInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjLinkTargetInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjLinkTargetInvalid) GetDetails() OptProjLinkTargetInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjLinkTargetInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjLinkTargetInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjLinkTargetInvalid) SetDetails(val OptProjLinkTargetInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjLinkTargetInvalidDetails map[string]jx.Raw
+
+func (s *ProjLinkTargetInvalidDetails) init() ProjLinkTargetInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type ProjMismatch struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -101748,7 +101946,7 @@ type ProjectDetailResponse struct {
 	//  - None: the project is likely in local development. The default is on its loopback primary origin,
 	//    such as `http://localhost:3000`, if it has exactly one. Otherwise there is no default.
 	//
-	// The platform project has no default.
+	// The platform project has no link target.
 	LinkTarget OptNilLinkTarget `json:"link_target"`
 	// The team that owns the project, which is how its members administer it. Null when no team owns the
 	// project, for example before it is claimed.
@@ -102245,6 +102443,9 @@ type ProjectPayload struct {
 	// The password hashing algorithm the project switched to. The empty string means it was handed back to
 	// the server default. Absent when the update did not touch hashing.
 	PasswordHashAlgorithm OptString `json:"password_hash_algorithm"`
+	// The URL the project's link target was set to. The empty string means the link target was removed.
+	// The payload has no `link_target` key when the request did not send `link_target`.
+	LinkTarget OptString `json:"link_target"`
 }
 
 // GetName returns the value of Name.
@@ -102262,6 +102463,11 @@ func (s *ProjectPayload) GetPasswordHashAlgorithm() OptString {
 	return s.PasswordHashAlgorithm
 }
 
+// GetLinkTarget returns the value of LinkTarget.
+func (s *ProjectPayload) GetLinkTarget() OptString {
+	return s.LinkTarget
+}
+
 // SetName sets the value of Name.
 func (s *ProjectPayload) SetName(val OptString) {
 	s.Name = val
@@ -102275,6 +102481,11 @@ func (s *ProjectPayload) SetOrigins(val []ProjectOrigin) {
 // SetPasswordHashAlgorithm sets the value of PasswordHashAlgorithm.
 func (s *ProjectPayload) SetPasswordHashAlgorithm(val OptString) {
 	s.PasswordHashAlgorithm = val
+}
+
+// SetLinkTarget sets the value of LinkTarget.
+func (s *ProjectPayload) SetLinkTarget(val OptString) {
+	s.LinkTarget = val
 }
 
 // The current state of a project.
@@ -102304,7 +102515,7 @@ type ProjectResponse struct {
 	//  - None: the project is likely in local development. The default is on its loopback primary origin,
 	//    such as `http://localhost:3000`, if it has exactly one. Otherwise there is no default.
 	//
-	// The platform project has no default.
+	// The platform project has no link target.
 	LinkTarget OptNilLinkTarget `json:"link_target"`
 }
 
@@ -110537,6 +110748,50 @@ func NewReqInvalidRemoveProjectOriginBadRequest(v ReqInvalid) RemoveProjectOrigi
 
 func (*RemoveProjectOriginBadRequest) removePlatformOriginRes() {}
 func (*RemoveProjectOriginBadRequest) removeProjectOriginRes()  {}
+
+// RemoveProjectOriginConflict represents sum type.
+type RemoveProjectOriginConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   RemoveProjectOriginConflictType
+	OriginUsedByLinkTarget OriginUsedByLinkTarget
+}
+
+// RemoveProjectOriginConflictType is oneOf type of RemoveProjectOriginConflict.
+type RemoveProjectOriginConflictType string
+
+// Possible values for RemoveProjectOriginConflictType.
+const (
+	OriginUsedByLinkTargetRemoveProjectOriginConflict RemoveProjectOriginConflictType = "origin.used_by_link_target"
+)
+
+// IsOriginUsedByLinkTarget reports whether RemoveProjectOriginConflict is OriginUsedByLinkTarget.
+func (s RemoveProjectOriginConflict) IsOriginUsedByLinkTarget() bool {
+	return s.Type == OriginUsedByLinkTargetRemoveProjectOriginConflict
+}
+
+// SetOriginUsedByLinkTarget sets RemoveProjectOriginConflict to OriginUsedByLinkTarget.
+func (s *RemoveProjectOriginConflict) SetOriginUsedByLinkTarget(v OriginUsedByLinkTarget) {
+	s.Type = OriginUsedByLinkTargetRemoveProjectOriginConflict
+	s.OriginUsedByLinkTarget = v
+}
+
+// GetOriginUsedByLinkTarget returns OriginUsedByLinkTarget and true boolean if RemoveProjectOriginConflict is OriginUsedByLinkTarget.
+func (s RemoveProjectOriginConflict) GetOriginUsedByLinkTarget() (v OriginUsedByLinkTarget, ok bool) {
+	if !s.IsOriginUsedByLinkTarget() {
+		return v, false
+	}
+	return s.OriginUsedByLinkTarget, true
+}
+
+// NewOriginUsedByLinkTargetRemoveProjectOriginConflict returns new RemoveProjectOriginConflict from OriginUsedByLinkTarget.
+func NewOriginUsedByLinkTargetRemoveProjectOriginConflict(v OriginUsedByLinkTarget) RemoveProjectOriginConflict {
+	var s RemoveProjectOriginConflict
+	s.SetOriginUsedByLinkTarget(v)
+	return s
+}
+
+func (*RemoveProjectOriginConflict) removePlatformOriginRes() {}
+func (*RemoveProjectOriginConflict) removeProjectOriginRes()  {}
 
 // RemoveProjectOriginForbidden represents sum type.
 type RemoveProjectOriginForbidden struct {
@@ -128974,6 +129229,7 @@ type UpdateProjectBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    UpdateProjectBadRequestType
 	EvtInvalid              EvtInvalid
+	ProjLinkTargetInvalid   ProjLinkTargetInvalid
 	ProjMissingID           ProjMissingID
 	ProjNameInvalid         ProjNameInvalid
 	ProjPasswordHashInvalid ProjPasswordHashInvalid
@@ -128986,6 +129242,7 @@ type UpdateProjectBadRequestType string
 // Possible values for UpdateProjectBadRequestType.
 const (
 	EvtInvalidUpdateProjectBadRequest              UpdateProjectBadRequestType = "evt.invalid"
+	ProjLinkTargetInvalidUpdateProjectBadRequest   UpdateProjectBadRequestType = "proj.link_target_invalid"
 	ProjMissingIDUpdateProjectBadRequest           UpdateProjectBadRequestType = "proj.missing_id"
 	ProjNameInvalidUpdateProjectBadRequest         UpdateProjectBadRequestType = "proj.name_invalid"
 	ProjPasswordHashInvalidUpdateProjectBadRequest UpdateProjectBadRequestType = "proj.password_hash_invalid"
@@ -128995,6 +129252,11 @@ const (
 // IsEvtInvalid reports whether UpdateProjectBadRequest is EvtInvalid.
 func (s UpdateProjectBadRequest) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidUpdateProjectBadRequest
+}
+
+// IsProjLinkTargetInvalid reports whether UpdateProjectBadRequest is ProjLinkTargetInvalid.
+func (s UpdateProjectBadRequest) IsProjLinkTargetInvalid() bool {
+	return s.Type == ProjLinkTargetInvalidUpdateProjectBadRequest
 }
 
 // IsProjMissingID reports whether UpdateProjectBadRequest is ProjMissingID.
@@ -129035,6 +129297,27 @@ func (s UpdateProjectBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidUpdateProjectBadRequest(v EvtInvalid) UpdateProjectBadRequest {
 	var s UpdateProjectBadRequest
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetProjLinkTargetInvalid sets UpdateProjectBadRequest to ProjLinkTargetInvalid.
+func (s *UpdateProjectBadRequest) SetProjLinkTargetInvalid(v ProjLinkTargetInvalid) {
+	s.Type = ProjLinkTargetInvalidUpdateProjectBadRequest
+	s.ProjLinkTargetInvalid = v
+}
+
+// GetProjLinkTargetInvalid returns ProjLinkTargetInvalid and true boolean if UpdateProjectBadRequest is ProjLinkTargetInvalid.
+func (s UpdateProjectBadRequest) GetProjLinkTargetInvalid() (v ProjLinkTargetInvalid, ok bool) {
+	if !s.IsProjLinkTargetInvalid() {
+		return v, false
+	}
+	return s.ProjLinkTargetInvalid, true
+}
+
+// NewProjLinkTargetInvalidUpdateProjectBadRequest returns new UpdateProjectBadRequest from ProjLinkTargetInvalid.
+func NewProjLinkTargetInvalidUpdateProjectBadRequest(v ProjLinkTargetInvalid) UpdateProjectBadRequest {
+	var s UpdateProjectBadRequest
+	s.SetProjLinkTargetInvalid(v)
 	return s
 }
 

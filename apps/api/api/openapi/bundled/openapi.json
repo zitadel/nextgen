@@ -4629,7 +4629,7 @@
         "x-zitadel-cli": "project update",
         "x-zitadel-availability": "both",
         "summary": "Update a project",
-        "description": "Updates a project's name, password hashing method or link target.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nSending `link_target: null` removes the project's link target, and the\ndefault is in effect again. A link target is rejected with\n`proj.link_target_invalid` when its origin is not a `primary` origin of\nthe project. Add the origin with `addProjectOrigin`\n(`POST /projects/{project_id}/origins`) first.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
+        "description": "Updates a project's name, password hashing method or link target.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nSending `link_target: null` removes the project's link target, and the\ndefault is in effect again. A link target is rejected with\n`proj.link_target_invalid` when its origin is not a `primary` origin of\nthe project. Add the origin with `addProjectOrigin`\n(`POST /projects/{project_id}/origins`) first. The platform project cannot\nhave a link target, and a request that sets one is rejected with the same\ncode.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
         "tags": [
           "Projects"
         ],
@@ -5333,7 +5333,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-destructive": true,
         "summary": "Remove an origin pattern",
-        "description": "Removes one origin pattern from the project's origins.\n\nRequests from URLs only that pattern admitted are refused from then on.\nLive previews and deployment history are untouched. Removing the last\npattern leaves an empty list, which admits no origin except a loopback\norigin.\nRemoving a pattern that is already absent is idempotent and answers `204`.\n\nThe body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.\n",
+        "description": "Removes one origin pattern from the project's origins.\n\nRequests from URLs only that pattern admitted are refused from then on.\nLive previews and deployment history are untouched. Removing the last\npattern leaves an empty list, which admits no origin except a loopback\norigin.\nRemoving a pattern that is already absent is idempotent and answers `204`.\n\nA pattern that the project's link target uses is refused with\n`origin.used_by_link_target`. Change the link target or remove it with\n`updateProject` (`PATCH /projects/{project_id}`), then remove the pattern.\nThe default link target does not block a removal.\n\nThe body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.\n",
         "tags": [
           "Projects"
         ],
@@ -5387,6 +5387,9 @@
           },
           "404": {
             "$ref": "#/components/responses/removeProjectOrigin-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/removeProjectOrigin-conflict"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18230,7 +18233,7 @@
         "operationId": "updatePlatform",
         "x-zitadel-availability": "platform",
         "summary": "Update the platform",
-        "description": "Updates a project's name, password hashing method or link target.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nSending `link_target: null` removes the project's link target, and the\ndefault is in effect again. A link target is rejected with\n`proj.link_target_invalid` when its origin is not a `primary` origin of\nthe project. Add the origin with `addProjectOrigin`\n(`POST /projects/{project_id}/origins`) first.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n\nThe platform's own `updateProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Updates a project's name, password hashing method or link target.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nSending `link_target: null` removes the project's link target, and the\ndefault is in effect again. A link target is rejected with\n`proj.link_target_invalid` when its origin is not a `primary` origin of\nthe project. Add the origin with `addProjectOrigin`\n(`POST /projects/{project_id}/origins`) first. The platform project cannot\nhave a link target, and a request that sets one is rejected with the same\ncode.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n\nThe platform's own `updateProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -18388,7 +18391,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-destructive": true,
         "summary": "Remove an origin pattern on the platform",
-        "description": "Removes one origin pattern from the project's origins.\n\nRequests from URLs only that pattern admitted are refused from then on.\nLive previews and deployment history are untouched. Removing the last\npattern leaves an empty list, which admits no origin except a loopback\norigin.\nRemoving a pattern that is already absent is idempotent and answers `204`.\n\nThe body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.\n\nThe platform's own `removeProjectOrigin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Removes one origin pattern from the project's origins.\n\nRequests from URLs only that pattern admitted are refused from then on.\nLive previews and deployment history are untouched. Removing the last\npattern leaves an empty list, which admits no origin except a loopback\norigin.\nRemoving a pattern that is already absent is idempotent and answers `204`.\n\nA pattern that the project's link target uses is refused with\n`origin.used_by_link_target`. Change the link target or remove it with\n`updateProject` (`PATCH /projects/{project_id}`), then remove the pattern.\nThe default link target does not block a removal.\n\nThe body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.\n\nThe platform's own `removeProjectOrigin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -18437,6 +18440,9 @@
           },
           "404": {
             "$ref": "#/components/responses/removeProjectOrigin-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/removeProjectOrigin-conflict"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -31191,7 +31197,7 @@
             ]
           },
           "link_target": {
-            "description": "The link target in effect: the login page that a link opens when the\nserver creates the link outside a browser request. Null when no link\ntarget is in effect.\n\nWhen no link target was set, the default is the path `/login` on one\nof the project's primary origins. The origin depends on how many\nprimary origins are not loopback origins:\n\n- Exactly one: the default is on that origin.\n- Two or more: there is no default.\n- None: the project is likely in local development. The default is\n  on its loopback primary origin, such as `http://localhost:3000`,\n  if it has exactly one. Otherwise there is no default.\n\nThe platform project has no default.\n",
+            "description": "The link target in effect: the login page that a link opens when the\nserver creates the link outside a browser request. Null when no link\ntarget is in effect.\n\nWhen no link target was set, the default is the path `/login` on one\nof the project's primary origins. The origin depends on how many\nprimary origins are not loopback origins:\n\n- Exactly one: the default is on that origin.\n- Two or more: there is no default.\n- None: the project is likely in local development. The default is\n  on its loopback primary origin, such as `http://localhost:3000`,\n  if it has exactly one. Otherwise there is no default.\n\nThe platform project has no link target.\n",
             "oneOf": [
               {
                 "$ref": "#/components/schemas/link-target"
@@ -34627,6 +34633,26 @@
           }
         }
       },
+      "proj-link_target_invalid": {
+        "description": "The link target is invalid\n\nError code: proj.link_target_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.link_target_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "proj-password_hash_invalid": {
         "description": "The password hashing method is invalid\n\nError code: proj.password_hash_invalid\n",
         "allOf": [
@@ -35123,6 +35149,26 @@
               "code": {
                 "type": "string",
                 "const": "origin.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "origin-used_by_link_target": {
+        "description": "Origin: the project's link target uses this origin, change or remove the link target first\n\nError code: origin.used_by_link_target\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "origin.used_by_link_target"
               }
             },
             "required": [
@@ -43812,6 +43858,10 @@
           "password_hash_algorithm": {
             "type": "string",
             "description": "The password hashing algorithm the project switched to. The empty string\nmeans it was handed back to the server default. Absent when the update\ndid not touch hashing.\n"
+          },
+          "link_target": {
+            "type": "string",
+            "description": "The URL the project's link target was set to. The empty string means\nthe link target was removed. The payload has no `link_target` key when\nthe request did not send `link_target`.\n"
           }
         }
       },
@@ -46603,6 +46653,13 @@
           "message": "the project management API requires the project secret"
         }
       },
+      "proj-link_target_invalid": {
+        "summary": "proj.link_target_invalid",
+        "value": {
+          "code": "proj.link_target_invalid",
+          "message": "the link target is invalid"
+        }
+      },
       "proj-password_hash_invalid": {
         "summary": "proj.password_hash_invalid",
         "value": {
@@ -46636,6 +46693,13 @@
         "value": {
           "code": "origin.not_found",
           "message": "origin: not found"
+        }
+      },
+      "origin-used_by_link_target": {
+        "summary": "origin.used_by_link_target",
+        "value": {
+          "code": "origin.used_by_link_target",
+          "message": "origin: the project's link target uses this origin, change or remove the link target first"
         }
       },
       "dep-permission_denied": {
@@ -53396,6 +53460,9 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-link_target_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/proj-missing_id"
                 },
                 {
@@ -53412,6 +53479,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "proj.link_target_invalid": "#/components/schemas/proj-link_target_invalid",
                   "proj.missing_id": "#/components/schemas/proj-missing_id",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
                   "proj.password_hash_invalid": "#/components/schemas/proj-password_hash_invalid",
@@ -53422,6 +53490,9 @@
             "examples": {
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "proj.link_target_invalid": {
+                "$ref": "#/components/examples/proj-link_target_invalid"
               },
               "proj.missing_id": {
                 "$ref": "#/components/examples/proj-missing_id"
@@ -54066,6 +54137,31 @@
             "examples": {
               "origin.not_found": {
                 "$ref": "#/components/examples/origin-not_found"
+              }
+            }
+          }
+        }
+      },
+      "removeProjectOrigin-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/origin-used_by_link_target"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "origin.used_by_link_target": "#/components/schemas/origin-used_by_link_target"
+                }
+              }
+            },
+            "examples": {
+              "origin.used_by_link_target": {
+                "$ref": "#/components/examples/origin-used_by_link_target"
               }
             }
           }

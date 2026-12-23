@@ -111,6 +111,13 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 		}
 		update.PasswordHashPolicy = &policy
 	}
+	if req.LinkTarget.IsSet() {
+		var target *domain.LinkTarget
+		if body, ok := req.LinkTarget.Get(); ok {
+			target = &domain.LinkTarget{Origin: body.Origin, Path: body.Path}
+		}
+		update.LinkTarget = &target
+	}
 
 	project, err := h.projectService.Update(ctx, update)
 	if err != nil {
@@ -461,7 +468,7 @@ func originErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrOriginInvalid().Code, domain.ErrOriginPrimaryNotExact().Code,
 		domain.ErrOriginUnbounded().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
-	case domain.ErrOriginKindConflict().Code:
+	case domain.ErrOriginKindConflict().Code, domain.ErrOriginUsedByLinkTarget().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:
 		return internalErrorResponse(err)

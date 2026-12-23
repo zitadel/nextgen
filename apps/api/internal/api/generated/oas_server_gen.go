@@ -3858,6 +3858,10 @@ type Handler interface {
 	// history are untouched. Removing the last pattern leaves an empty list, which admits no origin except
 	// a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
 	//
+	// A pattern that the project's link target uses is refused with `origin.used_by_link_target`. Change
+	// the link target or remove it with `updateProject` (`PATCH /projects/{project_id}`), then remove the
+	// pattern. The default link target does not block a removal.
+	//
 	// The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 	//
 	// The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
@@ -3888,6 +3892,10 @@ type Handler interface {
 	// Requests from URLs only that pattern admitted are refused from then on. Live previews and deployment
 	// history are untouched. Removing the last pattern leaves an empty list, which admits no origin except
 	// a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
+	//
+	// A pattern that the project's link target uses is refused with `origin.used_by_link_target`. Change
+	// the link target or remove it with `updateProject` (`PATCH /projects/{project_id}`), then remove the
+	// pattern. The default link target does not block a removal.
 	//
 	// The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 	//
@@ -4819,6 +4827,8 @@ type Handler interface {
 	// Sending `link_target: null` removes the project's link target, and the default is in effect again. A
 	// link target is rejected with `proj.link_target_invalid` when its origin is not a `primary` origin of
 	// the project. Add the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first.
+	// The platform project cannot have a link target, and a request that sets one is rejected with the
+	// same code.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who can act on the
 	// project.
@@ -4887,6 +4897,8 @@ type Handler interface {
 	// Sending `link_target: null` removes the project's link target, and the default is in effect again. A
 	// link target is rejected with `proj.link_target_invalid` when its origin is not a `primary` origin of
 	// the project. Add the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first.
+	// The platform project cannot have a link target, and a request that sets one is rejected with the
+	// same code.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who can act on the
 	// project.

@@ -13,6 +13,11 @@ post:
     origin.
     Removing a pattern that is already absent is idempotent and answers `204`.
 
+    A pattern that the project's link target uses is refused with
+    `origin.used_by_link_target`. Change the link target or remove it with
+    `updateProject` (`PATCH /projects/{project_id}`), then remove the pattern.
+    The default link target does not block a removal.
+
     The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
   tags:
     - Projects
@@ -48,6 +53,8 @@ post:
       $ref: errors/removeProjectOrigin-forbidden.yaml
     '404':
       $ref: errors/removeProjectOrigin-not-found.yaml
+    '409':
+      $ref: errors/removeProjectOrigin-conflict.yaml
     '500':
       $ref: ../../../../../components/responses/internal-server-error-response.yaml
     '501':

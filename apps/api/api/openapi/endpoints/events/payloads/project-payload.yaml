@@ -16,3 +16,9 @@ properties:
       The password hashing algorithm the project switched to. The empty string
       means it was handed back to the server default. Absent when the update
       did not touch hashing.
+  link_target:
+    type: string
+    description: |
+      The URL the project's link target was set to. The empty string means
+      the link target was removed. The payload has no `link_target` key when
+      the request did not send `link_target`.
