@@ -1,0 +1,190 @@
+package service
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"github.com/ianlancetaylor/jsonschema"
+
+	"github.com/zitadel/nextgen/internal/domain"
+)
+
+// signInSchema is a user schema the live release pins, and the ways in it
+// turns on.
+type signInSchema struct {
+	// name is the schema's objectType, the handle a release pins it by.
+	name              string
+	id                string
+	document          *jsonschema.Schema
+	password, passkey bool
+	// providers are the slugs of the identity providers it lists.
+	providers []string
+}
+
+// userSchemas are the live release's schemas that let a person sign in, by
+// name.
+func (s *signInService) userSchemas(ctx context.Context, projectID string) ([]signInSchema, error) {
+	resolution := RuntimeResolutionFromContext(ctx)
+	if resolution == nil || resolution.Release == nil {
+		return nil, domain.ErrReleaseNotDeployed(nil)
+	}
+	var schemas []signInSchema
+	for name, pin := range resolution.Release.Pins(domain.ReleasePointerKindSchema) {
+		schema, err := s.schemas.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read a user schema the release pins")
+		}
+		document, err := schema.Document()
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to parse a user schema the release pins")
+		}
+		enabled, err := domain.NewSchemaReader(document).AuthMethods()
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read the sign-in methods of a user schema")
+		}
+		found := signInSchema{name: name, id: pin.RevisionID, document: document, password: enabled.IsEnabled("password"), passkey: enabled.IsEnabled("passkey")}
+		if enabled.IsEnabled("sso") {
+			found.providers = enabled.SSOProviders()
+		}
+		if found.password || found.passkey || len(found.providers) > 0 {
+			schemas = append(schemas, found)
+		}
+	}
+	slices.SortFunc(schemas, func(a, b signInSchema) int { return strings.Compare(a.name, b.name) })
+	return schemas, nil
+}
+
+func chooseUserSchema(schemas []signInSchema, name string) (signInSchema, error) {
+	if name == "" && len(schemas) == 1 {
+		return schemas[0], nil
+	}
+	for _, schema := range schemas {
+		if schema.name == name {
+			return schema, nil
+		}
+	}
+	return signInSchema{}, domain.ErrUserInvalid().WithMessage("schema must name one of the project's user schemas")
+}
+
+// signInWays are the ways in a person may use.
+type signInWays struct {
+	password, passkey bool
+	// providers are slugs, for a person nobody knows yet.
+	providers []string
+	// connections are the providers of a person the sign-in knows. Nil allows
+	// every one of the project.
+	connections *PinnedSignIn
+}
+
+// enabledMethods are the ways in that any of the user schemas turns on.
+func enabledMethods(schemas []signInSchema) (methods signInWays) {
+	for _, schema := range schemas {
+		methods.password = methods.password || schema.password
+		methods.passkey = methods.passkey || schema.passkey
+		for _, slug := range schema.providers {
+			if !slices.Contains(methods.providers, slug) {
+				methods.providers = append(methods.providers, slug)
+			}
+		}
+	}
+	return methods
+}
+
+// ownMethods are the ways in that the user schema of the attempt's person turns
+// on: another schema of the project may allow a method theirs turned off.
+func (s *signInService) ownMethods(ctx context.Context, attempt *domain.AuthAttempt) (signInWays, error) {
+	stmts := s.db.Statements()
+	user, err := activeUser(ctx, stmts, attempt.ProjectID, attempt.ResolvedUserID())
+	if err != nil {
+		return signInWays{}, domain.ErrInternal(err).WithMessage("failed to get the user who signs in")
+	}
+	if user == nil {
+		return signInWays{}, domain.ErrSignInRefused(nil)
+	}
+	enabled, err := pinnedSignInMethods(ctx, stmts, attempt.ProjectID, user.SchemaURL)
+	if err != nil {
+		return signInWays{}, err
+	}
+	return signInWays{password: enabled.Password, passkey: enabled.Passkey, connections: &enabled}, nil
+}
+
+func (m signInWays) allowConnection(id string) bool {
+	return m.connections == nil || m.connections.SSOAll || slices.Contains(m.connections.SSOConnectionIDs, id)
+}
+
+// allow reports whether every check this attempt verified is a way in the
+// person may use.
+func (m signInWays) allow(attempt *domain.AuthAttempt) bool {
+	if _, held := attempt.FactorByType(domain.AuthCheckTypePassword); held && !m.password {
+		return false
+	}
+	if _, held := attempt.FactorByType(domain.AuthCheckTypePasskey); held && !m.passkey {
+		return false
+	}
+	provider, held := domain.CheckAs[*domain.AuthFactorSSO](attempt, domain.AuthCheckTypeSSO)
+	return !held || m.allowConnection(provider.ConnectionID)
+}
+
+// personKnown reports that the attempt's user is more than a typed login name:
+// a check proved it, or a provider named an account that exists.
+func personKnown(attempt *domain.AuthAttempt) bool {
+	return attempt.IsCompleted() || attempt.RequirementsUnmet || collision(attempt) != nil
+}
+
+// loginName is the field a password sign-in asks for. A project whose schemas
+// name different identifiers gets one plain field for all of them, because the
+// sign-in looks for the person in every schema.
+func loginName(schemas []signInSchema) (domain.FlowField, error) {
+	var found []domain.FlowField
+	for _, schema := range schemas {
+		if !schema.password {
+			continue
+		}
+		field, ok, err := domain.IdentifierField(schema.document)
+		if err != nil {
+			return field, domain.ErrInternal(err).WithMessage("failed to read the identifier of a user schema")
+		}
+		if ok && !slices.ContainsFunc(found, func(f domain.FlowField) bool { return f.Name == field.Name }) {
+			found = append(found, field)
+		}
+	}
+	if len(found) == 1 {
+		return found[0], nil
+	}
+	return domain.FlowField{Name: "identifier", Type: domain.FlowFieldTypeText, Required: true, Autocomplete: "username"}, nil
+}
+
+// actionList collects what the person can do next, without the actions the
+// login page has no screen for.
+type actionList struct {
+	can     []domain.SignInActionType
+	needed  []domain.SignInActionType
+	actions []SignInAction
+}
+
+func newActionList(attempt *domain.AuthAttempt) *actionList {
+	return &actionList{can: attempt.SignIn.Can}
+}
+
+// wants reports whether to offer an action that would take the person further.
+func (l *actionList) wants(action domain.SignInActionType) bool {
+	if !slices.Contains(l.needed, action) {
+		l.needed = append(l.needed, action)
+	}
+	return slices.Contains(l.can, action)
+}
+
+func (l *actionList) add(action SignInAction) { l.actions = append(l.actions, action) }
+
+// result is the answer with these actions. It refuses a sign-in whose page can
+// show none of them, and one nobody can finish.
+func (l *actionList) result(attempt *domain.AuthAttempt) (*SignInResult, error) {
+	if len(l.actions) == 0 {
+		if len(l.needed) == 0 {
+			return nil, domain.ErrSignInMethodNotAllowed()
+		}
+		return nil, domain.ErrSignInActionNotSupported(l.needed)
+	}
+	return &SignInResult{ID: attempt.ID, ExpiresAt: attempt.ExpiresAt(), Actions: l.actions}, nil
+}

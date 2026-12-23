@@ -180,6 +180,8 @@ type CreateAuthAttemptInput struct {
 	// FlowID is the login flow creating the attempt. Never settable through
 	// the REST surface.
 	FlowID string
+	// SignIn marks an attempt of the sign-in calls; see [domain.AttemptSignIn].
+	SignIn *domain.AttemptSignIn
 }
 
 // BeginPasskeyEnrollmentInput starts a management-plane enrollment ceremony
@@ -467,6 +469,7 @@ func (s *authAttemptService) Create(ctx context.Context, input CreateAuthAttempt
 	attempt.DeploymentID = input.DeploymentID
 	attempt.ReleaseID = input.ReleaseID
 	attempt.FlowID = input.FlowID
+	attempt.SignIn = input.SignIn
 	// The attempt is a carrier: the provider's callback and the handoff
 	// exchange reach their chain through it.
 	if attempt.CorrelationID, err = audit.EnsureCorrelation(ctx); err != nil {

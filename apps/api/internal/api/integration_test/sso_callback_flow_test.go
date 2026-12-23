@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -45,7 +46,11 @@ type ssoProviderStub struct {
 	srv *httptest.Server
 	key *rsa.PrivateKey
 
-	subject     string
+	subject string
+	// claims are what userinfo says beside the subject, and down makes the
+	// token endpoint fail.
+	claims      map[string]any
+	down        bool
 	nonce       string
 	challenge   string
 	redirectURI string
@@ -56,7 +61,7 @@ func newSSOProviderStub(t *testing.T) *ssoProviderStub {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
-	stub := &ssoProviderStub{key: key, subject: "sub-1"}
+	stub := &ssoProviderStub{key: key, subject: "sub-1", claims: map[string]any{"email": "alice@example.com"}}
 	stub.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -66,6 +71,10 @@ func newSSOProviderStub(t *testing.T) *ssoProviderStub {
 			}})
 		case "/token":
 			stub.tokenCalls++
+			if stub.down {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
 			user, pass, ok := r.BasicAuth()
 			assert.True(t, ok, "the exchange must authenticate")
 			assert.Equal(t, "client-1", user)
@@ -91,7 +100,9 @@ func newSSOProviderStub(t *testing.T) *ssoProviderStub {
 			_, _ = fmt.Fprintf(w, `{"access_token":"the-access-token","token_type":"bearer","id_token":%q}`, token)
 		case "/userinfo":
 			assert.Contains(t, r.Header.Get("Authorization"), "the-access-token", "userinfo is read with the exchanged token")
-			_, _ = fmt.Fprintf(w, `{"sub":%q,"email":"alice@example.com"}`, stub.subject)
+			said := map[string]any{"sub": stub.subject}
+			maps.Copy(said, stub.claims)
+			_ = json.NewEncoder(w).Encode(said)
 		default:
 			t.Errorf("unexpected provider request %s %s", r.Method, r.URL.Path)
 		}
@@ -114,6 +125,14 @@ func (s *ssoProviderStub) connection() api.Connection {
 	oidcConn.JwksURI = api.NewOptString(s.srv.URL + "/keys")
 	conn.Oidc = api.NewOptConnectionOidc(oidcConn)
 	return conn
+}
+
+// pin holds the exchange to the values of this redirect.
+func (s *ssoProviderStub) pin(authorize url.URL) {
+	query := authorize.Query()
+	s.nonce = query.Get("nonce")
+	s.challenge = query.Get("code_challenge")
+	s.redirectURI = query.Get("redirect_uri")
 }
 
 // ssoCallbackFixture is the resolution fixture plus the provider stub and the
@@ -188,10 +207,7 @@ func (f *ssoCallbackFixture) submitSSO(t *testing.T, flow ssoFlow) (authorize *u
 	}
 	require.NotNil(t, binding, "the submit binds the browser")
 
-	query := redirect.Query()
-	f.provider.nonce = query.Get("nonce")
-	f.provider.challenge = query.Get("code_challenge")
-	f.provider.redirectURI = query.Get("redirect_uri")
+	f.provider.pin(redirect)
 	require.Equal(t, "https://login.example.test"+iapi.IDPCallbackPath("google"), f.provider.redirectURI)
 	return &redirect, binding
 }
@@ -206,9 +222,9 @@ func (f *ssoCallbackFixture) returnPath(t *testing.T) string {
 	return redirect.Path
 }
 
-// callback performs the provider's redirect against the harness server: a GET
+// ssoCallback performs the provider's redirect against the harness server: a GET
 // on path with the given query and cookies, redirects not followed.
-func (f *ssoCallbackFixture) callback(t *testing.T, path, query string, cookies ...*http.Cookie) *http.Response {
+func ssoCallback(t *testing.T, path, query string, cookies ...*http.Cookie) *http.Response {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
 		harness.EnsureTestServer(t).URL+path+"?"+query, nil)
@@ -231,7 +247,7 @@ func TestSSOCallbackSignsInTheLinkedUser(t *testing.T) {
 	authorize, binding := f.submitSSO(t, flow)
 	state := authorize.Query().Get("state")
 
-	resp := f.callback(t, f.returnPath(t), "state="+url.QueryEscape(state)+"&code=the-code", binding)
+	resp := ssoCallback(t, f.returnPath(t), "state="+url.QueryEscape(state)+"&code=the-code", binding)
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode, string(body))
@@ -248,7 +264,7 @@ func TestSSOCallbackSignsInTheLinkedUser(t *testing.T) {
 
 	// The state is single-use: replaying the same URL answers the uniform
 	// error page, and the provider is not asked again.
-	replay := f.callback(t, f.returnPath(t), "state="+url.QueryEscape(state)+"&code=the-code", binding)
+	replay := ssoCallback(t, f.returnPath(t), "state="+url.QueryEscape(state)+"&code=the-code", binding)
 	assert.Equal(t, http.StatusBadRequest, replay.StatusCode)
 	assert.Equal(t, 1, f.provider.tokenCalls)
 }
@@ -267,7 +283,7 @@ func TestSSOCallbackEventsJoinTheLoginFlow(t *testing.T) {
 	flow := f.startFlow(t, nil)
 	authorize, binding := f.submitSSO(t, flow)
 
-	resp := f.callback(t, f.returnPath(t), "state="+url.QueryEscape(authorize.Query().Get("state"))+"&code=the-code", binding)
+	resp := ssoCallback(t, f.returnPath(t), "state="+url.QueryEscape(authorize.Query().Get("state"))+"&code=the-code", binding)
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 
 	listed, err := f.client.ListEvents(t.Context(), api.ListEventsParams{
@@ -301,7 +317,7 @@ func TestSSOCallbackOnTheProxyStrippedPath(t *testing.T) {
 	flow := f.startFlow(t, nil)
 	authorize, binding := f.submitSSO(t, flow)
 
-	resp := f.callback(t, strings.TrimPrefix(f.returnPath(t), "/__nextgen"), "state="+url.QueryEscape(authorize.Query().Get("state"))+"&code=the-code", binding)
+	resp := ssoCallback(t, strings.TrimPrefix(f.returnPath(t), "/__nextgen"), "state="+url.QueryEscape(authorize.Query().Get("state"))+"&code=the-code", binding)
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 	assert.Equal(t, "https://login.example.test/login?flow="+flow.id, resp.Header.Get("Location"))
 }
@@ -318,7 +334,7 @@ func TestSSOCallbackOnAnotherConnectionsPathIsRefused(t *testing.T) {
 	flow := f.startFlow(t, nil)
 	authorize, binding := f.submitSSO(t, flow)
 
-	resp := f.callback(t, iapi.IDPCallbackPath("other"), "state="+url.QueryEscape(authorize.Query().Get("state"))+"&code=the-code", binding)
+	resp := ssoCallback(t, iapi.IDPCallbackPath("other"), "state="+url.QueryEscape(authorize.Query().Get("state"))+"&code=the-code", binding)
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 	assert.Equal(t, "https://login.example.test/login?flow="+flow.id, resp.Header.Get("Location"))
 	assert.Equal(t, 0, f.provider.tokenCalls, "the code must not reach the pinned connection's token endpoint")
@@ -342,7 +358,7 @@ func TestSSOCallbackChecksTheIssuerParameter(t *testing.T) {
 	flow := f.startFlow(t, nil)
 
 	authorize, binding := f.submitSSO(t, flow)
-	resp := f.callback(t, f.returnPath(t), "state="+url.QueryEscape(authorize.Query().Get("state"))+"&code=the-code&iss="+url.QueryEscape("https://evil.example.test"), binding)
+	resp := ssoCallback(t, f.returnPath(t), "state="+url.QueryEscape(authorize.Query().Get("state"))+"&code=the-code&iss="+url.QueryEscape("https://evil.example.test"), binding)
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 	assert.Equal(t, 0, f.provider.tokenCalls, "a foreign iss must not reach the token endpoint")
 	stepResp := f.getStep(t, flow)
@@ -352,7 +368,7 @@ func TestSSOCallbackChecksTheIssuerParameter(t *testing.T) {
 	assert.Equal(t, flowengine.StepErrorSSOFailed, step.Error.Value)
 
 	retry, retryCookie := f.submitSSO(t, flow)
-	resp = f.callback(t, f.returnPath(t), "state="+url.QueryEscape(retry.Query().Get("state"))+"&code=the-code&iss="+url.QueryEscape(f.provider.srv.URL), retryCookie)
+	resp = ssoCallback(t, f.returnPath(t), "state="+url.QueryEscape(retry.Query().Get("state"))+"&code=the-code&iss="+url.QueryEscape(f.provider.srv.URL), retryCookie)
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 	requireAuthenticated(t, f.getStep(t, flow))
 }
@@ -372,12 +388,12 @@ func TestSSOCallbackOnTheSharedPathIsNotProcessed(t *testing.T) {
 	// catch-all does not redact the query, and the leak test scans the shared
 	// server log for the-code.
 	for _, path := range []string{"/__nextgen/idp/callback", "/idp/callback"} {
-		resp := f.callback(t, path, state+"&code=code-on-the-shared-path", binding)
+		resp := ssoCallback(t, path, state+"&code=code-on-the-shared-path", binding)
 		assert.NotEqual(t, http.StatusSeeOther, resp.StatusCode, path)
 	}
 	assert.Equal(t, 0, f.provider.tokenCalls)
 
-	resp := f.callback(t, f.returnPath(t), state+"&code=the-code", binding)
+	resp := ssoCallback(t, f.returnPath(t), state+"&code=the-code", binding)
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 	requireAuthenticated(t, f.getStep(t, flow))
 }
@@ -393,7 +409,7 @@ func TestSSOCallbackProviderDeclineRendersCancelledAndAllowsARetry(t *testing.T)
 	flow := f.startFlow(t, nil)
 	authorize, binding := f.submitSSO(t, flow)
 
-	resp := f.callback(t, f.returnPath(t),
+	resp := ssoCallback(t, f.returnPath(t),
 		"state="+url.QueryEscape(authorize.Query().Get("state"))+"&error=access_denied&error_description=user+declined", binding)
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 	assert.Equal(t, "https://login.example.test/login?flow="+flow.id, resp.Header.Get("Location"))
@@ -407,7 +423,7 @@ func TestSSOCallbackProviderDeclineRendersCancelledAndAllowsARetry(t *testing.T)
 	assert.Equal(t, "identifier", step.Name, "the flow stays on the step the sign-in started from")
 
 	retry, retryCookie := f.submitSSO(t, flow)
-	resp = f.callback(t, f.returnPath(t),
+	resp = ssoCallback(t, f.returnPath(t),
 		"state="+url.QueryEscape(retry.Query().Get("state"))+"&code=the-code", retryCookie)
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)
 	requireAuthenticated(t, f.getStep(t, flow))
@@ -423,11 +439,11 @@ func TestSSOCallbackWithoutTheBindingCookieLeavesTheStateUsable(t *testing.T) {
 	authorize, binding := f.submitSSO(t, flow)
 	state := authorize.Query().Get("state")
 
-	bare := f.callback(t, f.returnPath(t), "state="+url.QueryEscape(state)+"&code=the-code")
+	bare := ssoCallback(t, f.returnPath(t), "state="+url.QueryEscape(state)+"&code=the-code")
 	assert.Equal(t, http.StatusBadRequest, bare.StatusCode)
 	assert.Equal(t, 0, f.provider.tokenCalls)
 
-	withCookie := f.callback(t, f.returnPath(t), "state="+url.QueryEscape(state)+"&code=the-code", binding)
+	withCookie := ssoCallback(t, f.returnPath(t), "state="+url.QueryEscape(state)+"&code=the-code", binding)
 	assert.Equal(t, http.StatusSeeOther, withCookie.StatusCode)
 }
 
@@ -441,12 +457,12 @@ func TestSSOCallbackForAReplacedStateFailsLikeAReusedOne(t *testing.T) {
 	first, firstCookie := f.submitSSO(t, flow)
 	second, secondCookie := f.submitSSO(t, flow)
 
-	stale := f.callback(t, f.returnPath(t),
+	stale := ssoCallback(t, f.returnPath(t),
 		"state="+url.QueryEscape(first.Query().Get("state"))+"&code=the-code", firstCookie)
 	assert.Equal(t, http.StatusBadRequest, stale.StatusCode)
 	assert.Equal(t, 0, f.provider.tokenCalls)
 
-	resp := f.callback(t, f.returnPath(t),
+	resp := ssoCallback(t, f.returnPath(t),
 		"state="+url.QueryEscape(second.Query().Get("state"))+"&code=the-code", secondCookie)
 	assert.Equal(t, http.StatusSeeOther, resp.StatusCode)
 	requireAuthenticated(t, f.getStep(t, flow))
@@ -460,7 +476,7 @@ func TestSSOCallbackAnswersInvalidStatesUniformly(t *testing.T) {
 	flow := f.startFlow(t, nil)
 	authorize, binding := f.submitSSO(t, flow)
 	state := authorize.Query().Get("state")
-	consumed := f.callback(t, f.returnPath(t),
+	consumed := ssoCallback(t, f.returnPath(t),
 		"state="+url.QueryEscape(state)+"&error=access_denied", binding)
 	require.Equal(t, http.StatusSeeOther, consumed.StatusCode)
 
@@ -471,7 +487,7 @@ func TestSSOCallbackAnswersInvalidStatesUniformly(t *testing.T) {
 		"consumed state":    "state=" + url.QueryEscape(state) + "&code=the-code",
 		"foreign project":   "state=" + url.QueryEscape("proj_other."+strings.SplitN(state, ".", 2)[1]) + "&code=the-code",
 	} {
-		resp := f.callback(t, f.returnPath(t), query, binding)
+		resp := ssoCallback(t, f.returnPath(t), query, binding)
 		body, err := io.ReadAll(resp.Body)
 		require.NoError(t, err)
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, name)
@@ -492,7 +508,7 @@ func TestSSOCallbackLeaksNoSecretIntoResponsesOrLog(t *testing.T) {
 	authorize, binding := f.submitSSO(t, flow)
 	state := authorize.Query().Get("state")
 
-	resp := f.callback(t, f.returnPath(t), "state="+url.QueryEscape(state)+"&code=the-code", binding)
+	resp := ssoCallback(t, f.returnPath(t), "state="+url.QueryEscape(state)+"&code=the-code", binding)
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusSeeOther, resp.StatusCode)

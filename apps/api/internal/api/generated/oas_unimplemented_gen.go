@@ -1254,8 +1254,9 @@ func (UnimplementedHandler) CreateSignIn(ctx context.Context, req *CreateSignInR
 // your application already knows.
 //
 // Call it without `attributes` before you draw the page. It creates no account and answers what the
-// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
-// the `attempt_id` of that answer.
+// project asks for: the `fields` of the form, the `actions` to offer and the `captcha`. Then send what
+// the person entered, with the `attempt_id` of that answer. For the action `redirect`, call
+// `verifySignIn` with that `attempt_id` instead.
 //
 // With a `password`, this call creates the account. Without one, it answers the action
 // `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
@@ -5734,9 +5735,23 @@ func (UnimplementedHandler) VerifyPlatformAuthAttemptChallenge(ctx context.Conte
 
 // VerifySignIn implements verifySignIn operation.
 //
-// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
-// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
-// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
+// Takes the next step of a sign-in in progress, the one the person chose from the last answer's
+// `actions`:
+//
+//   - a password, or the browser's answer to the passkey `options`. For a sign-up without a password,
+//     that answer creates the account.
+//   - `redirect`, to sign in with an identity provider. The answer has the `url` to go to. The provider
+//     sends the person back to `return_to`; call this again from there, without a proof.
+//   - `attributes`, for what the provider did not say.
+//
+// Without any of them, it answers where the sign-in stands, with fresh passkey `options`. A provider
+// that failed, or a person who said no there, is one `403` with `sign_in.provider_failed` or
+// `sign_in.provider_cancelled`, and the call after it lists the actions again.
+//
+// When the provider names somebody who has an account already, nobody is signed in: the actions are
+// then the ways that person proves the account is theirs.
+//
+// A sign-in keeps the settings it started with. What you deploy meanwhile applies to the next one.
 //
 // POST /projects/{project_id}/sign_ins/{attempt_id}/verify
 func (UnimplementedHandler) VerifySignIn(ctx context.Context, req *VerifySignInRequest, params VerifySignInParams) (r VerifySignInRes, _ error) {

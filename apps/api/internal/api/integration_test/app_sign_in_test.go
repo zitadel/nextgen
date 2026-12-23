@@ -64,7 +64,12 @@ func TestAppSignIn(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
 		page := app.askSignUp(t)
-		assert.Equal(t, []api.SignInAction{{Type: api.SignInActionTypePassword}, {Type: api.SignInActionTypePasskeyRegister}}, page.Actions)
+		assert.Equal(t, []api.SignInAction{
+			{Type: api.SignInActionTypePassword, PasswordLength: api.NewOptSignInActionPasswordLength(api.SignInActionPasswordLength{Min: 0, Max: 64})},
+			{Type: api.SignInActionTypePasskeyRegister},
+		}, page.Actions)
+		assert.JSONEq(t, `[{"name": "email", "type": "email", "required": true, "read_only": false, "autocomplete": "username", "validation": {"format": "email"}}]`,
+			helpers.MustMarshal(t, page.Fields))
 		proof := api.NewOptString(solveCaptcha(t, page))
 		signUp := func(attempt api.AttemptID, email string) *api.CreateSignUpRequest {
 			req := &api.CreateSignUpRequest{Attributes: signUpEmail(email), Password: api.NewOptString(password), Captcha: proof}
@@ -103,14 +108,14 @@ func TestAppSignIn(t *testing.T) {
 		}
 		app.refused(t, app.createSignUp(t, signUp), "sign_in.method_not_allowed")
 		signUp.Password = api.OptString{}
-		step := app.asksPasskey(t, app.createSignUp(t, signUp), api.SignInActionTypePasskeyRegister)
+		step := app.asks(t, app.createSignUp(t, signUp), api.SignInActionTypePasskeyRegister)
 		assert.Contains(t, helpers.MustMarshal(t, step.Actions[0].Options), email, "the browser names the passkey after the account")
 		// Without a passkey there is no account yet.
 		app.refused(t, app.signIn(t, email, password), "sign_in.method_not_allowed")
 		assert.Empty(t, app.users(t, email))
 
 		// The person closed the prompt and tries again.
-		step = app.asksPasskey(t, app.verify(t, step.AttemptID, ""), api.SignInActionTypePasskeyRegister)
+		step = app.asks(t, app.verify(t, step.AttemptID, ""), api.SignInActionTypePasskeyRegister)
 		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
 		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
@@ -138,13 +143,13 @@ func TestAppSignIn(t *testing.T) {
 		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
 		authenticator, credential := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
 
-		step := app.asksPasskey(t, app.signUp(t, email, password, helpers.TurnstileToken+"3"), api.SignInActionTypePasskeyRegister)
+		step := app.asks(t, app.signUp(t, email, password, helpers.TurnstileToken+"3"), api.SignInActionTypePasskeyRegister)
 		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
 		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
 		authenticator.AddCredential(credential)
 
-		step = app.asksPasskey(t, app.signIn(t, email, password), api.SignInActionTypePasskey)
+		step = app.asks(t, app.signIn(t, email, password), api.SignInActionTypePasskey)
 		request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
 		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *request)))
@@ -167,11 +172,7 @@ func TestAppSignIn(t *testing.T) {
 		require.Len(t, start.Actions, 2)
 		require.Equal(t, api.SignInActionTypePassword, start.Actions[0].Type)
 		require.Equal(t, api.SignInActionTypePasskey, start.Actions[1].Type)
-		res2, err := app.client.VerifySignIn(t.Context(), &api.VerifySignInRequest{
-			Origin: api.AppOrigin(app.origin), Identifier: api.NewOptString(email), Password: api.NewOptString(password),
-		}, api.VerifySignInParams{ProjectID: api.ProjectID(app.project.ID), AttemptID: start.AttemptID})
-		require.NoError(t, err)
-		step := app.asksPasskey(t, res2, api.SignInActionTypePasskeyRegister)
+		step := app.asks(t, app.prove(t, start.AttemptID, email, password), api.SignInActionTypePasskeyRegister)
 		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
 		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
@@ -199,7 +200,7 @@ func TestAppSignIn(t *testing.T) {
 		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
 		authenticator, credential := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
 		app.done(t, signUp("", email, password))
-		step := app.asksPasskey(t, signUp("", "bob@example.com", ""), api.SignInActionTypePasskeyRegister)
+		step := app.asks(t, signUp("", "bob@example.com", ""), api.SignInActionTypePasskeyRegister)
 		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
 		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
@@ -223,11 +224,7 @@ func TestAppSignIn(t *testing.T) {
 
 		// A login name alone does not tell whose schema allows what either.
 		guess := app.startSignIn(t)
-		tried, err := app.client.VerifySignIn(t.Context(), &api.VerifySignInRequest{
-			Origin: api.AppOrigin(app.origin), Identifier: api.NewOptString(email), Password: api.NewOptString("a guess"),
-		}, api.VerifySignInParams{ProjectID: api.ProjectID(app.project.ID), AttemptID: guess.AttemptID})
-		require.NoError(t, err)
-		app.refused(t, tried, "sign_in.refused")
+		app.refused(t, app.prove(t, guess.AttemptID, email, "a guess"), "sign_in.refused")
 		after := app.verify(t, guess.AttemptID, "")
 		require.IsType(t, &api.SignInResponse{}, after, helpers.MustMarshal(t, after))
 		assert.Len(t, after.(*api.SignInResponse).Actions, 2)
@@ -263,14 +260,19 @@ func newLoginApp(t *testing.T, signUp api.UserCreateConfig, publish ...func(*tes
 	for _, p := range publish {
 		p(t, project)
 	}
-	published, err := app.client.PublishPolicy(t.Context(), api.NewUserCreatePolicyInputPublishPolicyRequest(api.UserCreatePolicyInput{
-		Policy: api.SignUpPolicyNameSignUp,
-		Config: signUp,
-	}), api.PublishPolicyParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
-	require.Equal(t, signUp, userCreatePolicy(t, published).Config)
+	app.publishSignUp(t, signUp)
 	deployPrimary(t, project.ID)
 	return app
+}
+
+func (a *loginApp) publishSignUp(t *testing.T, config api.UserCreateConfig) {
+	t.Helper()
+	published, err := a.client.PublishPolicy(t.Context(), api.NewUserCreatePolicyInputPublishPolicyRequest(api.UserCreatePolicyInput{
+		Policy: api.SignUpPolicyNameSignUp,
+		Config: config,
+	}), api.PublishPolicyParams{ProjectID: api.ProjectID(a.project.ID)})
+	require.NoError(t, err)
+	require.Equal(t, config, userCreatePolicy(t, published).Config)
 }
 
 // setCaptchaSecret also deploys, because a deployment freezes the variables.
@@ -317,28 +319,54 @@ func (a *loginApp) createSignUp(t *testing.T, req *api.CreateSignUpRequest) any 
 // startSignIn asks what the sign-in page can offer.
 func (a *loginApp) startSignIn(t *testing.T) *api.SignInResponse {
 	t.Helper()
-	res, err := a.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.AppOrigin(a.origin)}, api.CreateSignInParams{ProjectID: api.ProjectID(a.project.ID)})
-	require.NoError(t, err)
+	return a.start(t, nil)
+}
+
+// start begins a sign-in on a page that can show these actions.
+func (a *loginApp) start(t *testing.T, can api.SignInCan) *api.SignInResponse {
+	t.Helper()
+	res := a.createSignIn(t, &api.CreateSignInRequest{Can: can})
 	require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
 	return res.(*api.SignInResponse)
 }
 
 func (a *loginApp) signIn(t *testing.T, email, password string) any {
 	t.Helper()
-	res, err := a.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{
-		Origin: api.AppOrigin(a.origin), Identifier: api.NewOptString(email), Password: api.NewOptString(password),
-	}, api.CreateSignInParams{ProjectID: api.ProjectID(a.project.ID)})
+	return a.createSignIn(t, &api.CreateSignInRequest{Identifier: api.NewOptString(email), Password: api.NewOptString(password)})
+}
+
+func (a *loginApp) createSignIn(t *testing.T, req *api.CreateSignInRequest) any {
+	t.Helper()
+	req.Origin = api.AppOrigin(a.origin)
+	res, err := a.client.CreateSignIn(t.Context(), req, api.CreateSignInParams{ProjectID: api.ProjectID(a.project.ID)})
 	require.NoError(t, err)
 	return res
 }
 
+// verify sends the browser's passkey, or nothing when credential is empty.
 func (a *loginApp) verify(t *testing.T, attempt api.AttemptID, credential string) any {
 	t.Helper()
-	req := &api.VerifySignInRequest{Origin: api.AppOrigin(a.origin)}
+	req := &api.VerifySignInRequest{}
 	if credential != "" {
 		req.Passkey.Set = true
 		require.NoError(t, json.Unmarshal([]byte(credential), &req.Passkey.Value))
 	}
+	return a.verifySignIn(t, attempt, req)
+}
+
+// prove sends a password, with its identifier unless that is empty.
+func (a *loginApp) prove(t *testing.T, attempt api.AttemptID, identifier, password string) any {
+	t.Helper()
+	req := &api.VerifySignInRequest{Password: api.NewOptString(password)}
+	if identifier != "" {
+		req.Identifier = api.NewOptString(identifier)
+	}
+	return a.verifySignIn(t, attempt, req)
+}
+
+func (a *loginApp) verifySignIn(t *testing.T, attempt api.AttemptID, req *api.VerifySignInRequest) any {
+	t.Helper()
+	req.Origin = api.AppOrigin(a.origin)
 	res, err := a.client.VerifySignIn(t.Context(), req, api.VerifySignInParams{ProjectID: api.ProjectID(a.project.ID), AttemptID: attempt})
 	require.NoError(t, err)
 	return res
@@ -353,7 +381,7 @@ func (a *loginApp) done(t *testing.T, res any) {
 	assert.Empty(t, step.Actions)
 }
 
-func (a *loginApp) asksPasskey(t *testing.T, res any, action api.SignInActionType) *api.SignInResponse {
+func (a *loginApp) asks(t *testing.T, res any, action api.SignInActionType) *api.SignInResponse {
 	t.Helper()
 	require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
 	step := res.(*api.SignInResponse)

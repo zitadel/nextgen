@@ -11,6 +11,8 @@ properties:
     $ref: ../sign_ins/app-origin.yaml
   client:
     $ref: ../sign_ins/sign-in-client.yaml
+  can:
+    $ref: ../sign_ins/sign-in-can.yaml
   schema:
     type: string
     minLength: 1

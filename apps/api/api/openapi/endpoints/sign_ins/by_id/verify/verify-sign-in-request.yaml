@@ -1,7 +1,10 @@
 title: VerifySignInRequest
 type: object
 additionalProperties: false
-description: The next proof for a sign-in in progress, a password or a passkey.
+description: |
+  The next step of a sign-in in progress. Send one of `password`, `passkey`,
+  `redirect` and `attributes`, whichever action the person chose. Send none of
+  them after the person comes back from an identity provider.
 required:
   - origin
 properties:
@@ -20,3 +23,34 @@ properties:
     description: The password the person typed. Keep it out of your logs.
   passkey:
     $ref: ../../passkey-credential.yaml
+  redirect:
+    title: SignInRedirect
+    type: object
+    additionalProperties: false
+    description: Starts a sign-in with an identity provider.
+    required:
+      - connection
+      - return_to
+    properties:
+      connection:
+        type: string
+        minLength: 1
+        maxLength: 200
+        description: The `slug` of the action's `connection`.
+        example: google
+      return_to:
+        type: string
+        minLength: 1
+        maxLength: 2048
+        description: |
+          The page of your login the person comes back to, on the same origin.
+          On that page, call `verifySignIn` with the same `attempt_id` and no
+          proof. Keep the `attempt_id` in a cookie of your own and never read it
+          from the address, or a stranger can hand somebody their own sign-in.
+        example: https://shop.example.com/login
+  attributes:
+    type: object
+    additionalProperties: true
+    description: |
+      What the person entered for the action `collect`. It creates the account,
+      tied to the provider they came back from.

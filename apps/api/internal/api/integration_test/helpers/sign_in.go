@@ -56,5 +56,8 @@ func (h *Harness) newSignInService(t testing.TB) service.SignInService {
 		Variables:   h.EnsureVariableService(t),
 		Keys:        h.EnsureKeyService(t),
 		Turnstile:   service.NewTurnstileVerifier(provider.Client(), provider.URL),
+
+		IDPConnections: h.EnsureIDPConnectionService(t),
+		HTTPClient:     h.EnsureHttpClient(t),
 	})
 }

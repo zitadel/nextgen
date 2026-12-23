@@ -26,6 +26,14 @@ properties:
       draw them all and let the person choose. Until a first proof succeeded
       they depend on the project only and say nothing about the person signing
       in. Empty once `state` is `done`.
+  fields:
+    type: array
+    items:
+      $ref: sign-in-field.yaml
+    description: |
+      What to ask the person for, in this order: on a sign-up page, or for the
+      action `collect`. The user schema decides it, with `x-sign-up`. Send the
+      values as `attributes`.
   captcha:
     title: SignUpCaptcha
     type: object

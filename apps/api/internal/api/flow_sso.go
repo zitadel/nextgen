@@ -50,7 +50,10 @@ func ssoBindingCookieName(secure bool) string {
 // time already spent on the step; a lingering cookie is inert, the record
 // holds only the hash of its nonce.
 func ssoBindingSetCookie(ctx context.Context, nonce string) string {
-	secure := cookieSecureFromContext(ctx)
+	return ssoBindingCookie(nonce, cookieSecureFromContext(ctx))
+}
+
+func ssoBindingCookie(nonce string, secure bool) string {
 	return (&http.Cookie{
 		Name:     ssoBindingCookieName(secure),
 		Value:    nonce,

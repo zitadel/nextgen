@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/idp"
@@ -367,29 +366,14 @@ type ssoLinkAction struct {
 func (a *ssoLinkAction) Prepare(context.Context) error { return nil }
 
 func (a *ssoLinkAction) Apply(ctx context.Context, stmts AllStatements) error {
-	link := &domain.IDPIdentityLink{
+	link, err := linkProviderAccount(ctx, stmts, &domain.IDPIdentityLink{
 		ProjectID:    a.bind.ProjectID,
 		ConnectionID: a.bind.ConnectionID,
 		Subject:      a.subject,
 		UserID:       a.bind.UserID,
-	}
-	if err := stmts.CreateIDPIdentityLink(ctx, link); err != nil {
-		if _, ok := errors.AsType[*database.UniqueError](err); ok {
-			// Another sign-in linked the subject first.
-			return domain.ErrUserAlreadyExists().WithParent(err)
-		}
-		return fmt.Errorf("create sso user: link identity: %w", err)
-	}
-	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
-		Type:       domain.EventTypeIDPIdentityLinkCreated,
-		Category:   domain.EventCategoryEntity,
-		ProjectID:  link.ProjectID,
-		EntityType: "identity_link",
-		EntityID:   link.ID,
-		UserID:     link.UserID,
-		Payload:    domain.IDPIdentityLinkCreatedPayload{ConnectionID: link.ConnectionID, UserID: link.UserID},
-	}); err != nil {
-		return fmt.Errorf("create sso user: emit identity link created: %w", err)
+	})
+	if err != nil {
+		return err
 	}
 	bind := a.bind
 	bind.LinkID = link.ID
@@ -404,19 +388,12 @@ var _ UserAction = (*ssoLinkAction)(nil)
 // values, and team-unique values of users with no team. A row of a team does
 // not collide, so it does not count.
 func (r *FlowSSOIdentityResolver) FindUniqueOwner(ctx context.Context, projectID, userSchemaURL, attribute string, value any) (string, error) {
-	user, err := r.db.Statements().GetUser(ctx,
-		database.Equal(database.Col(domain.UserFieldProjectID), projectID),
-		UserQueryOptions{
-			Attributes:           []domain.Attribute{{Key: domain.AttributeKey(attribute), Value: value}},
-			UniqueAttributesOnly: true,
-			UniqueTeamID:         new(""),
-		},
-	)
-	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
-		return "", nil
-	}
+	user, err := uniqueValueOwner(ctx, r.db.Statements(), projectID, attribute, value)
 	if err != nil {
 		return "", fmt.Errorf("find unique owner: %w", err)
+	}
+	if user == nil {
+		return "", nil
 	}
 	// The unique index has no schema column, so the owner can be a user of another
 	// schema that also marks the property project-unique. The flow cannot
@@ -437,17 +414,7 @@ func (r *FlowSSOIdentityResolver) FindUniqueOwner(ctx context.Context, projectID
 // the user bound by their external sign-in has a passkey; see there why that
 // is accepted.
 func (r *FlowSSOIdentityResolver) UserHasPasskey(ctx context.Context, projectID, userID string) (bool, error) {
-	opts := &database.ListOptions[domain.UserPasskeyField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
-			database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
-		),
-	}
-	result, err := r.db.Statements().ListUserPasskeys(ctx, opts.WithLimit(1))
-	if err != nil {
-		return false, fmt.Errorf("read user passkeys: %w", err)
-	}
-	return len(result.Items) > 0, nil
+	return userHasPasskey(ctx, r.db.Statements(), projectID, userID)
 }
 
 // storedUserSchemaMatches compares a stored user's schema with the flow's.

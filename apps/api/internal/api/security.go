@@ -896,9 +896,12 @@ func claimedOriginFromContext(ctx context.Context) (origin string, vouched, ok b
 // a forwarded host of the page's choosing (it is not a CORS-safelisted header).
 func cookieSecureFromContext(ctx context.Context) bool {
 	origin, _, ok := claimedOriginFromContext(ctx)
-	if !ok {
-		return true
-	}
+	return !ok || cookieSecure(origin)
+}
+
+// cookieSecure is the answer of [cookieSecureFromContext] for a browser on
+// origin.
+func cookieSecure(origin string) bool {
 	u, err := url.Parse(origin)
 	if err != nil || u.Hostname() == "" {
 		return true

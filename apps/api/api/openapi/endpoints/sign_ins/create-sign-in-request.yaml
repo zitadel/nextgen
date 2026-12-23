@@ -12,6 +12,8 @@ properties:
     $ref: app-origin.yaml
   client:
     $ref: sign-in-client.yaml
+  can:
+    $ref: sign-in-can.yaml
   identifier:
     type: string
     maxLength: 320

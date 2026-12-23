@@ -1,0 +1,520 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"slices"
+
+	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/flowengine"
+	"github.com/zitadel/nextgen/internal/idp"
+	"github.com/zitadel/nextgen/internal/maputil"
+	"github.com/zitadel/nextgen/internal/storage/database"
+)
+
+// The sign-in with an identity provider. The person leaves with redirect. The
+// provider's callback ([FlowSSOCallback]) parks what it said on the attempt,
+// and the first call after they are back settles it: they are signed in, get an
+// account, are asked for what the provider did not say, or are sent to an
+// account that exists.
+
+// addProviders offers the providers keep accepts, all of them without one. One
+// the release does not pin, or that is gone, is left out.
+func (s *signInService) addProviders(ctx context.Context, actions *actionList, projectID string, slugs []string, keep func(domain.FlowSSOProvider) bool) error {
+	if len(slugs) == 0 {
+		return nil
+	}
+	pins, err := runtimePins(ctx, domain.ReleasePointerKindIDP)
+	if err != nil {
+		return err
+	}
+	for _, slug := range slugs {
+		pin, ok := pins[slug]
+		if !ok {
+			continue
+		}
+		connection, err := s.connections.GetRevision(ctx, projectID, pin.RevisionID)
+		if errors.Is(err, domain.ErrIDPConnectionNotFound()) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		provider, err := flowSSOProvider(connection)
+		if err != nil {
+			return err
+		}
+		if (keep == nil || keep(provider)) && actions.wants(domain.SignInActionRedirect) {
+			actions.add(SignInAction{Type: domain.SignInActionRedirect, Connection: &provider})
+		}
+	}
+	return nil
+}
+
+// redirect sends the person to a provider the project offers.
+func (s *signInService) redirect(ctx context.Context, in SignInRedirect, attempt *domain.AuthAttempt, schemas []signInSchema) (*SignInResult, error) {
+	offered := &actionList{can: []domain.SignInActionType{domain.SignInActionRedirect}}
+	if slices.Contains(enabledMethods(schemas).providers, in.Connection) {
+		if err := s.addProviders(ctx, offered, attempt.ProjectID, []string{in.Connection}, nil); err != nil {
+			return nil, err
+		}
+	}
+	if len(offered.actions) == 0 {
+		return nil, domain.ErrSignInMethodNotAllowed()
+	}
+	started, err := s.redirects.Issue(ctx, flowengine.IssueSSORedirectInput{
+		ProjectID:     attempt.ProjectID,
+		AttemptID:     attempt.ID,
+		ProviderSlug:  in.Connection,
+		FlowSSOReturn: domain.FlowSSOReturn{RedirectURI: in.RedirectURI, ReturnTarget: in.ReturnTo},
+	})
+	if errors.Is(err, domain.ErrFlowSSOUnavailable(nil)) {
+		return nil, domain.ErrSignInProviderFailed(err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	offered.actions[0].URL, offered.actions[0].BindingNonce = started.RedirectURL, started.BindingNonce
+	return offered.result(attempt)
+}
+
+// providerAnswer is what a provider said, parked on the attempt.
+type providerAnswer struct {
+	domain.SSOCallbackResult
+	checkID    string
+	connection *domain.IDPConnection
+	// creates is false for a connection that only signs in people who have an
+	// account.
+	creates bool
+}
+
+// collision is the parked marker of an account a provider named, while the
+// attempt is still about that account.
+func collision(attempt *domain.AuthAttempt) *domain.SSOCallbackResult {
+	check, ok := attempt.SSOCallback()
+	if !ok || check.Result == nil || check.Result.CollisionUserID == "" || check.Result.CollisionUserID != attempt.ResolvedUserID() {
+		return nil
+	}
+	return check.Result
+}
+
+// settleProvider takes the sign-in further with what a provider answered since
+// the last call, or with what the person entered for it, and answers where the
+// sign-in stands. An answer that leads nowhere is an error once: it is gone
+// before the error is returned, so the next call lists the actions again.
+func (s *signInService) settleProvider(ctx context.Context, in SignInInput, attempt *domain.AuthAttempt, schemas []signInSchema) (*SignInResult, error) {
+	if err := attempt.PrepareChallenge(domain.AuthCheckTypeSSOCallback); err != nil {
+		return nil, err
+	}
+	check, ok := attempt.SSOCallback()
+	if !ok || check.Result == nil || check.Result.CollisionUserID != "" {
+		if in.Attributes != nil {
+			return nil, domain.ErrAuthAttemptInvalidState()
+		}
+		return s.advance(ctx, in.Origin, attempt, schemas)
+	}
+	result, err := s.settleAnswer(ctx, in, attempt, schemas, check)
+	if leadsNowhere(err) {
+		dropErr := s.db.Statements().DeleteSSOCallback(ctx, attempt.ProjectID, attempt.ID, check.ID)
+		if dropErr != nil && !errors.Is(dropErr, domain.ErrSSOStateInvalid()) {
+			return nil, domain.ErrInternal(dropErr).WithMessage("failed to drop the answer of the provider")
+		}
+	}
+	return result, err
+}
+
+// leadsNowhere tells a provider's answer that nobody can sign in with from a
+// call that went wrong and can be repeated.
+func leadsNowhere(err error) bool {
+	return errors.Is(err, domain.ErrSignInProviderCancelled()) ||
+		errors.Is(err, domain.ErrSignInProviderFailed(nil)) ||
+		errors.Is(err, domain.ErrSignInProviderDataRejected()) ||
+		errors.Is(err, domain.ErrSignInNoAccount(nil)) ||
+		errors.Is(err, domain.ErrSignInRefused(nil))
+}
+
+func (s *signInService) settleAnswer(ctx context.Context, in SignInInput, attempt *domain.AuthAttempt, schemas []signInSchema, check *domain.SSOCallbackCheck) (*SignInResult, error) {
+	if check.Result.IsError() {
+		if check.Result.ErrorKey == flowengine.StepErrorSSOCancelled {
+			return nil, domain.ErrSignInProviderCancelled()
+		}
+		// The callback logged the cause.
+		return nil, domain.ErrSignInProviderFailed(nil)
+	}
+
+	answer := providerAnswer{SSOCallbackResult: *check.Result, checkID: check.ID}
+	var err error
+	answer.connection, err = s.connections.GetRevision(ctx, attempt.ProjectID, answer.ConnectionRevisionID)
+	if errors.Is(err, domain.ErrIDPConnectionNotFound()) {
+		return nil, domain.ErrSignInProviderFailed(err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	parsed, err := idp.ParseConnection(answer.connection.RevisionID, answer.connection.Document)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the connection of the provider")
+	}
+	answer.creates = !parsed.CreationDisabled
+
+	link, err := s.db.Statements().GetIDPIdentityLink(ctx, database.And(
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), attempt.ProjectID),
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldConnectionID), answer.connection.ID),
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldSubject), answer.Subject),
+	))
+	if err != nil && !isNoRowFound(err) {
+		return nil, domain.ErrInternal(err).WithMessage("failed to look up whose provider account this is")
+	}
+	linked := err == nil
+	if proven := attempt.IsCompleted() || attempt.RequirementsUnmet; proven && (!linked || link.UserID != attempt.ResolvedUserID()) {
+		// The person who proved who they are has another provider account.
+		return nil, domain.ErrSignInRefused(nil)
+	}
+	if !linked {
+		return s.settleStranger(ctx, in, attempt, schemas, answer)
+	}
+	err = s.bind(ctx, &bindProviderAction{attempt: attempt, checkID: check.ID, userID: link.UserID, link: link})
+	return s.advanceBound(ctx, in.Origin, attempt, schemas, err)
+}
+
+// settleStranger settles a provider account that is linked to nobody here: the
+// person proves an account that has their data already, or gets a new one.
+func (s *signInService) settleStranger(ctx context.Context, in SignInInput, attempt *domain.AuthAttempt, schemas []signInSchema, answer providerAnswer) (*SignInResult, error) {
+	candidates := slices.DeleteFunc(slices.Clone(schemas), func(schema signInSchema) bool {
+		return !slices.Contains(schema.providers, answer.connection.Slug) || (attempt.SignIn.Schema != "" && schema.name != attempt.SignIn.Schema)
+	})
+	var fields []domain.FlowField
+	attributes := map[string]any{}
+	if in.Attributes != nil {
+		if len(candidates) != 1 {
+			return nil, domain.ErrAuthAttemptInvalidState()
+		}
+		claims := domain.NewProviderClaims(candidates[0].document, answer.SSOCallbackResult)
+		var err error
+		if fields, err = domain.SignUpFields(candidates[0].document); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read the sign-up fields of the user schema")
+		}
+		var changed string
+		if attributes, changed = claims.Merge(in.Attributes, fields); changed != "" {
+			return nil, domain.ErrRequestInvalid().
+				WithMessage(fmt.Sprintf("the provider verified %q, so it cannot be changed", changed)).
+				WithDetails(domain.RequestInvalidFieldDetails{Field: changed})
+		}
+	}
+	// The values are looked up before the account is created, and once more when
+	// somebody else took one of them in between.
+	for retried := false; ; retried = true {
+		result, found, err := s.settleOwner(ctx, in, attempt, schemas, candidates, answer, attributes)
+		if found || err != nil {
+			return result, err
+		}
+		if !answer.creates || len(candidates) != 1 {
+			return nil, domain.ErrSignInNoAccount(nil)
+		}
+		if _, err := s.signUps.OpenChallenge(ctx, attempt.ProjectID); errors.Is(err, domain.ErrSignUpClosed()) {
+			return nil, domain.ErrSignInNoAccount(err)
+		} else if err != nil {
+			return nil, err
+		}
+		schema := candidates[0]
+		claims := domain.NewProviderClaims(schema.document, answer.SSOCallbackResult)
+		if in.Attributes == nil {
+			if claims.Rejected() {
+				return nil, domain.ErrSignInProviderDataRejected()
+			}
+			if !claims.Complete() {
+				return collect(attempt, schema, claims)
+			}
+			attributes = claims.Attributes()
+		}
+		err = s.createFromProvider(ctx, attempt, schema, answer, attributes)
+		switch {
+		case errors.Is(err, domain.ErrUserAlreadyExists()) && !retried:
+			continue
+		case domain.IsUserInvalid(err) && in.Attributes == nil:
+			return collect(attempt, schema, claims)
+		}
+		return s.advanceBound(ctx, in.Origin, attempt, schemas, err)
+	}
+}
+
+// collect asks for what an account needs beyond what the provider said.
+func collect(attempt *domain.AuthAttempt, schema signInSchema, claims domain.ProviderClaims) (*SignInResult, error) {
+	fields, err := domain.SignUpFields(schema.document)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the sign-up fields of the user schema")
+	}
+	actions := newActionList(attempt)
+	if actions.wants(domain.SignInActionCollect) {
+		actions.add(SignInAction{Type: domain.SignInActionCollect})
+	}
+	result, err := actions.result(attempt)
+	if err != nil {
+		return nil, err
+	}
+	result.Fields = claims.Prefill(fields)
+	return result, nil
+}
+
+// settleOwner looks for an account that has one of the values nobody else may
+// have. The provider's word does not open it: the sign-in is tied to that
+// account, and its owner proves it with a way in of their own.
+func (s *signInService) settleOwner(ctx context.Context, in SignInInput, attempt *domain.AuthAttempt, schemas, candidates []signInSchema, answer providerAnswer, entered map[string]any) (_ *SignInResult, found bool, err error) {
+	stmts := s.db.Statements()
+	for _, schema := range candidates {
+		claims := domain.NewProviderClaims(schema.document, answer.SSOCallbackResult)
+		values := claims.Attributes()
+		if in.Attributes != nil {
+			values = entered
+		}
+		for _, path := range domain.UniquePaths(schema.document, values) {
+			value, _ := maputil.GetNested[any](values, domain.AttributeKey(path).Nodes())
+			owner, err := uniqueValueOwner(ctx, stmts, attempt.ProjectID, path, value)
+			if err != nil {
+				return nil, false, domain.ErrInternal(err).WithMessage("failed to look up unique attributes in the database")
+			}
+			if owner == nil {
+				continue
+			}
+			ref, err := s.ownerRef(ctx, owner)
+			if err != nil {
+				return nil, false, err
+			}
+			// What they typed or the provider verified tells them nothing new.
+			typed, _ := maputil.GetNested[any](in.Attributes, domain.AttributeKey(path).Nodes())
+			known := ref.Identifier != "" && value == any(ref.Identifier) && (claims.Verified(path, value) || typed == value)
+			err = s.bind(ctx, &bindProviderAction{attempt: attempt, checkID: answer.checkID, userID: owner.ID, collision: &domain.SSOCallbackResult{
+				ConnectionRevisionID: answer.ConnectionRevisionID,
+				CollisionUserID:      owner.ID,
+				IdentifierKnown:      known,
+			}})
+			result, err := s.advanceBound(ctx, in.Origin, attempt, schemas, err)
+			return result, true, err
+		}
+	}
+	return nil, false, nil
+}
+
+// ownerRef reads the login name of an account by its own user schema.
+func (s *signInService) ownerRef(ctx context.Context, user *domain.User) (domain.UserRef, error) {
+	schema, err := s.schemas.GetJSONSchemaByID(ctx, user.ProjectID, user.SchemaURL)
+	if err != nil {
+		return domain.UserRef{}, domain.ErrInternal(err).WithMessage("failed to read the user schema of an account")
+	}
+	return domain.ResolveUserRef(user, schema.Schema), nil
+}
+
+// askOwner lists the ways the owner of the account a provider named can prove
+// it. The provider that named it is none of them.
+func (s *signInService) askOwner(ctx context.Context, origin url.URL, attempt *domain.AuthAttempt, methods signInWays, schemas []signInSchema) (*SignInResult, error) {
+	marker, stmts, actions := collision(attempt), s.db.Statements(), newActionList(attempt)
+	if methods.password && actions.wants(domain.SignInActionPassword) {
+		action := SignInAction{Type: domain.SignInActionPassword}
+		if marker.IdentifierKnown {
+			user, err := activeUser(ctx, stmts, attempt.ProjectID, marker.CollisionUserID)
+			if err != nil || user == nil {
+				return nil, domain.ErrInternal(err).WithMessage("failed to get the user who signs in")
+			}
+			ref, err := s.ownerRef(ctx, user)
+			if err != nil {
+				return nil, err
+			}
+			identifier, err := loginName(schemas)
+			if err != nil {
+				return nil, err
+			}
+			identifier.Value, identifier.ReadOnly = &ref.Identifier, true
+			action.Identifier = &identifier
+		}
+		actions.add(action)
+	}
+	if methods.passkey {
+		// Shows that this account has a passkey, to somebody whose provider
+		// account carries its data. Offering one that does not exist would
+		// leave its owner stuck.
+		has, err := userHasPasskey(ctx, stmts, attempt.ProjectID, marker.CollisionUserID)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to list the passkeys of the user")
+		}
+		if has && actions.wants(domain.SignInActionPasskey) {
+			action, err := s.passkeyCeremony(ctx, attempt, PasskeyChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{origin}})
+			if err != nil {
+				return nil, err
+			}
+			actions.add(action)
+		}
+	}
+	named, err := s.connections.GetRevision(ctx, attempt.ProjectID, marker.ConnectionRevisionID)
+	if err != nil && !errors.Is(err, domain.ErrIDPConnectionNotFound()) {
+		return nil, err
+	}
+	if err := s.addProviders(ctx, actions, attempt.ProjectID, enabledMethods(schemas).providers, func(provider domain.FlowSSOProvider) bool {
+		return (named == nil || provider.ConnectionID != named.ID) && methods.allowConnection(provider.ConnectionID)
+	}); err != nil {
+		return nil, err
+	}
+	return actions.result(attempt)
+}
+
+// createFromProvider creates the account, links it to the provider account and
+// ties the attempt to it, all or nothing.
+func (s *signInService) createFromProvider(ctx context.Context, attempt *domain.AuthAttempt, schema signInSchema, answer providerAnswer, attributes map[string]any) error {
+	userID, err := s.db.Statements().NewManagedID(string(domain.PrefixUser))
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to mint a user id")
+	}
+	newUser := NewCreateUserAction(CreateUserInput{ProjectID: attempt.ProjectID, SchemaURL: schema.id, Attributes: attributes, ID: userID}, s.schemas)
+	bind := &bindProviderAction{attempt: attempt, checkID: answer.checkID, userID: userID, link: &domain.IDPIdentityLink{
+		ProjectID:    attempt.ProjectID,
+		ConnectionID: answer.connection.ID,
+		Subject:      answer.Subject,
+		UserID:       userID,
+	}}
+	// The parked answer is claimed before the user is created, so a concurrent
+	// call on the same attempt loses on it, and not on a unique value.
+	err = s.users.ApplyActions(ctx, &claimProviderAnswer{bind}, newUser, bind)
+	if unique, ok := errors.AsType[*database.UniqueError](err); ok {
+		emitUserCreateFailedBestEffort(ctx, s.db.Statements(), attempt.ProjectID, unique)
+	}
+	return err
+}
+
+func (s *signInService) bind(ctx context.Context, action *bindProviderAction) error {
+	return s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if err := (&claimProviderAnswer{action}).Apply(ctx, tx.Statements()); err != nil {
+			return err
+		}
+		return action.Apply(ctx, tx.Statements())
+	})
+}
+
+// advanceBound goes on with the person a provider named, unless tying them to
+// the attempt failed.
+func (s *signInService) advanceBound(ctx context.Context, origin string, attempt *domain.AuthAttempt, schemas []signInSchema, err error) (*SignInResult, error) {
+	switch {
+	case errors.Is(err, domain.ErrSSOStateInvalid()), errors.Is(err, &database.GuardError{Guard: database.GuardAuthAttemptUser}):
+		// A concurrent call settled the answer, or proved another person.
+		return nil, domain.ErrAuthAttemptInvalidState().WithParent(err)
+	case err != nil:
+		return nil, err
+	}
+	attempt, err = s.attempts.GetByID(ctx, attempt.ProjectID, attempt.ID)
+	if err != nil {
+		return nil, err
+	}
+	return s.advance(ctx, origin, attempt, schemas)
+}
+
+// claimProviderAnswer takes the parked answer off the attempt, or leaves only
+// the marker of a collision. Exactly one of two concurrent calls succeeds.
+type claimProviderAnswer struct{ bind *bindProviderAction }
+
+func (a *claimProviderAnswer) Prepare(context.Context) error { return nil }
+
+func (a *claimProviderAnswer) Apply(ctx context.Context, stmts AllStatements) error {
+	attempt := a.bind.attempt
+	if a.bind.collision != nil {
+		return stmts.MarkSSOCallbackCollision(ctx, attempt.ProjectID, attempt.ID, a.bind.checkID, *a.bind.collision)
+	}
+	return stmts.DeleteSSOCallback(ctx, attempt.ProjectID, attempt.ID, a.bind.checkID)
+}
+
+// bindProviderAction ties the person a provider named to the attempt. It takes
+// the place of a login name that was typed before and proves nothing; storage
+// refuses to replace a person who proved who they are.
+type bindProviderAction struct {
+	attempt *domain.AuthAttempt
+	checkID string
+	userID  string
+	// link proves the person. One without an id is created here.
+	link *domain.IDPIdentityLink
+	// collision marks an account that only has the same data. It proves
+	// nothing, as a typed login name does.
+	collision *domain.SSOCallbackResult
+}
+
+func (a *bindProviderAction) Prepare(context.Context) error { return nil }
+
+func (a *bindProviderAction) Apply(ctx context.Context, stmts AllStatements) error {
+	link := a.link
+	if link != nil && link.ID == "" {
+		var err error
+		if link, err = linkProviderAccount(ctx, stmts, link); err != nil {
+			return err
+		}
+	}
+	if a.attempt.ResolvedUserID() != a.userID {
+		if _, err := recordDirectAuthFactor(ctx, stmts, a.attempt, &domain.AuthFactorUser{UserID: a.userID}, a.userID); err != nil {
+			return err
+		}
+	}
+	if link == nil {
+		return nil
+	}
+	_, err := recordDirectAuthFactor(ctx, stmts, a.attempt, &domain.AuthFactorSSO{ConnectionID: link.ConnectionID, LinkID: link.ID, AttemptID: a.attempt.ID}, a.userID)
+	return err
+}
+
+var (
+	_ UserAction = (*claimProviderAnswer)(nil)
+	_ UserAction = (*bindProviderAction)(nil)
+)
+
+// linkProviderAccount stores whose provider account this is. An account
+// somebody linked first is [domain.ErrUserAlreadyExists].
+func linkProviderAccount(ctx context.Context, stmts AllStatements, link *domain.IDPIdentityLink) (*domain.IDPIdentityLink, error) {
+	stored := *link
+	if err := stmts.CreateIDPIdentityLink(ctx, &stored); err != nil {
+		if _, ok := errors.AsType[*database.UniqueError](err); ok {
+			return nil, domain.ErrUserAlreadyExists().WithParent(err)
+		}
+		return nil, fmt.Errorf("link provider account: %w", err)
+	}
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeIDPIdentityLinkCreated,
+		Category:   domain.EventCategoryEntity,
+		ProjectID:  stored.ProjectID,
+		EntityType: "identity_link",
+		EntityID:   stored.ID,
+		UserID:     stored.UserID,
+		Payload:    domain.IDPIdentityLinkCreatedPayload{ConnectionID: stored.ConnectionID, UserID: stored.UserID},
+	}); err != nil {
+		return nil, fmt.Errorf("link provider account: emit identity link created: %w", err)
+	}
+	return &stored, nil
+}
+
+// uniqueValueOwner is the user a new user with this value would collide with,
+// nil when there is none. Such a user has no team yet, so a value that is
+// unique per team counts only among the users without one.
+func uniqueValueOwner(ctx context.Context, stmts AllStatements, projectID, attribute string, value any) (*domain.User, error) {
+	user, err := stmts.GetUser(ctx,
+		database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+		UserQueryOptions{
+			Attributes:           []domain.Attribute{{Key: domain.AttributeKey(attribute), Value: value}},
+			UniqueAttributesOnly: true,
+			UniqueTeamID:         new(""),
+		},
+	)
+	if isNoRowFound(err) {
+		return nil, nil
+	}
+	return user, err
+}
+
+func userHasPasskey(ctx context.Context, stmts AllStatements, projectID, userID string) (bool, error) {
+	opts := &database.ListOptions[domain.UserPasskeyField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
+			database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
+		),
+	}
+	result, err := stmts.ListUserPasskeys(ctx, opts.WithLimit(1))
+	if err != nil {
+		return false, fmt.Errorf("read user passkeys: %w", err)
+	}
+	return len(result.Items) > 0, nil
+}

@@ -4060,8 +4060,8 @@
         "x-zitadel-availability": "project",
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
-        "summary": "Continue a sign-in with the next proof",
-        "description": "Checks the next proof of a sign-in in progress: a password, or the browser's\nanswer to the passkey `options` the sign-in returned last. For a sign-up\nwithout a password, that answer creates the account. Without a proof, it\nanswers where the sign-in stands, with fresh `options`.\n",
+        "summary": "Continue a sign-in with the next step",
+        "description": "Takes the next step of a sign-in in progress, the one the person chose from\nthe last answer's `actions`:\n\n- a password, or the browser's answer to the passkey `options`. For a\n  sign-up without a password, that answer creates the account.\n- `redirect`, to sign in with an identity provider. The answer has the `url`\n  to go to. The provider sends the person back to `return_to`; call this\n  again from there, without a proof.\n- `attributes`, for what the provider did not say.\n\nWithout any of them, it answers where the sign-in stands, with fresh\npasskey `options`. A provider that failed, or a person who said no there, is\none `403` with `sign_in.provider_failed` or `sign_in.provider_cancelled`,\nand the call after it lists the actions again.\n\nWhen the provider names somebody who has an account already, nobody is\nsigned in: the actions are then the ways that person proves the account is\ntheirs.\n\nA sign-in keeps the settings it started with. What you deploy meanwhile\napplies to the next one.\n",
         "tags": [
           "Sign In"
         ],
@@ -4148,7 +4148,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Create an account from your own sign-up page",
-        "description": "Creates an account for a stranger and signs them in. Use `createUser`\n(`POST /users`) for people your application already knows.\n\nCall it without `attributes` before you draw the page. It creates no account\nand answers what the project asks for: the `actions` to offer and the\n`captcha`. Then send what the person entered, with the `attempt_id` of that\nanswer.\n\nWith a `password`, this call creates the account. Without one, it answers the\naction `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`)\ncreates the account together with the passkey the person set up.\n\nThe project's `sign_up` policy decides whether sign-up is open and which\ncaptcha applies. A closed sign-up answers `403` with `sign_up.closed`. A\nsolved captcha is good for one try, also when the sign-up then fails, so ask\nagain before a retry. One that was not solved answers `403` with\n`sign_up.captcha_refused`.\n\nCall it from your server with the project secret.\n",
+        "description": "Creates an account for a stranger and signs them in. Use `createUser`\n(`POST /users`) for people your application already knows.\n\nCall it without `attributes` before you draw the page. It creates no account\nand answers what the project asks for: the `fields` of the form, the\n`actions` to offer and the `captcha`. Then send what the person entered,\nwith the `attempt_id` of that answer. For the action `redirect`, call\n`verifySignIn` with that `attempt_id` instead.\n\nWith a `password`, this call creates the account. Without one, it answers the\naction `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`)\ncreates the account together with the passkey the person set up.\n\nThe project's `sign_up` policy decides whether sign-up is open and which\ncaptcha applies. A closed sign-up answers `403` with `sign_up.closed`. A\nsolved captcha is good for one try, also when the sign-up then fails, so ask\nagain before a retry. One that was not solved answers `403` with\n`sign_up.captcha_refused`.\n\nCall it from your server with the project secret.\n",
         "tags": [
           "Sign In"
         ],
@@ -34093,6 +34093,35 @@
           }
         }
       },
+      "sign-in-action-type": {
+        "title": "SignInActionType",
+        "type": "string",
+        "enum": [
+          "password",
+          "passkey",
+          "passkey_register",
+          "redirect",
+          "collect"
+        ],
+        "description": "- `password`: ask for the login name and the password. Without an `identifier`\n  on the action, the person is known already: ask for the password only.\n- `passkey`: ask for a passkey the person has, with\n  `navigator.credentials.get`.\n- `passkey_register`: set up a new passkey, with\n  `navigator.credentials.create`. You get it for a sign-up without a\n  password, or because the project requires a second factor and the person\n  has none.\n- `redirect`: sign in with the identity provider in `connection`. One action\n  per provider.\n- `collect`: the provider did not say everything an account needs. Ask for\n  the `fields` of the answer.\n"
+      },
+      "sign-in-can": {
+        "type": "array",
+        "uniqueItems": true,
+        "minItems": 1,
+        "maxItems": 32,
+        "items": {
+          "$ref": "#/components/schemas/sign-in-action-type"
+        },
+        "description": "The actions your login page has a screen for. The answers of this sign-in list\nno other. When none of them takes the person further, the call answers `403`\nwith `sign_in.action_not_supported` and names what is missing. It never signs\na person in with less.\n\nRemembered with the sign-in, so only its first call takes it. Without it, you\nget `password`, `passkey` and `passkey_register`.\n",
+        "example": [
+          "password",
+          "passkey",
+          "passkey_register",
+          "redirect",
+          "collect"
+        ]
+      },
       "create-sign-in-request": {
         "title": "CreateSignInRequest",
         "type": "object",
@@ -34108,6 +34137,9 @@
           "client": {
             "$ref": "#/components/schemas/sign-in-client"
           },
+          "can": {
+            "$ref": "#/components/schemas/sign-in-can"
+          },
           "identifier": {
             "type": "string",
             "maxLength": 320,
@@ -34121,6 +34153,118 @@
           }
         }
       },
+      "sign-in-field": {
+        "title": "SignInField",
+        "type": "object",
+        "description": "One input of a form, read from the user schema. It carries no label: use your\nown words, or the name.\n",
+        "required": [
+          "name",
+          "type",
+          "required"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The property of the user schema. A dot is a level, so send\n`address.city` as `{\"address\": {\"city\": \"…\"}}`.\n",
+            "example": "email"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "email",
+              "password",
+              "tel",
+              "number",
+              "url",
+              "date",
+              "date_time",
+              "hidden",
+              "checkbox",
+              "select"
+            ],
+            "description": "The input to draw. `select` has its choices in `validation.enum`. Send a\n`checkbox` as a boolean, a `number` as a number and a `date_time` as an\nRFC 3339 timestamp.\n"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether an account needs a value."
+          },
+          "value": {
+            "type": "string",
+            "description": "What to fill in, for example what the identity provider said."
+          },
+          "read_only": {
+            "type": "boolean",
+            "default": false,
+            "description": "The person cannot change `value`: the identity provider verified it, and\nit says whose account this is. Any other value is refused.\n"
+          },
+          "autocomplete": {
+            "type": "string",
+            "description": "The value of the input's HTML `autocomplete` attribute.",
+            "example": "username"
+          },
+          "validation": {
+            "title": "SignInFieldValidation",
+            "type": "object",
+            "description": "What the browser can check while the person types. The server checks the\nsame rules again.\n",
+            "properties": {
+              "format": {
+                "type": "string",
+                "enum": [
+                  "email",
+                  "date-time",
+                  "uuid",
+                  "uri"
+                ]
+              },
+              "min_length": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "max_length": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "enum": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The allowed values."
+              },
+              "const": {
+                "description": "The only accepted value. On a `checkbox`, `true` means the person has\nto tick it, as for accepting terms.\n"
+              }
+            }
+          }
+        }
+      },
+      "sign-in-connection": {
+        "title": "SignInConnection",
+        "type": "object",
+        "description": "An identity provider the person can sign in with.",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "The connection's name in your project. Send it to start the sign-in.",
+            "example": "google"
+          },
+          "name": {
+            "type": "string",
+            "description": "What to write on the button.",
+            "example": "Google"
+          },
+          "template": {
+            "type": "string",
+            "description": "The template the connection was made from, to pick a logo.",
+            "example": "google"
+          }
+        }
+      },
       "sign-in-action": {
         "title": "SignInAction",
         "type": "object",
@@ -34130,18 +34274,45 @@
         ],
         "properties": {
           "type": {
-            "type": "string",
-            "enum": [
-              "password",
-              "passkey",
-              "passkey_register"
-            ],
-            "description": "- `password`: ask for the login name and the password.\n- `passkey`: ask for a passkey the person has, with\n  `navigator.credentials.get`.\n- `passkey_register`: set up a new passkey, with\n  `navigator.credentials.create`. You get it for a sign-up without a\n  password, or because the project requires a second factor and the person\n  has none.\n"
+            "$ref": "#/components/schemas/sign-in-action-type"
           },
           "options": {
             "type": "object",
             "additionalProperties": true,
             "description": "What the browser needs for a passkey, in the WebAuthn JSON form that\n`PublicKeyCredential.parseRequestOptionsFromJSON` and\n`parseCreationOptionsFromJSON` read. Send the browser's answer to\n`verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).\n\nA sign-up that only asked what to show has no options for\n`passkey_register` yet. Send the person's `attributes` without a password,\nand the answer brings them.\n"
+          },
+          "identifier": {
+            "$ref": "#/components/schemas/sign-in-field",
+            "description": "The login name to ask for with a `password`. When it is `read_only`, show\nit: the person is known, and only the password is missing.\n"
+          },
+          "password_length": {
+            "title": "SignInPasswordLength",
+            "type": "object",
+            "description": "How long a new password has to be. Set for a sign-up.",
+            "required": [
+              "min",
+              "max"
+            ],
+            "properties": {
+              "min": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "integer"
+              }
+            }
+          },
+          "connection": {
+            "$ref": "#/components/schemas/sign-in-connection",
+            "description": "The provider of a `redirect`."
+          },
+          "url": {
+            "type": "string",
+            "description": "Where to send the browser for a `redirect`. Set in the answer to the\n`verifySignIn` that named the connection.\n"
+          },
+          "set_cookie": {
+            "type": "string",
+            "description": "A `Set-Cookie` header value to pass on to the browser together with `url`.\nIt ties the provider's answer to this browser: without it, coming back\nfrom the provider signs nobody in.\n"
           }
         }
       },
@@ -34173,6 +34344,13 @@
               "$ref": "#/components/schemas/sign-in-action"
             },
             "description": "What the person can do next. Any one of them takes the sign-in further, so\ndraw them all and let the person choose. Until a first proof succeeded\nthey depend on the project only and say nothing about the person signing\nin. Empty once `state` is `done`.\n"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/sign-in-field"
+            },
+            "description": "What to ask the person for, in this order: on a sign-up page, or for the\naction `collect`. The user schema decides it, with `x-sign-up`. Send the\nvalues as `attributes`.\n"
           },
           "captcha": {
             "title": "SignUpCaptcha",
@@ -34309,6 +34487,26 @@
           }
         ]
       },
+      "sign_in-action_not_supported": {
+        "description": "The sign-in needs a step this login page cannot show.\n\nError code: sign_in.action_not_supported\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_in.action_not_supported"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "sign_in-method_not_allowed": {
         "description": "The project does not allow this sign-in method.\n\nError code: sign_in.method_not_allowed\n",
         "allOf": [
@@ -34341,6 +34539,26 @@
               "code": {
                 "type": "string",
                 "const": "sign_in.refused"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "conn-not_found": {
+        "description": "Connection: not found\n\nError code: conn.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "conn.not_found"
               }
             },
             "required": [
@@ -34398,7 +34616,7 @@
         "title": "VerifySignInRequest",
         "type": "object",
         "additionalProperties": false,
-        "description": "The next proof for a sign-in in progress, a password or a passkey.",
+        "description": "The next step of a sign-in in progress. Send one of `password`, `passkey`,\n`redirect` and `attributes`, whichever action the person chose. Send none of\nthem after the person comes back from an identity provider.\n",
         "required": [
           "origin"
         ],
@@ -34422,8 +34640,139 @@
           },
           "passkey": {
             "$ref": "#/components/schemas/passkey-credential"
+          },
+          "redirect": {
+            "title": "SignInRedirect",
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Starts a sign-in with an identity provider.",
+            "required": [
+              "connection",
+              "return_to"
+            ],
+            "properties": {
+              "connection": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The `slug` of the action's `connection`.",
+                "example": "google"
+              },
+              "return_to": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "description": "The page of your login the person comes back to, on the same origin.\nOn that page, call `verifySignIn` with the same `attempt_id` and no\nproof. Keep the `attempt_id` in a cookie of your own and never read it\nfrom the address, or a stranger can hand somebody their own sign-in.\n",
+                "example": "https://shop.example.com/login"
+              }
+            }
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "What the person entered for the action `collect`. It creates the account,\ntied to the provider they came back from.\n"
           }
         }
+      },
+      "sign_in-no_account": {
+        "description": "No account belongs to this provider sign-in.\n\nError code: sign_in.no_account\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_in.no_account"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sign_in-provider_cancelled": {
+        "description": "The sign-in was cancelled at the provider.\n\nError code: sign_in.provider_cancelled\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_in.provider_cancelled"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sign_in-provider_data_rejected": {
+        "description": "The project does not accept what the provider said about the person.\n\nError code: sign_in.provider_data_rejected\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_in.provider_data_rejected"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sign_in-provider_failed": {
+        "description": "The provider could not sign the person in.\n\nError code: sign_in.provider_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_in.provider_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "att-sso_state_invalid": {
+        "description": "The SSO state is not valid.\n\nError code: att.sso_state_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "att.sso_state_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "create-sign-up-request": {
         "title": "CreateSignUpRequest",
@@ -34439,6 +34788,9 @@
           },
           "client": {
             "$ref": "#/components/schemas/sign-in-client"
+          },
+          "can": {
+            "$ref": "#/components/schemas/sign-in-can"
           },
           "schema": {
             "type": "string",
@@ -38105,26 +38457,6 @@
               "code": {
                 "type": "string",
                 "const": "conn.permission_denied"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "conn-not_found": {
-        "description": "Connection: not found\n\nError code: conn.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "conn.not_found"
               }
             },
             "required": [
@@ -47139,6 +47471,13 @@
           "message": "the project named in the request is not the one the credential belongs to"
         }
       },
+      "sign_in-action_not_supported": {
+        "summary": "sign_in.action_not_supported",
+        "value": {
+          "code": "sign_in.action_not_supported",
+          "message": "The sign-in needs a step this login page cannot show."
+        }
+      },
       "sign_in-method_not_allowed": {
         "summary": "sign_in.method_not_allowed",
         "value": {
@@ -47153,6 +47492,13 @@
           "message": "The sign-in details are wrong."
         }
       },
+      "conn-not_found": {
+        "summary": "conn.not_found",
+        "value": {
+          "code": "conn.not_found",
+          "message": "connection: not found"
+        }
+      },
       "sess-not_found": {
         "summary": "sess.not_found",
         "value": {
@@ -47165,6 +47511,41 @@
         "value": {
           "code": "sess.token_creation_failed",
           "message": "The session token could not be created"
+        }
+      },
+      "sign_in-no_account": {
+        "summary": "sign_in.no_account",
+        "value": {
+          "code": "sign_in.no_account",
+          "message": "No account belongs to this provider sign-in."
+        }
+      },
+      "sign_in-provider_cancelled": {
+        "summary": "sign_in.provider_cancelled",
+        "value": {
+          "code": "sign_in.provider_cancelled",
+          "message": "The sign-in was cancelled at the provider."
+        }
+      },
+      "sign_in-provider_data_rejected": {
+        "summary": "sign_in.provider_data_rejected",
+        "value": {
+          "code": "sign_in.provider_data_rejected",
+          "message": "The project does not accept what the provider said about the person."
+        }
+      },
+      "sign_in-provider_failed": {
+        "summary": "sign_in.provider_failed",
+        "value": {
+          "code": "sign_in.provider_failed",
+          "message": "The provider could not sign the person in."
+        }
+      },
+      "att-sso_state_invalid": {
+        "summary": "att.sso_state_invalid",
+        "value": {
+          "code": "att.sso_state_invalid",
+          "message": "The SSO state is not valid."
         }
       },
       "sign_up-captcha_refused": {
@@ -47487,13 +47868,6 @@
         "value": {
           "code": "conn.permission_denied",
           "message": "connection: the caller's project role does not allow this operation"
-        }
-      },
-      "conn-not_found": {
-        "summary": "conn.not_found",
-        "value": {
-          "code": "conn.not_found",
-          "message": "connection: not found"
         }
       },
       "conn-revision_conflict": {
@@ -53084,6 +53458,9 @@
                   "$ref": "#/components/schemas/proj-preview_not_live"
                 },
                 {
+                  "$ref": "#/components/schemas/sign_in-action_not_supported"
+                },
+                {
                   "$ref": "#/components/schemas/sign_in-method_not_allowed"
                 },
                 {
@@ -53097,6 +53474,7 @@
                   "proj.mismatch": "#/components/schemas/proj-mismatch",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sign_in.action_not_supported": "#/components/schemas/sign_in-action_not_supported",
                   "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
                   "sign_in.refused": "#/components/schemas/sign_in-refused"
                 }
@@ -53114,6 +53492,9 @@
               },
               "proj.preview_not_live": {
                 "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sign_in.action_not_supported": {
+                "$ref": "#/components/examples/sign_in-action_not_supported"
               },
               "sign_in.method_not_allowed": {
                 "$ref": "#/components/examples/sign_in-method_not_allowed"
@@ -53135,6 +53516,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/conn-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/proj-not_found"
                 },
                 {
@@ -53151,6 +53535,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "conn.not_found": "#/components/schemas/conn-not_found",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "sess.not_found": "#/components/schemas/sess-not_found",
@@ -53161,6 +53546,9 @@
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "conn.not_found": {
+                "$ref": "#/components/examples/conn-not_found"
               },
               "proj.not_found": {
                 "$ref": "#/components/examples/proj-not_found"
@@ -53472,10 +53860,28 @@
                   "$ref": "#/components/schemas/proj-preview_not_live"
                 },
                 {
+                  "$ref": "#/components/schemas/sign_in-action_not_supported"
+                },
+                {
                   "$ref": "#/components/schemas/sign_in-method_not_allowed"
                 },
                 {
+                  "$ref": "#/components/schemas/sign_in-no_account"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-provider_cancelled"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-provider_data_rejected"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-provider_failed"
+                },
+                {
                   "$ref": "#/components/schemas/sign_in-refused"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_up-closed"
                 }
               ],
               "discriminator": {
@@ -53485,8 +53891,14 @@
                   "proj.mismatch": "#/components/schemas/proj-mismatch",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sign_in.action_not_supported": "#/components/schemas/sign_in-action_not_supported",
                   "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
-                  "sign_in.refused": "#/components/schemas/sign_in-refused"
+                  "sign_in.no_account": "#/components/schemas/sign_in-no_account",
+                  "sign_in.provider_cancelled": "#/components/schemas/sign_in-provider_cancelled",
+                  "sign_in.provider_data_rejected": "#/components/schemas/sign_in-provider_data_rejected",
+                  "sign_in.provider_failed": "#/components/schemas/sign_in-provider_failed",
+                  "sign_in.refused": "#/components/schemas/sign_in-refused",
+                  "sign_up.closed": "#/components/schemas/sign_up-closed"
                 }
               }
             },
@@ -53503,11 +53915,29 @@
               "proj.preview_not_live": {
                 "$ref": "#/components/examples/proj-preview_not_live"
               },
+              "sign_in.action_not_supported": {
+                "$ref": "#/components/examples/sign_in-action_not_supported"
+              },
               "sign_in.method_not_allowed": {
                 "$ref": "#/components/examples/sign_in-method_not_allowed"
               },
+              "sign_in.no_account": {
+                "$ref": "#/components/examples/sign_in-no_account"
+              },
+              "sign_in.provider_cancelled": {
+                "$ref": "#/components/examples/sign_in-provider_cancelled"
+              },
+              "sign_in.provider_data_rejected": {
+                "$ref": "#/components/examples/sign_in-provider_data_rejected"
+              },
+              "sign_in.provider_failed": {
+                "$ref": "#/components/examples/sign_in-provider_failed"
+              },
               "sign_in.refused": {
                 "$ref": "#/components/examples/sign_in-refused"
+              },
+              "sign_up.closed": {
+                "$ref": "#/components/examples/sign_up-closed"
               }
             }
           }
@@ -53521,6 +53951,9 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/conn-not_found"
                 },
                 {
                   "$ref": "#/components/schemas/proj-not_found"
@@ -53539,6 +53972,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "conn.not_found": "#/components/schemas/conn-not_found",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "sess.not_found": "#/components/schemas/sess-not_found",
@@ -53549,6 +53983,9 @@
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "conn.not_found": {
+                "$ref": "#/components/examples/conn-not_found"
               },
               "proj.not_found": {
                 "$ref": "#/components/examples/proj-not_found"
@@ -53688,6 +54125,18 @@
                   "$ref": "#/components/schemas/enc_key-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/conn-endpoint_cleartext"
+                },
+                {
+                  "$ref": "#/components/schemas/conn-endpoints_partial"
+                },
+                {
+                  "$ref": "#/components/schemas/conn-protocol_block_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/conn-scopes_missing_openid"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -53695,6 +54144,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/tkn-invalid_tknid"
+                },
+                {
+                  "$ref": "#/components/schemas/att-sso_state_invalid"
                 },
                 {
                   "$ref": "#/components/schemas/sess-token_creation_failed"
@@ -53709,9 +54161,14 @@
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
+                  "conn.endpoint_cleartext": "#/components/schemas/conn-endpoint_cleartext",
+                  "conn.endpoints_partial": "#/components/schemas/conn-endpoints_partial",
+                  "conn.protocol_block_missing": "#/components/schemas/conn-protocol_block_missing",
+                  "conn.scopes_missing_openid": "#/components/schemas/conn-scopes_missing_openid",
                   "internal": "#/components/schemas/internal",
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
+                  "att.sso_state_invalid": "#/components/schemas/att-sso_state_invalid",
                   "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
                 }
@@ -53727,6 +54184,18 @@
               "enc_key.not_found": {
                 "$ref": "#/components/examples/enc_key-not_found"
               },
+              "conn.endpoint_cleartext": {
+                "$ref": "#/components/examples/conn-endpoint_cleartext"
+              },
+              "conn.endpoints_partial": {
+                "$ref": "#/components/examples/conn-endpoints_partial"
+              },
+              "conn.protocol_block_missing": {
+                "$ref": "#/components/examples/conn-protocol_block_missing"
+              },
+              "conn.scopes_missing_openid": {
+                "$ref": "#/components/examples/conn-scopes_missing_openid"
+              },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
@@ -53735,6 +54204,9 @@
               },
               "tkn.invalid_tknid": {
                 "$ref": "#/components/examples/tkn-invalid_tknid"
+              },
+              "att.sso_state_invalid": {
+                "$ref": "#/components/examples/att-sso_state_invalid"
               },
               "sess.token_creation_failed": {
                 "$ref": "#/components/examples/sess-token_creation_failed"
@@ -53860,6 +54332,9 @@
                   "$ref": "#/components/schemas/proj-preview_not_live"
                 },
                 {
+                  "$ref": "#/components/schemas/sign_in-action_not_supported"
+                },
+                {
                   "$ref": "#/components/schemas/sign_in-method_not_allowed"
                 },
                 {
@@ -53879,6 +54354,7 @@
                   "proj.mismatch": "#/components/schemas/proj-mismatch",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sign_in.action_not_supported": "#/components/schemas/sign_in-action_not_supported",
                   "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
                   "sign_in.refused": "#/components/schemas/sign_in-refused",
                   "sign_up.captcha_refused": "#/components/schemas/sign_up-captcha_refused",
@@ -53898,6 +54374,9 @@
               },
               "proj.preview_not_live": {
                 "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sign_in.action_not_supported": {
+                "$ref": "#/components/examples/sign_in-action_not_supported"
               },
               "sign_in.method_not_allowed": {
                 "$ref": "#/components/examples/sign_in-method_not_allowed"
@@ -53925,6 +54404,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/conn-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/proj-not_found"
                 },
                 {
@@ -53941,6 +54423,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "conn.not_found": "#/components/schemas/conn-not_found",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "sess.not_found": "#/components/schemas/sess-not_found",
@@ -53951,6 +54434,9 @@
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "conn.not_found": {
+                "$ref": "#/components/examples/conn-not_found"
               },
               "proj.not_found": {
                 "$ref": "#/components/examples/proj-not_found"

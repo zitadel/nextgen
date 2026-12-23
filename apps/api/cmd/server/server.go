@@ -588,6 +588,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		Variables:   variableService,
 		Keys:        keyService,
 		Turnstile:   service.NewTurnstileVerifier(egressClient, cfg.Captcha.TurnstileVerifyURL),
+
+		IDPConnections: idpConnectionService,
+		HTTPClient:     egressClient,
 	})
 	// A client of an OAuth request is an application's, or one that presents
 	// the URL of its metadata document (ADR 082 §9). That URL is an unknown

@@ -252,6 +252,14 @@ func (s *SearchRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *SignInField) setDefaults() {
+	{
+		val := bool(false)
+		s.ReadOnly.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *StepAction) setDefaults() {
 	{
 		val := bool(false)

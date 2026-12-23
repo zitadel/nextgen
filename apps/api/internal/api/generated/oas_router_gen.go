@@ -13043,7 +13043,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													switch method {
 													case "POST":
 														r.name = VerifySignInOperation
-														r.summary = "Continue a sign-in with the next proof"
+														r.summary = "Continue a sign-in with the next step"
 														r.operationID = "verifySignIn"
 														r.operationGroup = ""
 														r.pathPattern = "/projects/{project_id}/sign_ins/{attempt_id}/verify"

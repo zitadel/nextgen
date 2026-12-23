@@ -1,0 +1,64 @@
+title: SignInField
+type: object
+description: |
+  One input of a form, read from the user schema. It carries no label: use your
+  own words, or the name.
+required:
+  - name
+  - type
+  - required
+properties:
+  name:
+    type: string
+    description: |
+      The property of the user schema. A dot is a level, so send
+      `address.city` as `{"address": {"city": "…"}}`.
+    example: email
+  type:
+    type: string
+    enum: [text, email, password, tel, number, url, date, date_time, hidden, checkbox, select]
+    description: |
+      The input to draw. `select` has its choices in `validation.enum`. Send a
+      `checkbox` as a boolean, a `number` as a number and a `date_time` as an
+      RFC 3339 timestamp.
+  required:
+    type: boolean
+    description: Whether an account needs a value.
+  value:
+    type: string
+    description: What to fill in, for example what the identity provider said.
+  read_only:
+    type: boolean
+    default: false
+    description: |
+      The person cannot change `value`: the identity provider verified it, and
+      it says whose account this is. Any other value is refused.
+  autocomplete:
+    type: string
+    description: The value of the input's HTML `autocomplete` attribute.
+    example: username
+  validation:
+    title: SignInFieldValidation
+    type: object
+    description: |
+      What the browser can check while the person types. The server checks the
+      same rules again.
+    properties:
+      format:
+        type: string
+        enum: [email, date-time, uuid, uri]
+      min_length:
+        type: integer
+        minimum: 0
+      max_length:
+        type: integer
+        minimum: 0
+      enum:
+        type: array
+        items:
+          type: string
+        description: The allowed values.
+      const:
+        description: |
+          The only accepted value. On a `checkbox`, `true` means the person has
+          to tick it, as for accepting terms.

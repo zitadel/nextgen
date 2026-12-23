@@ -5,19 +5,7 @@ required:
   - type
 properties:
   type:
-    type: string
-    enum:
-      - password
-      - passkey
-      - passkey_register
-    description: |
-      - `password`: ask for the login name and the password.
-      - `passkey`: ask for a passkey the person has, with
-        `navigator.credentials.get`.
-      - `passkey_register`: set up a new passkey, with
-        `navigator.credentials.create`. You get it for a sign-up without a
-        password, or because the project requires a second factor and the person
-        has none.
+    $ref: sign-in-action-type.yaml
   options:
     type: object
     additionalProperties: true
@@ -30,3 +18,34 @@ properties:
       A sign-up that only asked what to show has no options for
       `passkey_register` yet. Send the person's `attributes` without a password,
       and the answer brings them.
+  identifier:
+    $ref: sign-in-field.yaml
+    description: |
+      The login name to ask for with a `password`. When it is `read_only`, show
+      it: the person is known, and only the password is missing.
+  password_length:
+    title: SignInPasswordLength
+    type: object
+    description: How long a new password has to be. Set for a sign-up.
+    required:
+      - min
+      - max
+    properties:
+      min:
+        type: integer
+      max:
+        type: integer
+  connection:
+    $ref: sign-in-connection.yaml
+    description: The provider of a `redirect`.
+  url:
+    type: string
+    description: |
+      Where to send the browser for a `redirect`. Set in the answer to the
+      `verifySignIn` that named the connection.
+  set_cookie:
+    type: string
+    description: |
+      A `Set-Cookie` header value to pass on to the browser together with `url`.
+      It ties the provider's answer to this browser: without it, coming back
+      from the provider signs nobody in.
