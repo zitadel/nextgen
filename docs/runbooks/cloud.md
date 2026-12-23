@@ -270,6 +270,8 @@ Review any `NEXTGEN_*` overrides before redeploying.
 | Variable | Target and value |
 | --- | --- |
 | `CRON_SECRET` (sensitive) | Required for both builds. Generate a separate `openssl rand -hex 32` value per environment, store in 1Password and use for [scheduled jobs](#scheduled-jobs) |
+| `WEBHOOK_WAKE_SECRET` (sensitive, optional) | Either, `openssl rand -hex 32`, stored in 1Password. Turns on the [wake-up for webhook delivery](#webhook-delivery). Unset, the hourly job alone delivers |
+| `WEBHOOK_WAKE_URL` (sensitive, optional) | Preview only, with the secret. Where the server calls the wake hook instead of its own `/cloud/hooks/webhook-wake`: a preview's URL needs the bypass secret as the `x-vercel-protection-bypass` query parameter |
 | `CONSOLE_SPEED_INSIGHTS_SAMPLE_RATE`, `DOCS_SPEED_INSIGHTS_SAMPLE_RATE`, `WEBSITE_SPEED_INSIGHTS_SAMPLE_RATE` | Both, `0.01` for 1% of page loads. Unset samples all, `0` disables. Redeploy after changes |
 | `ENABLE_EXPERIMENTAL_COREPACK`, `TURBO_TELEMETRY_DISABLED`, `TURBO_PLATFORM_ENV_DISABLED` | Both, `1` for pinned pnpm, no Turbo telemetry and no warnings about intentionally hidden variables |
 | `VERCEL_FORCE_NO_BUILD_CACHE_UPLOAD` | Preview only, `1` to skip upload. Leave `VERCEL_FORCE_NO_BUILD_CACHE` unset so restores work |
@@ -376,6 +378,7 @@ or doesn't match the deployment's `CRON_SECRET`.
 | --- | --- | --- |
 | [`/cron/jobs`](../../apps/api/internal/jobs/trigger.go) | Every minute | `jobs: drained due work` with `ran`. Work left after 4½ minutes waits for the next tick. A drain error returns 500 |
 | [`/cron/events-retention`](../../apps/api/internal/audit/retention.go) | Hourly at :17 | `event retention: purged events` with the count older than 30 days. Look for `event retention: purge failed` on 500 |
+| [`/cron/events-webhooks`](../../apps/api/internal/audit/webhook_shipper.go) | Hourly at :47 | `webhook shipper: round done` with the number of webhooks looked at. See [webhook delivery](#webhook-delivery) |
 | [`/cloud/cron/planetscale-metrics`](../../apps/cloud-functions/app/cloud/cron/planetscale-metrics/route.ts) | Every minute | Branches scraped and points sent across the org, including preview. Check `failures` even on 200. A 502 indicates a failed run, 503 means [missing configuration](#database-metrics) |
 
 For a manual preview run use the **preview** secret and the
@@ -397,6 +400,53 @@ DELETE FROM zitadel_nextgen.events WHERE (project_id, id) IN (
   SELECT project_id, id FROM zitadel_nextgen.events
   WHERE created_at < now() - interval '30 days' LIMIT 50000);
 ```
+
+### Webhook delivery
+
+A function has no process to keep a loop in, so the server's delivery loop is
+off (`events.webhooks.trigger_secret` is `CRON_SECRET`) and two things call
+`/cron/events-webhooks` instead ([ADR 103](../adrs/103-project-webhooks.md) §4,
+[configuration](../quick-start/configuration.md#webhook-delivery)).
+
+- **The hourly round** is the [scheduled job](#scheduled-jobs), for every
+  project. It delivers whatever a wake-up missed, and without
+  `WEBHOOK_WAKE_SECRET` it is all that delivers. Previews get no cron job:
+  start a round by hand as for retention, on `/cron/events-webhooks`.
+- **The wake-up.** With `WEBHOOK_WAKE_SECRET` set, the server calls
+  [`/cloud/hooks/webhook-wake`](../../apps/cloud-functions/app/cloud/hooks/webhook-wake/route.ts)
+  when a request stored an event one of the project's enabled webhooks takes,
+  and after a failed delivery with the time of the next attempt. The function
+  publishes one message to the Vercel queue topic `webhook-wake`. The queue
+  calls the [consumer](../../apps/cloud-functions/app/queues/webhook-wake/route.ts),
+  which has no public path and calls `/cron/events-webhooks?project_id=…`
+  with `CRON_SECRET`.
+  - A message is delivered when the second it arrived in is over, so an event
+    reaches its webhook a second or two after it happened. A burst in one
+    project is one message a second: the queue drops a second message with
+    the same key (`<project id>:<second>`).
+  - The consumer acknowledges on the server's `200`. Otherwise the queue
+    delivers the message again every 30 seconds, up to 20 times and for at
+    most an hour past its delay. Then the hourly round is left to it.
+  - Observability → Queues shows the topic, its backlog and its failed
+    deliveries; the consumer's log names the server's status.
+- **Turning the wake-up on.** Add `WEBHOOK_WAKE_SECRET` and redeploy. The
+  deployment declares the consumer and the first message creates the topic.
+  To turn it off, remove the variable and redeploy; queued messages are still
+  delivered and do no harm.
+- **A lost wake-up** shows as an event that arrives late, at the project's
+  next event or at :47, never as a lost event: the events and each webhook's
+  position are in the database.
+
+| Log line or answer | Meaning |
+| --- | --- |
+| `webhook shipper: wake hook failed` (server) | The function refused or did not answer within 2 seconds. The server makes no call for 10 seconds |
+| `webhook wake: publishing … failed` (function) | The queue refused the message |
+| `cloud.not_live` from the hook | The functions' build has no `WEBHOOK_WAKE_SECRET` |
+| `401` from the hook | The two services were built with different secrets: redeploy |
+
+A webhook that keeps failing is the customer's endpoint, not the queue: its
+page in the console shows the last error, and the server disables it after 3
+days.
 
 ## Observability and alerting
 

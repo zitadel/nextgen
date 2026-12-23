@@ -34,7 +34,7 @@ Unmatched paths reach the website's 404 without starting the Go function.
 | [`server`](../../../apps/api/cmd/cloud-launcher/) | `/api/*`, `/console/runtime.json`, health, CSP reports, server cron, IdP callbacks, OAuth and its discovery documents |
 | [`console`](../../../apps/console/) | The rest of `/console/*`. Old `/ui/console/*` links redirect here with their query (307) |
 | [`schemas`](../../runbooks/cloud.md#built-in-schemas) | Static `/schemas/v1/*` before the legacy schema API |
-| [`cloud-functions`](../../../apps/cloud-functions/) | `/cloud/*` and the [Mixpanel relay](../../../apps/cloud-functions/src/telemetry.ts) at `/telemetry/mixpanel/*` |
+| [`cloud-functions`](../../../apps/cloud-functions/) | `/cloud/*`, the server's [webhook wake hook](../../runbooks/cloud.md#webhook-delivery) among them, and the [Mixpanel relay](../../../apps/cloud-functions/src/telemetry.ts) at `/telemetry/mixpanel/*` |
 | [`docs`](../../../apps/docs/) | `/docs` and everything under it, including assets, search, MCP and the examples' service worker |
 | [`website`](../../../apps/website/) | Everything else, including `/`, `/changelog`, `/_next/*`, `/llms.txt` and shared favicons |
 
