@@ -98,6 +98,10 @@ type CellStatements interface {
 	// UseCellJoinToken burns the cell's join token when its hash is tokenHash,
 	// it is unused and it expires after now, and reports whether it did.
 	UseCellJoinToken(ctx context.Context, cellID, tokenHash string, now time.Time) (bool, error)
+	// ReplaceCellJoinToken puts token in the place of its cell's join token,
+	// which then works no more, and reports whether it did: a cell without
+	// one, or whose token is used, keeps what it has.
+	ReplaceCellJoinToken(ctx context.Context, token *domain.CellJoinToken) (bool, error)
 	// SetCellState moves the cell from one state to another at now, and
 	// reports whether the cell was in from.
 	SetCellState(ctx context.Context, cellID string, from, to cell.CellState, now time.Time) (bool, error)

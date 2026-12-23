@@ -10666,6 +10666,45 @@ func (c *MockAllStatementsReleasePersonalTeamCall) DoAndReturn(f func(context.Co
 	return c
 }
 
+// ReplaceCellJoinToken mocks base method.
+func (m *MockAllStatements) ReplaceCellJoinToken(ctx context.Context, token *domain.CellJoinToken) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReplaceCellJoinToken", ctx, token)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReplaceCellJoinToken indicates an expected call of ReplaceCellJoinToken.
+func (mr *MockAllStatementsMockRecorder) ReplaceCellJoinToken(ctx, token any) *MockAllStatementsReplaceCellJoinTokenCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReplaceCellJoinToken", reflect.TypeOf((*MockAllStatements)(nil).ReplaceCellJoinToken), ctx, token)
+	return &MockAllStatementsReplaceCellJoinTokenCall{Call: call}
+}
+
+// MockAllStatementsReplaceCellJoinTokenCall wrap *gomock.Call
+type MockAllStatementsReplaceCellJoinTokenCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsReplaceCellJoinTokenCall) Return(arg0 bool, arg1 error) *MockAllStatementsReplaceCellJoinTokenCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsReplaceCellJoinTokenCall) Do(f func(context.Context, *domain.CellJoinToken) (bool, error)) *MockAllStatementsReplaceCellJoinTokenCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsReplaceCellJoinTokenCall) DoAndReturn(f func(context.Context, *domain.CellJoinToken) (bool, error)) *MockAllStatementsReplaceCellJoinTokenCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // RetireCellKeys mocks base method.
 func (m *MockAllStatements) RetireCellKeys(ctx context.Context, cellID, exceptKeyID string, retireAfter time.Time) error {
 	m.ctrl.T.Helper()

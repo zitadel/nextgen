@@ -384,7 +384,10 @@ Today's server in `fra1` and its database become the `platform` role with
 a built-in cell `eu1`: same data, same ids, no migration, and `eu1` is the
 default cell. `eu1` asks the platform through the same HTTP contract over
 an in-memory transport (same encoding and checks, no network), so the
-HTTP path is used by every EU request. The first remote cell is `us1` in
+HTTP path is used by every EU request. It enrolls itself when the platform
+first starts, as §7 says; a start that stopped on the way is finished by
+the next one, which replaces the unused join token, or signs with the key
+the platform took already. The first remote cell is `us1` in
 `iad1`, a Vercel project with its own PlanetScale database.
 
 `eu1` shares the platform's database and secrets, so EU projects do not

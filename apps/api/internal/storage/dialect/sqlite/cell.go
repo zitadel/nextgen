@@ -25,6 +25,9 @@ const (
 	useCellJoinTokenStmt = `UPDATE cell_join_tokens SET used_at = ?
 WHERE cell_id = ? AND token_hash = ? AND used_at IS NULL AND expires_at > ?`
 
+	replaceCellJoinTokenStmt = `UPDATE cell_join_tokens SET token_hash = ?, expires_at = ?, created_at = ?
+WHERE cell_id = ? AND used_at IS NULL`
+
 	setCellStateStmt = `UPDATE cells SET state = ?, updated_at = ? WHERE id = ? AND state = ?`
 
 	addCellKeyStmt = `INSERT INTO cell_keys (cell_id, key_id, public_key, not_before, retire_after, created_at) VALUES (?, ?, ?, ?, ?, ?)`
@@ -140,6 +143,12 @@ func (s cellStatements) GetCellJoinToken(ctx context.Context, cellID string) (*d
 // UseCellJoinToken implements [service.CellStatements].
 func (s cellStatements) UseCellJoinToken(ctx context.Context, cellID, tokenHash string, now time.Time) (bool, error) {
 	res, err := s.client.Exec(ctx, useCellJoinTokenStmt, now.UnixNano(), cellID, tokenHash, now.UnixNano())
+	return oneRowAffected(res, err)
+}
+
+// ReplaceCellJoinToken implements [service.CellStatements].
+func (s cellStatements) ReplaceCellJoinToken(ctx context.Context, token *domain.CellJoinToken) (bool, error) {
+	res, err := s.client.Exec(ctx, replaceCellJoinTokenStmt, token.TokenHash, token.ExpiresAt.UnixNano(), token.CreatedAt.UnixNano(), token.CellID)
 	return oneRowAffected(res, err)
 }
 

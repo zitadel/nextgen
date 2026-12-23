@@ -20,6 +20,10 @@ import (
 // adds a new one.
 const MaxCellKeyOverlap = 7 * 24 * time.Hour
 
+// ErrCellNotPending is a cell that has joined already, or is none of the
+// platform's: it gets no join token.
+var ErrCellNotPending = errors.New("the cell is not waiting to join the platform")
+
 // CellService is the platform's record of its cells (ADR 103 §7): a platform
 // admin adds one, the cell joins with its one-time token and public key, adds
 // newer keys, and the platform checks the assertions it signs. Who may call
@@ -79,6 +83,27 @@ func (s *CellService) Create(ctx context.Context, id, jurisdiction, url string) 
 		return nil, "", cellError(err, "failed to add the cell")
 	}
 	return c, joinToken, nil
+}
+
+// RenewJoinToken answers a new one-time join token for the cell id, in place
+// of the one [CellService.Create] answered, which works no more. Only a cell
+// that never joined gets one: for any other it is [ErrCellNotPending].
+func (s *CellService) RenewJoinToken(ctx context.Context, id string) (joinToken string, err error) {
+	ctx, end := startSpan(ctx, "CellService.RenewJoinToken")
+	defer end(&err)
+
+	token, joinToken, err := domain.NewCellJoinToken(id, s.now())
+	if err != nil {
+		return "", err
+	}
+	replaced, err := s.db.Statements().ReplaceCellJoinToken(ctx, token)
+	if err != nil {
+		return "", cellError(err, "failed to renew the cell's join token")
+	}
+	if !replaced {
+		return "", ErrCellNotPending
+	}
+	return joinToken, nil
 }
 
 // List returns every cell, oldest first.
