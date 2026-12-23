@@ -387,7 +387,7 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  * const project = configureZitadel({ projectId: "296547382910273", proxyPath: "/__nextgen" });
  *
  * export function LoginPage() {
- *   return <ZitadelLogin project={project} purpose="login" postSignInUrl="/" />;
+ *   return <ZitadelLogin project={project} postSignInUrl="/" />;
  * }
  * ```
  *
@@ -426,7 +426,7 @@ export const ZitadelLogin = React.forwardRef<ZitadelLoginElement, ZitadelLoginPr
         locales={props.locales}
         previewState={props.previewState}
         previewSuccessStep={props.previewSuccessStep}
-        purpose={purpose ?? "login"}
+        purpose={purpose}
         variant={props.variant}
         theme={props.theme}
         lang={props.lang}

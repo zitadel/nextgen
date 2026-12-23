@@ -384,8 +384,14 @@ describe("ZitadelLogin", () => {
     expect(attributesOf(host, widgetTags.login, ["project-id", "proxy-path", "purpose"])).toEqual({
       "project-id": "t6-0",
       "proxy-path": "/__nextgen",
-      purpose: "login",
+      purpose: null,
     });
+  });
+
+  it("emits an explicit login purpose as an attribute", async () => {
+    const host = await renderWidget(<ZitadelLogin projectId="t6-0" purpose="login" />);
+
+    expect(attributesOf(host, widgetTags.login, ["purpose"])).toEqual({ purpose: "login" });
   });
 
   it("binds an empty proxyPath as the origin root, matching its attribute", async () => {

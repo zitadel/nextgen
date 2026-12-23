@@ -196,7 +196,7 @@ function projectAttrs(props: {
 function loginAttrs(props: ZitadelLoginProps): Attrs {
   return {
     ...projectAttrs(props),
-    purpose: props.purpose ?? "login",
+    purpose: props.purpose,
     "flow-name": props.flowName,
     "flow-purpose": props.flowPurpose,
     "account-name": props.accountName,
@@ -262,7 +262,7 @@ function bindLoginConfig(el: ZitadelLoginElement, props: ZitadelLoginProps): voi
   setProp(el, "project", props.project);
   setProp(el, "projectId", props.project?.projectId ?? props.projectId);
   setProp(el, "proxyPath", proxyPathAttr(props.project?.proxyPath ?? props.proxyPath));
-  setProp(el, "purpose", props.purpose ?? "login");
+  setProp(el, "purpose", props.purpose);
   setProp(el, "flowName", props.flowName);
   setProp(el, "flowPurpose", props.flowPurpose);
   setProp(el, "accountName", props.accountName);

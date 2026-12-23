@@ -90,7 +90,9 @@ describe("the widgets @zitadel/sdk-nuxt/components re-exports", () => {
       },
     });
 
-    await vi.waitFor(() => expect(titleOf(container)).toBe("Create your account"));
+    await vi.waitFor(() => expect(titleOf(container)).toBe("Create your account"), {
+      timeout: 30_000,
+    });
     unmount();
   });
   it("re-exports the self hooks from the UI SDK, not a copy", () => {

@@ -95,6 +95,9 @@ type FieldAtom = HTMLElement & { formValue: string };
  */
 const SSO_ACTION = "sso";
 
+/** The purpose of a flow when neither `purpose`, `flow-purpose` nor the page's query names one. */
+const DEFAULT_PURPOSE: CreateFlowBodyPurpose = "login";
+
 /** Narrow a rendered named element to the `formValue` field-atom contract. */
 function isFieldAtom(el: Element): el is FieldAtom {
   return typeof (el as Partial<FieldAtom>).formValue === "string";
@@ -262,12 +265,12 @@ interface StartOptions {
  *
  * An `account-name` or `team-id` attribute that is not acceptable is ignored with a warning, and the
  * query parameter applies. The `flow-purpose` and `purpose` attributes are sent as they are, without
- * a check. `purpose` is the older name of `flow-purpose`, and wins over the query only when it is
- * not the default `login`.
+ * a check. `purpose` is the older name of `flow-purpose`, and wins over the query when it is set,
+ * `login` included.
  *
  * @param attributes - The values the element holds.
  * @param query - The options the page's query carries, without the ones that are not acceptable.
- * @returns The purpose to start with, which is the element's `purpose` when nothing else sets one,
+ * @returns The purpose to start with, which is `login` when nothing else sets one,
  *   whether that purpose comes from the query, and the account name and the team id, each empty when
  *   none is set.
  */
@@ -275,11 +278,10 @@ function resolveStartOptions(
   attributes: Pick<ZitadelLogin, "purpose" | "flowPurpose" | "accountName" | "teamId">,
   query: SignInOptions,
 ): StartOptions {
-  const explicit =
-    attributes.flowPurpose || (attributes.purpose !== "login" ? attributes.purpose : "");
+  const explicit = attributes.flowPurpose || attributes.purpose || "";
   const linked = query.flowPurpose && isFlowPurpose(query.flowPurpose) ? query.flowPurpose : "";
   return {
-    flowPurpose: explicit || linked || attributes.purpose,
+    flowPurpose: explicit || linked || DEFAULT_PURPOSE,
     purposeFromUrl: !explicit && linked !== "",
     accountName:
       acceptableAttribute(attributes.accountName, isAccountName, "account-name") ||
@@ -499,10 +501,12 @@ export class ZitadelLogin extends ZitadelSurface {
   /**
    * What the visitor is doing, which selects the entry step of the flow. The older name of
    * {@link flowPurpose}: both set the same thing, and {@link flowPurpose} wins when both are set.
-   * The default is `login`, and it does not override the page's `flow_purpose` query parameter; any
-   * other `purpose` does.
+   * A `purpose` that is set, `login` included, wins over the page's `flow_purpose` query
+   * parameter. When it is unset, the parameter decides, and `login` applies when there is none.
+   *
+   * @defaultValue unset, which starts a `login` flow unless the page's `flow_purpose` says otherwise
    */
-  @property({ type: String }) accessor purpose: CreateFlowBodyPurpose = "login";
+  @property({ type: String }) accessor purpose: CreateFlowBodyPurpose | undefined = undefined;
 
   /**
    * The screen to open, such as `"register"` for the sign-up screen.
@@ -1337,7 +1341,7 @@ export class ZitadelLogin extends ZitadelSurface {
               }
             : {}),
         };
-        const fallback: CreateFlowBody = { ...request, purpose: this.purpose };
+        const fallback: CreateFlowBody = { ...request, purpose: DEFAULT_PURPOSE };
         const canFallBack = options.purposeFromUrl && request.purpose !== fallback.purpose;
         wire = await apiStartFlow(client, cfg, request).catch((error: unknown) => {
           if (!canFallBack || !isPurposeRefusal(error, request)) {

@@ -63,6 +63,7 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
       "proxy-path",
       "url",
       "flow-name",
+      "purpose",
       "flow-purpose",
       "account-name",
       "team-id",
@@ -78,11 +79,18 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
     absent: [],
   },
   {
-    title: "puts the default purpose into the login markup",
+    title: "puts an explicit login purpose into the login markup",
     widget: "login",
-    props: { projectId: "p1" },
+    props: { projectId: "p1", purpose: "login" },
     present: { purpose: "login" },
     absent: [],
+  },
+  {
+    title: "leaves an unset purpose out of the login markup",
+    widget: "login",
+    props: { projectId: "p1" },
+    present: {},
+    absent: ["purpose"],
   },
   {
     title: "puts the flow name into the login markup",

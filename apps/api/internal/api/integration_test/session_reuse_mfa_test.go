@@ -18,7 +18,7 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-// A session signed in before mfa_enabled was deployed is reused: its checks
+// A session signed in before mfa_enforced was deployed is reused: its checks
 // count toward the policy, the missing ones are completed in the same
 // session, and an enrollment takes a check completed afresh in the flow
 // (#3483, ADR 097 §4.1 and §4.3).
@@ -29,7 +29,7 @@ const (
 )
 
 // reuseFixture is a user who signed in before the project deployed
-// mfa_enabled, with a password and, when withPasskey is set, a passkey.
+// mfa_enforced, with a password and, when withPasskey is set, a passkey.
 type reuseFixture struct {
 	project *domain.Project
 	client  *helpers.ApiClient
@@ -78,10 +78,10 @@ func newReuseFixture(t *testing.T, withPasskey bool) *reuseFixture {
 	return f
 }
 
-// deployMFAEnabled deploys mfa_enabled and the flow that serves a session.
-func (f *reuseFixture) deployMFAEnabled(t *testing.T) {
+// deployMFAEnforced deploys mfa_enforced and the flow that serves a session.
+func (f *reuseFixture) deployMFAEnforced(t *testing.T) {
 	t.Helper()
-	publishMFAEnabled(t, f.project)
+	publishMFAEnforced(t, f.project)
 	def, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		FlowDefinition: sessionEnrollFlowDefinition(defaultSchemaURL()),
 	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(f.project.ID)})
@@ -184,7 +184,7 @@ func TestSessionReuseMFA_Attempt(t *testing.T) {
 	t.Run("a passkey with user verification completes the attempt at creation", func(t *testing.T) {
 		f := newReuseFixture(t, true)
 		session := f.signIn(t, api.ChallengeMethodPasskey)
-		f.deployMFAEnabled(t)
+		f.deployMFAEnforced(t)
 
 		attempt := f.attemptFor(t, session)
 		assert.Equal(t, api.AuthAttemptResponseStateCompleted, attempt.State)
@@ -197,7 +197,7 @@ func TestSessionReuseMFA_Attempt(t *testing.T) {
 	t.Run("a password and a passkey complete the attempt at creation", func(t *testing.T) {
 		f := newReuseFixture(t, true)
 		session := f.signIn(t, api.ChallengeMethodPassword, api.ChallengeMethodPasskey)
-		f.deployMFAEnabled(t)
+		f.deployMFAEnforced(t)
 
 		assert.Equal(t, api.AuthAttemptResponseStateCompleted, f.attemptFor(t, session).State)
 	})
@@ -205,7 +205,7 @@ func TestSessionReuseMFA_Attempt(t *testing.T) {
 	t.Run("a password alone is completed with a passkey in the same session", func(t *testing.T) {
 		f := newReuseFixture(t, true)
 		session := f.signIn(t, api.ChallengeMethodPassword)
-		f.deployMFAEnabled(t)
+		f.deployMFAEnforced(t)
 
 		attempt := f.attemptFor(t, session)
 		require.Equal(t, api.AuthAttemptResponseStateInProgress, attempt.State)
@@ -226,12 +226,12 @@ func TestSessionReuseMFA_Attempt(t *testing.T) {
 	})
 }
 
-// A deployment with mfa_enabled does not interrupt a signed-in user: the
+// A deployment with mfa_enforced does not interrupt a signed-in user: the
 // session is still read with a password alone.
 func TestSessionReuseMFA_SessionReadKeepsWorking(t *testing.T) {
 	f := newReuseFixture(t, false)
 	session := f.signIn(t, api.ChallengeMethodPassword)
-	f.deployMFAEnabled(t)
+	f.deployMFAEnforced(t)
 
 	assert.ElementsMatch(t, []api.FactorMethod{api.FactorMethodIdentifier, api.FactorMethodPassword}, f.sessionMethods(t, session))
 
@@ -250,7 +250,7 @@ func TestSessionReuseMFA_SessionReadKeepsWorking(t *testing.T) {
 func TestSessionReuseMFA_EnrollmentInFlow(t *testing.T) {
 	for name, tc := range map[string]struct {
 		withPasskey bool
-		// signIn is how the session was signed in before mfa_enabled.
+		// signIn is how the session was signed in before mfa_enforced.
 		signIn api.ChallengeMethod
 		// check is what the user completes in the flow before the enrollment:
 		// "registration" enters the password with the registration itself.
@@ -264,7 +264,7 @@ func TestSessionReuseMFA_EnrollmentInFlow(t *testing.T) {
 			f := newReuseFixture(t, tc.withPasskey)
 			session := f.signIn(t, tc.signIn)
 			other := f.signIn(t, tc.signIn)
-			f.deployMFAEnabled(t)
+			f.deployMFAEnforced(t)
 			before, err := harness.EnsureUserPasskeyFixture(t).ListByUser(t.Context(), f.project.ID, f.userID)
 			require.NoError(t, err)
 

@@ -31,9 +31,8 @@ declare global {
         "suppress-password-toggle"?: boolean;
         /**
          * The purpose of the flow. The older name of {@link ZitadelLogin.flowPurpose}: both set the
-         * same thing, and {@link ZitadelLogin.flowPurpose} wins when both are set. The default is
-         * `login`, and it does not override the page's `flow_purpose` query parameter; any other
-         * `purpose` does.
+         * same thing, and {@link ZitadelLogin.flowPurpose} wins when both are set. A purpose that is
+         * set, `login` included, wins over the page's `flow_purpose` query parameter.
          */
         purpose?: ZitadelLogin["purpose"];
         /**

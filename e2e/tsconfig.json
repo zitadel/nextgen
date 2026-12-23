@@ -35,6 +35,10 @@
     "journey/vitest.config.ts",
     "journey/scripts/**/*.mjs",
     "journey/src/**/*.ts",
+    "oauth/playwright.config.mts",
+    "oauth/scripts/**/*.mjs",
+    "oauth/src/**/*.ts",
+    "oauth/support/**/*.ts",
     "schemas/playwright*.config.mts",
     "schemas/src-deployment/**/*.ts"
   ]

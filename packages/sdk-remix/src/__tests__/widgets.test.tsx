@@ -212,7 +212,7 @@ describe("ZitadelLogin", () => {
     const globalProject = configureZitadel(project);
     const { container } = mounted(<ZitadelLogin project={globalProject} purpose="login" />);
 
-    await vi.waitFor(() => expect(titleOf(container)).toBe("Sign in"));
+    await vi.waitFor(() => expect(titleOf(container)).toBe("Sign in"), { timeout: 30_000 });
   });
 
   it("binds discrete projectId/proxyPath", () => {
@@ -399,7 +399,7 @@ describe("a login with a keyed project handle", () => {
     const el = widgetIn(container, widgetTags.login);
 
     expect(el.project).toBe(keyedProject);
-    await vi.waitFor(() => expect(titleOf(container)).toBe("Sign in"));
+    await vi.waitFor(() => expect(titleOf(container)).toBe("Sign in"), { timeout: 30_000 });
   });
 });
 

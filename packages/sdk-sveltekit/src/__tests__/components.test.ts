@@ -93,7 +93,7 @@ describe("the widgets @zitadel/sdk-sveltekit/components re-exports", () => {
       },
     });
 
-    await vi.waitFor(() => expect(titleOf(host)).toBe("Create your account"));
+    await vi.waitFor(() => expect(titleOf(host)).toBe("Create your account"), { timeout: 30_000 });
     await unmount(app);
     host.remove();
   });

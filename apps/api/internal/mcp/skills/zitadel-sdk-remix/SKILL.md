@@ -107,7 +107,7 @@ configureZitadel({
 ```tsx
 import { ZitadelLogin } from '@zitadel/sdk-remix/components';
 
-<ZitadelLogin purpose="login" postSignInUrl="/profile" />
+<ZitadelLogin postSignInUrl="/profile" />
 ```
 
 **4. Read the session in components** with `useSession(handle)` and
