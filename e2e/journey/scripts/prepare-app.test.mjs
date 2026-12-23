@@ -137,29 +137,55 @@ test("gives a dev script that names its port the journey's", async () => {
   }
 });
 
-test("passes the sign-in preset to project create and records it", async () => {
-  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-preset-test-"));
-  const calls = [];
+test("gives the app's login the method to offer first and records it", async () => {
+  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-first-test-"));
 
   try {
     const repoRoot = await fakeRepo(workDir, "next", {
       dependencies: { "@zitadel/sdk-next": "workspace:*" },
     });
+    const loginPage = join("app", "login", "page.tsx");
+    await mkdir(join(repoRoot, "conformance", "fixtures", "next", "app", "login"), {
+      recursive: true,
+    });
+    await writeFile(
+      join(repoRoot, "conformance", "fixtures", "next", loginPage),
+      '<ZitadelLogin project={project} postSignInUrl="/profile" />\n',
+    );
     const metadata = await prepareApp({
-      env: { ...freshNextEnv(workDir), JOURNEY_PRESET: "passkey-first" },
+      env: { ...freshNextEnv(workDir), JOURNEY_FIRST: "passkey" },
       logMetadata: false,
       repoRoot,
-      runCapture: fakeCli(calls, "@zitadel/sdk-next"),
+      runCapture: fakeCli([], "@zitadel/sdk-next"),
     });
 
-    const create = calls.find((call) => call.args.includes("create"));
-    assert.equal(create.args[create.args.indexOf("--preset") + 1], "passkey-first");
-    assert.equal(create.args[create.args.indexOf("--public-prefix") + 1], "NEXT_PUBLIC_");
-    assert.equal(metadata.preset, "passkey-first");
-    for (const step of ["doctor", "start", "deploy"]) {
-      const call = calls.find((candidate) => candidate.args.includes(step));
-      assert.ok(!call.args.includes("--preset"), `only project create takes the preset (${step})`);
-    }
+    assert.equal(
+      await readFile(join(workDir, "myapp", loginPage), "utf8"),
+      '<ZitadelLogin project={project} first="passkey" postSignInUrl="/profile" />\n',
+    );
+    assert.equal(metadata.first, "passkey");
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+});
+
+test("refuses an app without a login to offer a method first", async () => {
+  const workDir = await mkdtemp(join(tmpdir(), "zitadel-journey-prepare-first-test-"));
+
+  try {
+    const repoRoot = await fakeRepo(workDir, "next", {
+      dependencies: { "@zitadel/sdk-next": "workspace:*" },
+    });
+
+    await assert.rejects(
+      prepareApp({
+        env: { ...freshNextEnv(workDir), JOURNEY_FIRST: "passkey" },
+        logMetadata: false,
+        repoRoot,
+        runCapture: fakeCli([], "@zitadel/sdk-next"),
+      }),
+      /no page in .* shows a login to give first="passkey"/,
+    );
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }

@@ -26,14 +26,14 @@ test.describe.configure({ mode: "serial" });
 test.setTimeout(60_000);
 
 const framework = process.env.JOURNEY_FRAMEWORK ?? "next";
-// The project's sign-in preset decides which journeys apply: the default
-// password-first login enters on the identifier step; passkey-first
-// enters on a fields-less passkey step with an email fallback. `||`, not
-// `??`: the runner passes an empty string for "default preset", and an
-// empty preset must still register the password-first journeys.
-const preset = process.env.JOURNEY_PRESET || "password-first";
+// What the app's login offers first decides which journeys apply: by default it
+// opens on the email address; with `first="passkey"` it opens on a screen with
+// the passkey alone and an email fallback. `||`, not `??`: the runner passes an
+// empty string for the login's default, which must still register the
+// password-first journeys.
+const first = process.env.JOURNEY_FIRST || "password";
 
-if (preset === "password-first") {
+if (first === "password") {
   test(`password-only registration, logout, and password login work in a fresh ${framework} app`, async ({
     page,
   }) => {
@@ -93,8 +93,8 @@ if (preset === "password-first") {
   });
 }
 
-if (preset === "passkey-first" && process.env.JOURNEY_ENABLE_PASSKEY !== "0") {
-  test(`passkey-first preset: fallback registration, then one-tap passkey login in a fresh ${framework} app`, async ({
+if (first === "passkey" && process.env.JOURNEY_ENABLE_PASSKEY !== "0") {
+  test(`passkey-first login: fallback registration, then one-tap passkey login in a fresh ${framework} app`, async ({
     page,
   }) => {
     const authenticator = await enableVirtualPasskey(page);
