@@ -55,6 +55,22 @@
       },
       "description": "Ordered leaf property paths whose values, joined with a space, render\nthe user's display name.\n"
     },
+    "x-sign-up": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Ordered leaf property paths a sign-up page asks for. Nested leaves are\naddressed by their dot-joined attribute path. A property the schema\nrequires is asked for even when the list leaves it out. Without the list,\na sign-up asks for the required ones.\n",
+      "examples": [
+        [
+          "email",
+          "given_name"
+        ]
+      ]
+    },
     "properties": {
       "type": "object",
       "description": "The user's attributes, as a map. The key is the attribute name and the\nvalue is that attribute's schema.\n",

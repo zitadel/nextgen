@@ -62,7 +62,7 @@ func DesignatedDisplay(document []byte) []string {
 	return entries
 }
 
-// ErrSchemaDesignationInvalid reports an x-identifier / x-display designation
+// ErrSchemaDesignationInvalid reports an x-identifier, x-display or x-sign-up designation
 // the user meta-schema cannot check itself (ADR 058 §1–§2): the named
 // property must exist, be a leaf, and — for x-identifier — carry
 // project-scoped uniqueness; a schema that enables an auth method needing
@@ -102,15 +102,24 @@ func validateUserSchemaDesignations(schema map[string]any) error {
 		}
 	}
 
-	if display, ok := schema[SchemaAnnotationDisplay].([]any); ok {
-		for _, entry := range display {
-			path, ok := entry.(string)
-			if !ok || path == "" {
-				return fmt.Errorf("%w: %q entries must be non-empty property paths", ErrSchemaDesignationInvalid, SchemaAnnotationDisplay)
-			}
-			if _, err := designatedLeaf(schema, path, SchemaAnnotationDisplay); err != nil {
-				return err
-			}
+	for _, keyword := range []string{SchemaAnnotationDisplay, SchemaAnnotationSignUp} {
+		if err := validateDesignatedLeaves(schema, keyword); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateDesignatedLeaves checks a keyword that lists property paths.
+func validateDesignatedLeaves(schema map[string]any, keyword string) error {
+	entries, _ := schema[keyword].([]any)
+	for _, entry := range entries {
+		path, ok := entry.(string)
+		if !ok || path == "" {
+			return fmt.Errorf("%w: %q entries must be non-empty property paths", ErrSchemaDesignationInvalid, keyword)
+		}
+		if _, err := designatedLeaf(schema, path, keyword); err != nil {
+			return err
 		}
 	}
 	return nil

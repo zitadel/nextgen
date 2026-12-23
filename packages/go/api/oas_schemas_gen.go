@@ -137650,6 +137650,10 @@ type UserSchema struct {
 	XMinusIdentifier OptString `json:"x-identifier"`
 	// Ordered leaf property paths whose values, joined with a space, render the user's display name.
 	XMinusDisplay []string `json:"x-display"`
+	// Ordered leaf property paths a sign-up page asks for. Nested leaves are addressed by their dot-joined
+	// attribute path. A property the schema requires is asked for even when the list leaves it out.
+	// Without the list, a sign-up asks for the required ones.
+	XMinusSignMinusUp []string `json:"x-sign-up"`
 	// The user's attributes, as a map. The key is the attribute name and the value is that attribute's
 	// schema.
 	Properties      OptUserSchemaProperties `json:"properties"`
@@ -137689,6 +137693,11 @@ func (s *UserSchema) GetXMinusIdentifier() OptString {
 // GetXMinusDisplay returns the value of XMinusDisplay.
 func (s *UserSchema) GetXMinusDisplay() []string {
 	return s.XMinusDisplay
+}
+
+// GetXMinusSignMinusUp returns the value of XMinusSignMinusUp.
+func (s *UserSchema) GetXMinusSignMinusUp() []string {
+	return s.XMinusSignMinusUp
 }
 
 // GetProperties returns the value of Properties.
@@ -137734,6 +137743,11 @@ func (s *UserSchema) SetXMinusIdentifier(val OptString) {
 // SetXMinusDisplay sets the value of XMinusDisplay.
 func (s *UserSchema) SetXMinusDisplay(val []string) {
 	s.XMinusDisplay = val
+}
+
+// SetXMinusSignMinusUp sets the value of XMinusSignMinusUp.
+func (s *UserSchema) SetXMinusSignMinusUp(val []string) {
+	s.XMinusSignMinusUp = val
 }
 
 // SetProperties sets the value of Properties.

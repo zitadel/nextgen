@@ -35973,6 +35973,16 @@ func (s ConfigurationBundleSchemasItem) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.XMinusSignMinusUp != nil {
+					e.FieldStart("x-sign-up")
+					e.ArrStart()
+					for _, elem := range s.XMinusSignMinusUp {
+						e.Str(elem)
+					}
+					e.ArrEnd()
+				}
+			}
+			{
 				if s.Properties.Set {
 					e.FieldStart("properties")
 					s.Properties.Encode(e)
@@ -160847,6 +160857,16 @@ func (s PublishPlatformSchemaReq) encodeFields(e *jx.Encoder) {
 				}
 			}
 			{
+				if s.XMinusSignMinusUp != nil {
+					e.FieldStart("x-sign-up")
+					e.ArrStart()
+					for _, elem := range s.XMinusSignMinusUp {
+						e.Str(elem)
+					}
+					e.ArrEnd()
+				}
+			}
+			{
 				if s.Properties.Set {
 					e.FieldStart("properties")
 					s.Properties.Encode(e)
@@ -162187,6 +162207,16 @@ func (s PublishSchemaReq) encodeFields(e *jx.Encoder) {
 					e.FieldStart("x-display")
 					e.ArrStart()
 					for _, elem := range s.XMinusDisplay {
+						e.Str(elem)
+					}
+					e.ArrEnd()
+				}
+			}
+			{
+				if s.XMinusSignMinusUp != nil {
+					e.FieldStart("x-sign-up")
+					e.ArrStart()
+					for _, elem := range s.XMinusSignMinusUp {
 						e.Str(elem)
 					}
 					e.ArrEnd()
@@ -186716,6 +186746,16 @@ func (s SchemaDocument) encodeFields(e *jx.Encoder) {
 					e.FieldStart("x-display")
 					e.ArrStart()
 					for _, elem := range s.XMinusDisplay {
+						e.Str(elem)
+					}
+					e.ArrEnd()
+				}
+			}
+			{
+				if s.XMinusSignMinusUp != nil {
+					e.FieldStart("x-sign-up")
+					e.ArrStart()
+					for _, elem := range s.XMinusSignMinusUp {
 						e.Str(elem)
 					}
 					e.ArrEnd()
@@ -215723,6 +215763,16 @@ func (s *UserSchema) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.XMinusSignMinusUp != nil {
+			e.FieldStart("x-sign-up")
+			e.ArrStart()
+			for _, elem := range s.XMinusSignMinusUp {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		if s.Properties.Set {
 			e.FieldStart("properties")
 			s.Properties.Encode(e)
@@ -215737,7 +215787,7 @@ func (s *UserSchema) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUserSchema = [8]string{
+var jsonFieldsNameOfUserSchema = [9]string{
 	0: "$schema",
 	1: "objectType",
 	2: "kind",
@@ -215745,7 +215795,8 @@ var jsonFieldsNameOfUserSchema = [8]string{
 	4: "x-auth-methods",
 	5: "x-identifier",
 	6: "x-display",
-	7: "properties",
+	7: "x-sign-up",
+	8: "properties",
 }
 
 // Decode decodes UserSchema from json.
@@ -215753,7 +215804,7 @@ func (s *UserSchema) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode UserSchema to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 	s.AdditionalProps = map[string]jx.Raw{}
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
@@ -215843,6 +215894,25 @@ func (s *UserSchema) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"x-display\"")
 			}
+		case "x-sign-up":
+			if err := func() error {
+				s.XMinusSignMinusUp = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.XMinusSignMinusUp = append(s.XMinusSignMinusUp, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"x-sign-up\"")
+			}
 		case "properties":
 			if err := func() error {
 				s.Properties.Reset()
@@ -215873,8 +215943,9 @@ func (s *UserSchema) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b00011110,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

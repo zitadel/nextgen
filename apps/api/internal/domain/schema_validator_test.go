@@ -770,6 +770,21 @@ func TestTenantSchemaValidator_UserSchemaDesignations(t *testing.T) {
 				"properties": {"name": {"type": "object", "properties": {"family": {"type": "string"}}}}`),
 			wantErr: domain.ErrSchemaDesignationInvalid,
 		},
+		{
+			name: "sign-up asks for leaves",
+			input: doc(`"x-auth-methods": {"passkey": {"enabled": true}},
+				"x-sign-up": ["name.family", "email"],
+				"properties": {
+					"email": {"type": "string"},
+					"name": {"type": "object", "properties": {"family": {"type": "string"}}}}`),
+		},
+		{
+			name: "sign-up naming an unknown property",
+			input: doc(`"x-auth-methods": {"passkey": {"enabled": true}},
+				"x-sign-up": ["nickname"],
+				"properties": {"email": {"type": "string"}}`),
+			wantErr: domain.ErrSchemaDesignationInvalid,
+		},
 	}
 
 	for _, tt := range tests {
