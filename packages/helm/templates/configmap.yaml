@@ -1,0 +1,52 @@
+{{- if and .Values.zitadel.userFilesRef.name (not .Values.zitadel.userFilesRef.keys) }}
+{{- fail "set zitadel.userFilesRef.keys to the keys of the Secret to import" }}
+{{- end }}
+{{- if and .Values.zitadel.userFiles .Values.zitadel.userFilesRef.name }}
+{{- fail "set zitadel.userFiles or zitadel.userFilesRef, not both" }}
+{{- end }}
+{{- if and .Values.zitadel.database.host .Values.zitadel.database.dsnRef.name }}
+{{- fail "set zitadel.database.host or zitadel.database.dsnRef, not both" }}
+{{- end }}
+{{- if and .Values.zitadel.database.password .Values.zitadel.database.dsnRef.name }}
+{{- fail "zitadel.database.password has no effect with zitadel.database.dsnRef: put the password in the connection string Secret" }}
+{{- end }}
+{{- if and .Values.zitadel.database.password (not .Values.zitadel.database.host) }}
+{{- fail "zitadel.database.password needs zitadel.database.host: otherwise set zitadel.database.passwordRef" }}
+{{- end }}
+{{- if ne (empty .Values.zitadel.database.tls.clientCertRef.name) (empty .Values.zitadel.database.tls.clientKeyRef.name) }}
+{{- fail "set zitadel.database.tls.clientCertRef and zitadel.database.tls.clientKeyRef together: a client certificate needs its key" }}
+{{- end }}
+{{- if and .Values.zitadel.database.host (or .Values.zitadel.database.tls.caCertRef.name .Values.zitadel.database.tls.clientCertRef.name) (has .Values.zitadel.database.sslmode (list "disable" "allow" "prefer")) }}
+{{- fail (printf "zitadel.database.sslmode %s never checks the database certificates you set: use require, verify-ca or verify-full" .Values.zitadel.database.sslmode) }}
+{{- end }}
+{{- if and (include "zitadel.standalone" .) (or (gt (int .Values.deployment.replicas) 1) .Values.autoscaling.enabled) }}
+{{- fail "without an external database the server keeps a SQLite file and runs one replica: set zitadel.database.host or zitadel.database.dsnRef to scale out" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "zitadel.configmapName" . }}
+  namespace: {{ (include "zitadel.namespace" $) }}
+  labels:
+    {{- include "zitadel.labels" . | nindent 4 }}
+    {{- with .Values.configMap.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  annotations:
+    {{- if include "zitadel.migrateJobEnabled" . }}
+    helm.sh/hook: pre-install,pre-upgrade,pre-rollback
+    helm.sh/hook-delete-policy: before-hook-creation
+    helm.sh/hook-weight: "0"
+    {{- end }}
+    {{- with .Values.configMap.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- with .Values.commonAnnotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- if .Values.configMap.immutable }}
+immutable: true
+{{- end }}
+data:
+  nextgen.yaml: |
+    {{- include "zitadel.config" . | nindent 4 }}
