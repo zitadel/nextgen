@@ -298,8 +298,10 @@ to be re-encrypted. Only the small wrapped-key column is rewritten, which is why
 
 A cell's own Ed25519 signing key, the one it signs its calls to the platform with
 ([ADR 103 §7](../adrs/103-cells-ask-the-platform-who-is-calling.md#7-cells-are-enrolled-and-every-call-is-signed)),
-is wrapped by the master key too, in `cell_signing_keys`. The re-wrap does not reach it yet: keep the master key that
-wrapped it configured, or rotate the cell's signing key after a master key rotation.
+is wrapped by the master key too, in `cell_signing_keys`. The re-wrap covers it and counts it in `rewrapped`. A cell
+that cannot unwrap its key cannot ask the platform anything, so a key in use whose `kid` names no configured master key
+is reported as an error, as a project KEK is; a retired one, which is never read again, is left as it is. The signing
+key itself does not change, so the platform keeps accepting it.
 
 ### Rotating from an RSA master key
 

@@ -59,8 +59,13 @@ WHERE cell_id = $1 AND key_id <> $2 AND (retire_after IS NULL OR retire_after > 
 	createCellSigningKeyStmt = `INSERT INTO zitadel_nextgen.cell_signing_keys (cell_id, key_id, key, state, created_at)
 VALUES ($1, $2, $3, $4, $5)`
 
-	listCellSigningKeysStmt = `SELECT cell_id, key_id, key, state, created_at
-FROM zitadel_nextgen.cell_signing_keys WHERE cell_id = $1 ORDER BY created_at, key_id`
+	cellSigningKeyQuery = `SELECT cell_id, key_id, key, state, created_at FROM zitadel_nextgen.cell_signing_keys`
+
+	listCellSigningKeysStmt = cellSigningKeyQuery + ` WHERE cell_id = $1 ORDER BY created_at, key_id`
+
+	listEveryCellSigningKeyStmt = cellSigningKeyQuery + ` ORDER BY cell_id, created_at, key_id`
+
+	updateCellSigningKeyStmt = `UPDATE zitadel_nextgen.cell_signing_keys SET key = $3 WHERE cell_id = $1 AND key_id = $2`
 
 	setCellSigningKeyStateStmt = `UPDATE zitadel_nextgen.cell_signing_keys SET state = $3 WHERE cell_id = $1 AND key_id = $2`
 )
@@ -223,7 +228,16 @@ func (s cellStatements) CreateCellSigningKey(ctx context.Context, key *domain.Ce
 
 // ListCellSigningKeys implements [service.CellSigningKeyStatements].
 func (s cellStatements) ListCellSigningKeys(ctx context.Context, cellID string) ([]*domain.CellSigningKey, error) {
-	rows, err := s.client.Query(ctx, listCellSigningKeysStmt, cellID)
+	return s.querySigningKeys(ctx, listCellSigningKeysStmt, cellID)
+}
+
+// ListEveryCellSigningKey implements [service.CellSigningKeyStatements].
+func (s cellStatements) ListEveryCellSigningKey(ctx context.Context) ([]*domain.CellSigningKey, error) {
+	return s.querySigningKeys(ctx, listEveryCellSigningKeyStmt)
+}
+
+func (s cellStatements) querySigningKeys(ctx context.Context, stmt string, args ...any) ([]*domain.CellSigningKey, error) {
+	rows, err := s.client.Query(ctx, stmt, args...)
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -242,6 +256,12 @@ func (s cellStatements) ListCellSigningKeys(ctx context.Context, cellID string) 
 		return nil, wrapError(err)
 	}
 	return keys, nil
+}
+
+// UpdateCellSigningKey implements [service.CellSigningKeyStatements].
+func (s cellStatements) UpdateCellSigningKey(ctx context.Context, cellID, keyID, key string) error {
+	_, err := s.client.Exec(ctx, updateCellSigningKeyStmt, cellID, keyID, key)
+	return wrapError(err)
 }
 
 // SetCellSigningKeyState implements [service.CellSigningKeyStatements].

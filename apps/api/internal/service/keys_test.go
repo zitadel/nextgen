@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
 	"errors"
@@ -408,6 +409,15 @@ func newRSAMasterKey(t *testing.T, id string, useForEncryption bool) domain.Mast
 
 // newMigrationKeyService wires a key service around the given master keys.
 func newMigrationKeyService(t *testing.T, masterKeys ...domain.MasterKey) (service.KeyService, *servicemocks.MockAllStatements) {
+	t.Helper()
+	svc, statements := newCellMigrationKeyService(t, masterKeys...)
+	statements.EXPECT().ListEveryCellSigningKey(gomock.Any()).Return(nil, nil).AnyTimes()
+	return svc, statements
+}
+
+// newCellMigrationKeyService is newMigrationKeyService for a test that says
+// which signing keys the cell has.
+func newCellMigrationKeyService(t *testing.T, masterKeys ...domain.MasterKey) (service.KeyService, *servicemocks.MockAllStatements) {
 	t.Helper()
 
 	ctrl := gomock.NewController(t)
@@ -937,6 +947,73 @@ func TestKeyService_MigrateToLatestMasterKey(t *testing.T) {
 		var de domain.Error
 		require.ErrorAs(t, err, &de)
 		assert.ErrorIs(t, de.Parent, sentinel)
+	})
+}
+
+// A cell's own signing key is wrapped by a master key as a project KEK is, so
+// the scan an operator waits for before removing the old master key covers it.
+func TestKeyService_MigrateToLatestMasterKey_CellSigningKeys(t *testing.T) {
+	t.Parallel()
+
+	oldMasterKey := newMasterKey(t, "old-master-key", false)
+	goneMasterKey := newMasterKey(t, "gone-master-key", false)
+	latest := newMasterKey(t, "new-master-key", true)
+	cellKey := func(t *testing.T, masterKey domain.MasterKey, state domain.CellSigningKeyState) (*domain.CellSigningKey, ed25519.PublicKey) {
+		t.Helper()
+		key, public, err := domain.NewCellSigningKey("us1", &masterKey, time.Now())
+		require.NoError(t, err)
+		key.State = state
+		return key, public
+	}
+
+	t.Run("the cell signs once the old master key is removed", func(t *testing.T) {
+		t.Parallel()
+		svc, statements := newCellMigrationKeyService(t, oldMasterKey, latest)
+		active, public := cellKey(t, oldMasterKey, domain.CellSigningKeyActive)
+		pending, _ := cellKey(t, oldMasterKey, domain.CellSigningKeyPending)
+		current, _ := cellKey(t, latest, domain.CellSigningKeyRetired)
+		stored := []*domain.CellSigningKey{active, pending, current}
+		statements.EXPECT().ListEncryptionKeys(gomock.Any(), gomock.Any()).Return(listResult(), nil)
+		statements.EXPECT().ListEveryCellSigningKey(gomock.Any()).Return(stored, nil)
+		saved := map[string]string{}
+		statements.EXPECT().UpdateCellSigningKey(gomock.Any(), "us1", gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, _, keyID, key string) error {
+				saved[keyID] = key
+				return nil
+			}).Times(2)
+
+		require.NoError(t, svc.MigrateToLatestMasterKey(t.Context()))
+
+		require.Contains(t, saved, pending.KeyID)
+		private, err := (&domain.CellSigningKey{Key: saved[active.KeyID]}).PrivateKey(&latest)
+		require.NoError(t, err, "the new master key alone reads it")
+		assert.Equal(t, public, private.Public(), "the key the platform knows")
+	})
+
+	t.Run("fails on a key in use wrapped by an unconfigured master key", func(t *testing.T) {
+		t.Parallel()
+		svc, statements := newCellMigrationKeyService(t, oldMasterKey, latest)
+		stranded, _ := cellKey(t, goneMasterKey, domain.CellSigningKeyActive)
+		migratable, _ := cellKey(t, oldMasterKey, domain.CellSigningKeyPending)
+		statements.EXPECT().ListEncryptionKeys(gomock.Any(), gomock.Any()).Return(listResult(), nil)
+		statements.EXPECT().ListEveryCellSigningKey(gomock.Any()).Return([]*domain.CellSigningKey{stranded, migratable}, nil)
+		// The rest of the scan still runs.
+		statements.EXPECT().UpdateCellSigningKey(gomock.Any(), "us1", migratable.KeyID, gomock.Any()).Return(nil)
+
+		var de domain.Error
+		require.ErrorAs(t, svc.MigrateToLatestMasterKey(t.Context()), &de)
+		assert.ErrorContains(t, de.Parent, stranded.KeyID)
+		assert.ErrorContains(t, de.Parent, `"gone-master-key"`)
+	})
+
+	t.Run("leaves a retired key no configured master key reads", func(t *testing.T) {
+		t.Parallel()
+		svc, statements := newCellMigrationKeyService(t, oldMasterKey, latest)
+		retired, _ := cellKey(t, goneMasterKey, domain.CellSigningKeyRetired)
+		statements.EXPECT().ListEncryptionKeys(gomock.Any(), gomock.Any()).Return(listResult(), nil)
+		statements.EXPECT().ListEveryCellSigningKey(gomock.Any()).Return([]*domain.CellSigningKey{retired}, nil)
+
+		require.NoError(t, svc.MigrateToLatestMasterKey(t.Context()))
 	})
 }
 

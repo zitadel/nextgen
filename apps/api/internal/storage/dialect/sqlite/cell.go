@@ -43,7 +43,13 @@ ON CONFLICT (cell_id, jti_hash) DO NOTHING`
 
 	createCellSigningKeyStmt = `INSERT INTO cell_signing_keys (cell_id, key_id, key, state, created_at) VALUES (?, ?, ?, ?, ?)`
 
-	listCellSigningKeysStmt = `SELECT cell_id, key_id, key, state, created_at FROM cell_signing_keys WHERE cell_id = ? ORDER BY created_at, key_id`
+	cellSigningKeyQuery = `SELECT cell_id, key_id, key, state, created_at FROM cell_signing_keys`
+
+	listCellSigningKeysStmt = cellSigningKeyQuery + ` WHERE cell_id = ? ORDER BY created_at, key_id`
+
+	listEveryCellSigningKeyStmt = cellSigningKeyQuery + ` ORDER BY cell_id, created_at, key_id`
+
+	updateCellSigningKeyStmt = `UPDATE cell_signing_keys SET key = ? WHERE cell_id = ? AND key_id = ?`
 
 	setCellSigningKeyStateStmt = `UPDATE cell_signing_keys SET state = ? WHERE cell_id = ? AND key_id = ?`
 )
@@ -236,7 +242,16 @@ func (s cellStatements) CreateCellSigningKey(ctx context.Context, key *domain.Ce
 
 // ListCellSigningKeys implements [service.CellSigningKeyStatements].
 func (s cellStatements) ListCellSigningKeys(ctx context.Context, cellID string) ([]*domain.CellSigningKey, error) {
-	rows, err := s.client.Query(ctx, listCellSigningKeysStmt, cellID)
+	return s.querySigningKeys(ctx, listCellSigningKeysStmt, cellID)
+}
+
+// ListEveryCellSigningKey implements [service.CellSigningKeyStatements].
+func (s cellStatements) ListEveryCellSigningKey(ctx context.Context) ([]*domain.CellSigningKey, error) {
+	return s.querySigningKeys(ctx, listEveryCellSigningKeyStmt)
+}
+
+func (s cellStatements) querySigningKeys(ctx context.Context, stmt string, args ...any) ([]*domain.CellSigningKey, error) {
+	rows, err := s.client.Query(ctx, stmt, args...)
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -257,6 +272,12 @@ func (s cellStatements) ListCellSigningKeys(ctx context.Context, cellID string) 
 		return nil, wrapError(err)
 	}
 	return keys, nil
+}
+
+// UpdateCellSigningKey implements [service.CellSigningKeyStatements].
+func (s cellStatements) UpdateCellSigningKey(ctx context.Context, cellID, keyID, key string) error {
+	_, err := s.client.Exec(ctx, updateCellSigningKeyStmt, key, cellID, keyID)
+	return wrapError(err)
 }
 
 // SetCellSigningKeyState implements [service.CellSigningKeyStatements].

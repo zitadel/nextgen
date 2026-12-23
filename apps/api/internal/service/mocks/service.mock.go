@@ -8303,6 +8303,45 @@ func (c *MockAllStatementsListEventsByValuesCall) DoAndReturn(f func(context.Con
 	return c
 }
 
+// ListEveryCellSigningKey mocks base method.
+func (m *MockAllStatements) ListEveryCellSigningKey(ctx context.Context) ([]*domain.CellSigningKey, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEveryCellSigningKey", ctx)
+	ret0, _ := ret[0].([]*domain.CellSigningKey)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEveryCellSigningKey indicates an expected call of ListEveryCellSigningKey.
+func (mr *MockAllStatementsMockRecorder) ListEveryCellSigningKey(ctx any) *MockAllStatementsListEveryCellSigningKeyCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEveryCellSigningKey", reflect.TypeOf((*MockAllStatements)(nil).ListEveryCellSigningKey), ctx)
+	return &MockAllStatementsListEveryCellSigningKeyCall{Call: call}
+}
+
+// MockAllStatementsListEveryCellSigningKeyCall wrap *gomock.Call
+type MockAllStatementsListEveryCellSigningKeyCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListEveryCellSigningKeyCall) Return(arg0 []*domain.CellSigningKey, arg1 error) *MockAllStatementsListEveryCellSigningKeyCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListEveryCellSigningKeyCall) Do(f func(context.Context) ([]*domain.CellSigningKey, error)) *MockAllStatementsListEveryCellSigningKeyCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListEveryCellSigningKeyCall) DoAndReturn(f func(context.Context) ([]*domain.CellSigningKey, error)) *MockAllStatementsListEveryCellSigningKeyCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListFlowDefinitions mocks base method.
 func (m *MockAllStatements) ListFlowDefinitions(ctx context.Context, filter *database.ListOptions[domain.FlowDefinitionField], opts service.FlowDefinitionQueryOptions) (*database.ListResult[*domain.FlowDefinition], error) {
 	m.ctrl.T.Helper()
@@ -11858,6 +11897,44 @@ func (c *MockAllStatementsTakeCall) Do(f func(context.Context, int, string, time
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsTakeCall) DoAndReturn(f func(context.Context, int, string, time.Duration, []string) ([]domain.TakeResult, time.Time, error)) *MockAllStatementsTakeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// UpdateCellSigningKey mocks base method.
+func (m *MockAllStatements) UpdateCellSigningKey(ctx context.Context, cellID, keyID, key string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateCellSigningKey", ctx, cellID, keyID, key)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateCellSigningKey indicates an expected call of UpdateCellSigningKey.
+func (mr *MockAllStatementsMockRecorder) UpdateCellSigningKey(ctx, cellID, keyID, key any) *MockAllStatementsUpdateCellSigningKeyCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateCellSigningKey", reflect.TypeOf((*MockAllStatements)(nil).UpdateCellSigningKey), ctx, cellID, keyID, key)
+	return &MockAllStatementsUpdateCellSigningKeyCall{Call: call}
+}
+
+// MockAllStatementsUpdateCellSigningKeyCall wrap *gomock.Call
+type MockAllStatementsUpdateCellSigningKeyCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsUpdateCellSigningKeyCall) Return(arg0 error) *MockAllStatementsUpdateCellSigningKeyCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsUpdateCellSigningKeyCall) Do(f func(context.Context, string, string, string) error) *MockAllStatementsUpdateCellSigningKeyCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsUpdateCellSigningKeyCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockAllStatementsUpdateCellSigningKeyCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
