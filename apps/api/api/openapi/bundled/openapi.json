@@ -3973,15 +3973,16 @@
     "/projects/{project_id}/sign_ins": {
       "post": {
         "operationId": "createSignIn",
-        "x-zitadel-availability": "project",
+        "x-zitadel-availability": "both",
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Sign a person in from your own login",
-        "description": "Starts a sign-in from a login page you draw yourself, and checks the password\nwhen you send one. With a correct password and no second factor required,\nthis one call returns the session.\n\nCall it from your server with the project secret. A wrong password and an\nunknown login name answer the same `403` with `sign_in.refused`.\n\nWhen `state` is `in_progress`, continue with `verifySignIn`\n(`POST /sign_ins/{attempt_id}/verify`).\n",
+        "description": "Starts a sign-in from a login page you draw yourself, and checks the password\nwhen you send one. With a correct password and no second factor required,\nthis one call returns the session.\n\nA wrong password and an unknown login name answer the same `403` with\n`sign_in.refused`.\n\nWhen `state` is `in_progress`, continue with `verifySignIn`\n(`POST /sign_ins/{attempt_id}/verify`).\n\nThere are two ways to call it, and the project's rules are the same for\nboth:\n\n- **From your server**, with the project secret. The body says which login\n  page and which visitor it is about, and the answer has the session.\n- **From the login page in the browser**, with no credential. The `Origin`\n  header and the connection say it instead. The answer ties the sign-in to\n  this browser with a cookie, and ends with a `handoff_token` that your\n  server exchanges for the session (`exchangeHandoff`, `POST\n  /sessions/exchange`), so no script ever holds the session's token. The\n  SDKs do that exchange for you.\n",
         "tags": [
           "Sign In"
         ],
         "security": [
+          {},
           {
             "oauth2": [
               "auth_attempt.write"
@@ -3991,6 +3992,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/sign-in-origin"
           }
         ],
         "requestBody": {
@@ -4006,6 +4010,14 @@
         "responses": {
           "200": {
             "description": "Where the sign-in stands.",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/set-cookie-sign-in"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/cache-control-private-no-store"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -4057,15 +4069,16 @@
     "/projects/{project_id}/sign_ins/{attempt_id}/verify": {
       "post": {
         "operationId": "verifySignIn",
-        "x-zitadel-availability": "project",
+        "x-zitadel-availability": "both",
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Continue a sign-in with the next step",
-        "description": "Takes the next step of a sign-in in progress, the one the person chose from\nthe last answer's `actions`:\n\n- a password, or the browser's answer to the passkey `options`. For a\n  sign-up without a password, that answer creates the account.\n- `redirect`, to sign in with an identity provider. The answer has the `url`\n  to go to. The provider sends the person back to `return_to`; call this\n  again from there, without a proof.\n- `attributes`, for what the provider did not say.\n\nWithout any of them, it answers where the sign-in stands, with fresh\npasskey `options`. A provider that failed, or a person who said no there, is\none `403` with `sign_in.provider_failed` or `sign_in.provider_cancelled`,\nand the call after it lists the actions again.\n\nWhen the provider names somebody who has an account already, nobody is\nsigned in: the actions are then the ways that person proves the account is\ntheirs.\n\nA sign-in keeps the settings it started with. What you deploy meanwhile\napplies to the next one.\n",
+        "description": "Takes the next step of a sign-in in progress, the one the person chose from\nthe last answer's `actions`:\n\n- a password, or the browser's answer to the passkey `options`. For a\n  sign-up without a password, that answer creates the account.\n- `redirect`, to sign in with an identity provider. The answer has the `url`\n  to go to. The provider sends the person back to `return_to`; call this\n  again from there, without a proof.\n- `attributes`, for what the provider did not say.\n\nWithout any of them, it answers where the sign-in stands, with fresh\npasskey `options`. A provider that failed, or a person who said no there, is\none `403` with `sign_in.provider_failed` or `sign_in.provider_cancelled`,\nand the call after it lists the actions again.\n\nWhen the provider names somebody who has an account already, nobody is\nsigned in: the actions are then the ways that person proves the account is\ntheirs.\n\nYour server calls it with the project secret, the login page in the browser\nwithout one, as `createSignIn`. A browser continues only the sign-ins whose\ncookie it holds; any other `attempt_id` is a `404`.\n\nA sign-in keeps the settings it started with. What you deploy meanwhile\napplies to the next one.\n",
         "tags": [
           "Sign In"
         ],
         "security": [
+          {},
           {
             "oauth2": [
               "auth_attempt.write"
@@ -4078,6 +4091,9 @@
           },
           {
             "$ref": "#/components/parameters/attempt-id"
+          },
+          {
+            "$ref": "#/components/parameters/sign-in-origin"
           }
         ],
         "requestBody": {
@@ -4093,6 +4109,14 @@
         "responses": {
           "200": {
             "description": "Where the sign-in stands.",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/set-cookie-sign-in"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/cache-control-private-no-store"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -4144,15 +4168,16 @@
     "/projects/{project_id}/sign_ups": {
       "post": {
         "operationId": "createSignUp",
-        "x-zitadel-availability": "project",
+        "x-zitadel-availability": "both",
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Create an account from your own sign-up page",
-        "description": "Creates an account for a stranger and signs them in. Use `createUser`\n(`POST /users`) for people your application already knows.\n\nCall it without `attributes` before you draw the page. It creates no account\nand answers what the project asks for: the `fields` of the form, the\n`actions` to offer and the `captcha`. Then send what the person entered,\nwith the `attempt_id` of that answer. For the action `redirect`, call\n`verifySignIn` with that `attempt_id` instead.\n\nWith a `password`, this call creates the account. Without one, it answers the\naction `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`)\ncreates the account together with the passkey the person set up.\n\nThe project's `sign_up` policy decides whether sign-up is open and which\ncaptcha applies. A closed sign-up answers `403` with `sign_up.closed`. A\nsolved captcha is good for one try, also when the sign-up then fails, so ask\nagain before a retry. One that was not solved answers `403` with\n`sign_up.captcha_refused`.\n\nCall it from your server with the project secret.\n",
+        "description": "Creates an account for a stranger and signs them in. Use `createUser`\n(`POST /users`) for people your application already knows.\n\nCall it without `attributes` before you draw the page. It creates no account\nand answers what the project asks for: the `fields` of the form, the\n`actions` to offer and the `captcha`. Then send what the person entered,\nwith the `attempt_id` of that answer. For the action `redirect`, call\n`verifySignIn` with that `attempt_id` instead.\n\nWith a `password`, this call creates the account. Without one, it answers the\naction `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`)\ncreates the account together with the passkey the person set up.\n\nThe project's `sign_up` policy decides whether sign-up is open and which\ncaptcha applies. A closed sign-up answers `403` with `sign_up.closed`. A\nsolved captcha is good for one try, also when the sign-up then fails, so ask\nagain before a retry. One that was not solved answers `403` with\n`sign_up.captcha_refused`.\n\nYour server calls it with the project secret, the sign-up page in the\nbrowser without one, as `createSignIn`.\n",
         "tags": [
           "Sign In"
         ],
         "security": [
+          {},
           {
             "oauth2": [
               "auth_attempt.write"
@@ -4162,6 +4187,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/sign-in-origin"
           }
         ],
         "requestBody": {
@@ -4177,6 +4205,14 @@
         "responses": {
           "200": {
             "description": "Where the sign-in stands.",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/set-cookie-sign-in"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/cache-control-private-no-store"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -18010,6 +18046,291 @@
           }
         },
         "x-zitadel-platform-of": "submitFlowStep"
+      }
+    },
+    "/platform/sign_ins": {
+      "post": {
+        "operationId": "createPlatformSignIn",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-plane": "app",
+        "x-zitadel-returns-secret": true,
+        "summary": "Sign a person in from your own login on the platform",
+        "description": "Starts a sign-in from a login page you draw yourself, and checks the password\nwhen you send one. With a correct password and no second factor required,\nthis one call returns the session.\n\nA wrong password and an unknown login name answer the same `403` with\n`sign_in.refused`.\n\nWhen `state` is `in_progress`, continue with `verifySignIn`\n(`POST /sign_ins/{attempt_id}/verify`).\n\nThere are two ways to call it, and the project's rules are the same for\nboth:\n\n- **From your server**, with the project secret. The body says which login\n  page and which visitor it is about, and the answer has the session.\n- **From the login page in the browser**, with no credential. The `Origin`\n  header and the connection say it instead. The answer ties the sign-in to\n  this browser with a cookie, and ends with a `handoff_token` that your\n  server exchanges for the session (`exchangeHandoff`, `POST\n  /sessions/exchange`), so no script ever holds the session's token. The\n  SDKs do that exchange for you.\n\nThe platform's own `createSignIn`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {},
+          {
+            "oauth2": [
+              "auth_attempt.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/sign-in-origin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-sign-in-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the sign-in stands.",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/set-cookie-sign-in"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/cache-control-private-no-store"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sign-in-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createSignIn-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/createSignIn-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createSignIn-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createSignIn-conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/createSignIn-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/createSignIn-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "createSignIn"
+      }
+    },
+    "/platform/sign_ins/{attempt_id}/verify": {
+      "post": {
+        "operationId": "verifyPlatformSignIn",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-plane": "app",
+        "x-zitadel-returns-secret": true,
+        "summary": "Continue a sign-in with the next step on the platform",
+        "description": "Takes the next step of a sign-in in progress, the one the person chose from\nthe last answer's `actions`:\n\n- a password, or the browser's answer to the passkey `options`. For a\n  sign-up without a password, that answer creates the account.\n- `redirect`, to sign in with an identity provider. The answer has the `url`\n  to go to. The provider sends the person back to `return_to`; call this\n  again from there, without a proof.\n- `attributes`, for what the provider did not say.\n\nWithout any of them, it answers where the sign-in stands, with fresh\npasskey `options`. A provider that failed, or a person who said no there, is\none `403` with `sign_in.provider_failed` or `sign_in.provider_cancelled`,\nand the call after it lists the actions again.\n\nWhen the provider names somebody who has an account already, nobody is\nsigned in: the actions are then the ways that person proves the account is\ntheirs.\n\nYour server calls it with the project secret, the login page in the browser\nwithout one, as `createSignIn`. A browser continues only the sign-ins whose\ncookie it holds; any other `attempt_id` is a `404`.\n\nA sign-in keeps the settings it started with. What you deploy meanwhile\napplies to the next one.\n\nThe platform's own `verifySignIn`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {},
+          {
+            "oauth2": [
+              "auth_attempt.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/attempt-id"
+          },
+          {
+            "$ref": "#/components/parameters/sign-in-origin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/verify-sign-in-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the sign-in stands.",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/set-cookie-sign-in"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/cache-control-private-no-store"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sign-in-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/verifySignIn-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/verifySignIn-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/verifySignIn-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/verifySignIn-conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/verifySignIn-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/verifySignIn-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "verifySignIn"
+      }
+    },
+    "/platform/sign_ups": {
+      "post": {
+        "operationId": "createPlatformSignUp",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-plane": "app",
+        "x-zitadel-returns-secret": true,
+        "summary": "Create an account from your own sign-up page on the platform",
+        "description": "Creates an account for a stranger and signs them in. Use `createUser`\n(`POST /users`) for people your application already knows.\n\nCall it without `attributes` before you draw the page. It creates no account\nand answers what the project asks for: the `fields` of the form, the\n`actions` to offer and the `captcha`. Then send what the person entered,\nwith the `attempt_id` of that answer. For the action `redirect`, call\n`verifySignIn` with that `attempt_id` instead.\n\nWith a `password`, this call creates the account. Without one, it answers the\naction `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`)\ncreates the account together with the passkey the person set up.\n\nThe project's `sign_up` policy decides whether sign-up is open and which\ncaptcha applies. A closed sign-up answers `403` with `sign_up.closed`. A\nsolved captcha is good for one try, also when the sign-up then fails, so ask\nagain before a retry. One that was not solved answers `403` with\n`sign_up.captcha_refused`.\n\nYour server calls it with the project secret, the sign-up page in the\nbrowser without one, as `createSignIn`.\n\nThe platform's own `createSignUp`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {},
+          {
+            "oauth2": [
+              "auth_attempt.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/sign-in-origin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-sign-up-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the sign-in stands.",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/set-cookie-sign-in"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/cache-control-private-no-store"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sign-in-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createSignUp-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/createSignUp-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createSignUp-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createSignUp-conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/createSignUp-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/createSignUp-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "createSignUp"
       }
     },
     "/platform/auth_attempts": {
@@ -34071,7 +34392,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 512,
-        "description": "The origin your login page runs on, one of the project's origins. It picks\nthe deployment whose rules apply, previews included, and passkeys are bound\nto its host.\n",
+        "description": "The origin your login page runs on, one of the project's origins. Required\nwith the project secret, and refused without it. It picks\nthe deployment whose rules apply, previews included, and passkeys are bound\nto its host.\n",
         "example": "https://shop.example.com"
       },
       "sign-in-client": {
@@ -34128,10 +34449,7 @@
         "title": "CreateSignInRequest",
         "type": "object",
         "additionalProperties": false,
-        "description": "A sign-in from your own login page. Send the `identifier` and `password` the\nperson typed to check them at once, or only `origin` to learn what the page\ncan offer.\n",
-        "required": [
-          "origin"
-        ],
+        "description": "A sign-in from your own login page. Send the `identifier` and `password` the\nperson typed to check them at once, or leave them out to learn what the page\ncan offer.\n\n`origin`, `client`, `auth_request_binding` and `session_token` go with the\nproject secret. A browser leaves them out, because its own headers and cookies\nsay the same, and gets `400` when it sends one.\n",
         "properties": {
           "origin": {
             "$ref": "#/components/schemas/app-origin"
@@ -34158,11 +34476,15 @@
             "maxLength": 4096,
             "description": "The token of the session the person has with you already.\n\nWith `auth_request_id`, it answers the application at once when the\nsession is good enough and the person has nothing left to agree to. A\ntoken that is no longer valid is ignored, and the person signs in.\n\nWithout `auth_request_id`, the sign-in continues that session and asks only\nfor what is missing, for example a second factor the project requires by\nnow. The session keeps its id and gets a new token. A token that is no\nlonger valid gets `400`.\n"
           },
+          "continue_session": {
+            "type": "boolean",
+            "description": "What `session_token` without `auth_request_id` does, for a call from a\nbrowser: continue the session of its cookie. Without a live one, it gets\n`400`. A browser that sends `auth_request_id` needs neither.\n"
+          },
           "max_age": {
             "type": "integer",
             "minimum": 0,
             "maximum": 31536000,
-            "description": "How many seconds ago the person of `session_token` may last have proven who\nthey are. When it is longer ago, they do it again, for example before a\npayment. Not with `auth_request_id`, which carries the application's own.\n"
+            "description": "How many seconds ago the person of the continued session may last have\nproven who they are. When it is longer ago, they do it again, for example before a\npayment. Not with `auth_request_id`, which carries the application's own.\n"
           },
           "identifier": {
             "type": "string",
@@ -34371,7 +34693,7 @@
           },
           "set_cookie": {
             "type": "string",
-            "description": "A `Set-Cookie` header value to pass on to the browser together with `url`.\nIt ties the provider's answer to this browser: without it, coming back\nfrom the provider signs nobody in.\n"
+            "description": "A `Set-Cookie` header value to pass on to the browser together with `url`.\nIt ties the provider's answer to this browser: without it, coming back\nfrom the provider signs nobody in. A browser that calls without the\nproject secret gets the cookie itself, and no `set_cookie`.\n"
           },
           "resource": {
             "type": "string",
@@ -34433,7 +34755,7 @@
       "sign-in-response": {
         "title": "SignIn",
         "type": "object",
-        "description": "Where a sign-in stands. When `state` is `done`, set `session_token` as your\nsession cookie when there is one, and go to `redirect_to` when there is one.\nOtherwise draw what `actions` lists.\n",
+        "description": "Where a sign-in stands. When `state` is `done`, set `session_token` as your\nsession cookie when there is one, and go to `redirect_to` when there is one. A\nbrowser has its server exchange `handoff_token` first instead. Otherwise draw\nwhat `actions` lists.\n",
         "required": [
           "state",
           "actions"
@@ -34491,11 +34813,24 @@
           },
           "session_token": {
             "type": "string",
-            "description": "The session's token, set once the person signed in. Keep it in an\n`HttpOnly` cookie.\n"
+            "description": "The session's token, set once the person signed in. Keep it in an\n`HttpOnly` cookie. A browser gets `handoff_token` instead.\n"
+          },
+          "handoff_token": {
+            "type": "string",
+            "description": "What a browser gets once the person signed in. Your server exchanges it\nfor the session with `exchangeHandoff` (`POST /sessions/exchange`), once.\n"
+          },
+          "handoff_token_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When `handoff_token` can no longer be exchanged."
+          },
+          "branding": {
+            "$ref": "#/components/schemas/branding",
+            "description": "How the project's login looks, in the first answer to a browser.\n"
           },
           "redirect_to": {
             "type": "string",
-            "description": "Where to send the browser when an application asked for this sign-in: back\nto that application, with the code or the refusal. Set the\n`session_token` first, because the person is signed in to your login as\nwell.\n"
+            "description": "Where to send the browser when an application asked for this sign-in: back\nto that application, with the code or the refusal. Set the session's\ncookie first, because the person is signed in to your login as well.\n"
           },
           "requested_by": {
             "$ref": "#/components/schemas/sign-in-requester"
@@ -34772,10 +35107,7 @@
         "title": "VerifySignInRequest",
         "type": "object",
         "additionalProperties": false,
-        "description": "The next step of a sign-in in progress. Send one of `password`, `passkey`,\n`redirect`, `attributes` and `consent`, whichever action the person chose. Send none of\nthem after the person comes back from an identity provider.\n",
-        "required": [
-          "origin"
-        ],
+        "description": "The next step of a sign-in in progress. Send one of `password`, `passkey`,\n`redirect`, `attributes` and `consent`, whichever action the person chose. Send none of\nthem after the person comes back from an identity provider. `origin` and\n`client` go with the project secret, as in `createSignIn`.\n",
         "properties": {
           "origin": {
             "$ref": "#/components/schemas/app-origin"
@@ -34818,7 +35150,7 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 2048,
-                "description": "The page of your login the person comes back to, on the same origin.\nOn that page, call `verifySignIn` with the same `attempt_id` and no\nproof. Keep the `attempt_id` in a cookie of your own and never read it\nfrom the address, or a stranger can hand somebody their own sign-in.\n",
+                "description": "The page of your login the person comes back to, on the same origin.\nOn that page, call `verifySignIn` with the same `attempt_id` and no\nproof. A server keeps the `attempt_id` in a cookie of its own and\nnever reads it from the address, or a stranger can hand somebody their\nown sign-in. A browser is held to its cookie.\n",
                 "example": "https://shop.example.com/login"
               }
             }
@@ -34966,10 +35298,7 @@
         "title": "CreateSignUpRequest",
         "type": "object",
         "additionalProperties": false,
-        "description": "A stranger creating an account on your own sign-up page. Without\n`attributes` it asks what the page has to show.\n",
-        "required": [
-          "origin"
-        ],
+        "description": "A stranger creating an account on your own sign-up page. Without\n`attributes` it asks what the page has to show. `origin`, `client` and\n`auth_request_binding` go with the project secret, as in `createSignIn`.\n",
         "properties": {
           "origin": {
             "$ref": "#/components/schemas/app-origin"
@@ -64049,6 +64378,17 @@
         },
         "example": "flow_01KWH8Q5NZT7F0N9WD3P2E4YM7"
       },
+      "sign-in-origin": {
+        "name": "Origin",
+        "in": "header",
+        "required": false,
+        "description": "The browser sets it. Without the project secret it is required and says where\nthe login page runs, so it has to be one of the project's origins. With the\nsecret it is ignored, and the body's `origin` says so.\n",
+        "schema": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "example": "https://shop.example.com"
+      },
       "attempt-id": {
         "name": "attempt_id",
         "in": "path",
@@ -64353,6 +64693,18 @@
             ]
           }
         }
+      },
+      "set-cookie-sign-in": {
+        "description": "Set only for a call without the project secret, whose sender is the browser.\nOne `Set-Cookie` line per element. The browser keeps them; no script reads\nthem.\n\n- The first answer of a sign-in sets the cookie that continues it,\n  `__Host-_zsignin_{attempt_id}`: `HttpOnly`, `Secure`, `SameSite=Strict`,\n  `Path=/`. On an `http` loopback origin it has neither `Secure` nor the\n  `__Host-` prefix. A browser holds at most three; starting a fourth sign-in\n  deletes the oldest.\n- The last answer deletes it.\n- The answer with the `url` of a provider sets the cookie that ties the\n  provider's answer to this browser.\n",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "example": [
+          "__Host-_zsignin_att_01H8Z=<sealed>; Path=/; Max-Age=900; HttpOnly; Secure; SameSite=Strict"
+        ]
       },
       "set-cookie-session-token": {
         "description": "The session cookie holding the token of the latest session:\n`__Host-zitadel_session` with `Secure`, or `zitadel_session` without it over\nplain http to a loopback host.\nThe server rotates it on every session exchange, and clients use it to authenticate API requests.\nThe server clears it when the session is revoked (sign-out).\n",

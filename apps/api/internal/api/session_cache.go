@@ -11,8 +11,9 @@ const sessionStateCacheControl = "private, no-store"
 
 // WithSessionStateNoStore prevents responses that carry session state or a
 // credential from being stored: GET .../sessions/me and GET
-// .../sessions/me/csrf, and the flow start, step render and submit, which set
-// the flow cookie and can return the single-use handoff token, of a project
+// .../sessions/me/csrf, the steps of a sign-in, and the flow start, step
+// render and submit, which set cookies and can return a session token or the
+// single-use handoff token, of a project
 // (/projects/{project_id}/...) and of the platform (/platform/...). It wraps
 // the generated server so the header is also present on security and
 // decoding errors emitted before the operation handler runs. It runs ahead of
@@ -50,6 +51,12 @@ func isNoStoreOperation(method, path string) bool {
 	}
 	if method == http.MethodGet && (path == "/sessions/me" || path == "/sessions/me/csrf") {
 		return true
+	}
+	if method == http.MethodPost {
+		attempt, isVerify := strings.CutSuffix(path, "/verify")
+		if path == "/sign_ins" || path == "/sign_ups" || isVerify && strings.HasPrefix(attempt, "/sign_ins/") {
+			return true
+		}
 	}
 	// Flow start shares the step response, and with it the documented header.
 	if method == http.MethodPost && path == flowCollection {

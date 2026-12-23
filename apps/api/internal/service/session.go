@@ -47,9 +47,6 @@ type ExchangeInput struct {
 	IdempotencyKey *string
 	// TTL is optional; nil uses the configured default.
 	TTL *time.Duration
-	// NewSession gives a session that the exchange creates its ID and
-	// UserAgent. Nil for the caller that knows neither.
-	NewSession *domain.Session
 }
 
 type GetSessionInput struct {
@@ -128,7 +125,7 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		var err error
 		var revokedTokenID string
-		session, revokedTokenID, err = tx.Statements().ExchangeSession(ctx, input.ProjectID, input.HandoffToken, input.IdempotencyKey, ttl, input.NewSession)
+		session, revokedTokenID, err = tx.Statements().ExchangeSession(ctx, input.ProjectID, input.HandoffToken, input.IdempotencyKey, ttl)
 		if err != nil {
 			return err
 		}

@@ -71,7 +71,7 @@ func TestSessionStatements_Exchange_basic(t *testing.T) {
 	t.Cleanup(func() { _, _ = testPool.DeleteProjectByID(context.Background(), projectID) })
 
 	plain, attempt := handoffCompletedAttempt(t, projectID, nil)
-	exchanged, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0, nil)
+	exchanged, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, 0)
 	require.NoError(t, err)
 	require.NotEmpty(t, exchanged.ID)
 	require.NotEmpty(t, exchanged.TokenID)
@@ -98,7 +98,7 @@ func TestSessionStatements_Exchange_withUserAndPassword(t *testing.T) {
 	})
 
 	ttl := 24 * time.Hour
-	exchanged, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, ttl, nil)
+	exchanged, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, ttl)
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_ = testPool.DeleteSessionByID(context.Background(), projectID, exchanged.ID)
@@ -137,7 +137,7 @@ func TestSessionStatements_Exchange_concurrent(t *testing.T) {
 	for i := 0; i < n; i++ {
 		go func(i int) {
 			defer wg.Done()
-			exchanged, _, err := testPool.ExchangeSession(context.Background(), projectID, plains[i], nil, 24*time.Hour, nil)
+			exchanged, _, err := testPool.ExchangeSession(context.Background(), projectID, plains[i], nil, 24*time.Hour)
 			results[i].err = err
 			if exchanged != nil {
 				results[i].id = exchanged.ID
@@ -212,7 +212,7 @@ func TestSessionStatements_DeleteOtherUserSessions_Plan(t *testing.T) {
 		userFactor.UserID = "user_plan"
 		a.Checks = []domain.AuthCheck{userFactor, domain.SetAuthFactorPassword(time.Now().UTC())}
 	})
-	_, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour, nil)
+	_, _, err := testPool.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
 	require.NoError(t, err)
 
 	rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}}

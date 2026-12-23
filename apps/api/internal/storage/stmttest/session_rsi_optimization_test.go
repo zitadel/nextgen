@@ -21,7 +21,7 @@ func TestTokenStatements_GetTokenWithSession(t *testing.T) {
 		require.NoError(t, d.stmts.CreateUser(ctx, user))
 
 		plain, _ := handoffCompletedAttemptWithUser(t, d.stmts, projectID, user.ID)
-		exchanged, _, err := d.stmts.ExchangeSession(ctx, projectID, plain, nil, time.Hour, nil)
+		exchanged, _, err := d.stmts.ExchangeSession(ctx, projectID, plain, nil, time.Hour)
 		require.NoError(t, err)
 
 		tok, status, err := d.stmts.GetTokenWithSession(ctx, projectID, exchanged.TokenID)

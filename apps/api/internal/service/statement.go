@@ -668,11 +668,11 @@ type SessionStatements interface {
 	// (create or upgrade), rotates the session token, and deletes the attempt.
 	// It wraps the multi-write steps in withTransaction.
 	// idempotencyKey is accepted for API compatibility and currently ignored.
-	// created gives a session this exchange creates its ID and UserAgent; nil
-	// mints an ID and knows no device. A session the attempt names keeps its own.
+	// A session it creates takes its ID and UserAgent from the attempt's
+	// [domain.AttemptSignIn], which not every attempt has.
 	// revokedTokenID is the previous session token this exchange deleted, empty
 	// when there was none or the named row was already gone.
-	ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration, created *domain.Session) (session *domain.Session, revokedTokenID string, err error)
+	ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (session *domain.Session, revokedTokenID string, err error)
 	GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error)
 	ListSessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) (*database.ListResult[*domain.Session], error)
 	DeleteSessionByID(ctx context.Context, projectID, sessionID string) error
@@ -704,10 +704,13 @@ type AuthAttemptStatements interface {
 	// verified user is userID, handed off or not, with its checks. An attempt
 	// that has verified no user is nobody's and stays.
 	DeleteUserAuthAttempts(ctx context.Context, projectID, userID string) error
+	// DeleteAuthAttemptsCreatedBefore deletes up to limit auth attempts of any
+	// project, the oldest first, with their checks, and answers how many.
+	DeleteAuthAttemptsCreatedBefore(ctx context.Context, before time.Time, limit uint32) (int64, error)
 	// HandoffAuthAttempt stores the handoff token only on an attempt that was not
 	// handed off yet, so two concurrent handoffs cannot both return a token. The
 	// loser gets ErrAuthAttemptAlreadyHandedOff; a missing attempt still gets a
-	// NoRowFoundError.
+	// NoRowFoundError. It stores the attempt's SignIn along with it.
 	HandoffAuthAttempt(ctx context.Context, attempt *domain.AuthAttempt) error
 	SetAuthAttemptChallenge(ctx context.Context, projectID, authAttemptID string, challenge domain.AuthChallenge) error
 	// SetAuthAttemptFactor upserts a verified factor directly, without a

@@ -2166,6 +2166,190 @@ func decodeCreatePlatformFlowParams(args [0]string, argsEscaped bool, r *http.Re
 	return params, nil
 }
 
+// CreatePlatformSignInParams is parameters of createPlatformSignIn operation.
+type CreatePlatformSignInParams struct {
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
+}
+
+func unpackCreatePlatformSignInParams(packed middleware.Parameters) (params CreatePlatformSignInParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "Origin",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeCreatePlatformSignInParams(args [0]string, argsEscaped bool, r *http.Request) (params CreatePlatformSignInParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode header: Origin.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     512,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Origin",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// CreatePlatformSignUpParams is parameters of createPlatformSignUp operation.
+type CreatePlatformSignUpParams struct {
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
+}
+
+func unpackCreatePlatformSignUpParams(packed middleware.Parameters) (params CreatePlatformSignUpParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "Origin",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeCreatePlatformSignUpParams(args [0]string, argsEscaped bool, r *http.Request) (params CreatePlatformSignUpParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode header: Origin.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     512,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Origin",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CreatePlatformTeamMembershipParams is parameters of createPlatformTeamMembership operation.
 type CreatePlatformTeamMembershipParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
@@ -2843,6 +3027,10 @@ type CreateSignInParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }
 
 func unpackCreateSignInParams(packed middleware.Parameters) (params CreateSignInParams) {
@@ -2853,10 +3041,20 @@ func unpackCreateSignInParams(packed middleware.Parameters) (params CreateSignIn
 		}
 		params.ProjectID = packed[key].(ProjectID)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Origin",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptString)
+		}
+	}
 	return params
 }
 
 func decodeCreateSignInParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateSignInParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
 	// Decode path: project_id.
 	if err := func() error {
 		param := args[0]
@@ -2917,6 +3115,72 @@ func decodeCreateSignInParams(args [1]string, argsEscaped bool, r *http.Request)
 			Err:  err,
 		}
 	}
+	// Decode header: Origin.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     512,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Origin",
+			In:   "header",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
@@ -2925,6 +3189,10 @@ type CreateSignUpParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }
 
 func unpackCreateSignUpParams(packed middleware.Parameters) (params CreateSignUpParams) {
@@ -2935,10 +3203,20 @@ func unpackCreateSignUpParams(packed middleware.Parameters) (params CreateSignUp
 		}
 		params.ProjectID = packed[key].(ProjectID)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Origin",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptString)
+		}
+	}
 	return params
 }
 
 func decodeCreateSignUpParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateSignUpParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
 	// Decode path: project_id.
 	if err := func() error {
 		param := args[0]
@@ -2996,6 +3274,72 @@ func decodeCreateSignUpParams(args [1]string, argsEscaped bool, r *http.Request)
 		return params, &ogenerrors.DecodeParamError{
 			Name: "project_id",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode header: Origin.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     512,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Origin",
+			In:   "header",
 			Err:  err,
 		}
 	}
@@ -32050,6 +32394,167 @@ func decodeVerifyPlatformAuthAttemptChallengeParams(args [2]string, argsEscaped 
 	return params, nil
 }
 
+// VerifyPlatformSignInParams is parameters of verifyPlatformSignIn operation.
+type VerifyPlatformSignInParams struct {
+	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
+	AttemptID AttemptID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
+}
+
+func unpackVerifyPlatformSignInParams(packed middleware.Parameters) (params VerifyPlatformSignInParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "attempt_id",
+			In:   "path",
+		}
+		params.AttemptID = packed[key].(AttemptID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Origin",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeVerifyPlatformSignInParams(args [1]string, argsEscaped bool, r *http.Request) (params VerifyPlatformSignInParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode path: attempt_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "attempt_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotAttemptIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotAttemptIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.AttemptID = AttemptID(paramsDotAttemptIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.AttemptID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "attempt_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode header: Origin.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     512,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Origin",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // VerifySignInParams is parameters of verifySignIn operation.
 type VerifySignInParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -32057,6 +32562,10 @@ type VerifySignInParams struct {
 	ProjectID ProjectID
 	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
 	AttemptID AttemptID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }
 
 func unpackVerifySignInParams(packed middleware.Parameters) (params VerifySignInParams) {
@@ -32074,10 +32583,20 @@ func unpackVerifySignInParams(packed middleware.Parameters) (params VerifySignIn
 		}
 		params.AttemptID = packed[key].(AttemptID)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Origin",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptString)
+		}
+	}
 	return params
 }
 
 func decodeVerifySignInParams(args [2]string, argsEscaped bool, r *http.Request) (params VerifySignInParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
 	// Decode path: project_id.
 	if err := func() error {
 		param := args[0]
@@ -32195,6 +32714,72 @@ func decodeVerifySignInParams(args [2]string, argsEscaped bool, r *http.Request)
 		return params, &ogenerrors.DecodeParamError{
 			Name: "attempt_id",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode header: Origin.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     512,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Origin",
+			In:   "header",
 			Err:  err,
 		}
 	}

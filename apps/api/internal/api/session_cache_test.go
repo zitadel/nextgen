@@ -36,6 +36,9 @@ func TestWithSessionStateNoStore(t *testing.T) {
 		{name: "flow start", method: http.MethodPost, path: "/flows", status: http.StatusCreated, wantHeader: sessionStateCacheControl},
 		{name: "flow child path", method: http.MethodGet, path: "/flows/flow_1/other", status: http.StatusOK},
 		{name: "flow submit read", method: http.MethodGet, path: "/flows/flow_1/submit", status: http.StatusOK},
+		{name: "sign-in start", method: http.MethodPost, path: "/sign_ins", status: http.StatusOK, wantHeader: sessionStateCacheControl},
+		{name: "sign-in step refused", method: http.MethodPost, path: "/sign_ins/att_1/verify", status: http.StatusForbidden, wantHeader: sessionStateCacheControl},
+		{name: "sign-up", method: http.MethodPost, path: "/sign_ups", status: http.StatusOK, wantHeader: sessionStateCacheControl},
 		// Neither spelling is a prefix of another collection's name.
 		{name: "flow definition", method: http.MethodGet, path: "/flow_definitions/flowdef_1", status: http.StatusOK},
 		{name: "longer first segment", method: http.MethodGet, path: "/flowsx/flow_1", status: http.StatusOK},

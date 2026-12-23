@@ -474,27 +474,12 @@ func (h *Handler) admitOrigin(ctx context.Context, projectID, origin string) (*d
 }
 
 func (h *Handler) openState(ctx context.Context, raw string) (*flowengine.State, error) {
-	if raw == "" {
+	payload, err := h.openCookie(ctx, raw)
+	if errors.Is(err, errCookieNotOurs) {
 		return nil, domain.ErrFlowCookieInvalid()
 	}
-
-	header, err := domain.DecodeStoredKeyJWEHeader(raw)
 	if err != nil {
-		return nil, domain.ErrFlowCookieInvalid()
-	}
-
-	decrypter, err := h.keyService.GetCrypter(ctx, header.KeyID, header.EncryptionAlgorithm)
-	if err != nil {
-		var domainError domain.Error
-		if errors.As(err, &domainError) && !domain.IsServerFault(domainError) {
-			return nil, domain.ErrFlowCookieInvalid()
-		}
 		return nil, err
-	}
-
-	payload, err := decrypter.Decrypt(raw)
-	if err != nil {
-		return nil, domain.ErrFlowCookieInvalid()
 	}
 	var state flowengine.State
 	if err := json.Unmarshal([]byte(payload), &state); err != nil {

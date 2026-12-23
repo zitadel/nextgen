@@ -1,6 +1,6 @@
 post:
   operationId: verifySignIn
-  x-zitadel-availability: project
+  x-zitadel-availability: both
   x-zitadel-plane: app
   x-zitadel-returns-secret: true
   summary: Continue a sign-in with the next step
@@ -24,16 +24,22 @@ post:
     signed in: the actions are then the ways that person proves the account is
     theirs.
 
+    Your server calls it with the project secret, the login page in the browser
+    without one, as `createSignIn`. A browser continues only the sign-ins whose
+    cookie it holds; any other `attempt_id` is a `404`.
+
     A sign-in keeps the settings it started with. What you deploy meanwhile
     applies to the next one.
   tags:
     - Sign In
   security:
+    - {}
     - oauth2:
         - auth_attempt.write
   parameters:
     - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/attempt-id.yaml
+    - $ref: ../../../../components/parameters/sign-in-origin.yaml
   requestBody:
     required: true
     content:
@@ -43,6 +49,11 @@ post:
   responses:
     '200':
       description: Where the sign-in stands.
+      headers:
+        Set-Cookie:
+          $ref: ../../../../components/headers/set-cookie-sign-in.yaml
+        Cache-Control:
+          $ref: ../../../../components/headers/cache-control-private-no-store.yaml
       content:
         application/json:
           schema:

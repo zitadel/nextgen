@@ -25,6 +25,10 @@ import (
 // its own project's attempts and sessions, with no grant asked.
 type runtimeRow struct {
 	op string
+	// browser marks an operation the login page calls as well, with no
+	// credential: its origin and its cookie confine it (ADR 104 §2,
+	// TestBrowserSignIn).
+	browser bool
 	// adjust fills what the zero request needs to get to the service.
 	adjust func(*testing.T, opArgs)
 	// serve wires the service the request reaches, recording the project it
@@ -43,14 +47,14 @@ var runtimePlaneOperations = []runtimeRow{
 		argOf[api.VerifyChallengeRequest](t, a).OneOf = api.NewIdentifierProofVerifyChallengeRequestSum(api.IdentifierProof{LoginName: "alice"})
 	}},
 	{op: "CreateAuthAttemptHandoff"},
-	{op: "CreateSignIn", adjust: func(t *testing.T, a opArgs) {
-		argOf[api.CreateSignInRequest](t, a).Origin = "https://app.example.com"
+	{op: "CreateSignIn", browser: true, adjust: func(t *testing.T, a opArgs) {
+		argOf[api.CreateSignInRequest](t, a).Origin = api.NewOptAppOrigin("https://app.example.com")
 	}, serve: serveSignIns},
-	{op: "VerifySignIn", adjust: func(t *testing.T, a opArgs) {
-		argOf[api.VerifySignInRequest](t, a).Origin = "https://app.example.com"
+	{op: "VerifySignIn", browser: true, adjust: func(t *testing.T, a opArgs) {
+		argOf[api.VerifySignInRequest](t, a).Origin = api.NewOptAppOrigin("https://app.example.com")
 	}, serve: serveSignIns},
-	{op: "CreateSignUp", adjust: func(t *testing.T, a opArgs) {
-		argOf[api.CreateSignUpRequest](t, a).Origin = "https://app.example.com"
+	{op: "CreateSignUp", browser: true, adjust: func(t *testing.T, a opArgs) {
+		argOf[api.CreateSignUpRequest](t, a).Origin = api.NewOptAppOrigin("https://app.example.com")
 	}, serve: serveSignIns},
 	{op: "CreateSession", serve: func(f *gateFixture, asked *[]string) {
 		f.sessions.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, in service.CreateSessionInput) (*domain.Session, error) {
@@ -362,7 +366,7 @@ func TestPersonOwnOperationsAreSelfService(t *testing.T) {
 // credential and a person's token, and nothing else: a secret is taken as no
 // credential (takesNoSecret), and a person's token reaches it. Every
 // operation the spec lets through without a credential beside a scheme is
-// classed so.
+// classed so, but for those a login page calls (runtimeRow.browser).
 func TestPublicOrPersonOperationsTakeNoCredentialOrAPersonsToken(t *testing.T) {
 	t.Parallel()
 	ops := bundledOperations(t)
@@ -381,8 +385,15 @@ func TestPublicOrPersonOperationsTakeNoCredentialOrAPersonsToken(t *testing.T) {
 		assert.True(t, personOrNobodyOperations[api.OperationName(op)], "%s takes a secret as a credential", op)
 		assert.True(t, userBoundSessionOperations[api.OperationName(op)], "%s takes no person's token", op)
 	}
+	browser := map[string]bool{}
+	for _, row := range runtimePlaneOperations {
+		if row.browser {
+			browser[row.op] = true
+			assert.True(t, ops[row.op].anonymous, "%s takes no request without a credential", row.op)
+		}
+	}
 	for op, spec := range ops {
-		if spec.anonymous && len(spec.schemes) > 0 {
+		if spec.anonymous && len(spec.schemes) > 0 && !browser[op] {
 			assert.True(t, classed[op], "%s %s takes no credential or a credential, and is not classed %q", spec.method, spec.path, classPublicOrPerson)
 		}
 	}

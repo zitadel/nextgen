@@ -3,9 +3,8 @@ type: object
 additionalProperties: false
 description: |
   A stranger creating an account on your own sign-up page. Without
-  `attributes` it asks what the page has to show.
-required:
-  - origin
+  `attributes` it asks what the page has to show. `origin`, `client` and
+  `auth_request_binding` go with the project secret, as in `createSignIn`.
 properties:
   origin:
     $ref: ../sign_ins/app-origin.yaml

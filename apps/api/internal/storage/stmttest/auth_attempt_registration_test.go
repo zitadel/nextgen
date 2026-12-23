@@ -128,7 +128,7 @@ func TestSessionExchange_PasskeyClassPruning(t *testing.T) {
 			a.RequiredChecks = nil
 			a.Checks = []domain.AuthCheck{first}
 		})
-		sess, _, err := stmts.ExchangeSession(t.Context(), projectID, firstToken, nil, time.Hour, nil)
+		sess, _, err := stmts.ExchangeSession(t.Context(), projectID, firstToken, nil, time.Hour)
 		require.NoError(t, err)
 
 		// Distinct verification timestamps so newest-wins is unambiguous.
@@ -139,7 +139,7 @@ func TestSessionExchange_PasskeyClassPruning(t *testing.T) {
 			a.SessionID = &sess.ID
 			a.Checks = []domain.AuthCheck{second}
 		})
-		upgraded, _, err := stmts.ExchangeSession(t.Context(), projectID, secondToken, nil, time.Hour, nil)
+		upgraded, _, err := stmts.ExchangeSession(t.Context(), projectID, secondToken, nil, time.Hour)
 		require.NoError(t, err)
 		require.Equal(t, sess.ID, upgraded.ID)
 

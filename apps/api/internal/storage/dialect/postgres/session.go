@@ -284,11 +284,11 @@ func sessionDeleteOpts(opts *database.ListOptions[domain.SessionField]) *databas
 	return &out
 }
 
-func (ss sessionStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, _ *string, ttl time.Duration, created *domain.Session) (*domain.Session, string, error) {
+func (ss sessionStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, _ *string, ttl time.Duration) (*domain.Session, string, error) {
 	var out *v2session.ExchangeOutcome
 	err := withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
 		var err error
-		out, err = v2session.RunExchange(ctx, sessionExchangeStore{sessionStatements{client: tx}}, projectID, handoffToken, ttl, created)
+		out, err = v2session.RunExchange(ctx, sessionExchangeStore{sessionStatements{client: tx}}, projectID, handoffToken, ttl)
 		return err
 	})
 	if err != nil {

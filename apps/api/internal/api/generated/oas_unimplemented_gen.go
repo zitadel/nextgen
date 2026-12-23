@@ -963,6 +963,63 @@ func (UnimplementedHandler) CreatePlatformSession(ctx context.Context, req *Crea
 	return r, ht.ErrNotImplemented
 }
 
+// CreatePlatformSignIn implements createPlatformSignIn operation.
+//
+// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+// With a correct password and no second factor required, this one call returns the session.
+//
+// A wrong password and an unknown login name answer the same `403` with `sign_in.refused`.
+//
+// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// There are two ways to call it, and the project's rules are the same for both:
+//
+//   - From your server, with the project secret. The body says which login page and which visitor it is
+//     about, and the answer has the session.
+//   - From the login page in the browser, with no credential. The `Origin` header and the connection
+//     say it instead. The answer ties the sign-in to this browser with a cookie, and ends with a
+//     `handoff_token` that your server exchanges for the session (`exchangeHandoff`, `POST
+//     /sessions/exchange`), so no script ever holds the session's token. The SDKs do that exchange for
+//     you.
+//
+// The platform's own `createSignIn`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/sign_ins
+func (UnimplementedHandler) CreatePlatformSignIn(ctx context.Context, req *CreateSignInRequest, params CreatePlatformSignInParams) (r CreatePlatformSignInRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreatePlatformSignUp implements createPlatformSignUp operation.
+//
+// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+// your application already knows.
+//
+// Call it without `attributes` before you draw the page. It creates no account and answers what the
+// project asks for: the `fields` of the form, the `actions` to offer and the `captcha`. Then send what
+// the person entered, with the `attempt_id` of that answer. For the action `redirect`, call
+// `verifySignIn` with that `attempt_id` instead.
+//
+// With a `password`, this call creates the account. Without one, it answers the action
+// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+// together with the passkey the person set up.
+//
+// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+// `sign_up.captcha_refused`.
+//
+// Your server calls it with the project secret, the sign-up page in the browser without one, as
+// `createSignIn`.
+//
+// The platform's own `createSignUp`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/sign_ups
+func (UnimplementedHandler) CreatePlatformSignUp(ctx context.Context, req *CreateSignUpRequest, params CreatePlatformSignUpParams) (r CreatePlatformSignUpRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreatePlatformTeam implements createPlatformTeam operation.
 //
 // Creates a team in the project, with a name no other team in the project has.
@@ -1238,10 +1295,19 @@ func (UnimplementedHandler) CreateSession(ctx context.Context, req *CreateSessio
 // Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
 // With a correct password and no second factor required, this one call returns the session.
 //
-// Call it from your server with the project secret. A wrong password and an unknown login name answer
-// the same `403` with `sign_in.refused`.
+// A wrong password and an unknown login name answer the same `403` with `sign_in.refused`.
 //
 // When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// There are two ways to call it, and the project's rules are the same for both:
+//
+//   - From your server, with the project secret. The body says which login page and which visitor it is
+//     about, and the answer has the session.
+//   - From the login page in the browser, with no credential. The `Origin` header and the connection
+//     say it instead. The answer ties the sign-in to this browser with a cookie, and ends with a
+//     `handoff_token` that your server exchanges for the session (`exchangeHandoff`, `POST
+//     /sessions/exchange`), so no script ever holds the session's token. The SDKs do that exchange for
+//     you.
 //
 // POST /projects/{project_id}/sign_ins
 func (UnimplementedHandler) CreateSignIn(ctx context.Context, req *CreateSignInRequest, params CreateSignInParams) (r CreateSignInRes, _ error) {
@@ -1267,7 +1333,8 @@ func (UnimplementedHandler) CreateSignIn(ctx context.Context, req *CreateSignInR
 // sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
 // `sign_up.captcha_refused`.
 //
-// Call it from your server with the project secret.
+// Your server calls it with the project secret, the sign-up page in the browser without one, as
+// `createSignIn`.
 //
 // POST /projects/{project_id}/sign_ups
 func (UnimplementedHandler) CreateSignUp(ctx context.Context, req *CreateSignUpRequest, params CreateSignUpParams) (r CreateSignUpRes, _ error) {
@@ -5733,6 +5800,38 @@ func (UnimplementedHandler) VerifyPlatformAuthAttemptChallenge(ctx context.Conte
 	return r, ht.ErrNotImplemented
 }
 
+// VerifyPlatformSignIn implements verifyPlatformSignIn operation.
+//
+// Takes the next step of a sign-in in progress, the one the person chose from the last answer's
+// `actions`:
+//
+//   - a password, or the browser's answer to the passkey `options`. For a sign-up without a password,
+//     that answer creates the account.
+//   - `redirect`, to sign in with an identity provider. The answer has the `url` to go to. The provider
+//     sends the person back to `return_to`; call this again from there, without a proof.
+//   - `attributes`, for what the provider did not say.
+//
+// Without any of them, it answers where the sign-in stands, with fresh passkey `options`. A provider
+// that failed, or a person who said no there, is one `403` with `sign_in.provider_failed` or
+// `sign_in.provider_cancelled`, and the call after it lists the actions again.
+//
+// When the provider names somebody who has an account already, nobody is signed in: the actions are
+// then the ways that person proves the account is theirs.
+//
+// Your server calls it with the project secret, the login page in the browser without one, as
+// `createSignIn`. A browser continues only the sign-ins whose cookie it holds; any other `attempt_id`
+// is a `404`.
+//
+// A sign-in keeps the settings it started with. What you deploy meanwhile applies to the next one.
+//
+// The platform's own `verifySignIn`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/sign_ins/{attempt_id}/verify
+func (UnimplementedHandler) VerifyPlatformSignIn(ctx context.Context, req *VerifySignInRequest, params VerifyPlatformSignInParams) (r VerifyPlatformSignInRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // VerifySignIn implements verifySignIn operation.
 //
 // Takes the next step of a sign-in in progress, the one the person chose from the last answer's
@@ -5750,6 +5849,10 @@ func (UnimplementedHandler) VerifyPlatformAuthAttemptChallenge(ctx context.Conte
 //
 // When the provider names somebody who has an account already, nobody is signed in: the actions are
 // then the ways that person proves the account is theirs.
+//
+// Your server calls it with the project secret, the login page in the browser without one, as
+// `createSignIn`. A browser continues only the sign-ins whose cookie it holds; any other `attempt_id`
+// is a `404`.
 //
 // A sign-in keeps the settings it started with. What you deploy meanwhile applies to the next one.
 //

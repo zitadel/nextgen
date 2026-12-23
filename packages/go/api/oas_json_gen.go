@@ -56306,8 +56306,10 @@ func (s *CreateSignInRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CreateSignInRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("origin")
-		s.Origin.Encode(e)
+		if s.Origin.Set {
+			e.FieldStart("origin")
+			s.Origin.Encode(e)
+		}
 	}
 	{
 		if s.Client.Set {
@@ -56340,6 +56342,12 @@ func (s *CreateSignInRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ContinueSession.Set {
+			e.FieldStart("continue_session")
+			s.ContinueSession.Encode(e)
+		}
+	}
+	{
 		if s.MaxAge.Set {
 			e.FieldStart("max_age")
 			s.MaxAge.Encode(e)
@@ -56359,16 +56367,17 @@ func (s *CreateSignInRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateSignInRequest = [9]string{
+var jsonFieldsNameOfCreateSignInRequest = [10]string{
 	0: "origin",
 	1: "client",
 	2: "can",
 	3: "auth_request_id",
 	4: "auth_request_binding",
 	5: "session_token",
-	6: "max_age",
-	7: "identifier",
-	8: "password",
+	6: "continue_session",
+	7: "max_age",
+	8: "identifier",
+	9: "password",
 }
 
 // Decode decodes CreateSignInRequest from json.
@@ -56376,13 +56385,12 @@ func (s *CreateSignInRequest) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CreateSignInRequest to nil")
 	}
-	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
 		case "origin":
-			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
+				s.Origin.Reset()
 				if err := s.Origin.Decode(d); err != nil {
 					return err
 				}
@@ -56439,6 +56447,16 @@ func (s *CreateSignInRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"session_token\"")
 			}
+		case "continue_session":
+			if err := func() error {
+				s.ContinueSession.Reset()
+				if err := s.ContinueSession.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"continue_session\"")
+			}
 		case "max_age":
 			if err := func() error {
 				s.MaxAge.Reset()
@@ -56475,39 +56493,6 @@ func (s *CreateSignInRequest) Decode(d *jx.Decoder) error {
 		return nil
 	}); err != nil {
 		return errors.Wrap(err, "decode CreateSignInRequest")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
-		0b00000001,
-		0b00000000,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfCreateSignInRequest) {
-					name = jsonFieldsNameOfCreateSignInRequest[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -58117,8 +58102,10 @@ func (s *CreateSignUpRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CreateSignUpRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("origin")
-		s.Origin.Encode(e)
+		if s.Origin.Set {
+			e.FieldStart("origin")
+			s.Origin.Encode(e)
+		}
 	}
 	{
 		if s.Client.Set {
@@ -58194,13 +58181,12 @@ func (s *CreateSignUpRequest) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CreateSignUpRequest to nil")
 	}
-	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
 		case "origin":
-			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
+				s.Origin.Reset()
 				if err := s.Origin.Decode(d); err != nil {
 					return err
 				}
@@ -58303,39 +58289,6 @@ func (s *CreateSignUpRequest) Decode(d *jx.Decoder) error {
 		return nil
 	}); err != nil {
 		return errors.Wrap(err, "decode CreateSignUpRequest")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
-		0b00000001,
-		0b00000000,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfCreateSignUpRequest) {
-					name = jsonFieldsNameOfCreateSignUpRequest[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -124044,6 +123997,39 @@ func (s OptAppNotFoundDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptAppNotFoundDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AppOrigin as json.
+func (o OptAppOrigin) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes AppOrigin from json.
+func (o *OptAppOrigin) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptAppOrigin to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptAppOrigin) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptAppOrigin) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -198807,6 +198793,24 @@ func (s *SignInResponse) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.HandoffToken.Set {
+			e.FieldStart("handoff_token")
+			s.HandoffToken.Encode(e)
+		}
+	}
+	{
+		if s.HandoffTokenExpiresAt.Set {
+			e.FieldStart("handoff_token_expires_at")
+			s.HandoffTokenExpiresAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		if s.Branding.Set {
+			e.FieldStart("branding")
+			s.Branding.Encode(e)
+		}
+	}
+	{
 		if s.RedirectTo.Set {
 			e.FieldStart("redirect_to")
 			s.RedirectTo.Encode(e)
@@ -198832,7 +198836,7 @@ func (s *SignInResponse) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSignInResponse = [11]string{
+var jsonFieldsNameOfSignInResponse = [14]string{
 	0:  "attempt_id",
 	1:  "state",
 	2:  "actions",
@@ -198840,10 +198844,13 @@ var jsonFieldsNameOfSignInResponse = [11]string{
 	4:  "captcha",
 	5:  "session",
 	6:  "session_token",
-	7:  "redirect_to",
-	8:  "requested_by",
-	9:  "start_with",
-	10: "expires_at",
+	7:  "handoff_token",
+	8:  "handoff_token_expires_at",
+	9:  "branding",
+	10: "redirect_to",
+	11: "requested_by",
+	12: "start_with",
+	13: "expires_at",
 }
 
 // Decode decodes SignInResponse from json.
@@ -198939,6 +198946,36 @@ func (s *SignInResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"session_token\"")
+			}
+		case "handoff_token":
+			if err := func() error {
+				s.HandoffToken.Reset()
+				if err := s.HandoffToken.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"handoff_token\"")
+			}
+		case "handoff_token_expires_at":
+			if err := func() error {
+				s.HandoffTokenExpiresAt.Reset()
+				if err := s.HandoffTokenExpiresAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"handoff_token_expires_at\"")
+			}
+		case "branding":
+			if err := func() error {
+				s.Branding.Reset()
+				if err := s.Branding.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"branding\"")
 			}
 		case "redirect_to":
 			if err := func() error {
@@ -226844,8 +226881,10 @@ func (s *VerifySignInRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *VerifySignInRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("origin")
-		s.Origin.Encode(e)
+		if s.Origin.Set {
+			e.FieldStart("origin")
+			s.Origin.Encode(e)
+		}
 	}
 	{
 		if s.Client.Set {
@@ -226907,13 +226946,12 @@ func (s *VerifySignInRequest) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode VerifySignInRequest to nil")
 	}
-	var requiredBitSet [1]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
 		case "origin":
-			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
+				s.Origin.Reset()
 				if err := s.Origin.Decode(d); err != nil {
 					return err
 				}
@@ -226997,38 +227035,6 @@ func (s *VerifySignInRequest) Decode(d *jx.Decoder) error {
 		return nil
 	}); err != nil {
 		return errors.Wrap(err, "decode VerifySignInRequest")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfVerifySignInRequest) {
-					name = jsonFieldsNameOfVerifySignInRequest[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
 	}
 
 	return nil

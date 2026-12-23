@@ -85,6 +85,43 @@ func TestAuthAttemptStatements_DeleteUserAuthAttempts(t *testing.T) {
 	})
 }
 
+func TestAuthAttemptStatements_DeleteAuthAttemptsCreatedBefore(t *testing.T) {
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		// What other tests left goes first, so the numbers below are this one's.
+		_, err := d.stmts.DeleteAuthAttemptsCreatedBefore(t.Context(), time.Now().Add(time.Hour), 1<<20)
+		require.NoError(t, err)
+
+		projectID := ensureProject(t, d.stmts)
+		_, oldest := handoffCompletedAttempt(t, d.stmts, projectID, nil)
+		time.Sleep(5 * time.Millisecond)
+		older := attemptWithPassword(t, d.stmts, ensureProject(t, d.stmts), "user_"+uniqueSuffix(t))
+		time.Sleep(5 * time.Millisecond)
+		newest := createBareAttempt(t, d.stmts, projectID)
+
+		for _, step := range []struct {
+			before        time.Time
+			limit         uint32
+			deleted, left int
+		}{
+			{before: oldest.CreatedAt, limit: 10, deleted: 0, left: 3},
+			{before: newest.CreatedAt, limit: 1, deleted: 1, left: 2},
+			{before: newest.CreatedAt, limit: 10, deleted: 1, left: 1},
+		} {
+			deleted, err := d.stmts.DeleteAuthAttemptsCreatedBefore(t.Context(), step.before, step.limit)
+			require.NoError(t, err)
+			assert.EqualValues(t, step.deleted, deleted)
+			for i, attempt := range []*domain.AuthAttempt{newest, older, oldest} {
+				_, err := d.stmts.GetAuthAttemptByID(t.Context(), attempt.ProjectID, attempt.ID)
+				if i < step.left {
+					assert.NoError(t, err)
+				} else {
+					assert.ErrorIs(t, err, domain.ErrAuthAttemptNotFound())
+				}
+			}
+		}
+	})
+}
+
 func TestAuthAttemptStatements_Get(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		t.Run("by_id_returns_handed_off_attempt", func(t *testing.T) {
@@ -262,7 +299,7 @@ func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
 			plain, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
 				a.Checks = []domain.AuthCheck{domain.SetAuthFactorPassword(signedInAt)}
 			})
-			session, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour, nil)
+			session, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = d.stmts.DeleteSessionByID(context.Background(), projectID, session.ID) })
 			require.True(t, session.AuthenticatedAt().Equal(signedInAt), "the session's sign-in time: %s", session.AuthenticatedAt())
@@ -276,7 +313,7 @@ func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
 					a.Checks[i] = factor
 				}
 			})
-			renewed, _, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour, nil)
+			renewed, _, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour)
 			require.NoError(t, err)
 			require.Equal(t, session.ID, renewed.ID)
 			assert.NotEqual(t, session.TokenID, renewed.TokenID, "the exchange did renew the session's token")
@@ -287,7 +324,7 @@ func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
 			plain, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
 				a.Checks = []domain.AuthCheck{domain.SetAuthFactorPassword(signedInAt)}
 			})
-			session, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour, nil)
+			session, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = d.stmts.DeleteSessionByID(context.Background(), projectID, session.ID) })
 
@@ -295,7 +332,7 @@ func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
 				a.SessionID = &session.ID
 				a.Checks = []domain.AuthCheck{&domain.AuthFactorPassword{}}
 			})
-			renewed, _, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour, nil)
+			renewed, _, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour)
 			require.NoError(t, err)
 			assert.WithinDuration(t, time.Now(), renewed.AuthenticatedAt(), time.Minute)
 		})

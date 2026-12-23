@@ -176,6 +176,22 @@ type CreatePlatformFlowParams struct {
 	Origin OptURI `json:",omitempty,omitzero"`
 }
 
+// CreatePlatformSignInParams is parameters of createPlatformSignIn operation.
+type CreatePlatformSignInParams struct {
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
+}
+
+// CreatePlatformSignUpParams is parameters of createPlatformSignUp operation.
+type CreatePlatformSignUpParams struct {
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
+}
+
 // CreatePlatformTeamMembershipParams is parameters of createPlatformTeamMembership operation.
 type CreatePlatformTeamMembershipParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
@@ -250,6 +266,10 @@ type CreateSignInParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }
 
 // CreateSignUpParams is parameters of createSignUp operation.
@@ -257,6 +277,10 @@ type CreateSignUpParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }
 
 // CreateTeamParams is parameters of createTeam operation.
@@ -2181,6 +2205,16 @@ type VerifyPlatformAuthAttemptChallengeParams struct {
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
 }
 
+// VerifyPlatformSignInParams is parameters of verifyPlatformSignIn operation.
+type VerifyPlatformSignInParams struct {
+	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
+	AttemptID AttemptID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
+}
+
 // VerifySignInParams is parameters of verifySignIn operation.
 type VerifySignInParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -2188,4 +2222,8 @@ type VerifySignInParams struct {
 	ProjectID ProjectID
 	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
 	AttemptID AttemptID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }

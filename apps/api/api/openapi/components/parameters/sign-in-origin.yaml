@@ -1,0 +1,11 @@
+name: Origin
+in: header
+required: false
+description: |
+  The browser sets it. Without the project secret it is required and says where
+  the login page runs, so it has to be one of the project's origins. With the
+  secret it is ignored, and the body's `origin` says so.
+schema:
+  type: string
+  maxLength: 512
+example: https://shop.example.com

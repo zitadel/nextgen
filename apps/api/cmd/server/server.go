@@ -1582,6 +1582,7 @@ func buildHTTPMux(
 			api.WithCSRFRequest,
 			api.WithAuthRequestBinding,
 			api.WithFlowCookies,
+			api.WithSignInCookies,
 			api.WithBrowserSessionCookie,
 			api.WithAuthzResolver,
 			func(next http.Handler) http.Handler { return audit.WithRequestEventMiddleware(requestEvents, next) },

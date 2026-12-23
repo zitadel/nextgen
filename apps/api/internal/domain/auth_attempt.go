@@ -134,7 +134,7 @@ type AuthAttempt struct {
 }
 
 // AttemptSignIn is written when the attempt is created. Only ShownClient changes
-// after that.
+// after that, and Session is added at the handoff.
 type AttemptSignIn struct {
 	// Can are the actions the login page has screens for.
 	Can []SignInActionType `json:"can,omitempty"`
@@ -150,6 +150,17 @@ type AttemptSignIn struct {
 	// MaxAge is how long before this sign-in the person of the session it
 	// continues may last have proven who they are, nil for no limit.
 	MaxAge *time.Duration `json:"max_age,omitempty"`
+	// Session is the one the exchange creates, for a sign-in that continues none.
+	// The caller of the exchange knows neither.
+	Session *AttemptSession `json:"session,omitempty"`
+}
+
+// AttemptSession is what is known about a session before it exists.
+type AttemptSession struct {
+	// ID is set when something was bound to the session already, such as the code
+	// another application gets; otherwise the storage mints it.
+	ID        string     `json:"id,omitempty"`
+	UserAgent *UserAgent `json:"user_agent,omitempty"`
 }
 
 const AuthAttemptTTL = 15 * time.Minute

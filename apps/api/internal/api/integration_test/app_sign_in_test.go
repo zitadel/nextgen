@@ -310,10 +310,23 @@ func (a *loginApp) askSignUp(t *testing.T) *api.SignInResponse {
 
 func (a *loginApp) createSignUp(t *testing.T, req *api.CreateSignUpRequest) any {
 	t.Helper()
-	req.Origin = api.AppOrigin(a.origin)
+	req.Origin = api.NewOptAppOrigin(api.AppOrigin(a.origin))
 	res, err := a.client.CreateSignUp(t.Context(), req, api.CreateSignUpParams{ProjectID: api.ProjectID(a.project.ID)})
 	require.NoError(t, err)
-	return res
+	return answerToServer(t, res)
+}
+
+// answerToServer takes the answer out of its headers, which hold nothing for
+// an application's own server but the word that it is not to be stored.
+func answerToServer(t *testing.T, res any) any {
+	t.Helper()
+	answer, ok := res.(*api.SignInResponseHeaders)
+	if !ok {
+		return res
+	}
+	assert.Empty(t, answer.SetCookie, "only a browser is given cookies")
+	assert.False(t, answer.Response.HandoffToken.Set, "only a browser is given a handoff token")
+	return &answer.Response
 }
 
 // startSignIn asks what the sign-in page can offer.
@@ -337,10 +350,10 @@ func (a *loginApp) signIn(t *testing.T, email, password string) any {
 
 func (a *loginApp) createSignIn(t *testing.T, req *api.CreateSignInRequest) any {
 	t.Helper()
-	req.Origin = api.AppOrigin(a.origin)
+	req.Origin = api.NewOptAppOrigin(api.AppOrigin(a.origin))
 	res, err := a.client.CreateSignIn(t.Context(), req, api.CreateSignInParams{ProjectID: api.ProjectID(a.project.ID)})
 	require.NoError(t, err)
-	return res
+	return answerToServer(t, res)
 }
 
 // verify sends the browser's passkey, or nothing when credential is empty.
@@ -366,10 +379,10 @@ func (a *loginApp) prove(t *testing.T, attempt api.AttemptID, identifier, passwo
 
 func (a *loginApp) verifySignIn(t *testing.T, attempt api.AttemptID, req *api.VerifySignInRequest) any {
 	t.Helper()
-	req.Origin = api.AppOrigin(a.origin)
+	req.Origin = api.NewOptAppOrigin(api.AppOrigin(a.origin))
 	res, err := a.client.VerifySignIn(t.Context(), req, api.VerifySignInParams{ProjectID: api.ProjectID(a.project.ID), AttemptID: attempt})
 	require.NoError(t, err)
-	return res
+	return answerToServer(t, res)
 }
 
 func (a *loginApp) done(t *testing.T, res any) {

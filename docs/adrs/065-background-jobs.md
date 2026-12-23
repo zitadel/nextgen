@@ -225,11 +225,11 @@ Handlers that emit wide events ([ADR 048](048-wide-events-internal-audit-primiti
 ### 11. What we ship first
 
 - `jobs` + `job_schedules`, `JobStatements`, `jobs.Engine` (poll + `RunDueOnce`)
-- First product handler: **`sessions.gc`** / [#881](https://github.com/zitadel/nextgen/issues/881) (read-time expiry stays; reaper is Path B producer; one schedule row, not one job per session)
+- First product handler: **`sessions.gc`** / [#881](https://github.com/zitadel/nextgen/issues/881) (read-time expiry stays; reaper is Path B producer; one schedule row, not one job per session). Since [ADR 104](104-sign-in-calls-from-a-browser.md) it also deletes the auth attempts that started more than an hour ago
 - Hosted Cron drain path for the Engine (alongside existing retention cron until cutover)
 - Unchanged until a later PR: `RetentionJob` / `/cron/events-retention`, event shipper, Path A request buffer
 - `email.send` remains an example queued producer, not a deliverable of the first product cut
-- Follow-ups: `jobs.gc`, retention cutover onto `events.retention`, operator `SetPeriodic`, auth-attempt sweeper, mail
+- Follow-ups: `jobs.gc`, retention cutover onto `events.retention`, operator `SetPeriodic`, mail
 
 ## Non-goals
 

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
@@ -16,51 +17,63 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// WithSignInService wires the sign-in an application's own server makes. A
-// handler without it answers the operations as not implemented.
+// WithSignInService wires the sign-in of a login page. A handler without it
+// answers the operations as not implemented.
 func (h *Handler) WithSignInService(s service.SignInService) *Handler {
 	h.signInService = s
 	return h
 }
 
-// CreateSignIn starts a sign-in from a login the application draws itself.
+// CreateSignIn starts a sign-in from a login page.
 func (h Handler) CreateSignIn(ctx context.Context, req *api.CreateSignInRequest, params api.CreateSignInParams) (api.CreateSignInRes, error) {
-	ctx, origin, err := h.beginAppSignIn(ctx, params.ProjectID, req.Origin, req.Client, false)
+	ctx, page, err := h.signInPage(ctx, params.ProjectID, "", params.Origin, signInFromServer{
+		origin: req.Origin, client: req.Client, binding: req.AuthRequestBinding, session: req.SessionToken,
+	})
 	if err != nil {
 		return nil, err
 	}
 	in := service.SignInInput{
 		ProjectID:   string(params.ProjectID),
-		SignInPage:  signInPage(origin, req.Client),
+		SignInPage:  page,
 		Can:         signInCan(req.Can),
-		AuthRequest: signInAuthRequest(req.AuthRequestID, req.AuthRequestBinding),
+		AuthRequest: signInAuthRequest(ctx, page, req.AuthRequestID, req.AuthRequestBinding),
 		Proof:       service.SignInProof{Identifier: req.Identifier.Or(""), Password: req.Password.Or("")},
 	}
+	token, continues := req.SessionToken.Get()
+	if page.InBrowser {
+		// Its session answers an application as it is. To continue it, the page
+		// has to ask: a person who opens a login page wants to sign in.
+		if continues = req.ContinueSession.Or(false); continues || in.AuthRequest != nil {
+			token = BrowserSessionCookie(ctx)
+		}
+	} else if req.ContinueSession.Set {
+		return nil, domain.ErrRequestInvalid().WithMessage("continue_session is for a browser; with the project secret, send session_token")
+	}
 	if seconds, ok := req.MaxAge.Get(); ok {
-		if in.AuthRequest != nil || !req.SessionToken.Set {
-			return nil, domain.ErrRequestInvalid().WithMessage("max_age goes with a session_token and without an auth_request_id")
+		if in.AuthRequest != nil || !continues {
+			return nil, domain.ErrRequestInvalid().WithMessage("max_age is for a session that continues, and an auth_request_id carries its own")
 		}
 		in.MaxAge = new(time.Duration(seconds) * time.Second)
 	}
 	// A dead session answers no application, but the person can still sign in.
 	// Continuing one is what the page asked for, so that fails.
-	if in.Session, err = h.signInSession(ctx, in.ProjectID, req.SessionToken.Or(""), in.AuthRequest == nil); err != nil {
+	if in.Session, err = h.signInSession(ctx, in.ProjectID, token, continues && in.AuthRequest == nil); err != nil {
 		return nil, err
 	}
 	result, err := h.signInService.Start(ctx, in)
 	if err != nil {
 		return nil, err
 	}
-	return h.signInToAPI(ctx, string(params.ProjectID), origin, result)
+	return h.signInToAPI(ctx, in.ProjectID, page, true, result)
 }
 
 // VerifySignIn takes the next step of a sign-in in progress.
 func (h Handler) VerifySignIn(ctx context.Context, req *api.VerifySignInRequest, params api.VerifySignInParams) (api.VerifySignInRes, error) {
-	ctx, origin, err := h.beginAppSignIn(ctx, params.ProjectID, req.Origin, req.Client, true)
+	ctx, page, err := h.signInPage(ctx, params.ProjectID, params.AttemptID, params.Origin, signInFromServer{origin: req.Origin, client: req.Client})
 	if err != nil {
 		return nil, err
 	}
-	redirect, err := signInRedirect(req.Redirect, origin)
+	redirect, err := signInRedirect(req.Redirect, page.Origin)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +93,7 @@ func (h Handler) VerifySignIn(ctx context.Context, req *api.VerifySignInRequest,
 	}
 	result, err := h.signInService.Verify(ctx, string(params.AttemptID), service.SignInInput{
 		ProjectID:  string(params.ProjectID),
-		SignInPage: signInPage(origin, req.Client),
+		SignInPage: page,
 		Proof:      proof,
 		Redirect:   redirect,
 		Attributes: attributes,
@@ -89,26 +102,17 @@ func (h Handler) VerifySignIn(ctx context.Context, req *api.VerifySignInRequest,
 	if err != nil {
 		return nil, userAttributesRequestInvalid(err)
 	}
-	return h.signInToAPI(ctx, string(params.ProjectID), origin, result)
+	return h.signInToAPI(ctx, string(params.ProjectID), page, false, result)
 }
 
-// signInPage is where the call comes from, as the application's server says.
-func signInPage(origin string, client api.OptSignInClient) service.SignInPage {
-	page := service.SignInPage{Origin: origin}
-	ip, userAgent := client.Value.IP.Or(""), client.Value.UserAgent.Or("")
-	if ip == "" && userAgent == "" {
-		return page
-	}
-	page.UserAgent = &domain.UserAgent{IP: ip}
-	if userAgent != "" {
-		page.UserAgent.Info = map[string]any{"user_agent": userAgent}
-	}
-	return page
-}
-
-func signInAuthRequest(id, binding api.OptString) *service.SignInAuthRequest {
+// signInAuthRequest is the application's request the page was opened for. The
+// cookie shows that it was sent to this browser.
+func signInAuthRequest(ctx context.Context, page service.SignInPage, id, binding api.OptString) *service.SignInAuthRequest {
 	if !id.Set {
 		return nil
+	}
+	if page.InBrowser {
+		binding.Value = authRequestBinding(ctx, id.Value)
 	}
 	return &service.SignInAuthRequest{ID: id.Value, Binding: binding.Value}
 }
@@ -125,7 +129,7 @@ func signInConsent(req api.OptVerifySignInRequestConsent) *service.SignInConsent
 // without one. A token that proves none is an error only when the session is
 // required.
 func (h Handler) signInSession(ctx context.Context, projectID, raw string, required bool) (*service.BrowserSession, error) {
-	if raw == "" {
+	if raw == "" && !required {
 		return nil, nil
 	}
 	token, err := h.tokenService.IntrospectToken(ctx, raw)
@@ -134,7 +138,7 @@ func (h Handler) signInSession(ctx context.Context, projectID, raw string, requi
 	}
 	if err != nil || domain.ValidateSessionToken(token) != nil || token.ProjectID != projectID || token.UserID == "" {
 		if required {
-			return nil, domain.ErrRequestInvalid().WithMessage("session_token is not the token of a live session")
+			return nil, domain.ErrRequestInvalid().WithMessage("there is no live session to continue")
 		}
 		return nil, nil
 	}
@@ -175,10 +179,12 @@ func signInRedirect(req api.OptVerifySignInRequestRedirect, origin string) (*ser
 	}, nil
 }
 
-// CreateSignUp creates an account from a sign-up page the application draws
-// itself and signs its owner in.
+// CreateSignUp creates an account from a sign-up page and signs its owner in.
 func (h Handler) CreateSignUp(ctx context.Context, req *api.CreateSignUpRequest, params api.CreateSignUpParams) (api.CreateSignUpRes, error) {
-	ctx, origin, err := h.beginAppSignIn(ctx, params.ProjectID, req.Origin, req.Client, req.AttemptID.Set)
+	attemptID := req.AttemptID.Or("")
+	ctx, page, err := h.signInPage(ctx, params.ProjectID, attemptID, params.Origin, signInFromServer{
+		origin: req.Origin, client: req.Client, binding: req.AuthRequestBinding,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -192,59 +198,117 @@ func (h Handler) CreateSignUp(ctx context.Context, req *api.CreateSignUpRequest,
 	}
 	result, err := h.signInService.SignUp(ctx, service.SignUpInput{
 		ProjectID:   string(params.ProjectID),
-		SignInPage:  signInPage(origin, req.Client),
+		SignInPage:  page,
 		Can:         signInCan(req.Can),
-		AuthRequest: signInAuthRequest(req.AuthRequestID, req.AuthRequestBinding),
+		AuthRequest: signInAuthRequest(ctx, page, req.AuthRequestID, req.AuthRequestBinding),
 		Schema:      req.Schema.Or(""),
-		AttemptID:   string(req.AttemptID.Or("")),
+		AttemptID:   string(attemptID),
 		Attributes:  attributes,
 		Password:    req.Password.Or(""),
 		Captcha:     req.Captcha.Or(""),
-		ClientIP:    req.Client.Value.IP.Or(""),
 	})
 	if err != nil {
 		return nil, userAttributesRequestInvalid(err)
 	}
-	return h.signInToAPI(ctx, string(params.ProjectID), origin, result)
+	return h.signInToAPI(ctx, string(params.ProjectID), page, attemptID == "", result)
 }
 
-// beginAppSignIn holds the call to the secret's project and the login page's
-// origin to the project's, and names the visitor, not the application's server,
-// as the client of the request's event. It puts the release that serves the
-// origin on the context, except for a sign-in that continues: the service puts
-// the one there that it started on.
-func (h Handler) beginAppSignIn(ctx context.Context, projectID api.ProjectID, rawOrigin api.AppOrigin, client api.OptSignInClient, continues bool) (context.Context, string, error) {
-	scopeCtx, ok := GetScopeContext(ctx)
-	if !ok {
-		return ctx, "", domain.ErrAuthUnauthorized(nil)
-	}
-	if err := holdSecretToPathProject(scopeCtx, projectID); err != nil {
-		return ctx, "", err
+// signInFromServer is what only an application's server says in the body. Of a
+// browser, its headers and cookies say it (ADR 104 §1).
+type signInFromServer struct {
+	origin           api.OptAppOrigin
+	client           api.OptSignInClient
+	binding, session api.OptString
+}
+
+// signInPage is the login page a call is about. The project secret makes the
+// caller the application's server; a call without a credential comes from the
+// page itself, in the visitor's browser. The page has to run on one of the
+// project's origins either way.
+//
+// A new sign-in has no attemptID, and the release that serves the origin goes
+// on the context. For one that continues, the service puts the one there that it
+// started on.
+func (h Handler) signInPage(ctx context.Context, projectID api.ProjectID, attemptID api.AttemptID, header api.OptString, said signInFromServer) (context.Context, service.SignInPage, error) {
+	page, err := signInCaller(ctx, projectID, header.Or(""), said)
+	if err != nil {
+		return ctx, page, err
 	}
 	if h.signInService == nil {
-		return ctx, "", domain.ErrNotImplemented()
+		return ctx, page, domain.ErrNotImplemented()
 	}
-	origin, err := domain.NormalizeOrigin(string(rawOrigin))
-	if err != nil {
-		return ctx, "", err
+	if attemptID == "" {
+		if ctx, err = h.resolveRuntime(ctx, string(projectID), page.Origin); err != nil {
+			return ctx, page, err
+		}
+	} else {
+		project, err := h.admitOrigin(ctx, string(projectID), page.Origin)
+		if err != nil {
+			return ctx, page, err
+		}
+		if project != nil {
+			ctx = withResolvedProject(ctx, project)
+		}
 	}
-	audit.BindClient(ctx, client.Value.IP.Or(""), client.Value.UserAgent.Or(""), origin)
-	if !continues {
-		ctx, err = h.resolveRuntime(ctx, string(projectID), origin)
-		return ctx, origin, err
+	if !page.InBrowser {
+		return ctx, page, nil
 	}
-	project, err := h.admitOrigin(ctx, string(projectID), origin)
-	if err != nil {
-		return ctx, "", err
+	audit.BindPublicRequest(ctx, string(projectID), "", "")
+	if attemptID != "" {
+		return ctx, page, h.holdBrowserToSignIn(ctx, string(projectID), string(attemptID), cookieSecure(page.Origin))
 	}
-	if project != nil {
-		ctx = withResolvedProject(ctx, project)
-	}
-	return ctx, origin, nil
+	return ctx, page, nil
 }
 
-func (h Handler) signInToAPI(ctx context.Context, projectID, origin string, result *service.SignInResult) (*api.SignInResponse, error) {
-	out := &api.SignInResponse{
+// signInCaller tells the two callers apart and answers where the page runs and
+// what device the visitor holds. The origin is not checked yet.
+func signInCaller(ctx context.Context, projectID api.ProjectID, header string, said signInFromServer) (service.SignInPage, error) {
+	if scopeCtx, ok := GetScopeContext(ctx); ok {
+		if err := holdSecretToPathProject(scopeCtx, projectID); err != nil {
+			return service.SignInPage{}, err
+		}
+		if !said.origin.Set {
+			return service.SignInPage{}, domain.ErrRequestInvalid().WithMessage("origin is required with the project secret: the origin your login page runs on")
+		}
+		origin, err := domain.NormalizeOrigin(string(said.origin.Value))
+		if err != nil {
+			return service.SignInPage{}, err
+		}
+		page := service.SignInPage{Origin: origin}
+		ip, userAgent := said.client.Value.IP.Or(""), said.client.Value.UserAgent.Or("")
+		// The events name the visitor, not the application's server.
+		audit.BindClient(ctx, ip, userAgent, origin)
+		if ip != "" || userAgent != "" {
+			page.UserAgent = &domain.UserAgent{IP: ip}
+		}
+		if userAgent != "" {
+			page.UserAgent.Info = map[string]any{"user_agent": userAgent}
+		}
+		return page, nil
+	}
+	if said != (signInFromServer{}) {
+		return service.SignInPage{}, domain.ErrRequestInvalid().
+			WithMessage("origin, client, auth_request_binding and session_token need the project secret; a browser leaves them out")
+	}
+	if header == "" {
+		return service.SignInPage{}, domain.ErrAuthUnauthorized(nil).
+			WithMessage("Send the project secret, or call from the login page in the browser, which sends its Origin.")
+	}
+	origin, err := domain.NormalizeOrigin(header)
+	if err != nil {
+		return service.SignInPage{}, domain.ErrProjectOriginNotAllowed(map[string]string{"origin": header})
+	}
+	page := service.SignInPage{Origin: origin, InBrowser: true}
+	page.UserAgent, _ = middleware.UserAgentFromContext(ctx)
+	return page, nil
+}
+
+// signInToAPI is the answer to the page or to the server behind it. first is set
+// for the call that started the sign-in.
+func (h Handler) signInToAPI(ctx context.Context, projectID string, page service.SignInPage, first bool, result *service.SignInResult) (*api.SignInResponseHeaders, error) {
+	answer := &api.SignInResponseHeaders{CacheControl: api.NewOptString(sessionStateCacheControl)}
+	out := &answer.Response
+	*out = api.SignInResponse{
 		State:   api.SignInResponseStateInProgress,
 		Actions: make([]api.SignInAction, len(result.Actions)),
 	}
@@ -271,7 +335,7 @@ func (h Handler) signInToAPI(ctx context.Context, projectID, origin string, resu
 		}
 	}
 	for i, action := range result.Actions {
-		shown, err := signInActionToAPI(origin, action)
+		shown, err := signInActionToAPI(page.Origin, action)
 		if err != nil {
 			return nil, err
 		}
@@ -287,8 +351,11 @@ func (h Handler) signInToAPI(ctx context.Context, projectID, origin string, resu
 		}
 		out.Captcha = api.NewOptSignInResponseCaptcha(shown)
 	}
+	if page.InBrowser {
+		return answer, h.answerBrowser(ctx, projectID, page, first, result, answer)
+	}
 	if result.Session == nil {
-		return out, nil
+		return answer, nil
 	}
 	encrypter, err := h.keyService.GetProjectCrypter(ctx, projectID, domain.EncryptionKeyPurposeToken)
 	if err != nil {
@@ -300,7 +367,35 @@ func (h Handler) signInToAPI(ctx context.Context, projectID, origin string, resu
 	}
 	out.Session = api.NewOptSessionResponse(*sessionToAPI(result.Session))
 	out.SessionToken = api.NewOptString(token)
-	return out, nil
+	return answer, nil
+}
+
+// answerBrowser adds what only the login page itself gets: its cookies, what its
+// server exchanges for the session, and how the page looks.
+func (h Handler) answerBrowser(ctx context.Context, projectID string, page service.SignInPage, first bool, result *service.SignInResult, answer *api.SignInResponseHeaders) error {
+	secure := cookieSecure(page.Origin)
+	switch {
+	case !result.Done() && first:
+		started, err := h.startSignInCookies(ctx, projectID, result.ID, secure)
+		if err != nil {
+			return err
+		}
+		answer.SetCookie = started
+		answer.Response.Branding = api.NewOptBranding(h.resolveBranding(ctx, projectID))
+	case result.Done() && !first:
+		answer.SetCookie = []string{signInCookie(signInCookiePrefix(secure)+result.ID, "", secure)}
+	}
+	for i := range answer.Response.Actions {
+		if cookie, ok := answer.Response.Actions[i].SetCookie.Get(); ok {
+			answer.SetCookie = append(answer.SetCookie, cookie)
+			answer.Response.Actions[i].SetCookie.Reset()
+		}
+	}
+	if handoff := result.Handoff; handoff != nil {
+		answer.Response.HandoffToken = api.NewOptString(handoff.Token)
+		answer.Response.HandoffTokenExpiresAt = api.NewOptDateTime(handoff.ExpiresAt)
+	}
+	return nil
 }
 
 func signInActionToAPI(origin string, action service.SignInAction) (api.SignInAction, error) {

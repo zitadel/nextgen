@@ -211,9 +211,9 @@ const (
 
 // UserAgent contains information about the user's device and browser.
 type UserAgent struct {
-	ID   string
-	IP   string
-	Info map[string]any
+	ID   string         `json:"id,omitempty"`
+	IP   string         `json:"ip,omitempty"`
+	Info map[string]any `json:"info,omitempty"`
 }
 
 // Clone returns a deep copy safe to mutate independently of the original.

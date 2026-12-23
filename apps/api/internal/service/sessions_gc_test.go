@@ -53,6 +53,8 @@ func TestSessionsGC_Perform_EmitsAndDeletes(t *testing.T) {
 		},
 	)
 
+	expectNoAuthAttempts(pool, stmts)
+
 	gc := service.NewSessionsGC(pool, service.SessionsGCConfig{BatchSize: 100})
 	require.NoError(t, gc.Perform(t.Context()))
 }
@@ -71,6 +73,8 @@ func TestSessionsGC_Perform_IdempotentEmpty(t *testing.T) {
 			return fn(ctx, tx)
 		},
 	)
+
+	expectNoAuthAttempts(pool, stmts)
 
 	gc := service.NewSessionsGC(pool, service.DefaultSessionsGCConfig())
 	require.NoError(t, gc.Perform(t.Context()))
@@ -111,9 +115,24 @@ func TestSessionsGC_Perform_DrainsUntilShortPage(t *testing.T) {
 		},
 	)
 
+	pool.EXPECT().Statements().Return(stmts).Times(2)
+	for _, deleted := range []int64{2, 1} {
+		stmts.EXPECT().DeleteAuthAttemptsCreatedBefore(gomock.Any(), gomock.Any(), uint32(2)).DoAndReturn(
+			func(_ context.Context, before time.Time, _ uint32) (int64, error) {
+				assert.WithinDuration(t, time.Now().Add(-time.Hour), before, time.Minute)
+				return deleted, nil
+			},
+		)
+	}
+
 	gc := service.NewSessionsGC(pool, service.SessionsGCConfig{BatchSize: 2})
 	require.NoError(t, gc.Perform(t.Context()))
 	assert.Equal(t, 2, call)
+}
+
+func expectNoAuthAttempts(pool *servicemocks.MockStatementPool, stmts *servicemocks.MockAllStatements) {
+	pool.EXPECT().Statements().Return(stmts)
+	stmts.EXPECT().DeleteAuthAttemptsCreatedBefore(gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(0), nil)
 }
 
 func TestApplySessionsGCDefaults(t *testing.T) {

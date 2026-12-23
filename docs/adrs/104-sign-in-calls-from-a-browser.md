@@ -41,7 +41,7 @@ secret, or one without any credential. A credential that is sent and wrong is a
 | Who the visitor is | `client` in the body | the connection; `client` in the body is refused |
 | What continues a sign-in | the attempt's id | the attempt's id and its cookie |
 | What a finished sign-in answers | the session and its token | a handoff token, for one exchange |
-| An existing session | `session_token` in the body | the session cookie |
+| An existing session | `session_token` in the body | the session cookie, which answers another app's request (§5) and continues only with `continue_session` (§6) |
 
 The rules of the project apply to both alike. A browser never gets a method, a
 field or an answer that a server would not get.
@@ -52,20 +52,22 @@ field or an answer that a server would not get.
    on every call, not only the first
    ([ADR 036](036-api-credential-planes.md), amendments of 2026-10-31). This
    keeps another website from running a sign-in on its visitors. It stops no
-   script: a program sends any header it likes. Rate limits and the captcha are
-   what counts against those.
+   script: a program sends any header it likes. Against those there is the
+   captcha of a sign-up, and what limits requests (point 5).
 2. **The browser.** The first answer sets a cookie for this one sign-in:
    `HttpOnly`, `SameSite=Strict`, `Secure`, `Path=/`, with the `__Host-` prefix
-   except on `http://localhost`. It holds the attempt's id, sealed with the
-   project's cookie key. Without the matching cookie the attempt does not exist
+   except on `http://localhost`. It is named after the attempt and holds the
+   attempt's and the project's id, sealed with the project's cookie key.
+   Without the matching cookie the attempt does not exist
    (`404`). So an attempt's id is no credential: seen in a log or a URL, it
    opens nothing.
 3. **The number of cookies.** A browser keeps at most three; starting a fourth
    sign-in ends the oldest, as with flows.
 4. **The captcha.** Before a sign-up says that an email is taken, the captcha
    is solved. This is ADR 103 §3, unchanged.
-5. **The limits.** The limits of the flow operations apply, by the address of
-   the connection.
+5. **The limits.** The server counts no requests, for these calls as for the
+   flow operations today. What limits them by address is the edge in front of it
+   ([ADR 078](078-abuse-prevention-in-layers.md) §2).
 
 ### 3. What a browser never gets
 
@@ -136,8 +138,11 @@ once when the authentication policy is met, and `prompt=none`.
 
 ### 6. A person who is signed in already
 
-A page can start a sign-in on an existing session (`session_token`), to meet a
-stricter rule or to prove a credential again (`max_age`, in seconds). `actions`
+A page can start a sign-in on an existing session, to meet a stricter rule or to
+prove a credential again (`max_age`, in seconds). An app's server names the
+session with `session_token`. A browser sends its session cookie with every call,
+so the page says that it means it with `continue_session`. Without that, a
+person who opens the login page signs in anew. `actions`
 then lists only what is missing. The session has to be active, and the sign-in
 ends in the same session, with a new token. A proof of another person's account
 is refused.
@@ -197,7 +202,10 @@ What a flow decided, and where it is decided now:
 | A step of the customer's own | a page in the customer's app, after the sign-in |
 
 There is no translation of old flow files. The product is before 1.0 and the
-cloud can be reset.
+cloud can be reset. One flow needs a second look by hand: a project that closed
+its sign-up by leaving `register` out of its flow is open without the flow. It
+has to set `"open": false` in its `sign_up` policy, so the CLI refuses to deploy
+while a project still has flow files, and says this.
 
 ## Consequences
 
@@ -209,8 +217,9 @@ cloud can be reset.
   limits the tries per account in either
   ([#1356](https://github.com/zitadel/nextgen/issues/1356)). The limit belongs
   in the attempt, so it covers both callers once it exists.
-- Expired attempts still have to be swept (ADR 103, Consequences). Calls from
-  a browser make more of them, so the sweep ships with this.
+- Calls from a browser leave more attempts that nobody finishes. The
+  `sessions.gc` job deletes them an hour after they started (ADR 103,
+  Consequences).
 - A customer cannot put a step between two of ours any more. What they need
   there is a page after the sign-in, or their own login on the calls.
 

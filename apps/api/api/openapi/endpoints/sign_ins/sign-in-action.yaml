@@ -48,7 +48,8 @@ properties:
     description: |
       A `Set-Cookie` header value to pass on to the browser together with `url`.
       It ties the provider's answer to this browser: without it, coming back
-      from the provider signs nobody in.
+      from the provider signs nobody in. A browser that calls without the
+      project secret gets the cookie itself, and no `set_cookie`.
   resource:
     type: string
     description: The API a `consent` is for. Absent when the application asked for none.

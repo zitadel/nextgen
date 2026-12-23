@@ -33,9 +33,13 @@ type SignInPage struct {
 	Origin string
 	// UserAgent is what the new session says about the device. May be nil.
 	UserAgent *domain.UserAgent
+	// InBrowser is set for a call the page makes itself, in the visitor's
+	// browser. It ends in a handoff token, because no script may hold the token
+	// of a session.
+	InBrowser bool
 }
 
-// SignInInput is one call of the application's server.
+// SignInInput is one call of the login page or of the server behind it.
 type SignInInput struct {
 	SignInPage
 	ProjectID string
@@ -98,8 +102,6 @@ type SignUpInput struct {
 	// Captcha is the token of the widget the application showed, or the proof
 	// for the built-in one.
 	Captcha string
-	// ClientIP is the visitor's address, passed on to the captcha provider.
-	ClientIP string
 }
 
 // SignInAction is one thing the person can do next.
@@ -147,8 +149,10 @@ type SignInResult struct {
 	Fields []domain.FlowField
 	// Captcha is set for a sign-up that asked what to show.
 	Captcha *SignUpCaptcha
-	// Session is set when the person is signed in.
+	// Session is set when the person is signed in, and Handoff instead when the
+	// page made the call itself.
 	Session *domain.Session
+	Handoff *SignInHandoff
 	// RedirectTo is set when an authorization request is answered: where the
 	// browser goes with the code or the refusal.
 	RedirectTo string
@@ -158,14 +162,22 @@ type SignInResult struct {
 	StartWith   SignInStart
 }
 
-// Done reports that nothing is left to ask. The person may have refused.
-func (r *SignInResult) Done() bool { return r.Session != nil || r.RedirectTo != "" }
+// SignInHandoff is what the application's server exchanges for the session, once.
+type SignInHandoff struct {
+	Token     string
+	ExpiresAt time.Time
+}
 
-// SignInService is the sign-in an application's own server makes: it draws
-// the login itself and sends what the person typed. It adds no rule of its
-// own over [AuthAttemptService]; it runs that service's steps in one call and
-// answers what the person can do next. The runtime resolution on ctx names the
-// release whose rules a new sign-in keeps to its end.
+// Done reports that nothing is left to ask. The person may have refused.
+func (r *SignInResult) Done() bool {
+	return r.Session != nil || r.Handoff != nil || r.RedirectTo != ""
+}
+
+// SignInService is the sign-in behind a login page. The page, or the server
+// that draws it, sends what the person typed. It adds no rule of its own over
+// [AuthAttemptService]; it runs that service's steps in one call and answers
+// what the person can do next. The runtime resolution on ctx names the release
+// whose rules a new sign-in keeps to its end.
 type SignInService interface {
 	// Start begins a sign-in and applies the proof when there is one, so a
 	// password sign-in without a second factor is this one call.
@@ -842,21 +854,19 @@ func (s *signInService) judge(ctx context.Context, attempt *domain.AuthAttempt, 
 // asks for. The request is answered before the browser gets its session, and its
 // code buys nothing until then.
 func (s *signInService) finish(ctx context.Context, page SignInPage, attempt *domain.AuthAttempt, consent *SignInConsent) (*SignInResult, error) {
-	created, err := domain.NewSession(attempt.ProjectID, page.UserAgent)
-	if err != nil {
-		return nil, domain.ErrInternal(err)
-	}
+	session := &domain.AttemptSession{UserAgent: page.UserAgent}
 	var answer *flowengine.AuthRequestInput
+	var err error
 	if attempt.SignIn.AuthRequestID != "" {
-		if created.ID, err = s.db.Statements().NewManagedID(string(domain.PrefixSession)); err != nil {
+		if session.ID, err = s.db.Statements().NewManagedID(string(domain.PrefixSession)); err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to mint a session id")
 		}
 		var asks *SignInResult
-		if answer, asks, err = s.agree(ctx, attempt, created.ID, consent); asks != nil || err != nil {
+		if answer, asks, err = s.agree(ctx, attempt, session.ID, consent); asks != nil || err != nil {
 			return asks, err
 		}
 	}
-	handedOff, err := s.attempts.Handoff(ctx, HandoffInput{ProjectID: attempt.ProjectID, AttemptID: attempt.ID})
+	handedOff, err := s.attempts.Handoff(ctx, HandoffInput{ProjectID: attempt.ProjectID, AttemptID: attempt.ID, Session: session})
 	if err != nil {
 		return nil, err
 	}
@@ -866,11 +876,12 @@ func (s *signInService) finish(ctx context.Context, page SignInPage, attempt *do
 			return nil, err
 		}
 	}
-	result.Session, err = s.sessions.Exchange(ctx, ExchangeInput{
-		ProjectID:    attempt.ProjectID,
-		HandoffToken: handedOff.HandoffToken.Plain(),
-		NewSession:   created,
-	})
+	token := handedOff.HandoffToken
+	if page.InBrowser {
+		result.Handoff = &SignInHandoff{Token: token.Plain(), ExpiresAt: token.ExpiresAt(handedOff.HandedOffAt)}
+		return result, nil
+	}
+	result.Session, err = s.sessions.Exchange(ctx, ExchangeInput{ProjectID: attempt.ProjectID, HandoffToken: token.Plain()})
 	return result, err
 }
 
@@ -1013,7 +1024,11 @@ func (s *signInService) solveTurnstile(ctx context.Context, in SignUpInput) erro
 	if secret.IsZero() {
 		return domain.ErrSignUpCaptchaNotConfigured().WithMessage("The project has no secret variable " + TurnstileSecretVariable + ".")
 	}
-	if err := s.turnstile.Verify(ctx, secret, in.Captcha, in.ClientIP); err != nil {
+	visitor := ""
+	if in.UserAgent != nil {
+		visitor = in.UserAgent.IP
+	}
+	if err := s.turnstile.Verify(ctx, secret, in.Captcha, visitor); err != nil {
 		return err
 	}
 	return signUpProofError(s.signUps.CheckSolved(ctx, in.ProjectID, ChallengeTurnstile))

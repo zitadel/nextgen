@@ -34124,7 +34124,8 @@ func NewUserPasswordTooLongCreateSignInBadRequest(v UserPasswordTooLong) CreateS
 	return s
 }
 
-func (*CreateSignInBadRequest) createSignInRes() {}
+func (*CreateSignInBadRequest) createPlatformSignInRes() {}
+func (*CreateSignInBadRequest) createSignInRes()         {}
 
 // CreateSignInConflict represents sum type.
 type CreateSignInConflict struct {
@@ -34389,7 +34390,8 @@ func NewUserAlreadyExistsCreateSignInConflict(v UserAlreadyExists) CreateSignInC
 	return s
 }
 
-func (*CreateSignInConflict) createSignInRes() {}
+func (*CreateSignInConflict) createPlatformSignInRes() {}
+func (*CreateSignInConflict) createSignInRes()         {}
 
 // CreateSignInForbidden represents sum type.
 type CreateSignInForbidden struct {
@@ -34600,7 +34602,8 @@ func NewSignInRefusedCreateSignInForbidden(v SignInRefused) CreateSignInForbidde
 	return s
 }
 
-func (*CreateSignInForbidden) createSignInRes() {}
+func (*CreateSignInForbidden) createPlatformSignInRes() {}
+func (*CreateSignInForbidden) createSignInRes()         {}
 
 // CreateSignInInternalServerError represents sum type.
 type CreateSignInInternalServerError struct {
@@ -34867,7 +34870,8 @@ func NewTknRevokedCreateSignInInternalServerError(v TknRevoked) CreateSignInInte
 	return s
 }
 
-func (*CreateSignInInternalServerError) createSignInRes() {}
+func (*CreateSignInInternalServerError) createPlatformSignInRes() {}
+func (*CreateSignInInternalServerError) createSignInRes()         {}
 
 // CreateSignInNotFound represents sum type.
 type CreateSignInNotFound struct {
@@ -35072,13 +35076,17 @@ func NewUserNotFoundCreateSignInNotFound(v UserNotFound) CreateSignInNotFound {
 	return s
 }
 
-func (*CreateSignInNotFound) createSignInRes() {}
+func (*CreateSignInNotFound) createPlatformSignInRes() {}
+func (*CreateSignInNotFound) createSignInRes()         {}
 
 // A sign-in from your own login page. Send the `identifier` and `password` the person typed to check
-// them at once, or only `origin` to learn what the page can offer.
+// them at once, or leave them out to learn what the page can offer.
+//
+// `origin`, `client`, `auth_request_binding` and `session_token` go with the project secret. A browser
+// leaves them out, because its own headers and cookies say the same, and gets `400` when it sends one.
 // Ref: #
 type CreateSignInRequest struct {
-	Origin AppOrigin       `json:"origin"`
+	Origin OptAppOrigin    `json:"origin"`
 	Client OptSignInClient `json:"client"`
 	Can    SignInCan       `json:"can"`
 	// The `auth_request` query parameter your login page was opened with, when an application sent the
@@ -35099,8 +35107,12 @@ type CreateSignInRequest struct {
 	// example a second factor the project requires by now. The session keeps its id and gets a new token.
 	// A token that is no longer valid gets `400`.
 	SessionToken OptString `json:"session_token"`
-	// How many seconds ago the person of `session_token` may last have proven who they are. When it is
-	// longer ago, they do it again, for example before a payment. Not with `auth_request_id`, which
+	// What `session_token` without `auth_request_id` does, for a call from a browser: continue the session
+	// of its cookie. Without a live one, it gets `400`. A browser that sends `auth_request_id` needs
+	// neither.
+	ContinueSession OptBool `json:"continue_session"`
+	// How many seconds ago the person of the continued session may last have proven who they are. When it
+	// is longer ago, they do it again, for example before a payment. Not with `auth_request_id`, which
 	// carries the application's own.
 	MaxAge OptInt `json:"max_age"`
 	// The login name the person typed, the property the user schema marks as its identifier.
@@ -35110,7 +35122,7 @@ type CreateSignInRequest struct {
 }
 
 // GetOrigin returns the value of Origin.
-func (s *CreateSignInRequest) GetOrigin() AppOrigin {
+func (s *CreateSignInRequest) GetOrigin() OptAppOrigin {
 	return s.Origin
 }
 
@@ -35139,6 +35151,11 @@ func (s *CreateSignInRequest) GetSessionToken() OptString {
 	return s.SessionToken
 }
 
+// GetContinueSession returns the value of ContinueSession.
+func (s *CreateSignInRequest) GetContinueSession() OptBool {
+	return s.ContinueSession
+}
+
 // GetMaxAge returns the value of MaxAge.
 func (s *CreateSignInRequest) GetMaxAge() OptInt {
 	return s.MaxAge
@@ -35155,7 +35172,7 @@ func (s *CreateSignInRequest) GetPassword() OptString {
 }
 
 // SetOrigin sets the value of Origin.
-func (s *CreateSignInRequest) SetOrigin(val AppOrigin) {
+func (s *CreateSignInRequest) SetOrigin(val OptAppOrigin) {
 	s.Origin = val
 }
 
@@ -35182,6 +35199,11 @@ func (s *CreateSignInRequest) SetAuthRequestBinding(val OptString) {
 // SetSessionToken sets the value of SessionToken.
 func (s *CreateSignInRequest) SetSessionToken(val OptString) {
 	s.SessionToken = val
+}
+
+// SetContinueSession sets the value of ContinueSession.
+func (s *CreateSignInRequest) SetContinueSession(val OptBool) {
+	s.ContinueSession = val
 }
 
 // SetMaxAge sets the value of MaxAge.
@@ -35240,7 +35262,8 @@ func NewUserPasswordHashingBusyCreateSignInTooManyRequests(v UserPasswordHashing
 	return s
 }
 
-func (*CreateSignInTooManyRequests) createSignInRes() {}
+func (*CreateSignInTooManyRequests) createPlatformSignInRes() {}
+func (*CreateSignInTooManyRequests) createSignInRes()         {}
 
 // CreateSignUpBadRequest represents sum type.
 type CreateSignUpBadRequest struct {
@@ -35619,7 +35642,8 @@ func NewUserPasswordTooLongCreateSignUpBadRequest(v UserPasswordTooLong) CreateS
 	return s
 }
 
-func (*CreateSignUpBadRequest) createSignUpRes() {}
+func (*CreateSignUpBadRequest) createPlatformSignUpRes() {}
+func (*CreateSignUpBadRequest) createSignUpRes()         {}
 
 // CreateSignUpConflict represents sum type.
 type CreateSignUpConflict struct {
@@ -35940,7 +35964,8 @@ func NewUserConflictCreateSignUpConflict(v UserConflict) CreateSignUpConflict {
 	return s
 }
 
-func (*CreateSignUpConflict) createSignUpRes() {}
+func (*CreateSignUpConflict) createPlatformSignUpRes() {}
+func (*CreateSignUpConflict) createSignUpRes()         {}
 
 // CreateSignUpForbidden represents sum type.
 type CreateSignUpForbidden struct {
@@ -36207,7 +36232,8 @@ func NewSignUpClosedCreateSignUpForbidden(v SignUpClosed) CreateSignUpForbidden 
 	return s
 }
 
-func (*CreateSignUpForbidden) createSignUpRes() {}
+func (*CreateSignUpForbidden) createPlatformSignUpRes() {}
+func (*CreateSignUpForbidden) createSignUpRes()         {}
 
 // CreateSignUpInternalServerError represents sum type.
 type CreateSignUpInternalServerError struct {
@@ -36502,7 +36528,8 @@ func NewEncKeyUnknownAlgCreateSignUpInternalServerError(v EncKeyUnknownAlg) Crea
 	return s
 }
 
-func (*CreateSignUpInternalServerError) createSignUpRes() {}
+func (*CreateSignUpInternalServerError) createPlatformSignUpRes() {}
+func (*CreateSignUpInternalServerError) createSignUpRes()         {}
 
 // CreateSignUpNotFound represents sum type.
 type CreateSignUpNotFound struct {
@@ -36707,13 +36734,15 @@ func NewUserNotFoundCreateSignUpNotFound(v UserNotFound) CreateSignUpNotFound {
 	return s
 }
 
-func (*CreateSignUpNotFound) createSignUpRes() {}
+func (*CreateSignUpNotFound) createPlatformSignUpRes() {}
+func (*CreateSignUpNotFound) createSignUpRes()         {}
 
 // A stranger creating an account on your own sign-up page. Without `attributes` it asks what the page
-// has to show.
+// has to show. `origin`, `client` and `auth_request_binding` go with the project secret, as in
+// `createSignIn`.
 // Ref: #
 type CreateSignUpRequest struct {
-	Origin AppOrigin       `json:"origin"`
+	Origin OptAppOrigin    `json:"origin"`
 	Client OptSignInClient `json:"client"`
 	Can    SignInCan       `json:"can"`
 	// The `auth_request` query parameter your sign-up page was opened with, when an application sent the
@@ -36738,7 +36767,7 @@ type CreateSignUpRequest struct {
 }
 
 // GetOrigin returns the value of Origin.
-func (s *CreateSignUpRequest) GetOrigin() AppOrigin {
+func (s *CreateSignUpRequest) GetOrigin() OptAppOrigin {
 	return s.Origin
 }
 
@@ -36788,7 +36817,7 @@ func (s *CreateSignUpRequest) GetCaptcha() OptString {
 }
 
 // SetOrigin sets the value of Origin.
-func (s *CreateSignUpRequest) SetOrigin(val AppOrigin) {
+func (s *CreateSignUpRequest) SetOrigin(val OptAppOrigin) {
 	s.Origin = val
 }
 
@@ -36919,7 +36948,8 @@ func NewUserPasswordHashingBusyCreateSignUpTooManyRequests(v UserPasswordHashing
 	return s
 }
 
-func (*CreateSignUpTooManyRequests) createSignUpRes() {}
+func (*CreateSignUpTooManyRequests) createPlatformSignUpRes() {}
+func (*CreateSignUpTooManyRequests) createSignUpRes()         {}
 
 // CreateTeamBadRequest represents sum type.
 type CreateTeamBadRequest struct {
@@ -44116,6 +44146,8 @@ func (*ErrorDetailsStatusCode) createPlatformDeploymentRes()                {}
 func (*ErrorDetailsStatusCode) createPlatformFlowRes()                      {}
 func (*ErrorDetailsStatusCode) createPlatformReleaseRes()                   {}
 func (*ErrorDetailsStatusCode) createPlatformSessionRes()                   {}
+func (*ErrorDetailsStatusCode) createPlatformSignInRes()                    {}
+func (*ErrorDetailsStatusCode) createPlatformSignUpRes()                    {}
 func (*ErrorDetailsStatusCode) createPlatformTeamMembershipRes()            {}
 func (*ErrorDetailsStatusCode) createPlatformTeamRes()                      {}
 func (*ErrorDetailsStatusCode) createPlatformUserPasskeyRegistrationRes()   {}
@@ -44329,6 +44361,7 @@ func (*ErrorDetailsStatusCode) updateTeamRes()                              {}
 func (*ErrorDetailsStatusCode) updateUserRes()                              {}
 func (*ErrorDetailsStatusCode) verifyAuthAttemptChallengeRes()              {}
 func (*ErrorDetailsStatusCode) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*ErrorDetailsStatusCode) verifyPlatformSignInRes()                    {}
 func (*ErrorDetailsStatusCode) verifySignInRes()                            {}
 
 // EvaluatePolicyBadRequest represents sum type.
@@ -70920,6 +70953,8 @@ func (*NotImplementedResponse) createPlatformDeploymentRes()                {}
 func (*NotImplementedResponse) createPlatformFlowRes()                      {}
 func (*NotImplementedResponse) createPlatformReleaseRes()                   {}
 func (*NotImplementedResponse) createPlatformSessionRes()                   {}
+func (*NotImplementedResponse) createPlatformSignInRes()                    {}
+func (*NotImplementedResponse) createPlatformSignUpRes()                    {}
 func (*NotImplementedResponse) createPlatformTeamMembershipRes()            {}
 func (*NotImplementedResponse) createPlatformTeamRes()                      {}
 func (*NotImplementedResponse) createPlatformUserPasskeyRegistrationRes()   {}
@@ -71130,6 +71165,7 @@ func (*NotImplementedResponse) updateTeamRes()                              {}
 func (*NotImplementedResponse) updateUserRes()                              {}
 func (*NotImplementedResponse) verifyAuthAttemptChallengeRes()              {}
 func (*NotImplementedResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*NotImplementedResponse) verifyPlatformSignInRes()                    {}
 func (*NotImplementedResponse) verifySignInRes()                            {}
 
 type OAuth2 struct {
@@ -72171,6 +72207,52 @@ func (o OptAppNotFoundDetails) Get() (v AppNotFoundDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAppNotFoundDetails) Or(d AppNotFoundDetails) AppNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAppOrigin returns new OptAppOrigin with value set to v.
+func NewOptAppOrigin(v AppOrigin) OptAppOrigin {
+	return OptAppOrigin{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAppOrigin is optional AppOrigin.
+type OptAppOrigin struct {
+	Value AppOrigin
+	Set   bool
+}
+
+// IsSet returns true if OptAppOrigin was set.
+func (o OptAppOrigin) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAppOrigin) Reset() {
+	var v AppOrigin
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAppOrigin) SetTo(v AppOrigin) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAppOrigin) Get() (v AppOrigin, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAppOrigin) Or(d AppOrigin) AppOrigin {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -123091,6 +123173,8 @@ func (*ServiceUnavailableResponse) createPlatformDeploymentRes()                
 func (*ServiceUnavailableResponse) createPlatformFlowRes()                      {}
 func (*ServiceUnavailableResponse) createPlatformReleaseRes()                   {}
 func (*ServiceUnavailableResponse) createPlatformSessionRes()                   {}
+func (*ServiceUnavailableResponse) createPlatformSignInRes()                    {}
+func (*ServiceUnavailableResponse) createPlatformSignUpRes()                    {}
 func (*ServiceUnavailableResponse) createPlatformTeamMembershipRes()            {}
 func (*ServiceUnavailableResponse) createPlatformTeamRes()                      {}
 func (*ServiceUnavailableResponse) createPlatformUserPasskeyRegistrationRes()   {}
@@ -123301,6 +123385,7 @@ func (*ServiceUnavailableResponse) updateTeamRes()                              
 func (*ServiceUnavailableResponse) updateUserRes()                              {}
 func (*ServiceUnavailableResponse) verifyAuthAttemptChallengeRes()              {}
 func (*ServiceUnavailableResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*ServiceUnavailableResponse) verifyPlatformSignInRes()                    {}
 func (*ServiceUnavailableResponse) verifySignInRes()                            {}
 
 // Merged schema.
@@ -127434,7 +127519,8 @@ type SignInAction struct {
 	// connection.
 	URL OptString `json:"url"`
 	// A `Set-Cookie` header value to pass on to the browser together with `url`. It ties the provider's
-	// answer to this browser: without it, coming back from the provider signs nobody in.
+	// answer to this browser: without it, coming back from the provider signs nobody in. A browser that
+	// calls without the project secret gets the cookie itself, and no `set_cookie`.
 	SetCookie OptString `json:"set_cookie"`
 	// The API a `consent` is for. Absent when the application asked for none.
 	Resource OptString `json:"resource"`
@@ -128510,7 +128596,8 @@ func (s *SignInRequester) SetLoopback(val OptBool) {
 }
 
 // Where a sign-in stands. When `state` is `done`, set `session_token` as your session cookie when
-// there is one, and go to `redirect_to` when there is one. Otherwise draw what `actions` lists.
+// there is one, and go to `redirect_to` when there is one. A browser has its server exchange
+// `handoff_token` first instead. Otherwise draw what `actions` lists.
 // Ref: #
 type SignInResponse struct {
 	// What to continue this sign-in with. Absent when an application's request was answered without one.
@@ -128529,10 +128616,18 @@ type SignInResponse struct {
 	// what the sign-up page has to show.
 	Captcha OptSignInResponseCaptcha `json:"captcha"`
 	Session OptSessionResponse       `json:"session"`
-	// The session's token, set once the person signed in. Keep it in an `HttpOnly` cookie.
+	// The session's token, set once the person signed in. Keep it in an `HttpOnly` cookie. A browser gets
+	// `handoff_token` instead.
 	SessionToken OptString `json:"session_token"`
+	// What a browser gets once the person signed in. Your server exchanges it for the session with
+	// `exchangeHandoff` (`POST /sessions/exchange`), once.
+	HandoffToken OptString `json:"handoff_token"`
+	// When `handoff_token` can no longer be exchanged.
+	HandoffTokenExpiresAt OptDateTime `json:"handoff_token_expires_at"`
+	// How the project's login looks, in the first answer to a browser.
+	Branding OptBranding `json:"branding"`
 	// Where to send the browser when an application asked for this sign-in: back to that application, with
-	// the code or the refusal. Set the `session_token` first, because the person is signed in to your
+	// the code or the refusal. Set the session's cookie first, because the person is signed in to your
 	// login as well.
 	RedirectTo  OptString          `json:"redirect_to"`
 	RequestedBy OptSignInRequester `json:"requested_by"`
@@ -128576,6 +128671,21 @@ func (s *SignInResponse) GetSession() OptSessionResponse {
 // GetSessionToken returns the value of SessionToken.
 func (s *SignInResponse) GetSessionToken() OptString {
 	return s.SessionToken
+}
+
+// GetHandoffToken returns the value of HandoffToken.
+func (s *SignInResponse) GetHandoffToken() OptString {
+	return s.HandoffToken
+}
+
+// GetHandoffTokenExpiresAt returns the value of HandoffTokenExpiresAt.
+func (s *SignInResponse) GetHandoffTokenExpiresAt() OptDateTime {
+	return s.HandoffTokenExpiresAt
+}
+
+// GetBranding returns the value of Branding.
+func (s *SignInResponse) GetBranding() OptBranding {
+	return s.Branding
 }
 
 // GetRedirectTo returns the value of RedirectTo.
@@ -128633,6 +128743,21 @@ func (s *SignInResponse) SetSessionToken(val OptString) {
 	s.SessionToken = val
 }
 
+// SetHandoffToken sets the value of HandoffToken.
+func (s *SignInResponse) SetHandoffToken(val OptString) {
+	s.HandoffToken = val
+}
+
+// SetHandoffTokenExpiresAt sets the value of HandoffTokenExpiresAt.
+func (s *SignInResponse) SetHandoffTokenExpiresAt(val OptDateTime) {
+	s.HandoffTokenExpiresAt = val
+}
+
+// SetBranding sets the value of Branding.
+func (s *SignInResponse) SetBranding(val OptBranding) {
+	s.Branding = val
+}
+
 // SetRedirectTo sets the value of RedirectTo.
 func (s *SignInResponse) SetRedirectTo(val OptString) {
 	s.RedirectTo = val
@@ -128652,10 +128777,6 @@ func (s *SignInResponse) SetStartWith(val OptSignInResponseStartWith) {
 func (s *SignInResponse) SetExpiresAt(val OptDateTime) {
 	s.ExpiresAt = val
 }
-
-func (*SignInResponse) createSignInRes() {}
-func (*SignInResponse) createSignUpRes() {}
-func (*SignInResponse) verifySignInRes() {}
 
 // What the person has to solve before `createSignUp` creates their account. Set only when you asked
 // what the sign-up page has to show.
@@ -128730,6 +128851,50 @@ func (s *SignInResponseCaptchaProvider) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// SignInResponseHeaders wraps SignInResponse with response headers.
+type SignInResponseHeaders struct {
+	CacheControl OptString
+	SetCookie    []string
+	Response     SignInResponse
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *SignInResponseHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *SignInResponseHeaders) GetSetCookie() []string {
+	return s.SetCookie
+}
+
+// GetResponse returns the value of Response.
+func (s *SignInResponseHeaders) GetResponse() SignInResponse {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *SignInResponseHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *SignInResponseHeaders) SetSetCookie(val []string) {
+	s.SetCookie = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SignInResponseHeaders) SetResponse(val SignInResponse) {
+	s.Response = val
+}
+
+func (*SignInResponseHeaders) createPlatformSignInRes() {}
+func (*SignInResponseHeaders) createPlatformSignUpRes() {}
+func (*SignInResponseHeaders) createSignInRes()         {}
+func (*SignInResponseHeaders) createSignUpRes()         {}
+func (*SignInResponseHeaders) verifyPlatformSignInRes() {}
+func (*SignInResponseHeaders) verifySignInRes()         {}
 
 // What the application asks your page to open with. Only in the first answer, and only a wish: the
 // person may do something else.
@@ -134293,6 +134458,8 @@ func (*UnauthorizedResponse) createPlatformAuthAttemptRes()               {}
 func (*UnauthorizedResponse) createPlatformDeploymentRes()                {}
 func (*UnauthorizedResponse) createPlatformReleaseRes()                   {}
 func (*UnauthorizedResponse) createPlatformSessionRes()                   {}
+func (*UnauthorizedResponse) createPlatformSignInRes()                    {}
+func (*UnauthorizedResponse) createPlatformSignUpRes()                    {}
 func (*UnauthorizedResponse) createPlatformTeamMembershipRes()            {}
 func (*UnauthorizedResponse) createPlatformTeamRes()                      {}
 func (*UnauthorizedResponse) createPlatformUserPasskeyRegistrationRes()   {}
@@ -134473,6 +134640,7 @@ func (*UnauthorizedResponse) updateTeamRes()                              {}
 func (*UnauthorizedResponse) updateUserRes()                              {}
 func (*UnauthorizedResponse) verifyAuthAttemptChallengeRes()              {}
 func (*UnauthorizedResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*UnauthorizedResponse) verifyPlatformSignInRes()                    {}
 func (*UnauthorizedResponse) verifySignInRes()                            {}
 
 // Merged schema.
@@ -144165,7 +144333,8 @@ func NewUserPasswordTooLongVerifySignInBadRequest(v UserPasswordTooLong) VerifyS
 	return s
 }
 
-func (*VerifySignInBadRequest) verifySignInRes() {}
+func (*VerifySignInBadRequest) verifyPlatformSignInRes() {}
+func (*VerifySignInBadRequest) verifySignInRes()         {}
 
 // VerifySignInConflict represents sum type.
 type VerifySignInConflict struct {
@@ -144430,7 +144599,8 @@ func NewUserAlreadyExistsVerifySignInConflict(v UserAlreadyExists) VerifySignInC
 	return s
 }
 
-func (*VerifySignInConflict) verifySignInRes() {}
+func (*VerifySignInConflict) verifyPlatformSignInRes() {}
+func (*VerifySignInConflict) verifySignInRes()         {}
 
 // VerifySignInForbidden represents sum type.
 type VerifySignInForbidden struct {
@@ -144781,7 +144951,8 @@ func NewSignUpClosedVerifySignInForbidden(v SignUpClosed) VerifySignInForbidden 
 	return s
 }
 
-func (*VerifySignInForbidden) verifySignInRes() {}
+func (*VerifySignInForbidden) verifyPlatformSignInRes() {}
+func (*VerifySignInForbidden) verifySignInRes()         {}
 
 // VerifySignInInternalServerError represents sum type.
 type VerifySignInInternalServerError struct {
@@ -145160,7 +145331,8 @@ func NewEncKeyUnknownAlgVerifySignInInternalServerError(v EncKeyUnknownAlg) Veri
 	return s
 }
 
-func (*VerifySignInInternalServerError) verifySignInRes() {}
+func (*VerifySignInInternalServerError) verifyPlatformSignInRes() {}
+func (*VerifySignInInternalServerError) verifySignInRes()         {}
 
 // VerifySignInNotFound represents sum type.
 type VerifySignInNotFound struct {
@@ -145365,14 +145537,15 @@ func NewUserNotFoundVerifySignInNotFound(v UserNotFound) VerifySignInNotFound {
 	return s
 }
 
-func (*VerifySignInNotFound) verifySignInRes() {}
+func (*VerifySignInNotFound) verifyPlatformSignInRes() {}
+func (*VerifySignInNotFound) verifySignInRes()         {}
 
 // The next step of a sign-in in progress. Send one of `password`, `passkey`, `redirect`, `attributes`
 // and `consent`, whichever action the person chose. Send none of them after the person comes back from
-// an identity provider.
+// an identity provider. `origin` and `client` go with the project secret, as in `createSignIn`.
 // Ref: #
 type VerifySignInRequest struct {
-	Origin AppOrigin       `json:"origin"`
+	Origin OptAppOrigin    `json:"origin"`
 	Client OptSignInClient `json:"client"`
 	// The login name the person typed, with a `password`.
 	Identifier OptString `json:"identifier"`
@@ -145389,7 +145562,7 @@ type VerifySignInRequest struct {
 }
 
 // GetOrigin returns the value of Origin.
-func (s *VerifySignInRequest) GetOrigin() AppOrigin {
+func (s *VerifySignInRequest) GetOrigin() OptAppOrigin {
 	return s.Origin
 }
 
@@ -145429,7 +145602,7 @@ func (s *VerifySignInRequest) GetConsent() OptVerifySignInRequestConsent {
 }
 
 // SetOrigin sets the value of Origin.
-func (s *VerifySignInRequest) SetOrigin(val AppOrigin) {
+func (s *VerifySignInRequest) SetOrigin(val OptAppOrigin) {
 	s.Origin = val
 }
 
@@ -145558,8 +145731,9 @@ type VerifySignInRequestRedirect struct {
 	// The `slug` of the action's `connection`.
 	Connection string `json:"connection"`
 	// The page of your login the person comes back to, on the same origin. On that page, call
-	// `verifySignIn` with the same `attempt_id` and no proof. Keep the `attempt_id` in a cookie of your
-	// own and never read it from the address, or a stranger can hand somebody their own sign-in.
+	// `verifySignIn` with the same `attempt_id` and no proof. A server keeps the `attempt_id` in a cookie
+	// of its own and never reads it from the address, or a stranger can hand somebody their own sign-in. A
+	// browser is held to its cookie.
 	ReturnTo string `json:"return_to"`
 }
 
@@ -145624,7 +145798,8 @@ func NewUserPasswordHashingBusyVerifySignInTooManyRequests(v UserPasswordHashing
 	return s
 }
 
-func (*VerifySignInTooManyRequests) verifySignInRes() {}
+func (*VerifySignInTooManyRequests) verifyPlatformSignInRes() {}
+func (*VerifySignInTooManyRequests) verifySignInRes()         {}
 
 // Ref: #
 type WebhookDelivered struct {

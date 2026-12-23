@@ -72,9 +72,9 @@ type ExchangeOutcome struct {
 // create the target session, promote verified checks, rotate the session token,
 // and delete the attempt. Dialects supply SQL via [ExchangeStore].
 //
-// A session that the exchange creates takes its ID, when it has one, and its
-// UserAgent from created, which may be nil.
-func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffToken string, ttl time.Duration, created *domain.Session) (*ExchangeOutcome, error) {
+// A session that the exchange creates is the one the attempt's sign-in
+// announced ([domain.AttemptSignIn]).
+func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffToken string, ttl time.Duration) (*ExchangeOutcome, error) {
 	attempt, attemptChecks, err := store.GetAuthAttemptForExchange(ctx, projectID, HashHandoffToken(handoffToken))
 	if err != nil {
 		if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
@@ -119,8 +119,8 @@ func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffTok
 		}
 	} else {
 		target = &domain.Session{ProjectID: projectID, TimeToLive: ttl}
-		if created != nil {
-			target.ID, target.UserAgent = created.ID, created.UserAgent
+		if signIn := attempt.SignIn; signIn != nil && signIn.Session != nil {
+			target.ID, target.UserAgent = signIn.Session.ID, signIn.Session.UserAgent
 		}
 		if err := store.InsertSession(ctx, target); err != nil {
 			return nil, exchangeConflict(err)

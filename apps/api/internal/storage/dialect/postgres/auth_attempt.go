@@ -49,7 +49,12 @@ const deleteUserAuthAttemptsStmt = `DELETE FROM zitadel_nextgen.auth_attempts WH
 	`SELECT auth_attempt_id FROM zitadel_nextgen.checks` +
 	` WHERE project_id = $1 AND type = $3 AND auth_attempt_id IS NOT NULL AND factor_payload->>'UserID' = $2))`
 
-const handoffAuthAttemptStmt = `UPDATE zitadel_nextgen.auth_attempts SET handoff_token = $3, handed_off_at = NOW() WHERE project_id = $1 AND id = $2 AND handed_off_at IS NULL RETURNING handed_off_at`
+// deleteAuthAttemptsCreatedBeforeStmt names its rows by ctid, which leaves the
+// planner no join of the whole table with the few rows to delete.
+const deleteAuthAttemptsCreatedBeforeStmt = `DELETE FROM zitadel_nextgen.auth_attempts WHERE ctid = ANY(ARRAY(` +
+	`SELECT ctid FROM zitadel_nextgen.auth_attempts WHERE created_at < $1 ORDER BY created_at LIMIT $2))`
+
+const handoffAuthAttemptStmt = `UPDATE zitadel_nextgen.auth_attempts SET handoff_token = $3, handed_off_at = NOW(), sign_in = $4::JSONB WHERE project_id = $1 AND id = $2 AND handed_off_at IS NULL RETURNING handed_off_at`
 
 const setAuthAttemptChallengeStmt = `INSERT INTO zitadel_nextgen.checks` +
 	` (project_id, auth_attempt_id, type, id, last_challenged_at, challenge_payload)` +
@@ -441,14 +446,24 @@ func (as authAttemptStatements) DeleteUserAuthAttempts(ctx context.Context, proj
 	return wrapError(err)
 }
 
+// DeleteAuthAttemptsCreatedBefore implements [service.AuthAttemptStatements].
+func (as authAttemptStatements) DeleteAuthAttemptsCreatedBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	tag, err := as.client.Exec(ctx, deleteAuthAttemptsCreatedBeforeStmt, before, limit)
+	return tag.RowsAffected(), wrapError(err)
+}
+
 // HandoffAuthAttempt implements [service.AuthAttemptStatements].
 func (as authAttemptStatements) HandoffAuthAttempt(ctx context.Context, attempt *domain.AuthAttempt) error {
 	if attempt.HandoffToken == nil {
 		return fmt.Errorf("failed to handoff auth attempt: handoff token is required")
 	}
+	signIn, err := authattempt.MarshalSignIn(attempt.SignIn)
+	if err != nil {
+		return err
+	}
 	var handedOffAt time.Time
-	err := as.client.QueryRow(ctx, handoffAuthAttemptStmt,
-		attempt.ProjectID, attempt.ID, attempt.HandoffToken.TokenHash).Scan(&handedOffAt)
+	err = as.client.QueryRow(ctx, handoffAuthAttemptStmt,
+		attempt.ProjectID, attempt.ID, attempt.HandoffToken.TokenHash, signIn).Scan(&handedOffAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return as.handoffRefused(ctx, attempt, wrapError(err))
 	}

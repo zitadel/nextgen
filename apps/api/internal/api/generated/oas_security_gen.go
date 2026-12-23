@@ -112,6 +112,12 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreatePlatformSessionOperation: []string{
 		"session.write",
 	},
+	CreatePlatformSignInOperation: []string{
+		"auth_attempt.write",
+	},
+	CreatePlatformSignUpOperation: []string{
+		"auth_attempt.write",
+	},
 	CreatePlatformTeamOperation: []string{
 		"team.write",
 	},
@@ -681,6 +687,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"auth_attempt.write",
 	},
 	VerifyPlatformAuthAttemptChallengeOperation: []string{
+		"auth_attempt.write",
+	},
+	VerifyPlatformSignInOperation: []string{
 		"auth_attempt.write",
 	},
 	VerifySignInOperation: []string{

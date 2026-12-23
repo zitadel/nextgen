@@ -256,6 +256,9 @@ type HandoffInput struct {
 	ProjectID      string
 	AttemptID      string
 	IdempotencyKey *string
+	// Session is what the exchange creates. Only for an attempt with a SignIn
+	// that continues no session.
+	Session *domain.AttemptSession
 }
 
 // ---- Challenge types (discriminated union) --------------------------------------
@@ -846,6 +849,9 @@ func (s *authAttemptService) Handoff(ctx context.Context, input HandoffInput) (_
 	if err := attempt.PrepareHandoff(); err != nil {
 		invalidateRequestAttemptCache(ctx)
 		return nil, err
+	}
+	if input.Session != nil && attempt.SignIn != nil {
+		attempt.SignIn.Session = input.Session
 	}
 
 	err = s.stmts.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {

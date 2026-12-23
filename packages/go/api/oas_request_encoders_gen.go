@@ -360,6 +360,34 @@ func encodeCreatePlatformSessionRequest(
 	return nil
 }
 
+func encodeCreatePlatformSignInRequest(
+	req *CreateSignInRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreatePlatformSignUpRequest(
+	req *CreateSignUpRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCreatePlatformTeamRequest(
 	req *CreateTeamRequest,
 	r *http.Request,
@@ -1396,6 +1424,20 @@ func encodeVerifyAuthAttemptChallengeRequest(
 
 func encodeVerifyPlatformAuthAttemptChallengeRequest(
 	req *VerifyChallengeRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeVerifyPlatformSignInRequest(
+	req *VerifySignInRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

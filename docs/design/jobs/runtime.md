@@ -122,6 +122,10 @@ Reap sessions with `expires_at` in the past; emit Path B `session.expired`
 short batch or ctx cancel (ADR 065: N deletes belong in the handler). Read-time
 expiry stays.
 
+The same run then deletes auth attempts created more than an hour ago, finished
+or not, with their checks and in the same batches. They expire after 15 minutes
+and leave no event.
+
 **Local check:** short TTL exchange (or insert already-expired row) → wait →
 `RunDueOnce` → session gone + event present.
 

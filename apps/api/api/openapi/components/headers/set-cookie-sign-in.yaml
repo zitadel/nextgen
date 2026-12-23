@@ -1,0 +1,19 @@
+description: |
+  Set only for a call without the project secret, whose sender is the browser.
+  One `Set-Cookie` line per element. The browser keeps them; no script reads
+  them.
+
+  - The first answer of a sign-in sets the cookie that continues it,
+    `__Host-_zsignin_{attempt_id}`: `HttpOnly`, `Secure`, `SameSite=Strict`,
+    `Path=/`. On an `http` loopback origin it has neither `Secure` nor the
+    `__Host-` prefix. A browser holds at most three; starting a fourth sign-in
+    deletes the oldest.
+  - The last answer deletes it.
+  - The answer with the `url` of a provider sets the cookie that ties the
+    provider's answer to this browser.
+schema:
+  type: array
+  items:
+    type: string
+example:
+  - __Host-_zsignin_att_01H8Z=<sealed>; Path=/; Max-Age=900; HttpOnly; Secure; SameSite=Strict

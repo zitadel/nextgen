@@ -225,8 +225,8 @@ func TestSessionService_Exchange(t *testing.T) {
 			svc, statements := newMockedSessionService(t, &refResolverStub{}, cfg)
 			if tt.repoResult != nil || tt.repoErr != nil {
 				statements.EXPECT().
-					ExchangeSession(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-					DoAndReturn(func(_ context.Context, projectID, handoffToken string, gotIdempotencyKey *string, gotTTL time.Duration, _ *domain.Session) (*domain.Session, string, error) {
+					ExchangeSession(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+					DoAndReturn(func(_ context.Context, projectID, handoffToken string, gotIdempotencyKey *string, gotTTL time.Duration) (*domain.Session, string, error) {
 						if projectID != tt.input.ProjectID {
 							t.Fatalf("Exchange projectID = %q, want %q", projectID, tt.input.ProjectID)
 						}
@@ -263,7 +263,7 @@ func exchangeEvents(t *testing.T, ctx context.Context, session *domain.Session) 
 			return fn(ctx, statementer)
 		})
 	statementer.EXPECT().Statements().Return(statements).AnyTimes()
-	statements.EXPECT().ExchangeSession(gomock.Any(), session.ProjectID, "handoff-token", gomock.Any(), gomock.Any(), gomock.Any()).
+	statements.EXPECT().ExchangeSession(gomock.Any(), session.ProjectID, "handoff-token", gomock.Any(), gomock.Any()).
 		Return(session, "", nil)
 	written := map[domain.EventType]*domain.Event{}
 	statements.EXPECT().InsertEvents(gomock.Any(), gomock.Any()).

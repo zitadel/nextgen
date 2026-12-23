@@ -104,7 +104,7 @@ func TestCredentialVerificationStatements(t *testing.T) {
 				&domain.AuthFactorPassword{},
 			}
 		})
-		exchanged, _, err := d.stmts.ExchangeSession(ctx, projectID, plain, nil, time.Hour, nil)
+		exchanged, _, err := d.stmts.ExchangeSession(ctx, projectID, plain, nil, time.Hour)
 		require.NoError(t, err)
 
 		ver, err = d.stmts.GetRefreshGrantForVerification(ctx, projectID, grant.ID)

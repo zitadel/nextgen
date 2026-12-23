@@ -550,19 +550,22 @@ func TestBuildHTTPMuxHandsTheAPITheLoopbackSessionCookie(t *testing.T) {
 	}
 }
 
-// The flow handlers read the browser's cookies only through
-// api.WithFlowCookies and api.WithBrowserSessionCookie: a chain without the
-// first refuses every flow but a new one, and without the second a signed-in
-// browser always gets the login page. The session cookie is read after
-// api.WithLoopbackSessionCookie gave a loopback cookie its canonical name.
-// Pinned so neither can drop out of the chain or move above it unnoticed.
+// The flow and sign-in handlers read the browser's cookies only through
+// api.WithFlowCookies, api.WithSignInCookies and api.WithBrowserSessionCookie:
+// a chain without the first two refuses every flow and sign-in but a new one,
+// and without the last a signed-in browser always gets the login page. The
+// session cookie is read after api.WithLoopbackSessionCookie gave a loopback
+// cookie its canonical name. Pinned so none can drop out of the chain or move
+// above it unnoticed.
 func TestBuildHTTPMuxHandsTheFlowsTheBrowsersCookies(t *testing.T) {
 	t.Parallel()
 	var flow, session string
+	var signIns []*http.Cookie
 	mux, err := buildHTTPMux(uiConfig(false), idgen.NewULID(),
 		doubleServers(t, func(string) http.HandlerFunc {
 			return func(w http.ResponseWriter, r *http.Request) {
 				flow, session = api.FlowCookie(r.Context(), "flow_1"), api.BrowserSessionCookie(r.Context())
+				signIns = api.SignInCookies(r.Context())
 				w.WriteHeader(http.StatusTeapot)
 			}
 		}),
@@ -573,13 +576,15 @@ func TestBuildHTTPMuxHandsTheFlowsTheBrowsersCookies(t *testing.T) {
 
 	// Under the prefix and at the root alias (ADR 077).
 	for _, path := range []string{"/api/v1/flows", "/flows"} {
-		flow, session = "", ""
+		flow, session, signIns = "", "", nil
 		req := httptest.NewRequest(http.MethodPost, "http://localhost:8080"+path, nil)
-		req.Header.Set("Cookie", api.FlowCookieName("flow_1")+"=sealed; zitadel_session=tok")
+		req.Header.Set("Cookie", api.FlowCookieName("flow_1")+"=sealed; _zsignin_att_1=signed; zitadel_session=tok")
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		require.Equal(t, http.StatusTeapot, rec.Code, "%s must reach the API handler", path)
 		assert.Equal(t, "sealed", flow, "the flow's cookie reaches the handler at %s", path)
+		require.Len(t, signIns, 1, "the sign-in's cookie reaches the handler at %s", path)
+		assert.Equal(t, "signed", signIns[0].Value)
 		assert.Equal(t, "tok", session, "the loopback session cookie reaches the handler at %s", path)
 	}
 }

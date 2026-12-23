@@ -35,7 +35,10 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
 		`SELECT auth_attempt_id FROM checks` +
 		` WHERE project_id = ?1 AND type = ?3 AND auth_attempt_id IS NOT NULL AND json_extract(factor_payload, '$.UserID') = ?2)`
 
-	handoffAuthAttemptStmt = `UPDATE auth_attempts SET handoff_token = ?, handed_off_at = ? WHERE project_id = ? AND id = ? AND handed_off_at IS NULL RETURNING handed_off_at`
+	deleteAuthAttemptsCreatedBeforeStmt = `DELETE FROM auth_attempts WHERE (project_id, id) IN (` +
+		`SELECT project_id, id FROM auth_attempts WHERE created_at < ? ORDER BY created_at LIMIT ?)`
+
+	handoffAuthAttemptStmt = `UPDATE auth_attempts SET handoff_token = ?, handed_off_at = ?, sign_in = ? WHERE project_id = ? AND id = ? AND handed_off_at IS NULL RETURNING handed_off_at`
 
 	setAuthAttemptChallengeStmt = `INSERT INTO checks (project_id, auth_attempt_id, id, type, last_challenged_at, challenge_payload, failure_count, last_failed_at)` +
 		` VALUES (?, ?, ?, ?, ?, ?, 0, NULL) ON CONFLICT (project_id, auth_attempt_id, type)` +
@@ -435,15 +438,28 @@ func (as authAttemptStatements) DeleteUserAuthAttempts(ctx context.Context, proj
 	return wrapError(err)
 }
 
+// DeleteAuthAttemptsCreatedBefore implements [service.AuthAttemptStatements].
+func (as authAttemptStatements) DeleteAuthAttemptsCreatedBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	result, err := as.client.Exec(ctx, deleteAuthAttemptsCreatedBeforeStmt, before.UnixNano(), limit)
+	if err != nil {
+		return 0, wrapError(err)
+	}
+	return result.RowsAffected()
+}
+
 // HandoffAuthAttempt implements [service.AuthAttemptStatements].
 func (as authAttemptStatements) HandoffAuthAttempt(ctx context.Context, attempt *domain.AuthAttempt) error {
 	if attempt.HandoffToken == nil {
 		return fmt.Errorf("failed to handoff auth attempt: handoff token is required")
 	}
+	signIn, err := authattempt.MarshalSignIn(attempt.SignIn)
+	if err != nil {
+		return err
+	}
 	now := time.Now().UTC()
 	var handedOffNano int64
-	err := as.client.QueryRow(ctx, handoffAuthAttemptStmt,
-		attempt.HandoffToken.TokenHash, now.UnixNano(), attempt.ProjectID, attempt.ID,
+	err = as.client.QueryRow(ctx, handoffAuthAttemptStmt,
+		attempt.HandoffToken.TokenHash, now.UnixNano(), signIn, attempt.ProjectID, attempt.ID,
 	).Scan(&handedOffNano)
 	if errors.Is(err, sql.ErrNoRows) {
 		return as.handoffRefused(ctx, attempt, fmt.Errorf("failed to handoff auth attempt: %w", wrapError(err)))

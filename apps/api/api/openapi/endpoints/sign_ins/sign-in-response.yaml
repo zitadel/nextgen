@@ -2,8 +2,9 @@ title: SignIn
 type: object
 description: |
   Where a sign-in stands. When `state` is `done`, set `session_token` as your
-  session cookie when there is one, and go to `redirect_to` when there is one.
-  Otherwise draw what `actions` lists.
+  session cookie when there is one, and go to `redirect_to` when there is one. A
+  browser has its server exchange `handoff_token` first instead. Otherwise draw
+  what `actions` lists.
 required:
   - state
   - actions
@@ -65,14 +66,26 @@ properties:
     type: string
     description: |
       The session's token, set once the person signed in. Keep it in an
-      `HttpOnly` cookie.
+      `HttpOnly` cookie. A browser gets `handoff_token` instead.
+  handoff_token:
+    type: string
+    description: |
+      What a browser gets once the person signed in. Your server exchanges it
+      for the session with `exchangeHandoff` (`POST /sessions/exchange`), once.
+  handoff_token_expires_at:
+    type: string
+    format: date-time
+    description: When `handoff_token` can no longer be exchanged.
+  branding:
+    $ref: ../../components/flows/branding.yaml
+    description: |
+      How the project's login looks, in the first answer to a browser.
   redirect_to:
     type: string
     description: |
       Where to send the browser when an application asked for this sign-in: back
-      to that application, with the code or the refusal. Set the
-      `session_token` first, because the person is signed in to your login as
-      well.
+      to that application, with the code or the refusal. Set the session's
+      cookie first, because the person is signed in to your login as well.
   requested_by:
     $ref: sign-in-requester.yaml
   start_with:

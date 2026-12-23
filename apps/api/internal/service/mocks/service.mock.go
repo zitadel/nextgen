@@ -2162,6 +2162,45 @@ func (c *MockAllStatementsDeleteAuthAttemptByIDCall) DoAndReturn(f func(context.
 	return c
 }
 
+// DeleteAuthAttemptsCreatedBefore mocks base method.
+func (m *MockAllStatements) DeleteAuthAttemptsCreatedBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteAuthAttemptsCreatedBefore", ctx, before, limit)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteAuthAttemptsCreatedBefore indicates an expected call of DeleteAuthAttemptsCreatedBefore.
+func (mr *MockAllStatementsMockRecorder) DeleteAuthAttemptsCreatedBefore(ctx, before, limit any) *MockAllStatementsDeleteAuthAttemptsCreatedBeforeCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteAuthAttemptsCreatedBefore", reflect.TypeOf((*MockAllStatements)(nil).DeleteAuthAttemptsCreatedBefore), ctx, before, limit)
+	return &MockAllStatementsDeleteAuthAttemptsCreatedBeforeCall{Call: call}
+}
+
+// MockAllStatementsDeleteAuthAttemptsCreatedBeforeCall wrap *gomock.Call
+type MockAllStatementsDeleteAuthAttemptsCreatedBeforeCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeleteAuthAttemptsCreatedBeforeCall) Return(arg0 int64, arg1 error) *MockAllStatementsDeleteAuthAttemptsCreatedBeforeCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeleteAuthAttemptsCreatedBeforeCall) Do(f func(context.Context, time.Time, uint32) (int64, error)) *MockAllStatementsDeleteAuthAttemptsCreatedBeforeCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeleteAuthAttemptsCreatedBeforeCall) DoAndReturn(f func(context.Context, time.Time, uint32) (int64, error)) *MockAllStatementsDeleteAuthAttemptsCreatedBeforeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // DeleteAuthzMembershipEdges mocks base method.
 func (m *MockAllStatements) DeleteAuthzMembershipEdges(ctx context.Context, filter database.Filter[domain.AuthzMembershipEdgeField]) error {
 	m.ctrl.T.Helper()
@@ -3470,9 +3509,9 @@ func (c *MockAllStatementsEventsSettledBeforeCall) DoAndReturn(f func(context.Co
 }
 
 // ExchangeSession mocks base method.
-func (m *MockAllStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration, created *domain.Session) (*domain.Session, string, error) {
+func (m *MockAllStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (*domain.Session, string, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ExchangeSession", ctx, projectID, handoffToken, idempotencyKey, ttl, created)
+	ret := m.ctrl.Call(m, "ExchangeSession", ctx, projectID, handoffToken, idempotencyKey, ttl)
 	ret0, _ := ret[0].(*domain.Session)
 	ret1, _ := ret[1].(string)
 	ret2, _ := ret[2].(error)
@@ -3480,9 +3519,9 @@ func (m *MockAllStatements) ExchangeSession(ctx context.Context, projectID, hand
 }
 
 // ExchangeSession indicates an expected call of ExchangeSession.
-func (mr *MockAllStatementsMockRecorder) ExchangeSession(ctx, projectID, handoffToken, idempotencyKey, ttl, created any) *MockAllStatementsExchangeSessionCall {
+func (mr *MockAllStatementsMockRecorder) ExchangeSession(ctx, projectID, handoffToken, idempotencyKey, ttl any) *MockAllStatementsExchangeSessionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExchangeSession", reflect.TypeOf((*MockAllStatements)(nil).ExchangeSession), ctx, projectID, handoffToken, idempotencyKey, ttl, created)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExchangeSession", reflect.TypeOf((*MockAllStatements)(nil).ExchangeSession), ctx, projectID, handoffToken, idempotencyKey, ttl)
 	return &MockAllStatementsExchangeSessionCall{Call: call}
 }
 
@@ -3498,13 +3537,13 @@ func (c *MockAllStatementsExchangeSessionCall) Return(session *domain.Session, r
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsExchangeSessionCall) Do(f func(context.Context, string, string, *string, time.Duration, *domain.Session) (*domain.Session, string, error)) *MockAllStatementsExchangeSessionCall {
+func (c *MockAllStatementsExchangeSessionCall) Do(f func(context.Context, string, string, *string, time.Duration) (*domain.Session, string, error)) *MockAllStatementsExchangeSessionCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsExchangeSessionCall) DoAndReturn(f func(context.Context, string, string, *string, time.Duration, *domain.Session) (*domain.Session, string, error)) *MockAllStatementsExchangeSessionCall {
+func (c *MockAllStatementsExchangeSessionCall) DoAndReturn(f func(context.Context, string, string, *string, time.Duration) (*domain.Session, string, error)) *MockAllStatementsExchangeSessionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -14199,9 +14238,9 @@ func (c *MockSessionStatementsDeleteSessionsCall) DoAndReturn(f func(context.Con
 }
 
 // ExchangeSession mocks base method.
-func (m *MockSessionStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration, created *domain.Session) (*domain.Session, string, error) {
+func (m *MockSessionStatements) ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (*domain.Session, string, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ExchangeSession", ctx, projectID, handoffToken, idempotencyKey, ttl, created)
+	ret := m.ctrl.Call(m, "ExchangeSession", ctx, projectID, handoffToken, idempotencyKey, ttl)
 	ret0, _ := ret[0].(*domain.Session)
 	ret1, _ := ret[1].(string)
 	ret2, _ := ret[2].(error)
@@ -14209,9 +14248,9 @@ func (m *MockSessionStatements) ExchangeSession(ctx context.Context, projectID, 
 }
 
 // ExchangeSession indicates an expected call of ExchangeSession.
-func (mr *MockSessionStatementsMockRecorder) ExchangeSession(ctx, projectID, handoffToken, idempotencyKey, ttl, created any) *MockSessionStatementsExchangeSessionCall {
+func (mr *MockSessionStatementsMockRecorder) ExchangeSession(ctx, projectID, handoffToken, idempotencyKey, ttl any) *MockSessionStatementsExchangeSessionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExchangeSession", reflect.TypeOf((*MockSessionStatements)(nil).ExchangeSession), ctx, projectID, handoffToken, idempotencyKey, ttl, created)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExchangeSession", reflect.TypeOf((*MockSessionStatements)(nil).ExchangeSession), ctx, projectID, handoffToken, idempotencyKey, ttl)
 	return &MockSessionStatementsExchangeSessionCall{Call: call}
 }
 
@@ -14227,13 +14266,13 @@ func (c *MockSessionStatementsExchangeSessionCall) Return(session *domain.Sessio
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSessionStatementsExchangeSessionCall) Do(f func(context.Context, string, string, *string, time.Duration, *domain.Session) (*domain.Session, string, error)) *MockSessionStatementsExchangeSessionCall {
+func (c *MockSessionStatementsExchangeSessionCall) Do(f func(context.Context, string, string, *string, time.Duration) (*domain.Session, string, error)) *MockSessionStatementsExchangeSessionCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSessionStatementsExchangeSessionCall) DoAndReturn(f func(context.Context, string, string, *string, time.Duration, *domain.Session) (*domain.Session, string, error)) *MockSessionStatementsExchangeSessionCall {
+func (c *MockSessionStatementsExchangeSessionCall) DoAndReturn(f func(context.Context, string, string, *string, time.Duration) (*domain.Session, string, error)) *MockSessionStatementsExchangeSessionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -14640,6 +14679,45 @@ func (c *MockAuthAttemptStatementsDeleteAuthAttemptByIDCall) Do(f func(context.C
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAuthAttemptStatementsDeleteAuthAttemptByIDCall) DoAndReturn(f func(context.Context, string, string) error) *MockAuthAttemptStatementsDeleteAuthAttemptByIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// DeleteAuthAttemptsCreatedBefore mocks base method.
+func (m *MockAuthAttemptStatements) DeleteAuthAttemptsCreatedBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteAuthAttemptsCreatedBefore", ctx, before, limit)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteAuthAttemptsCreatedBefore indicates an expected call of DeleteAuthAttemptsCreatedBefore.
+func (mr *MockAuthAttemptStatementsMockRecorder) DeleteAuthAttemptsCreatedBefore(ctx, before, limit any) *MockAuthAttemptStatementsDeleteAuthAttemptsCreatedBeforeCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteAuthAttemptsCreatedBefore", reflect.TypeOf((*MockAuthAttemptStatements)(nil).DeleteAuthAttemptsCreatedBefore), ctx, before, limit)
+	return &MockAuthAttemptStatementsDeleteAuthAttemptsCreatedBeforeCall{Call: call}
+}
+
+// MockAuthAttemptStatementsDeleteAuthAttemptsCreatedBeforeCall wrap *gomock.Call
+type MockAuthAttemptStatementsDeleteAuthAttemptsCreatedBeforeCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthAttemptStatementsDeleteAuthAttemptsCreatedBeforeCall) Return(arg0 int64, arg1 error) *MockAuthAttemptStatementsDeleteAuthAttemptsCreatedBeforeCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthAttemptStatementsDeleteAuthAttemptsCreatedBeforeCall) Do(f func(context.Context, time.Time, uint32) (int64, error)) *MockAuthAttemptStatementsDeleteAuthAttemptsCreatedBeforeCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthAttemptStatementsDeleteAuthAttemptsCreatedBeforeCall) DoAndReturn(f func(context.Context, time.Time, uint32) (int64, error)) *MockAuthAttemptStatementsDeleteAuthAttemptsCreatedBeforeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

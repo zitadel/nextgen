@@ -474,6 +474,12 @@ paths:
     $ref: endpoints/platform/flows/session/methods.yaml
   /platform/flows/{flow_id}/submit:
     $ref: endpoints/platform/flows/submit/methods.yaml
+  /platform/sign_ins:
+    $ref: endpoints/platform/sign_ins/methods.yaml
+  /platform/sign_ins/{attempt_id}/verify:
+    $ref: endpoints/platform/sign_ins/by_id/verify/methods.yaml
+  /platform/sign_ups:
+    $ref: endpoints/platform/sign_ups/methods.yaml
   /platform/auth_attempts:
     $ref: endpoints/platform/auth_attempts/methods.yaml
   /platform/auth_attempts/{attempt_id}:

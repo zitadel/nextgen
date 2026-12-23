@@ -135,7 +135,7 @@ func TestRunExchange_newSession(t *testing.T) {
 			{ID: "c1", Type: domain.AuthCheckTypePassword, LastVerifiedAt: time.Now(), OnAttempt: true},
 		},
 	}
-	got, err := session.RunExchange(t.Context(), store, "proj", "plain", time.Hour, nil)
+	got, err := session.RunExchange(t.Context(), store, "proj", "plain", time.Hour)
 	require.NoError(t, err)
 	require.NotNil(t, got)
 	assert.Equal(t, "sess-new", got.Session.ID)
@@ -161,7 +161,7 @@ func TestRunExchange_stepUpExistingSession(t *testing.T) {
 			{ID: "c2", Type: domain.AuthCheckTypePassword, LastVerifiedAt: time.Now(), OnAttempt: true},
 		},
 	}
-	got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0, nil)
+	got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
 	require.NoError(t, err)
 	assert.Equal(t, sid, got.Session.ID)
 	assert.Equal(t, "tok-old", store.tokenPrev)
@@ -184,7 +184,7 @@ func TestRunExchange_alreadyRevokedSessionTokenIsNotARotation(t *testing.T) {
 		// token row is gone so CreateSessionToken deletes nothing.
 		createTokenNoDelete: true,
 	}
-	got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0, nil)
+	got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
 	require.NoError(t, err)
 	assert.Equal(t, "tok-gone", store.tokenPrev)
 	assert.Empty(t, got.RevokedTokenID, "no row was deleted, so no auth.token.revoked")
@@ -202,7 +202,7 @@ func TestRunExchange_withoutTTLUsesSessionDefault(t *testing.T) {
 	t.Run("new session", func(t *testing.T) {
 		t.Parallel()
 		store := &fakeExchangeStore{attempt: completedAttempt("proj", nil), attemptChecks: verified}
-		got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0, nil)
+		got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
 		require.NoError(t, err)
 		assert.Equal(t, domain.SessionDefaultTTL, got.Session.TimeToLive)
 		assert.Equal(t, domain.SessionDefaultTTL, store.updatedTTL)
@@ -218,7 +218,7 @@ func TestRunExchange_withoutTTLUsesSessionDefault(t *testing.T) {
 			},
 			attemptChecks: verified,
 		}
-		got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0, nil)
+		got, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
 		require.NoError(t, err)
 		assert.Equal(t, sid, got.Session.ID)
 		assert.Nil(t, store.inserted, "the shell is upgraded in place")
@@ -229,7 +229,7 @@ func TestRunExchange_withoutTTLUsesSessionDefault(t *testing.T) {
 func TestRunExchange_invalidHandoff(t *testing.T) {
 	t.Parallel()
 	store := &fakeExchangeStore{attemptErr: domain.ErrAuthAttemptNotFound()}
-	_, err := session.RunExchange(t.Context(), store, "proj", "plain", 0, nil)
+	_, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
 	assert.ErrorIs(t, err, domain.ErrSessionInvalidHandoffToken())
 }
 
@@ -242,7 +242,7 @@ func TestRunExchange_revokedRelease(t *testing.T) {
 		attempt: attempt,
 		release: &domain.Release{ProjectID: "proj", ID: "rel_1", RevokedAt: &revokedAt},
 	}
-	_, err := session.RunExchange(t.Context(), store, "proj", "plain", 0, nil)
+	_, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
 	assert.ErrorIs(t, err, domain.ErrReleaseRevoked())
 	assert.Equal(t, 1, store.releaseLookups)
 }
@@ -259,7 +259,7 @@ func TestRunExchange_expiredHandoffPrefersInvalidTokenOverRevoked(t *testing.T) 
 		attempt: attempt,
 		release: &domain.Release{ProjectID: "proj", ID: "rel_1", RevokedAt: &revokedAt},
 	}
-	_, err := session.RunExchange(t.Context(), store, "proj", "plain", 0, nil)
+	_, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
 	assert.ErrorIs(t, err, domain.ErrSessionInvalidHandoffToken())
 	assert.Equal(t, 0, store.releaseLookups, "invalid handoff must not reveal release revoke")
 }
@@ -272,7 +272,7 @@ func TestRunExchange_emptyReleaseIDSkipsReleaseLookup(t *testing.T) {
 			{ID: "c1", Type: domain.AuthCheckTypePassword, LastVerifiedAt: time.Now(), OnAttempt: true},
 		},
 	}
-	_, err := session.RunExchange(t.Context(), store, "proj", "plain", time.Hour, nil)
+	_, err := session.RunExchange(t.Context(), store, "proj", "plain", time.Hour)
 	require.NoError(t, err)
 	assert.Equal(t, 0, store.releaseLookups)
 }
@@ -281,7 +281,7 @@ func TestRunExchange_missingSessionConflict(t *testing.T) {
 	t.Parallel()
 	sid := "missing"
 	store := &fakeExchangeStore{attempt: completedAttempt("proj", &sid)}
-	_, err := session.RunExchange(t.Context(), store, "proj", "plain", 0, nil)
+	_, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
 	assert.ErrorIs(t, err, domain.ErrSessionExchangeConflict())
 }
 
@@ -303,7 +303,7 @@ func TestRunExchange_conflictPreservesSerializationFailure(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := session.RunExchange(t.Context(), store, "proj", "plain", time.Hour, nil)
+			_, err := session.RunExchange(t.Context(), store, "proj", "plain", time.Hour)
 			require.Error(t, err)
 
 			// The conflict code still reaches the API layer, which maps it to 400.
@@ -323,7 +323,7 @@ func TestRunExchange_applyConflict(t *testing.T) {
 		attempt:  completedAttempt("proj", nil),
 		applyErr: errors.New("promote failed"),
 	}
-	_, err := session.RunExchange(t.Context(), store, "proj", "plain", 0, nil)
+	_, err := session.RunExchange(t.Context(), store, "proj", "plain", 0)
 	assert.ErrorIs(t, err, domain.ErrSessionExchangeConflict())
 }
 

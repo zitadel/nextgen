@@ -4,9 +4,8 @@ additionalProperties: false
 description: |
   The next step of a sign-in in progress. Send one of `password`, `passkey`,
   `redirect`, `attributes` and `consent`, whichever action the person chose. Send none of
-  them after the person comes back from an identity provider.
-required:
-  - origin
+  them after the person comes back from an identity provider. `origin` and
+  `client` go with the project secret, as in `createSignIn`.
 properties:
   origin:
     $ref: ../../app-origin.yaml
@@ -45,8 +44,9 @@ properties:
         description: |
           The page of your login the person comes back to, on the same origin.
           On that page, call `verifySignIn` with the same `attempt_id` and no
-          proof. Keep the `attempt_id` in a cookie of your own and never read it
-          from the address, or a stranger can hand somebody their own sign-in.
+          proof. A server keeps the `attempt_id` in a cookie of its own and
+          never reads it from the address, or a stranger can hand somebody their
+          own sign-in. A browser is held to its cookie.
         example: https://shop.example.com/login
   attributes:
     type: object
