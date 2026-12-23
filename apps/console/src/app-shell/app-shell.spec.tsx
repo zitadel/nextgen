@@ -60,6 +60,7 @@ const NAV_ORDER = [
   "Branding",
   "Deployments",
   "Events",
+  "Webhooks",
   "Project settings",
 ];
 // The root's list (D42) for someone who holds nothing on the platform project:
@@ -80,6 +81,7 @@ const PLATFORM_ROOT_ORDER = [
   "Branding",
   "Deployments",
   "Events",
+  "Webhooks",
   "Settings",
 ];
 // Settings' list: the heading that leads back, then what the add-on adds. The
