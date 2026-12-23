@@ -33,8 +33,9 @@ func TestOAuthTokensBoundToAKey(t *testing.T) {
 		assert.Equal(t, map[string]any{"jkt": key.Thumbprint}, accessTokenClaimsOf(t, tokens["access_token"].(string))["cnf"])
 	}
 
-	t.Run("a public client's tokens stay with its key", func(t *testing.T) {
-		t.Parallel()
+	// publicClient is a new public client with a code to redeem.
+	publicClient := func(t *testing.T) (documentClient, url.Values) {
+		t.Helper()
 		client := documentClient{
 			f: f,
 			clientID: harness.EnsureClientDocumentHost(t).Publish(t, "/"+helpers.RandString(10)+"/client-metadata.json", map[string]any{
@@ -52,6 +53,16 @@ func TestOAuthTokensBoundToAKey(t *testing.T) {
 		require.NoError(t, err)
 		f.exchange(t, signedIn{flowAnswer: done})
 		code := url.Values{"grant_type": {"authorization_code"}, "code": {answer.Query().Get("code")}, "redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier}}
+		return client, code
+	}
+	refresh := func(t *testing.T, client documentClient, refreshToken string, proofs ...string) (*http.Response, map[string]any) {
+		t.Helper()
+		return client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshToken}}, proofs...)
+	}
+
+	t.Run("a public client's tokens stay with its key", func(t *testing.T) {
+		t.Parallel()
+		client, code := publicClient(t)
 		key, thief := dpoptest.NewKey(t), dpoptest.NewKey(t)
 
 		// A broken proof buys nothing and spends nothing: the same code is
@@ -63,29 +74,49 @@ func TestOAuthTokensBoundToAKey(t *testing.T) {
 		resp, tokens := client.token(t, code, first)
 		requireBound(t, key, resp, tokens)
 
-		refresh := func(t *testing.T, refreshToken string, proofs ...string) (*http.Response, map[string]any) {
-			t.Helper()
-			return client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshToken}}, proofs...)
-		}
 		refreshToken := refreshTokenOf(t, tokens)
-		resp, body = refresh(t, refreshToken, first)
+		resp, body = refresh(t, client, refreshToken, first)
 		require.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
 		assert.Equal(t, "invalid_dpop_proof", body["error"], "a proof is used once")
 
 		// Whoever copied the refresh token cannot use it, nor end the grant
 		// of the client that holds the key.
 		for name, proofs := range map[string][]string{"no key": nil, "another key": {proof(t, thief)}} {
-			resp, body = refresh(t, refreshToken, proofs...)
+			resp, body = refresh(t, client, refreshToken, proofs...)
 			require.Equal(t, http.StatusBadRequest, resp.StatusCode, "%s: %v", name, body)
 			assert.Equal(t, "invalid_grant", body["error"], name)
 		}
 
-		resp, renewed := refresh(t, refreshToken, proof(t, key))
+		resp, renewed := refresh(t, client, refreshToken, proof(t, key))
 		requireBound(t, key, resp, renewed)
-		resp, body = refresh(t, refreshTokenOf(t, renewed), proof(t, thief))
+		resp, body = refresh(t, client, refreshTokenOf(t, renewed), proof(t, thief))
 		require.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
 		assert.Equal(t, "invalid_grant", body["error"], "the next refresh token is bound too")
-		resp, renewed = refresh(t, refreshTokenOf(t, renewed), proof(t, key))
+		resp, renewed = refresh(t, client, refreshTokenOf(t, renewed), proof(t, key))
+		requireBound(t, key, resp, renewed)
+	})
+
+	// The token a rotation replaced is answered once more for a moment. One
+	// from before the client proved its key must not be a way around it.
+	t.Run("a client that starts to prove its key leaves no unbound token behind", func(t *testing.T) {
+		t.Parallel()
+		client, code := publicClient(t)
+		resp, tokens := client.token(t, code)
+		require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
+		assert.Equal(t, "Bearer", tokens["token_type"])
+		unbound, key := refreshTokenOf(t, tokens), dpoptest.NewKey(t)
+		resp, renewed := refresh(t, client, unbound, proof(t, key))
+		requireBound(t, key, resp, renewed)
+
+		for name, proofs := range map[string][]string{"no key": nil, "another key": {proof(t, dpoptest.NewKey(t))}} {
+			resp, body := refresh(t, client, unbound, proofs...)
+			require.Equal(t, http.StatusBadRequest, resp.StatusCode, "%s: %v", name, body)
+			assert.Equal(t, "invalid_grant", body["error"], name)
+		}
+
+		resp, again := refresh(t, client, unbound, proof(t, key))
+		requireBound(t, key, resp, again)
+		resp, renewed = refresh(t, client, refreshTokenOf(t, renewed), proof(t, key))
 		requireBound(t, key, resp, renewed)
 	})
 

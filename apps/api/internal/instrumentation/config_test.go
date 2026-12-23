@@ -59,7 +59,7 @@ func TestLogFormat_ErrorHandler_UnspecifiedTraceID(t *testing.T) {
 // logging.googleapis.com/spanId out of a JSON line and links it to the trace,
 // and reads its level from severity.
 func TestLogConfig_GCPTraceFields(t *testing.T) {
-	t.Setenv("GOOGLE_CLOUD_PROJECT", "zitadel-cloud-preview")
+	t.Setenv("GOOGLE_CLOUD_PROJECT", "example-project")
 	var out bytes.Buffer
 	cfg := LogConfig{Format: LogFormatGCP}
 	logger := slog.New(slogctx.NewHandler(
@@ -74,7 +74,7 @@ func TestLogConfig_GCPTraceFields(t *testing.T) {
 
 	var line map[string]any
 	require.NoError(t, json.Unmarshal(out.Bytes(), &line))
-	assert.Equal(t, "projects/zitadel-cloud-preview/traces/"+span.SpanContext().TraceID().String(), line["logging.googleapis.com/trace"])
+	assert.Equal(t, "projects/example-project/traces/"+span.SpanContext().TraceID().String(), line["logging.googleapis.com/trace"])
 	assert.Equal(t, span.SpanContext().SpanID().String(), line["logging.googleapis.com/spanId"])
 	assert.Equal(t, "WARNING", line["severity"])
 	assert.Equal(t, "inside span", line["message"])

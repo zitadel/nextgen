@@ -50,6 +50,20 @@ type assertionClaims struct {
 	Scope     string `json:"scope"`
 	Resource  string `json:"resource"`
 	AudTenant string `json:"aud_tenant"`
+	// Confirmation names the key the issuer bound the assertion to (RFC 7800
+	// §3.1), by one confirmation method. Nil for an assertion bound to none.
+	Confirmation map[string]any `json:"cnf"`
+}
+
+// takesKey reports whether the assertion may be used by a client that proved
+// the key with thumbprint, empty for none. One bound to a key takes that key
+// alone, and one bound another way, such as to a certificate, none: this
+// server checks no other method.
+func (c *assertionClaims) takesKey(thumbprint string) bool {
+	if c.Confirmation == nil {
+		return true
+	}
+	return thumbprint != "" && len(c.Confirmation) == 1 && c.Confirmation["jkt"] == thumbprint
 }
 
 // JWTProfile answers the JWT bearer grant (RFC 7523 §2.1) with an identity
@@ -110,6 +124,9 @@ func (s opServer) JWTProfile(ctx context.Context, r *op.Request[oidc.JWTProfileG
 	key, err := s.provenKey(ctx, r.Header, projectID, platform, c.public)
 	if err != nil {
 		return nil, err
+	}
+	if !checked.takesKey(key.Thumbprint) {
+		return nil, oidc.ErrInvalidGrant().WithDescription("the assertion is bound to a key: send a DPoP proof of that key")
 	}
 	tokens, err := s.assertions.Grant(ctx, service.AssertionGrantInput{
 		ProjectID: projectID,

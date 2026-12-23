@@ -1133,10 +1133,11 @@ type RefreshGrantStatements interface {
 	// round trip, or a [database.NoRowFoundError] when the grant does not exist.
 	GetRefreshGrantForVerification(ctx context.Context, projectID, id string) (*RefreshGrantVerification, error)
 	// RotateRefreshGrant makes nextTokenID the grant's current token and
-	// tokenID the one it replaced at now, and moves the expiry to expiresAt.
+	// tokenID the one it replaced at now, binds the grant to the key with
+	// keyThumbprint, empty for none, and moves the expiry to expiresAt.
 	// A grant whose current token is no longer tokenID, or an unknown one, is
 	// left as it is and returns a [database.NoRowFoundError].
-	RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error
+	RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID, keyThumbprint string, now, expiresAt time.Time) error
 	// DeleteRefreshGrant deletes the grant. deleted is false when no row
 	// matched; that is no error, so callers that emit auth.token.revoked skip
 	// the event under concurrent revoke.
