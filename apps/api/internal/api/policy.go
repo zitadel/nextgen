@@ -310,8 +310,8 @@ func fromAPIUserCreateConfig(in api.UserCreateConfig) map[string]any {
 
 func fromAPIAuthenticationConfig(in api.AuthenticationConfig) map[string]any {
 	config := make(map[string]any, 1)
-	if v, ok := in.MfaEnabled.Get(); ok {
-		config["mfa_enabled"] = v
+	if v, ok := in.MfaEnforced.Get(); ok {
+		config["mfa_enforced"] = v
 	}
 	return config
 }

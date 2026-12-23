@@ -50,9 +50,9 @@ func newMCPServer(t *testing.T) *httptest.Server {
 		},
 	})
 	require.NoError(t, err)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(helpers.WithProofs(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r.WithContext(middleware.WithCorrelation(r.Context())))
-	}))
+	})))
 	t.Cleanup(server.Close)
 	return server
 }

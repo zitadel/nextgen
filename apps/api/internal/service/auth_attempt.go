@@ -546,7 +546,7 @@ func (s *authAttemptService) CheckRequirements(ctx context.Context, attempt *dom
 }
 
 // ListCompletingMethods counts a passkey with user verification, which a
-// passkey challenge under mfa_enabled asks for, so a passkey checked without
+// passkey challenge under mfa_enforced asks for, so a passkey checked without
 // it is listed again. The order is passkey, then password.
 func (s *authAttemptService) ListCompletingMethods(ctx context.Context, attempt *domain.AuthAttempt) (_ []domain.AuthCheckType, err error) {
 	ctx, end := startSpan(ctx, "AuthAttemptService.ListCompletingMethods")
@@ -998,7 +998,7 @@ func parseOrigins(raw []string) ([]url.URL, error) {
 
 // passkeyUserVerification is the user verification a passkey ceremony, a
 // sign-in or a registration, asks for: the requested one, unless the release
-// the attempt was created under sets mfa_enabled in its authentication policy.
+// the attempt was created under sets mfa_enforced in its authentication policy.
 // Then the user schema decides, in the revision that release pins. The flow
 // names its schema (schemaURL), and otherwise the attempt's user does. The
 // release is read even when revoked.
@@ -1019,11 +1019,11 @@ func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attemp
 	if err != nil {
 		return "", domain.ErrInternal(err).WithMessage("failed to get the authentication policy")
 	}
-	mfaEnabled, err := domain.PolicyMFAEnabled(policy)
+	mfaEnforced, err := domain.PolicyMFAEnforced(policy)
 	if err != nil {
 		return "", err
 	}
-	if !mfaEnabled {
+	if !mfaEnforced {
 		return requested, nil
 	}
 	// A passkey check, an enrollment included, that leaves the attempt short

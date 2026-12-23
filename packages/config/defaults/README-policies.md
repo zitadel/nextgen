@@ -77,15 +77,15 @@ You can test the authentication policy, as
 {
   "$schema": "../meta/policy.json",
   "policy": "authentication",
-  "config": { "mfa_enabled": true }
+  "config": { "mfa_enforced": true }
 }
 ```
 
 | Setting | What it does | Values |
 | --- | --- | --- |
-| `mfa_enabled` | A session has to prove at least two different factor types. | `true` or `false` |
+| `mfa_enforced` | A session has to prove at least two different factor types. | `true` or `false` |
 
-With `"mfa_enabled": true` a sign-in completes only when its checks prove two
+With `"mfa_enforced": true` a sign-in completes only when its checks prove two
 factor types: a password and a passkey, or a passkey that verified the user
 with its PIN or biometric check. A password alone, a passkey without that
 check, and an external sign-in alone do not complete. The login then stays on its step and shows that more verification is needed. A sign-in follows the policy of the
@@ -107,11 +107,11 @@ the policy yet.
 | `first_enrollment` | Whether a user needs an administrator to enroll the first method of a factor type. `none`: the user needs no administrator. | `none` |
 | `factor_enrollment_link_seconds` | How many seconds an enrollment link is valid after an administrator issues it. | 1 to 2147483647 |
 
-With `"mfa_enabled": true`, a release is refused unless all of these hold:
+With `"mfa_enforced": true`, a release is refused unless all of these hold:
 
 - `factor_enrollment.json` sets `first_enrollment`.
 - Every user schema that enables `password`, `passkey` or `sso` in
-  `x-auth-methods` also enables `passkey`. Only a passkey meets `mfa_enabled`
+  `x-auth-methods` also enables `passkey`. Only a passkey meets `mfa_enforced`
   so far.
 - Every flow definition of a checked schema offers a passkey. Its `login`
   purpose, if it has one, reaches a step with a `kind: passkey` action. Its
@@ -129,7 +129,7 @@ The error shows the policy, the schema or the flow definition to change. For
 a flow definition it lists the steps that count.
 
 The default login flow has no passkey action, so it cannot be deployed with
-`"mfa_enabled": true`. To fix it, edit the flow file in `.zitadel/flows/`. Add
+`"mfa_enforced": true`. To fix it, edit the flow file in `.zitadel/flows/`. Add
 a `passkey` action to a login step and a `passkey_register` action to a
 register step, each with a transition of the same name. The section "Offer a
 password or a passkey" in `.zitadel/flows/README.md` shows how. The
@@ -245,7 +245,7 @@ in `facts.completed_factors`, in the form an attempt returns them:
 }
 ```
 
-- With `"mfa_enabled": true` the checks must prove two factor types. A
+- With `"mfa_enforced": true` the checks must prove two factor types. A
   password is one type and a passkey is the other. A passkey with
   `"user_verified": true` counts as both.
 - The `identifier` and `sso` checks count as no factor type. A passkey that

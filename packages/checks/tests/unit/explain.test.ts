@@ -359,7 +359,7 @@ describe("what is explained without a walk", () => {
 
   it("says what a removal costs and how to keep it", () => {
     expect(explainRemoval({ id: "mfa-off" }).suggestedFix).toBe(
-      'Keep "mfa_enabled" set to true in .zitadel/policies/authentication.json.',
+      'Keep "mfa_enforced" set to true in .zitadel/policies/authentication.json.',
     );
     expect(
       explainRemoval({ id: "connection-off:google", connection: "google" }).explanation,
@@ -446,7 +446,7 @@ describe("explainPromiseBreak", () => {
     ).toBe(
       "The sign-in ended on one factor type (password), and the promise asks for two factor types.",
     );
-    expect(explainPromiseBreak({ kind: "mfa_off" }, places).suggestedFix).toContain("mfa_enabled");
+    expect(explainPromiseBreak({ kind: "mfa_off" }, places).suggestedFix).toContain("mfa_enforced");
     expect(
       explainPromiseBreak(
         { kind: "nobody", why: "nobody signed up with google in this run" },

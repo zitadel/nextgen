@@ -725,5 +725,5 @@ policy of the serving release
 
 This replaces one statement of the amendment of 2026-12-02 to §8.5: a session
 from a password sign-in no longer answers under a policy that sets
-`mfa_enabled`. Still not evaluated: the factors a definition asks for beyond
+`mfa_enforced`. Still not evaluated: the factors a definition asks for beyond
 its user schema, and `acr_values`.
