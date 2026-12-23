@@ -414,7 +414,7 @@ test("with the platform stopped, us1 answers 503 platform.unavailable to what ne
     expect(
       platformPath.status,
       `the router has no platform to send to: ${platformPath.describe}`,
-    ).toBe(503); // PROTOTYPE: the region that took it answers, not a router
+    ).toBe(502);
 
     // A credential us1 has no answer about needs the platform at once.
     const unseen = await call(stack.router, "GET", projectPath(project.id), { session: root });
@@ -474,10 +474,21 @@ test("a server answers 421 naming the right one for the other side's paths", asy
   const eu = await createHeld("eu1");
   const us = await createHeld("us1");
 
-  // PROTOTYPE: any server takes any request.
-  expectStatus(await call(stack.platform, "GET", projectPath(us.id), { bearer: pat }), 200);
-  expectStatus(await call(stack.us1, "GET", projectPath(eu.id), { bearer: pat }), 200);
-  expectStatus(await call(stack.us1, "GET", "/api/v1/platform/residencies"), 200);
+  const usOnPlatform = await call(stack.platform, "GET", projectPath(us.id), { bearer: pat });
+  expect(usOnPlatform.status, usOnPlatform.describe).toBe(421);
+  expect(usOnPlatform.body.code, usOnPlatform.describe).toBe("cell.misdirected");
+  expect(misdirectedTo(usOnPlatform), usOnPlatform.describe).toEqual({
+    served_by: "cell",
+    cell_id: "us1",
+  });
+
+  const euOnUs1 = await call(stack.us1, "GET", projectPath(eu.id), { bearer: pat });
+  expect(euOnUs1.status, euOnUs1.describe).toBe(421);
+  expect(misdirectedTo(euOnUs1), euOnUs1.describe).toEqual({ served_by: "cell", cell_id: "eu1" });
+
+  const platformOnUs1 = await call(stack.us1, "GET", "/api/v1/platform/residencies");
+  expect(platformOnUs1.status, platformOnUs1.describe).toBe(421);
+  expect(misdirectedTo(platformOnUs1), platformOnUs1.describe).toEqual({ served_by: "platform" });
 
   // Each answers its own, directly.
   expectStatus(await call(stack.platform, "GET", projectPath(eu.id), { bearer: pat }), 200);
