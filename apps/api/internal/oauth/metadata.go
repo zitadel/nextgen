@@ -8,6 +8,7 @@ import (
 	"github.com/zitadel/oidc/v3/pkg/op"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 )
 
 // authorizationServerMetadata is the RFC 8414 §2 document of an issuer, with
@@ -43,6 +44,9 @@ type authorizationServerMetadata struct {
 	// AuthorizationGrantProfilesSupported is the identity assertion JWT
 	// authorization grant draft's: the jwt-bearer grant takes an ID-JAG.
 	AuthorizationGrantProfilesSupported []string `json:"authorization_grant_profiles_supported,omitempty"`
+	// DPoPSigningAlgValuesSupported is RFC 9449 §5.1's: a client that proves a
+	// key at the token endpoint gets tokens bound to it.
+	DPoPSigningAlgValuesSupported []string `json:"dpop_signing_alg_values_supported,omitempty"`
 }
 
 // IDJAGGrantProfile names the ID-JAG profile of the jwt-bearer grant in an
@@ -128,6 +132,7 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		AuthorizationResponseIssParameterSupported: true,
 		ClientIDMetadataDocumentSupported:          admitsDocuments,
 		AuthorizationGrantProfilesSupported:        grantProfiles,
+		DPoPSigningAlgValuesSupported:              dpop.Algorithms(),
 	}), nil
 }
 

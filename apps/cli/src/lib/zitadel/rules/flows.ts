@@ -142,8 +142,8 @@ export const FLOW_RULES: readonly Rule[] = [
       const required = config.policies.all.some((policy) => {
         return (
           policy.name === AUTHENTICATION_POLICY_NAME &&
-          "mfa_enabled" in policy.config &&
-          policy.config.mfa_enabled === true
+          "mfa_enforced" in policy.config &&
+          policy.config.mfa_enforced === true
         );
       });
       if (!required) {
@@ -195,7 +195,7 @@ export const FLOW_RULES: readonly Rule[] = [
         fact.routes.length === 1
           ? "ends the flow without a passkey action"
           : "each end the flow without a passkey action";
-      return `with mfa_enabled, ${list} ${ends}, and a user who has not used a passkey by then is refused once the policy is enforced`;
+      return `with mfa_enforced, ${list} ${ends}, and a user who has not used a passkey by then is refused once the policy is enforced`;
     },
   }),
 ];

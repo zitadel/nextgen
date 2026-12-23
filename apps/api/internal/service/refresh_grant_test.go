@@ -203,6 +203,33 @@ func TestRefreshService_Refresh(t *testing.T) {
 			change: func(_ *refreshFixture, in *service.RefreshInput) { in.Requested = []string{"team.read"} },
 			reach:  stepUser, wantErr: domain.ErrRefreshScopeNotGranted(),
 		},
+		// A refresh that proves a key gets tokens of that key (RFC 9449 §5).
+		{
+			name: "bound_token_with_its_key", reach: stepIssue, wantRotated: true,
+			change: func(f *refreshFixture, in *service.RefreshInput) {
+				f.current.KeyThumbprint = "key_1"
+				in.Key = service.KeyBinding{Thumbprint: "key_1", RefreshToken: true}
+			},
+			wantScopes: []string{"user.read", "user.write", oidc.ScopeOfflineAccess}, wantAccessScope: "user.read user.write",
+		},
+		{
+			// A public client that starts to prove its key: from here on the
+			// refresh token is bound too.
+			name: "unbound_token_with_a_key", reach: stepIssue, wantRotated: true,
+			change: func(_ *refreshFixture, in *service.RefreshInput) {
+				in.Key = service.KeyBinding{Thumbprint: "key_1", RefreshToken: true}
+			},
+			wantScopes: []string{"user.read", "user.write", oidc.ScopeOfflineAccess}, wantAccessScope: "user.read user.write",
+		},
+		{
+			// A confidential client's access token is bound and its refresh
+			// token is not.
+			name: "confidential_client_with_a_key", reach: stepIssue, wantRotated: true,
+			change: func(_ *refreshFixture, in *service.RefreshInput) {
+				in.Key = service.KeyBinding{Thumbprint: "key_1"}
+			},
+			wantScopes: []string{"user.read", "user.write", oidc.ScopeOfflineAccess}, wantAccessScope: "user.read user.write",
+		},
 		{name: "grant_read_fails", grantErr: boom, wantErr: domain.ErrInternal(nil), wantRollback: true},
 		{name: "grant_read_unavailable", grantErr: database.NewUnavailableError(nil), wantErr: domain.ErrUnavailable(), wantRollback: true},
 		{name: "user_read_fails", userErr: boom, reach: stepUser, wantErr: domain.ErrInternal(nil), wantRollback: true},
@@ -331,6 +358,10 @@ func TestRefreshService_Refresh(t *testing.T) {
 			if tt.wantNextScopes != nil {
 				want.Scopes = tt.wantNextScopes
 			}
+			want.KeyThumbprint = ""
+			if input.Key.RefreshToken {
+				want.KeyThumbprint = input.Key.Thumbprint
+			}
 			assert.Equal(t, &want, next, "the next token keeps what the grant is for")
 
 			claims := accessTokenClaims(t, issued.AccessToken.Reveal(), verifyKey)
@@ -342,6 +373,11 @@ func TestRefreshService_Refresh(t *testing.T) {
 			assert.Equal(t, "sess_1", claims[service.AccessTokenSessionClaim])
 			assert.Equal(t, "refresh_1", claims[service.AccessTokenGrantClaim], "the token is checked against its grant, not its session")
 			assert.Equal(t, "tkn_access", claims["jti"])
+			if input.Key.Thumbprint != "" {
+				assert.Equal(t, map[string]any{"jkt": input.Key.Thumbprint}, claims["cnf"])
+			} else {
+				assert.NotContains(t, claims, "cnf")
+			}
 			assert.InDelta(t, float64(time.Now().Add(domain.AccessTokenTTL).Unix()), claims["exp"], 2, "a token from a grant is not cut short by its session")
 
 			require.Len(t, events, 1)
@@ -351,6 +387,30 @@ func TestRefreshService_Refresh(t *testing.T) {
 			require.NoError(t, json.Unmarshal(events[0].Payload, &payload))
 			assert.Equal(t, "shop", payload.ClientID)
 			assert.Equal(t, "shop", events[0].ClientID)
+		})
+	}
+}
+
+// A bound refresh token is refused without a proof of its key, before the
+// grant is read: whoever copied the token can neither use nor end the grant
+// (RFC 9449 §5).
+func TestRefreshService_RefreshNeedsTheKeyOfABoundToken(t *testing.T) {
+	t.Parallel()
+	for name, key := range map[string]service.KeyBinding{
+		"no_key":      {},
+		"another_key": {Thumbprint: "key_2", RefreshToken: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+			token := newRefreshFixture(time.Hour).current
+			token.KeyThumbprint = "key_1"
+
+			issued, err := service.NewRefreshService(service.NewPool(servicemocks.NewMockPool(ctrl)), servicemocks.NewMockKeyService(ctrl)).
+				Refresh(t.Context(), service.RefreshInput{Token: &token, ClientID: "shop", Key: key})
+
+			assert.ErrorIs(t, err, service.ErrRefreshTokenKeyNotProven)
+			assert.Zero(t, issued)
 		})
 	}
 }
@@ -609,10 +669,15 @@ func TestRefreshService_Open(t *testing.T) {
 func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name      string
-		createErr error
+		name string
+		key  service.KeyBinding
+		// wantRefreshKey is the key the refresh token is bound to.
+		wantRefreshKey string
+		createErr      error
 	}{
 		{name: "granted"},
+		{name: "granted_to_a_public_client's_key", key: service.KeyBinding{Thumbprint: "key_1", RefreshToken: true}, wantRefreshKey: "key_1"},
+		{name: "granted_to_a_confidential_client's_key", key: service.KeyBinding{Thumbprint: "key_1"}},
 		{name: "grant_is_not_stored", createErr: errors.New("boom")},
 	}
 	for _, tt := range tests {
@@ -674,6 +739,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 				ClientID:    "shop",
 				Code:        redeemCode,
 				RedirectURI: "https://shop.example.com/callback",
+				Key:         tt.key,
 			})
 
 			if tt.createErr != nil {
@@ -708,11 +774,18 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 				Issuer:    "https://zitadel.example.com/oauth",
 				Resource:  "https://zitadel.example.com/api/v1/mcp",
 				Scopes:    []string{"user.read", oidc.ScopeOfflineAccess},
+
+				KeyThumbprint: tt.wantRefreshKey,
 			}, token)
 
 			claims := accessTokenClaims(t, issued.AccessToken.Reveal(), verifyKey)
 			assert.Equal(t, "user.read", claims["scope"], "offline_access is no scope of the API")
 			assert.Equal(t, "refresh_1", claims[service.AccessTokenGrantClaim], "the first access token belongs to the grant too")
+			if tt.key.Thumbprint != "" {
+				assert.Equal(t, map[string]any{"jkt": "key_1"}, claims["cnf"], "the access token is bound for either client")
+			} else {
+				assert.NotContains(t, claims, "cnf")
+			}
 			// One event for the grant, one for the access token.
 			require.Len(t, events, 2)
 			assert.Equal(t, domain.EventTypeAuthTokenIssued, events[0].EventType)

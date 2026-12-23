@@ -43,7 +43,9 @@ type RefreshService interface {
 	// whose user is no longer active, ends too; its session ending does not
 	// (ADR 082, amendment of 2026-12-03). Every refusal is [domain.ErrRefreshTokenInvalid],
 	// except a scope the grant does not hold, which is
-	// [domain.ErrRefreshScopeNotGranted] and changes nothing.
+	// [domain.ErrRefreshScopeNotGranted], and a token bound to a key the
+	// caller did not prove, which is [ErrRefreshTokenKeyNotProven]. Both
+	// change nothing.
 	Refresh(ctx context.Context, input RefreshInput) (IssuedTokens, error)
 	// Revoke ends the grant token belongs to, at the request of the client
 	// it was issued to (RFC 7009), writing auth.token.revoked with reason
@@ -67,7 +69,14 @@ type RefreshInput struct {
 	// Requested narrows this answer's access token to some of the granted
 	// scopes (RFC 6749 §6). Empty asks for all of them.
 	Requested []string
+	// Key is what the tokens of this answer are bound to.
+	Key KeyBinding
 }
+
+// ErrRefreshTokenKeyNotProven refuses a refresh token bound to a key without a
+// proof of that key. The grant stays: the client that holds the key can still
+// use it.
+var ErrRefreshTokenKeyNotProven = errors.New("the refresh token is bound to a key the client did not prove")
 
 // refreshGrantEntity is the entity type of the events a grant's start and
 // end write. A rotation writes the event of the access token it issues.
@@ -125,6 +134,9 @@ func (s *refreshService) Refresh(ctx context.Context, input RefreshInput) (_ Iss
 	token := input.Token
 	if token == nil {
 		return IssuedTokens{}, domain.ErrInternal(nil).WithMessage("a refresh needs the token it was asked with")
+	}
+	if token.KeyThumbprint != "" && token.KeyThumbprint != input.Key.Thumbprint {
+		return IssuedTokens{}, ErrRefreshTokenKeyNotProven
 	}
 	signer, err := s.keys.GetProjectSigner(ctx, token.ProjectID, domain.SigningKeyPurposeToken, (&jose.SignerOptions{}).WithType("at+jwt"))
 	if err != nil {
@@ -252,6 +264,7 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		next := *token
 		next.Scopes = granted
 		next.TokenID = grant.TokenID
+		next.KeyThumbprint = input.Key.refreshThumbprint()
 		if use == domain.RefreshUseCurrent {
 			if next.TokenID, err = stmts.NewManagedID(string(domain.TokenPrefix)); err != nil {
 				return IssuedTokens{}, nil, err
@@ -276,6 +289,8 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 			ClientID:  token.ClientID,
 			Resource:  token.Resource,
 			Scopes:    domain.APIScopes(answered),
+
+			KeyThumbprint: input.Key.Thumbprint,
 		}, nil, now)
 		if err != nil {
 			return IssuedTokens{}, nil, err
@@ -381,6 +396,9 @@ type accessTokenGrant struct {
 	// assertion stands on, in place of a session: such a token names no
 	// session and no grant, and lives as long as its delegation.
 	DelegationID string
+	// KeyThumbprint is the thumbprint of the key the token is bound to, empty
+	// for a bearer token.
+	KeyThumbprint string
 }
 
 // signAccessToken signs an access token for grant and returns it with its id
@@ -404,18 +422,23 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	// it was issued from, which the API reads to check that grant, or the
 	// session when there is none, on every call ([AccessTokenVerifier]). A
 	// token for the client names neither: its backend has no use for them.
-	var private map[string]any
+	private := map[string]any{}
 	// A token issued on an identity assertion names its delegation instead.
 	switch {
 	case grant.Resource != "" && grant.DelegationID != "":
 		audience = []string{grant.Resource}
-		private = map[string]any{AccessTokenDelegationClaim: grant.DelegationID}
+		private[AccessTokenDelegationClaim] = grant.DelegationID
 	case grant.Resource != "":
 		audience = []string{grant.Resource}
-		private = map[string]any{AccessTokenSessionClaim: grant.SessionID}
+		private[AccessTokenSessionClaim] = grant.SessionID
 		if grant.GrantID != "" {
 			private[AccessTokenGrantClaim] = grant.GrantID
 		}
+	}
+	// Whoever takes the token, API or client, reads which key it is bound to
+	// (RFC 9449 §6.1).
+	if grant.KeyThumbprint != "" {
+		private["cnf"] = map[string]any{"jkt": grant.KeyThumbprint}
 	}
 	scopes := grant.Scopes
 	if scopes == nil {

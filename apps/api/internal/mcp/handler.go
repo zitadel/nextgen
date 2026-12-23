@@ -41,6 +41,7 @@ import (
 
 	"github.com/zitadel/nextgen/api/client"
 	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 )
 
@@ -66,8 +67,9 @@ type Config struct {
 	// chain, as it answers the same request from the network.
 	API http.Handler
 	// Authenticate says what a bearer is. ok is false for a credential the
-	// server refuses; err is for a server that could not decide, and never
-	// for a refused credential.
+	// server refuses; err is for a server that could not decide, and for a
+	// refused credential only when it is a [*dpop.Error], whose reason the
+	// client is told.
 	Authenticate func(ctx context.Context, bearer string) (credential Credential, ok bool, err error)
 	// Logger takes what a client is not told: why a credential could not be
 	// checked. Nil discards it.
@@ -165,6 +167,8 @@ func MetadataHandler(d Discovery) http.Handler {
 			AuthorizationServers:   d.AuthorizationServers,
 			ScopesSupported:        supported,
 			BearerMethodsSupported: []string{"header"},
+
+			DPOPSigningAlgValuesSupported: dpop.Algorithms(),
 		}).ServeHTTP(w, r)
 	})
 }
@@ -190,13 +194,33 @@ func ToolSets(document io.Reader) ([]string, error) {
 	return sets, nil
 }
 
-// challenge is the WWW-Authenticate value of a 401: the scheme, and where
-// the endpoint's metadata is when it has any (RFC 9728 §5.1).
-func (c Config) challenge(below string) string {
-	if c.Discovery == nil {
-		return "Bearer"
+// refuse answers a request that carries no credential the endpoint takes: a
+// 401 with a challenge for each scheme a token may come in, Bearer first,
+// since some clients read no other. bearerError is what was wrong with the
+// bearer credential, empty when none was sent (RFC 6750 §3.1); refusal is
+// what was wrong with a token's proof, or with sending it without one.
+//
+// The challenges name the metadata of the URL the client asked, whose
+// resource is that URL, as RFC 9728 §3.3 has a client check. An endpoint
+// without any has nothing that signs tokens for it, so none to ask for with
+// a proof.
+func (c Config) refuse(w http.ResponseWriter, below, message, bearerError string, refusal *dpop.Error) {
+	bearer := "Bearer"
+	if bearerError != "" {
+		bearer += fmt.Sprintf(" error=%q", bearerError)
 	}
-	return fmt.Sprintf("Bearer resource_metadata=%q", c.Discovery.MetadataURL+below)
+	if c.Discovery == nil {
+		w.Header().Set("WWW-Authenticate", bearer)
+	} else {
+		metadata := fmt.Sprintf("resource_metadata=%q", c.Discovery.MetadataURL+below)
+		separator := " "
+		if bearerError != "" {
+			separator = ", "
+		}
+		w.Header().Set("WWW-Authenticate", bearer+separator+metadata)
+		w.Header().Add("WWW-Authenticate", dpop.Challenge(refusal)+", "+metadata)
+	}
+	http.Error(w, message, http.StatusUnauthorized)
 }
 
 // Credential is an accepted bearer, as far as the endpoint needs to know it.
@@ -235,10 +259,6 @@ func (c Credential) covers(op operation) bool {
 	}
 	return c.Covers != nil && c.Covers(op.authorizedAs(), op.scopes)
 }
-
-// credentialExtra is the key a request's credential travels under from the
-// token verifier to the handler.
-const credentialExtra = "credential"
 
 // confirmation is the key a destructive call's question and answer travel
 // under, and the name of the one field the answer holds.
@@ -311,34 +331,23 @@ func New(cfg Config) (http.Handler, error) {
 			http.Error(w, err.Error(), http.StatusNotFound)
 			return
 		}
-		options := &auth.RequireBearerTokenOptions{
-			// A project secret carries no expiry of its own: rotating it
-			// ends it.
-			AllowMissingExpiration: true,
+		credential, ok := s.authenticate(w, r, below)
+		if !ok {
+			return
 		}
-		if cfg.Discovery != nil {
-			// The metadata of the URL the client asked, whose resource is
-			// that URL, as RFC 9728 §3.3 has a client check.
-			options.ResourceMetadataURL = cfg.Discovery.MetadataURL + below
+		s.build.Do(func() { s.tools, s.failed = s.buildTools() })
+		if s.failed != nil {
+			s.cfg.Logger.ErrorContext(r.Context(), "mcp: could not build the tools", "error", s.failed)
+			http.Error(w, "the MCP endpoint could not build its tools", http.StatusInternalServerError)
+			return
 		}
-		authenticated := auth.RequireBearerToken(s.verify, options)
-		challenging(cfg.challenge(below), authenticated(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			s.build.Do(func() { s.tools, s.failed = s.buildTools() })
-			if s.failed != nil {
-				s.cfg.Logger.ErrorContext(r.Context(), "mcp: could not build the tools", "error", s.failed)
-				http.Error(w, "the MCP endpoint could not build its tools", http.StatusInternalServerError)
-				return
-			}
-			chosen, err := readSelection(below, s.names())
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusNotFound)
-				return
-			}
-			info := auth.TokenInfoFromContext(r.Context())
-			credential, _ := info.Extra[credentialExtra].(Credential)
-			ctx := context.WithValue(r.Context(), contextKey{}, caller{request: r, credential: credential, enriched: new(atomic.Bool), chosen: chosen})
-			s.tools.ServeHTTP(w, r.WithContext(ctx))
-		}))).ServeHTTP(w, r)
+		chosen, err := readSelection(below, s.names())
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		ctx := context.WithValue(r.Context(), contextKey{}, caller{request: r, credential: credential, enriched: new(atomic.Bool), chosen: chosen})
+		s.tools.ServeHTTP(w, r.WithContext(ctx))
 	}), nil
 }
 
@@ -461,22 +470,32 @@ func tagMethod(ctx context.Context, summary sdk.StreamableHTTPRequestSummary) {
 	}
 }
 
-// challenging answers a request that carries no bearer with the challenge
-// RFC 6750 asks for. The library's middleware challenges only a token it
-// refused, and a client that sent none learns from the challenge which scheme
-// to send.
-func challenging(challenge string, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Read as the library's verifier reads it, two fields and no more,
-		// so no header passes here that it then refuses without a challenge.
-		fields := strings.Fields(r.Header.Get("Authorization"))
-		if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
-			w.Header().Set("WWW-Authenticate", challenge)
-			http.Error(w, "a bearer credential is required", http.StatusUnauthorized)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+// authenticate returns the credential a request carries, or answers the
+// request and reports false. A token sent with a DPoP proof arrives here as a
+// bearer token ([dpop.Middleware]).
+func (s *server) authenticate(w http.ResponseWriter, r *http.Request, below string) (Credential, bool) {
+	fields := strings.Fields(r.Header.Get("Authorization"))
+	if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
+		s.cfg.refuse(w, below, "a bearer credential is required", "", nil)
+		return Credential{}, false
+	}
+	credential, ok, err := s.cfg.Authenticate(r.Context(), fields[1])
+	if refusal, refused := errors.AsType[*dpop.Error](err); refused {
+		s.cfg.refuse(w, below, refusal.Description, "", refusal)
+		return Credential{}, false
+	}
+	if err != nil {
+		// Words of its own, never the failure's, and never a 401: a client
+		// told its credential is dead during an outage throws it away.
+		s.cfg.Logger.ErrorContext(r.Context(), "mcp: could not check the credential", "error", err)
+		http.Error(w, "the server could not check the credential", http.StatusInternalServerError)
+		return Credential{}, false
+	}
+	if !ok {
+		s.cfg.refuse(w, below, "the credential is not valid", dpop.CodeInvalidToken, nil)
+		return Credential{}, false
+	}
+	return credential, true
 }
 
 // toolBudget is the most one tool may weigh in a list every session
@@ -648,22 +667,6 @@ func outside(named offering, chosen selection, mount string) *sdk.CallToolResult
 		"message": fmt.Sprintf("%s is in the tool set %s, which this connection does not list, so it was not sent", named.op.id, named.set),
 		"hint":    fmt.Sprintf("The person adds the set to the URL the client connects to: %s%s.", mount, chosen.widened(named).path()),
 	})
-}
-
-// verify is the endpoint's token verifier: a refused credential is an invalid
-// token, which answers 401 with a challenge. A server that could not decide
-// answers 500 with words of its own, never the failure's, and never 401: a
-// client told its credential is dead during an outage throws it away.
-func (s *server) verify(ctx context.Context, token string, _ *http.Request) (*auth.TokenInfo, error) {
-	credential, ok, err := s.cfg.Authenticate(ctx, token)
-	if err != nil {
-		s.cfg.Logger.ErrorContext(ctx, "mcp: could not check the credential", "error", err)
-		return nil, errors.New("the server could not check the credential")
-	}
-	if !ok {
-		return nil, auth.ErrInvalidToken
-	}
-	return &auth.TokenInfo{Extra: map[string]any{credentialExtra: credential}}, nil
 }
 
 // instructions is what the server tells every client about its tools.
