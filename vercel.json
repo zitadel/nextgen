@@ -190,7 +190,7 @@
       }
     },
     {
-      "source": "/(.*)",
+      "source": "/(api/trial/.*|readyz)",
       "has": [
         {
           "type": "header",
