@@ -719,10 +719,11 @@ func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *doma
 }
 
 func (s *signInService) provePassword(ctx context.Context, attempt *domain.AuthAttempt, proof SignInProof) (_ *domain.AuthAttempt, err error) {
+	continued := attempt.SessionID != nil && attempt.ResolvedUserID() != ""
 	switch {
-	case proof.Identifier != "" && attempt.SessionID != nil && attempt.ResolvedUserID() != "":
-		// The session says who signs in, and the page sends the name it showed
-		// back with the password.
+	case proof.Identifier != "" && (continued || personKnown(attempt)):
+		// An earlier check, or the session, says who signs in, and the page
+		// sends the name it showed back with the password.
 		var named *domain.User
 		named, err = resolveDesignatedUser(ctx, s.db.Statements(), attempt.ProjectID, proof.Identifier, false, "sign_in")
 		if errors.Is(err, errIdentifierUnresolved) || (err == nil && named.ID != attempt.ResolvedUserID()) {

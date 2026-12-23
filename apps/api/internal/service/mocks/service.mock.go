@@ -10242,17 +10242,17 @@ func (c *MockAllStatementsRevokeReleaseCall) DoAndReturn(f func(context.Context,
 }
 
 // RotateRefreshGrant mocks base method.
-func (m *MockAllStatements) RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error {
+func (m *MockAllStatements) RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID, keyThumbprint string, now, expiresAt time.Time) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "RotateRefreshGrant", ctx, projectID, id, tokenID, nextTokenID, now, expiresAt)
+	ret := m.ctrl.Call(m, "RotateRefreshGrant", ctx, projectID, id, tokenID, nextTokenID, keyThumbprint, now, expiresAt)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // RotateRefreshGrant indicates an expected call of RotateRefreshGrant.
-func (mr *MockAllStatementsMockRecorder) RotateRefreshGrant(ctx, projectID, id, tokenID, nextTokenID, now, expiresAt any) *MockAllStatementsRotateRefreshGrantCall {
+func (mr *MockAllStatementsMockRecorder) RotateRefreshGrant(ctx, projectID, id, tokenID, nextTokenID, keyThumbprint, now, expiresAt any) *MockAllStatementsRotateRefreshGrantCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RotateRefreshGrant", reflect.TypeOf((*MockAllStatements)(nil).RotateRefreshGrant), ctx, projectID, id, tokenID, nextTokenID, now, expiresAt)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RotateRefreshGrant", reflect.TypeOf((*MockAllStatements)(nil).RotateRefreshGrant), ctx, projectID, id, tokenID, nextTokenID, keyThumbprint, now, expiresAt)
 	return &MockAllStatementsRotateRefreshGrantCall{Call: call}
 }
 
@@ -10268,13 +10268,13 @@ func (c *MockAllStatementsRotateRefreshGrantCall) Return(arg0 error) *MockAllSta
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsRotateRefreshGrantCall) Do(f func(context.Context, string, string, string, string, time.Time, time.Time) error) *MockAllStatementsRotateRefreshGrantCall {
+func (c *MockAllStatementsRotateRefreshGrantCall) Do(f func(context.Context, string, string, string, string, string, time.Time, time.Time) error) *MockAllStatementsRotateRefreshGrantCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsRotateRefreshGrantCall) DoAndReturn(f func(context.Context, string, string, string, string, time.Time, time.Time) error) *MockAllStatementsRotateRefreshGrantCall {
+func (c *MockAllStatementsRotateRefreshGrantCall) DoAndReturn(f func(context.Context, string, string, string, string, string, time.Time, time.Time) error) *MockAllStatementsRotateRefreshGrantCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

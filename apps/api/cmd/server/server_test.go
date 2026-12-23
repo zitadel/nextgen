@@ -695,9 +695,10 @@ func TestLoadConfigPolicyDecisions(t *testing.T) {
 	})
 }
 
-// oauth.jwks_max_age is ADR 039's default propagation window unless the
-// environment or the file sets it, and a negative one fails the start.
-func TestLoadConfigOAuthJWKSMaxAge(t *testing.T) {
+// oauth.jwks_max_age is ADR 039's default propagation window and
+// oauth.dpop_proof_window a minute unless the environment or the file sets
+// them, and one out of its range fails the start.
+func TestLoadConfigOAuthDurations(t *testing.T) {
 	emptyConfig := func(t *testing.T) string {
 		t.Helper()
 		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
@@ -710,14 +711,17 @@ func TestLoadConfigOAuthJWKSMaxAge(t *testing.T) {
 		cfg, err := loadConfig(emptyConfig(t))
 		require.NoError(t, err)
 		assert.Equal(t, 5*time.Minute, cfg.OAuth.JWKSMaxAge)
+		assert.Equal(t, time.Minute, cfg.OAuth.DPoPProofWindow)
 	})
 
 	t.Run("is set from the environment", func(t *testing.T) {
 		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
 		t.Setenv("NEXTGEN_OAUTH_JWKS_MAX_AGE", "90s")
+		t.Setenv("NEXTGEN_OAUTH_DPOP_PROOF_WINDOW", "2m")
 		cfg, err := loadConfig(emptyConfig(t))
 		require.NoError(t, err)
 		assert.Equal(t, 90*time.Second, cfg.OAuth.JWKSMaxAge)
+		assert.Equal(t, 2*time.Minute, cfg.OAuth.DPoPProofWindow)
 	})
 
 	t.Run("is set from yaml", func(t *testing.T) {
@@ -738,6 +742,13 @@ func TestOAuthConfigValidate(t *testing.T) {
 		err := OAuthConfig{JWKSMaxAge: maxAge}.Validate()
 		require.Error(t, err, "%s", maxAge)
 		assert.Contains(t, err.Error(), "oauth.jwks_max_age")
+	}
+	for _, window := range []time.Duration{time.Second, time.Minute, 5 * time.Minute} {
+		assert.NoError(t, OAuthConfig{Enabled: true, DPoPProofWindow: window}.Validate(), "%s", window)
+	}
+	for _, window := range []time.Duration{0, -time.Minute, 60, 5*time.Minute + time.Second} {
+		err := OAuthConfig{Enabled: true, DPoPProofWindow: window}.Validate()
+		assert.ErrorContains(t, err, "oauth.dpop_proof_window", "%s", window)
 	}
 }
 

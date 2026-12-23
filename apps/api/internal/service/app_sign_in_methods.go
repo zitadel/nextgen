@@ -108,6 +108,11 @@ func (s *signInService) ownMethods(ctx context.Context, attempt *domain.AuthAtte
 	if err != nil {
 		return signInWays{}, err
 	}
+	if enabled.Unpinned {
+		// What another schema enables says nothing about the users of one that
+		// was taken out of the configuration.
+		return signInWays{connections: &PinnedSignIn{}}, nil
+	}
 	return signInWays{password: enabled.Password, passkey: enabled.Passkey, connections: &enabled}, nil
 }
 

@@ -65,9 +65,11 @@ func (h *Harness) EnsureTestServer(t testing.TB) *httptest.Server {
 		mux := http.NewServeMux()
 		mux.Handle(api.IDPCallbackPattern, callback)
 		mux.Handle(api.IDPCallbackUpstreamPattern, callback)
+		servers := h.EnsureAPIServers(t)
+		servers.Proofs = func(next http.Handler) http.Handler { return WithProofs(t, next) }
 		api.MountAPI(mux, func(next http.Handler) http.Handler {
 			return h.SpecChecked(t, h.withServerLog(middleware.WithUserAgentMiddleware(api.WithSessionStateNoStore(api.WithCSRFRequest(api.WithAuthRequestBinding(api.WithFlowCookies(api.WithSignInCookies(api.WithBrowserSessionCookie(next)))))))))
-		}, h.withServerLog, h.EnsureAPIServers(t))
+		}, h.withServerLog, servers)
 		// The OAuth authorization server as oauth.enabled mounts it, with
 		// ConsoleOrigin as the server's public base: a forwarded request to
 		// that host is the server's own origin, which no customer project

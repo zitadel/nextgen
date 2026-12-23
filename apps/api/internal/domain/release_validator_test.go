@@ -730,6 +730,15 @@ func TestValidateReleaseSignUpChallenge(t *testing.T) {
 		flow.Steps[0].Transitions["new"] = domain.FlowStepTransition{Target: "done"}
 		return flow
 	}
+	// turning is a flow that only signs in, and changes to signing up on outcome.
+	turning := func(outcome string) *domain.FlowDefinition {
+		flow := registering(domain.FlowActionKindPasskeyRegister)
+		delete(flow.Purposes, domain.FlowDefinitionPurposeRegister)
+		flow.Steps[0].Transitions[outcome] = domain.FlowStepTransition{Target: flow.Steps[0].Name}
+		return flow
+	}
+	offering := registering(domain.FlowActionKindPasskeyRegister)
+	delete(offering.Purposes, domain.FlowDefinitionPurposeRegister)
 	schema := humanUser([]byte(`{
   "type": "object",
   "x-identifier": "email",
@@ -745,6 +754,9 @@ func TestValidateReleaseSignUpChallenge(t *testing.T) {
 		{name: "the application's captcha without a flow", policies: signUp(`{"challenge": "turnstile"}`)},
 		{name: "the application's captcha and a flow that only signs in", policies: signUp(`{"challenge": "turnstile"}`), flows: []*domain.FlowDefinition{loginFlow()}},
 		{name: "the application's captcha and a flow that signs up", policies: signUp(`{"challenge": "turnstile"}`), flows: []*domain.FlowDefinition{registering(domain.FlowActionKindPasskeyRegister)}, refused: true},
+		{name: "the application's captcha and a flow that offers a passkey after signing in", policies: signUp(`{"challenge": "turnstile"}`), flows: []*domain.FlowDefinition{offering}},
+		{name: "the application's captcha and a flow that signs up an unknown person", policies: signUp(`{"challenge": "turnstile"}`), flows: []*domain.FlowDefinition{turning(domain.FlowImplicitOutcomeUserNotFound)}, refused: true},
+		{name: "the application's captcha and a flow that signs up a stranger from a provider", policies: signUp(`{"challenge": "turnstile"}`), flows: []*domain.FlowDefinition{turning(domain.FlowImplicitOutcomeSSOUserNotFound)}, refused: true},
 		{name: "the built-in captcha and a flow that signs up", policies: signUp(`{"challenge": "zitadel_pow"}`), flows: []*domain.FlowDefinition{registering(domain.FlowActionKindPasskeyRegister)}},
 		{name: "no captcha named and a flow that signs up", policies: signUp(`{"open": true}`), flows: []*domain.FlowDefinition{registering(domain.FlowActionKindPasskeyRegister)}},
 	}

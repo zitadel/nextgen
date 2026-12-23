@@ -237,6 +237,63 @@ func TestAppSignIn(t *testing.T) {
 		app.done(t, app.verify(t, step.AttemptID.Value, virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *creation)))
 	})
 
+	t.Run("the password follows a passkey that did not check who holds it", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
+		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
+		authenticator, credential := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+		signUp := func(email string) *api.SignInResponse {
+			page := app.askSignUp(t)
+			return app.createSignUp(t, &api.CreateSignUpRequest{
+				AttemptID:  page.AttemptID,
+				Attributes: signUpEmail(email),
+				Password:   api.NewOptString(password),
+				Captcha:    api.NewOptString(solveCaptcha(t, page)),
+			}).(*api.SignInResponse)
+		}
+		app.done(t, signUp("eve@example.com"))
+		publishMFAPolicies(t, app.project)
+		deployPrimary(t, app.project.ID)
+		step := app.asks(t, signUp(email), api.SignInActionTypePasskeyRegister)
+		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
+		require.NoError(t, err)
+		app.done(t, app.verify(t, step.AttemptID.Value, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
+		authenticator.AddCredential(credential)
+
+		authenticator.Options.UserHandle = []byte(app.users(t, email)[0])
+		authenticator.Options.UserNotVerified = true
+		withPasskey := func(t *testing.T) api.AttemptID {
+			t.Helper()
+			start := app.startSignIn(t)
+			require.Len(t, start.Actions, 2)
+			request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, start.Actions[1].Options))
+			require.NoError(t, err)
+			res := app.verify(t, start.AttemptID.Value, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *request))
+			require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
+			step := res.(*api.SignInResponse)
+			require.Len(t, step.Actions, 2)
+			require.Equal(t, api.SignInActionTypePasskey, step.Actions[0].Type)
+			require.Equal(t, api.SignInActionTypePassword, step.Actions[1].Type)
+			return step.AttemptID.Value
+		}
+		for name, tc := range map[string]struct{ identifier, password, refused string }{
+			"without the login name, which the passkey answered": {password: password},
+			"with the login name of the passkey's owner":         {identifier: email, password: password},
+			"a wrong password is refused":                        {password: "not the password", refused: "sign_in.refused"},
+			"somebody else's login name is refused":              {identifier: "eve@example.com", password: password, refused: "sign_in.refused"},
+			"an unknown login name is refused":                   {identifier: "nobody@example.com", password: password, refused: "sign_in.refused"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				res := app.prove(t, withPasskey(t), tc.identifier, tc.password)
+				if tc.refused != "" {
+					app.refused(t, res, tc.refused)
+					return
+				}
+				app.done(t, res)
+			})
+		}
+	})
+
 	t.Run("a method the person's own user schema turned off is refused", func(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
@@ -293,6 +350,27 @@ func TestAppSignIn(t *testing.T) {
 		attempt, res = bobSignsIn()
 		app.refused(t, res, "sign_in.refused")
 		app.refused(t, app.verify(t, attempt, ""), "sign_in.refused")
+	})
+
+	t.Run("the users of a schema the release leaves out are refused", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
+		publishUserSchemaOf(t, app.project, "partner", true, true)
+		deployPrimary(t, app.project.ID)
+		page := app.createSignUp(t, &api.CreateSignUpRequest{Schema: api.NewOptString("partner")}).(*api.SignInResponse)
+		app.done(t, app.createSignUp(t, &api.CreateSignUpRequest{
+			AttemptID:  page.AttemptID,
+			Schema:     api.NewOptString("partner"),
+			Attributes: signUpEmail(email),
+			Password:   api.NewOptString(password),
+			Captcha:    api.NewOptString(solveCaptcha(t, page)),
+		}))
+		app.done(t, app.signIn(t, email, password))
+
+		deployPrimaryLeavingOut(t, app.project.ID, func(pointer domain.ReleasePointer) bool {
+			return pointer.Kind == domain.ReleasePointerKindSchema && pointer.Handle == "partner"
+		})
+		app.refused(t, app.signIn(t, email, password), "sign_in.refused")
 	})
 
 	t.Run("a page on an IP address is not offered a passkey, which no browser runs there", func(t *testing.T) {
