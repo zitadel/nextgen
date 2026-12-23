@@ -49,6 +49,12 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 		ResolvedCheckID: state.SSOResolvedCheckID,
 	}
 	parked, err := r.ssoIdentities.LoadParked(ctx, loadInput)
+	if state.SSOReauth && parked != nil && errors.Is(err, domain.ErrFlowSSOUserSchemaMismatch()) {
+		// On the trip the engine sent the flow's user on, an account of a
+		// user of another schema is the wrong account, as any other user's
+		// is: the identity has no link, so the step shows the mismatch.
+		err = nil
+	}
 	if err != nil {
 		return StepResult{}, false, fmt.Errorf("flow state machine: load parked sso identity: %w", err)
 	}
@@ -130,8 +136,7 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 	}
 	// The trip the engine sent the flow's user on proves that user only: an
 	// identity linked to another user, or to none, binds and creates nothing.
-	staysOnStep := !ssoAuthenticatedRoutes(currentStep)
-	if staysOnStep && state.SSOReauth && (parked.Link == nil || parked.Link.UserID != state.CollectedData.UserID) {
+	if state.SSOReauth && (parked.Link == nil || parked.Link.UserID != state.CollectedData.UserID) {
 		result, err := r.renderStepError(pc, resolvedFields, domain.FlowStepFailed(StepErrorSSOAccountMismatch, nil))
 		return result, true, err
 	}
@@ -177,9 +182,9 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 	// The bind cannot be undone, so it runs only when the outcome can route:
 	// a stored definition is validated only on write. Otherwise the step
 	// shows the provider as unavailable, and the row stays parked. The return
-	// of the trip the engine sent the flow's user on needs no route: it is
+	// of the trip the engine sent the flow's user on takes no route: it is
 	// that user's new sign-in, and the step shows again.
-	if staysOnStep && !state.SSOReauth {
+	if !state.SSOReauth && !ssoAuthenticatedRoutes(currentStep) {
 		result, err := r.renderStepError(pc, resolvedFields, domain.FlowStepFailed(StepErrorSSOUnavailable, nil))
 		return result, true, err
 	}
@@ -192,7 +197,7 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 		LinkID:       parked.Link.LinkID,
 		AuthTime:     parked.AuthTime,
 	})
-	if staysOnStep && errors.Is(err, domain.ErrSSOStateInvalid()) {
+	if state.SSOReauth && errors.Is(err, domain.ErrSSOStateInvalid()) {
 		// A concurrent render bound this sign-in, or a new trip replaced it.
 		// There is no handoff to retry: the step shows.
 		return StepResult{}, false, nil
@@ -203,8 +208,8 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 	if err != nil {
 		return StepResult{}, false, fmt.Errorf("flow state machine: bind sso identity: %w", err)
 	}
-	if staysOnStep {
-		state.SSOProviderID, state.SSOReauth = "", false
+	if state.SSOReauth {
+		state.SSOProviderID, state.SSOTripProviderID, state.SSOReauth = "", "", false
 		step, err := r.renderStep(ctx, def, state)
 		if err != nil {
 			return StepResult{}, false, err
@@ -602,6 +607,8 @@ func (r *Runtime) retrySSOHandoff(pc *processCtx, resolvedFields domain.FlowReso
 		return result, true, err
 	}
 	recordResolvedUser(pc.state, userID)
+	// The sign-in of the last trip is the one bound to that user.
+	pc.state.SSOProviderID = pc.state.SSOTripProviderID
 	result, err := r.routeOutcome(pc, resolvedFields, outcome, irreversible || routeIrreversible)
 	if errors.Is(err, domain.ErrAuthAttemptAlreadyHandedOff()) {
 		// A concurrent retry won the handoff. A handed-off attempt restarts
@@ -701,7 +708,7 @@ func (r *Runtime) redirectToSSOProvider(pc *processCtx, slug string, ssoReturn d
 	case err != nil:
 		return StepResult{}, err
 	}
-	pc.state.SSOProviderID, pc.state.SSOReauth = slug, reauth
+	pc.state.SSOTripProviderID, pc.state.SSOReauth = slug, reauth
 	pc.state.IssuedAt = r.now()
 	return StepResult{
 		State: pc.state,

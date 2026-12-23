@@ -402,9 +402,12 @@ func TestFlowSSOIdentityResolver_LoadParked_OtherSchemaIsAMismatchNamingBoth(t *
 	var logged bytes.Buffer
 	ctx := zlog.WithLoggingContext(t.Context(), slog.New(slog.NewTextHandler(&logged, nil)))
 
-	_, err := f.resolver.LoadParked(ctx, loadInput())
+	parked, err := f.resolver.LoadParked(ctx, loadInput())
 	require.ErrorIs(t, err, domain.ErrFlowSSOUserSchemaMismatch())
 	assert.NotErrorIs(t, err, domain.ErrFlowRestartRequired())
+	require.NotNil(t, parked, "the engine records the check of a mismatch it shows on the step")
+	assert.NotEmpty(t, parked.CheckID)
+	assert.Nil(t, parked.Link)
 	require.ErrorIs(t, err, domain.ErrSSOParkedIdentityUnusable)
 	var mismatch domain.Error
 	require.ErrorAs(t, err, &mismatch)

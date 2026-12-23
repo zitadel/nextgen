@@ -132,7 +132,8 @@ func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.
 	if !sameSchema {
 		// The flow validates against one schema and cannot continue with a
 		// user of another. The response stays generic; the cause says why.
-		return nil, domain.ErrFlowSSOUserSchemaMismatch().WithParent(fmt.Errorf(
+		// The identity comes with the error, without the link.
+		return parked, domain.ErrFlowSSOUserSchemaMismatch().WithParent(fmt.Errorf(
 			"%w: linked to a user of schema %s, the flow runs on %s", domain.ErrSSOParkedIdentityUnusable, user.SchemaURL, in.UserSchemaURL))
 	}
 	parked.Link = &flowengine.SSOLinkedUser{LinkID: link.ID, UserID: link.UserID}

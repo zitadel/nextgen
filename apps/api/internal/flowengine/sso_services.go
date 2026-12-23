@@ -15,8 +15,9 @@ type SSOIdentityService interface {
 	// LoadParked returns nil, nil when the attempt has no parked result, unless
 	// an earlier bind left it waiting for its handoff (see BoundUserID). It
 	// returns ErrFlowRestartRequired when the attempt is deleted, expired or
-	// handed off, and ErrFlowSSOUserSchemaMismatch when the provider's subject
-	// is linked to a user under another schema than the flow's.
+	// handed off. When the provider's subject is linked to a user under
+	// another schema than the flow's, it returns ErrFlowSSOUserSchemaMismatch
+	// together with the identity, which has no link.
 	LoadParked(ctx context.Context, in SSOLoadInput) (*SSOParkedIdentity, error)
 	// LoadCollected reads the parked row LoadParked skips: the one with
 	// in.ResolvedCheckID, left parked for a collection step. It returns

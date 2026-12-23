@@ -5309,12 +5309,10 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 // enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
 // provider did not report an authentication during the flow.
 //
-//   - The response is the `sso-redirect` step for the provider the user last left for. The authorize
-//     request carries `max_age=0`, so the provider authenticates the user again.
-//   - After the return, a step without an `sso_authenticated` transition is shown again, and the user
-//     submits the action again. A return with an identity that is not linked to the user shows that
-//     step with `error.sso_account_mismatch`.
-//   - A step with an `sso_authenticated` transition handles the return as it does after action `sso`.
+//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
+//     authorize request carries `max_age=0`, so the provider authenticates the user again.
+//   - After the return the step is shown again, and the user submits the action again. A return with an
+//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
 //   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
 //     when the sign-in after the return is not recent either, the step is returned with
 //     `error.unmet_authentication_requirements`.
@@ -5412,12 +5410,10 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 // enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
 // provider did not report an authentication during the flow.
 //
-//   - The response is the `sso-redirect` step for the provider the user last left for. The authorize
-//     request carries `max_age=0`, so the provider authenticates the user again.
-//   - After the return, a step without an `sso_authenticated` transition is shown again, and the user
-//     submits the action again. A return with an identity that is not linked to the user shows that
-//     step with `error.sso_account_mismatch`.
-//   - A step with an `sso_authenticated` transition handles the return as it does after action `sso`.
+//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
+//     authorize request carries `max_age=0`, so the provider authenticates the user again.
+//   - After the return the step is shown again, and the user submits the action again. A return with an
+//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
 //   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
 //     when the sign-in after the return is not recent either, the step is returned with
 //     `error.unmet_authentication_requirements`.
