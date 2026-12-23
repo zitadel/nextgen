@@ -312,7 +312,7 @@ func (s *signInService) ownerRef(ctx context.Context, user *domain.User) (domain
 // the account a provider named, where that provider is none of them, or of the
 // session this sign-in continues.
 func (s *signInService) askOwner(ctx context.Context, origin url.URL, attempt *domain.AuthAttempt, methods signInWays, schemas []signInSchema) (*SignInResult, error) {
-	marker, userID, stmts, actions := collision(attempt), attempt.ResolvedUserID(), s.db.Statements(), newActionList(attempt)
+	marker, userID, stmts, actions := collision(attempt), attempt.ResolvedUserID(), s.db.Statements(), newActionList(attempt).on(origin)
 	if marker == nil && methods.password {
 		// Said only to the person themselves. The owner of a named account is
 		// asked for a password whether they have one or not.

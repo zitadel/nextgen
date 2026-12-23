@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/crypto/pow"
@@ -549,11 +548,15 @@ func (s *signInService) describeSignUp(ctx context.Context, in SignUpInput, sche
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the sign-up fields of the user schema")
 	}
+	origin, err := url.Parse(in.Origin)
+	if err != nil {
+		return nil, domain.ErrOriginInvalid().WithParent(err)
+	}
 	attempt, err := s.attempts.Create(ctx, CreateAuthAttemptInput{ProjectID: in.ProjectID, SignIn: rememberedBy(in.Can, schema.name, request)})
 	if err != nil {
 		return nil, err
 	}
-	actions := newActionList(attempt)
+	actions := newActionList(attempt).on(*origin)
 	if schema.password && actions.wants(domain.SignInActionPassword) {
 		action := SignInAction{Type: domain.SignInActionPassword, PasswordLength: &PasswordLength{}}
 		action.PasswordLength.Min, action.PasswordLength.Max, err = s.passwords.PasswordLengthBounds(ctx, in.ProjectID)
@@ -644,13 +647,13 @@ type waitingUser struct {
 
 // askNewPasskey asks the browser to set up the waiting account's passkey.
 func (s *signInService) askNewPasskey(ctx context.Context, rawOrigin string, attempt *domain.AuthAttempt, user waitingUser) (*SignInResult, error) {
-	actions := newActionList(attempt)
-	if !actions.wants(domain.SignInActionPasskeyRegister) {
-		return actions.result(attempt)
-	}
 	origin, err := url.Parse(rawOrigin)
 	if err != nil {
 		return nil, domain.ErrOriginInvalid().WithParent(err)
+	}
+	actions := newActionList(attempt).on(*origin)
+	if !actions.wants(domain.SignInActionPasskeyRegister) {
+		return actions.result(attempt)
 	}
 	plain, err := json.Marshal(user)
 	if err != nil {
@@ -897,9 +900,9 @@ func (s *signInService) judge(ctx context.Context, attempt *domain.AuthAttempt, 
 // a passkey for the next time. It is nil when the page has no way to skip it, or
 // there is nothing to offer.
 func (s *signInService) offerPasskey(ctx context.Context, origin url.URL, attempt *domain.AuthAttempt, methods signInWays) (*SignInResult, error) {
-	can := attempt.SignIn.Can
+	actions := newActionList(attempt).on(origin)
 	_, withPassword := attempt.FactorByType(domain.AuthCheckTypePassword)
-	if !slices.Contains(can, domain.SignInActionSkip) || !slices.Contains(can, domain.SignInActionPasskeyRegister) ||
+	if !actions.wants(domain.SignInActionSkip) || !actions.wants(domain.SignInActionPasskeyRegister) ||
 		!withPassword || !methods.passkey || attempt.PasskeyEnrollmentRefusal(false) != "" ||
 		// The person was here before: they are asked about the application now.
 		attempt.SignIn.ShownClient != "" {
@@ -916,7 +919,6 @@ func (s *signInService) offerPasskey(ctx context.Context, origin url.URL, attemp
 	if err != nil {
 		return nil, err
 	}
-	actions := newActionList(attempt)
 	actions.add(action)
 	actions.add(SignInAction{Type: domain.SignInActionSkip})
 	return actions.result(attempt)
@@ -974,7 +976,7 @@ func (s *signInService) finish(ctx context.Context, page SignInPage, attempt *do
 // askAnyone lists what the project offers before a first check: the person has
 // proven nothing, so the answer is the same for everyone.
 func (s *signInService) askAnyone(ctx context.Context, origin url.URL, attempt *domain.AuthAttempt, schemas []signInSchema) (*SignInResult, error) {
-	methods, actions := enabledMethods(schemas), newActionList(attempt)
+	methods, actions := enabledMethods(schemas), newActionList(attempt).on(origin)
 	if methods.password && actions.wants(domain.SignInActionPassword) {
 		identifier, err := loginName(schemas)
 		if err != nil {
@@ -1003,7 +1005,7 @@ func (s *signInService) askSecondFactor(ctx context.Context, origin url.URL, att
 	if err != nil {
 		return nil, err
 	}
-	actions := newActionList(attempt)
+	actions := newActionList(attempt).on(origin)
 	enough := false
 	for _, check := range completing {
 		switch {

@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"net"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -175,10 +177,24 @@ type actionList struct {
 	can     []domain.SignInActionType
 	needed  []domain.SignInActionType
 	actions []SignInAction
+	// onIPAddress leaves the passkeys out: browsers bind one to a domain name
+	// or localhost, and refuse an IP address.
+	onIPAddress bool
 }
 
 func newActionList(attempt *domain.AuthAttempt) *actionList {
 	return &actionList{can: attempt.SignIn.Can}
+}
+
+// on tells the list which origin the login page runs on. Every list that may
+// hold a passkey needs it.
+func (l *actionList) on(origin url.URL) *actionList {
+	l.onIPAddress = net.ParseIP(origin.Hostname()) != nil
+	return l
+}
+
+func isPasskeyAction(action domain.SignInActionType) bool {
+	return action == domain.SignInActionPasskey || action == domain.SignInActionPasskeyRegister
 }
 
 // wants reports whether to offer an action that would take the person further.
@@ -186,7 +202,7 @@ func (l *actionList) wants(action domain.SignInActionType) bool {
 	if !slices.Contains(l.needed, action) {
 		l.needed = append(l.needed, action)
 	}
-	return slices.Contains(l.can, action)
+	return slices.Contains(l.can, action) && !(l.onIPAddress && isPasskeyAction(action))
 }
 
 func (l *actionList) add(action SignInAction) { l.actions = append(l.actions, action) }
@@ -207,6 +223,9 @@ func (l *actionList) result(attempt *domain.AuthAttempt) (*SignInResult, error) 
 	if len(l.actions) == 0 {
 		if len(l.needed) == 0 {
 			return nil, domain.ErrSignInMethodNotAllowed()
+		}
+		if l.onIPAddress && slices.ContainsFunc(l.needed, isPasskeyAction) {
+			return nil, domain.ErrOriginInvalid().WithMessage("origin: a passkey needs a page on a domain name or localhost, not on an IP address")
 		}
 		return nil, domain.ErrSignInActionNotSupported(l.needed)
 	}
