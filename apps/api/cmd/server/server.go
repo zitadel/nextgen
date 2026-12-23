@@ -1165,6 +1165,26 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		}
 	}
 
+	// Prototype: where the other servers answer, such as
+	// "us1=https://us1.internal,platform=https://eu1.internal".
+	if peers := os.Getenv("NEXTGEN_CELL_PEERS"); peers != "" && cfg.Role != RoleAll {
+		p := api.Peers{Self: api.PlatformServer, URL: map[string]*url.URL{}}
+		if cfg.Role == RoleCell {
+			p.Self = cfg.Cell.ID
+			p.Takes = func(ctx context.Context) bool {
+				takes, _, _ := platformClaims.TakesNewProjects(ctx)
+				return takes
+			}
+		}
+		for pair := range strings.SplitSeq(peers, ",") {
+			name, raw, _ := strings.Cut(pair, "=")
+			if p.URL[name], err = url.Parse(raw); err != nil {
+				return nil, err
+			}
+		}
+		served = p.Forward(sideOf(cfg.Server), served)
+	}
+
 	// The idle flush wraps the server span, so the span it flushes has ended.
 	a.handler = middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
 		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), served))
