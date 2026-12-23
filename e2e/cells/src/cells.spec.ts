@@ -84,6 +84,82 @@ async function createAnonymous(
   };
 }
 
+/** A person of the platform with no role on it, made by the root and signed in as the console signs in. */
+async function createPerson(): Promise<{ id: string; session: Person }> {
+  const { body: schemas } = expectStatus(
+    await call(stack.router, "GET", "/api/v1/platform/schemas", { session: root }),
+    200,
+  );
+  const login = {
+    email: `${unique("person").replace(" ", "-")}@example.com`,
+    password: `Pw!${crypto.randomUUID()}`,
+  };
+  const { id } = expectStatus(
+    await call(stack.router, "POST", "/api/v1/platform/users", {
+      session: root,
+      body: { schema: schemas.schemas[0].id, attributes: { email: login.email } },
+    }),
+    201,
+  ).body;
+  expectStatus(
+    await call(stack.router, "PUT", `/api/v1/platform/users/${id}/password`, {
+      session: root,
+      body: { password: login.password },
+    }),
+    204,
+  );
+  return { id, session: await signInPerson(login) };
+}
+
+/** A team of the platform whose projects go to `residency` by default, with no members. */
+async function createTeam(residency: "eu1" | "us1"): Promise<{ id: string; name: string }> {
+  const name = unique(`${residency} Admins`);
+  const { id } = expectStatus(
+    await call(stack.router, "POST", "/api/v1/platform/teams", { session: root, body: { name } }),
+    201,
+  ).body;
+  expectStatus(
+    await call(stack.router, "PATCH", `/api/v1/platform/teams/${id}`, {
+      session: root,
+      body: { default_residency: residency },
+    }),
+    200,
+  );
+  return { id, name };
+}
+
+/** Makes a person a member of a team, with `role` in it. */
+async function joinTeam(team: string, user: string, role: "admin" | "viewer"): Promise<void> {
+  const memberships = `/api/v1/platform/teams/${team}/memberships`;
+  expectStatus(
+    await call(stack.router, "POST", memberships, { session: root, body: { user_id: user } }),
+    201,
+  );
+  expectStatus(
+    await call(stack.router, "PUT", `${memberships}/${user}/role`, {
+      session: root,
+      body: { role },
+    }),
+    200,
+  );
+}
+
+/** A personal access token of the person `session` signs in, for an hour. */
+async function mintToken(session: Person, scopes: string[]): Promise<string> {
+  const { body: minted } = expectStatus(
+    await call(stack.router, "POST", "/api/v1/platform/users/me/personal_access_tokens", {
+      session,
+      body: {
+        name: unique("e2e token"),
+        scopes,
+        expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+      },
+    }),
+    201,
+  );
+  return minted.token;
+}
+
 test("an anonymous create lands in us1, a signed-in person claims it, and the platform lists it as theirs", async () => {
   const project = await createAnonymous("us");
   expect(project.body.claimed).toBe(false);
@@ -244,50 +320,16 @@ test.describe("a signed-in create without a residency ends in the team's default
 });
 
 test("the CLI creates a team's project in that team's default cell, us1, without --residency", async () => {
-  const name = unique("US Admins");
-  const team = expectStatus(
-    await call(stack.router, "POST", "/api/v1/platform/teams", { session: root, body: { name } }),
-    201,
-  ).body.id;
+  const team = await createTeam("us1");
   // The root is a platform admin, whom creating a team does not make a member.
   const { id: rootUser } = expectStatus(
     await call(stack.router, "GET", "/api/v1/platform/users/me", { session: root }),
     200,
   ).body;
-  expectStatus(
-    await call(stack.router, "POST", `/api/v1/platform/teams/${team}/memberships`, {
-      session: root,
-      body: { user_id: rootUser },
-    }),
-    201,
-  );
-  expectStatus(
-    await call(stack.router, "PUT", `/api/v1/platform/teams/${team}/memberships/${rootUser}/role`, {
-      session: root,
-      body: { role: "admin" },
-    }),
-    200,
-  );
-  expectStatus(
-    await call(stack.router, "PATCH", `/api/v1/platform/teams/${team}`, {
-      session: root,
-      body: { default_residency: "us1" },
-    }),
-    200,
-  );
+  await joinTeam(team.id, rootUser, "admin");
   // A token of its own: a cell may keep its answer about the root's PAT from
   // before the team existed (ANSWER_FOR_MS).
-  const { body: minted } = expectStatus(
-    await call(stack.router, "POST", "/api/v1/platform/users/me/personal_access_tokens", {
-      session: root,
-      body: {
-        name: unique("e2e team"),
-        scopes: ["project.write", "team.read"],
-        expires_at: new Date(Date.now() + 3_600_000).toISOString(),
-      },
-    }),
-    201,
-  );
+  const token = await mintToken(root, ["project.write", "team.read"]);
 
   const envelope = await zitadel(
     [
@@ -296,18 +338,87 @@ test("the CLI creates a team's project in that team's default cell, us1, without
       "--server",
       stack.router,
       "--team",
-      name,
+      team.name,
       "--name",
       unique("e2e cli team"),
       "--origin",
       APP_ORIGIN,
     ],
-    { ZITADEL_TOKEN: minted.token },
+    { ZITADEL_TOKEN: token },
   );
   expect(envelope.status, envelope.transcript).toBe("ok");
   expect(envelope.data.project_id, envelope.transcript).toMatch(/^proj_us1_/);
   expect(envelope.data.region, envelope.transcript).toBe("us1");
-  expect(envelope.data.team_id, envelope.transcript).toBe(team);
+  expect(envelope.data.team_id, envelope.transcript).toBe(team.id);
+});
+
+test("an admin of a team, who does not run the platform, creates in the team's cell and lists only their own", async () => {
+  const created: { id: string; token: string }[] = [];
+  for (const residency of ["us1", "eu1"] as const) {
+    const person = await createPerson();
+    const team = await createTeam(residency);
+    await joinTeam(team.id, person.id, "admin");
+    const cells = await call(stack.router, "GET", "/api/v1/platform/cells", {
+      session: person.session,
+    });
+    expect(cells.status, `not a platform admin: ${cells.describe}`).toBe(403);
+
+    const token = await mintToken(person.session, ["project.read", "project.write", "team.read"]);
+    const envelope = await zitadel(
+      [
+        "project",
+        "create",
+        "--server",
+        stack.router,
+        "--team",
+        team.name,
+        "--name",
+        unique(`e2e ${residency} admin`),
+        "--origin",
+        APP_ORIGIN,
+      ],
+      { ZITADEL_TOKEN: token },
+    );
+    expect(envelope.status, envelope.transcript).toBe("ok");
+    expect(envelope.data.project_id, envelope.transcript).toMatch(
+      new RegExp(`^proj_${residency}_`),
+    );
+    expect(envelope.data.team_id, envelope.transcript).toBe(team.id);
+    created.push({ id: envelope.data.project_id, token });
+  }
+
+  // The platform lists them, wherever the project is. The root, a platform
+  // admin, would see both.
+  for (const { id, token } of created) {
+    const mine = expectStatus(
+      await call(stack.router, "GET", "/api/v1/platform/users/me/projects", { bearer: token }),
+      200,
+    );
+    expect(
+      mine.body.projects.map((project: { id: string }) => project.id),
+      mine.describe,
+    ).toEqual([id]);
+  }
+});
+
+test("us1 refuses a create for a team the person does not admin", async () => {
+  // us1 has only the platform's answer to go by: the team and its roles are there.
+  const team = await createTeam("us1");
+  const viewer = await createPerson();
+  await joinTeam(team.id, viewer.id, "viewer");
+  const stranger = await createPerson();
+  for (const [who, person, status, code] of [
+    ["a viewer of the team", viewer, 403, "team.admin_required"],
+    ["a person outside the team", stranger, 404, "team.team_not_found"],
+  ] as const) {
+    const token = await mintToken(person.session, ["project.write", "team.read"]);
+    const refused = await call(stack.router, "POST", "/api/v1/projects?residency=us1", {
+      bearer: token,
+      body: { name: unique("e2e refused"), team_id: team.id },
+    });
+    expect(refused.status, `${who}: ${refused.describe}`).toBe(status);
+    expect(refused.body.code, `${who}: ${refused.describe}`).toBe(code);
+  }
 });
 
 test("one session and one personal access token work in both cells through the router", async () => {
@@ -334,36 +445,13 @@ test("one session and one personal access token work in both cells through the r
 });
 
 test("a revoked role is refused on us1 within the cache window", async () => {
-  // A second person, made on the platform by the root, signed in as the console signs in.
-  const { body: schemas } = expectStatus(
-    await call(stack.router, "GET", "/api/v1/platform/schemas", { session: root }),
-    200,
-  );
-  const login = {
-    email: `${unique("member").replace(" ", "-")}@example.com`,
-    password: `Pw!${crypto.randomUUID()}`,
-  };
-  const user = expectStatus(
-    await call(stack.router, "POST", "/api/v1/platform/users", {
-      session: root,
-      body: { schema: schemas.schemas[0].id, attributes: { email: login.email } },
-    }),
-    201,
-  );
-  expectStatus(
-    await call(stack.router, "PUT", `/api/v1/platform/users/${user.body.id}/password`, {
-      session: root,
-      body: { password: login.password },
-    }),
-    204,
-  );
-  const member = await signInPerson(login);
+  const { id: memberId, session: member } = await createPerson();
 
   const project = await createHeld("us1");
   const granted = expectStatus(
     await call(stack.router, "POST", `${projectPath(project.id)}/role_assignments`, {
       session: root,
-      body: { role: "viewer", user: { user_id: user.body.id } },
+      body: { role: "viewer", user: { user_id: memberId } },
     }),
     201,
   );
