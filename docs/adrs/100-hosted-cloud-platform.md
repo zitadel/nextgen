@@ -169,6 +169,11 @@ argument `daemon`. Vercel stays the platform.
 - **What it costs.** A container has one vCPU where the Go function had two,
   so a burst of 24 database requests took about 0.1 s longer. A container is
   billed for memory until it stops, 5 idle minutes after its last request.
+- **Traces in Vercel.** An instance can hand its spans to a collector Vercel
+  runs inside it, so one trace in Vercel reaches from the edge to the database,
+  and the Trace Drain still brings it to Axiom. Vercel documents the collector
+  for daemons only; in a container we found it on `localhost:4318`. Previews
+  use it. Production follows when its own traces endpoint is removed.
 - **What stays.** Vercel Cron still calls `/cron/jobs` every minute, as the
   fallback for the daemon.
 - **Look again** when containers or daemons leave beta, or if Vercel drops
