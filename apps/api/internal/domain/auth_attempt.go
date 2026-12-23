@@ -451,9 +451,10 @@ const (
 	// PasskeyEnrollmentRefusedNoUserVerifiedPasskey: the user has a passkey,
 	// and the attempt has no passkey check with user verification.
 	PasskeyEnrollmentRefusedNoUserVerifiedPasskey = "no_user_verified_passkey"
-	// PasskeyEnrollmentRefusedExternalSignInNotRecent: the user made no check
-	// in the attempt other than an external sign-in, and the provider did not
-	// report that the user authenticated there during the attempt.
+	// PasskeyEnrollmentRefusedExternalSignInNotRecent: the user has no
+	// passkey and made no check in the attempt other than an external sign-in,
+	// and the provider did not report that the user authenticated there during
+	// the attempt.
 	PasskeyEnrollmentRefusedExternalSignInNotRecent = "external_sign_in_not_recent"
 )
 
@@ -514,6 +515,13 @@ func (a *AuthAttempt) PasskeyEnrollmentRefusal(userHasPasskey bool) string {
 		break
 	}
 	if !proven && staleExternalSignIn {
+		// A new sign-in at the provider would still leave the passkey check
+		// open, so the user is not sent there. The refusal shows no more than
+		// a passkey challenge does after the same sign-in
+		// ([AuthAttempt.hasCompletedCheck]).
+		if userHasPasskey {
+			return PasskeyEnrollmentRefusedNoUserVerifiedPasskey
+		}
 		return PasskeyEnrollmentRefusedExternalSignInNotRecent
 	}
 	if !proven {

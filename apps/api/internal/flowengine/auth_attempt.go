@@ -50,7 +50,8 @@ type AuthAttemptService interface {
 	Handoff(ctx context.Context, in HandoffInput) (HandoffOutput, error)
 	// PasskeyEnrollmentNeedsPasskeyCheck reports whether a passkey enrollment
 	// on the attempt waits for a passkey check with user verification: the
-	// attempt proved its user, who has a passkey, and holds no such check.
+	// user has a passkey and the attempt holds no such check. The attempt
+	// proved its user or holds an external sign-in of the user, recent or not.
 	PasskeyEnrollmentNeedsPasskeyCheck(ctx context.Context, projectID, attemptID string) (bool, error)
 }
 

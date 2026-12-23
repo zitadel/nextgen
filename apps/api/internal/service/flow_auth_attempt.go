@@ -106,7 +106,8 @@ func (a *FlowAuthAttempts) Completed(ctx context.Context, projectID, attemptID s
 
 // PasskeyEnrollmentNeedsPasskeyCheck reads the user's passkeys only for an
 // attempt that proved its user, so the answer names no passkey of an account
-// the visitor has only identified.
+// the visitor has only identified. An external sign-in that is not recent
+// counts here, as it does for the passkeys a passkey challenge lists.
 func (a *FlowAuthAttempts) PasskeyEnrollmentNeedsPasskeyCheck(ctx context.Context, projectID, attemptID string) (bool, error) {
 	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
 	// A passkey removal or a password change deletes the person's attempts in
@@ -118,7 +119,7 @@ func (a *FlowAuthAttempts) PasskeyEnrollmentNeedsPasskeyCheck(ctx context.Contex
 		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
 	}
 	user, ok := domain.CheckAs[*domain.AuthFactorUser](attempt, domain.AuthCheckTypeUser)
-	if !ok || attempt.PasskeyEnrollmentRefusal(false) != "" {
+	if !ok || attempt.PasskeyEnrollmentRefusal(false) == domain.PasskeyEnrollmentRefusedNoCheck {
 		return false, nil
 	}
 	opts := &database.ListOptions[domain.UserPasskeyField]{

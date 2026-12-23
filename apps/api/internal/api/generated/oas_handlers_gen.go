@@ -49022,8 +49022,8 @@ func (s *Server) handleSetVariablesRequest(args [1]string, argsEscaped bool, w h
 // A submission of another action may carry `return_target` too. The server reads it only after the
 // flow sent the user to a provider, and ignores one that does not parse or is not on the request's
 // `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
-// enrollment by a user whose only sign-in in the flow is an external one, where the provider did not
-// report an authentication during the flow.
+// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
+// provider did not report an authentication during the flow.
 //
 //   - The response is the `sso-redirect` step for the provider the user last left for. The authorize
 //     request carries `max_age=0`, so the provider authenticates the user again.
@@ -49034,6 +49034,8 @@ func (s *Server) handleSetVariablesRequest(args [1]string, argsEscaped bool, w h
 //   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
 //     when the sign-in after the return is not recent either, the step is returned with
 //     `error.unmet_authentication_requirements`.
+//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
+//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
 //   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
 //
 // The release the flow started under can hold an `authentication` policy, for example with
@@ -49280,8 +49282,8 @@ func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w
 // A submission of another action may carry `return_target` too. The server reads it only after the
 // flow sent the user to a provider, and ignores one that does not parse or is not on the request's
 // `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
-// enrollment by a user whose only sign-in in the flow is an external one, where the provider did not
-// report an authentication during the flow.
+// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
+// provider did not report an authentication during the flow.
 //
 //   - The response is the `sso-redirect` step for the provider the user last left for. The authorize
 //     request carries `max_age=0`, so the provider authenticates the user again.
@@ -49292,6 +49294,8 @@ func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w
 //   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
 //     when the sign-in after the return is not recent either, the step is returned with
 //     `error.unmet_authentication_requirements`.
+//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
+//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
 //   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
 //
 // The release the flow started under can hold an `authentication` policy, for example with

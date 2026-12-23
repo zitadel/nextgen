@@ -423,9 +423,9 @@ signs in with Google.
 
 ## Add a passkey after a provider sign-in
 
-A user who signed in only at a provider can add a passkey in the same sign-in
-when the provider reports, in the `auth_time` claim of the ID token, that the
-user authenticated there during that sign-in. A provider can also return a
+A user without a passkey who signed in only at a provider can add one in the
+same sign-in when the provider reports, in the `auth_time` claim of the ID
+token, that the user authenticated there during that sign-in. A provider can also return a
 user from an older session without a prompt, and that sign-in is not enough.
 
 When it is not enough, `<zitadel-login>` sends the user to the provider once
@@ -438,6 +438,9 @@ the user chooses to create the passkey once more.
 - When the provider still reports no recent authentication, the step shows
   that more verification is needed, and no passkey is created. A user who
   also verified a password in the same sign-in can add the passkey.
+- A user who already has a passkey is not sent to the provider, and the step
+  does not offer to create one. Another passkey needs a check with one of
+  the user's passkeys, with its PIN or biometric check.
 - A user whose account was created in the same sign-in adds a passkey without
   the second trip.
 

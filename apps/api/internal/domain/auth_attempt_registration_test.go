@@ -289,11 +289,18 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge_UserWithPasskey(t *test
 			},
 		},
 		{
-			name:           "external sign-in that is not recent names no passkey",
+			name:           "external sign-in that is not recent, user with a passkey, waits for the passkey check",
 			userHasPasskey: true,
 			sessionCreated: true,
 			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l"}, now)},
-			wantReason:     domain.PasskeyEnrollmentRefusedExternalSignInNotRecent,
+			wantReason:     domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
+		},
+		{
+			name:           "external sign-in without a link names no passkey",
+			userHasPasskey: true,
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{}, now)},
+			wantReason:     domain.PasskeyEnrollmentRefusedNoCheck,
 		},
 	}
 	for _, tt := range tests {
