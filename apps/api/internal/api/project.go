@@ -378,6 +378,16 @@ func mapQueryProjectsToService(projectID string, req *api.QueryProjectsRequest) 
 	return svcReq
 }
 
+func linkTargetResponse(project *domain.Project) api.OptNilLinkTarget {
+	target := project.LinkTargetInEffect()
+	if target == nil {
+		var none api.OptNilLinkTarget
+		none.SetToNull()
+		return none
+	}
+	return api.NewOptNilLinkTarget(api.LinkTarget{Origin: target.Origin, Path: target.Path})
+}
+
 // projectResponse is the project body every item in queryProjects and
 // listMyProjects answers with. getProject and updateProject answer with
 // projectDetailResponse, which carries the same fields.
@@ -387,6 +397,7 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 		Name:         project.Name,
 		Origins:      domainOriginsToAPI(project.Origins),
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
+		LinkTarget:   linkTargetResponse(project),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
 	}
@@ -401,6 +412,7 @@ func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
 		Name:         project.Name,
 		Origins:      domainOriginsToAPI(project.Origins),
 		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
+		LinkTarget:   linkTargetResponse(project),
 		CreatedAt:    project.CreatedAt,
 		UpdatedAt:    project.UpdatedAt,
 	}
@@ -424,7 +436,7 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrProjectMismatch().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code,
-		domain.ErrProjectPasswordHashInvalid().Code:
+		domain.ErrProjectPasswordHashInvalid().Code, domain.ErrProjectLinkTargetInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
 		domain.ErrProjectLastOwner(nil).Code:

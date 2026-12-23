@@ -109818,6 +109818,119 @@ func (s *Limit) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode implements json.Marshaler.
+func (s *LinkTarget) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *LinkTarget) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("origin")
+		e.Str(s.Origin)
+	}
+	{
+		e.FieldStart("path")
+		e.Str(s.Path)
+	}
+}
+
+var jsonFieldsNameOfLinkTarget = [2]string{
+	0: "origin",
+	1: "path",
+}
+
+// Decode decodes LinkTarget from json.
+func (s *LinkTarget) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LinkTarget to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "origin":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Origin = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"origin\"")
+			}
+		case "path":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Path = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"path\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode LinkTarget")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfLinkTarget) {
+					name = jsonFieldsNameOfLinkTarget[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *LinkTarget) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LinkTarget) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ListBrandingForbidden as json.
 func (s ListBrandingForbidden) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -129412,6 +129525,55 @@ func (s *OptNilInvitationTeamMemberCreatedByType) UnmarshalJSON(data []byte) err
 	return s.Decode(d)
 }
 
+// Encode encodes LinkTarget as json.
+func (o OptNilLinkTarget) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes LinkTarget from json.
+func (o *OptNilLinkTarget) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilLinkTarget to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v LinkTarget
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilLinkTarget) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilLinkTarget) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes OAuthSettingsCreatedEventActorType as json.
 func (o OptNilOAuthSettingsCreatedEventActorType) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -142809,11 +142971,18 @@ func (s *PatchProjectRequest) encodeFields(e *jx.Encoder) {
 			s.PasswordHash.Encode(e)
 		}
 	}
+	{
+		if s.LinkTarget.Set {
+			e.FieldStart("link_target")
+			s.LinkTarget.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfPatchProjectRequest = [2]string{
+var jsonFieldsNameOfPatchProjectRequest = [3]string{
 	0: "name",
 	1: "password_hash",
+	2: "link_target",
 }
 
 // Decode decodes PatchProjectRequest from json.
@@ -142843,6 +143012,16 @@ func (s *PatchProjectRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash\"")
+			}
+		case "link_target":
+			if err := func() error {
+				s.LinkTarget.Reset()
+				if err := s.LinkTarget.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"link_target\"")
 			}
 		default:
 			return d.Skip()
@@ -152900,19 +153079,26 @@ func (s *ProjectDetailResponse) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.LinkTarget.Set {
+			e.FieldStart("link_target")
+			s.LinkTarget.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("owning_team_id")
 		s.OwningTeamID.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfProjectDetailResponse = [7]string{
+var jsonFieldsNameOfProjectDetailResponse = [8]string{
 	0: "id",
 	1: "name",
 	2: "origins",
 	3: "created_at",
 	4: "updated_at",
 	5: "password_hash",
-	6: "owning_team_id",
+	6: "link_target",
+	7: "owning_team_id",
 }
 
 // Decode decodes ProjectDetailResponse from json.
@@ -153000,8 +153186,18 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash\"")
 			}
+		case "link_target":
+			if err := func() error {
+				s.LinkTarget.Reset()
+				if err := s.LinkTarget.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"link_target\"")
+			}
 		case "owning_team_id":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.OwningTeamID.Decode(d); err != nil {
 					return err
@@ -153020,7 +153216,7 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01011111,
+		0b10011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -154003,15 +154199,22 @@ func (s *ProjectResponse) encodeFields(e *jx.Encoder) {
 			s.PasswordHash.Encode(e)
 		}
 	}
+	{
+		if s.LinkTarget.Set {
+			e.FieldStart("link_target")
+			s.LinkTarget.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfProjectResponse = [6]string{
+var jsonFieldsNameOfProjectResponse = [7]string{
 	0: "id",
 	1: "name",
 	2: "origins",
 	3: "created_at",
 	4: "updated_at",
 	5: "password_hash",
+	6: "link_target",
 }
 
 // Decode decodes ProjectResponse from json.
@@ -154098,6 +154301,16 @@ func (s *ProjectResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash\"")
+			}
+		case "link_target":
+			if err := func() error {
+				s.LinkTarget.Reset()
+				if err := s.LinkTarget.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"link_target\"")
 			}
 		default:
 			return d.Skip()

@@ -2106,7 +2106,8 @@ type Invoker interface {
 	GetOAuthSettings(ctx context.Context, params GetOAuthSettingsParams) (GetOAuthSettingsRes, error)
 	// GetPlatform invokes getPlatform operation.
 	//
-	// Returns a project's current state: its name, origins, password hashing method and owning team.
+	// Returns a project's current state: its name, origins, password hashing method, link target and
+	// owning team.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 	// the project.
@@ -2469,7 +2470,8 @@ type Invoker interface {
 	GetPolicyRevision(ctx context.Context, params GetPolicyRevisionParams) (GetPolicyRevisionRes, error)
 	// GetProject invokes getProject operation.
 	//
-	// Returns a project's current state: its name, origins, password hashing method and owning team.
+	// Returns a project's current state: its name, origins, password hashing method, link target and
+	// owning team.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 	// the project.
@@ -4829,11 +4831,15 @@ type Invoker interface {
 	UpdateMyUser(ctx context.Context, request *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error)
 	// UpdatePlatform invokes updatePlatform operation.
 	//
-	// Updates a project's name or password hashing method.
+	// Updates a project's name, password hashing method or link target.
 	//
 	// Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 	// and returns to the server default. A change of method rewrites no stored password: each moves to the
 	// new method when its owner next signs in or sets a new password.
+	//
+	// Sending `link_target: null` removes the project's link target, and the default is in effect again. A
+	// link target is rejected with `proj.link_target_invalid` when its origin is not a `primary` origin of
+	// the project. Add the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who can act on the
 	// project.
@@ -4893,11 +4899,15 @@ type Invoker interface {
 	UpdatePlatformUser(ctx context.Context, request *PatchUserRequest, params UpdatePlatformUserParams) (UpdatePlatformUserRes, error)
 	// UpdateProject invokes updateProject operation.
 	//
-	// Updates a project's name or password hashing method.
+	// Updates a project's name, password hashing method or link target.
 	//
 	// Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 	// and returns to the server default. A change of method rewrites no stored password: each moves to the
 	// new method when its owner next signs in or sets a new password.
+	//
+	// Sending `link_target: null` removes the project's link target, and the default is in effect again. A
+	// link target is rejected with `proj.link_target_invalid` when its origin is not a `primary` origin of
+	// the project. Add the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who can act on the
 	// project.
@@ -19516,7 +19526,8 @@ func (c *Client) sendGetOAuthSettings(ctx context.Context, params GetOAuthSettin
 
 // GetPlatform invokes getPlatform operation.
 //
-// Returns a project's current state: its name, origins, password hashing method and owning team.
+// Returns a project's current state: its name, origins, password hashing method, link target and
+// owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
@@ -23387,7 +23398,8 @@ func (c *Client) sendGetPolicyRevision(ctx context.Context, params GetPolicyRevi
 
 // GetProject invokes getProject operation.
 //
-// Returns a project's current state: its name, origins, password hashing method and owning team.
+// Returns a project's current state: its name, origins, password hashing method, link target and
+// owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
@@ -45667,11 +45679,15 @@ func (c *Client) sendUpdateMyUser(ctx context.Context, request *PatchMyUserReque
 
 // UpdatePlatform invokes updatePlatform operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or link target.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the
 // new method when its owner next signs in or sets a new password.
+//
+// Sending `link_target: null` removes the project's link target, and the default is in effect again. A
+// link target is rejected with `proj.link_target_invalid` when its origin is not a `primary` origin of
+// the project. Add the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.
@@ -46166,11 +46182,15 @@ func (c *Client) sendUpdatePlatformUser(ctx context.Context, request *PatchUserR
 
 // UpdateProject invokes updateProject operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or link target.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the
 // new method when its owner next signs in or sets a new password.
+//
+// Sending `link_target: null` removes the project's link target, and the default is in effect again. A
+// link target is rejected with `proj.link_target_invalid` when its origin is not a `primary` origin of
+// the project. Add the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.

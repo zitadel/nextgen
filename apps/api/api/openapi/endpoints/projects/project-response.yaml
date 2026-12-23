@@ -35,3 +35,23 @@ properties:
     oneOf:
       - $ref: password-hash-policy.yaml
       - type: 'null'
+  link_target:
+    description: |
+      The link target in effect: the login page that a link opens when the
+      server creates the link outside a browser request. Null when no link
+      target is in effect.
+
+      When no link target was set, the default is the path `/login` on one
+      of the project's primary origins. The origin depends on how many
+      primary origins are not loopback origins:
+
+      - Exactly one: the default is on that origin.
+      - Two or more: there is no default.
+      - None: the project is likely in local development. The default is
+        on its loopback primary origin, such as `http://localhost:3000`,
+        if it has exactly one. Otherwise there is no default.
+
+      The platform project has no default.
+    oneOf:
+      - $ref: link-target.yaml
+      - type: 'null'

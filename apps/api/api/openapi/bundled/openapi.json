@@ -4559,7 +4559,7 @@
         "x-zitadel-cli": "project get",
         "x-zitadel-availability": "both",
         "summary": "Get a project by ID",
-        "description": "Returns a project's current state: its name, origins, password hashing\nmethod and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a role on the project.\n",
+        "description": "Returns a project's current state: its name, origins, password hashing\nmethod, link target and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a role on the project.\n",
         "tags": [
           "Projects"
         ],
@@ -4629,7 +4629,7 @@
         "x-zitadel-cli": "project update",
         "x-zitadel-availability": "both",
         "summary": "Update a project",
-        "description": "Updates a project's name or password hashing method.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
+        "description": "Updates a project's name, password hashing method or link target.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nSending `link_target: null` removes the project's link target, and the\ndefault is in effect again. A link target is rejected with\n`proj.link_target_invalid` when its origin is not a `primary` origin of\nthe project. Add the origin with `addProjectOrigin`\n(`POST /projects/{project_id}/origins`) first.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
         "tags": [
           "Projects"
         ],
@@ -18165,7 +18165,7 @@
         "operationId": "getPlatform",
         "x-zitadel-availability": "platform",
         "summary": "Get the platform",
-        "description": "Returns a project's current state: its name, origins, password hashing\nmethod and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a role on the project.\n\nThe platform's own `getProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Returns a project's current state: its name, origins, password hashing\nmethod, link target and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a role on the project.\n\nThe platform's own `getProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -18230,7 +18230,7 @@
         "operationId": "updatePlatform",
         "x-zitadel-availability": "platform",
         "summary": "Update the platform",
-        "description": "Updates a project's name or password hashing method.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n\nThe platform's own `updateProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Updates a project's name, password hashing method or link target.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nSending `link_target: null` removes the project's link target, and the\ndefault is in effect again. A link target is rejected with\n`proj.link_target_invalid` when its origin is not a `primary` origin of\nthe project. Add the origin with `addProjectOrigin`\n(`POST /projects/{project_id}/origins`) first.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n\nThe platform's own `updateProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -31123,6 +31123,26 @@
           }
         }
       },
+      "link-target": {
+        "type": "object",
+        "description": "The login page that a link opens when the server creates the link outside\na browser request. It is one primary origin of the project and a path.\n",
+        "required": [
+          "origin",
+          "path"
+        ],
+        "properties": {
+          "origin": {
+            "type": "string",
+            "description": "One of the project's `primary` origins.",
+            "example": "https://app.acme.com"
+          },
+          "path": {
+            "type": "string",
+            "description": "The path of the login page. It starts with a single `/` and has no\nquery and no fragment. A character that a URL path does not allow,\nsuch as a space, `\"`, `<` or a `%` outside an escape, is\npercent-encoded.\n",
+            "example": "/login"
+          }
+        }
+      },
       "project-response": {
         "type": "object",
         "description": "The current state of a project.",
@@ -31164,6 +31184,17 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/password-hash-policy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link_target": {
+            "description": "The link target in effect: the login page that a link opens when the\nserver creates the link outside a browser request. Null when no link\ntarget is in effect.\n\nWhen no link target was set, the default is the path `/login` on one\nof the project's primary origins. The origin depends on how many\nprimary origins are not loopback origins:\n\n- Exactly one: the default is on that origin.\n- Two or more: there is no default.\n- None: the project is likely in local development. The default is\n  on its loopback primary origin, such as `http://localhost:3000`,\n  if it has exactly one. Otherwise there is no default.\n\nThe platform project has no default.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/link-target"
               },
               {
                 "type": "null"
@@ -34577,6 +34608,17 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/password-hash-policy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link_target": {
+            "description": "The login page that a link opens when the server creates the link\noutside a browser request. Send both `origin` and `path`. Send `null`\nto remove the link target and use the default again. Leave the field\nout to keep the current link target.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/link-target"
               },
               {
                 "type": "null"
