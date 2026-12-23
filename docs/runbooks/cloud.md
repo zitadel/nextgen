@@ -97,6 +97,11 @@ CLI through project creation, deployment, rollback and claim.
 | Preview | `deployment_status` on the deployed commit | PR checks for each suite |
 | Production | [production-checks.yml](../../.github/workflows/production-checks.yml) on `vercel.deployment.ready` | Workflow from `main`, tests and statuses on the deployed SHA |
 
+On a pull request, [vercel-preview-comment.yml](../../.github/workflows/vercel-preview-comment.yml)
+keeps one comment with the address of each service. When a public route
+moves in `vercel.json`, update the table in its
+[script](../../.github/scripts/vercel-preview-comment.sh).
+
 To gate production domains, add `docs (Production)`, `console (Production)`
 and `schemas (Production)` under Vercel → Build & Deployment → Deployment
 Checks. Otherwise a failed check won't block traffic. Force Promote bypasses

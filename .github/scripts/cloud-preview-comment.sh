@@ -2,6 +2,8 @@
 # Keeps the one comment cloud-preview.yml writes on a pull request: the first
 # deploy creates it and later runs edit it, so a pull request holds one
 # preview comment however often it is pushed. The body comes on stdin.
+# COMMENT_MARKER names another comment to keep the same way
+# (vercel-preview-comment.sh).
 #
 #   cloud-preview-comment.sh <pull request number> [edit]
 #
@@ -10,7 +12,7 @@
 set -euo pipefail
 
 pr="$1" mode="${2:-}"
-marker='<!-- cloud-preview -->'
+marker="<!-- ${COMMENT_MARKER:-cloud-preview} -->"
 body="$marker
 $(cat)"
 

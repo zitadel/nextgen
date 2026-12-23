@@ -1,0 +1,48 @@
+name: vercel-preview-comment
+
+# Keeps one comment on a pull request that lists the preview's services and
+# the path each is on. Vercel's own comment links the preview's root alone,
+# and Vercel lets us turn that comment off but not change it.
+#
+# A preview usually finishes after its pull request opens (deployment_status),
+# but a branch pushed earlier has one already (opened, reopened).
+on:
+  deployment_status:
+  pull_request:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  comment:
+    if: >-
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.actor != 'dependabot[bot]') ||
+      (github.event_name == 'deployment_status' &&
+       github.event.deployment_status.state == 'success' &&
+       github.event.deployment.creator.login == 'vercel[bot]' &&
+       startsWith(github.event.deployment.environment, 'Preview') &&
+       startsWith(github.event.deployment_status.environment_url, 'https://cloud-'))
+    # On the job, so the runs of other statuses, which skip it, never replace
+    # one that waits.
+    concurrency:
+      group: vercel-preview-comment-${{ github.event.deployment.sha || github.event.pull_request.head.sha }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+      pull-requests: write
+      statuses: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Comment where each service is
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          SHA: ${{ github.event.deployment.sha || github.event.pull_request.head.sha }}
+        run: .github/scripts/vercel-preview-comment.sh "$SHA"
