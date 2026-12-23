@@ -64,7 +64,7 @@ async function configuration(shape: Shape = {}): Promise<string> {
     });
   }
   if (shape.mfa) {
-    await put("policies/authentication.json", { config: { mfa_enabled: true } });
+    await put("policies/authentication.json", { config: { mfa_enforced: true } });
   }
   if (shape.promises || shape.app) {
     await put("checks.json", { promises: shape.promises, app: shape.app });
@@ -174,7 +174,7 @@ describe("listChecks", () => {
     expect(ids(checks)).toContain("mfa");
     for (const id of ["signup:password", "signin:password", "profile:password"]) {
       expect(named(checks, id).asserts).toContain(
-        "The session holds two factor types, because the authentication policy sets mfa_enabled.",
+        "The session holds two factor types, because the authentication policy sets mfa_enforced.",
       );
     }
     expect(named(checks, "mfa").asserts[0]).toContain("error.unmet_authentication_requirements");

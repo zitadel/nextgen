@@ -160,6 +160,11 @@ oauth:
   # How long a verifier may cache a project's JWKS (Cache-Control max-age).
   # Env: NEXTGEN_OAUTH_JWKS_MAX_AGE.
   jwks_max_age: 5m
+  # How far the time of a DPoP proof may be from the server's, before or after
+  # it, from 1s to 5m. A captured request can be sent again for as long, so
+  # raise it only for clients whose clocks are off.
+  # Env: NEXTGEN_OAUTH_DPOP_PROOF_WINDOW.
+  dpop_proof_window: 1m
   # Whether the platform project's issuer serves a client nobody registered,
   # which presents the URL of its client ID metadata document as its
   # client_id, as the MCP clients of Claude, ChatGPT, Codex, VS Code and Zed

@@ -77,7 +77,7 @@ func (h *Harness) EnsureTestServer(t testing.TB) *httptest.Server {
 		// and each request with its correlation, which the request context
 		// middleware plants there: a carrier's chain reaches the events of a
 		// request only through it.
-		h.testServer.value = httptest.NewServer(middleware.WithServerSpan(otel.GetTracerProvider())(withCorrelation(mux)))
+		h.testServer.value = httptest.NewServer(middleware.WithServerSpan(otel.GetTracerProvider())(WithProofs(t, withCorrelation(mux))))
 	}
 	return h.testServer.value
 }

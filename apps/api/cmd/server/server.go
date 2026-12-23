@@ -49,6 +49,7 @@ import (
 	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -806,6 +807,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	var oauthHandlers *oauth.Handlers
 	// mcpDiscovery is set when something signs tokens for the MCP endpoint.
 	var mcpDiscovery *mcp.Discovery
+	// withProofs reads the proofs of tokens bound to a key, where the API
+	// takes a person's token.
+	withProofs := func(next http.Handler) http.Handler { return next }
 	if cfg.OAuth.Enabled {
 		publicBase, err := url.Parse(cfg.Server.PublicBase)
 		if err != nil {
@@ -856,6 +860,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			},
 			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService),
 			IssuerKeys: oauth.NewIssuerKeys(issuerKeysClient),
+			// A client that signs DPoP proofs gets tokens bound to its key.
+			Proofs:      service.NewDPoPProofService(serviceDBPool),
+			ProofWindow: cfg.OAuth.DPoPProofWindow,
 		})
 		// The API takes the access tokens the platform project's issuer
 		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
@@ -865,6 +872,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			securityHandler.WithAccessTokens(
 				service.NewAccessTokenVerifier(keyService, serviceDBPool, domain.PlatformProjectID, oauth.PlatformIssuer(publicBase)),
 				apiAudience(publicBase), endpointAudience(publicBase))
+			withProofs = dpop.Middleware(publicBase, cfg.OAuth.DPoPProofWindow)
 			// A client that holds no credential learns from the endpoint
 			// where to sign a person in (RFC 9728): the metadata names the
 			// platform project's issuer and the scopes a person's token can
@@ -913,7 +921,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	// The idle flush wraps the server span, so the span it flushes has ended.
 	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
-		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux))
+		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), withProofs(mux)))
 	servers := listeners(cfg.Server, tlsConfig, func(address string) *http.Server {
 		return &http.Server{
 			Addr:              address,
@@ -1296,6 +1304,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("personal_access_tokens.enabled", false)
 	// ADR 039's default propagation window.
 	v.SetDefault("oauth.jwks_max_age", 5*time.Minute)
+	v.SetDefault("oauth.dpop_proof_window", time.Minute)
 	// On (ADR 082 §9): with oauth.enabled, the platform project's issuer
 	// admits any client that presents its metadata document.
 	v.SetDefault("oauth.client_documents", true)

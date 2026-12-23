@@ -1259,17 +1259,21 @@ beside such a proof.
   SHA-256 thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)).
 - **A public client's refresh token is bound too.** The thumbprint is sealed
   into the token's encrypted payload and carried over each rotation, so a
-  refresh needs a proof of the same key. A confidential client authenticates
-  on each refresh, so its refresh token is not bound, and it may change its
-  key ([RFC 9449 §5](https://www.rfc-editor.org/rfc/rfc9449#section-5)).
+  refresh needs a proof of the same key. One without it is refused, and the
+  grant stays for the client that holds the key. A refresh token that is not
+  bound yet is bound from the first refresh with a proof on. A confidential
+  client authenticates on each refresh, so its refresh token is not bound,
+  and it may change its key
+  ([RFC 9449 §5](https://www.rfc-editor.org/rfc/rfc9449#section-5)).
 - **The API and the MCP endpoint check the proof** of a request that sends
   `Authorization: DPoP`, and that its key is the one the token names. The
   scheme and the token must agree: a bound token sent as `Bearer` is refused,
   and so is a token without a key, a secret or a personal access token sent
-  as `DPoP`. A refusal carries a challenge for each scheme, and the MCP
-  endpoint's follows
-  [MCP's DPoP profile](https://github.com/modelcontextprotocol/ext-auth/blob/main/specification/experimental/dpop.mdx),
-  which is still experimental.
+  as `DPoP`. Such a refusal carries a challenge for each scheme, and the DPoP
+  one says what was wrong. The MCP endpoint offers both on every `401`, as
+  [MCP's DPoP profile](https://github.com/modelcontextprotocol/ext-auth/blob/main/specification/experimental/dpop.mdx)
+  asks, which is still experimental. Bearer comes first, because some clients
+  read no other challenge.
 - **Checking ships before issuing,** so that no instance, during a deploy,
   meets a bound token it would take for a bearer token.
 - **Two algorithms: ES256 and EdDSA,** listed as

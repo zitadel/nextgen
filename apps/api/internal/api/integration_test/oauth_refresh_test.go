@@ -27,13 +27,15 @@ type refreshRun struct {
 	clientID string
 }
 
-// tokenRequest posts form to the project's token endpoint as the client.
-func (r refreshRun) tokenRequest(t *testing.T, form url.Values) (*http.Response, map[string]any) {
+// tokenRequest posts form to the project's token endpoint as the client, with
+// the DPoP proofs given.
+func (r refreshRun) tokenRequest(t *testing.T, form url.Values, proofs ...string) (*http.Response, map[string]any) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, harness.EnsureTestServer(t).URL+"/oauth/"+r.f.project.ID+"/token", strings.NewReader(form.Encode()))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.SetBasicAuth(url.QueryEscape(r.clientID), url.QueryEscape(r.f.secrets[r.clientID]))
+	req.Header["Dpop"] = proofs
 	//egress:allow integration-test harness talking to the server under test
 	resp, err := http.DefaultClient.Do(req)
 	require.NoError(t, err)
@@ -46,9 +48,9 @@ func (r refreshRun) tokenRequest(t *testing.T, form url.Values) (*http.Response,
 }
 
 // refresh presents a refresh token.
-func (r refreshRun) refresh(t *testing.T, refreshToken string) (*http.Response, map[string]any) {
+func (r refreshRun) refresh(t *testing.T, refreshToken string, proofs ...string) (*http.Response, map[string]any) {
 	t.Helper()
-	return r.tokenRequest(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshToken}})
+	return r.tokenRequest(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshToken}}, proofs...)
 }
 
 // grant runs the authorization code flow for scope, with the person

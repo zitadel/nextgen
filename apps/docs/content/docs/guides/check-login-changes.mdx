@@ -44,7 +44,7 @@ Each line is one check:
 - **Apply the change** deploys a copy of `.zitadel/` to a project the run creates, the way `deploy` does. A configuration that `deploy` refuses fails this check with the message `deploy` gives.
 - **A new person** signs up through every way in: with a password, and through each identity provider (IdP) that has a connection file under `.zitadel/connections/`. Then the same person signs in again. Every required property must end up on the user. Every claim a connection maps must arrive in its property.
 - **Someone who holds only a password** is a returning user. The run creates one user for each set of credentials the configuration allows, and each must get in ([Returning users](#returning-users-by-what-they-hold)).
-- **Nobody gets in on one factor when MFA is on** appears when the authentication policy sets `mfa_enabled` ([Policies](/docs/concepts/policies)). A sign-in that takes a skip link must be refused by the server.
+- **Nobody gets in on one factor when MFA is on** appears when the authentication policy sets `mfa_enforced` ([Policies](/docs/concepts/policies)). A sign-in that takes a skip link must be refused by the server.
 
 A line that starts with `!` under a `✓` is a warning: the check passed, and `deploy` or the checks noticed something a person would still trip over.
 
@@ -192,7 +192,7 @@ This project has a `google` connection. The change turns MFA on and sends every 
 Error: 4 of 9 login checks failed (E_VALIDATION)
 ✓ Apply the configuration before the change
 ✓ Apply the change
-  ! on deploy: .zitadel/flows/default-login.json: with mfa_enabled, "skip" on step "passkey" and "skip" on step "register-passkey" each end the flow without a passkey action, and a user who has not used a passkey by then is refused once the policy is enforced
+  ! on deploy: .zitadel/flows/default-login.json: with mfa_enforced, "skip" on step "passkey" and "skip" on step "register-passkey" each end the flow without a passkey action, and a user who has not used a passkey by then is refused once the policy is enforced
 ✓ A new person can sign up with a password
 ✓ …and sign in again
 ✗ A new person can sign up with google

@@ -27,6 +27,7 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
@@ -1384,6 +1385,28 @@ func TestOgenErrorHandlerChallengesForAnInsufficientScope(t *testing.T) {
 		"a missing resource":  domain.ErrUserNotFound(),
 	} {
 		require.Empty(t, serve(err).Header().Get("WWW-Authenticate"), name)
+	}
+}
+
+// A token refused for its proof, or for the key it is bound to, is told why
+// in the challenge RFC 9449 §7.1 gives and in the body, on every operation: a
+// client that signs proofs cannot fix one without the reason.
+func TestOgenErrorHandlerChallengesForARefusedProof(t *testing.T) {
+	t.Parallel()
+	for _, operation := range []api.OperationName{api.QueryUsersOperation, api.GetMyUserOperation} {
+		rec := httptest.NewRecorder()
+		OgenErrorHandler(time.Second)(t.Context(), rec, httptest.NewRequest(http.MethodGet, "/", nil), &ogenerrors.SecurityError{
+			Name:     operation,
+			Security: "OAuth2",
+			Err:      &dpop.Error{Code: dpop.CodeInvalidProof, Description: "the proof has no jti"},
+		})
+		require.Equal(t, http.StatusUnauthorized, rec.Code, operation)
+		require.Equal(t, []string{
+			"Bearer",
+			`DPoP error="invalid_dpop_proof", error_description="the proof has no jti", algs="ES256 EdDSA"`,
+		}, rec.Header().Values("WWW-Authenticate"), operation)
+		require.Contains(t, rec.Body.String(), `"auth.unauthorized"`, operation)
+		require.Contains(t, rec.Body.String(), "The access token was refused: the proof has no jti", operation)
 	}
 }
 

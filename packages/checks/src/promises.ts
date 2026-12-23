@@ -437,7 +437,7 @@ export function judgePromise(input: {
     const floor = results.find((result) => result.id === "mfa");
     if (!floor) {
       broken.push(
-        "MFA is not on in this configuration (mfa_enabled), so the server holds nobody to two factor types",
+        "MFA is not on in this configuration (mfa_enforced), so the server holds nobody to two factor types",
       );
       explained.push(explainPromiseBreak({ kind: "mfa_off" }, places));
     } else if (floor.status === "failed") {
