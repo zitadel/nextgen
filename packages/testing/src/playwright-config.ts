@@ -44,7 +44,6 @@ export interface WithZitadelOptions {
     /** Appended to the missing-binary error, e.g. "run `turbo run build --filter=@zitadel/server` first." */
     serverBinaryHint?: string;
     projectName?: string;
-    preset?: SupervisorConfig["preset"];
     useCase?: SupervisorConfig["useCase"];
     /** Absolute state directory; defaults to a fresh temp dir removed on stop. */
     dir?: string;
@@ -188,7 +187,6 @@ export function withZitadel(
     dir: options.zitadel?.dir,
     keep: options.zitadel?.keep,
     projectName: options.zitadel?.projectName,
-    preset: options.zitadel?.preset,
     useCase: options.zitadel?.useCase,
   };
   const supervisorEntry: WebServerEntry = {

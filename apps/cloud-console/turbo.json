@@ -18,17 +18,13 @@
         "$TURBO_ROOT$/apps/cloud-functions/src/contract.ts"
       ]
     },
-    // The tests run the functions' contract and read the names of the login's
-    // steps (src/attribution.spec.ts), outside the package for the same reason.
-    // The contract builds the sign-in widget's paths with @zitadel/api, which
-    // the specs resolve to its dist/.
+    // The tests run the functions' contract, outside the package for the same
+    // reason. The contract builds the sign-in widget's paths with @zitadel/api,
+    // and src/attribution.spec.ts reads the names of the login's steps from
+    // @zitadel/components. The specs resolve both to their dist/.
     "test": {
-      "dependsOn": ["@zitadel/api#build"],
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "$TURBO_ROOT$/apps/cloud-functions/src/contract.ts",
-        "$TURBO_ROOT$/packages/components/src/orchestrator/locales/en.ts"
-      ]
+      "dependsOn": ["@zitadel/api#build", "@zitadel/components#build"],
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/apps/cloud-functions/src/contract.ts"]
     }
   }
 }

@@ -4,21 +4,16 @@ import type { Locator, Page } from "@playwright/test";
  * Helpers that drive the `<zitadel-login>` widget through complete auth
  * ceremonies, built on the widget's documented automation hooks
  * (`zitadel-field-*` / `zitadel-input-*` on fields, `zitadel-action-*` on
- * actions — see packages/components/README.md). Field names use the
- * normalised hook token: the flow engine names credential fields
- * `x-auth-methods#password`, but the hook (and this API) says `password`.
+ * actions — see packages/components/README.md).
  *
- * The ceremony helpers assume the default flow vocabulary — steps that
- * declare `submit` / `passkey` / `passkey_register` actions and `email` /
- * password fields, as `default-login.json` does. They branch only on
- * widget-observable state (which fields and actions the flow renders),
- * because customer flow configurations legitimately vary; they never
- * assert app state. Callers navigate to the widget first and assert their
- * own signed-in surface afterwards. Flows with renamed actions or custom
- * steps drive the widget directly via `flowAction` / `flowField`.
+ * They branch only on widget-observable state (which fields and actions it
+ * renders), because the project's settings and the login's own options decide
+ * what that is; they never assert app state. Callers navigate to the widget
+ * first and assert their own signed-in surface afterwards. A step no ceremony
+ * covers, such as a second factor, is driven via `loginAction` / `loginField`.
  */
 
-export interface FlowActionOptions {
+export interface LoginActionOptions {
   /**
    * Accessible-name fallback for templates that do not emit the documented
    * `data-testid` hooks: adds role-based button/link candidates.
@@ -26,13 +21,13 @@ export interface FlowActionOptions {
   name?: RegExp;
 }
 
-export interface FlowFieldOptions {
+export interface LoginFieldOptions {
   /** Label fallback for templates that do not emit the documented hooks. */
   label?: RegExp;
 }
 
 /**
- * One optional registration field, filled only when the flow renders it.
+ * One optional registration field, filled only when the sign-up asks for it.
  * The value's type picks the control: a boolean drives a checkbox
  * (`zl-checkbox`), a string first tries a select (`zl-select`) and falls
  * back to filling a text-like input.
@@ -52,7 +47,7 @@ export interface LoginCredentials {
 
 export interface RegistrationDetails {
   email: string;
-  /** Extra fields some flows require at registration, filled if rendered. */
+  /** Extra fields the user schema asks for at sign-up, filled if rendered. */
   profile?: ProfileEntry[];
 }
 
@@ -81,8 +76,8 @@ function widgetRoot(page: Page): Locator {
  * characters become hex code-point escapes, quote and backslash are
  * backslash-escaped. C1 controls (U+0080–U+009F) are escaped too — CSSOM
  * itself leaves them literal, but the escaped form is equivalent and
- * survives stricter-than-spec selector parsers. Anything the flow schema
- * accepts as an action name yields a parseable selector.
+ * survives stricter-than-spec selector parsers. Any action name yields a
+ * parseable selector.
  */
 function cssAttributeValue(value: string): string {
   let out = "";
@@ -102,15 +97,14 @@ function cssAttributeValue(value: string): string {
 }
 
 /**
- * Locator for a flow action control by its declared action name. Matches
- * every hook shape the default template emits — host testid, native
- * shadow button/link testids, and the raw `action`/`data-action`
- * attributes (the recover link carries only `data-action`).
+ * Locator for one of the login's actions by its name (`submit`, `passkey`,
+ * `register`, …). Matches every hook shape the default template emits — host
+ * testid, native shadow button/link testids, and the raw
+ * `action`/`data-action` attributes.
  */
-export function flowAction(page: Page, action: string, options: FlowActionOptions = {}): Locator {
-  // Action names are free-form in the flow schema; escape them before
-  // interpolating into attribute selectors so an exotic name cannot break
-  // the whole union's parsing.
+export function loginAction(page: Page, action: string, options: LoginActionOptions = {}): Locator {
+  // Escaped before it goes into the attribute selectors, so that an exotic
+  // name a caller passes cannot break the whole union's parsing.
   const attributeSafe = cssAttributeValue(action);
   let candidates = page
     .getByTestId(`zitadel-action-${action}`)
@@ -127,10 +121,10 @@ export function flowAction(page: Page, action: string, options: FlowActionOption
 }
 
 /**
- * Locator for a flow field's input by its normalised hook token
- * (`email`, `password`, a user-schema property name).
+ * Locator for a login field's input by its name (`email`, `password`, a
+ * user-schema property name).
  */
-export function flowField(page: Page, field: string, options: FlowFieldOptions = {}): Locator {
+export function loginField(page: Page, field: string, options: LoginFieldOptions = {}): Locator {
   let candidates = page
     .getByTestId(`zitadel-input-${field}`)
     .or(page.getByTestId(`zitadel-field-${field}`).locator("input"));
@@ -143,29 +137,29 @@ export function flowField(page: Page, field: string, options: FlowFieldOptions =
   return candidates.first();
 }
 
-/** Click a flow action (auto-waits like any locator click). */
-export async function clickFlowAction(
+/** Click a login action (auto-waits like any locator click). */
+export async function clickLoginAction(
   page: Page,
   action: string,
-  options?: FlowActionOptions,
+  options?: LoginActionOptions,
 ): Promise<void> {
-  await flowAction(page, action, options).click();
+  await loginAction(page, action, options).click();
 }
 
-/** Fill a flow field (auto-waits like any locator fill). */
-export async function fillFlowField(
+/** Fill a login field (auto-waits like any locator fill). */
+export async function fillLoginField(
   page: Page,
   field: string,
   value: string,
-  options?: FlowFieldOptions,
+  options?: LoginFieldOptions,
 ): Promise<void> {
-  await flowField(page, field, options).fill(value);
+  await loginField(page, field, options).fill(value);
 }
 
 /**
- * Sign in with email and password from the flow's entry step. Handles both
- * the default split shape (identifier → password) and flows that render
- * the password field on the entry step.
+ * Sign in with email and password from the login's first screen. Handles both
+ * the default split shape (identifier → password) and a login that asks for
+ * both on one screen (`steps="one"`).
  */
 export async function loginWithPassword(
   page: Page,
@@ -174,17 +168,17 @@ export async function loginWithPassword(
   await emailField(page).fill(email);
   const password_ = passwordField(page);
   if (!(await password_.isVisible().catch(() => false))) {
-    await flowAction(page, "submit").click();
+    await loginAction(page, "submit").click();
   }
   await password_.fill(password);
-  await flowAction(page, "submit").click();
+  await loginAction(page, "submit").click();
 }
 
 /**
  * Sign in with a passkey. With `email`, fills the identifier and takes the
  * step's passkey action; without, taps the entry step's passkey action
- * directly (discoverable-credential one-tap, e.g. the passkey-first
- * preset). Pair with `enableVirtualPasskey` / the `passkey` fixture in
+ * directly (discoverable-credential one-tap, e.g. a login with
+ * `first="passkey"`). Pair with `enableVirtualPasskey` / the `passkey` fixture in
  * headless runs — the ceremony completes automatically once the widget
  * issues the WebAuthn challenge.
  */
@@ -195,80 +189,73 @@ export async function loginWithPasskey(
   if (options.email !== undefined) {
     await emailField(page).fill(options.email);
   }
-  await flowAction(page, "passkey").click();
+  await loginAction(page, "passkey").click();
 }
 
 /**
- * Register a new user with a password: enter the (unknown) identifier,
- * advance into the registration step, continue on the password path, and
- * submit the password. Ends when the final submit is clicked — assert your
- * app's signed-in surface afterwards. Flows that route through steps the
- * default flow does not (e.g. a passkey upsell) need caller-side handling
- * after this returns.
+ * Register a new user with a password: go to the sign-up, fill in what it
+ * asks for, continue on the password path, and submit the password. Ends when
+ * the final submit is clicked — assert your app's signed-in surface
+ * afterwards. What the login shows after that (e.g. the offer of a passkey,
+ * `offerPasskey`) needs caller-side handling after this returns.
  */
 export async function registerWithPassword(
   page: Page,
   { email, password, profile }: PasswordRegistrationDetails,
 ): Promise<void> {
   await advanceToRegistration(page, email, profile);
-  // Continue with password unless this flow renders the password field on
-  // the registration step itself.
+  // Continue with password unless the login asks for it on the same screen.
   const password_ = passwordField(page);
   if (!(await password_.isVisible().catch(() => false))) {
-    await flowAction(page, "submit").click();
+    await loginAction(page, "submit").click();
   }
   await password_.fill(password);
-  await flowAction(page, "submit").click();
+  await loginAction(page, "submit").click();
 }
 
 /**
- * Register a new user with a passkey: enter the (unknown) identifier,
- * advance into the registration step, and take its `passkey_register`
- * action. Requires an authenticator (see `loginWithPasskey`). The default
- * flow completes registration from the ceremony directly.
+ * Register a new user with a passkey: go to the sign-up, fill in what it asks
+ * for, and take its `passkey_register` action. Requires an authenticator (see
+ * `loginWithPasskey`). The ceremony completes the registration.
  */
 export async function registerWithPasskey(
   page: Page,
   { email, profile }: RegistrationDetails,
 ): Promise<void> {
   await advanceToRegistration(page, email, profile);
-  await flowAction(page, "passkey_register").click();
+  await loginAction(page, "passkey_register").click();
 }
 
 function emailField(page: Page): Locator {
-  return flowField(page, "email", { label: /email/i });
+  return loginField(page, "email", { label: /email/i });
 }
 
 function passwordField(page: Page): Locator {
-  return flowField(page, "password", { label: /password/i });
+  return loginField(page, "password", { label: /password/i });
 }
 
 /**
- * From the entry step: submit the unknown identifier (the default flow's
- * `user_not_found` transition routes to registration), or take an explicit
- * `register` navigate action when the entry step is a combined
- * email+password step — there, submitting would attempt a password sign-in
- * instead. Then wait for the registration step and fill what it renders.
+ * Take the sign-in's link to the sign-up, unless the page opened on the
+ * sign-up already, and fill in what it asks for. An unknown email does not
+ * lead there by itself: the login never tells whether somebody has an account.
+ *
+ * The sign-up's own link back to the sign-in is what tells it from the other
+ * screens, in any language. Waiting for it also keeps the optional fields from
+ * being looked for on the screen that is about to go.
  */
 async function advanceToRegistration(
   page: Page,
   email: string,
   profile: ProfileEntry[] | undefined,
 ): Promise<void> {
-  await emailField(page).fill(email);
-  if (
-    await passwordField(page)
-      .isVisible()
-      .catch(() => false)
-  ) {
-    await flowAction(page, "register").click();
-  } else {
-    await flowAction(page, "submit").click();
+  const register = loginAction(page, "register");
+  const registrationStep = loginAction(page, "sign_in");
+  await register.or(registrationStep).first().waitFor({ state: "visible", timeout: 30_000 });
+  if (await register.isVisible().catch(() => false)) {
+    await register.click();
+    await registrationStep.waitFor({ state: "visible", timeout: 30_000 });
   }
-  await expectRegistrationStep(page);
-  // The engine echoes the attempted identifier into the registration step's
-  // email field; refill defensively for flows that render it empty.
-  await fillIfVisible(emailField(page), email);
+  await emailField(page).fill(email);
   for (const entry of profile ?? []) {
     await fillProfileEntry(page, entry);
   }
@@ -296,22 +283,7 @@ async function fillProfileEntry(page: Page, entry: ProfileEntry): Promise<void> 
     await select.selectOption(entry.value);
     return;
   }
-  await fillIfVisible(flowField(page, entry.field, { label: entry.label }), entry.value);
-}
-
-/**
- * Barrier between the entry submit and probing the registration step's
- * fields: without it, optional-field probes race the re-render and read
- * the outgoing step. The default flow's registration step declares
- * `passkey_register` — a structural, locale-independent signal; the
- * heading regex covers password-only flows on the default English
- * template.
- */
-async function expectRegistrationStep(page: Page): Promise<void> {
-  await flowAction(page, "passkey_register")
-    .or(widgetRoot(page).getByRole("heading", { name: /create|register|sign up|no-account/i }))
-    .first()
-    .waitFor({ state: "visible", timeout: 30_000 });
+  await fillIfVisible(loginField(page, entry.field, { label: entry.label }), entry.value);
 }
 
 async function fillIfVisible(field: Locator, value: string): Promise<void> {

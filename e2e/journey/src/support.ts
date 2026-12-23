@@ -116,7 +116,7 @@ function execCli(
 }
 
 // Fields some presets require at registration; the kit fills them only when
-// the flow renders them.
+// the sign-up asks for them.
 export const registrationProfile: ProfileEntry[] = [
   { field: "givenName", value: "Ada", label: /given.?name/i },
   { field: "familyName", value: "Lovelace", label: /family.?name/i },

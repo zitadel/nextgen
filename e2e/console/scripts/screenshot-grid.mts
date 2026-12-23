@@ -80,8 +80,6 @@ const SCREENS: Screen[] = [
     path: "/authentication?tab=connections",
     firstRow: "/authentication/connections/",
   },
-  { name: "Login flows", path: "/flow-definitions" },
-  { name: "Login flow detail", path: "/flow-definitions", firstRow: "/flow-definitions/" },
   { name: "Branding", path: "/branding" },
   { name: "User schemas", path: "/schemas" },
   { name: "User schema detail", path: "/schemas", firstRow: "/schemas/" },

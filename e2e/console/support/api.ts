@@ -137,8 +137,8 @@ export async function withErrorBody<T>(call: Promise<T>): Promise<T> {
 }
 
 /**
- * Builds a release pinning the newest revision of every user schema and login
- * flow the instance seeds. Releases are assembled by the CLI from a
+ * Builds a release pinning the newest revision of every user schema the
+ * instance seeds. Releases are assembled by the CLI from a
  * repository, so a spec arranges one here rather than through the read-only
  * screens. Returns the release id and the handles it pinned.
  */
@@ -147,19 +147,12 @@ export async function createRelease(
   message: string,
 ): Promise<{ id: string; message: string; handles: string[] }> {
   const projectId = zitadel.handle.projectId;
-  const [schemas, flows] = await Promise.all([
-    withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
-    withErrorBody(zitadel.api.listFlowDefinitions(projectId, { revisions: "latest" })),
-  ]);
+  const schemas = await withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" }));
   const release = await withErrorBody(
     zitadel.api.createRelease(projectId, {
       message,
       pointers: [
         ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
-        ...flows.flow_definitions.map((flow) => ({
-          kind: "flow_definition" as const,
-          revision_id: flow.id,
-        })),
       ],
     }),
   );
@@ -202,7 +195,7 @@ export async function addPrimaryOrigin(zitadel: ConnectedZitadel, origin: string
 
 /**
  * Builds a release unlike any other on the instance: it pins the seeded
- * schemas and flows plus a branding revision published here with a template
+ * schemas plus a branding revision published here with a template
  * of its own. A release is one per pinned set, so two calls give two
  * releases, which is what a rollback or a revoke needs.
  */
@@ -211,9 +204,8 @@ export async function createDistinctRelease(
   message: string,
 ): Promise<{ id: string; message: string }> {
   const projectId = zitadel.handle.projectId;
-  const [schemas, flows, branding] = await Promise.all([
+  const [schemas, branding] = await Promise.all([
     withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
-    withErrorBody(zitadel.api.listFlowDefinitions(projectId, { revisions: "latest" })),
     withErrorBody(
       zitadel.api.publishBranding(projectId, {
         liquid_template: `<zl-page-shell>${message} {% mandatory_gates %}</zl-page-shell>`,
@@ -225,10 +217,6 @@ export async function createDistinctRelease(
       message,
       pointers: [
         ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
-        ...flows.flow_definitions.map((flow) => ({
-          kind: "flow_definition" as const,
-          revision_id: flow.id,
-        })),
         { kind: "branding" as const, revision_id: branding.id },
       ],
     }),
@@ -251,19 +239,12 @@ export async function createOAuthRelease(
   );
   const oauth = built.pointers.find((pointer) => pointer.kind === "oauth");
   if (oauth === undefined) throw new Error("the OAuth build pinned no OAuth settings");
-  const [schemas, flows] = await Promise.all([
-    withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
-    withErrorBody(zitadel.api.listFlowDefinitions(projectId, { revisions: "latest" })),
-  ]);
+  const schemas = await withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" }));
   const release = await withErrorBody(
     zitadel.api.createRelease(projectId, {
       message,
       pointers: [
         ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
-        ...flows.flow_definitions.map((flow) => ({
-          kind: "flow_definition" as const,
-          revision_id: flow.id,
-        })),
         { kind: "oauth" as const, revision_id: oauth.revision_id },
       ],
     }),

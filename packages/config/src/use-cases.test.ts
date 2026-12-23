@@ -60,6 +60,12 @@ describe.each([...SETUP_USE_CASES])("use case %s", (useCase) => {
     expect(schema["x-display"]).toEqual(EXPECTED_DISPLAY[useCase]);
   });
 
+  it("asks for its whole field set at sign-up, in order", () => {
+    const schema = getDefaultHumanUserSchema({ useCase }) as { "x-sign-up"?: string[] };
+    // Without the list a sign-up asks for the required ones: email.
+    expect(schema["x-sign-up"] ?? ["email"]).toEqual(expected);
+  });
+
   it("derives the register step's fields from the use case, not a hard-coded list", () => {
     // Field set is owned by the use case, independent of the sign-in preset.
     expect(registerFields(getDefaultLoginFlow({ useCase, preset: "password-first" }))).toEqual(

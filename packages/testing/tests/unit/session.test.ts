@@ -21,32 +21,12 @@ const handle: InstanceHandle = {
 };
 
 interface Captured {
-  flowStart?: Record<string, unknown>;
-  flowStartOrigin?: string | null;
-  submits: Array<Record<string, unknown>>;
-  submitCookies: Array<string | null>;
-  exchangeBody?: Record<string, unknown>;
-  exchangeProject?: string;
+  signIn?: Record<string, unknown>;
+  signInAuth?: string | null;
+  signInProject?: string;
 }
 
-const captured: Captured = { submits: [], submitCookies: [] };
-
-const identifierStep = {
-  id: "flow_1",
-  session_token: "flow-token-1",
-  step: { name: "identifier", fields: [{ name: "email" }] },
-};
-const passwordStep = {
-  id: "flow_1",
-  session_token: "flow-token-2",
-  step: { name: "password", fields: [{ name: "x-auth-methods#password" }] },
-};
-const terminalStep = {
-  id: "flow_1",
-  session_token: "flow-token-3",
-  step: { name: "done", complete: "show" },
-  handoff_token: "handoff_1",
-};
+const captured: Captured = {};
 
 const userHandlers = [
   http.post(`${BASE}/api/v1/projects/:projectId/users`, () =>
@@ -60,29 +40,19 @@ const userHandlers = [
 
 const server = setupServer(
   ...userHandlers,
-  http.post(`${BASE}/api/v1/projects/:projectId/flows`, async ({ request }) => {
-    captured.flowStart = (await request.json()) as Record<string, unknown>;
-    captured.flowStartOrigin = request.headers.get("origin");
-    return HttpResponse.json(identifierStep, {
-      status: 201,
-      headers: { "set-cookie": "_zflow_flow_1=state-1; HttpOnly; Path=/" },
-    });
-  }),
-  http.post(`${BASE}/api/v1/projects/:projectId/flows/:id/submit`, async ({ request }) => {
-    const body = (await request.json()) as Record<string, unknown>;
-    captured.submits.push(body);
-    captured.submitCookies.push(request.headers.get("cookie"));
-    return HttpResponse.json(captured.submits.length === 1 ? passwordStep : terminalStep, {
-      headers: {
-        "set-cookie": `_zflow_flow_1=state-${captured.submits.length + 1}; HttpOnly; Path=/`,
-      },
-    });
-  }),
-  http.post(`${BASE}/api/v1/projects/:projectId/sessions/exchange`, async ({ request, params }) => {
-    captured.exchangeBody = (await request.json()) as Record<string, unknown>;
-    captured.exchangeProject = String(params.projectId);
+  http.post(`${BASE}/api/v1/projects/:projectId/sign_ins`, async ({ request, params }) => {
+    captured.signIn = (await request.json()) as Record<string, unknown>;
+    captured.signInAuth = request.headers.get("authorization");
+    captured.signInProject = String(params.projectId);
     return HttpResponse.json({
-      session: { id: "sess_1", user_id: "user_1", expires_at: "2027-01-01T00:00:00Z" },
+      state: "done",
+      actions: [],
+      session: {
+        session_id: "sess_1",
+        project_id: "proj_1",
+        user_id: "user_1",
+        expires_at: "2027-01-01T00:00:00Z",
+      },
       session_token: "session-token-1",
     });
   }),
@@ -91,45 +61,26 @@ const server = setupServer(
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   server.resetHandlers();
-  captured.submits = [];
-  captured.submitCookies = [];
-  delete captured.flowStart;
-  delete captured.flowStartOrigin;
-  delete captured.exchangeBody;
-  delete captured.exchangeProject;
+  for (const key of Object.keys(captured) as (keyof Captured)[]) {
+    delete captured[key];
+  }
 });
 afterAll(() => server.close());
 
 describe("seedSession", () => {
-  it("drives the two-step flow like the orchestrator and exchanges the handoff", async () => {
+  it("signs a fresh user in like an app's server and returns the session", async () => {
     const zitadel = connectZitadel(handle);
     const session = await zitadel.seedSession();
 
-    expect(captured.flowStart).toEqual({ purpose: "login" });
-    // Step 1: only the declared email field, threading the flow session token.
-    expect(captured.submits[0]).toEqual({
-      session_token: "flow-token-1",
-      action: "submit",
-      fields: { email: session.user.email },
+    expect(captured.signIn).toEqual({
+      // The project's origins apply to a sign-in; the handle's registered app
+      // origin is the default.
+      origin: "http://app.invalid:3002",
+      identifier: session.user.email,
+      password: session.user.password,
     });
-    // Step 2: the schema-pointer field name is matched on its tail segment.
-    expect(captured.submits[1]).toEqual({
-      session_token: "flow-token-2",
-      action: "submit",
-      fields: { "x-auth-methods#password": session.user.password },
-    });
-    expect(captured.exchangeBody).toEqual({ handoff_token: "handoff_1" });
-    expect(captured.exchangeProject).toBe("proj_1");
-    // The sealed flow-state cookie must round-trip and advance each hop.
-    // (msw's node interceptor appends its own virtual cookie store to the
-    // header, so assert containment, not equality — the real path has no
-    // auto-jar, which is why the kit carries its own.)
-    expect(captured.submitCookies[0]).toContain("_zflow_flow_1=state-1");
-    expect(captured.submitCookies[1]).toContain("_zflow_flow_1=state-2");
-    expect(captured.submitCookies[1]).not.toContain("_zflow_flow_1=state-1");
-    // The project's origin allowlist applies to flow calls; the handle's
-    // registered app origin is the default.
-    expect(captured.flowStartOrigin).toBe("http://app.invalid:3002");
+    expect(captured.signInAuth).toBe("Bearer secret_1");
+    expect(captured.signInProject).toBe("proj_1");
 
     expect(session.sessionToken).toBe("session-token-1");
     expect(session.expiresAt).toBe("2027-01-01T00:00:00Z");
@@ -143,7 +94,7 @@ describe("seedSession", () => {
     });
   });
 
-  it("mints for an existing user without seeding and honors the flow name", async () => {
+  it("mints for an existing user without seeding, on the origin it is given", async () => {
     const zitadel = connectZitadel(handle);
     const user = { id: "user_9", email: "kept@acme.com", password: "Fixed-pw-1" };
     server.use(
@@ -152,60 +103,36 @@ describe("seedSession", () => {
       }),
     );
 
-    const session = await zitadel.seedSession({
-      user,
-      flowDefinitionName: "custom-login",
+    const session = await zitadel.seedSession({ user, origin: "http://other.invalid" });
+    expect(captured.signIn).toEqual({
       origin: "http://other.invalid",
+      identifier: "kept@acme.com",
+      password: "Fixed-pw-1",
     });
-    expect(captured.flowStart).toEqual({
-      purpose: "login",
-      flow_definition_name: "custom-login",
-    });
-    expect(captured.flowStartOrigin).toBe("http://other.invalid");
     expect(session.user).toBe(user);
-    expect(captured.submits[0]).toMatchObject({ fields: { email: "kept@acme.com" } });
   });
 
-  it("fails loudly on a step declaring fields it cannot fill", async () => {
+  it("fails loudly when the project asks for more than a password", async () => {
     server.use(
-      http.post(`${BASE}/api/v1/projects/:projectId/flows`, () =>
-        HttpResponse.json(
-          {
-            id: "flow_1",
-            session_token: "t",
-            step: { name: "mfa-otp", fields: [{ name: "one_time_code" }] },
-          },
-          { status: 201 },
-        ),
+      http.post(`${BASE}/api/v1/projects/:projectId/sign_ins`, () =>
+        HttpResponse.json({
+          attempt_id: "att_1",
+          state: "in_progress",
+          reason: "second_factor",
+          actions: [{ type: "passkey" }],
+        }),
       ),
     );
     const zitadel = connectZitadel(handle);
-    await expect(zitadel.seedSession()).rejects.toThrow(
-      /password flows only.*"mfa-otp".*"one_time_code"/s,
-    );
+    await expect(zitadel.seedSession()).rejects.toThrow(/password only.*asks for: passkey/s);
   });
 
-  it("explains a missing Origin when the allowlist rejects the call", async () => {
-    server.use(
-      http.post(`${BASE}/api/v1/projects/:projectId/flows`, () =>
-        HttpResponse.json(
-          { code: "req.invalid", message: 'origin "x" is not allowed for this project' },
-          { status: 400 },
-        ),
-      ),
-    );
+  it("explains a missing origin before it calls the server", async () => {
     const zitadel = connectZitadel({ ...handle, appOrigin: undefined });
-    await expect(zitadel.seedSession()).rejects.toThrow(/No Origin header was sent.*appOrigins/s);
-  });
-
-  it("caps the number of flow steps instead of looping", async () => {
-    server.use(
-      http.post(`${BASE}/api/v1/projects/:projectId/flows/:id/submit`, () =>
-        HttpResponse.json(identifierStep),
-      ),
+    await expect(zitadel.seedSession()).rejects.toThrow(
+      /one of the project's origins.*appOrigins/s,
     );
-    const zitadel = connectZitadel(handle);
-    await expect(zitadel.seedSession()).rejects.toThrow(/did not complete within 6 steps/);
+    expect(captured.signIn).toBeUndefined();
   });
 });
 

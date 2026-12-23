@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
-  clickFlowAction,
+  clickLoginAction,
   enableVirtualPasskey,
-  fillFlowField,
-  flowAction,
-  flowField,
+  fillLoginField,
+  loginAction,
+  loginField,
   identity,
   loginWithPasskey,
   loginWithPassword,
@@ -27,7 +27,7 @@ test.setTimeout(60_000);
 
 const framework = process.env.JOURNEY_FRAMEWORK ?? "next";
 // The project's sign-in preset decides which journeys apply: the default
-// password-first flow enters on the identifier step; passkey-first
+// password-first login enters on the identifier step; passkey-first
 // enters on a fields-less passkey step with an email fallback. `||`, not
 // `??`: the runner passes an empty string for "default preset", and an
 // empty preset must still register the password-first journeys.
@@ -62,33 +62,32 @@ if (preset === "password-first") {
     await gotoLogin(page);
 
     // The identifier step's "Sign up" nav must work with the email box
-    // empty: navigate-kind actions skip field validation, and the purposed
-    // transition re-enters the flow in register mode. The registration
-    // step's own `sign_in` action is a structural, locale-free marker — it
-    // is the one action only that step declares.
-    await clickFlowAction(page, "register");
-    await expect(flowAction(page, "sign_in")).toBeVisible();
+    // empty: it skips field validation. The registration step's own
+    // `sign_in` action is a structural, locale-free marker — it is the one
+    // action only that step has.
+    await clickLoginAction(page, "register");
+    await expect(loginAction(page, "sign_in")).toBeVisible();
 
     // Round-trip back to sign-in through the register step's own nav.
-    await clickFlowAction(page, "sign_in");
-    await expect(flowField(page, "email", { label: /email/i })).toBeVisible();
-    await expect(flowAction(page, "sign_in")).toBeHidden();
+    await clickLoginAction(page, "sign_in");
+    await expect(loginField(page, "email", { label: /email/i })).toBeVisible();
+    await expect(loginAction(page, "sign_in")).toBeHidden();
 
     // Forward again and complete the registration entirely on the nav
     // path — this must run real register semantics (create, not verify).
-    await clickFlowAction(page, "register");
-    await expect(flowAction(page, "sign_in")).toBeVisible();
-    await fillFlowField(page, "email", email, { label: /email/i });
+    await clickLoginAction(page, "register");
+    await expect(loginAction(page, "sign_in")).toBeVisible();
+    await fillLoginField(page, "email", email, { label: /email/i });
     for (const entry of registrationProfile) {
       if (typeof entry.value !== "string") continue;
-      const field = flowField(page, entry.field, { label: entry.label });
+      const field = loginField(page, entry.field, { label: entry.label });
       if (await field.isVisible().catch(() => false)) {
         await field.fill(entry.value);
       }
     }
-    await clickFlowAction(page, "submit");
-    await fillFlowField(page, "password", password, { label: /password/i });
-    await clickFlowAction(page, "submit");
+    await clickLoginAction(page, "submit");
+    await fillLoginField(page, "password", password, { label: /password/i });
+    await clickLoginAction(page, "submit");
     await expectSignedIn(page);
     await expectSessionCookie(page);
   });
@@ -111,7 +110,7 @@ if (preset === "passkey-first" && process.env.JOURNEY_ENABLE_PASSKEY !== "0") {
 
     // Fresh user, no credential yet: take the email fallback into
     // registration and create the account with a passkey.
-    await clickFlowAction(page, "email_fallback", { name: /use email instead/i });
+    await clickLoginAction(page, "email_fallback", { name: /use email instead/i });
     await registerWithPasskey(page, { email, profile: registrationProfile });
     await expectSignedIn(page);
     await expectSessionCookie(page);

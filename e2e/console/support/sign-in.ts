@@ -27,8 +27,8 @@ export async function signIn(
 
 /**
  * Completes the console's login screen (Console ADR 0003) as `user`, through
- * the kit's `loginWithPassword`: the default-login flow's identifier step,
- * then its password step. The widget exchanges the handoff for the
+ * the kit's `loginWithPassword`: the login's identifier step, then its
+ * password step. The widget exchanges the handoff for the
  * session cookie and performs a full-document navigation away
  * from /login.
  *

@@ -50,20 +50,18 @@ test("lists a built release and opens the configuration it pins", async ({
 
   await expect(page.getByRole("heading", { name: release.id })).toBeVisible();
 
-  // The server bootstraps one schema and one flow, so the release pins one of
-  // each, grouped by kind. `default-login` is a slug on the wire; the row is
-  // what makes it a label.
+  // The kit bootstraps one schema, so the release pins that one, under its
+  // kind. `human-user` is a slug on the wire; the row is what makes it a label.
   await expect(page.getByRole("heading", { name: "User schemas" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Login flows" })).toBeVisible();
-  const flow = page.getByRole("button", { name: /^Default login / });
-  await expect(flow).toBeVisible();
+  const schema = page.getByRole("button", { name: /^Human user / });
+  await expect(schema).toBeVisible();
 
   // Opening a pointer reads the revision it names: the document is the server's
   // own, so this is the regression guard for a pointer resolved at the wrong
   // endpoint or with the wrong id.
-  await flow.click();
+  await schema.click();
   await page.getByRole("tab", { name: "YAML" }).click();
-  await expect(page.getByText("name: default-login")).toBeVisible();
+  await expect(page.getByText("objectType: human-user")).toBeVisible();
 
   // The card under the pointers lists the deployment the server recorded,
   // with the origin it resolved `primary` to.

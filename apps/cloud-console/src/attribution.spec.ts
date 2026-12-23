@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { en } from "../../../packages/components/src/orchestrator/locales/en";
+import { en } from "@zitadel/components/locales";
 
 import {
   CREATE_USER_STEPS,

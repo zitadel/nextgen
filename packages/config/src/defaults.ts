@@ -249,8 +249,9 @@ const DISPLAY_FIELDS = ["givenName", "familyName"];
 /**
  * Narrow a rendered schema to the chosen use case: keep the preset-owned
  * header and `x-auth-methods`, but replace `properties`/`required` with the
- * use case's field set, and designate its name fields as `x-display`. `email`
- * is the sole required property.
+ * use case's field set, which a sign-up asks for in that order (`x-sign-up`),
+ * and designate its name fields as `x-display`. `email` is the sole required
+ * property.
  */
 function applyUseCaseToSchema(
   schema: Record<string, unknown>,
@@ -268,6 +269,8 @@ function applyUseCaseToSchema(
     required: ["email"],
     properties,
     ...(display.length > 0 ? { "x-display": display } : {}),
+    // Without the list a sign-up asks for the required ones, which is email.
+    ...(fields.length > 1 ? { "x-sign-up": [...fields] } : {}),
   };
 }
 

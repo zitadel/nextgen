@@ -6,7 +6,7 @@ import {
   UnauthorizedError,
 } from "@modelcontextprotocol/client";
 import type { Page } from "@playwright/test";
-import { expect, flowAction, registerWithPassword } from "@zitadel/testing/playwright";
+import { expect, loginAction, registerWithPassword } from "@zitadel/testing/playwright";
 import * as oauth from "oauth4webapi";
 
 import { test } from "../support/cli";
@@ -192,5 +192,5 @@ async function signUpAndAllow(
   await page.goto(authorizationUrl.href);
   await registerWithPassword(page, user);
   await expect(page.getByRole("heading", { name: `Authorize ${clientName}` })).toBeVisible();
-  await flowAction(page, "accept").click();
+  await loginAction(page, "accept").click();
 }

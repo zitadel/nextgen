@@ -973,6 +973,9 @@ importers:
       '@zitadel/cloud-functions':
         specifier: workspace:*
         version: link:../cloud-functions
+      '@zitadel/components':
+        specifier: workspace:*
+        version: link:../../packages/components
       '@zitadel/console':
         specifier: workspace:*
         version: link:../console

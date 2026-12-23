@@ -11,7 +11,7 @@ export interface SeedContext {
 
 /**
  * A unique unused email + password. Nothing is created on the instance —
- * this is the input for registration-flow specs, which must prove the flow
+ * this is the input for registration specs, which must prove the sign-up
  * creates the user. It needs no instance either, so both entry points export
  * it for specs that run without `withZitadel()`; `seed.identity()` and
  * `zitadel.identity()` call this function.
@@ -24,7 +24,7 @@ export function identity(): Identity {
 }
 
 /**
- * Create a user that can immediately complete the password login flow:
+ * Create a user that can immediately sign in with a password:
  * `POST /users` (the body carries `schema: <schema id>` and the schema-defined
  * content under `attributes`) followed by `PUT /users/{id}/password`.
  *

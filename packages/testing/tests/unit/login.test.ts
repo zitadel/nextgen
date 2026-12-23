@@ -2,13 +2,13 @@ import type { Locator, Page } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
 import {
-  flowAction,
-  flowField,
+  loginAction,
+  loginField,
   loginWithPasskey,
   loginWithPassword,
   registerWithPasskey,
   registerWithPassword,
-} from "../../src/flows";
+} from "../../src/login";
 
 interface Op {
   op: "click" | "fill" | "waitFor" | "selectOption" | "setChecked";
@@ -98,8 +98,7 @@ const ROOT = "css:zitadel-login";
 
 // The documented hook ladder per action name: host testid, native shadow
 // button/link testids, the zl-button atom, then the generic `data-action`
-// attribute scoped to the widget host (the recover link carries only
-// `data-action`).
+// attribute scoped to the widget host.
 const action = (name: string) =>
   `testid:zitadel-action-${name}|testid:zitadel-action-${name}-button|` +
   `testid:zitadel-action-${name}-link|css:zl-button[action="${name}"]|` +
@@ -109,32 +108,32 @@ const field = (name: string, label: string) =>
 
 const EMAIL = field("email", "/email/i");
 const PASSWORD = field("password", "/password/i");
-const REGISTRATION_STEP = `${action("passkey_register")}|${ROOT}>>role:heading:/create|register|sign up|no-account/i`;
+const REGISTRATION_STEP = action("sign_in");
 
-describe("flowAction / flowField", () => {
+describe("loginAction / loginField", () => {
   it("locks the documented action-hook ladder", () => {
     const fake = fakePage();
-    expect(desc(flowAction(fake.page, "submit"))).toBe(action("submit"));
+    expect(desc(loginAction(fake.page, "submit"))).toBe(action("submit"));
     // The accessible-name fallback is opt-in and confined to the widget's
     // template root — a same-named button in the app's header must not match.
-    expect(desc(flowAction(fake.page, "register", { name: /sign up/i }))).toBe(
+    expect(desc(loginAction(fake.page, "register", { name: /sign up/i }))).toBe(
       `${action("register")}|${ROOT}>>role:button:/sign up/i|${ROOT}>>role:link:/sign up/i`,
     );
   });
 
   it("locks the documented field-hook ladder and the opt-in label fallback", () => {
     const fake = fakePage();
-    expect(desc(flowField(fake.page, "password", { label: /password/i }))).toBe(PASSWORD);
-    expect(desc(flowField(fake.page, "givenName"))).toBe(
+    expect(desc(loginField(fake.page, "password", { label: /password/i }))).toBe(PASSWORD);
+    expect(desc(loginField(fake.page, "givenName"))).toBe(
       "testid:zitadel-input-givenName|testid:zitadel-field-givenName>>input",
     );
   });
 
   it("escapes free-form action names in the attribute selectors", () => {
-    // Action names come from the flow schema; a quote must not break the
-    // whole union's CSS parsing (the testid candidates are string-exact).
+    // A quote in a name a caller passes must not break the whole union's CSS
+    // parsing (the testid candidates are string-exact).
     const fake = fakePage();
-    expect(desc(flowAction(fake.page, 'weird"name'))).toBe(
+    expect(desc(loginAction(fake.page, 'weird"name'))).toBe(
       'testid:zitadel-action-weird"name|testid:zitadel-action-weird"name-button|' +
         'testid:zitadel-action-weird"name-link|css:zl-button[action="weird\\"name"]|' +
         `${ROOT}>>[data-action="weird\\"name"]`,
@@ -147,14 +146,14 @@ describe("flowAction / flowField", () => {
     // escapes (newline → `\a `, DEL → `\7f `, NEL → `\85 `), NUL becomes
     // U+FFFD.
     const fake = fakePage();
-    expect(desc(flowAction(fake.page, "line\nbreak"))).toContain(
+    expect(desc(loginAction(fake.page, "line\nbreak"))).toContain(
       'css:zl-button[action="line\\a break"]',
     );
-    expect(desc(flowAction(fake.page, "nul\0mid"))).toContain('css:zl-button[action="nul�mid"]');
-    expect(desc(flowAction(fake.page, "del\x7Fend"))).toContain(
+    expect(desc(loginAction(fake.page, "nul\0mid"))).toContain('css:zl-button[action="nul�mid"]');
+    expect(desc(loginAction(fake.page, "del\x7Fend"))).toContain(
       'css:zl-button[action="del\\7f end"]',
     );
-    expect(desc(flowAction(fake.page, "nel\u0085end"))).toContain(
+    expect(desc(loginAction(fake.page, "nel\u0085end"))).toContain(
       'css:zl-button[action="nel\\85 end"]',
     );
   });
@@ -173,7 +172,7 @@ describe("loginWithPassword", () => {
     ]);
   });
 
-  it("skips the identifier submit when the flow renders a combined step", async () => {
+  it("skips the identifier submit when the login asks for both on one screen", async () => {
     const fake = fakePage((target) => target.includes("zitadel-input-password"));
     await loginWithPassword(fake.page, { email: "a@example.test", password: "pw" });
 
@@ -201,14 +200,19 @@ describe("loginWithPasskey", () => {
 });
 
 describe("registration ceremonies", () => {
-  // Default flow: split steps, so no password field until the final step;
-  // no select/checkbox controls; the registration-step barrier and the
-  // optional email refill render.
-  const defaultFlowVisibility = (target: string) =>
+  // The default login: split screens, so no password field until the last one,
+  // and no select/checkbox controls.
+  const defaultVisibility = (target: string) =>
     !target.includes("zitadel-input-password") && !target.includes("zitadel-select-");
+  const toRegistration = [
+    { op: "waitFor", target: `${action("register")}|${REGISTRATION_STEP}` },
+    { op: "click", target: action("register") },
+    { op: "waitFor", target: REGISTRATION_STEP },
+    { op: "fill", target: EMAIL, value: "new@example.test" },
+  ];
 
   it("registerWithPassword walks the default registration path", async () => {
-    const fake = fakePage(defaultFlowVisibility);
+    const fake = fakePage(defaultVisibility);
     await registerWithPassword(fake.page, {
       email: "new@example.test",
       password: "pw",
@@ -216,10 +220,7 @@ describe("registration ceremonies", () => {
     });
 
     expect(fake.ops).toEqual([
-      { op: "fill", target: EMAIL, value: "new@example.test" },
-      { op: "click", target: action("submit") },
-      { op: "waitFor", target: REGISTRATION_STEP },
-      { op: "fill", target: EMAIL, value: "new@example.test" },
+      ...toRegistration,
       { op: "fill", target: field("givenName", "/given.?name/i"), value: "Ada" },
       { op: "click", target: action("submit") },
       { op: "fill", target: PASSWORD, value: "pw" },
@@ -227,41 +228,45 @@ describe("registration ceremonies", () => {
     ]);
   });
 
+  it("registerWithPassword submits once when the password is on the same screen", async () => {
+    const fake = fakePage((target) => !target.includes("zitadel-select-"));
+    await registerWithPassword(fake.page, { email: "new@example.test", password: "pw" });
+
+    expect(fake.ops).toEqual([
+      ...toRegistration,
+      { op: "fill", target: PASSWORD, value: "pw" },
+      { op: "click", target: action("submit") },
+    ]);
+  });
+
   it("registerWithPasskey takes the registration step's passkey action", async () => {
-    const fake = fakePage(defaultFlowVisibility);
+    const fake = fakePage(defaultVisibility);
     await registerWithPasskey(fake.page, { email: "new@example.test" });
 
     expect(fake.ops).toEqual([
-      { op: "fill", target: EMAIL, value: "new@example.test" },
-      { op: "click", target: action("submit") },
-      { op: "waitFor", target: REGISTRATION_STEP },
-      { op: "fill", target: EMAIL, value: "new@example.test" },
+      ...toRegistration,
       { op: "click", target: action("passkey_register") },
     ]);
   });
 
-  it("takes an explicit register action when the entry step is combined", async () => {
-    // Password visible on the entry step: submitting would attempt a
-    // password sign-in, so the ceremony must use the register navigation.
-    const fake = fakePage(
-      (target) => target.includes("zitadel-input-password") || target.includes("passkey_register"),
-    );
+  it("starts right away on a page that opened on the sign-up", async () => {
+    const fake = fakePage((target) => target.includes("zitadel-action-sign_in"));
     await registerWithPasskey(fake.page, { email: "new@example.test" });
 
+    // The union that waits for either screen is visible, the sign-in's link
+    // to the sign-up alone is not.
     expect(fake.ops).toEqual([
-      { op: "fill", target: EMAIL, value: "new@example.test" },
-      { op: "click", target: action("register") },
-      { op: "waitFor", target: REGISTRATION_STEP },
+      toRegistration[0],
+      toRegistration[3],
       { op: "click", target: action("passkey_register") },
     ]);
   });
 
   it("picks the profile control verb by value type and rendered control", async () => {
     const visible = (target: string) =>
-      target.includes("passkey_register") ||
+      target.includes("zitadel-action-sign_in") ||
       target.includes("zitadel-select-country") ||
       target.includes("zitadel-checkbox-newsletter") ||
-      target.includes("zitadel-input-email") ||
       target.includes("zitadel-input-givenName");
     const fake = fakePage(visible);
     await registerWithPasskey(fake.page, {
@@ -273,11 +278,7 @@ describe("registration ceremonies", () => {
       ],
     });
 
-    expect(fake.ops).toEqual([
-      { op: "fill", target: EMAIL, value: "new@example.test" },
-      { op: "click", target: action("submit") },
-      { op: "waitFor", target: REGISTRATION_STEP },
-      { op: "fill", target: EMAIL, value: "new@example.test" },
+    expect(fake.ops.slice(2)).toEqual([
       { op: "selectOption", target: "testid:zitadel-select-country", value: "CH" },
       {
         op: "fill",
