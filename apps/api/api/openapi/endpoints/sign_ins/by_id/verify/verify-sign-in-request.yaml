@@ -12,7 +12,9 @@ properties:
   identifier:
     type: string
     maxLength: 320
-    description: The login name the person typed, with a `password`.
+    description: |
+      The login name the person typed, with a `password`. You can leave it out
+      after a passkey, which says who the person is.
     example: maya@acme.com
   password:
     type: string

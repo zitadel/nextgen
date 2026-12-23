@@ -142358,7 +142358,8 @@ func (*VerifySignInNotFound) verifySignInRes() {}
 type VerifySignInRequest struct {
 	Origin AppOrigin       `json:"origin"`
 	Client OptSignInClient `json:"client"`
-	// The login name the person typed, with a `password`.
+	// The login name the person typed, with a `password`. You can leave it out after a passkey, which says
+	// who the person is.
 	Identifier OptString `json:"identifier"`
 	// The password the person typed. Keep it out of your logs.
 	Password OptString            `json:"password"`

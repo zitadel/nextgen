@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"slices"
 	"time"
@@ -380,6 +381,9 @@ func (s *signInService) askNewPasskey(ctx context.Context, rawOrigin string, att
 	if err != nil {
 		return nil, domain.ErrOriginInvalid().WithParent(err)
 	}
+	if !passkeysRunOn(origin) {
+		return nil, domain.ErrOriginInvalid().WithMessage(passkeyOriginMessage)
+	}
 	plain, err := json.Marshal(user)
 	if err != nil {
 		return nil, domain.ErrInternal(err)
@@ -443,10 +447,22 @@ func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *doma
 }
 
 func (s *signInService) provePassword(ctx context.Context, attempt *domain.AuthAttempt, proof SignInProof, allowed []string) (*domain.AuthAttempt, error) {
-	if proof.Identifier == "" {
+	var err error
+	proven := attempt.IsCompleted() || attempt.RequirementsUnmet
+	switch {
+	case proven && proof.Identifier == "":
+		// An earlier check, a passkey, says who signs in.
+	case proven:
+		var named *domain.User
+		named, err = resolveDesignatedUser(ctx, s.db.Statements(), attempt.ProjectID, proof.Identifier, false, "sign_in")
+		if errors.Is(err, errIdentifierUnresolved) || (err == nil && named.ID != attempt.ResolvedUserID()) {
+			err = domain.ErrAuthAttemptProofRejected(nil)
+		}
+	case proof.Identifier == "":
 		return nil, domain.ErrRequestInvalid().WithMessage("a password needs the identifier it belongs to")
+	default:
+		attempt, err = s.answer(ctx, attempt, UserChallenge{}, UserProof{LoginName: proof.Identifier})
 	}
-	attempt, err := s.answer(ctx, attempt, UserChallenge{}, UserProof{LoginName: proof.Identifier})
 	if err == nil {
 		allowed, err = s.ownMethods(ctx, attempt, allowed)
 	}
@@ -616,13 +632,27 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 	for _, method := range methods {
 		action := SignInAction{Type: method}
 		if method == SignInMethodPasskey {
+			if !passkeysRunOn(origin) {
+				continue
+			}
 			if action, err = s.passkeyCeremony(ctx, attempt, ceremony); err != nil {
 				return nil, err
 			}
 		}
 		result.Actions = append(result.Actions, action)
 	}
+	if len(result.Actions) == 0 {
+		return nil, domain.ErrOriginInvalid().WithMessage(passkeyOriginMessage)
+	}
 	return result, nil
+}
+
+const passkeyOriginMessage = "origin: a passkey needs a page on a domain name or localhost, not on an IP address"
+
+// passkeysRunOn reports whether browsers run passkeys on the origin: they bind
+// one to a domain name, and refuse an IP address.
+func passkeysRunOn(origin *url.URL) bool {
+	return net.ParseIP(origin.Hostname()) == nil
 }
 
 // passkeyCeremony issues the challenge and answers the action that runs it.
@@ -773,6 +803,11 @@ func (s *signInService) ownMethods(ctx context.Context, attempt *domain.AuthAtte
 	enabled, err := pinnedSignInMethods(ctx, stmts, attempt.ProjectID, user.SchemaURL)
 	if err != nil {
 		return nil, err
+	}
+	if enabled.Unpinned {
+		// What another schema enables says nothing about the users of one that
+		// was taken out of the configuration.
+		return nil, nil
 	}
 	var own []string
 	for _, method := range allowed {

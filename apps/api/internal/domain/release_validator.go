@@ -97,10 +97,24 @@ func validateReleaseSignUpChallenge(content ReleaseContent) error {
 // flowSignsUp reports whether a step of the flow creates a user that has to
 // spend the sign-up proof: with its fields, or with a passkey.
 func flowSignsUp(flow *FlowDefinition) bool {
-	_, registers := flow.Purposes[FlowDefinitionPurposeRegister]
+	registers := flowServesRegister(flow)
 	return slices.ContainsFunc(flow.Steps, func(step FlowDefinitionStep) bool {
 		return step.OnSuccessSpec().SpendsSignupProof || registers && slices.ContainsFunc(step.Actions, func(action FlowStepAction) bool {
 			return action.Kind == FlowActionKindPasskeyRegister
+		})
+	})
+}
+
+// flowServesRegister reports whether the flow has an entry step for register, or
+// routes an outcome of a sign-in that changes to it.
+func flowServesRegister(flow *FlowDefinition) bool {
+	if _, ok := flow.Purposes[FlowDefinitionPurposeRegister]; ok {
+		return true
+	}
+	return slices.ContainsFunc(flow.Steps, func(step FlowDefinitionStep) bool {
+		return slices.ContainsFunc([]string{FlowImplicitOutcomeUserNotFound, FlowImplicitOutcomeSSOUserNotFound}, func(outcome string) bool {
+			t, ok := step.Transitions[outcome]
+			return ok && t.IsCurrentFlow() && t.Purpose == nil
 		})
 	})
 }

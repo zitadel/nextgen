@@ -34398,7 +34398,7 @@
           "identifier": {
             "type": "string",
             "maxLength": 320,
-            "description": "The login name the person typed, with a `password`.",
+            "description": "The login name the person typed, with a `password`. You can leave it out\nafter a passkey, which says who the person is.\n",
             "example": "maya@acme.com"
           },
           "password": {
