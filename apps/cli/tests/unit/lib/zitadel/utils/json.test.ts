@@ -55,18 +55,18 @@ describe("toJsonObject", () => {
   it("hands back a JSON object as it is", () => {
     const body = { name: "default-login" };
 
-    expect(toJsonObject(body, "The flow")).toBe(body);
+    expect(toJsonObject(body, "The schema")).toBe(body);
   });
 
   it.each([[["list"]], ["text"], [{ nested: Number.POSITIVE_INFINITY }]])(
     "refuses %j, naming what it is",
     (value) => {
       const error = thrownBy(() => {
-        return toJsonObject(value, "The flow");
+        return toJsonObject(value, "The schema");
       });
 
       expect(error).toBeInstanceOf(ConfigError);
-      expect(error).toMatchObject({ message: "The flow is not a JSON object" });
+      expect(error).toMatchObject({ message: "The schema is not a JSON object" });
     },
   );
 });

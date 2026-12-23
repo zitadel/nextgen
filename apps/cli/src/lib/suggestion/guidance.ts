@@ -60,8 +60,8 @@ export class Guidance {
   customizeAndPublish(): string[] {
     return [
       "Customize what you ask for and how people sign in: edit .zitadel/schemas/ to change " +
-        "the information you collect, and .zitadel/flows/ to change the sign-up/sign-in " +
-        "experience. Each folder has a README with examples.",
+        "the information you collect and which sign-in methods are on, and .zitadel/policies/ " +
+        "to change the rules. Each folder has a README with examples.",
       `See your changes before they go live: ${this.suggest({ id: "deploy", flags: { dryRun: true } })} to ` +
         `preview, then ${this.suggest({ id: "deploy", flags: { message: WHAT_CHANGED } })} to publish. The project ` +
         "serves only what is deployed, so an edit takes effect once you deploy it.",

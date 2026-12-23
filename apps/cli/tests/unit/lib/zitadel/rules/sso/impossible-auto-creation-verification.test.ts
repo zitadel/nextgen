@@ -4,7 +4,6 @@ import { aSchemaListing } from "@tests/helpers/schemas";
 import {
   ACME,
   CONNECTION_PATH,
-  FLOW_PATH,
   SCHEMA_FILE,
   SCHEMA_PATH,
   aRequiringSchema,
@@ -24,8 +23,8 @@ describe("sso/impossible-auto-creation-verification", () => {
         }),
         { schemas: { [SCHEMA_FILE]: aRequiringSchema() } },
       ),
-      file: FLOW_PATH,
-      message: `step "identifier": "acme" creates users automatically, but ${SCHEMA_PATH} requires unique "email" and verified_claims of ${CONNECTION_PATH} has no entry for "email"`,
+      file: CONNECTION_PATH,
+      message: `"acme" creates users automatically, but ${SCHEMA_PATH} requires unique "email" and verified_claims has no entry for "email"`,
     },
   ] satisfies readonly {
     readonly rule: string;

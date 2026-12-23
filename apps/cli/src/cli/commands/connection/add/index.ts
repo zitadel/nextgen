@@ -95,7 +95,7 @@ export default class ConnectionAdd extends SignInMethodCommand {
         { blankAsValue: true },
       ),
     })({
-      description: "With oidc: name of the connection. Schemas and flows refer to it by this.",
+      description: "With oidc: name of the connection. Schemas refer to it by this.",
     }),
     "display-name": Flags.custom<string>({
       parse: accepts(parseDisplayName, { blankAsValue: true }),
@@ -153,8 +153,8 @@ export default class ConnectionAdd extends SignInMethodCommand {
   }
 
   /**
-   * Add the provider to the schema and its login flows, and publish its
-   * credentials to the project.
+   * Add the provider to the schema, and publish its credentials to the
+   * project.
    *
    * @remarks
    * The steps run in the order they are added: read what the run is about,
@@ -164,7 +164,7 @@ export default class ConnectionAdd extends SignInMethodCommand {
    * @param input.flags - The provider, its settings, the schema and the environment flags.
    * @returns The result.
    * @throws {@link ZitadelError} When no provider is named, a setting is
-   *   refused, the schema cannot be chosen, or no flow can offer the provider.
+   *   refused, or the schema cannot be chosen.
    */
   private async wizard({
     flags: given,
@@ -204,12 +204,7 @@ export default class ConnectionAdd extends SignInMethodCommand {
           },
         }),
       )
-      .step(
-        new SelectConnection({
-          ask: this.ask,
-          dryRun: this.dryRun,
-        }),
-      )
+      .step(new SelectConnection({ ask: this.ask }))
       .step(
         new PlanChange({
           ask: this.ask,

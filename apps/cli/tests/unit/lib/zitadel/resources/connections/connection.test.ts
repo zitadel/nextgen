@@ -611,7 +611,7 @@ describe("Connection.withEndpoints", () => {
     it("leaves the connection as it is", () => {
       const pointed = google.withEndpoints({});
 
-      expect(pointed).toEqual({ document: google, changed: false, skipped: [] });
+      expect(pointed).toEqual({ document: google, changed: false });
     });
   });
 });

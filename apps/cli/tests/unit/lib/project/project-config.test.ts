@@ -83,12 +83,12 @@ describe("ProjectConfig", () => {
     expect((await configOf(data)).rendererId).toBe(expected);
   });
 
-  it("reads the preset and the use case when they are strings", async () => {
-    const config = await configOf({ preset: "passwordless", useCase: "b2b" });
+  it("reads the use case when it is a string", async () => {
+    const config = await configOf({ useCase: "b2b" });
     const bare = await configOf({});
 
-    expect([config.preset, config.useCase]).toEqual(["passwordless", "b2b"]);
-    expect([bare.preset, bare.useCase]).toEqual([undefined, undefined]);
+    expect(config.useCase).toBe("b2b");
+    expect(bare.useCase).toBeUndefined();
   });
 
   it("reads the server it lives on, else nothing", async () => {

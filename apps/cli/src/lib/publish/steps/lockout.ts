@@ -1,9 +1,7 @@
 import type { Credential, QueriedUser, UserQuery } from "@/lib/backend";
 import { isCancellation } from "@/lib/errors";
-import { isObject } from "@/lib/json";
 import { mapBounded } from "@/lib/map-bounded";
-import type { Lockout, Step, StepContext, StepResult } from "@/lib/publish/pipeline";
-import type { Suggestion } from "@/lib/suggestion";
+import type { Step, StepContext, StepResult } from "@/lib/publish/pipeline";
 import { warnings } from "@/lib/ui";
 import { BrokenFile, isJsonObject, isJsonValue, type JsonObject, UserSchema } from "@/lib/zitadel";
 
@@ -18,12 +16,12 @@ const PAGE_SIZE = 100;
 const SCAN_CAP = 1000;
 
 /**
- * The most stranded users whose identity links are looked up.
+ * The most users of one schema whose credentials are looked up.
  */
-const LINK_CHECKS = 200;
+const CREDENTIAL_CHECKS = 200;
 
 /**
- * Identity-link reads in flight at once.
+ * Credential reads in flight at once.
  */
 const CONCURRENCY = 10;
 
@@ -38,117 +36,49 @@ const CREDENTIALS: readonly Credential[] = ["password", "passkey", "sso"];
 type UserFilter = NonNullable<UserQuery["filter"]>[number];
 
 /**
- * A flow the engine can select: the object type of its schema, and the
- * identifier its login path looks users up by, when it collects one.
- */
-type Served = {
-  /**
-   * The object type of the flow's schema.
-   */
-  readonly schema: string;
-
-  /**
-   * The property the login path looks users up by; `undefined` when it collects none.
-   */
-  readonly identifier: string | undefined;
-};
-
-/**
  * What a scan found, whose users it only partly read without finding anything,
  * and whether a request failed.
  */
 type Scan = {
-  readonly warnings: readonly Lockout[];
+  readonly lockouts: readonly string[];
   readonly partial: readonly string[];
   readonly failed: boolean;
 };
 
 /**
- * A schema as the project lists it: its object type, designated identifier and
- * the ways in it enables.
+ * A schema revision as the project lists it: its object type and the ways in it
+ * enables.
  */
 type SchemaInfo = {
   readonly objectType: string;
-  readonly identifier: string | undefined;
   readonly methods: readonly Credential[];
 };
 
 /**
- * A schema whose users this release takes a way to sign in from, and the ways it keeps.
+ * A schema whose users this release takes a way to sign in from.
  */
 type MethodChange = {
   readonly objectType: string;
-  readonly disabled: readonly Credential[];
-  readonly kept: readonly Credential[];
+
+  /**
+   * The ways in the live release has and this one does not.
+   */
+  readonly lost: readonly Credential[];
+
+  /**
+   * The ways in this release has; `undefined` when it leaves the schema out.
+   */
+  readonly kept: readonly Credential[] | undefined;
 };
 
 /**
- * The project's schemas by revision id and by object type.
+ * What this release takes from the users of the live one, and why that is not
+ * all known, if it is not.
  */
-type Listing = {
-  readonly byId: ReadonlyMap<string, SchemaInfo>;
-
-  /**
-   * The newest revision of each object type, which is what a flow naming the
-   * object type runs on.
-   */
-  readonly byObjectType: ReadonlyMap<string, SchemaInfo>;
-};
-
-/**
- * The project's listing, read on first use, or nothing when it could not be read.
- */
-type Names = () => Promise<Listing | undefined>;
-
-/**
- * What a flow came to when its schema was looked up.
- */
-type FlowLookup =
-  | { readonly kind: "served"; readonly flow: Served }
-  | { readonly kind: "ignored" }
-  | { readonly kind: "unresolved" }
-  | { readonly kind: "unreadable" };
-
-/**
- * The flows the engine can select, and why the unserved check cannot run, if
- * it cannot.
- */
-type ServedFlows = {
-  readonly flows: readonly Served[];
-
-  /**
-   * Whether a flow names a schema neither the release nor the project holds.
-   */
-  readonly unresolved: boolean;
-
-  /**
-   * Whether the listing that would say so could not be read.
-   */
-  readonly unreadable: boolean;
-};
-
-/**
- * What the live release's schemas say about the methods this release disables.
- */
-type DisabledMethods = {
+type MethodChanges = {
   readonly changes: readonly MethodChange[];
-  readonly unreadable: boolean;
+  readonly note?: string;
 };
-
-/**
- * A release live on a primary origin: whether it pins a flow, and the schema
- * revisions it pins.
- */
-type LiveRelease = {
-  readonly pinsFlow: boolean;
-  readonly schemas: readonly string[];
-};
-
-/**
- * The releases live on the primary origins, read on first use, or nothing when
- * they could not be read.
- */
-type Live = () => Promise<readonly LiveRelease[] | undefined>;
 
 /**
  * Some of the users a query matches, and whether there were more.
@@ -159,52 +89,35 @@ type ReadUsers = {
 };
 
 /**
- * Users stranded on one schema, and how many of them have a provider linked.
- */
-type Stranded = {
-  readonly name: string | typeof UNNAMED;
-  readonly users: number;
-  readonly linked: number;
-};
-
-/**
- * A scan with nothing to report.
- */
-const NOTHING: Scan = { warnings: [], partial: [], failed: false };
-
-/**
- * What stranded users are counted under when their schema could not be named.
- */
-const UNNAMED = Symbol("unnamed");
-
-/**
  * Only active users can sign in, so only they can be locked out.
  */
 const ACTIVE: UserFilter = { field: "status", operation: "equals", value: "active" };
 
 /**
+ * What is said when the live release's schemas could not be read.
+ */
+const UNREADABLE =
+  "Skipped the check for existing users this release leaves unable to sign in: the live release's schemas could not be read.";
+
+/**
  * Find the users who exist today that this deploy leaves unable to sign in. A
- * deploy that passes validation can still lock people out, because the flow
- * and the schema are judged without the users they will meet:
+ * deploy that passes validation can still lock people out, because the schemas
+ * are judged without the users they will meet:
  *
- * - a schema whose designated identifier (`x-identifier`) is a property the
- *   existing users of that schema do not carry sends them to registration when
- *   they type their old identifier, once a step on the login path collects it;
- * - users of a schema that no flow in the release serves cannot sign in through
- *   a flow (one moved to another schema leaves them there), and those with a
- *   linked provider account cannot continue an SSO sign-in either. A project
- *   that has no flow and had none live draws its login itself, so nothing is
- *   taken from its users;
  * - users whose only credential is a method this release disables on their
- *   schema (a passkey, once passkeys are off) have nothing left to sign in with.
+ *   schema (a passkey, once passkeys are off) have nothing left to sign in with;
+ * - users of a schema this release leaves out cannot sign in at all, and cannot
+ *   be moved to another schema.
  *
- * All are read from the users the project holds now, so they hold whatever
- * the previous release said. What it finds is handed back as `lockouts`, which
- * the deploy does not publish without consent: a person is asked, and with
- * nobody to ask it takes `--force`, for a deploy that does this on purpose or
- * after migrating the users. What the check could not finish is only a
- * warning: it is best effort, as it only needs read access, and a failing read
- * must never fail a deploy.
+ * A changed `x-identifier` locks nobody out: users keep the schema revision
+ * they were created under, and its own designation finds them.
+ *
+ * Both are read from the users the project holds now. What it finds is handed
+ * back as `lockouts`, which the deploy does not publish without consent: a
+ * person is asked, and with nobody to ask it takes `--force`, for a deploy that
+ * does this on purpose. What the check could not finish is only a warning: it is
+ * best effort, as it only needs read access, and a failing read must never fail
+ * a deploy.
  */
 export const lockoutStep: Step = {
   name: "lockout",
@@ -212,14 +125,7 @@ export const lockoutStep: Step = {
   async run(ctx: StepContext): Promise<StepResult | undefined> {
     // Branding, policies and connections cannot lock anyone out. Without a
     // diff to say so, the check runs.
-    // A flow whose schema the release does not carry runs on the server's
-    // newest revision, which a clean diff says nothing about.
-    if (
-      ctx.learned?.schemasOrFlowsChanged === false &&
-      !ctx.config.flows.all.some((flow) => {
-        return flow.userSchema !== undefined && ctx.config.flows.findSchemaOf(flow) === undefined;
-      })
-    ) {
+    if (ctx.learned?.schemasChanged === false) {
       return undefined;
     }
     try {
@@ -246,113 +152,13 @@ export const lockoutStep: Step = {
 };
 
 /**
- * Several scans as one.
- *
- * @param scans - The scans.
- * @returns Every warning and partial schema, and whether any request failed.
- */
-function merged(scans: readonly Scan[]): Scan {
-  return {
-    warnings: scans.flatMap((scan) => {
-      return scan.warnings;
-    }),
-    partial: scans.flatMap((scan) => {
-      return scan.partial;
-    }),
-    failed: scans.some((scan) => {
-      return scan.failed;
-    }),
-  };
-}
-
-/**
- * The project's listing, read once on first use.
- *
- * @remarks
- * Names are only needed for flows that name a schema by id and for the SSO
- * warning, so they are read on first use, and a failed read costs the names.
- * The read is remembered so every scan shares one request.
- *
- * @param ctx - The step's context.
- * @returns The listing, read on first use.
- */
-function lazyNames(ctx: StepContext): Names {
-  // biome-ignore lint/plugin: the memoised read, started on first use
-  let listed: Promise<Listing | undefined> | undefined;
-  return () => {
-    listed ??= objectTypes(ctx).catch(() => {
-      return undefined;
-    });
-    return listed;
-  };
-}
-
-/**
- * The live releases, read once on first use, as {@link lazyNames} reads the schemas.
- *
- * @param ctx - The step's context.
- * @returns The live releases, read on first use.
- */
-function lazyLive(ctx: StepContext): Live {
-  // biome-ignore lint/plugin: the memoised read, started on first use
-  let read: Promise<readonly LiveRelease[] | undefined> | undefined;
-  return () => {
-    read ??= liveReleases(ctx);
-    return read;
-  };
-}
-
-/**
- * Whether the application signs its users in without a flow: neither this
- * release nor a live one has any.
- *
- * @param ctx - The step's context.
- * @param live - The live releases, read on first use.
- * @returns Whether no flow serves or served a sign-in; `false` when the live
- *   releases could not be read.
- */
-async function drawsOwnLogin(ctx: StepContext, live: Live): Promise<boolean> {
-  if (ctx.config.flows.all.length > 0) {
-    return false;
-  }
-  const releases = await live();
-  return (
-    releases !== undefined &&
-    !releases.some((release) => {
-      return release.pinsFlow;
-    })
-  );
-}
-
-/**
- * Why the unserved-schema check cannot run, if it cannot.
- *
- * @remarks
- * A release with no flow definitions runs it like any other when a live one has
- * some: the server serves only what a release pins, so such a release takes the
- * flow's sign-in from every user.
- *
- * @param served - The flows served, and what kept a flow's schema unknown.
- * @returns The note saying why it was skipped, or `undefined` when it runs.
- */
-function unservedSkipped(served: ServedFlows): string | undefined {
-  if (served.unreadable) {
-    return "Skipped the check for users of schemas no flow serves: the project's schemas could not be read.";
-  }
-  if (served.unresolved) {
-    return "Skipped the check for users of schemas no flow serves: a flow names a schema that this release does not define.";
-  }
-  return undefined;
-}
-
-/**
  * What the lockout check found, and what it could not do.
  */
 type Found = {
   /**
    * Each group of existing users the deploy leaves unable to sign in.
    */
-  readonly lockouts: readonly Lockout[];
+  readonly lockouts: readonly string[];
 
   /**
    * What the check could not finish, so a clean result is not proof.
@@ -367,425 +173,142 @@ type Found = {
  * @returns The lockouts and the notes.
  */
 async function findLockouts(ctx: StepContext): Promise<Found> {
-  const names = lazyNames(ctx);
-  const live = lazyLive(ctx);
-  const served = await servedFlows(ctx, names);
-  const flows = served.flows;
-  const ssoSkipped = unservedSkipped(served);
-  const ownLogin = await drawsOwnLogin(ctx, live);
-  const disabling = await disabledMethods(ctx, names, flows, live);
-  // Every scan gets its own share of the cap up front, so none can starve
+  const { changes, note } = await methodChanges(ctx);
+  // Every schema gets its own share of the cap up front, so none can starve
   // another and the total stays within it.
-  const scanned = new Set(
-    flows
-      .filter((flow) => {
-        return flow.identifier !== undefined;
-      })
-      .map((flow) => {
-        return flow.schema;
-      }),
-  );
-  const share = Math.max(1, Math.floor(SCAN_CAP / (scanned.size + 1 + disabling.changes.length)));
-  // One scan failing must not discard what the other found.
-  const settled = await Promise.allSettled([
-    lookupWarnings(ctx, flows, share),
-    ssoSkipped === undefined && !ownLogin ? unservedWarnings(ctx, flows, names, share) : NOTHING,
-    credentialWarnings(ctx, disabling.changes, share),
-  ]);
-  const scans = settled.flatMap((outcome) => {
-    if (outcome.status !== "fulfilled") {
-      return [];
-    }
-    return [outcome.value];
+  const share = Math.max(1, Math.floor(SCAN_CAP / Math.max(1, changes.length)));
+  // One schema at a time, so at most CONCURRENCY users are read at once.
+  const scans = await mapBounded(changes, 1, (change) => {
+    return scanUsers(ctx, change, share);
   });
-  const scan = merged(scans);
+  const partial = scans.flatMap((scan) => {
+    return scan.partial;
+  });
+  const failed = scans.some((scan) => {
+    return scan.failed;
+  });
   // A clean result must not look the same as a check that did not run fully.
-  const rejected = settled.some((outcome) => {
-    return outcome.status === "rejected";
-  });
-  const failedNote =
-    rejected || scan.failed
-      ? [
-          "Could not finish checking existing users for sign-in lockouts: a request to the server failed.",
-        ]
-      : [];
-  const skippedNote = ssoSkipped === undefined ? [] : [ssoSkipped];
-  const disablingNote = disabling.unreadable
-    ? [
-        "Skipped the check for users whose only way to sign in this release disables: the live release's schemas could not be read.",
-      ]
-    : [];
-  const partialNote =
-    scan.partial.length > 0
-      ? [
-          `Checked only some of the users of ${scan.partial.join(", ")} for sign-in lockouts (the read limit was reached), so a clean result is not proof.`,
-        ]
-      : [];
   return {
-    lockouts: scan.warnings,
-    notes: [...failedNote, ...skippedNote, ...disablingNote, ...partialNote],
+    lockouts: scans.flatMap((scan) => {
+      return scan.lockouts;
+    }),
+    notes: [
+      ...(failed
+        ? [
+            "Could not finish checking existing users for sign-in lockouts: a request to the server failed.",
+          ]
+        : []),
+      ...(note === undefined ? [] : [note]),
+      ...(partial.length > 0
+        ? [
+            `Checked only some of the users of ${partial.join(", ")} for sign-in lockouts (the read limit was reached), so a clean result is not proof.`,
+          ]
+        : []),
+    ],
   };
 }
 
 /**
- * The flows the engine can select, each against the object type of its schema.
+ * The schemas whose revision in a live release enables a way to sign in that
+ * this release does not.
  *
  * @remarks
- * A flow's `user_schema` is an object type, or a schema id or `$id` URL that
- * the server resolves to one. A schema the release carries is resolved the way
- * the configuration resolves it, and any other through the project's listing.
- *
- * Only the schema's designated identifier performs a lookup, and only when a
- * step on the login path ({@link Flow.loginFields}) collects it. The release
- * pins the newest revision, so a revision id only names the object type: the
- * release's own schema decides the identifier (and may have none), and the
- * newest listed revision decides it only for a schema the release does not
- * carry.
+ * The live release is the baseline, not the newest revision listed: a schema
+ * switched off and back on again pins an older revision. A schema nothing live
+ * pins has nobody signing in to strand, and nothing deployed means nothing to
+ * compare. Every primary origin's release counts, since a method any of them
+ * enables is in use.
  *
  * @param ctx - The step's context.
- * @param names - The project's schemas, read on first use.
- * @returns The flows served, whether a flow names a schema neither the release
- *   nor the project holds, and whether the listing that would say so could not
- *   be read.
+ * @returns Each schema's lost and kept methods, and what could not be told.
  */
-async function servedFlows(ctx: StepContext, names: Names): Promise<ServedFlows> {
-  // One flow at a time: the first to need the listing reads it for the rest.
-  const lookups = await mapBounded(ctx.config.flows.all, 1, async (flow): Promise<FlowLookup> => {
-    const reference = flow.userSchema;
-    if (reference === undefined) {
-      return { kind: "ignored" };
-    }
-    const carried = ctx.config.flows.findSchemaOf(flow)?.objectType;
-    const listing = carried === undefined ? await names() : undefined;
-    const listed = listing?.byId.get(reference) ?? listing?.byObjectType.get(reference);
-    const schema = carried ?? listed?.objectType;
-    if (schema === undefined) {
-      // Without the listing it is not known whether the schema exists.
-      if (listing === undefined) {
-        return { kind: "unreadable" };
-      }
-      return { kind: "unresolved" };
-    }
-    const bundled = ctx.config.schemas.all.find((candidate) => {
-      return candidate.objectType === schema;
-    });
-    const identifier =
-      bundled === undefined ? listing?.byObjectType.get(schema)?.identifier : bundled.identifier;
-    const looksUp = identifier !== undefined && flow.loginFields.has(identifier);
-    return {
-      kind: "served",
-      flow: { schema, identifier: looksUp ? identifier : undefined },
-    };
-  });
-  return {
-    flows: lookups.flatMap((lookup) => {
-      if (lookup.kind !== "served") {
-        return [];
-      }
-      return [lookup.flow];
-    }),
-    unresolved: lookups.some((lookup) => {
-      return lookup.kind === "unresolved";
-    }),
-    unreadable: lookups.some((lookup) => {
-      return lookup.kind === "unreadable";
-    }),
-  };
-}
-
-/**
- * A field the login flow looks users up by that the users of its schema lack.
- *
- * @param ctx - The step's context.
- * @param flows - The flows served.
- * @param share - The most users this scan reads per schema.
- * @returns What the scan found.
- */
-async function lookupWarnings(
-  ctx: StepContext,
-  flows: readonly Served[],
-  share: number,
-): Promise<Scan> {
-  // The designated identifier belongs to the schema, so there is one per schema.
-  const lookups = [
-    ...new Map(
-      flows.flatMap((flow): readonly (readonly [string, string])[] => {
-        if (flow.identifier === undefined) {
-          return [];
-        }
-        return [[flow.schema, flow.identifier]];
-      }),
-    ),
-  ];
-  const scans = await mapBounded(lookups, CONCURRENCY, async (lookup): Promise<Scan> => {
-    const objectType = lookup[0];
-    const identifier = lookup[1];
-    try {
-      const read = await readUsers(
-        ctx,
-        [{ field: "schema_object_type", operation: "equals", value: objectType }, ACTIVE],
-        share,
-      );
-      const missing = read.users.filter((user) => {
-        return !carries(user, identifier);
-      });
-      if (missing.length === 0) {
-        const partial = read.truncated ? [quote(objectType)] : [];
-        return { warnings: [], partial, failed: false };
-      }
-      const missingCount = count(missing.length, read.truncated);
-      const userCount = count(read.users.length, read.truncated);
-      const users = plural(read.users.length, "user");
-      const fix: Suggestion = {
-        id: "user:update",
-        args: { id: "<user_id>" },
-        flags: { schema: "<revision_id>", set: `attributes.${identifier}=<value>` },
-      };
-      return {
-        warnings: [
-          {
-            fix,
-            message: `${missingCount} of ${userCount} existing ${users} of ${quote(objectType)} ${new Intl.PluralRules("en").select(missing.length) === "one" ? "has" : "have"} no ${quote(identifier)}, the field the login flow looks users up by, so those who sign in with a password and type it are offered registration instead of being signed in. Move each user to the schema revision that defines it and set it in one update`,
-          },
-        ],
-        partial: [],
-        failed: false,
-      };
-    } catch {
-      // One schema's failed read must not discard the warnings of the others.
-      return { warnings: [], partial: [], failed: true };
-    }
-  });
-  return merged(scans);
-}
-
-/**
- * Users on a schema no flow serves any more, and which of them have a provider linked.
- *
- * @param ctx - The step's context.
- * @param flows - The flows served.
- * @param names - The project's schemas, read on first use.
- * @param share - The most users this scan reads.
- * @returns What the scan found.
- * @throws When the users cannot be read.
- */
-async function unservedWarnings(
-  ctx: StepContext,
-  flows: readonly Served[],
-  names: Names,
-  share: number,
-): Promise<Scan> {
-  const served = [
-    ...new Set(
-      flows.map((flow) => {
-        return flow.schema;
-      }),
-    ),
-  ];
-  const notServed = served.map((value): UserFilter => {
-    return { field: "schema_object_type", operation: "not_equals", value };
-  });
-  const read = await readUsers(ctx, [...notServed, ACTIVE], share);
-  // Every one of them is stranded, linked or not. The link read is one request
-  // per user, so only the first few are asked, and the SSO count says so.
-  const stranded = read.users;
-  const linkChecked = stranded.slice(0, LINK_CHECKS);
-  const linksPartial = stranded.length > LINK_CHECKS || read.truncated;
-  // Its own boundary: a link read that fails (a user deleted since the query)
-  // must not discard the other warnings, so it is `undefined` and only makes
-  // the count a lower bound.
-  const hasLink = await mapBounded(linkChecked, CONCURRENCY, async (user) => {
-    try {
-      // A user deleted since the query holds no links, which the service
-      // answers rather than raising: nothing to report for them.
-      return await ctx.users.hasIdentityLink(user.id);
-    } catch (error) {
-      if (isCancellation(error)) {
-        throw error;
-      }
-      return undefined;
-    }
-  });
-  const failed = hasLink.includes(undefined);
-  const linksUnsure = linksPartial || failed;
-  const listing = stranded.length > 0 ? await names() : undefined;
-  // Revisions of one schema share an object type, so they are one count.
-  const schemaOf = stranded.map((user) => {
-    return listing?.byId.get(user.schema)?.objectType ?? UNNAMED;
-  });
-  const counted = [...new Set(schemaOf)].map((name): Stranded => {
-    const indexes = schemaOf.flatMap((schema, index) => {
-      if (schema !== name) {
-        return [];
-      }
-      return [index];
-    });
-    const linked = indexes.filter((index) => {
-      return hasLink[index] === true;
-    });
-    return { name, users: indexes.length, linked: linked.length };
-  });
-  const warnings = counted.map((entry): Lockout => {
-    return { message: strandedWarning(entry, read.truncated, linksUnsure) };
-  });
-  const partial = read.truncated && warnings.length === 0 ? ["the schemas no flow serves"] : [];
-  return { warnings, partial, failed };
-}
-
-/**
- * The warning for the users stranded on one schema.
- *
- * @param entry - The schema, how many users it strands and how many are linked.
- * @param truncated - Whether the users were only partly read.
- * @param linksUnsure - Whether the links were only partly read.
- * @returns The warning.
- */
-function strandedWarning(entry: Stranded, truncated: boolean, linksUnsure: boolean): string {
-  const label =
-    typeof entry.name === "string" ? quote(entry.name) : "schemas whose names could not be read";
-  const users = `${count(entry.users, truncated)} existing ${plural(entry.users, "user")}`;
-  const sso =
-    entry.linked > 0
-      ? ` (${count(entry.linked, linksUnsure)} of them ${new Intl.PluralRules("en").select(entry.linked) === "one" ? "has" : "have"} an SSO link)`
-      : "";
-  return `${users} of ${label} ${new Intl.PluralRules("en").select(entry.users) === "one" ? "is" : "are"} on a schema no flow in this release uses${sso}, so they cannot sign in through a flow. Users cannot move between schemas, so keep or restore a flow on ${label}, unless your application signs them in with createSignIn.`;
-}
-
-/**
- * The schemas whose revision in the live release enables a way to sign in
- * that the revision this release pins does not.
- *
- * @remarks
- * Its own revision, or the newest one for a schema a flow names that the
- * release does not carry. The live release is the baseline, not the newest
- * revision listed: a schema switched off and back on again pins an older
- * revision. A schema nothing live pins has no users of the live login to
- * strand, and nothing deployed means nothing to compare.
- *
- * @param ctx - The step's context.
- * @param names - The project's schemas, read on first use.
- * @param flows - The flows served.
- * @param live - The live releases, read on first use.
- * @returns Each schema's disabled and kept methods, and whether the live
- *   schemas could not be read.
- */
-async function disabledMethods(
-  ctx: StepContext,
-  names: Names,
-  flows: readonly Served[],
-  live: Live,
-): Promise<DisabledMethods> {
-  // What each schema enables after this release: the release's own revision,
-  // or, for a schema a flow names that the release does not carry, the newest
-  // revision, which the server pins in its place.
-  const bundled = new Map(
-    ctx.config.schemas.all.flatMap(
-      (schema): readonly (readonly [string, readonly Credential[]])[] => {
-        const objectType = schema.objectType;
-        if (objectType === undefined) {
-          return [];
-        }
-        return [[objectType, credentialMethods(schema)]];
-      },
-    ),
-  );
-  const named = new Set(
-    flows.map((flow) => {
-      return flow.schema;
-    }),
-  );
-  const autoPinned = [...named].filter((objectType) => {
-    return !bundled.has(objectType);
-  });
-  if (bundled.size === 0 && autoPinned.length === 0) {
-    return { changes: [], unreadable: false };
+async function methodChanges(ctx: StepContext): Promise<MethodChanges> {
+  const pinned = await livePins(ctx);
+  if (pinned === undefined) {
+    return { changes: [], note: UNREADABLE };
   }
-  const releases = await live();
-  if (releases === undefined) {
-    return { changes: [], unreadable: true };
+  if (pinned.length === 0) {
+    return { changes: [] };
   }
-  if (releases.length === 0) {
-    return { changes: [], unreadable: false };
-  }
-  const listing = await names();
-  if (listing === undefined) {
-    return { changes: [], unreadable: true };
-  }
-  // Every primary origin's release counts: a method any of them enables is in
-  // use, with a flow or in a login the application draws itself.
-  const pinned = releases
-    .flatMap((release) => {
-      return release.schemas;
-    })
-    .map((id) => {
-      return listing.byId.get(id);
-    });
+  const listed = await listSchemas(ctx);
   // A live revision the listing does not show leaves its methods unknown.
-  const known = pinned.filter((info): info is SchemaInfo => {
-    return info !== undefined;
+  const live = pinned.flatMap((id) => {
+    return listed?.get(id) ?? [];
   });
-  if (known.length !== pinned.length) {
-    return { changes: [], unreadable: true };
+  if (live.length !== pinned.length) {
+    return { changes: [], note: UNREADABLE };
   }
-  const newest = autoPinned.flatMap(
-    (objectType): readonly (readonly [string, readonly Credential[]])[] => {
-      const info = listing.byObjectType.get(objectType);
-      if (info === undefined) {
-        return [];
-      }
-      return [[objectType, info.methods]];
-    },
+
+  const schemas = ctx.config.schemas.all;
+  const kept = new Map(
+    schemas.flatMap((schema): readonly (readonly [string, readonly Credential[]])[] => {
+      const objectType = schema.objectType;
+      return objectType === undefined ? [] : [[objectType, credentialMethods(schema)]];
+    }),
   );
-  const after = [...bundled, ...newest];
-  const changes = after.flatMap((entry): readonly MethodChange[] => {
-    const objectType = entry[0];
-    const kept = entry[1];
-    const enabled = known
-      .filter((info) => {
-        return info.objectType === objectType;
-      })
-      .flatMap((info) => {
-        return info.methods;
-      });
-    const disabled = [...new Set(enabled)].filter((method) => {
-      return !kept.includes(method);
-    });
-    if (disabled.length === 0) {
+  const objectTypes = [
+    ...new Set(
+      live.map((info) => {
+        return info.objectType;
+      }),
+    ),
+  ];
+  // Only the server learns the objectType of a schema at an address, so a
+  // schema that seems left out may be that one.
+  const external = schemas.find((schema) => {
+    return schema.isExternal;
+  });
+  const unknown =
+    external === undefined
+      ? []
+      : objectTypes.filter((objectType) => {
+          return !kept.has(objectType);
+        });
+  const changes = objectTypes.flatMap((objectType): readonly MethodChange[] => {
+    if (unknown.includes(objectType)) {
       return [];
     }
-    return [{ objectType, disabled, kept }];
+    const keeps = kept.get(objectType);
+    const lost = CREDENTIALS.filter((method) => {
+      return (
+        keeps?.includes(method) !== true &&
+        live.some((info) => {
+          return info.objectType === objectType && info.methods.includes(method);
+        })
+      );
+    });
+    return lost.length === 0 ? [] : [{ objectType, lost, kept: keeps }];
   });
-  return { changes, unreadable: false };
+  if (external === undefined || unknown.length === 0) {
+    return { changes };
+  }
+
+  return {
+    changes,
+    note: `Skipped the check for existing users of ${unknown.map(quote).join(", ")}: ${external.path} points at an address, and only the server learns which users its schema is for.`,
+  };
 }
 
 /**
- * The releases live on the primary origins: whether each pins a flow, and the
- * schema revisions it pins.
+ * The schema revisions the releases live on the primary origins pin.
  *
  * @param ctx - The step's context.
- * @returns The releases, or nothing when they could not be read.
+ * @returns Each revision's id, once, or nothing when the releases could not be read.
  * @throws When the person stopped the command.
  */
-async function liveReleases(ctx: StepContext): Promise<readonly LiveRelease[] | undefined> {
+async function livePins(ctx: StepContext): Promise<readonly string[] | undefined> {
   try {
     const deployments = await ctx.deployments.primary({ expand: ["release"] });
-    return deployments.flatMap((deployment): readonly LiveRelease[] => {
-      const pointers = deployment.release?.pointers;
-      if (pointers === undefined) {
-        return [];
-      }
-      const pinsFlow = pointers.some((pointer) => {
-        return pointer.kind === "flow_definition";
-      });
-      const schemas = pointers
+    const pins = deployments.flatMap((deployment) => {
+      return (deployment.release?.pointers ?? [])
         .filter((pointer) => {
           return pointer.kind === "schema";
         })
         .map((pointer) => {
           return pointer.revision_id;
         });
-      return [{ pinsFlow, schemas }];
     });
+    return [...new Set(pins)];
   } catch (error) {
     if (isCancellation(error)) {
       throw error;
@@ -795,8 +318,8 @@ async function liveReleases(ctx: StepContext): Promise<readonly LiveRelease[] | 
 }
 
 /**
- * Users who hold a credential of a method their schema loses and none of a
- * method it keeps.
+ * Find the users of one schema who hold a credential of a method it loses and
+ * none of a method it keeps.
  *
  * @remarks
  * A user who holds no credential at all could not sign in before either, so
@@ -804,80 +327,71 @@ async function liveReleases(ctx: StepContext): Promise<readonly LiveRelease[] | 
  * the first users are asked, and the count says so.
  *
  * @param ctx - The step's context.
- * @param changes - The schemas losing a method.
- * @param share - The most users this scan reads per schema.
+ * @param change - The schema and what it loses.
+ * @param share - The most users to read.
  * @returns What the scan found.
  */
-async function credentialWarnings(
-  ctx: StepContext,
-  changes: readonly MethodChange[],
-  share: number,
-): Promise<Scan> {
-  // One schema at a time, so at most CONCURRENCY users are read at once.
-  const scans = await mapBounded(changes, 1, async (change): Promise<Scan> => {
-    const objectType = change.objectType;
-    const disabled = change.disabled;
-    const kept = change.kept;
-    try {
-      const read = await readUsers(
-        ctx,
-        [{ field: "schema_object_type", operation: "equals", value: objectType }, ACTIVE],
-        share,
+async function scanUsers(ctx: StepContext, change: MethodChange, share: number): Promise<Scan> {
+  const { objectType, lost } = change;
+  const kept = change.kept ?? [];
+  try {
+    const read = await readUsers(
+      ctx,
+      [{ field: "schema_object_type", operation: "equals", value: objectType }, ACTIVE],
+      share,
+    );
+    const checked = read.users.slice(0, CREDENTIAL_CHECKS);
+    const partial = read.truncated || read.users.length > CREDENTIAL_CHECKS;
+    // Its own boundary per user: one failed read must not discard the
+    // counts of the others, so it only makes the count a lower bound.
+    const held = await mapBounded(checked, CONCURRENCY, async (user) => {
+      try {
+        return await ctx.users.credentials(user.id, [...lost, ...kept]);
+      } catch (error) {
+        if (isCancellation(error)) {
+          throw error;
+        }
+        return undefined;
+      }
+    });
+    const failed = held.includes(undefined);
+    const stranded = held.filter((credentials) => {
+      return (
+        lost.some((method) => {
+          return credentials?.has(method) === true;
+        }) &&
+        !kept.some((method) => {
+          return credentials?.has(method) === true;
+        })
       );
-      const checked = read.users.slice(0, LINK_CHECKS);
-      const partial = read.truncated || read.users.length > LINK_CHECKS;
-      const asked = [...disabled, ...kept];
-      // Its own boundary per user: one failed read must not discard the
-      // counts of the others, so it only makes the count a lower bound.
-      const held = await mapBounded(checked, CONCURRENCY, async (user) => {
-        try {
-          return await ctx.users.credentials(user.id, asked);
-        } catch (error) {
-          if (isCancellation(error)) {
-            throw error;
-          }
-          return undefined;
-        }
-      });
-      const failed = held.includes(undefined);
-      const stranded = held.filter((credentials) => {
-        if (credentials === undefined) {
-          return false;
-        }
-        const losesOne = disabled.some((method) => {
-          return credentials.has(method);
-        });
-        const keepsOne = kept.some((method) => {
-          return credentials.has(method);
-        });
-        return losesOne && !keepsOne;
-      }).length;
-      if (stranded === 0) {
-        const unsure = partial ? [quote(objectType)] : [];
-        return { warnings: [], partial: unsure, failed };
-      }
-      const methods = disabled.join(" or ");
-      const strandedCount = count(stranded, partial || failed);
-      const userCount = count(read.users.length, read.truncated);
-      const users = plural(read.users.length, "user");
-      return {
-        warnings: [
-          {
-            message: `${strandedCount} of ${userCount} existing ${users} of ${quote(objectType)} can only sign in with ${methods}, which this release disables, so they cannot sign in after it. Keep ${new Intl.PluralRules("en").select(disabled.length) === "one" ? methods : "them"} enabled until they have another way in.`,
-          },
-        ],
-        partial: [],
-        failed,
-      };
-    } catch (error) {
-      if (isCancellation(error)) {
-        throw error;
-      }
-      // One schema's failed read must not discard the warnings of the others.
-      return { warnings: [], partial: [], failed: true };
+    }).length;
+    if (stranded === 0) {
+      return { lockouts: [], partial: partial ? [quote(objectType)] : [], failed };
     }
-  });
-  return merged(scans);
+    const users = `${count(stranded, partial || failed)} of ${count(read.users.length, read.truncated)} existing ${plural(read.users.length, "user")} of ${quote(objectType)}`;
+    return { lockouts: [strandedMessage(change, users)], partial: [], failed };
+  } catch (error) {
+    if (isCancellation(error)) {
+      throw error;
+    }
+    // One schema's failed read must not discard what the others found.
+    return { lockouts: [], partial: [], failed: true };
+  }
+}
+
+/**
+ * What is said of the users stranded on one schema.
+ *
+ * @param change - The schema and what it loses.
+ * @param users - How many of its users are stranded, in words.
+ * @returns The sentence.
+ */
+function strandedMessage(change: MethodChange, users: string): string {
+  if (change.kept === undefined) {
+    return `${users} cannot sign in after this release, because it leaves that schema out. Users cannot move between schemas, so keep its file in .zitadel/schemas/.`;
+  }
+  const methods = change.lost.join(" or ");
+  return `${users} can only sign in with ${methods}, which this release disables, so they cannot sign in after it. Keep ${change.lost.length === 1 ? methods : "them"} enabled until they have another way in.`;
 }
 
 /**
@@ -941,126 +455,61 @@ async function readUsers(
 }
 
 /**
- * The value at a dotted path, or `undefined` when a step along it is missing.
- *
- * @param node - Where the path starts.
- * @param keys - The path's keys.
- * @returns The value, or `undefined`.
- */
-function valueAt(node: unknown, keys: readonly string[]): unknown {
-  const key = keys[0];
-  if (key === undefined) {
-    return node;
-  }
-  if (!isObject(node) || !Object.hasOwn(node, key)) {
-    return undefined;
-  }
-  return valueAt(node[key], keys.slice(1));
-}
-
-/**
- * Whether the user holds a value at the (dotted) attribute path.
- *
- * @param user - The user.
- * @param path - The dotted path.
- * @returns Whether a non-empty value is there.
- */
-function carries(user: QueriedUser, path: string): boolean {
-  const value = valueAt(user.attributes, path.split("."));
-  return value !== undefined && value !== null && value !== "";
-}
-
-/**
- * The project's schemas, by revision id and by object type.
+ * The project's schema revisions, by id.
  *
  * @remarks
- * The API lists schemas newest first, so the first revision of an object type
- * is its newest. Timestamps are not compared: their fractional digits vary in
- * length, so they do not sort as text. An empty object type is kept, so a
- * schema that really has one is named as such rather than as unnamed. A
- * revision the schema contract refuses is read from its raw body, since it is
- * still what the server serves.
+ * A revision the schema contract refuses is read from its raw body, since it
+ * is still what the server serves.
  *
  * @param ctx - The step's context.
- * @returns Each revision's object type, identifier and methods, by revision id
- *   and, for the newest revision, by object type.
- * @throws {@link Error} When the schemas cannot be listed.
+ * @returns Each revision's object type and methods, or nothing when the
+ *   schemas could not be listed.
+ * @throws When the person stopped the command.
  */
-async function objectTypes(ctx: StepContext): Promise<Listing> {
-  const listed = await ctx.schemas.list();
-  const revisions = listed.flatMap((entry): readonly (readonly [string, SchemaInfo])[] => {
-    const listedBody = entry.schema;
-    const body: JsonObject = isJsonValue(listedBody) && isJsonObject(listedBody) ? listedBody : {};
-    const schema = UserSchema.read({ path: "", body });
-    // A live revision is what the server serves, so the local contract's
-    // refusal of it does not remove it; its raw body is read instead.
-    const info = schema instanceof BrokenFile ? rawInfo(body) : typedInfo(schema);
-    if (info === undefined) {
-      return [];
-    }
-    return [[entry.id, info]];
-  });
-  const infos = revisions.map((revision) => {
-    return revision[1];
-  });
-  const newest = infos.filter((info, index) => {
-    const first = infos.findIndex((other) => {
-      return other.objectType === info.objectType;
-    });
-    return first === index;
-  });
-  return {
-    byId: new Map(revisions),
-    byObjectType: new Map(
-      newest.map((info) => {
-        return [info.objectType, info];
+async function listSchemas(ctx: StepContext): Promise<ReadonlyMap<string, SchemaInfo> | undefined> {
+  try {
+    const listed = await ctx.schemas.list();
+    return new Map(
+      listed.flatMap((entry): readonly (readonly [string, SchemaInfo])[] => {
+        const listedBody = entry.schema;
+        const body: JsonObject =
+          isJsonValue(listedBody) && isJsonObject(listedBody) ? listedBody : {};
+        const objectType = body.objectType;
+        if (typeof objectType !== "string") {
+          return [];
+        }
+        const schema = UserSchema.read({ path: "", body });
+        // A live revision is what the server serves, so the local contract's
+        // refusal of it does not remove it; its raw body is read instead.
+        const methods = schema instanceof BrokenFile ? rawMethods(body) : credentialMethods(schema);
+        return [[entry.id, { objectType, methods }]];
       }),
-    ),
-  };
-}
-
-/**
- * A revision the schema contract accepts, as the project lists it.
- *
- * @param schema - The parsed schema.
- * @returns Its object type, identifier and methods, or nothing when it has no
- *   object type.
- */
-function typedInfo(schema: UserSchema): SchemaInfo | undefined {
-  const objectType = schema.body.objectType;
-  if (typeof objectType !== "string") {
+    );
+  } catch (error) {
+    if (isCancellation(error)) {
+      throw error;
+    }
     return undefined;
   }
-  return {
-    objectType,
-    identifier: schema.identifier,
-    methods: credentialMethods(schema),
-  };
 }
 
 /**
- * A revision the schema contract refuses, read leniently from its raw body.
+ * The methods of a revision the schema contract refuses, read leniently from
+ * its raw body.
  *
  * @remarks
  * The server's revision is what is live, so the local contract's strictness
- * does not apply to it. The object type, the designated identifier and the
- * methods enabled in `x-auth-methods` are read as the contract would read
- * them, wherever the body has them in the right shape. SSO counts only with
- * a provider listed.
+ * does not apply to it. The methods enabled in `x-auth-methods` are read as the
+ * contract would read them, wherever the body has them in the right shape. SSO
+ * counts only with a provider listed.
  *
  * @param body - The revision's raw body.
- * @returns Its object type, identifier and methods, or nothing when it has no
- *   object type.
+ * @returns The usable methods among password, passkey and SSO.
  */
-function rawInfo(body: JsonObject): SchemaInfo | undefined {
-  const objectType = body.objectType;
-  if (typeof objectType !== "string") {
-    return undefined;
-  }
-  const identifier = body["x-identifier"];
+function rawMethods(body: JsonObject): readonly Credential[] {
   const listed = body["x-auth-methods"];
   const authMethods: JsonObject = listed !== undefined && isJsonObject(listed) ? listed : {};
-  const methods = CREDENTIALS.filter((method) => {
+  return CREDENTIALS.filter((method) => {
     const entry = authMethods[method];
     if (entry === undefined || !isJsonObject(entry) || entry.enabled !== true) {
       return false;
@@ -1070,11 +519,6 @@ function rawInfo(body: JsonObject): SchemaInfo | undefined {
     }
     return Array.isArray(entry.providers) && entry.providers.length > 0;
   });
-  return {
-    objectType,
-    identifier: typeof identifier === "string" && identifier.trim() !== "" ? identifier : undefined,
-    methods: [...methods].sort(),
-  };
 }
 
 /**

@@ -10,7 +10,7 @@ import {
 import {
   aConfig,
   aFile,
-  aLoginFlow,
+  anOidcConnection,
   aPasswordPolicy,
   aStore,
   aUserSchema,
@@ -32,11 +32,6 @@ const LOCKOUT = `${CONFIG_DIRECTORIES.policies}/lockout.json`;
  * Where setup writes the human-user schema, whose objectType is not its file name.
  */
 const HUMAN_USER = `${CONFIG_DIRECTORIES.schemas}/default-human-user.json`;
-
-/**
- * Where the flow in these tests sits, whose name is not its file name.
- */
-const LOGIN = `${CONFIG_DIRECTORIES.flows}/login.json`;
 
 /**
  * The editor's pointer at the user schema meta-schema.
@@ -80,11 +75,6 @@ const HOLDING_REFUSED_SCHEMA: ConfigDocuments = {
 };
 
 /**
- * A flow body the flow contract refuses, which holds the name `default-login`.
- */
-const REFUSED_FLOW = { name: "default-login" };
-
-/**
  * A new policy at the lockout policy's file, not yet written.
  */
 const NEW_LOCKOUT = Policy.create(aFile("policies", "lockout.json", aPasswordPolicy()));
@@ -116,14 +106,6 @@ describe("PinnedCollection.findByHandle", () => {
     expect(document?.path).toBe(HUMAN_USER);
   });
 
-  it("finds the flow whose name is the handle, whatever its file is called", () => {
-    const config = aConfig({ flows: { "login.json": aLoginFlow({ name: "default-login" }) } });
-
-    const document = config.flows.findByHandle("default-login");
-
-    expect(document?.path).toBe(LOGIN);
-  });
-
   describe("when no document of the kind holds the handle", () => {
     it("finds nothing", () => {
       const config = aConfig(HOLDING_HUMAN_USER);
@@ -135,10 +117,10 @@ describe("PinnedCollection.findByHandle", () => {
 
     it("never takes a document of another kind that carries the handle", () => {
       const config = aConfig({
-        schemas: { "default-human-user.json": aUserSchema({ name: "default-login" }) },
+        connections: { "acme.json": anOidcConnection({ objectType: "human-user" }) },
       });
 
-      const document = config.flows.findByHandle("default-login");
+      const document = config.schemas.findByHandle("human-user");
 
       expect(document).toBeUndefined();
     });
@@ -153,16 +135,6 @@ describe("Collection.locate", () => {
       const path = config.schemas.locate("human-user");
 
       expect(path).toBe(REFUSED_SCHEMA_FILE);
-    });
-  });
-
-  describe("when a broken flow holds the handle in its raw name", () => {
-    it("is that file rather than a second one", () => {
-      const config = aConfig({ flows: { "refused.json": REFUSED_FLOW } });
-
-      const path = config.flows.locate("default-login");
-
-      expect(path).toBe(`${CONFIG_DIRECTORIES.flows}/refused.json`);
     });
   });
 
@@ -192,7 +164,7 @@ describe("Collection.locate", () => {
 
   describe("when a broken file of another kind holds the handle", () => {
     it("is the handle's own file name", () => {
-      const config = aConfig({ flows: { "refused.json": { objectType: "human-user" } } });
+      const config = aConfig({ connections: { "refused.json": { objectType: "human-user" } } });
 
       const path = config.schemas.locate("human-user");
 

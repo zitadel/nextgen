@@ -9,18 +9,11 @@ import { ZitadelError } from "@/lib/errors";
 import type { JsonObject } from "@/lib/zitadel";
 import { answering } from "@tests/helpers/keyboard";
 import { commandJson, commandText } from "@tests/helpers/sign-in-methods";
-import {
-  anOidcConnection,
-  authMethods,
-  aUserSchema,
-  type DocumentsByName,
-} from "@tests/helpers/config";
+import { anOidcConnection, authMethods, aUserSchema } from "@tests/helpers/config";
 import { it } from "@tests/fixtures";
-import { withStep } from "@tests/helpers/flows";
 import { parseFlag } from "@tests/helpers/inputs";
 import {
   defaultSchema,
-  loginFlow,
   makeProject,
   readJson,
   setUpProject,
@@ -166,15 +159,13 @@ async function enterCustom(
 }
 
 /**
- * A Project with the default schema and these flows that was never linked to a
- * project: it knows its development issuer, and nothing else.
+ * A Project with the default schema that was never linked to a project: it knows its development issuer, and nothing else.
  *
  * @param dir - The directory to write the Project into.
- * @param flows - The login flows, by file name without `.json`.
  * @returns The Project's directory.
  */
-async function anUnlinkedProject(dir: string, flows: DocumentsByName): Promise<string> {
-  const cwd = await makeProject(dir, { schemas: { "default-human-user": defaultSchema }, flows });
+async function anUnlinkedProject(dir: string): Promise<string> {
+  const cwd = await makeProject(dir, { schemas: { "default-human-user": defaultSchema } });
   await writeFile(join(cwd, ".env.local"), "ZITADEL_ISSUER=http://localhost:3000\n");
   return cwd;
 }
@@ -392,30 +383,9 @@ describe("connection add", () => {
     });
   });
 
-  describe("when no login flow runs against the schema of an unlinked Project", () => {
-    it("refuses it as not found", async ({ dir }) => {
-      const cwd = await anUnlinkedProject(dir, { elsewhere: loginFlow("another-schema") });
-
-      const { failure } = await enterCustom(cwd, []);
-
-      expect(failure).toBeInstanceOf(Errors.ExitError);
-      expect(failure).toMatchObject({ oclif: { exit: EXIT.notFound } });
-    });
-
-    it("asks nothing, not even to link the Project", async ({ dir }) => {
-      const cwd = await anUnlinkedProject(dir, { elsewhere: loginFlow("another-schema") });
-
-      const { shown } = await enterCustom(cwd, []);
-
-      expect(shown).toBe("");
-    });
-  });
-
   describe("when the Project is not linked", () => {
     it("ends the run when its questions go unanswered", async ({ dir }) => {
-      const cwd = await anUnlinkedProject(dir, {
-        "default-human-user-login": loginFlow("default-human-user"),
-      });
+      const cwd = await anUnlinkedProject(dir);
 
       const { failure } = await enterCustom(cwd, []);
 
@@ -424,9 +394,7 @@ describe("connection add", () => {
     });
 
     it("asks for what the Project is missing", async ({ dir }) => {
-      const cwd = await anUnlinkedProject(dir, {
-        "default-human-user-login": loginFlow("default-human-user"),
-      });
+      const cwd = await anUnlinkedProject(dir);
 
       const { shown } = await enterCustom(cwd, []);
 
@@ -434,9 +402,7 @@ describe("connection add", () => {
     });
 
     it("asks for that before the connection's own settings", async ({ dir }) => {
-      const cwd = await anUnlinkedProject(dir, {
-        "default-human-user-login": loginFlow("default-human-user"),
-      });
+      const cwd = await anUnlinkedProject(dir);
 
       const { asked } = await enterCustom(cwd, []);
 
@@ -446,9 +412,7 @@ describe("connection add", () => {
 
   describe("when a connection file of an unlinked Project is not valid JSON", () => {
     it("refuses it as a validation failure", async ({ dir }) => {
-      const cwd = await anUnlinkedProject(dir, {
-        "default-human-user-login": loginFlow("default-human-user"),
-      });
+      const cwd = await anUnlinkedProject(dir);
       await mkdir(join(cwd, ".zitadel/connections"), { recursive: true });
       await writeFile(join(cwd, ".zitadel/connections/broken.json"), "{ not json");
 
@@ -459,49 +423,13 @@ describe("connection add", () => {
     });
 
     it("asks nothing, not even to link the Project", async ({ dir }) => {
-      const cwd = await anUnlinkedProject(dir, {
-        "default-human-user-login": loginFlow("default-human-user"),
-      });
+      const cwd = await anUnlinkedProject(dir);
       await mkdir(join(cwd, ".zitadel/connections"), { recursive: true });
       await writeFile(join(cwd, ".zitadel/connections/broken.json"), "{ not json");
 
       const { shown } = await enterCustom(cwd, []);
 
       expect(shown).toBe("");
-    });
-  });
-
-  describe("when the login flow has errors", () => {
-    /**
-     * The login flow with its entry step sent to a step that does not exist.
-     */
-    const BROKEN_FLOW = withStep(loginFlow("default-human-user"), "identifier", (step) => {
-      return { ...step, transitions: { submit: { target: "nowhere" } } };
-    });
-
-    it("refuses it as a validation failure", async ({ dir }) => {
-      const cwd = await makeProject(dir, {
-        schemas: { "default-human-user": defaultSchema },
-        flows: { "default-human-user-login": BROKEN_FLOW },
-        linked: true,
-      });
-
-      const { failure } = await enterCustom(cwd, [ACME.slug]);
-
-      expect(failure).toBeInstanceOf(Errors.ExitError);
-      expect(failure).toMatchObject({ oclif: { exit: EXIT.validation } });
-    });
-
-    it("asks nothing after the slug", async ({ dir }) => {
-      const cwd = await makeProject(dir, {
-        schemas: { "default-human-user": defaultSchema },
-        flows: { "default-human-user-login": BROKEN_FLOW },
-        linked: true,
-      });
-
-      const { asked } = await enterCustom(cwd, [ACME.slug]);
-
-      expect(asked).toEqual([QUESTION.slug]);
     });
   });
 
@@ -981,7 +909,6 @@ describe("connection add", () => {
     it("names a mistake in the flags before the environment's missing issuer", async ({ dir }) => {
       const cwd = await makeProject(dir, {
         schemas: { "default-human-user": defaultSchema },
-        flows: { "default-human-user-login": loginFlow("default-human-user") },
       });
 
       const result = await runCliForTest(

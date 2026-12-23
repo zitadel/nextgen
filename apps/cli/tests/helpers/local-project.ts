@@ -4,8 +4,8 @@ import { Readable } from "node:stream";
 
 import type { JsonObject } from "@/lib/zitadel";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
-import { DEFAULT_SCHEMA, schemaIdOf, writeProject } from "@tests/helpers/sign-in-methods";
-import { aLoginFlow, authMethods, aUserSchema, type DocumentsByName } from "@tests/helpers/config";
+import { DEFAULT_SCHEMA, writeProject } from "@tests/helpers/sign-in-methods";
+import { authMethods, aUserSchema, type DocumentsByName } from "@tests/helpers/config";
 
 /**
  * Projects on disk for the unit tests that run a command against local files:
@@ -21,10 +21,6 @@ export type ProjectFiles = Readonly<{
    * The user schemas, by file name without `.json`.
    */
   schemas?: DocumentsByName;
-  /**
-   * The flows, by file name without `.json`.
-   */
-  flows?: DocumentsByName;
   /**
    * Whether the Project is linked the way `zitadel project create` leaves it: the server
    * and development issuer in `.env.local` and a `.zitadel/secret`. Only a
@@ -65,16 +61,16 @@ function byFileName(documents: DocumentsByName): DocumentsByName {
 }
 
 /**
- * Writes a Project into a directory: its `zitadel.json`, these schemas and
- * flows, and, when it is linked, what `zitadel project create` links it with.
+ * Writes a Project into a directory: its `zitadel.json`, these schemas
+ * and, when it is linked, what `zitadel project create` links it with.
  *
  * @param dir - The directory to write the Project into, such as the `dir` fixture.
- * @param files - The schemas and flows it holds, and whether it is linked.
+ * @param files - The schemas it holds, and whether it is linked.
  * @returns The Project's directory, which is `dir`.
  */
 export async function makeProject(dir: string, files: ProjectFiles = {}): Promise<string> {
-  const { schemas = {}, flows = {}, linked = false } = files;
-  const documents = { schemas: byFileName(schemas), flows: byFileName(flows) };
+  const { schemas = {}, linked = false } = files;
+  const documents = { schemas: byFileName(schemas) };
   if (linked) {
     await writeProject(dir, documents, LINK_FILES);
   } else {
@@ -92,22 +88,9 @@ export const defaultSchema: JsonObject = aUserSchema({
 });
 
 /**
- * The login flow `zitadel project create` writes for a schema, named after it and
- * naming the schema by the URL setup writes.
- *
- * @param schemaName - The schema's file name, without `.json`.
- * @returns The flow document.
- */
-export function loginFlow(schemaName: string): JsonObject {
-  return aLoginFlow({ name: `${schemaName}-login`, userSchema: schemaIdOf(schemaName) });
-}
-
-/**
  * Writes a Project as `zitadel project create` leaves it, minus what `connection add
- * enable` ignores: linked, with each schema's login flow beside it and the
- * README that ships with the schemas. Every schema gets a flow because the
- * provider is offered by a flow, so a project without one is not a project the
- * command can configure.
+ * enable` ignores: linked, with the README that ships with the
+ * schemas.
  *
  * @param dir - The directory to write the Project into, such as the `dir` fixture.
  * @param schemas - The user schemas, by file name without `.json`; the
@@ -118,12 +101,7 @@ export async function setUpProject(
   dir: string,
   schemas: DocumentsByName = { [DEFAULT_SCHEMA]: defaultSchema },
 ): Promise<string> {
-  const flows = Object.fromEntries(
-    Object.keys(schemas).map((name) => {
-      return [`${name}-login`, loginFlow(name)];
-    }),
-  );
-  await makeProject(dir, { schemas, flows, linked: true });
+  await makeProject(dir, { schemas, linked: true });
   await writeFile(join(dir, ".zitadel/schemas/README.md"), "# schemas\n");
   return dir;
 }

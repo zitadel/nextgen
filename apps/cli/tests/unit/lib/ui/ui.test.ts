@@ -193,10 +193,10 @@ describe("Ui", () => {
       const ui = scripted();
 
       ui.printLogs();
-      log.info("the flow was edited by hand");
+      log.info("the file was edited by hand");
       ui.stopPrintingLogs();
 
-      expect(printed(terminal)).toContain("the flow was edited by hand");
+      expect(printed(terminal)).toContain("the file was edited by hand");
     });
 
     it("says a normal command's lines plainly, with no mark and no chain", ({ terminal }) => {
@@ -219,11 +219,11 @@ describe("Ui", () => {
       const ui = normally();
 
       ui.printLogs();
-      log.warn("the flow was edited by hand");
+      log.warn("the file was edited by hand");
       ui.stopPrintingLogs();
 
       expect([errors(terminal), printed(terminal)]).toEqual([
-        "Warning: the flow was edited by hand\n",
+        "Warning: the file was edited by hand\n",
         "",
       ]);
     });

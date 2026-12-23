@@ -25,6 +25,15 @@ const SCHEMA_FILE = ".zitadel/schemas/user.json";
 const EMAIL_CONNECTION = ".zitadel/connections/acme.json";
 
 /**
+ * What a connection needs to fill a user of the schema, so that only its
+ * subject claim is judged.
+ */
+const FILLING_THE_USER = {
+  claim_mapping: { email: "email" },
+  oidc: { scopes: ["openid", "email"] },
+};
+
+/**
  * The advice that the subject claim is one the user can change.
  */
 const SUBJECT_ADVICE = "subject_claim is";
@@ -156,7 +165,11 @@ describe("SchemaCheck", () => {
   });
 
   it.for([
-    ["a flow file that breaks the flow contract", ".zitadel/flows/login.json", { name: "bad" }],
+    [
+      "a branding file that breaks the branding contract",
+      ".zitadel/branding/brand.json",
+      { colour: 1 },
+    ],
     [
       "a connection file that breaks the connection contract",
       ".zitadel/connections/acme.json",
@@ -193,7 +206,7 @@ describe("SchemaCheck", () => {
 
   it.for([
     ["a connection", ".zitadel/connections/acme.json", { slug: "acme", protocol: "oidc" }],
-    ["a flow", ".zitadel/flows/login.json", { name: "bad" }],
+    ["a branding", ".zitadel/branding/brand.json", { colour: 1 }],
   ] as const)("reports the file of a failing %s as the path", async ([, path, body], { dir }) => {
     await aProject(dir);
     await write(dir, { [path]: JSON.stringify(body) });
@@ -207,7 +220,7 @@ describe("SchemaCheck", () => {
     await aProject(dir);
     await write(dir, {
       ".zitadel/connections/acme.json": JSON.stringify({ slug: "acme", protocol: "oidc" }),
-      ".zitadel/flows/login.json": JSON.stringify({ name: "bad" }),
+      ".zitadel/branding/brand.json": JSON.stringify({ colour: 1 }),
     });
 
     const outcome = await new SchemaCheck().run(aCheckContext(dir));
@@ -244,7 +257,9 @@ describe("SchemaCheck", () => {
         [SCHEMA_FILE]: JSON.stringify(
           aUserSchema({ "x-auth-methods": { sso: { enabled: true, providers: ["acme"] } } }),
         ),
-        [EMAIL_CONNECTION]: JSON.stringify(anOidcConnection({ subject_claim: "email" })),
+        [EMAIL_CONNECTION]: JSON.stringify(
+          anOidcConnection({ ...FILLING_THE_USER, subject_claim: "email" }),
+        ),
       });
     }
 
@@ -300,7 +315,9 @@ describe("SchemaCheck", () => {
         [SCHEMA_FILE]: JSON.stringify(
           aUserSchema({ "x-auth-methods": { sso: { enabled: true, providers: ["acme"] } } }),
         ),
-        [EMAIL_CONNECTION]: JSON.stringify(anOidcConnection({ subject_claim: "sub" })),
+        [EMAIL_CONNECTION]: JSON.stringify(
+          anOidcConnection({ ...FILLING_THE_USER, subject_claim: "sub" }),
+        ),
       });
       const listings = countingListings();
 

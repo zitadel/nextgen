@@ -2399,7 +2399,7 @@
       "flags": [
         {
           "name": "slug",
-          "description": "With oidc: name of the connection. Schemas and flows refer to it by this.",
+          "description": "With oidc: name of the connection. Schemas refer to it by this.",
           "type": "option"
         },
         {
@@ -3791,17 +3791,6 @@
           "multiple": true
         },
         {
-          "name": "preset",
-          "description": "Which sign-in method the default login flow starts with.",
-          "type": "option",
-          "options": [
-            "password-first",
-            "passkey-first",
-            "password-passkey"
-          ],
-          "default": "password-first"
-        },
-        {
           "name": "use-case",
           "description": "Which fields the default user schema asks for: who signs in to the app.",
           "type": "option",
@@ -3850,7 +3839,7 @@
           "command": "project create --origin http://localhost:3000"
         },
         {
-          "command": "project create --name shop --origin http://localhost:5173 --preset passkey-first --server local"
+          "command": "project create --name shop --origin http://localhost:5173 --use-case business --server local"
         },
         {
           "command": "project create --origin http://localhost:3000 --anonymous",

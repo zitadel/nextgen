@@ -15,9 +15,6 @@ import type {
   UnusedConnection,
 } from "@/lib/zitadel/resources/connections/types";
 import { ConflictError, NotFoundError } from "@/lib/zitadel/errors";
-import { assertFlowsIntact } from "@/lib/zitadel/rules/flows";
-import type { Flow } from "@/lib/zitadel/resources/flows";
-import type { SkippedRegion } from "@/lib/zitadel/resources/document";
 import type { UserSchema } from "@/lib/zitadel/resources/schemas";
 import type { ForceOptions } from "@/lib/zitadel/resources/schemas";
 import { CONFIG_DIRECTORIES } from "@/lib/zitadel/types";
@@ -159,10 +156,8 @@ export class Connections extends Collection<Connection> {
    * Offer a connection's provider as a way to sign in to a user schema.
    *
    * @remarks
-   * The connection is written unless the project already has it, the schema
-   * lists it, and every flow that runs against the schema offers it on its
-   * entry steps, with the steps and routes a provider round trip needs.
-   * Regions edited by hand are left alone and said.
+   * The connection is written unless the project already has it, and the
+   * schema lists it, which is all it takes for a sign-in to offer it.
    *
    * @param schema - The schema.
    * @param candidate - The connection to write when the project has none for
@@ -170,48 +165,26 @@ export class Connections extends Collection<Connection> {
    * @param options - What is known beyond the connection.
    * @returns The change, about the connection the schema now lists: the
    *   candidate when it is created, or the one the project already had.
-   * @throws {@link NotFoundError} When no flow runs against the schema.
    * @throws {@link ConflictError} When the connection would step on another one.
    * @throws {@link ClientIdMismatchError} When the existing connection holds
    *   another client id.
    * @throws {@link RefusedEditError} When a region the edit writes is not the
    *   shape it writes.
-   * @throws {@link BrokenFlowsError} When a flow would stop validating.
    */
   enable(
     schema: UserSchema,
     candidate: Connection,
     options: SsoOptions = {},
   ): DocumentChange<Connection> {
-    const flows = this.config.flows.resolveForSso(schema);
     const existing = this.resolveExisting(candidate, options);
     const connection = existing ?? candidate;
-    const slug = connection.slug;
-    const edited = schema.withProvider(slug).document;
+    const edited = schema.withProvider(connection.slug).document;
     const start = existing === undefined ? this.config.with(candidate) : this.config;
-    const flowEdits = flows.map((flow) => {
-      return flow.withProvider(slug, schema.enabledMethods);
-    });
-    const after = flowEdits.reduce((current, flowEdit) => {
-      return current.with(flowEdit.document);
-    }, start.with(edited));
-    const edit = { before: this.config, after, original: schema, edited };
-    assertFlowsIntact(edit);
-    const skipped = flowEdits.flatMap((flowEdit) => {
-      return flowEdit.skipped.map((region) => {
-        return this.describeUntouched(flowEdit.document, region, slug, options.dryRun === true);
-      });
-    });
-    const given = options.given ?? [];
     return new DocumentChange({
       before: this.config,
-      after,
+      after: start.with(edited),
       document: connection,
-      notices: [
-        ...this.describeConnection(schema, candidate, existing, given),
-        ...skipped,
-        ...this.config.schemas.describeSignIn(edit, undefined, options.dryRun === true),
-      ],
+      notices: this.describeConnection(schema, candidate, existing, options.given ?? []),
     });
   }
 
@@ -219,10 +192,9 @@ export class Connections extends Collection<Connection> {
    * Stop offering a provider as a way to sign in to a user schema.
    *
    * @remarks
-   * The schema no longer lists it, and no flow that runs against the schema
-   * offers it. The connection file stays, so adding the provider again does
-   * not ask for its credentials, and so do the steps the provider's sign-in
-   * used. Removing a provider again is a no-op.
+   * The schema no longer lists it. The connection file stays, so adding the
+   * provider again does not ask for its credentials. Removing a provider again
+   * is a no-op.
    *
    * @param schema - The schema.
    * @param slug - The provider, as typed: a typo is refused, not guessed at.
@@ -232,58 +204,38 @@ export class Connections extends Collection<Connection> {
    *   connection or catalog entry has its name, such as a typo.
    * @throws {@link RefusedEditError} When a region the edit writes is not the
    *   shape it writes.
-   * @throws {@link BrokenFlowsError} When a flow would stop validating.
    * @throws {@link NoSignInLeftError} When it is the last way to sign in and
    *   `force` is not set.
    */
   disable(schema: UserSchema, slug: string, options: ForceOptions = {}): Change {
     const edited = schema.withoutProvider(slug).document;
-    const after = this.config.flows.findForSchema(schema).reduce((current, flow) => {
-      return current.with(flow.withoutProvider(slug).document);
-    }, this.config.with(edited));
-    const edit = { before: this.config, after, original: schema, edited };
+    const after = this.config.with(edited);
+    const edit = { original: schema, edited };
     if (after.changedDocuments.length === 0) {
       this.refuseUnknownProvider(schema, slug);
       return new Change({ before: this.config, after });
     }
-    assertFlowsIntact(edit);
     this.config.schemas.assertSignInLeft(edit, slug, options.force === true);
-    const steps = after.flows
-      .findForSchema(edited)
-      .filter((flow) => {
-        return flow.isUnsaved && !flow.offersSso && flow.generatedSsoSteps.length > 0;
-      })
-      .map((flow): Notice => {
-        return {
-          severity: "info",
-          message: `The steps ${new Intl.ListFormat("en", { type: "conjunction" }).format(flow.generatedSsoSteps)} stay in ${flow.path} for the next provider you add.`,
-        };
-      });
     return new Change({
       before: this.config,
       after,
       notices: [
         ...after.connections.describeKept(slug),
-        ...steps,
-        ...this.config.schemas.describeSignIn(edit, undefined, options.dryRun === true),
+        ...this.config.schemas.describeSignIn(edit, options.dryRun === true),
       ],
     });
   }
 
   /**
-   * Find the schemas that list a provider and the flows that offer it.
+   * Find the schemas that list a provider.
    *
    * @param slug - The provider.
-   * @returns Their paths, schemas first.
+   * @returns Their paths.
    */
   findOfferingPaths(slug: string): readonly string[] {
-    const schemas = this.config.schemas.filter((schema) => {
+    return this.config.schemas.filter((schema) => {
       return schema.lists(slug);
-    });
-    const flows = this.config.flows.filter((flow) => {
-      return flow.offers(slug);
-    });
-    return [...schemas.paths, ...flows.paths];
+    }).paths;
   }
 
   /**
@@ -307,8 +259,8 @@ export class Connections extends Collection<Connection> {
   }
 
   /**
-   * Find the connection a provider leaves behind once no schema lists it and
-   * no flow offers it, with the variables only it reads.
+   * Find the connection a provider leaves behind once no schema lists it, with
+   * the variables only it reads.
    *
    * @remarks
    * Asked of the collection after a provider is removed, so what still
@@ -538,56 +490,6 @@ export class Connections extends Collection<Connection> {
       details: { requested: slug, offered, connections },
       advice: { schema: schema.name },
     });
-  }
-
-  /**
-   * Describe a region of a flow the edit did not write as it would have
-   * because it was edited by hand: one left alone, with what to do about it,
-   * or one that offers the provider but kept the developer's own routes.
-   *
-   * @param flow - The flow.
-   * @param region - The region.
-   * @param slug - The provider being added.
-   * @param dryRun - Whether the edit is only previewed, so the region is said
-   *   to be one that would be left alone, or would keep its routes.
-   * @returns The notice.
-   */
-  private describeUntouched(
-    flow: Flow,
-    region: SkippedRegion,
-    slug: string,
-    dryRun: boolean,
-  ): Notice {
-    if (region.reason === "routes-kept") {
-      const offered = dryRun ? `would offer ${slug}` : `offers ${slug}`;
-      const routes = region.routes.join(", ");
-      const kept = dryRun ? "would be kept" : "were kept";
-      return {
-        severity: "info",
-        message: `${flow.path} ${region.region} ${offered}; its own routes for ${routes} ${kept}, so a sign-in with ${slug} follows them.`,
-      };
-    }
-    if (region.reason === "skips-passkey") {
-      const routes = region.routes.join(", ");
-      return {
-        severity: "warning",
-        message: `${flow.path} has a ${region.step} step, but a provider sign-in can end without it through ${routes}. Change those targets to ask for the passkey.`,
-      };
-    }
-    const outcome = dryRun ? "it would be left alone" : "it was left alone";
-    const lead = `${flow.path} ${region.region} has been edited by hand, so ${outcome}.`;
-    if (region.step === "password") {
-      return {
-        severity: "warning",
-        message:
-          `${lead} Add ${slug} to its sso_providers, and route sso_authenticated to ${region.signIn}, ` +
-          "sso_user_not_found to register-sso and user_already_exists to sso-conflict.",
-      };
-    }
-    if (region.step === "sso-conflict") {
-      return { severity: "warning", message: `${lead} Add ${slug} to its sso_providers.` };
-    }
-    return { severity: "warning", message: `${lead} Update it yourself.` };
   }
 
   /**

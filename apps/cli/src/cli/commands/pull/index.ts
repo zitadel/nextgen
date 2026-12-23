@@ -17,7 +17,6 @@ import { warnings } from "@/lib/ui";
 import {
   type Change,
   DiskStore,
-  type Flows,
   isJsonObject,
   isJsonValue,
   type Schemas,
@@ -120,29 +119,25 @@ const SHARED_FILE_REFUSAL = {
 /**
  * The release-pointer kinds `pull` can rebuild on disk.
  */
-type PullableKind = Extract<ReleasePointerKind, "schema" | "flow_definition">;
+type PullableKind = Extract<ReleasePointerKind, "schema">;
 
 /**
  * The collection of each release-pointer kind `pull` can rebuild on disk from
  * the revision a release pins, which places the revision by its handle.
  *
  * @remarks
- * Only `schema` and `flow_definition` qualify: their
- * `revision_id` is the id their read endpoint takes. A release also pins
- * `branding` and `idp`, but those pin a revision id the per-kind read
- * endpoints do not accept yet, so a release that carries them is pulled for
- * the kinds it can and warns for the rest; they gain a pull path when their
- * reads are revision-addressable. A pinned `policy` is skipped the same way
- * until pull learns to write one.
+ * Only `schema` qualifies: its `revision_id` is the id its read endpoint takes.
+ * A release also pins `branding` and `idp`, but those pin a revision id the
+ * per-kind read endpoints do not accept yet, so a release that carries them is
+ * pulled for the kinds it can and warns for the rest; they gain a pull path
+ * when their reads are revision-addressable. A pinned `policy` is skipped the
+ * same way until pull learns to write one.
  */
 const PULLABLE = {
   schema: (config) => {
     return config.schemas;
   },
-  flow_definition: (config) => {
-    return config.flows;
-  },
-} as const satisfies Record<PullableKind, (config: ZitadelConfig) => Schemas | Flows>;
+} as const satisfies Record<PullableKind, (config: ZitadelConfig) => Schemas>;
 
 /**
  * Whether `pull` can rebuild a kind on disk.
@@ -375,7 +370,7 @@ export default class Pull extends Telemetered(ChangeCommand) {
    */
   private async gathered(target: PullTarget) {
     const store = new DiskStore(this.cwd);
-    const config = await ZitadelConfig.loadKinds(store, ["schemas", "flows"]);
+    const config = await ZitadelConfig.loadKinds(store, ["schemas"]);
 
     const configuration = await this.service(PublishedConfiguration);
     const releaseId = await this.resolveReleaseId(configuration, target);

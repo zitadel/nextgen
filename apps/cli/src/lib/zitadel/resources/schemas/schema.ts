@@ -79,7 +79,7 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
   }
 
   /**
-   * Whether a method named in a file is one a flow can offer.
+   * Whether a method named in a file is one a user can sign in with.
    *
    * @param method - The method as written.
    * @returns Whether it is password, passkey or SSO.
@@ -174,7 +174,7 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
   }
 
   /**
-   * The `objectType`, which a flow's `user_schema` names the schema by.
+   * The `objectType`, the handle a release pins the schema by.
    *
    * @remarks
    * Only a schema written out in its own file has one, and the contract
@@ -253,8 +253,8 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
    * The ways the schema's users can actually sign in.
    *
    * @remarks
-   * The meta-schema accepts other methods, but nothing in a flow can use them
-   * yet, and SSO counts only with at least one provider listed.
+   * The meta-schema accepts other methods, but no sign-in can use them yet,
+   * and SSO counts only with at least one provider listed.
    *
    * @returns The enabled methods among password, passkey and SSO, sorted.
    */
@@ -429,21 +429,6 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
   }
 
   /**
-   * Whether a flow's `user_schema` names this schema, by its `objectType` or
-   * its `$id`.
-   *
-   * @remarks
-   * The contract keeps no `$id`, so it is read from the body as written.
-   *
-   * @param reference - The flow's `user_schema`.
-   * @returns Whether it names this schema.
-   */
-  isNamedBy(reference: string): boolean {
-    const byObjectType = this.value.kind === "user-schema" && this.value.objectType === reference;
-    return byObjectType || this.body.$id === reference;
-  }
-
-  /**
    * Whether `x-auth-methods.sso.providers` lists a provider.
    *
    * @param slug - The provider.
@@ -508,7 +493,7 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
   withMethod(method: ToggleableMethod): Edit<UserSchema> {
     this.assertMethodsEditable();
     if (this.enables(method)) {
-      return { document: this, changed: false, skipped: [] };
+      return { document: this, changed: false };
     }
     if (method === "password" && !this.hasIdentifier) {
       throw new RefusedEditError(`${this.path} has no x-identifier for password`, {
@@ -523,7 +508,6 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
         this.editedStatus,
       ),
       changed: true,
-      skipped: [],
     };
   }
 
@@ -545,7 +529,7 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
   withoutMethod(method: ToggleableMethod): Edit<UserSchema> {
     this.assertMethodsEditable();
     if (!this.enables(method)) {
-      return { document: this, changed: false, skipped: [] };
+      return { document: this, changed: false };
     }
     const next = { ...this.writtenMethod(method), enabled: false };
     return {
@@ -554,7 +538,6 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
         this.editedStatus,
       ),
       changed: true,
-      skipped: [],
     };
   }
 
@@ -578,7 +561,7 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
     this.assertMethodsEditable();
     const listed = this.lists(slug);
     if (this.isSsoEnabled && listed) {
-      return { document: this, changed: false, skipped: [] };
+      return { document: this, changed: false };
     }
     const providers = listed ? this.providers : [...this.providers, slug];
     const next = { ...this.writtenMethod("sso"), enabled: true, providers };
@@ -588,7 +571,6 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
         this.editedStatus,
       ),
       changed: true,
-      skipped: [],
     };
   }
 
@@ -611,7 +593,7 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
   withoutProvider(slug: string): Edit<UserSchema> {
     this.assertMethodsEditable();
     if (!this.lists(slug)) {
-      return { document: this, changed: false, skipped: [] };
+      return { document: this, changed: false };
     }
     const providers = this.providers.filter((provider) => {
       return provider !== slug;
@@ -623,7 +605,6 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
         this.editedStatus,
       ),
       changed: true,
-      skipped: [],
     };
   }
 

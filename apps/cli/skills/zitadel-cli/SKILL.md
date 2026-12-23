@@ -6,7 +6,7 @@ description: >-
   request or one that follows earlier Zitadel work: creating, listing or
   inspecting a Zitadel project or its credentials; running a local server; or
   changing and deploying what lives in `.zitadel/` (user schema fields, sign-in
-  methods such as passwords and passkeys, login flows, branding, policies,
+  methods such as passwords and passkeys, branding, policies,
   social sign-in). To add sign-in to an app's code, read the
   zitadel-add-login skill the Zitadel MCP server serves. Load it before running a `zitadel` command or editing
   `.zitadel/` by hand: it holds the rules for deploying safely.
@@ -411,8 +411,8 @@ connected to it always reads the ones that match the server.
   a list parameter takes one `-F` per value. `--file <path>` or `--file -`
   takes the whole body, under the `-F` fields. `--paginate` follows
   `next_page_token` to the last page. `--dry-run` sends nothing and returns
-  the request. An operation only an end user's session or the login flow's
-  cookie authenticates is refused with `E_VALIDATION`. The platform's own
+  the request. An operation only an end user's session or the cookie of a
+  running sign-in authenticates is refused with `E_VALIDATION`. The platform's own
   operations (path `/platform/…`, such as `getMyPlatformUser` or
   `queryPlatformUsers`) go as the person signed in at the server, and fail
   with `E_CREDENTIAL_MISSING` when nobody is: a project secret is no person,
@@ -473,7 +473,7 @@ installed version. **Do not guess a command name.** Before running any command y
 are not certain of, look it up first and use the exact name the CLI prints:
 command and resource names and the exact verb are whatever the CLI shows, never
 what you would assume. A resource's noun is singular (`user list`,
-`policy get`, `flow-definition list`); `branding` and `settings` have no other form. The
+`policy get`, `schema list`); `branding` and `settings` have no other form. The
 plural runs the same command (`users list`), but nothing lists it, and every
 output names the singular. A wrong guess costs a failed call and a round of
 recovery; one cheap lookup up front avoids it. `zitadel --help` lists each
@@ -512,8 +512,8 @@ ignoring case. Name the operation: `starts_with` is the only one, so a part from
 the middle of an identifier (the domain of an email) finds nothing. The users
 come back ordered by identifier, and `--sort` cannot be combined with the
 filter. The property comes from the revision the user is on, so a user who signs
-in through a flow on a newer revision that designates another property does not
-match on that property. Only string identifiers match, not a number or a
+in after a newer revision designated another property does not match on that
+property. Only string identifiers match, not a number or a
 boolean. Other attributes are not filterable.
 
 To find the users still on an older revision of a schema, filter on the
@@ -531,8 +531,8 @@ events recorded by a server that has this filter carry `user_id`.
 To read everything one sign-in, invitation or project claim wrote, whoever
 sent each request: take the `correlation_id` of any of its events and run
 `event list --filter correlation_id=<id> --json`. A sign-in shares one ID
-from the OAuth authorization request, or the first step of its login flow, to
-the session and the token it ends with. An event whose request was the whole
+from the OAuth authorization request, or the first call of the sign-in, to the
+session and the token it ends with. An event whose request was the whole
 of its work has no `correlation_id`; its `request_id` joins what that request
 wrote. Only events recorded by a server that has this filter carry it.
 
@@ -609,7 +609,7 @@ Each invocation prints one JSON object:
   went live.
 - When the server refuses a release, `deploy` fails with `E_VALIDATION` and
   the `hint` lists each refused resource as `<kind> <handle>: <reason>`, such
-  as `schema human-user: …` or `flow default-login: …`. A connection's line
+  as `schema human-user: …` or `policy password: …`. A connection's line
   ends with the fields it may not change or the endpoints it left out, as in
   `idp acme-sso: …: oidc.issuer`. Read the hint, not only `message`
   (`release: invalid`); the same entries are in
@@ -623,10 +623,6 @@ Each invocation prints one JSON object:
   `E_VALIDATION` and lists these lines in `details.issues`; `doctor` fails
   its `schema` check with them in the check's `message`. Keys inside
   `items`, `$defs` or `oneOf`/`anyOf`/`allOf` are not checked.
-- `deploy` warns that a password step cannot tell which user to challenge only
-  when no identifier step comes before it. A step reached through a
-  `user_already_exists` collision, such as `sso-conflict`, is exempt: the
-  collision names the user.
 - `deploy`, `deploy --dry-run` and `preview` probe the branding image URLs
   (`logo_url`, `hero_url`, `theme.light.logo_url`, `theme.dark.logo_url`) and
   add one `warnings` line per field whose public `https` URL is unreachable,
@@ -634,23 +630,20 @@ Each invocation prints one JSON object:
   `ZITADEL_SKIP_ASSET_PROBE` to skip it, or `ZITADEL_ASSET_PROBE_TIMEOUT_MS` to
   change the per-URL budget.
 - `deploy` and `deploy --dry-run` read the project's users and refuse when the
-  config would lock existing users out: users of a
-  schema who lack its `x-identifier` property while a step on the login path
-  collects it (it cannot tell who signs in with a password, so it counts them
-  all), users of a schema no flow uses any more, who cannot sign in through a
-  flow (the warning counts those with an SSO link on top; a project that has no
-  flow and had none live draws its login itself and gets no such warning), or
+  config would lock existing users out: users of a schema the live release
+  serves and this one leaves out, who cannot be moved to another schema, or
   users whose only
   credential is a method the release disables on their schema, such as a
-  passkey once passkeys are off. Each lockout is listed in `warnings`, and a
-  non-interactive run fails with `E_CONFIRMATION_REQUIRED`; `--force` deploys
-  anyway. Ask the user before re-running with `--force`: it is for users they
-  will migrate, or a lockout they mean. It runs only when the diff finds
-  schemas or flows changed, or cannot tell. When it could not finish (a request failed, the
-  unserved-schema part was skipped,
-  or the read limit was reached), `warnings` carries a note saying so, such as
-  "Could not finish checking existing users"; that note means the check was
-  incomplete, not that users are locked out, and it never stops the deploy.
+  passkey once passkeys are off. A changed `x-identifier` locks nobody out: users
+  keep the schema revision they were created under. Each lockout is listed in
+  `warnings`, and a non-interactive run fails with `E_CONFIRMATION_REQUIRED`;
+  `--force` deploys anyway. Ask the user before re-running with `--force`: it is
+  for users they will migrate, or a lockout they mean. It runs only when the
+  diff finds schemas changed, or cannot tell. When it could not finish (a
+  request failed, a schema points at an address, or the read limit was reached),
+  `warnings` carries a note saying so, such as "Could not finish checking
+  existing users"; that note means the check was incomplete, not that users are
+  locked out, and it never stops the deploy.
 - `preview` is `deploy` for a pull-request build: it deploys the release to the
   build's preview URLs (from the platform, or `--origin`) for `--ttl` and emits
   `data.previews` plus `data.release_env` (the `NEXT_PUBLIC_ZITADEL_RELEASE`
@@ -733,7 +726,7 @@ Each invocation prints one JSON object:
   diff), including rapid same-size edits and untracked configuration files.
   The diff never carries colour codes, and any other control character a file
   holds is shown escaped, so a file cannot hide a line of the change.
-  It covers `schemas/`, `flows/`, `branding/`, `connections/`, `applications/` and
+  It covers `schemas/`, `branding/`, `connections/`, `applications/` and
   `oauth/` under `.zitadel/`,
   the `*.json` files at the top of `.zitadel/policies/` but not their
   `*.test.json` test files, and any file a branding descriptor's `$file`
@@ -754,20 +747,18 @@ Each invocation prints one JSON object:
   proof that the change is what you meant to publish.
 - `deploy --dry-run` and `deployment create --dry-run` emit `data.targets` as
   `POST /projects/{project_id}/deployments` takes it: the string `"primary"`, never a list.
-- `deploy --dry-run` and `deploy` check every flow definition with the rules
-  the server enforces: an error stops the deploy with `E_VALIDATION`, and a
-  warning goes to `warnings` and does not. A flow warns, for example, when it
-  serves `login` and `register` but leaves out the switch between them
-  (`user_not_found`, `user_already_exists`), uses a cross-flow `switch` or
-  `pivot` transition, which the engine does not run yet, declares a reserved
-  purpose (`recovery`, `profiling`, `reauth`, `link_account`), or lets the
-  login reach a `complete` step after identifying a user but before verifying
-  a password, passkey or SSO sign-in (`warn/login-without-credential`), where
-  the visitor is stopped with `att.not_completed`. A flow whose
-  `user_schema` is the `objectType` of no schema in `.zitadel/schemas/` or in
-  the project is an error. The same goes for user schemas: a key under
-  `x-auth-methods` that is no authentication method (a misspelt `pasword`) is
-  an error, named with the method it is likely meant to be.
+- `deploy --dry-run` and `deploy` check every file under `.zitadel/` with the
+  rules the server enforces: an error stops the deploy with `E_VALIDATION`, and
+  a warning goes to `warnings` and does not. A key under a user schema's
+  `x-auth-methods` that is no authentication method (a misspelt `pasword`) is an
+  error, named with the method it is likely meant to be.
+- **Login flows are gone.** Nothing reads `.zitadel/flows/`: the login shows what
+  the user schema, the policies and the connections allow. A project that still
+  has files there is refused (`retired/login-flows`) until you delete the folder.
+  Carry over what they decided first. A flow that left `register` out closed
+  sign-up, and now `"open": false` in `.zitadel/policies/sign_up.json` does. Extra
+  sign-up fields go in the user schema's `x-sign-up`. Which method the login shows
+  first is an option on the login in the app's code (`first="passkey"`).
 - A write verb's `--dry-run` reports what it would send without calling the
   platform, so you can preview a mutation before making it.
 - `user update --dry-run` is the exception: it also asks the server (the
@@ -877,20 +868,21 @@ Ask about:
   whether the installed CLI takes one, and which settings it needs, and ask for
   those too.
 - **Profile fields** — which attributes sign-up collects. The starting field
-  set depends on the use-case you pick (see *Presets and use-cases* below) —
+  set depends on the use-case you pick (see *Use-cases* below) —
   the default (`minimal`) is the login identifier only, **not** names. Confirm
   which fields they want (first/last name, phone, username, display name) and
   choose the use-case or edit the schema accordingly.
 
-Offer only what the installed CLI actually supports: read the real sign-in
-presets, profile fields, and SSO options from the CLI first (`project create --help`,
+Offer only what the installed CLI actually supports: read the real profile
+fields and SSO options from the CLI first (`project create --help`,
 `resources --json`) and present those, not a list you remember — the options
 move with the CLI version.
 
-## Presets and use-cases — map the answers, don't trust the names
+## Use-cases — map the answers, don't trust the names
 
-`project create` has two independent axes, and their names do **not** mean what they look
-like. Read the current sets from `project create --help`, but know the traps:
+The names of `project create`'s use-cases do **not** mean what they look like,
+and sign-in methods are not among them. Read the current set from
+`project create --help`, but know the traps:
 
 - **Use-case = which profile fields the schema collects.** `minimal` is the
   login identifier **only** — it does *not* include names. First + last name is
@@ -898,23 +890,24 @@ like. Read the current sets from `project create --help`, but know the traps:
   `--use-case business`. Choosing `minimal` because the developer said "keep it
   minimal" leaves an identifier-only schema that ignores the names they asked
   for. Every field but the identifier is **optional**; to require one, add it
-  to the schema's `required` and `deploy`.
-- **Preset = how they sign in (the login flow + auth methods).**
-  `password-first` shows email and password first **but still leaves passkeys
-  enabled** (not shown at sign-in); `passkey-first` shows a passkey first, with
-  email and password as the alternative; `password-passkey` asks for email and
-  password, then offers to use, create or skip a passkey, so users enroll one
-  before the project requires MFA (remove the skip actions first). None of
-  them gives you password-only. If the developer does not want passkeys, run
-  `zitadel sign-in passkey disable`, then `deploy`. On `passkey-first` and
-  `password-passkey` the command first lists the flow steps to edit.
-- **No password reset yet.** The login offers no "Forgot password?" path and
-  no preset adds one; tell the developer rather than promising one.
+  to the schema's `required` and `deploy`. Sign-up asks for the required fields
+  and those the schema's `x-sign-up` lists.
+- **The schema says how they sign in.** A new project enables password and
+  passkey, and the login offers what the schema enables. If the developer does
+  not want one of them, run `zitadel sign-in passkey disable` (or `password`),
+  then `deploy`.
+- **How the login looks is set in the app's code.** `first="passkey"` shows a
+  passkey first, with email and password as the alternative; `offer-passkey`
+  asks people who signed in with a password to add a passkey, which they can
+  skip. The SDK skill for the framework lists every option. None of them lets
+  anybody past a rule of the project.
+- **No password reset yet.** The login offers no "Forgot password?" path; tell
+  the developer rather than promising one.
 
-Translate the developer's answers into the right axis values, then **verify
+Translate the developer's answers into the right settings, then **verify
 against what actually deployed**: read the live schema back
 (`schema get <objectType> --json`) and confirm the fields and auth methods
-match what they asked for — don't assume a preset name did it.
+match what they asked for — don't assume a use-case's name did it.
 
 Skip the questions and proceed with the defaults above — stating the assumptions
 you made so the user can correct them — in exactly two cases: the user already
@@ -924,7 +917,7 @@ invocation) or were explicitly told to just set it up.
 ## Answering the user
 
 Report what changed, in the user's terms — not how you drove the CLI. The
-flags, `--json`, the deploy flow, exit codes, and the number of
+flags, `--json`, how a deploy runs, exit codes, and the number of
 commands you ran are your internal business; the user asked for an outcome, not
 a transcript. Say what they got.
 
@@ -939,7 +932,7 @@ answer.
 
 The high-level workflow is stable even as individual flags evolve — run each
 command's `--help` for its current flags (for example, `project create --help`
-lists the sign-in preset and profile-field options):
+lists the profile-field options):
 
 ```sh
 npx @zitadel/cli@latest start --non-interactive --json
@@ -954,8 +947,8 @@ primary origin, and writes everything the app and the CLI read beside it:
 `zitadel.json`, `.zitadel/secret`, `.env.development.local` and `.env.local`
 (`ZITADEL_URL`, `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET`,
 `ZITADEL_PUBLISHABLE_KEY`, `ZITADEL_ISSUER`), the configuration a new project
-starts from under `.zitadel/` (a user schema, a login flow, the password and
-sign-up policies), the editor meta-schemas, `.mcp.json` and the `.gitignore`
+starts from under `.zitadel/` (a user schema, the password and sign-up
+policies), the editor meta-schemas, `.mcp.json` and the `.gitignore`
 lines that keep the secret files out of git. It prints the project id and
 never the secret: keep it that way, and never read `.zitadel/secret` or the
 `.env*` files into the conversation. `--public-prefix` (`NEXT_PUBLIC_`,
@@ -976,7 +969,7 @@ To add sign-in to the app's code, follow the zitadel-add-login skill the
 Zitadel MCP server serves (`skill://zitadel-add-login/SKILL.md`), and the SDK
 skill for the app's framework it points at.
 
-To change the configuration later (a field, a login flow, a sign-in method),
+To change the configuration later (a field, a policy, a sign-in method),
 edit `.zitadel/`, commit it, then deploy:
 
 ```sh
@@ -1079,9 +1072,9 @@ deployed, after which it cannot change), and a connection that reads a
 standard claim without the scope that returns it. Fix the file named.
 
 Once the first deploy has run and the app's code signs in (the
-zitadel-add-login skill), prove the auth flow in a visible browser by registering a unique user at `/register`,
-logging out, logging back in at `/login` with the same email/password, and ending
-on the signed-in profile page.
+zitadel-add-login skill), prove the sign-in in a visible browser by registering
+a unique user at `/register`, logging out, logging back in at `/login` with the
+same email/password, and ending on the signed-in profile page.
 Do not treat a rendered login or registration form as completion.
 
 When a step against the local server fails without saying why (the login says a
@@ -1116,12 +1109,9 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   `--dry-run` asks for and reads no credentials: it prints the callback URI and
   where to register the client. `data.connection`, `data.changed` and
   `data.would_store` name the connection file, the files the run would write
-  (a new connection's `.zitadel/connections/<slug>.json` first, then the schema and
-  flow files) and the project variables it would store. The text output lists
-  them as `Would write <file>` and `Would store <variables> on the project`,
-  and a notice about a region left alone says it "would be" left alone. A
-  provider route you wrote yourself in a flow is kept, not reset, and
-  `data.notices` says so.
+  (a new connection's `.zitadel/connections/<slug>.json` first, then the schema)
+  and the project variables it would store. The text output lists them as
+  `Would write <file>` and `Would store <variables> on the project`.
   In a terminal, a custom provider's settings you leave out are asked for, after
   the checks that need no answer; a connection that already has that slug
   supplies its own. A scripted, `--json`, `--dry-run` or `--non-interactive`
@@ -1147,35 +1137,20 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   no shell variable.
   `connection remove google` removes a provider; a custom one
   is named by its slug, as in `connection remove acme-sso`.
-  A provider the schema and its flows do not offer fails with `E_NOT_FOUND`,
+  A provider the schema does not offer fails with `E_NOT_FOUND`,
   listing the offered providers and connections, unless the catalog lists it or
   a `.zitadel/connections/` connection names it; then the run is an `ok` no-op.
-  It keeps the connection file, its variables and the `register-sso` /
-  `sso-conflict` steps, and says so in `data.notices`. When nothing else offers
-  the provider, `data.next_actions` says to delete the file before deploying
-  and to `variable rm` its variables once that deploy is live, in that order.
+  It keeps the connection file and its variables, and says so in `data.notices`.
+  When nothing else offers the provider, `data.next_actions` says to delete the
+  file before deploying and to `variable rm` its variables once that deploy is
+  live, in that order.
 
 `connection add` and `connection remove` edit the project's files and go live
 with `deploy`; use them to offer a provider on the login. `connection list`,
 `connection get` and `connection create` are resource commands that read and
-write connections on the server directly and touch no schema or flow;
+write connections on the server directly and touch no schema;
 `connection create` takes the client secret only as a `${{ NAME }}` variable
 reference.
-
-In a flow from the `password-passkey` preset, `connection add` sends a provider
-sign-in to a passkey step, because a provider alone is one factor:
-
-| The user | Step and outcome | Goes to |
-| --- | --- | --- |
-| Signs in with the provider | `sso_authenticated` on `identifier`, `password`, `register` and `sso-conflict` | `passkey` |
-| Matched an existing account and entered its password | `submit` on `sso-conflict` | `passkey` |
-| Is new and completed `register-sso` | `submit` on `register-sso` | `register-passkey` |
-| Matched an existing account and used its passkey | `passkey` on `sso-conflict` | `done` |
-
-The `passkey` action on `identifier` stays on `done`. Any other flow, and a
-flow whose provider sign-ins already end on `done` with none on `passkey`,
-ends every provider sign-in on `done`. In a flow with a `passkey` step, a
-warning in `data.notices` names each route that still ends without it.
 
 Every `sign-in` and `connection` result carries `data.notices`, a list of `{severity,
 message}` (`severity` is `warning` or `info`): what the change left alone, kept
@@ -1201,32 +1176,23 @@ again. A schema whose `x-auth-methods` is not the shape the contract expects is
 such a file. They refuse to read, write or remove a file under `.zitadel/` whose
 path, through a symlink, resolves outside `.zitadel/`, and a `.zitadel` folder
 that is a link to a place outside the project. They refuse
-to disable a method a login flow still asks for, to change a method
-while a login flow has errors that prevent checking it, to enable password on a
-schema without `x-identifier`, to edit a value that is not the shape they edit,
-and to edit a schema that points at an external URL. When they refuse to disable a
-method, `details.steps` lists each step that uses it with what it `keeps`
-without it (empty when it would have no field or sign-in method left), the
-purposes it is the entry step of (`entry_for`) and the transitions of other
-steps that lead to it (`targeted_by`, each `{step, transition}`, with
-`purpose` when it names only a purpose and so follows that purpose's entry
-step). Disabling the schema's last
+to enable password on a schema without `x-identifier`, to edit a value that is
+not the shape they edit, and to edit a schema that points at an external URL.
+Disabling the schema's last
 way to sign in needs `--force` when non-interactive; only pass it for a schema
 whose users are managed through the API, and ask the user first. That refusal's
 `details.suggested_args` lists the `--force` re-run first, then the methods that
 could be enabled instead, then `connection add '<name>'` (replace
 `<name>`). A non-interactive dry run refuses it the same way, and its
 `--force` re-run keeps `--dry-run`; with `--force` it previews the change and
-warns that no way to sign in would be left. A method that is enabled but not
-offered by any flow is reported in `warnings` (and in `data.not_offered`
-for password and passkey); for those two the warning says what to add, and
-names the login flow files to add it to. Every command reports `data.changed`, the
-project-relative files it wrote (on a dry run, the files it would write), empty
-when nothing changed. Follow `data.next_commands` (`deploy --dry-run`, `deploy`, and
-`variable set` when a credential did not reach the project) to publish the
-change, committing it first. When a path or schema name would need shell quoting, `next_commands` is
-empty and `data.next_args` (or `details.suggested_args` on a refusal) holds the
-same commands as argument lists.
+warns that no way to sign in would be left. Every command reports
+`data.changed`, the project-relative files it wrote (on a dry run, the files it
+would write), empty when nothing changed. Follow `data.next_commands` (`deploy
+--dry-run`, `deploy`, and `variable set` when a credential did not reach the
+project) to publish the change, committing it first. When a path or schema name
+would need shell quoting, `next_commands` is empty and `data.next_args` (or
+`details.suggested_args` on a refusal) holds the same commands as argument
+lists.
 
 Repo config is authoritative: edit `zitadel.json` or files under `.zitadel/`,
 then re-run `deploy`. See the reference below for driving the login UI
@@ -1260,16 +1226,15 @@ out rather than give it for connections already deployed.
 `deploy`, `preview` and `release create`, `--dry-run` included, check
 `.zitadel/` locally before anything is written, and refuse with one
 `E_VALIDATION`, `Configuration validation failed (N issues)`. `details.issues`
-lists every error as `{rule, path, steps?, message}`: the rule's id, the file,
-the flow steps when the rule names any, and what is wrong. There is no
-`handle` or `step` field. Every failure a file can have is an issue of that one
-error: a file that does not parse or fails its contract, a flow the server's
-flow rules refuse, a connection that disagrees with a schema or flow, and a
-variable the environment lacks (`environment/missing-variable`, one issue per
-file that references it). The hint says to fix the files and re-run, and for a
-literal `client_secret` (`connection/literal-secret`) to publish it and
-reference it as `"${{ NAME }}"`; the runnable `variable set NAME --secret`
-is in `next_commands`, not in the hint. Warnings in
+lists every error as `{rule, path, message}`: the rule's id, the file and what
+is wrong. There is no `handle` field. Every failure a file can have is an issue
+of that one error: a file that does not parse or fails its contract, a login
+flow left behind in `.zitadel/flows/`, a connection that disagrees with a
+schema, and a variable the environment lacks (`environment/missing-variable`,
+one issue per file that references it). The hint says to fix the files and
+re-run, and for a literal `client_secret` (`connection/literal-secret`) to
+publish it and reference it as `"${{ NAME }}"`; the runnable `variable set NAME
+--secret` is in `next_commands`, not in the hint. Warnings in
 `warnings` start with the file's path. The server still applies its own
 release rules when the build is submitted, such as handles being unique, so a
 passing dry run does not promise the release is accepted.
@@ -1301,13 +1266,7 @@ Only the server, once the build is submitted, refuses these, as
   application, so keeping its old `client_id`s is refused too: rename the
   slug and give its clients new `client_id`s, or keep the slug.
 
-A flow is matched to a local schema by the schema's `objectType`, its `$id`, an
-id `.zitadel/state.json` records for it, or, for a schema with no `$id`, the
-file name at the end of the flow's `user_schema` URL (a schema file that only
-points at an external schema is matched by name alone). The flow and sign-in
-rules apply to every flow a schema matches this way.
-
-`pull` writes `.zitadel/` from the schema and flow revisions a release pins. It
+`pull` writes `.zitadel/` from the schema revisions a release pins. It
 fetches every revision before it writes a file, and refuses, writing nothing,
 when a pinned handle cannot be a file name (`E_VALIDATION`), when two broken
 files in `.zitadel/` hold the same handle (`E_CONFLICT`), or when two pinned
@@ -1332,15 +1291,15 @@ Two more policies are ones `project create` does not write: `authentication`
 carries both and the release pins them. With `mfa_enforced: true` a sign-in
 completes only with a password and a passkey, or a passkey that verified the
 user. With a password alone, a passkey without user verification or an
-external sign-in alone, the flow stays on its step with
-`error.unmet_authentication_requirements`, and the handoff of an auth attempt
+external sign-in alone, the login asks for the second factor, and has somebody
+without a passkey add one before the sign-in ends. The handoff of an auth attempt
 returns `409` with `att.unmet_authentication_requirements`. Such an attempt
 reads `in_progress`, and its `required_factors` lists the methods the user has
 enrolled whose check would complete it: `passkey`, `password` or both. After a
 passkey without user verification, the next passkey challenge asks for it as
 `required`. The list is empty until a password, a passkey or an external
 sign-in is verified, or taken over from the session of a step-up attempt. It is
-empty for a user who has to enroll a passkey first, which starts from a flow.
+empty for a user who has to enroll a passkey first.
 A sign-in follows the policy of the release it started under. A session answers an
 authorization request without a sign-in only when its checks meet the policy of the
 release that serves the request; otherwise the user gets the sign-in step, a
@@ -1358,30 +1317,12 @@ is a passkey with `user_verified: true`. Anything else is refused with the
 violation `mfa`, and for `auth.attempt.hand_off` with the `code`
 `att.unmet_authentication_requirements` when the checks hold a password, a
 passkey or an `sso` check.
-With `mfa_enforced: true`, `deploy`, `deploy --dry-run`, `preview` and
-`release create` add a `warnings` entry, and `doctor` reports one, per flow with
-a transition that ends it without a passkey action, naming each such step and
-action or outcome. The command still succeeds. Only that last transition is
-checked, so an earlier passkey still counts: a user who has not used one by then
-is refused once the policy is enforced.
 With `mfa_enforced: true` the server refuses the release with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables
 `password` or `sso` but not `passkey` (the message starts with `schema` and
 the schema's object type). Set the setting or enable `passkey` in the
 schema's `x-auth-methods`, then deploy again.
-The server also refuses a flow of such a schema whose `login` purpose reaches
-no step with a `kind: passkey` action, or whose `register` purpose reaches no
-step with a `kind: passkey_register` action (the message starts with
-`flow_definition` and the flow's name; the details list the steps that
-count). A flow without a `login` or `register` purpose is checked the same
-way from the step that `user_already_exists` (sign-in) or `user_not_found`
-or `sso_user_not_found` (sign-up) routes to. A purpose that reaches only
-steps with `complete` is not checked. The default login flow has no passkey action and is refused. To
-recover, edit the flow file in `.zitadel/flows/`: add a `passkey` action to
-one of the listed login steps and a `passkey_register` action to a register
-step, each with a transition of the same name ("Offer a password or a
-passkey" in `.zitadel/flows/README.md`), then deploy again.
 
 An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain
 rewrite of `/__nextgen` to the server at `ZITADEL_URL`. It adds no header and no
@@ -1402,8 +1343,7 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
 - `--origin` is the URL the app is served from, kept as its origin and
   admitted as a primary origin; repeat it for several. The first one is the
   issuer the env files name. `--name` defaults to the directory's name;
-  `--preset` and `--use-case` pick the login flow and the user schema's fields
-  (see *Presets and use-cases*).
+  `--use-case` picks the user schema's profile fields (see *Use-cases*).
 - The project's secret never reaches the output: `data` holds `project_id`,
   `server`, `origins` and `files`, the paths it wrote. The secret goes into
   `.zitadel/secret`, `.env.development.local` (what the CLI reads) and
@@ -1416,7 +1356,7 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
   browser code: `NEXT_PUBLIC_` (Next.js), `NUXT_PUBLIC_` (Nuxt), `VITE_` (a
   Vite app) or `PUBLIC_` (Qwik Router, Astro, Remix). The secret never gets one.
 - It writes `zitadel.json`, the default configuration under `.zitadel/`
-  (schema, login flow, password and sign-up policies, a README in each
+  (schema, password and sign-up policies, a README in each
   directory, the editor meta-schemas) and `.mcp.json`. Nothing is deployed:
   sign-in is refused until you run the `deploy` in `data.next_commands`, then
   `claim` to keep the project.
@@ -1474,7 +1414,7 @@ Playwright fixtures and login helpers. It never uses the project
   (`loginWithPassword`) to test the sign-in itself.
 - Start other tests signed in (`authenticatedPage`, or `seed.session()` for
   session APIs without a browser) instead of driving the login again.
-  Headless sessions cover password flows only.
+  Headless sessions cover password sign-ins only.
 - Passkey tests need Chromium and the kit's virtual authenticator.
 - Preview, macOS and Linux only.
 
@@ -1568,4 +1508,4 @@ Load on demand:
 
 - [`references/driving-login-ui.md`](references/driving-login-ui.md) — driving the
   `<zitadel-login>` component in a browser, and the authoritative repo-config
-  workflow (schemas, flows, branding, policies and their tests).
+  workflow (schemas, branding, policies and their tests).

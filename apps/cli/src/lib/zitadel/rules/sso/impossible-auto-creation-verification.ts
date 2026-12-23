@@ -1,6 +1,12 @@
 import { defineRule, type Rule } from "@/lib/zitadel/rules/rule";
 import { closest } from "@/lib/zitadel/utils/spelling";
-import { quote, readableProperties, standing, unreadable } from "@/lib/zitadel/rules/sso/shared";
+import {
+  creatingOffers,
+  quote,
+  readableProperties,
+  standing,
+  unreadable,
+} from "@/lib/zitadel/rules/sso/shared";
 
 /**
  * A connection that creates users automatically maps a required unique property but does not
@@ -27,11 +33,8 @@ export const IMPOSSIBLE_AUTO_CREATION_VERIFICATION: Rule = defineRule({
   severity: "warning",
   each: (config) => {
     const entries = standing(config);
-    return config.flows.pinnedOffers.flatMap((offer) => {
+    return creatingOffers(config).flatMap((offer) => {
       const connection = offer.connection;
-      if (connection === undefined || !connection.createsUsers) {
-        return [];
-      }
       const entry = entries.find((candidate) => {
         return candidate.connection === connection;
       });
@@ -57,22 +60,17 @@ export const IMPOSSIBLE_AUTO_CREATION_VERIFICATION: Rule = defineRule({
       if (unverified.length === 0) {
         return [];
       }
-      return [{ ...offer, connection, unverified }];
+      return [{ ...offer, unverified }];
     });
   },
   file: (fact) => {
-    return fact.flow.path;
+    return fact.connection.path;
   },
-  steps: {
-    step: (fact) => {
-      return fact.step.name;
-    },
-    cause: (fact) => {
-      return fact.slug;
-    },
+  slug: (fact) => {
+    return fact.slug;
   },
-  says: (fact, where) => {
+  says: (fact) => {
     const names = fact.unverified.map(quote).join(", ");
-    return `${where}: ${quote(fact.slug)} creates users automatically, but ${fact.schema.path} requires unique ${names} and verified_claims of ${fact.connection.path} has no entry for ${names}, so ${names} always arrives unverified and automatic creation can never complete. Add ${names} to verified_claims in ${fact.connection.path}, naming the claim that verifies it.`;
+    return `${quote(fact.slug)} creates users automatically, but ${fact.schema.path} requires unique ${names} and verified_claims has no entry for ${names}, so ${names} always arrives unverified and automatic creation can never complete. Add ${names} to verified_claims, naming the claim that verifies it.`;
   },
 });

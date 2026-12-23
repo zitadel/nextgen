@@ -1,7 +1,13 @@
 import { defineRule, type Rule } from "@/lib/zitadel/rules/rule";
 import { propertyName } from "@/lib/zitadel/names";
 import { closest } from "@/lib/zitadel/utils/spelling";
-import { quote, readableProperties, standing, unreadable } from "@/lib/zitadel/rules/sso/shared";
+import {
+  creatingOffers,
+  quote,
+  readableProperties,
+  standing,
+  unreadable,
+} from "@/lib/zitadel/rules/sso/shared";
 
 /**
  * A connection that creates users automatically maps no claim to a property its schema requires of
@@ -12,8 +18,9 @@ import { quote, readableProperties, standing, unreadable } from "@/lib/zitadel/r
  * because the project still deploys and can sign people in.
  *
  * Reported once: Only a mapping that fills something the schema defines is judged: a mapping that
- * fills nothing is reported by sso/empty-claim-mapping, and an unknown target by sso/orphaned-mapping-target. A required property that an unknown mapping target most likely meant is not
- * reported, because that typo is already an error.
+ * fills nothing is reported by sso/empty-claim-mapping, and an unknown target by
+ * sso/orphaned-mapping-target. A required property that an unknown mapping target most likely meant
+ * is not reported, because that typo is already an error.
  *
  * Fix: Map the property in the connection file to create users without asking.
  *
@@ -25,11 +32,8 @@ export const IMPOSSIBLE_AUTO_CREATION_DATA: Rule = defineRule({
   severity: "warning",
   each: (config) => {
     const entries = standing(config);
-    return config.flows.pinnedOffers.flatMap((offer) => {
+    return creatingOffers(config).flatMap((offer) => {
       const connection = offer.connection;
-      if (connection === undefined || !connection.createsUsers) {
-        return [];
-      }
       const fillsSomething = connection.mappings.some((row) => {
         return offer.schema.has(row.property);
       });
@@ -66,22 +70,17 @@ export const IMPOSSIBLE_AUTO_CREATION_DATA: Rule = defineRule({
       if (missing.length === 0) {
         return [];
       }
-      return [{ ...offer, connection, missing }];
+      return [{ ...offer, missing }];
     });
   },
   file: (fact) => {
-    return fact.flow.path;
+    return fact.connection.path;
   },
-  steps: {
-    step: (fact) => {
-      return fact.step.name;
-    },
-    cause: (fact) => {
-      return fact.slug;
-    },
+  slug: (fact) => {
+    return fact.slug;
   },
-  says: (fact, where) => {
+  says: (fact) => {
     const names = fact.missing.map(quote).join(", ");
-    return `${where}: ${quote(fact.slug)} creates users automatically, but a user of ${fact.schema.path} must end up with ${names} and claim_mapping of ${fact.connection.path} maps no claim to it, so automatic creation can never complete. Map ${names} in ${fact.connection.path} to create users without asking.`;
+    return `${quote(fact.slug)} creates users automatically, but a user of ${fact.schema.path} must end up with ${names} and claim_mapping maps no claim to it, so automatic creation can never complete. Map ${names} to create users without asking.`;
   },
 });

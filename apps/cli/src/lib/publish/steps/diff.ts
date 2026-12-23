@@ -11,20 +11,10 @@ import { escapeControlCharacters } from "@/lib/terminal-text";
 import { CONFIG_DIRECTORIES, POLICY_TEST_SUFFIX } from "@/lib/zitadel";
 
 /**
- * The directories whose changes can lock existing users out, which decide
- * whether the lockout step reads them.
- *
- * @remarks
- * Branding, policies, connections, applications and OAuth settings cannot lock anyone out.
- */
-const LOCKOUT_DIRECTORIES = [CONFIG_DIRECTORIES.schemas, CONFIG_DIRECTORIES.flows] as const;
-
-/**
  * The kind of configuration each directory holds, as the event catalog names it.
  */
 const CONFIGURATION_TYPES: readonly (readonly [string, ConfigurationType])[] = [
   [CONFIG_DIRECTORIES.schemas, "user_schema"],
-  [CONFIG_DIRECTORIES.flows, "login_flow"],
   [CONFIG_DIRECTORIES.connections, "identity_provider"],
   [CONFIG_DIRECTORIES.policies, "policy"],
   [CONFIG_DIRECTORIES.branding, "branding"],
@@ -71,8 +61,7 @@ type ConfigDiff = {
  * stdout: the diff, split by file, or
  * the line saying why there is none, is reported as `diff` instead.
  *
- * Whether the schemas or flows changed is handed to the steps after it as
- * `learned`.
+ * Whether the schemas changed is handed to the steps after it as `learned`.
  */
 export const diffStep: Step = {
   name: "diff",
@@ -151,12 +140,13 @@ function noteOnReleases(releases: number, short: string): string | undefined {
 }
 
 /**
- * What the lockout step may build on: whether a schema or a flow changed.
+ * What the lockout step may build on: whether a schema changed. Nothing else in
+ * `.zitadel/` can lock existing users out.
  *
  * @param touched - The files that changed, or null when no diff could be made.
  * @param releases - How many releases the primary origins serve.
- * @returns Whether a schema or flow changed, or nothing when the diff cannot
- *   say: there was none, or the origins serve different releases.
+ * @returns Whether a schema changed, or nothing when the diff cannot say: there
+ *   was none, or the origins serve different releases.
  */
 function learnedFrom(
   touched: readonly DiffedFile[] | null,
@@ -169,9 +159,7 @@ function learnedFrom(
   const changed = touched.some((file) => {
     const paths = [file.path, file.previous_path ?? ""];
     return paths.some((path) => {
-      return LOCKOUT_DIRECTORIES.some((directory) => {
-        return path.startsWith(`${directory}/`);
-      });
+      return path.startsWith(`${CONFIG_DIRECTORIES.schemas}/`);
     });
   });
   // What a release carries: not a README, not a policy's test file, and an
@@ -188,7 +176,7 @@ function learnedFrom(
   }).map(([, type]) => {
     return type;
   });
-  return { schemasOrFlowsChanged: changed, changedConfiguration };
+  return { schemasChanged: changed, changedConfiguration };
 }
 
 /**

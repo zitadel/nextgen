@@ -77,11 +77,10 @@ describe("meta-schemas", () => {
     expect(join(PROJECT_FILE_SCHEMA_REF)).toBe(join(META_SCHEMA_DIR, "project.json"));
   });
 
-  it("the zitadel.json schema enumerates every setup preset and use case", () => {
+  it("the zitadel.json schema enumerates every use case", () => {
     const project = metaSchemaFiles().find((f) => f.name === "project.json")?.body as {
       properties: Record<string, { enum?: unknown[] }>;
     };
-    expect(project.properties.preset?.enum).toEqual([...SETUP_PRESETS]);
     expect(project.properties.useCase?.enum).toEqual([...SETUP_USE_CASES]);
   });
 

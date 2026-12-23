@@ -46,7 +46,7 @@ commands use Zitadel's cloud.
 project's id, never its secret. `--public-prefix` (`NEXT_PUBLIC_`, `VITE_`, …)
 also writes the project's id and publishable key under the name your framework
 hands to browser code. It writes `zitadel.json`, editable copies of the default
-user schema, login flow and policies under `.zitadel/`, and `.mcp.json`, which
+user schema and policies under `.zitadel/`, and `.mcp.json`, which
 connects a coding agent to the project. Against a local server started with the
 default platform bootstrap, it attaches the new project to the local admin's
 team, so the project is owned from the start. If you opted out with
@@ -60,21 +60,19 @@ server, register a user, log out, log back in, and end on a signed-in page.
 That user is an end user of your app. The management console is a separate
 sign-in: run `zitadel console` for a one-time link as the local admin.
 
-The default project flow supports password registration/login, passkey
-registration/login, and optional passkey setup after password registration.
-Users who skip passkey setup can still sign in with password; users who add a
-passkey can sign in with either credential.
+A new project enables password and passkey, and the login offers both. Disable
+one with `zitadel sign-in passkey disable` (or `password`), then `zitadel deploy`.
+Which one the login shows first, and whether it offers to add a passkey after a
+password sign-in, are options on the login in your app's code: see
+[your framework's SDK](https://preview.zitadel.com/docs/sdks).
 
 Repo config is authoritative: edit `zitadel.json`, `.zitadel/schemas/*.json`,
-`.zitadel/flows/*.json`, or `.zitadel/branding/` (a `branding.json` descriptor
+`.zitadel/policies/*.json`, or `.zitadel/branding/` (a `branding.json` descriptor
 plus a `login.liquid` LiquidJS template), then run `zitadel deploy`
 (`--dry-run` previews it). Login templates are supported: scaffold them with
 the `branding eject` command (`--design centered|minimal`); every edit publishes
-a new immutable branding revision and the login serves the newest one. Flows
-work the same way: every edit publishes a new immutable flow revision, and the
-deployed release pins it. A page that pins `flow-name` gets that flow's pinned
-revision. A page without a pin gets the newest unscoped flow the release pins,
-whatever its name, so revising a flow can make it the default.
+a new immutable branding revision, and the login serves the one the deployed
+release pins.
 
 For agent scripts, pass `--non-interactive --json` and capture stdout and stderr
 separately. The CLI contract is one parseable JSON object on stdout; terminals
@@ -249,7 +247,8 @@ USAGE
     GET|POST|PUT|PATCH|DELETE] [-F <value>...] [--file <value>] [--paginate]
 
 ARGUMENTS
-  [OPERATION...]  An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit it to choose one.
+  [OPERATION...]  An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit
+                  it to choose one.
 
 FLAGS
   -F, --field=<value>...                  A field: name=value, or name:=json for JSON, typed by the operation's schema.
@@ -749,7 +748,7 @@ FLAGS
                               one.
       --scopes=<value>        With oidc: scopes the connection requests, separated by spaces or commas. Must include
                               openid. Default: openid profile email.
-      --slug=<value>          With oidc: name of the connection. Schemas and flows refer to it by this.
+      --slug=<value>          With oidc: name of the connection. Schemas refer to it by this.
       --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
 
 GLOBAL FLAGS
@@ -3421,9 +3420,8 @@ Create a project and link this folder to it.
 ```
 USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
-    [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
-    password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
-    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous]
+    [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--use-case minimal|consumer|business]
+    [--public-prefix NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous]
 
 FLAGS
   -c, --cwd=<value>             Project directory to operate on.
@@ -3443,8 +3441,6 @@ FLAGS
       --name=<value>            The project's name. Defaults to the folder's name.
       --origin=<value>...       (required) The URL the app is served from, admitted as a primary origin; repeat it for
                                 several. The first is the issuer the env files name.
-      --preset=<option>         [default: password-first] Which sign-in method the default login flow starts with.
-                                <options: password-first|passkey-first|password-passkey>
       --public-prefix=<option>  Also write the project's id and publishable key, which a browser may hold, into
                                 .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js,
                                 NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik Router, Astro and Remix.
@@ -3471,7 +3467,7 @@ DESCRIPTION
 EXAMPLES
   $ zitadel project create --origin http://localhost:3000
 
-  $ zitadel project create --name shop --origin http://localhost:5173 --preset passkey-first --server local
+  $ zitadel project create --name shop --origin http://localhost:5173 --use-case business --server local
 
   Create the project without your credential, even when you are signed in:
 

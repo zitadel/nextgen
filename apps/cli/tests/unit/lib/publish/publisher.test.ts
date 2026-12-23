@@ -430,7 +430,7 @@ describe("Publisher.prepare", () => {
       dir,
     }) => {
       await aProjectWithAnEmailSubject(dir);
-      await new DiskStore(dir).write(aFile("flows", "login.json", { name: "bad" }), "create");
+      await new DiskStore(dir).write(aFile("schemas", "bad.json", { objectType: "bad" }), "create");
 
       const error = await rejectionOf(() => {
         return aPublisherListing(server, BROKEN_LISTING, client).prepare(aDryRunOf(dir));

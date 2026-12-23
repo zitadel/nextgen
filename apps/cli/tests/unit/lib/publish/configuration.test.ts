@@ -80,19 +80,8 @@ describe("PublishedConfiguration.placeRevision", () => {
     expect(document).toEqual({ objectType: "human-user" });
   });
 
-  it("answers a flow's definition", async ({ server, client }) => {
-    answering(server, "getFlowDefinition", { flow_definition: { name: "default-login" } });
-
-    const document = await new PublishedConfiguration(client, PROJECT_ID).fetchRevision(
-      "flow_definition",
-      "flowdef_1",
-    );
-
-    expect(document).toEqual({ name: "default-login" });
-  });
-
-  it.for(["branding", "idp", "policy"] as const)(
-    "answers nothing for a %s, which has no file on disk yet",
+  it.for(["branding", "idp", "policy", "flow_definition"] as const)(
+    "answers nothing for a %s, which has no file on disk",
     async (kind, { client }) => {
       const document = await new PublishedConfiguration(client, PROJECT_ID).fetchRevision(
         kind,

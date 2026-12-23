@@ -18,11 +18,6 @@ const PINNED = [
     handle: "human-user",
     path: ".zitadel/schemas/human-user.json",
   },
-  {
-    kind: "flow_definition",
-    handle: "default-login",
-    path: ".zitadel/flows/default-login.json",
-  },
 ];
 
 const SKIPPED = [
@@ -150,7 +145,7 @@ describe("pull", () => {
           command: "pull",
           source: MOCK_SERVER_URL,
           data: {
-            title: `Pulled 2 files from ${deployed.release_id}`,
+            title: `Pulled 1 file from ${deployed.release_id}`,
             release_id: deployed.release_id,
             pulled: PINNED,
             skipped: SKIPPED,
@@ -185,7 +180,7 @@ describe("pull", () => {
           command: "pull",
           source: MOCK_SERVER_URL,
           data: {
-            title: `Pulled 2 files from ${deployed.release_id}`,
+            title: `Pulled 1 file from ${deployed.release_id}`,
             release_id: deployed.release_id,
             pulled: [
               {
@@ -193,7 +188,6 @@ describe("pull", () => {
                 handle: "human-user",
                 path: ".zitadel/schemas/default-human-user.json",
               },
-              PINNED[1],
             ],
             skipped: SKIPPED,
             next_commands: [
@@ -227,7 +221,7 @@ describe("pull", () => {
           command: "pull",
           source: MOCK_SERVER_URL,
           data: {
-            title: `Pulled 2 files from ${deployed.release_id}`,
+            title: `Pulled 1 file from ${deployed.release_id}`,
             release_id: deployed.release_id,
             pulled: PINNED,
             skipped: SKIPPED,
@@ -250,7 +244,7 @@ describe("pull", () => {
           command: "pull",
           source: MOCK_SERVER_URL,
           data: {
-            title: `Pulled 2 files from ${deployed.release_id}`,
+            title: `Pulled 1 file from ${deployed.release_id}`,
             release_id: deployed.release_id,
             pulled: PINNED,
             skipped: SKIPPED,
@@ -274,7 +268,7 @@ describe("pull", () => {
           command: "pull",
           source: MOCK_SERVER_URL,
           data: {
-            title: `Pulled 2 files from ${deployed.release_id}`,
+            title: `Pulled 1 file from ${deployed.release_id}`,
             release_id: deployed.release_id,
             pulled: PINNED,
             skipped: SKIPPED,
@@ -404,7 +398,7 @@ describe("pull", () => {
             command: "pull",
             source: MOCK_SERVER_URL,
             data: {
-              title: `Would write 2 files from ${deployed.release_id} (dry run)`,
+              title: `Would write 1 file from ${deployed.release_id} (dry run)`,
               release_id: deployed.release_id,
               pulled: PINNED,
               skipped: SKIPPED,
@@ -435,7 +429,7 @@ describe("pull", () => {
             command: "pull",
             source: MOCK_SERVER_URL,
             data: {
-              title: `Would write 2 files from ${deployed.release_id} (dry run)`,
+              title: `Would write 1 file from ${deployed.release_id} (dry run)`,
               release_id: deployed.release_id,
               pulled: PINNED,
               skipped: SKIPPED,
@@ -470,7 +464,7 @@ describe("pull", () => {
 
         const result = await checkout.run(["pull"]);
 
-        expect(result).toPrint(`Pulled 2 files from ${deployed.release_id}`);
+        expect(result).toPrint(`Pulled 1 file from ${deployed.release_id}`);
       });
 
       it("lists every file it wrote", async () => {
@@ -480,9 +474,7 @@ describe("pull", () => {
 
         const result = await checkout.run(["pull"]);
 
-        expect(result).toPrint(
-          "Files written:\n  .zitadel/schemas/human-user.json\n  .zitadel/flows/default-login.json",
-        );
+        expect(result).toPrint("Files written:\n  .zitadel/schemas/human-user.json");
       });
 
       it("suggests a deploy once", async () => {
@@ -514,7 +506,7 @@ describe("pull", () => {
 
         const result = await checkout.run(["pull", "--dry-run"]);
 
-        expect(result).toPrint(`Would write 2 files from ${deployed.release_id} (dry run)`);
+        expect(result).toPrint(`Would write 1 file from ${deployed.release_id} (dry run)`);
       });
 
       it("lists the files a dry run would write", async () => {
@@ -524,9 +516,7 @@ describe("pull", () => {
 
         const result = await checkout.run(["pull", "--dry-run"]);
 
-        expect(result).toPrint(
-          "Files it would write:\n  .zitadel/schemas/human-user.json\n  .zitadel/flows/default-login.json",
-        );
+        expect(result).toPrint("Files it would write:\n  .zitadel/schemas/human-user.json");
       });
 
       it("suggests the real pull after a dry run once", async () => {

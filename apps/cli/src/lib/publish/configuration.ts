@@ -1,6 +1,5 @@
 import {
   DeploymentService,
-  FlowService,
   type ReleasePointerKind,
   type ReleaseRecord,
   ReleaseService,
@@ -12,9 +11,7 @@ import {
  * A pinned revision's body, as the server stores it, for a kind `.zitadel/`
  * has a file for.
  */
-export type RevisionBody =
-  | Awaited<ReturnType<SchemaService["get"]>>["schema"]
-  | Awaited<ReturnType<FlowService["get"]>>["flow_definition"];
+export type RevisionBody = Awaited<ReturnType<SchemaService["get"]>>["schema"];
 
 /**
  * The configuration a project has published: which release is live, what it
@@ -23,7 +20,7 @@ export type RevisionBody =
  * @remarks
  * A Facade (Gang of Four) and {@link Publisher}'s read-side counterpart, so a
  * command that rebuilds `.zitadel/` from the server holds one object rather
- * than the four services the walk from deployment to resource body needs. It
+ * than the three services the walk from deployment to resource body needs. It
  * answers with the server's own bodies and words nothing, so the command
  * decides what a miss means.
  */
@@ -31,7 +28,6 @@ export class PublishedConfiguration {
   private readonly releases: ReleaseService;
   private readonly deployments: DeploymentService;
   private readonly schemas: SchemaService;
-  private readonly flows: FlowService;
 
   /**
    * Bind the configuration to one project.
@@ -43,7 +39,6 @@ export class PublishedConfiguration {
     this.releases = new ReleaseService(client, projectId);
     this.deployments = new DeploymentService(client, projectId);
     this.schemas = new SchemaService(client, projectId);
-    this.flows = new FlowService(client, projectId);
   }
 
   /**
@@ -101,12 +96,8 @@ export class PublishedConfiguration {
 
         return response.schema;
       }
-      case "flow_definition": {
-        const response = await this.flows.get(revisionId);
-
-        return response.flow_definition;
-      }
-      // A kind the server pins but `.zitadel/` has no file for yet.
+      // A kind the server pins but `.zitadel/` has no file for.
+      case "flow_definition":
       case "branding":
       case "idp":
       case "policy":

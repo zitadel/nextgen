@@ -1,7 +1,5 @@
 import {
-  flowsReadmeContent,
   policiesReadmeContent,
-  type SetupPreset,
   type SetupUseCase,
   schemasReadmeContent,
 } from "@zitadel/config/defaults";
@@ -20,8 +18,6 @@ import {
 
 /** What a new project's starter configuration is scaffolded for. */
 export type StarterChoices = Readonly<{
-  /** Which method the login flow starts with. */
-  preset: SetupPreset;
   /** Which fields the user schema asks for. */
   useCase: SetupUseCase;
 }>;
@@ -29,8 +25,8 @@ export type StarterChoices = Readonly<{
 /**
  * The README each configuration directory gets, beside the files a person
  * edits. The configuration a new project starts from under `.zitadel/` is a
- * user schema, a login flow, the password and sign-up policies and these;
- * only files are written, and the first deploy publishes them.
+ * user schema, the password and sign-up policies and these; only files are
+ * written, and the first deploy publishes them.
  */
 const README = "README.md";
 
@@ -53,12 +49,10 @@ export async function planStarterConfig(
 ): Promise<Scaffold> {
   const config = await ZitadelConfig.loadKinds(new DiskStore(cwd), [
     "schemas",
-    "flows",
     "connections",
     "policies",
   ]);
   return config.scaffold({
-    preset: choices.preset,
     useCase: choices.useCase,
     sso: [],
     signupPolicy,
@@ -128,7 +122,6 @@ export async function writeStarterConfig(
   const readmes = await Promise.all(
     [
       { directory: CONFIG_DIRECTORIES.schemas, text: schemasReadmeContent() },
-      { directory: CONFIG_DIRECTORIES.flows, text: flowsReadmeContent() },
       { directory: CONFIG_DIRECTORIES.policies, text: policiesReadmeContent() },
     ].map(async (readme): Promise<ReadonlyArray<string>> => {
       const path = `${readme.directory}/${README}`;

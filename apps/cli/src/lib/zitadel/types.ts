@@ -3,13 +3,12 @@
  * kind of file lives, and what a new project is scaffolded from.
  */
 
-import type { SetupPreset, SetupUseCase } from "@zitadel/config/defaults";
+import type { SetupUseCase } from "@zitadel/config/defaults";
 import type { ConnectionEndpoints, ProviderSelection } from "@zitadel/config/idp";
 import type { JsonPrimitive } from "type-fest";
 
 import type { Change } from "@/lib/zitadel/change";
 import type { Connection } from "@/lib/zitadel/resources/connections/connection";
-import type { Flow } from "@/lib/zitadel/resources/flows/flow";
 import type { PasswordPolicy } from "@/lib/zitadel/resources/policies/password";
 import type { SignupPolicy } from "@/lib/zitadel/resources/policies/signup";
 import {
@@ -52,7 +51,6 @@ export type JsonObject = { readonly [key: string]: JsonValue | undefined };
  */
 export const CONFIG_KINDS = [
   "schemas",
-  "flows",
   "connections",
   "policies",
   "branding",
@@ -70,7 +68,6 @@ export type ConfigKind = (typeof CONFIG_KINDS)[number];
  */
 export const CONFIG_DIRECTORIES = {
   schemas: ".zitadel/schemas",
-  flows: ".zitadel/flows",
   connections: ".zitadel/connections",
   policies: ".zitadel/policies",
   branding: ".zitadel/branding",
@@ -82,6 +79,15 @@ export const CONFIG_DIRECTORIES = {
  * The directory one kind of file lives in.
  */
 export type ConfigDirectory = (typeof CONFIG_DIRECTORIES)[ConfigKind];
+
+/**
+ * Where login flows were kept, relative to the project root.
+ *
+ * @remarks
+ * Nothing reads a file in it any more. It is named so a project that still
+ * has one is told, instead of its login changing with nobody knowing why.
+ */
+export const RETIRED_FLOWS_DIRECTORY = ".zitadel/flows";
 
 /**
  * The policy files a release carries, as project-relative globs whose `*`
@@ -169,18 +175,13 @@ type ScaffoldedConnection<P extends ScaffoldedProvider = ScaffoldedProvider> = {
  */
 export type ScaffoldOptions<P extends ScaffoldedProvider = ScaffoldedProvider> = {
   /**
-   * The sign-in preset: which method the login flow starts with.
-   */
-  readonly preset: SetupPreset;
-
-  /**
    * The use case: which fields the user schema asks for.
    */
   readonly useCase: SetupUseCase;
 
   /**
    * The providers to offer, in the order they were chosen: each gets a
-   * connection, and the schema and flow name every one.
+   * connection, and the schema names every one.
    */
   readonly sso: readonly P[];
 
@@ -206,9 +207,8 @@ export type ScaffoldOptions<P extends ScaffoldedProvider = ScaffoldedProvider> =
   readonly signupPolicy?: boolean | undefined;
 
   /**
-   * Whether the default schema and flow may replace the files at their
-   * paths, and an existing password or sign-up policy is kept instead of
-   * refused.
+   * Whether the default schema may replace the file at its path, and an
+   * existing password or sign-up policy is kept instead of refused.
    */
   readonly force: boolean;
 };
@@ -230,11 +230,6 @@ export type Scaffold<P extends ScaffoldedProvider = ScaffoldedProvider> = {
    * The default user schema, with every chosen provider enabled.
    */
   readonly schema: UserSchema;
-
-  /**
-   * The default login flow, offering every chosen provider.
-   */
-  readonly flow: Flow;
 
   /**
    * Each chosen provider with its connection, in the order chosen.
@@ -266,10 +261,6 @@ export type ConfigurationBundle = {
    * Every user schema's wire body.
    */
   readonly schemas: readonly JsonObject[];
-  /**
-   * Every login flow's wire body.
-   */
-  readonly flow_definitions: readonly JsonObject[];
   /**
    * Every connection's wire body.
    */

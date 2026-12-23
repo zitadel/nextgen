@@ -1,8 +1,6 @@
 import {
-  DEFAULT_FLOW_CONFIG_PATH,
   DEFAULT_SCHEMA_CONFIG_PATH,
   getDefaultHumanUserSchemaBody,
-  getDefaultLoginFlow,
 } from "@zitadel/config/defaults";
 import { providerOf } from "@zitadel/config/idp";
 
@@ -20,8 +18,6 @@ import {
   ConnectionExistsError,
   FileExistsError,
 } from "@/lib/zitadel/errors";
-import { Flow } from "@/lib/zitadel/resources/flows";
-import { Flows } from "@/lib/zitadel/resources/flows";
 import { OAuthSettingsCollection } from "@/lib/zitadel/resources/oauth";
 import { OAuthSettings } from "@/lib/zitadel/resources/oauth";
 import { Policies } from "@/lib/zitadel/resources/policies";
@@ -34,7 +30,7 @@ import { POLICY_TEST_SUFFIX } from "@/lib/zitadel/resources/policies";
 import { APPLICATION_RULES } from "@/lib/zitadel/rules/applications";
 import { CONTRACT_RULES } from "@/lib/zitadel/rules/contracts";
 import { ENVIRONMENT_RULES } from "@/lib/zitadel/rules/environment";
-import { FLOW_RULES } from "@/lib/zitadel/rules/flows";
+import { RETIRED_RULES } from "@/lib/zitadel/rules/retired";
 import { SSO_RULES } from "@/lib/zitadel/rules/sso";
 import type { Issue, ValidationContext } from "@/lib/zitadel/rules/types";
 import { Schemas } from "@/lib/zitadel/resources/schemas";
@@ -60,7 +56,6 @@ import {
  */
 export type AnyDocument =
   | UserSchema
-  | Flow
   | Connection
   | Policy
   | PolicyTest
@@ -81,17 +76,6 @@ export type ConfigOptions = {
    * the caller cannot tell, and the advice is then given anyway.
    */
   readonly deployed?: ReadonlySet<string> | undefined;
-
-  /**
-   * The platform ids each user schema was published as, by the schema's
-   * project-relative path: the id it was last synced as and the one that
-   * replaced, which a flow's `user_schema` may still name.
-   *
-   * @remarks
-   * Absent before a first deploy, and for a caller that does not keep them;
-   * a flow is then matched to its schema by what the schema file states.
-   */
-  readonly published?: ReadonlyMap<string, readonly string[]> | undefined;
 };
 
 /**
@@ -100,7 +84,6 @@ export type ConfigOptions = {
  */
 type Parts = {
   readonly schemas: readonly UserSchema[];
-  readonly flows: readonly Flow[];
   readonly connections: readonly Connection[];
   readonly policies: readonly Policy[];
   readonly policyTests: readonly PolicyTest[];
@@ -121,9 +104,9 @@ type Parts = {
 type ListEdit = <T extends AnyDocument>(documents: readonly T[], document: T) => readonly T[];
 
 /**
- * A project's whole configuration under `.zitadel/`: its user schemas, login
- * flows, identity-provider connections, operation policies, branding,
- * declared applications and OAuth settings, read and written together.
+ * A project's whole configuration under `.zitadel/`: its user schemas,
+ * identity-provider connections, operation policies, branding, declared
+ * applications and OAuth settings, read and written together.
  *
  * @remarks
  * Immutable. Each kind of document is a collection, and every question and
@@ -143,11 +126,6 @@ export class ZitadelConfig {
    * The user schemas under `.zitadel/schemas/`.
    */
   readonly schemas: Schemas;
-
-  /**
-   * The login flows under `.zitadel/flows/`.
-   */
-  readonly flows: Flows;
 
   /**
    * The identity-provider connections under `.zitadel/connections/`, in path order.
@@ -178,7 +156,7 @@ export class ZitadelConfig {
 
   /**
    * The files read that their kind's contract refuses, so no collection holds
-   * them: schemas, flows, connections, policies, policy test files, branding
+   * them: schemas, connections, policies, policy test files, branding,
    * applications and OAuth settings, in that order and each kind in the order
    * it was read.
    */
@@ -203,7 +181,6 @@ export class ZitadelConfig {
    */
   private constructor(parts: Parts) {
     this.schemas = new Schemas(this, parts.schemas);
-    this.flows = new Flows(this, parts.flows);
     this.connections = new Connections(this, parts.connections);
     this.policies = new Policies(this, parts.policies, parts.policyTests);
     this.branding = new Brandings(this, parts.brandings);
@@ -259,17 +236,18 @@ export class ZitadelConfig {
    * @remarks
    * For a caller that needs some kinds and must not fail on an unreadable file
    * of another. The kinds not named are not read and are empty, so every rule
-   * and question about them sees no file: a flow's connection is not found
-   * when connections were not read, and nothing is broken in a kind that was
-   * not read. Name every kind the caller, or an edit it saves, looks at.
+   * and question about them sees no file: a schema's provider has no
+   * connection when connections were not read, and nothing is broken in a kind
+   * that was not read. Name every kind the caller, or an edit it saves, looks
+   * at.
    *
    * @param store - Where the configuration is kept.
    * @param kinds - The kinds to read.
    * @param options - What is known beyond the files.
    * @returns The configuration, with the kinds not named empty.
    * @throws The error the read of the first named kind in the kinds' fixed
-   *   order (schemas, flows, connections, policies, branding, applications,
-   *   oauth) failed with.
+   *   order (schemas, connections, policies, branding, applications, oauth)
+   *   failed with.
    */
   static async loadKinds(
     store: ConfigStore,
@@ -278,7 +256,6 @@ export class ZitadelConfig {
   ): Promise<ZitadelConfig> {
     const settled = await Promise.allSettled([
       ZitadelConfig.readKind(store, kinds, "schemas"),
-      ZitadelConfig.readKind(store, kinds, "flows"),
       ZitadelConfig.readKind(store, kinds, "connections"),
       ZitadelConfig.readKind(store, kinds, "policies"),
       ZitadelConfig.readKind(store, kinds, "branding"),
@@ -288,12 +265,11 @@ export class ZitadelConfig {
     return ZitadelConfig.of(
       {
         schemas: ZitadelConfig.unwrap(settled[0]),
-        flows: ZitadelConfig.unwrap(settled[1]),
-        connections: ZitadelConfig.unwrap(settled[2]),
-        policies: ZitadelConfig.unwrap(settled[3]),
-        branding: ZitadelConfig.unwrap(settled[4]),
-        applications: ZitadelConfig.unwrap(settled[5]),
-        oauth: ZitadelConfig.unwrap(settled[6]),
+        connections: ZitadelConfig.unwrap(settled[1]),
+        policies: ZitadelConfig.unwrap(settled[2]),
+        branding: ZitadelConfig.unwrap(settled[3]),
+        applications: ZitadelConfig.unwrap(settled[4]),
+        oauth: ZitadelConfig.unwrap(settled[5]),
       },
       options,
     );
@@ -325,10 +301,9 @@ export class ZitadelConfig {
    *
    * @remarks
    * The reads run together, so the kinds are unwrapped one after another in
-   * their fixed order (schemas, flows, connections, policies, branding,
-   * applications, oauth). When
-   * several fail, the same one is named every time, rather than whichever
-   * settled first.
+   * their fixed order (schemas, connections, policies, branding, applications,
+   * oauth). When several fail, the same one is named every time, rather than
+   * whichever settled first.
    *
    * @typeParam T - What the read gave.
    * @param result - How the read ended.
@@ -356,7 +331,6 @@ export class ZitadelConfig {
    */
   static of(files: ConfigFiles, options: ConfigOptions = {}): ZitadelConfig {
     const schemas = files.schemas.map(UserSchema.read);
-    const flows = files.flows.map(Flow.read);
     const connections = files.connections.map(Connection.read);
     const policies = files.policies
       .filter((file) => {
@@ -373,7 +347,6 @@ export class ZitadelConfig {
     const oauth = files.oauth.map(OAuthSettings.read);
     const readings = [
       ...schemas,
-      ...flows,
       ...connections,
       ...policies,
       ...policyTests,
@@ -383,7 +356,6 @@ export class ZitadelConfig {
     ];
     return new ZitadelConfig({
       schemas: ZitadelConfig.documentsIn(schemas),
-      flows: ZitadelConfig.documentsIn(flows),
       connections: ZitadelConfig.documentsIn(connections),
       policies: ZitadelConfig.documentsIn(policies),
       policyTests: ZitadelConfig.documentsIn(policyTests),
@@ -413,7 +385,6 @@ export class ZitadelConfig {
   static empty(): ZitadelConfig {
     return ZitadelConfig.of({
       schemas: [],
-      flows: [],
       connections: [],
       policies: [],
       branding: [],
@@ -423,8 +394,8 @@ export class ZitadelConfig {
   }
 
   /**
-   * Check the configuration against every rule: each file's contract, the
-   * server's flow rules, the environment, and how the files agree, the
+   * Check the configuration against every rule: files nothing reads any more,
+   * each file's contract, the environment, and how the files agree, the
    * application files among them.
    *
    * @param context - What some rules need beyond the files; a rule that needs
@@ -433,8 +404,8 @@ export class ZitadelConfig {
    */
   validate(context: ValidationContext = {}): readonly Issue[] {
     return [
+      ...RETIRED_RULES,
       ...CONTRACT_RULES,
-      ...FLOW_RULES,
       ...ENVIRONMENT_RULES,
       ...SSO_RULES,
       ...APPLICATION_RULES,
@@ -479,9 +450,6 @@ export class ZitadelConfig {
       schemas: this.schemas.all.map((schema) => {
         return schema.toWireBody(store);
       }),
-      flow_definitions: this.flows.all.map((flow) => {
-        return flow.toWireBody(store);
-      }),
       connections: this.connections.all.map((connection) => {
         return connection.toWireBody(store);
       }),
@@ -492,7 +460,6 @@ export class ZitadelConfig {
     };
     const resourceCount =
       this.schemas.all.length +
-      this.flows.all.length +
       this.connections.all.length +
       this.policies.all.length +
       this.branding.all.length +
@@ -561,8 +528,8 @@ export class ZitadelConfig {
 
   /**
    * Scaffold a new project's configuration on top of this one: the default
-   * user schema and login flow for a preset and use case, a connection for
-   * each chosen provider, the password policy and the sign-up policy.
+   * user schema for a use case, a connection for each chosen provider, the
+   * password policy and the sign-up policy.
    *
    * @remarks
    * Every file is refused before anything is built, so a conflict is found
@@ -582,18 +549,19 @@ export class ZitadelConfig {
    * @throws {@link ConnectionExistsError} When a chosen provider already has
    *   a connection.
    * @throws {@link FileExistsError} Without `force`, when the default schema,
-   *   flow, password policy or sign-up policy file is already there.
+   *   password policy or sign-up policy file is already there.
    * @throws {@link ConflictError} When a chosen provider's connection would
    *   collide with another connection, by file name, slug or variables.
    * @throws {@link ConfigError} When `force` keeps a password or sign-up
    *   policy file that is not a sound policy of its operation.
    */
   scaffold<P extends ScaffoldedProvider>(options: ScaffoldOptions<P>): Scaffold<P> {
-    const variant = { preset: options.preset, useCase: options.useCase };
-    // The defaults are typed by the API's generated models, so each enters the
+    // The default is typed by the API's generated models, so it enters the
     // library through the one JSON check.
-    const schemaBody = toJsonObject(getDefaultHumanUserSchemaBody(variant), "The default schema");
-    const flowBody = toJsonObject(getDefaultLoginFlow(variant), "The default login flow");
+    const schemaBody = toJsonObject(
+      getDefaultHumanUserSchemaBody({ useCase: options.useCase }),
+      "The default schema",
+    );
     const template = UserSchema.create({ path: DEFAULT_SCHEMA_CONFIG_PATH, body: schemaBody });
     const connections = options.sso.map((chosen) => {
       const provider = providerOf(chosen.selection);
@@ -611,7 +579,6 @@ export class ZitadelConfig {
     }
     const defaults = [
       this.schemas.get(DEFAULT_SCHEMA_CONFIG_PATH) ?? this.findBroken(DEFAULT_SCHEMA_CONFIG_PATH),
-      this.flows.get(DEFAULT_FLOW_CONFIG_PATH) ?? this.findBroken(DEFAULT_FLOW_CONFIG_PATH),
       this.policies.get(PasswordPolicy.PATH) ?? this.findBroken(PasswordPolicy.PATH),
       this.policies.get(SignupPolicy.PATH) ?? this.findBroken(SignupPolicy.PATH),
     ];
@@ -630,19 +597,11 @@ export class ZitadelConfig {
     const schema = slugs.reduce((document, slug) => {
       return document.withProvider(slug).document;
     }, template);
-    // The conflict step a provider needs can only offer what this schema
-    // enables, so the methods are read off the composed schema rather than
-    // inferred from the preset.
-    const login = Flow.create({ path: DEFAULT_FLOW_CONFIG_PATH, body: flowBody });
-    const flow = slugs.reduce((document, slug) => {
-      return document.withProvider(slug, schema.enabledMethods).document;
-    }, login);
     const written = connections.map((scaffolded) => {
       return scaffolded.connection;
     });
     const documents: readonly AnyDocument[] = [
       schema,
-      flow,
       ...written,
       policy,
       ...(signupPolicy === undefined ? [] : [signupPolicy]),
@@ -653,7 +612,6 @@ export class ZitadelConfig {
     return {
       change: new Change({ before: this, after }),
       schema,
-      flow,
       connections,
       policy,
       signupPolicy,
@@ -687,7 +645,8 @@ export class ZitadelConfig {
    * @remarks
    * Replaces the options and keeps everything else: the documents, the broken
    * files and what was removed. For a caller that has to read the files to
-   * learn what to pass, such as the ids a chosen schema was published as.
+   * learn whether it needs what it passes, such as the connections the server
+   * already has.
    *
    * @param options - What is known beyond the files, in place of what was.
    * @returns The new configuration.
@@ -776,7 +735,6 @@ export class ZitadelConfig {
     const held = new Set(
       [
         ...this.schemas.all,
-        ...this.flows.all,
         ...this.connections.all,
         ...this.policies.all,
         ...this.policies.tests,
@@ -802,7 +760,6 @@ export class ZitadelConfig {
   get changedDocuments(): readonly AnyDocument[] {
     const documents: readonly AnyDocument[] = [
       ...this.schemas.all,
-      ...this.flows.all,
       ...this.connections.all,
       ...this.policies.all,
       ...this.policies.tests,
@@ -907,7 +864,6 @@ export class ZitadelConfig {
   private get parts(): Parts {
     return {
       schemas: this.schemas.all,
-      flows: this.flows.all,
       connections: this.connections.all,
       policies: this.policies.all,
       policyTests: this.policies.tests,
@@ -937,9 +893,6 @@ export class ZitadelConfig {
     switch (document.kind) {
       case "schema": {
         return { ...parts, schemas: edit(parts.schemas, document) };
-      }
-      case "flow": {
-        return { ...parts, flows: edit(parts.flows, document) };
       }
       case "connection": {
         return { ...parts, connections: edit(parts.connections, document) };

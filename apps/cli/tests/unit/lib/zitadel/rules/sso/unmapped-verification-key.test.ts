@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SSO_RULES } from "@/lib/zitadel/rules/sso";
 import { aConfig, anOidcConnection } from "@tests/helpers/config";
-import { aFlowOffering, aSchemaListing } from "@tests/helpers/schemas";
+import { aSchemaListing } from "@tests/helpers/schemas";
 import {
   SCHEMA_FILE,
-  FLOW_FILE,
   CONNECTION_FILE,
   CONNECTION_PATH,
   agreeing,
@@ -33,22 +32,7 @@ describe("sso/unmapped-verification-key", () => {
       );
     });
 
-    it("refuses it when a flow offers the connection", () => {
-      const config = aConfig({
-        flows: { [FLOW_FILE]: aFlowOffering(["acme"], "not-kept-here") },
-        connections: { [CONNECTION_FILE]: UNMAPPED },
-      });
-
-      const issues = SSO_RULES.flatMap((rule) => {
-        return rule.check(config, {});
-      });
-
-      expect(issues).toContainEqual(
-        expect.objectContaining({ rule: "sso/unmapped-verification-key", file: CONNECTION_PATH }),
-      );
-    });
-
-    it("leaves it alone when nothing lists or offers the connection", () => {
+    it("leaves it alone when nothing lists the connection", () => {
       const config = aConfig({ connections: { [CONNECTION_FILE]: UNMAPPED } });
 
       const issues = SSO_RULES.flatMap((rule) => {

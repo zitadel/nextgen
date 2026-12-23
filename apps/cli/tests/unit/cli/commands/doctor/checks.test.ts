@@ -59,9 +59,9 @@ const SCHEMA_FILE = ".zitadel/schemas/user.json";
 const META_BRANDING = ".zitadel/meta/branding.json";
 
 /**
- * The flow-definition meta-schema's path.
+ * The user-schema meta-schema's path.
  */
-const META_FLOW = ".zitadel/meta/flow-definition.json";
+const META_SCHEMA = ".zitadel/meta/user-schema.json";
 
 /**
  * A CLI release the dependency-version check compares pins against.
@@ -486,11 +486,11 @@ describe("MetaSchemasCheck", () => {
   it("warns on a schema that differs from this CLI's", async ({ dir }) => {
     await aNextProject(dir);
     await writeTheMetaSchemas(dir);
-    await write(dir, { [META_FLOW]: '{"title": "an older dialect"}\n' });
+    await write(dir, { [META_SCHEMA]: '{"title": "an older dialect"}\n' });
 
     const outcome = await new MetaSchemasCheck().run(aCheckContext(dir));
 
-    expect(outcome).toMatchObject({ status: "warn", details: { outdated: [META_FLOW] } });
+    expect(outcome).toMatchObject({ status: "warn", details: { outdated: [META_SCHEMA] } });
   });
 
   it("passes a schema that only differs in key order or formatting", async ({ dir }) => {
@@ -695,7 +695,7 @@ describe("MetaSchemasCheck", () => {
   describe("when the project pins a newer @zitadel/* version", () => {
     /**
      * Fills `dir` with a project pinning `@zitadel/sdk-next` 0.2.0 whose
-     * flow-definition meta-schema is that version's.
+     * user-schema meta-schema is that version's.
      *
      * @param dir - The directory to fill.
      */
@@ -703,7 +703,7 @@ describe("MetaSchemasCheck", () => {
       await aNextProject(dir);
       await writeTheMetaSchemas(dir);
       await write(dir, {
-        [META_FLOW]: '{"title": "a newer dialect"}\n',
+        [META_SCHEMA]: '{"title": "a newer dialect"}\n',
         "package.json": JSON.stringify({ dependencies: { "@zitadel/sdk-next": "0.2.0" } }),
       });
     };
@@ -714,7 +714,7 @@ describe("MetaSchemasCheck", () => {
       const outcome = await new MetaSchemasCheck().run(aCheckContext(dir));
 
       expect(outcome.details).toMatchObject({
-        outdated: [META_FLOW],
+        outdated: [META_SCHEMA],
         newer_pin: { name: "@zitadel/sdk-next", version: "0.2.0" },
       });
     });
@@ -732,7 +732,7 @@ describe("MetaSchemasCheck", () => {
 
       await new MetaSchemasCheck().fix(aCheckContext(dir));
 
-      expect(await textOf(dir, META_FLOW)).toBe('{"title": "a newer dialect"}\n');
+      expect(await textOf(dir, META_SCHEMA)).toBe('{"title": "a newer dialect"}\n');
     });
   });
 
@@ -741,7 +741,7 @@ describe("MetaSchemasCheck", () => {
       await aNextProject(dir);
       await writeTheMetaSchemas(dir);
       await rm(join(dir, META_BRANDING));
-      await write(dir, { [META_FLOW]: "{}\n" });
+      await write(dir, { [META_SCHEMA]: "{}\n" });
 
       await new MetaSchemasCheck().fix(aCheckContext(dir));
 
