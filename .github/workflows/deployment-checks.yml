@@ -158,34 +158,3 @@ jobs:
       timeout: 20
     secrets:
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-
-  # The container runtime trial (scripts/container-trial.mjs), once the suites
-  # are done with the deployment, so its bursts and idle waits are its own.
-  container-trial:
-    name: container trial
-    needs: [docs, console, schemas, cli]
-    if: >-
-      !cancelled() &&
-      github.event_name == 'deployment_status' &&
-      github.event.deployment_status.state == 'success' &&
-      github.event.deployment.creator.login == 'vercel[bot]' &&
-      startsWith(github.event.deployment.environment, 'Preview') &&
-      startsWith(github.event.deployment_status.environment_url, 'https://cloud-')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.deployment.sha }}
-          sparse-checkout: |
-            scripts
-            .nvmrc
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      - run: node scripts/container-trial.mjs
-        env:
-          CLOUD_URL: ${{ github.event.deployment_status.environment_url }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}

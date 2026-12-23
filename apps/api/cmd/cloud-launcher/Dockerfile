@@ -1,8 +1,10 @@
-# The Go server as a Vercel container (vercel.json's `server` service). It
-# compiles what ../build-launcher.sh compiles, with the same flags and stamps:
-# Vercel builds the services at the same time, so the image can't take the
-# binary the `server-go` service builds. That service's build migrates and
-# seeds the database both serve from.
+# The hosted cloud's Go server as one image (vercel.json): the `server` service
+# runs it as it is, the always-on `jobs` daemon with `/launcher daemon` as its
+# command. Vercel builds each on its own from this file.
+#
+# It compiles what apps/cloud/build-launcher.sh compiles, with the same flags
+# and stamps. Vercel builds the services at the same time, so the image cannot
+# take the binary the `database` service builds to migrate and seed.
 #
 # The context is the repository, because the server's module requires modules
 # under packages/ by path; the root .dockerignore lets in only those. Vercel
@@ -10,6 +12,7 @@
 # a secret: a declared argument stays in the image's history.
 FROM mirror.gcr.io/library/golang:1.27-bookworm AS build
 WORKDIR /src/apps/api
+# The server's module and what it requires, not the whole workspace.
 ENV CGO_ENABLED=0 GOWORK=off
 COPY packages/config/defaults /src/packages/config/defaults
 COPY packages/design-tokens /src/packages/design-tokens
@@ -31,8 +34,9 @@ RUN version="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' /src/apps/server/pac
       -X main.buildRef=$VERCEL_GIT_COMMIT_REF" \
     -o /launcher ./cmd/cloud-launcher
 
+# Runs as root, because Vercel sends requests to port 80 unless the project
+# sets PORT, which every service would then get.
 FROM gcr.io/distroless/static-debian12
-# Vercel sends requests to port 80 unless the project sets PORT.
-ENV PORT=80 TRIAL_RUNTIME=container
+ENV PORT=80
 COPY --from=build /launcher /launcher
 ENTRYPOINT ["/launcher"]

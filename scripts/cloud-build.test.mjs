@@ -36,7 +36,6 @@ function fixture() {
     "apps/cloud/turbo.json",
     "vercel.json",
     "apps/cloud/build-launcher.sh",
-    "apps/cloud/deploy.sh",
     "apps/api/internal/build/info.go",
   ]) {
     write(root, file, readFileSync(join(repo, file)));
@@ -84,13 +83,20 @@ func main() {
 }
 `,
   );
+  // What the `database` service deploys, once the database is seeded.
+  write(
+    root,
+    "apps/api/cmd/cloud-database/main.go",
+    `package main
+func main() { println("database") }
+`,
+  );
   write(
     root,
     "apps/server/package.json",
     JSON.stringify({ name: "@zitadel/server", version: "0.1.0" }),
   );
   const cloud = JSON.parse(readFileSync(join(repo, "apps/cloud/package.json")));
-  cloud.scripts.deploy = "echo deploy >> ../../calls && sh deploy.sh";
   write(root, "apps/cloud/package.json", JSON.stringify(cloud));
   write(root, ".gitignore", "node_modules\n.vercel\n.turbo\ndist\ncalls\n");
   // Skip installation in the fixture, the build command's `run install:cloud`
@@ -125,8 +131,8 @@ function run(root, overrides = {}) {
     });
   }
   const [goos, goarch] = target.trim().split("\n");
-  const { services } = JSON.parse(readFileSync(join(root, "vercel.json")));
-  const command = services["server-go"].buildCommand;
+  const command = JSON.parse(readFileSync(join(root, "vercel.json"))).services.database
+    .buildCommand;
   return execFileSync("sh", ["-c", command], {
     cwd: join(root, "apps/api"),
     encoding: "utf8",
@@ -154,10 +160,12 @@ function run(root, overrides = {}) {
   });
 }
 function metadata(root) {
-  return execFileSync(join(root, "function"), [], { encoding: "utf8" }).trim().split("\n");
+  return execFileSync(join(root, "apps/cloud/dist/nextgen-launcher"), [], { encoding: "utf8" })
+    .trim()
+    .split("\n");
 }
 
-test("restored Go caches skip compilation, refresh metadata, still migrate, seed, deploy", async () => {
+test("restored Go caches skip compilation, refresh metadata, still migrate and seed", async () => {
   const first = fixture();
   write(first, ".vercel/cache/golang/obsolete", "old cache");
   write(first, "apps/api/.vercel/cache/golang/pkg/mod/obsolete", "old module");
@@ -171,7 +179,8 @@ test("restored Go caches skip compilation, refresh metadata, still migrate, seed
   expect(readFileSync(join(first, "apps/api/.vercel/cache/golang/bin/go"), "utf8")).toBe(
     "preset toolchain",
   );
-  expect(readFileSync(join(first, "calls"), "utf8")).toBe("migrate\nseed\ndeploy\n");
+  expect(readFileSync(join(first, "calls"), "utf8")).toBe("migrate\nseed\n");
+  expect(existsSync(join(first, "function"))).toBe(true);
 
   await new Promise((resolve) => setTimeout(resolve, 1100));
   const next = fixture();
@@ -190,17 +199,15 @@ test("restored Go caches skip compilation, refresh metadata, still migrate, seed
   expect(existsSync(join(next, `${downloaded}.zip`))).toBe(false);
   expect(existsSync(join(next, extracted))).toBe(true);
   expect(readFileSync(join(next, `${downloaded}.ziphash`), "utf8")).toBe("preserved checksum");
-  expect(readFileSync(join(next, "calls"), "utf8")).toBe("migrate\nseed\ndeploy\n");
+  expect(readFileSync(join(next, "calls"), "utf8")).toBe("migrate\nseed\n");
   // Identical Turbo inputs still execute every side effect on the next run.
   run(next);
-  expect(readFileSync(join(next, "calls"), "utf8")).toBe(
-    "migrate\nseed\ndeploy\nmigrate\nseed\ndeploy\n",
-  );
+  expect(readFileSync(join(next, "calls"), "utf8")).toBe("migrate\nseed\nmigrate\nseed\n");
   // A source edit really recompiles; keeping caches must not hide it.
   write(next, "apps/api/internal/build/extra.go", "package build\nconst changed = true\n");
   expect(run(next)).toMatch(/\/compile /);
   expect(readFileSync(join(next, "calls"), "utf8")).toBe(
-    "migrate\nseed\ndeploy\nmigrate\nseed\ndeploy\nmigrate\nseed\ndeploy\n",
+    "migrate\nseed\nmigrate\nseed\nmigrate\nseed\n",
   );
   // A changed workspace dependency set drops obsolete modules, keeping compiled packages.
   write(next, "apps/other/go.mod", "module example.com/other\ngo 1.26.0\n");

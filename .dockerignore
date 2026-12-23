@@ -1,7 +1,7 @@
 **
 !linux/**
 !LICENSE
-# What the hosted cloud's container compiles (apps/cloud/container/Dockerfile),
+# What the hosted cloud's image compiles (apps/api/cmd/cloud-launcher/Dockerfile),
 # without what the other services' builds write there meanwhile.
 !apps/api/**
 !apps/server/package.json
