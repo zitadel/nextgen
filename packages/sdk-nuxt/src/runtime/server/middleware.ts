@@ -1,5 +1,8 @@
 import type {
   ZitadelAuthResult,
+  ZitadelAuthState,
+  ZitadelEnsureAuthenticatedOptions,
+  ZitadelEnsureUnauthenticatedOptions,
   ZitadelMiddlewareOptions,
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
@@ -11,6 +14,11 @@ import type { EventHandler, H3Event } from "h3";
 import { useRuntimeConfig } from "#imports";
 import {
   assertLoginPath,
+  assertSignInOptions,
+  decideEnsureAuthenticated,
+  decideEnsureUnauthenticated,
+  ENSURE_UNAVAILABLE_STATUS,
+  ENSURE_UNAVAILABLE_TEXT,
   HOP_BY_HOP,
   INTERNAL_HEADERS,
   filterResponseHeaders,
@@ -25,6 +33,7 @@ import {
   serializeSessionCookie,
 } from "@zitadel/sdk-core/middleware";
 import {
+  createError,
   defineEventHandler,
   getCookie,
   appendResponseHeader,
@@ -41,6 +50,7 @@ import {
 } from "h3";
 
 import { resolveProjectSecret, resolveUrl } from "../lib/settings";
+import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 /**
  * The process environment, or an empty map when there is none.
@@ -61,6 +71,21 @@ declare module "h3" {
      * through {@link getAuth}, which answers signed out in that case.
      */
     zitadelAuth?: ZitadelAuthResult;
+    /**
+     * Whether the backend gave no verdict on the session of the request.
+     *
+     * The middleware sets it beside `zitadelAuth`. {@link ensureAuthenticated} reads it so it never
+     * sends a visitor who may be signed in to the login page. It is absent where `zitadelAuth` is.
+     */
+    zitadelUndecided?: boolean;
+    /**
+     * The `loginPath` the middleware redirects a signed-out visitor to on a protected route.
+     *
+     * The middleware sets it beside `zitadelAuth`. {@link ensureAuthenticated} reads it when the
+     * call names no `loginPath`, so the page it sends a visitor to is the one the middleware uses.
+     * It is absent where the middleware did not run.
+     */
+    zitadelLoginPath?: string;
     /**
      * The backend and the project the middleware judged the session of the request by.
      *
@@ -194,6 +219,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
     protectedRoutes = [],
     ignoredRoutes = [],
     loginPath = "/login",
+    signInOptions,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -208,6 +234,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
   const url = resolveUrl({ url: options.url });
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   return defineEventHandler(async (event: H3Event) => {
     // Clients never send x-zitadel-auth-token: it is an internal channel. Refuse any
@@ -246,6 +273,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
       projectId,
       protectedRoutes,
       loginPath,
+      signInOptions,
       allowedAlgorithms,
       clockSkewMs,
       audience,
@@ -391,6 +419,10 @@ async function proxyRequest(
 interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
   readonly protectedRoutes: readonly string[];
   readonly loginPath: string;
+  /**
+   * The sign-in options that the redirect to the login page carries.
+   */
+  readonly signInOptions?: ZitadelLoginPageOptions;
   readonly pathname: string;
 }
 
@@ -408,7 +440,7 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
  *   continue.
  */
 async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<string | undefined> {
-  const { protectedRoutes, loginPath, pathname, ...verification } = opts;
+  const { protectedRoutes, loginPath, signInOptions, pathname, ...verification } = opts;
 
   const authHeader = getRequestHeader(event, "authorization");
   const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
@@ -424,6 +456,8 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
   );
 
   event.context.zitadelAuth = auth;
+  event.context.zitadelUndecided = undecided;
+  event.context.zitadelLoginPath = loginPath;
   event.context.zitadelConnection = { url: verification.url, projectId: verification.projectId };
 
   // The backend could not say whether the session is live. The user may well
@@ -447,7 +481,11 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
   }
 
   if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
-    await sendRedirect(event, loginRedirectUrl(loginPath, getRequestURL(event)).toString(), 302);
+    await sendRedirect(
+      event,
+      loginRedirectUrl(loginPath, getRequestURL(event), signInOptions).toString(),
+      302,
+    );
   }
   return undefined;
 }
@@ -483,4 +521,130 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
  */
 export function getAuth(event: H3Event): ZitadelAuthResult {
   return event.context.zitadelAuth ?? { isAuthenticated: false, session: null };
+}
+
+/**
+ * Answers a request with a `303` redirect to `to` and stops the code that called it.
+ *
+ * h3 1.x has no redirect that a helper can throw, and `sendRedirect` writes its answer
+ * asynchronously, so this sets the status and the `Location` header on the response and throws an
+ * H3 error with the same status. h3 sends that error only while nothing has answered, so the
+ * response keeps the `303` and the `Location`; its body is h3's JSON error body, which browsers
+ * ignore on a redirect.
+ *
+ * @param event - The current H3 event.
+ * @param to - The path to redirect to.
+ * @throws The H3 error that stops the request.
+ */
+function redirectAndStop(event: H3Event, to: string): never {
+  setResponseStatus(event, 303);
+  setResponseHeader(event, "location", to);
+  throw createError({ statusCode: 303, statusMessage: "See Other" });
+}
+
+/**
+ * Stops a signed-out request inside a server route, a server middleware or a page's server handler,
+ * and returns the signed-in state otherwise.
+ *
+ * It decides as `protectedRoutes` does: a signed-out visitor is redirected to
+ * {@link ZitadelEnsureAuthenticatedOptions.loginPath} with the page they asked for in `next`. The
+ * redirect answers `303`, where `protectedRoutes` answers `302`. When the session could not be judged
+ * it answers `503` and never redirects.
+ *
+ * The sign-in page defaults to the `loginPath` of the middleware, so a call that names none sends
+ * the visitor where the middleware does. An explicit `loginPath` wins over it.
+ *
+ * Naming: Takes the framework's own request event and stops the request when the visitor is signed
+ * out, so it is called ensureAuthenticated, and it is synchronous because the middleware has already
+ * read the session.
+ *
+ * @param event - The current H3 event.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go
+ *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
+ *   URL that `signIn()` builds. `loginPath` defaults to that of the middleware.
+ * @returns The state of the signed-in visitor, so `session` needs no null check.
+ * @throws The H3 error that stops the request: a `303` redirect to the sign-in page, or a `503`
+ *   when the session could not be judged.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ *   purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ *   has more than 128 characters or a control or bidirectional control character.
+ * @example
+ * ```ts
+ * import { ensureAuthenticated } from "@zitadel/sdk-nuxt/server";
+ *
+ * export default defineEventHandler((event) => {
+ *   const { session } = ensureAuthenticated(event);
+ *   return { userId: session.userId };
+ * });
+ * ```
+ * @see {@link getAuth}
+ */
+export function ensureAuthenticated(
+  event: H3Event,
+  options: ZitadelEnsureAuthenticatedOptions = {},
+): ZitadelAuthState {
+  const decision = decideEnsureAuthenticated(
+    {
+      auth: getAuth(event),
+      undecided: event.context.zitadelUndecided,
+      url: getRequestURL(event),
+    },
+    {
+      ...options,
+      loginPath: options.loginPath ?? event.context.zitadelLoginPath,
+    },
+  );
+  if (decision.action === "redirect") {
+    redirectAndStop(event, decision.to);
+  }
+  if (decision.action === "unavailable") {
+    throw createError({
+      statusCode: ENSURE_UNAVAILABLE_STATUS,
+      statusMessage: ENSURE_UNAVAILABLE_TEXT,
+    });
+  }
+  return decision.auth;
+}
+
+/**
+ * Stops a signed-in request inside a server route or handler of a sign-in page.
+ *
+ * A signed-in visitor is redirected with `303` to
+ * {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. A request with a sign-in pending
+ * (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`), a
+ * signed-out visitor and a session that could not be judged all stay.
+ *
+ * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed
+ * in, so it is called ensureUnauthenticated.
+ *
+ * @param event - The current H3 event.
+ * @param options - The page a signed-in visitor is sent to.
+ * @throws When `redirectTo` is not a relative path that starts with a single `/`.
+ * @throws The H3 error that stops the request, when the visitor is signed in.
+ * @example
+ * ```ts
+ * import { ensureUnauthenticated } from "@zitadel/sdk-nuxt/server";
+ *
+ * export default defineEventHandler((event) => {
+ *   ensureUnauthenticated(event);
+ *   return { ok: true };
+ * });
+ * ```
+ * @see {@link ensureAuthenticated}
+ */
+export function ensureUnauthenticated(
+  event: H3Event,
+  options: ZitadelEnsureUnauthenticatedOptions = {},
+): void {
+  const decision = decideEnsureUnauthenticated(
+    {
+      auth: getAuth(event),
+      undecided: event.context.zitadelUndecided,
+      url: getRequestURL(event),
+    },
+    options,
+  );
+  if (decision.action === "redirect") {
+    redirectAndStop(event, decision.to);
+  }
 }

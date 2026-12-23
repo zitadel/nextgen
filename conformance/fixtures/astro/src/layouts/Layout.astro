@@ -1,0 +1,14 @@
+---
+// zitadel-cli: managed-file v1
+const { title } = Astro.props;
+---
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+  </head>
+  <body style="margin:0;background:#0f0f11;color:#f4f4f6;font-family:sans-serif;color-scheme:dark">
+    <slot />
+  </body>
+</html>

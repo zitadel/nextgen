@@ -101,6 +101,7 @@ var payloadByEventType = map[string]string{
 	"connection.updated": "connection-payload.yaml",
 
 	"connection.identity_link.created": "connection-identity-link-created-payload.yaml",
+	"connection.identity_link.deleted": "connection-identity-link-deleted-payload.yaml",
 
 	"deployment.created": "deployment-created-payload.yaml",
 
@@ -120,10 +121,11 @@ var payloadByEventType = map[string]string{
 	"invitation.rejected":  "invitation-rejected-payload.yaml",
 	"invitation.cancelled": "invitation-cancelled-payload.yaml",
 
-	"auth.factor.password.set":     "auth-factor-payload.yaml",
-	"auth.factor.passkey.enrolled": "auth-factor-payload.yaml",
-	"auth.factor.passkey.removed":  "auth-factor-payload.yaml",
-	"auth.factor.passkey.renamed":  "auth-factor-payload.yaml",
+	"auth.factor.password.set":               "auth-factor-payload.yaml",
+	"auth.factor.passkey.enrolled":           "auth-factor-payload.yaml",
+	"auth.factor.passkey.removed":            "auth-factor-payload.yaml",
+	"auth.factor.passkey.renamed":            "auth-factor-payload.yaml",
+	"auth.factor.passkey.enrollment_refused": "auth-factor-passkey-enrollment-refused-payload.yaml",
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",
@@ -278,6 +280,9 @@ var webhookByEventType = map[string]webhookDoc{
 	"connection.identity_link.created": {description: "A user was created by a sign-in through an identity provider (SSO) " +
 		"and linked to the provider account."},
 
+	"connection.identity_link.deleted": {description: "A person unlinked a provider account from their user. " +
+		"The payload names the connection and the user, never the provider's subject."},
+
 	"deployment.created": {description: "A release was deployed, or a deployment rolled back. One event " +
 		"per deployment, however many targets it has. A deployment makes a release live on a set of origins."},
 
@@ -306,6 +311,8 @@ var webhookByEventType = map[string]webhookDoc{
 	"auth.factor.passkey.enrolled": {description: "A passkey was enrolled for a user."},
 	"auth.factor.passkey.removed":  {description: "A passkey was removed from a user."},
 	"auth.factor.passkey.renamed":  {description: "A passkey was renamed by its user."},
+	"auth.factor.passkey.enrollment_refused": {description: "An auth attempt refused to enroll a passkey for a " +
+		"user, because the user did not complete the checks the enrollment takes in that attempt. No passkey was stored."},
 
 	"claim.challenge_created": {description: "A claim of the project started: a challenge was created that the " +
 		"person claiming it answers in the console. The `entity_id` is the challenge's stored hash, and the " +

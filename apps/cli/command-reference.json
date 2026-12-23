@@ -3775,7 +3775,7 @@
     {
       "id": "project create",
       "group": "Project settings",
-      "description": "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.",
+      "description": "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. Your personal team owns it at once, and the credential needs the project.write scope. With neither, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.",
       "args": [],
       "flags": [
         {
@@ -3814,7 +3814,7 @@
         },
         {
           "name": "public-prefix",
-          "description": "Also write the project's id and publishable key, which a browser may hold, into .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js, NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik City.",
+          "description": "Also write the project's id and publishable key, which a browser may hold, into .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js, NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik Router, Astro and Remix.",
           "type": "option",
           "options": [
             "NEXT_PUBLIC_",
@@ -3826,6 +3826,11 @@
         {
           "name": "force",
           "description": "Replace the ZITADEL_ values the env files already hold, which name another project.",
+          "type": "boolean"
+        },
+        {
+          "name": "anonymous",
+          "description": "Create the project without your credential, instead of as you with ZITADEL_TOKEN or the sign-in login kept: it is claimed later or, on a local server, attached to the local admin's team.",
           "type": "boolean"
         },
         {
@@ -3846,6 +3851,10 @@
         },
         {
           "command": "project create --name shop --origin http://localhost:5173 --preset passkey-first --server local"
+        },
+        {
+          "command": "project create --origin http://localhost:3000 --anonymous",
+          "description": "Create the project without your credential, even when you are signed in:"
         }
       ]
     },

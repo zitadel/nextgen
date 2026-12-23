@@ -20,6 +20,11 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | `server.request_id_header` | `NEXTGEN_SERVER_REQUEST_ID_HEADER` | — (unset)                                                      | A header a proxy in front of the server sets to its own ID for each request, such as Vercel's `x-vercel-id`. The server then uses `req_` and that ID in its logs, `X-Request-Id`, audit events and error pages. Set it only behind a proxy that overwrites the header, or a client chooses its own ID. |
 | `server.idle_timeout`    | `NEXTGEN_SERVER_IDLE_TIMEOUT`    | `60s`                                                               | How long the server keeps a connection open while it waits for the next request. Behind a proxy that reuses its connections, set it above the proxy's own idle timeout, or to `0` to never close one: a `POST` the proxy sends as the server closes the connection ends as the proxy's 502. |
 | `server.trusted_proxy_hops` | `NEXTGEN_SERVER_TRUSTED_PROXY_HOPS` | `0` | How many `X-Forwarded-For` entries the proxies in front of the server append, counted from the right. The caller's address is that entry, so one a client sent itself is ignored. `0` takes the first entry, for an edge that overwrites the header, such as Vercel's; behind a Google load balancer, which appends the client's address and its own, set `2`. Behind a proxy of your own in front of that balancer, the address recorded is that proxy's. |
+| `server.tls.cert_file` | `NEXTGEN_SERVER_TLS_CERT_FILE`, or `TLS_CERT_FILE` | — (TLS off) | Path of the PEM certificate chain. Set it with `server.tls.key_file` and the server also serves HTTPS on `server.tls.address`. The file is read again when it changes, so a renewed certificate needs no restart; one that fails to load keeps the last good one. A pair that is missing or has expired when the server starts stops the start, plain listener included. `zitadel start` ignores these keys in `.env` files. A server that clients reach directly, with no proxy in front, has no one to overwrite `X-Forwarded-For`: a client can set it, so the addresses in audit events and rate limits are not reliable there. |
+| `server.tls.key_file` | `NEXTGEN_SERVER_TLS_KEY_FILE`, or `TLS_KEY_FILE` | — (TLS off) | Path of the PEM private key of that certificate. Read from a file only, never inline. |
+| `server.tls.min_version` | `NEXTGEN_SERVER_TLS_MIN_VERSION` | `1.2` | Lowest TLS version a client may use: `1.2` or `1.3`. |
+| `server.tls.address` | `NEXTGEN_SERVER_TLS_ADDRESS` | `:8443` | Listen address of the HTTPS listener. |
+| `server.tls.plain_disabled` | `NEXTGEN_SERVER_TLS_PLAIN_DISABLED` | `false` | Turn the plain HTTP listener on `server.address` off, to serve HTTPS only. Needs the certificate and key. |
 
 ## Console
 
@@ -411,6 +416,14 @@ instrumentation:
 
 - `exporter.type`: `none`, `stdout`, `stderr`, `grpc`, `http`, `google` (set
   `exporter.google_project_id`), `prometheus`, `auto`.
+- `prometheus` serves the metrics at `GET /metrics` on the main address
+  (`server.address`), the way the original Zitadel did. Any other exporter
+  type answers 404 there. The endpoint has no authentication: scrape it from
+  inside the network and block `/metrics` at the public ingress.
+- On Kubernetes, a Prometheus Operator `ServiceMonitor` scrapes it through the
+  Service port that maps to `server.address`, with `path: /metrics` and the
+  default `http` scheme. Set the exporter type to `prometheus` on the pods (or
+  `OTEL_METRICS_EXPORTER=prometheus` with the type `auto`), or the scrape gets a 404 and the target shows as down.
 - Metrics are exported only when an exporter type is set and is not `none`.
   Without one, nothing is recorded: every instrument reports itself disabled,
   and the code that would measure a statement skips the work. With one, every
@@ -419,11 +432,16 @@ instrumentation:
 - `auto` reads the standard OpenTelemetry environment variables
   (`OTEL_METRICS_EXPORTER`, `OTEL_EXPORTER_OTLP_ENDPOINT`, and the others).
   When none of them is set, no metrics are exported.
-- `prometheus` registers the exporter with the process's default Prometheus
-  registry and serves no endpoint by itself. For a scrape endpoint out of the
-  box, use `auto` with `OTEL_METRICS_EXPORTER=prometheus`: that serves
-  `/metrics` on `localhost:9464`, or on the host and port
-  `OTEL_EXPORTER_PROMETHEUS_HOST` and `OTEL_EXPORTER_PROMETHEUS_PORT` name.
+- `prometheus` serves the metrics on `GET /metrics` of the main address, as
+  described above. The standard OpenTelemetry variable does the same: `auto`
+  with `OTEL_METRICS_EXPORTER=prometheus` is the same as
+  `exporter.type: prometheus`, so `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE=prometheus`
+  and `OTEL_METRICS_EXPORTER=prometheus` (with the type `auto`) are two ways to
+  set one thing. When `OTEL_EXPORTER_PROMETHEUS_HOST` or
+  `OTEL_EXPORTER_PROMETHEUS_PORT` is set, or the value is a list that names
+  Prometheus beside OTLP, the OpenTelemetry SDK keeps its own
+  listener, on `localhost:9464` or the host and port those two variables name,
+  and `/metrics` on the main address answers 404.
 - `drop` lists instruments by name, comma-separated in the environment, for
   a backend that bills per series. A dropped instrument records nothing; a
   statement outside a traced request then also skips the stack walk that

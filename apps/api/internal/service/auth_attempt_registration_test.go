@@ -32,7 +32,7 @@ func passkeyTestOrigins(t *testing.T) []url.URL {
 func registrationChallengeAttempt(t *testing.T, userID string, provisional bool, challengedAt time.Time) (*domain.AuthAttempt, []byte) {
 	t.Helper()
 	registrationChallenge, err := domain.CreatePasskeyRegistrationChallenge(
-		userID, "alice@example.com", "Alice Example", nil, passkeyRPID, passkeyTestOrigins(t))
+		userID, "alice@example.com", "Alice Example", nil, "", passkeyRPID, passkeyTestOrigins(t))
 	require.NoError(t, err)
 	check := domain.SetAuthChallengePasskeyRegistration("ch-reg-1", challengedAt, time.Time{}, 0)
 	check.PasskeyRegistrationChallenge = registrationChallenge
@@ -105,8 +105,12 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
 			Return(&domain.AuthAttempt{
 				ProjectID: "proj", ID: "att-1",
-				// Signed in: the user factor alone would only identify.
-				Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}, &domain.AuthFactorPassword{}},
+				// Signed in with a passkey that verified the user: the user
+				// has one, so the password alone would not do.
+				Checks: []domain.AuthCheck{
+					&domain.AuthFactorUser{UserID: passkeyUserID},
+					&domain.AuthFactorPasskey{UserID: passkeyUserID, UserVerified: true},
+				},
 			}, nil)
 		expectListUserPasskeys(stmts, []*domain.UserPasskey{{
 			ProjectID:    "proj",
@@ -213,6 +217,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration(t *testing.T) {
 				ProjectID: "proj", ID: "att-1",
 				Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}},
 			}, nil)
+		expectListUserPasskeys(stmts, nil)
 
 		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
 		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
@@ -435,10 +440,14 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels(t *testing
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAllStatements(ctrl)
 		// No ListJSONSchemas or ListUsers expectation: the guard refuses first.
+		// It reads the user's passkeys, which decide the checks an enrollment
+		// takes, and records the refusal.
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(&domain.AuthAttempt{
 			ProjectID: "proj", ID: "att-1",
 			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}},
 		}, nil)
+		expectListUserPasskeys(stmts, nil)
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 
 		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
 		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
@@ -450,6 +459,250 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels(t *testing
 			},
 		})
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	})
+}
+
+// Under a release whose authentication policy sets mfa_enforced, a
+// registration asks for user verification when the flow's user schema does
+// not enable password, and prefers it otherwise. Verification then holds the
+// attestation to it.
+func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_UserVerification(t *testing.T) {
+	const (
+		releaseID    = "rel-1"
+		policyRevID  = "polrev-1"
+		schemaURL    = "sch-pinned"
+		schemaHandle = "human-user"
+		withPassword = `{"type": "object", "x-auth-methods": {"password": {"enabled": true}, "passkey": {"enabled": true}}}`
+		passkeyOnly  = `{"type": "object", "x-auth-methods": {"passkey": {"enabled": true}}}`
+	)
+	release := &domain.Release{ID: releaseID, Pointers: []domain.ReleasePointer{
+		{Kind: domain.ReleasePointerKindPolicy, Handle: domain.PolicyAuthentication, RevisionID: policyRevID},
+		{Kind: domain.ReleasePointerKindSchema, Handle: schemaHandle, RevisionID: schemaURL},
+	}}
+	tests := []struct {
+		name      string
+		releaseID string
+		mfa       string
+		schema    string
+		want      string
+	}{
+		{name: "no release prefers it", want: "preferred"},
+		{name: "mfa_enforced false prefers it", releaseID: releaseID, mfa: `{"mfa_enforced": false}`, want: "preferred"},
+		{name: "mfa_enforced with password prefers it", releaseID: releaseID, mfa: `{"mfa_enforced": true}`, schema: withPassword, want: "preferred"},
+		{name: "mfa_enforced without password requires it", releaseID: releaseID, mfa: `{"mfa_enforced": true}`, schema: passkeyOnly, want: "required"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			stmts := mocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
+				Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: tt.releaseID}, nil)
+			stmts.EXPECT().NewManagedID(string(domain.PrefixUser)).Return("user_minted01", nil)
+			if tt.releaseID != "" {
+				stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(release, nil)
+				stmts.EXPECT().GetPolicyRevision(gomock.Any(), "proj", policyRevID).
+					Return(&domain.Policy{Name: domain.PolicyAuthentication, RevisionID: policyRevID, Config: []byte(tt.mfa)}, nil)
+			}
+			if tt.schema != "" {
+				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", schemaURL).Times(2).
+					Return(&domain.JSONSchema{URL: schemaURL, ObjectType: new(schemaHandle), Schema: []byte(tt.schema)}, nil)
+			}
+			stmts.EXPECT().SetAuthAttemptChallenge(gomock.Any(), "proj", "att-1", gomock.Any()).Return(nil)
+
+			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			attempt, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
+				ProjectID: "proj",
+				AttemptID: "att-1",
+				Challenge: service.PasskeyRegistrationChallenge{
+					UserSchemaURL: schemaURL,
+					RPID:          passkeyRPID,
+					RPOrigins:     passkeyTestOrigins(t),
+				},
+			})
+			require.NoError(t, err)
+
+			check, ok := attempt.ChallengeByType(domain.AuthCheckTypePasskeyRegistration)
+			require.True(t, ok)
+			options, err := domain.BuildPasskeyCreationOptions(check.(*domain.AuthChallengePasskeyRegistration))
+			require.NoError(t, err)
+			var optMap struct {
+				AuthenticatorSelection struct {
+					UserVerification string `json:"userVerification"`
+				} `json:"authenticatorSelection"`
+			}
+			require.NoError(t, json.Unmarshal(options, &optMap))
+			assert.Equal(t, tt.want, optMap.AuthenticatorSelection.UserVerification)
+		})
+	}
+}
+
+// A ceremony that requires user verification refuses an attestation without
+// it, and stores nothing.
+func TestAuthAttemptService_VerifyProof_PasskeyRegistration_RequiredUserVerification(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	stmts := mocks.NewMockAllStatements(ctrl)
+	attempt, _ := registrationChallengeAttempt(t, "user_minted01", true, time.Now())
+	registration, ok := attempt.ChallengeByType(domain.AuthCheckTypePasskeyRegistration)
+	require.True(t, ok)
+	challenge := registration.(*domain.AuthChallengePasskeyRegistration)
+	challenge.UserVerification = "required"
+	options, err := domain.BuildPasskeyCreationOptions(challenge)
+	require.NoError(t, err)
+	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(attempt, nil)
+	// The failure is recorded against the challenge; no credential is stored.
+	stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), "proj", "att-1", gomock.Any()).Return(nil)
+	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+
+	rp := virtualwebauthn.RelyingParty{ID: passkeyRPID, Name: "Example", Origin: passkeyOrigin}
+	auth := virtualwebauthn.NewAuthenticatorWithOptions(virtualwebauthn.AuthenticatorOptions{UserNotVerified: true})
+	cred := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+	auth.AddCredential(cred)
+	attestationOptions, err := virtualwebauthn.ParseAttestationOptions(string(options))
+	require.NoError(t, err)
+
+	svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+	_, err = svc.VerifyProof(t.Context(), service.VerifyProofInput{
+		ProjectID:   "proj",
+		AttemptID:   "att-1",
+		ChallengeID: "ch-reg-1",
+		Proof: service.PasskeyRegistrationProof{
+			AttestationResponse: []byte(virtualwebauthn.CreateAttestationResponse(rp, auth, cred, *attestationOptions)),
+			CreateUser:          createUserFactory(),
+		},
+	})
+	assert.ErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
+}
+
+// A refused enrollment writes auth.factor.passkey.enrollment_refused with the
+// user, the attempt and the reason, at issue and at verification, and stores
+// nothing. A flow's attempt writes each reason once.
+func TestAuthAttemptService_PasskeyEnrollmentRefused(t *testing.T) {
+	expectRefusedEvent := func(t *testing.T, stmts *mocks.MockAllStatements) {
+		t.Helper()
+		var event *domain.Event
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+				event = ev
+				return nil
+			})
+		t.Cleanup(func() {
+			require.NotNil(t, event)
+			assert.Equal(t, domain.EventTypeAuthFactorPasskeyEnrollmentRefused, event.EventType)
+			assert.Equal(t, new("user"), event.EntityType)
+			assert.Equal(t, new(passkeyUserID), event.EntityID)
+			assert.Equal(t, new(passkeyUserID), event.UserID)
+			var payload domain.AuthFactorPasskeyEnrollmentRefusedPayload
+			require.NoError(t, json.Unmarshal(event.Payload, &payload))
+			assert.Equal(t, domain.AuthFactorPasskeyEnrollmentRefusedPayload{
+				AuthAttemptID: "att-1",
+				Reason:        domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
+			}, payload)
+		})
+	}
+	existing := []*domain.UserPasskey{{ProjectID: "proj", UserID: passkeyUserID, CredentialID: "ZXhpc3Rpbmc"}}
+
+	t.Run("at issue", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		stmts := mocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
+			Return(&domain.AuthAttempt{
+				ProjectID: "proj", ID: "att-1",
+				Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}, &domain.AuthFactorPassword{}},
+			}, nil)
+		expectListUserPasskeys(stmts, existing)
+		expectRefusedEvent(t, stmts)
+
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
+			ProjectID: "proj",
+			AttemptID: "att-1",
+			Challenge: service.PasskeyRegistrationChallenge{RPID: passkeyRPID, RPOrigins: passkeyTestOrigins(t)},
+		})
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	})
+
+	t.Run("at verification", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		stmts := mocks.NewMockAllStatements(ctrl)
+		attempt, options := registrationChallengeAttempt(t, passkeyUserID, false, time.Now())
+		attempt.SetCheck(&domain.AuthFactorUser{UserID: passkeyUserID})
+		attempt.SetCheck(&domain.AuthFactorPassword{})
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(attempt, nil)
+		expectListUserPasskeys(stmts, existing)
+		expectRefusedEvent(t, stmts)
+
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
+			ProjectID:   "proj",
+			AttemptID:   "att-1",
+			ChallengeID: "ch-reg-1",
+			Proof:       service.PasskeyRegistrationProof{AttestationResponse: attestRegistration(t, options)},
+		})
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	})
+
+	for name, tc := range map[string]struct {
+		recordedAttempt, recordedReason string
+		writes                          bool
+	}{
+		"a flow's attempt writes a reason once": {
+			recordedAttempt: "att-1", recordedReason: domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
+		},
+		"a flow's attempt writes another reason": {
+			recordedAttempt: "att-1", recordedReason: domain.PasskeyEnrollmentRefusedNoCheck, writes: true,
+		},
+		"another attempt of the flow does not count": {
+			recordedAttempt: "att-0", recordedReason: domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey, writes: true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			stmts := mocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
+				Return(&domain.AuthAttempt{
+					ProjectID: "proj", ID: "att-1", FlowID: "flow-1",
+					Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}, &domain.AuthFactorPassword{}},
+				}, nil)
+			expectListUserPasskeys(stmts, existing)
+			recorded, err := json.Marshal(domain.AuthFactorPasskeyEnrollmentRefusedPayload{AuthAttemptID: tc.recordedAttempt, Reason: tc.recordedReason})
+			require.NoError(t, err)
+			stmts.EXPECT().ListEvents(gomock.Any(), gomock.Any()).
+				Return(&database.ListResult[*domain.Event]{Items: []*domain.Event{{
+					EventType: domain.EventTypeAuthFactorPasskeyEnrollmentRefused,
+					Payload:   recorded,
+				}}}, nil)
+			if tc.writes {
+				expectRefusedEvent(t, stmts)
+			}
+
+			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			_, err = svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
+				ProjectID: "proj",
+				AttemptID: "att-1",
+				Challenge: service.PasskeyRegistrationChallenge{RPID: passkeyRPID, RPOrigins: passkeyTestOrigins(t)},
+			})
+			assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+		})
+	}
+
+	// A mismatching user is a bad request, not a refusal: no event.
+	t.Run("another error writes nothing", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		stmts := mocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
+			Return(&domain.AuthAttempt{
+				ProjectID: "proj", ID: "att-1",
+				Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}, &domain.AuthFactorPassword{}},
+			}, nil)
+		expectListUserPasskeys(stmts, existing)
+
+		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
+			ProjectID: "proj",
+			AttemptID: "att-1",
+			Challenge: service.PasskeyRegistrationChallenge{UserID: "someone-else", RPID: passkeyRPID, RPOrigins: passkeyTestOrigins(t)},
+		})
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
 	})
 }
 
@@ -612,6 +865,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 		attempt.SetCheck(&domain.AuthFactorUser{UserID: passkeyUserID})
 		attempt.SetCheck(&domain.AuthFactorPassword{})
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(attempt, nil)
+		expectListUserPasskeys(stmts, nil)
 
 		var createdPasskey *domain.CreateUserPasskey
 		stmts.EXPECT().CreateUserPasskey(gomock.Any(), gomock.Any()).

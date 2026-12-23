@@ -340,9 +340,7 @@ func sessionLasts(session *domain.Session, userID string, now time.Time) bool {
 // answers 503 and anything else 500, never a refusal, which would tell a
 // client its token is dead during an outage.
 func verifierFault(err error, message string) error {
-	if mapped := mapStorageError(err); mapped != err {
-		return mapped
-	}
+	err = mapStorageError(err)
 	if e, ok := errors.AsType[domain.Error](err); ok && domain.IsServerFault(e) {
 		return err
 	}

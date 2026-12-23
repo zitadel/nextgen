@@ -20,7 +20,8 @@ import type { Server } from "node:http";
 
 import { API_PREFIX } from "@zitadel/api/runtime/base-url";
 import { setupServer } from "msw/node";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { getDefaultHumanUserSchema } from "@zitadel/config/defaults";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import {
   IN_PROCESS_ORIGIN,
@@ -44,6 +45,7 @@ import {
   snapshotPlatformStore,
 } from "./platform-handlers.js";
 import { PLATFORM_PROJECT_ID, createMockApp, csrfTokenFor, startMockServer } from "./server.js";
+import { applySession, clearSession, currentSession, csrfTokenOf } from "./session.js";
 
 /**
  * Every request below goes through the contract: an answer to a spec
@@ -2353,7 +2355,7 @@ describe("api-mock releases and deployments", () => {
         headers: { authorization: `Bearer ${project.secret}`, "content-type": "application/json" },
         body: JSON.stringify({
           policy: "authentication",
-          config: { mfa_enabled: true },
+          config: { mfa_enforced: true },
           operation: "auth.attempt.hand_off",
           ...body,
         }),
@@ -3965,7 +3967,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
       await expectRefusal(await send("GET", missing), 404, "pol.not_found");
     }
     for (const body of [
-      { policy: "authentication", config: { mfa_enabled: true } },
+      { policy: "authentication", config: { mfa_enforced: true } },
       {
         policy: "factor_enrollment",
         config: { first_enrollment: "none", factor_enrollment_link_seconds: 86400 },
@@ -4222,6 +4224,17 @@ describe("api-mock error paths — each refusal a handler names", () => {
         }),
         400,
         "flow.auth_request_invalid",
+      );
+
+      await expectRefusal(
+        await call("POST", "/projects/proj_in_process/flows", { purpose: "enroll" }),
+        400,
+        "req.invalid",
+      );
+      await expectRefusal(
+        await call("POST", "/projects/proj_in_process/flows", { purpose: "reauth" }),
+        404,
+        "flowdef.not_found",
       );
     });
 
@@ -5832,6 +5845,302 @@ describe("api-mock personal access tokens", () => {
     const res = await fetch(PATS);
 
     expect(res.status).toBe(401);
+  });
+});
+
+describe("api-mock self-scoped user endpoints", () => {
+  const PROJECT = "proj_self";
+  const ME = `${API}/projects/${PROJECT}/users/me`;
+  const PATS = `${API}/platform/users/me/personal_access_tokens`;
+
+  afterEach(() => {
+    clearSession();
+  });
+
+  /**
+   * Signs the person in on the project the endpoints are called for. Each seed starts a fresh
+   * record.
+   */
+  function signIn(): void {
+    applySession({ project_id: PROJECT, user_id: "user_self" });
+  }
+
+  /** The `X-Zitadel-CSRF` header the seeded session's cookie writes carry. */
+  function csrf(): Record<string, string> {
+    const session = currentSession();
+    if (session === null) {
+      throw new Error("no session is seeded");
+    }
+    return { "x-zitadel-csrf": csrfTokenOf(session) };
+  }
+
+  /** A JSON body with the request's content type and the CSRF header of the seeded session. */
+  function write(method: string, body?: unknown): RequestInit {
+    return {
+      method,
+      headers: { "content-type": "application/json", ...csrf() },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    };
+  }
+
+  /** The reads of the person's own records, each with a key its answer carries. */
+  const READS: [string, string][] = [
+    ["schema", "schema"],
+    ["password", "enabled"],
+    ["teams", "teams"],
+    ["identity_links", "identity_links"],
+    ["consents", "consents"],
+    ["passkeys", "passkeys"],
+    ["sessions", "sessions"],
+  ];
+
+  test("GET users/me answers the signed-in person with the identifier the schema designates", async () => {
+    signIn();
+    const res = await fetch(ME);
+    const user = (await res.json()) as Record<string, unknown>;
+    expect({
+      status: res.status,
+      cache: res.headers.get("cache-control"),
+      id: user.id,
+      identifier: user.identifier,
+      identifier_property: user.identifier_property,
+    }).toEqual({
+      status: 200,
+      cache: "private, no-store",
+      id: "user_self",
+      identifier: "ada@example.com",
+      identifier_property: "email",
+    });
+  });
+
+  test("the person's reads refuse a session of another project and a malformed project", async () => {
+    signIn();
+    const other = await fetch(`${API}/projects/proj_other/users/me`);
+    expect(other.status).toBe(403);
+    expect(await other.json()).toMatchObject({ code: "sess.project_mismatch" });
+    const malformed = await fetch(`${API}/projects/proj%20self/users/me`);
+    expect(malformed.status).toBe(400);
+    expect(await malformed.json()).toMatchObject({ code: "req.invalid" });
+  });
+
+  test.each(READS)("GET users/me/%s answers 401 for a signed-out browser", async (path) => {
+    const res = await fetch(`${ME}/${path}`);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ code: "auth.unauthorized" });
+  });
+
+  test.each(READS)("GET users/me/%s answers the person's record", async (path, key) => {
+    signIn();
+    const res = await fetch(`${ME}/${path}`);
+    expect(res.status).toBe(200);
+    expect(Object.keys((await res.json()) as object)).toContain(key);
+  });
+
+  test("the schema the mock serves agrees with the default human schema on the fields it reads", async () => {
+    signIn();
+    const served = (await (await fetch(`${ME}/schema`)).json()) as {
+      schema: Record<string, unknown>;
+    };
+    const pick = (document: object) => {
+      const fields = document as Record<string, unknown>;
+      return {
+        kind: fields.kind,
+        objectType: fields.objectType,
+        "x-identifier": fields["x-identifier"],
+        "x-auth-methods": fields["x-auth-methods"],
+        required: fields.required,
+      };
+    };
+    expect(pick(served.schema)).toEqual(pick(getDefaultHumanUserSchema()));
+  });
+
+  test("PATCH users/me merges the attributes, deletes on null, and the next read shows it", async () => {
+    signIn();
+    const refused = await fetch(ME, {
+      method: "PATCH",
+      body: JSON.stringify({ attributes: { nickname: "A" } }),
+    });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ code: "auth.csrf_invalid" });
+
+    const patched = await fetch(
+      ME,
+      write("PATCH", { attributes: { given_name: "Ada", nickname: "A" } }),
+    );
+    expect(patched.status).toBe(200);
+    const deleted = await fetch(ME, write("PATCH", { attributes: { nickname: null } }));
+    expect(deleted.status).toBe(200);
+    const read = (await (await fetch(ME)).json()) as { attributes: Record<string, unknown> };
+    expect(read.attributes).toEqual({ email: "ada@example.com", given_name: "Ada" });
+  });
+
+  test("PATCH users/me refuses an empty patch and the removal of the identifier", async () => {
+    signIn();
+    const empty = await fetch(ME, write("PATCH", { attributes: {} }));
+    expect(empty.status).toBe(400);
+    expect(await empty.json()).toMatchObject({ code: "req.invalid" });
+    const nulled = await fetch(ME, write("PATCH", { attributes: { email: null } }));
+    expect(nulled.status).toBe(400);
+    expect(await nulled.json()).toMatchObject({ code: "user.invalid" });
+  });
+
+  test("PATCH users/me/passkeys/{id} renames the passkey, and the next read shows the name", async () => {
+    signIn();
+    const renamed = await fetch(
+      `${ME}/passkeys/upk_mock_phone`,
+      write("PATCH", { name: " Old phone " }),
+    );
+    expect(renamed.status).toBe(200);
+    expect(await renamed.json()).toMatchObject({ id: "upk_mock_phone", name: "Old phone" });
+    const listed = (await (await fetch(`${ME}/passkeys`)).json()) as {
+      passkeys: { name: string }[];
+    };
+    expect(listed.passkeys.map((passkey) => passkey.name)).toContain("Old phone");
+  });
+
+  test("PATCH users/me/passkeys/{id} refuses a blank name, an unknown passkey and a missing CSRF token", async () => {
+    signIn();
+    const blank = await fetch(`${ME}/passkeys/upk_mock_phone`, write("PATCH", { name: "   " }));
+    expect(blank.status).toBe(400);
+    expect(await blank.json()).toMatchObject({ code: "req.invalid" });
+    const unknown = await fetch(`${ME}/passkeys/upk_missing`, write("PATCH", { name: "Phone" }));
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toMatchObject({ code: "user.passkey_not_found" });
+    const unsigned = await fetch(`${ME}/passkeys/upk_mock_phone`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Phone" }),
+    });
+    expect(unsigned.status).toBe(403);
+    expect(await unsigned.json()).toMatchObject({ code: "auth.csrf_invalid" });
+  });
+
+  test("DELETE users/me/passkeys/{id} removes a passkey, ends the other sessions, and keeps the last one", async () => {
+    signIn();
+    const attempt = await fetch(
+      `${ME}/passkeys/upk_mock_phone?auth_attempt_id=att_mock`,
+      write("DELETE"),
+    );
+    expect(attempt.status).toBe(409);
+    expect(await attempt.json()).toMatchObject({ code: "att.unmet_authentication_requirements" });
+
+    const removed = await fetch(`${ME}/passkeys/upk_mock_phone`, write("DELETE"));
+    expect(removed.status).toBe(204);
+    const passkeys = (await (await fetch(`${ME}/passkeys`)).json()) as {
+      passkeys: { id: string }[];
+    };
+    expect(passkeys.passkeys.map((passkey) => passkey.id)).toEqual(["upk_mock_laptop"]);
+    const sessions = (await (await fetch(`${ME}/sessions`)).json()) as { sessions: unknown[] };
+    expect(sessions.sessions).toHaveLength(1);
+
+    const last = await fetch(`${ME}/passkeys/upk_mock_laptop`, write("DELETE"));
+    expect(last.status).toBe(409);
+    expect(await last.json()).toMatchObject({ code: "att.unmet_authentication_requirements" });
+  });
+
+  test("DELETE users/me/passkeys/{id} answers an unknown passkey 404 and a missing CSRF token 403", async () => {
+    signIn();
+    const unknown = await fetch(`${ME}/passkeys/upk_missing`, write("DELETE"));
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toMatchObject({ code: "user.passkey_not_found" });
+    const unsigned = await fetch(`${ME}/passkeys/upk_mock_phone`, { method: "DELETE" });
+    expect(unsigned.status).toBe(403);
+    expect(await unsigned.json()).toMatchObject({ code: "auth.csrf_invalid" });
+  });
+
+  test("DELETE users/me/consents/{id} revokes the consent, and the next read drops it", async () => {
+    signIn();
+    const revoked = await fetch(`${ME}/consents/consent_mock_support`, write("DELETE"));
+    expect(revoked.status).toBe(204);
+    const listed = (await (await fetch(`${ME}/consents`)).json()) as { consents: unknown[] };
+    expect(listed.consents).toEqual([]);
+  });
+
+  test("DELETE users/me/consents/{id} answers an unknown consent 404 and a missing CSRF token 403", async () => {
+    signIn();
+    const unknown = await fetch(`${ME}/consents/consent_missing`, write("DELETE"));
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toMatchObject({ code: "consent.not_found" });
+    const unsigned = await fetch(`${ME}/consents/consent_mock_support`, { method: "DELETE" });
+    expect(unsigned.status).toBe(403);
+    expect(await unsigned.json()).toMatchObject({ code: "auth.csrf_invalid" });
+  });
+
+  test("DELETE sessions/{id} revokes another session of the person, and the next read drops it", async () => {
+    signIn();
+    const before = (await (await fetch(`${ME}/sessions`)).json()) as {
+      sessions: { session_id: string }[];
+    };
+    const own = currentSession()?.session_id;
+    const other = before.sessions.find((session) => session.session_id !== own);
+    expect(other).toBeDefined();
+    const revoked = await fetch(
+      `${API}/projects/${PROJECT}/sessions/${other?.session_id}`,
+      write("DELETE"),
+    );
+    expect(revoked.status).toBe(204);
+    const after = (await (await fetch(`${ME}/sessions`)).json()) as { sessions: unknown[] };
+    expect(after.sessions).toHaveLength(1);
+  });
+
+  test("DELETE sessions/{id} refuses a bearer next to the session cookie with 403 sess.permission_denied", async () => {
+    signIn();
+    const session = currentSession();
+    const res = await fetch(`${API}/projects/${PROJECT}/sessions/${session?.session_id}`, {
+      method: "DELETE",
+      headers: { ...csrf(), authorization: "Bearer pk_probe" },
+    });
+    expect({ status: res.status, code: ((await res.json()) as { code: string }).code }).toEqual({
+      status: 403,
+      code: "sess.permission_denied",
+    });
+  });
+
+  test("DELETE sessions/{id} answers an unknown session 404 and a missing CSRF token 403", async () => {
+    signIn();
+    const unknown = await fetch(
+      `${API}/projects/${PROJECT}/sessions/sess_missing`,
+      write("DELETE"),
+    );
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toMatchObject({ code: "sess.not_found" });
+    const unsigned = await fetch(`${API}/projects/${PROJECT}/sessions/sess_missing`, {
+      method: "DELETE",
+    });
+    expect(unsigned.status).toBe(403);
+    expect(await unsigned.json()).toMatchObject({ code: "auth.csrf_invalid" });
+  });
+
+  test("DELETE sessions/{id} of the session the request holds ends it, and the next read is 401", async () => {
+    signIn();
+    const own = currentSession()?.session_id;
+    const ended = await fetch(`${API}/projects/${PROJECT}/sessions/${own}`, write("DELETE"));
+    expect(ended.status).toBe(204);
+    expect((await fetch(ME)).status).toBe(401);
+  });
+
+  test("a personal access token written with the session cookie needs its CSRF token", async () => {
+    signIn();
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+    const body = { name: "Deploy from CI", scopes: ["project.read"], expires_at: expiresAt };
+    const unsigned = await fetch(PATS, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    expect(unsigned.status).toBe(403);
+    expect(await unsigned.json()).toMatchObject({ code: "auth.csrf_invalid" });
+
+    const created = await fetch(PATS, write("POST", body));
+    expect(created.status).toBe(201);
+    const token = (await created.json()) as { id: string };
+    const listed = (await (await fetch(PATS, { headers: csrf() })).json()) as {
+      personal_access_tokens: { id: string }[];
+    };
+    expect(listed.personal_access_tokens.map((record) => record.id)).toContain(token.id);
+
+    const revoked = await fetch(`${PATS}/${token.id}`, write("DELETE"));
+    expect(revoked.status).toBe(204);
   });
 });
 

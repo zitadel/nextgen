@@ -31,8 +31,8 @@ npx @zitadel/cli@latest deploy --message "Default configuration"
 
 If the app's browser code reads Zitadel values, add `--public-prefix` with your
 framework's prefix (`NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt,
-`VITE_` for a Vite app, `PUBLIC_` for Qwik City). `project create` refuses to
-run again in a folder it has linked, so pass it the first time.
+`VITE_` for a Vite app, `PUBLIC_` for Qwik Router, Astro and Remix). `project create`
+refuses to run again in a folder it has linked, so pass it the first time.
 
 `start` runs the `@zitadel/server` npm binary by default and stores runtime data
 under `.zitadel/local/` (SQLite by default). Use `--runtime docker`, `--image`,
@@ -3423,13 +3423,16 @@ USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
     [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
     password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
-    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force]
+    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--anonymous]
 
 FLAGS
   -c, --cwd=<value>             Project directory to operate on.
   -n, --non-interactive         Disable prompts. Required when scripting or running as an agent.
   -s, --server=<value>          Override the resolved server URL.
   -v, --verbose                 Verbose logging.
+      --anonymous               Create the project without your credential, instead of as you with ZITADEL_TOKEN or the
+                                sign-in login kept: it is claimed later or, on a local server, attached to the local
+                                admin's team.
       --[no-]color              Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored
                                 too.
       --debug                   Debug logging.
@@ -3444,7 +3447,7 @@ FLAGS
                                 <options: password-first|passkey-first|password-passkey>
       --public-prefix=<option>  Also write the project's id and publishable key, which a browser may hold, into
                                 .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js,
-                                NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik City.
+                                NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik Router, Astro and Remix.
                                 <options: NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_>
       --[no-]telemetry          Send anonymous usage analytics. Disable with --no-telemetry.
       --use-case=<option>       [default: minimal] Which fields the default user schema asks for: who signs in to the
@@ -3460,10 +3463,19 @@ DESCRIPTION
   Writes the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the
   default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.
 
+  The project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login
+  kept. Your personal team owns it at once, and the credential needs the project.write scope. With neither, or with
+  --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local
+  admin's team.
+
 EXAMPLES
   $ zitadel project create --origin http://localhost:3000
 
   $ zitadel project create --name shop --origin http://localhost:5173 --preset passkey-first --server local
+
+  Create the project without your credential, even when you are signed in:
+
+    $ zitadel project create --origin http://localhost:3000 --anonymous
 ```
 
 ## `zitadel project get ID`

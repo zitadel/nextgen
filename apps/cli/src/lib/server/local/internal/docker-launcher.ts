@@ -1,6 +1,6 @@
 import { execa } from "execa";
 
-import { LocalServerError } from "../local-server-error";
+import { LocalServerError } from "@/lib/server/local/local-server-error";
 import { isErrno } from "@/lib/errno";
 
 import {

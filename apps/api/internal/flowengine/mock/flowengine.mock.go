@@ -222,6 +222,45 @@ func (c *MockAuthAttemptServiceIssueChallengeCall) DoAndReturn(f func(context.Co
 	return c
 }
 
+// PasskeyEnrollmentNeedsPasskeyCheck mocks base method.
+func (m *MockAuthAttemptService) PasskeyEnrollmentNeedsPasskeyCheck(ctx context.Context, projectID, attemptID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PasskeyEnrollmentNeedsPasskeyCheck", ctx, projectID, attemptID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PasskeyEnrollmentNeedsPasskeyCheck indicates an expected call of PasskeyEnrollmentNeedsPasskeyCheck.
+func (mr *MockAuthAttemptServiceMockRecorder) PasskeyEnrollmentNeedsPasskeyCheck(ctx, projectID, attemptID any) *MockAuthAttemptServicePasskeyEnrollmentNeedsPasskeyCheckCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PasskeyEnrollmentNeedsPasskeyCheck", reflect.TypeOf((*MockAuthAttemptService)(nil).PasskeyEnrollmentNeedsPasskeyCheck), ctx, projectID, attemptID)
+	return &MockAuthAttemptServicePasskeyEnrollmentNeedsPasskeyCheckCall{Call: call}
+}
+
+// MockAuthAttemptServicePasskeyEnrollmentNeedsPasskeyCheckCall wrap *gomock.Call
+type MockAuthAttemptServicePasskeyEnrollmentNeedsPasskeyCheckCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthAttemptServicePasskeyEnrollmentNeedsPasskeyCheckCall) Return(arg0 bool, arg1 error) *MockAuthAttemptServicePasskeyEnrollmentNeedsPasskeyCheckCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthAttemptServicePasskeyEnrollmentNeedsPasskeyCheckCall) Do(f func(context.Context, string, string) (bool, error)) *MockAuthAttemptServicePasskeyEnrollmentNeedsPasskeyCheckCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthAttemptServicePasskeyEnrollmentNeedsPasskeyCheckCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAuthAttemptServicePasskeyEnrollmentNeedsPasskeyCheckCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // Start mocks base method.
 func (m *MockAuthAttemptService) Start(ctx context.Context, in flowengine.CreateAttemptInput) (string, string, error) {
 	m.ctrl.T.Helper()

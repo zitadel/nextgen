@@ -7,7 +7,7 @@ description: |
   switches its rule off, and `{}` switches every rule off. There are no
   defaults.
 properties:
-  mfa_enabled:
+  mfa_enforced:
     type: boolean
     description: |
       Whether a session has to prove at least two different factor types.

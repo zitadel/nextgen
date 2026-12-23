@@ -9020,48 +9020,16 @@
       "declarations": [
         {
           "kind": "function",
-          "name": "safeReturnPath",
-          "return": {
-            "type": {
-              "text": "string | undefined"
-            }
-          },
-          "parameters": [
-            {
-              "name": "value",
-              "type": {
-                "text": "string | null | undefined"
-              }
-            },
-            {
-              "name": "base",
-              "type": {
-                "text": "string"
-              }
-            }
-          ],
-          "description": "`value` as a path on `base`'s origin to send the browser to after sign-in,\nor `undefined` when it is anything else.\n\nThe value comes from the page URL, so whoever wrote the link chose it, and\none that left this origin would make the login page an open redirect: a\nlink to the real sign-in page that ends on another site. So it has to be a\npath: one `/` not followed by another, since `//evil.example` names another\nhost, and no `\\` or control character anywhere, since browsers read `\\` as\n`/` and drop tabs and newlines, which turn `/\\evil.example` and\n`/<tab>/evil.example` into `//evil.example`. What passes is resolved against\n`base`, must keep its origin, and must still be a path once `.` and `..`\nsegments collapse, which turns `/.//evil.example` into `//evil.example`."
-        },
-        {
-          "kind": "function",
           "name": "returnPathFromLocation",
           "return": {
             "type": {
               "text": "string | undefined"
             }
           },
-          "description": "The path the page's `next` query parameter names, when it is a safe one to\nreturn to (safeReturnPath)."
+          "description": "The path the page's `next` query parameter names, when it is a local one\n(LocalPath.next): the path the server SDK's middleware sent the\nbrowser from, to return to after sign-in."
         }
       ],
       "exports": [
-        {
-          "kind": "js",
-          "name": "safeReturnPath",
-          "declaration": {
-            "name": "safeReturnPath",
-            "module": "src/orchestrator/return-path.ts"
-          }
-        },
         {
           "kind": "js",
           "name": "returnPathFromLocation",
@@ -10554,10 +10522,41 @@
               "kind": "field",
               "name": "purpose",
               "type": {
-                "text": "CreateFlowBodyPurpose"
+                "text": "CreateFlowBodyPurpose | undefined"
               },
-              "default": "\"login\"",
+              "default": "undefined",
+              "description": "What the visitor is doing, which selects the entry step of the flow. The older name of\nflowPurpose: both set the same thing, and flowPurpose wins when both are set.\nA `purpose` that is set, `login` included, wins over the page's `flow_purpose` query\nparameter. When it is unset, the parameter decides, and `login` applies when there is none.",
               "attribute": "purpose"
+            },
+            {
+              "kind": "field",
+              "name": "flowPurpose",
+              "type": {
+                "text": "CreateFlowBodyPurpose | \"\""
+              },
+              "default": "\"\"",
+              "description": "The screen to open, such as `\"register\"` for the sign-up screen.\n\nIt sets the same thing as purpose, and wins over it when both are set. When unset, and\n`purpose` is unset or `login`, the `flow_purpose` query parameter of the page is used, which\n`signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that\nparameter that is not a known purpose is ignored. A value set here is sent as it is, without a\ncheck, and the server refuses a purpose that it does not know.",
+              "attribute": "flow-purpose"
+            },
+            {
+              "kind": "field",
+              "name": "accountName",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The account name to pre-fill in the sign-in field, such as an email address.\n\nIt must have at most 254 characters and no control or bidirectional control character. The widget never submits it for\nthe user and never looks it up, and the login hint of an authorization request takes its place.\nWhen unset, the `account_name` query parameter of the page is used. It is visible in the URL\nand in logs, and carries no secret. A value that is not acceptable is ignored with a warning.",
+              "attribute": "account-name"
+            },
+            {
+              "kind": "field",
+              "name": "teamId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The team to scope the sign-in to.\n\nIt must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query\nparameter of the page is used. A value that is not acceptable is ignored with a warning.",
+              "attribute": "team-id"
             },
             {
               "kind": "field",
@@ -11915,10 +11914,38 @@
             {
               "name": "purpose",
               "type": {
-                "text": "CreateFlowBodyPurpose"
+                "text": "CreateFlowBodyPurpose | undefined"
               },
-              "default": "\"login\"",
+              "default": "undefined",
+              "description": "What the visitor is doing, which selects the entry step of the flow. The older name of\nflowPurpose: both set the same thing, and flowPurpose wins when both are set.\nA `purpose` that is set, `login` included, wins over the page's `flow_purpose` query\nparameter. When it is unset, the parameter decides, and `login` applies when there is none.",
               "fieldName": "purpose"
+            },
+            {
+              "name": "flow-purpose",
+              "type": {
+                "text": "CreateFlowBodyPurpose | \"\""
+              },
+              "default": "\"\"",
+              "description": "The screen to open, such as `\"register\"` for the sign-up screen.\n\nIt sets the same thing as purpose, and wins over it when both are set. When unset, and\n`purpose` is unset or `login`, the `flow_purpose` query parameter of the page is used, which\n`signIn()`, the server `ensureAuthenticated()` and the `signedIn()` guards set; a value of that\nparameter that is not a known purpose is ignored. A value set here is sent as it is, without a\ncheck, and the server refuses a purpose that it does not know.",
+              "fieldName": "flowPurpose"
+            },
+            {
+              "name": "account-name",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The account name to pre-fill in the sign-in field, such as an email address.\n\nIt must have at most 254 characters and no control or bidirectional control character. The widget never submits it for\nthe user and never looks it up, and the login hint of an authorization request takes its place.\nWhen unset, the `account_name` query parameter of the page is used. It is visible in the URL\nand in logs, and carries no secret. A value that is not acceptable is ignored with a warning.",
+              "fieldName": "accountName"
+            },
+            {
+              "name": "team-id",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The team to scope the sign-in to.\n\nIt must have at most 128 characters and no control or bidirectional control character. When unset, the `team_id` query\nparameter of the page is used. A value that is not acceptable is ignored with a warning.",
+              "fieldName": "teamId"
             },
             {
               "name": "flow-name",

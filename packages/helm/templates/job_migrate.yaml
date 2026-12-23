@@ -1,0 +1,227 @@
+{{- if include "zitadel.migrateJobEnabled" . }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "zitadel.fullname" . | trunc 55 | trimSuffix "-" }}-migrate
+  namespace: {{ (include "zitadel.namespace" $) }}
+  labels:
+    {{- include "zitadel.migrate.labels" . | nindent 4 }}
+    {{- with .Values.migrateJob.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  annotations:
+    {{- toYaml .Values.migrateJob.annotations | nindent 4 }}
+    {{- with .Values.commonAnnotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  backoffLimit: {{ .Values.migrateJob.backoffLimit }}
+  {{- with .Values.migrateJob.completions }}
+  completions: {{ . }}
+  {{- end }}
+  {{- with .Values.migrateJob.parallelism }}
+  parallelism: {{ . }}
+  {{- end }}
+  {{- with .Values.migrateJob.completionMode }}
+  completionMode: {{ . }}
+  {{- end }}
+  {{- if .Values.migrateJob.suspend }}
+  suspend: true
+  {{- end }}
+  {{- with .Values.migrateJob.successPolicy }}
+  successPolicy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- if .Values.migrateJob.podFailurePolicy.rules }}
+  podFailurePolicy:
+    {{- toYaml .Values.migrateJob.podFailurePolicy | nindent 4 }}
+  {{- end }}
+  {{- with .Values.migrateJob.podReplacementPolicy }}
+  podReplacementPolicy: {{ . }}
+  {{- end }}
+  activeDeadlineSeconds: {{ .Values.migrateJob.activeDeadlineSeconds }}
+  {{- if ne (toString .Values.migrateJob.ttlSecondsAfterFinished) "" }}
+  ttlSecondsAfterFinished: {{ .Values.migrateJob.ttlSecondsAfterFinished }}
+  {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- include "zitadel.migrate.selectorLabels" . | nindent 8 }}
+        {{- with .Values.migrateJob.pod.labels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.migrateJob.pod.annotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- with (include "zitadel.imagePullSecrets" .) }}
+      imagePullSecrets:
+        {{- . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "zitadel.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.pod.automountServiceAccountToken }}
+      enableServiceLinks: {{ .Values.pod.enableServiceLinks }}
+      {{- if .Values.pod.hostNetwork }}
+      hostNetwork: true
+      {{- end }}
+      {{- if .Values.pod.hostPID }}
+      hostPID: true
+      {{- end }}
+      {{- if .Values.pod.hostIPC }}
+      hostIPC: true
+      {{- end }}
+      {{- if .Values.pod.shareProcessNamespace }}
+      shareProcessNamespace: true
+      {{- end }}
+      {{- with .Values.pod.dnsPolicy }}
+      dnsPolicy: {{ . }}
+      {{- end }}
+      {{- with .Values.pod.dnsConfig }}
+      dnsConfig:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.pod.hostAliases }}
+      hostAliases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.pod.runtimeClassName }}
+      runtimeClassName: {{ . | quote }}
+      {{- end }}
+      {{- if .Values.pod.securityContext.enabled }}
+      securityContext:
+        {{- include "zitadel.podSecurityContext" . | nindent 8 }}
+      {{- end }}
+      {{- if ne (toString .Values.pod.terminationGracePeriodSeconds) "" }}
+      terminationGracePeriodSeconds: {{ .Values.pod.terminationGracePeriodSeconds }}
+      {{- end }}
+      restartPolicy: Never
+      {{- with .Values.pod.priorityClassName }}
+      priorityClassName: {{ . | quote }}
+      {{- end }}
+      {{- with .Values.pod.schedulerName }}
+      schedulerName: {{ . | quote }}
+      {{- end }}
+      {{- with (include "zitadel.podExtras" .) }}
+      {{- . | nindent 6 }}
+      {{- end }}
+      {{- with .Values.migrateJob.initContainers }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "zitadel.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - migrate
+            - --config
+            - /etc/nextgen/nextgen.yaml
+          {{- if .Values.container.securityContext.enabled }}
+          securityContext:
+            {{- include "zitadel.containerSecurityContext" . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.container.terminationMessagePolicy }}
+          terminationMessagePolicy: {{ . }}
+          {{- end }}
+          env:
+            {{- include "zitadel.platformEnv" . | nindent 12 }}
+            {{- include "zitadel.dsnEnv" . | nindent 12 }}
+            {{- if or .Values.zitadel.database.password .Values.zitadel.database.passwordRef.name }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "zitadel.dbPasswordSecretName" . }}
+                  key: {{ include "zitadel.dbPasswordSecretKey" . }}
+            {{- end }}
+            {{- if .Values.zitadel.database.tls.caCertRef.name }}
+            - name: PGSSLROOTCERT
+              value: /etc/zitadel/db-certs/ca.crt
+            {{- end }}
+            {{- if .Values.zitadel.database.tls.clientCertRef.name }}
+            - name: PGSSLCERT
+              value: /etc/zitadel/db-certs/tls.crt
+            - name: PGSSLKEY
+              value: /etc/zitadel/db-certs/tls.key
+            {{- end }}
+            {{- with .Values.env }}
+            {{- include "zitadel.tplvalue" (dict "value" . "context" $) | nindent 12 }}
+            {{- end }}
+          {{- if or .Values.container.extraEnvVarsCM .Values.container.extraEnvVarsSecret }}
+          envFrom:
+            {{- if .Values.container.extraEnvVarsCM }}
+            - configMapRef:
+                name: {{ .Values.container.extraEnvVarsCM }}
+            {{- end }}
+            {{- if .Values.container.extraEnvVarsSecret }}
+            - secretRef:
+                name: {{ .Values.container.extraEnvVarsSecret }}
+            {{- end }}
+          {{- end }}
+          {{- with .Values.migrateJob.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nextgen
+              readOnly: true
+            {{- include "zitadel.trustedCAVolumeMount" . | nindent 12 }}
+            {{- include "zitadel.dbCertsVolumeMount" . | nindent 12 }}
+            {{- with .Values.container.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        {{- with .Values.migrateJob.sidecars }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "zitadel.configmapName" . }}
+        {{- include "zitadel.trustedCAVolume" . | nindent 8 }}
+        {{- include "zitadel.dbCertsVolume" . | nindent 8 }}
+        {{- with .Values.pod.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with (.Values.migrateJob.nodeSelector | default .Values.pod.nodeSelector) }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (.Values.migrateJob.affinity | default .Values.pod.affinity) }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- else }}
+      {{- /* Jobs take the node preset only: the pod presets spread copies of the server. */}}
+      {{- $preset := .Values.pod.nodeAffinityPreset }}
+      {{- if and $preset.type $preset.key $preset.values }}
+      affinity:
+        nodeAffinity:
+          {{- if eq $preset.type "hard" }}
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: {{ $preset.key | quote }}
+                    operator: In
+                    values:
+                      {{- toYaml $preset.values | nindent 22 }}
+          {{- else }}
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 1
+              preference:
+                matchExpressions:
+                  - key: {{ $preset.key | quote }}
+                    operator: In
+                    values:
+                      {{- toYaml $preset.values | nindent 22 }}
+          {{- end }}
+      {{- end }}
+      {{- end }}
+      {{- with (.Values.migrateJob.tolerations | default .Values.pod.tolerations) }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.pod.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

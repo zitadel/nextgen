@@ -1935,6 +1935,73 @@
         }
       }
     },
+    "/projects/{project_id}/users/me/identity_links/{identity_link_id}": {
+      "delete": {
+        "operationId": "deleteMyIdentityLink",
+        "x-zitadel-availability": "both",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "summary": "Unlink a provider account from me",
+        "description": "Removes one provider account from the signed-in user, so signing in\nthrough it no longer reaches them. The `id` is the one\n`listMyIdentityLinks` (`GET /users/me/identity_links`) returns.\n\nThe session must have signed in within the last 15 minutes, and since the\nuser's current password was set. Otherwise the request answers\n`403 user.sign_in_required`: sign in again and retry.\n\nThe last way to sign in cannot be removed: when the account is the only\none the user has, with no password the project lets them use, no passkey\nand no other linked account, the request answers `409`\n`user.last_sign_in_method` and changes nothing. A magic link or an email\ncode does not count as a way in here, so a user who relies on one keeps\na link, a password or a passkey as well. Which methods are on comes from\nthe user schema the project's primary deployment pins, read just before\nthe removal, not under its lock. A link that does not\nexist, or belongs to another user, answers `404`\n`user.identity_link_not_found`.\n\nRemoving it ends the user's personal access tokens for the project that\nissues them, as setting a password does, and emits\n`connection.identity_link.deleted`. Their other sessions end too, and\ntheir sign-ins in progress stop, as when a passkey is removed. The session\nthat asks stays open.\n\nWith `project_id`, the link is removed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/identity-link-id"
+          },
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The account was unlinked."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-forbidden",
+            "description": "`user.sign_in_required`: sign in again. Otherwise the session belongs\nto a different project than `project_id`, or the CSRF token is missing.\n"
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{project_id}/users/me/passkeys": {
       "get": {
         "operationId": "listMyPasskeys",
@@ -2157,6 +2224,184 @@
           },
           "404": {
             "$ref": "#/components/responses/updateMyPasskey-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/users/me/passkeys/registrations": {
+      "post": {
+        "operationId": "createMyPasskeyRegistration",
+        "x-zitadel-availability": "both",
+        "x-zitadel-self": true,
+        "summary": "Begin adding a passkey to my account",
+        "description": "Starts adding a passkey to the signed-in user's account, and returns the\ncreation options for `navigator.credentials.create()`. A passkey is added\nin two steps: this one returns options for the browser, and\n`completeMyPasskeyRegistration` (`POST /users/me/passkeys/registrations/{registration_id}`)\nverifies the browser's answer and stores the passkey.\n\nA session alone does not allow this. `auth_attempt_id` names an auth\nattempt on this session, which `createAuthAttempt` (`POST /auth_attempts`)\nreturned for this session's `session_id`. That call needs a project secret\nwith `auth_attempt.write`, so the application's backend makes it. In that\nattempt, within the last 15 minutes, the user must have completed:\n\n- when they have a passkey, a check of one of their passkeys with user\n  verification, or a check of one of their passkeys without it together\n  with a check of their current password;\n- when they have no passkey, a check of their current password.\n\nA password counts only when the user's schema enables it. A check copied\nfrom the session, a passkey registered in the attempt and an external\nsign-in do not count. An attempt that does not prove the change answers\n`409 att.unmet_authentication_requirements`. A user whose schema does not\nenable passkeys answers `409 user.passkeys_not_enabled`. There is no\nfallback to the sign-in of the session. A user who has neither a passkey\nnor a password, such as one who signs in only through an external provider,\ncannot add a passkey here, and neither can a user who has only passkeys\nwithout user verification and no password. They need an administrator.\n\nThe check must still hold for the five minutes that the ceremony lasts, so\nit must be at most 10 minutes old, and the attempt must not expire within\nfive minutes, when this operation runs. Otherwise the user would answer the\nbrowser for nothing.\n\n`createUserPasskeyRegistration`, which an administrator uses, does not apply\nthe schema rule: it adds a passkey for a user whose schema does not enable\nthem.\n\nThe passkey is stored for the hostname of the request's `Origin` header,\nwhich must be one the project allows. A relying party ID that is a parent\ndomain of that hostname is not supported. Finish the ceremony within five\nminutes. Nothing is stored for the user until then.\n\nWith `project_id`, the ceremony starts only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "description": "Standard browser `Origin` header. The WebAuthn relying-party ID and the\nallowed origin of the ceremony are derived from it, and it must be an\norigin of the project. Browsers send it on every `POST`.\n",
+            "schema": {
+              "type": "string",
+              "format": "uri",
+              "example": "https://www.acme.com"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-my-passkey-registration-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The started registration ceremony.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/create-my-passkey-registration-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
+            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/users/me/passkeys/registrations/{registration_id}": {
+      "post": {
+        "operationId": "completeMyPasskeyRegistration",
+        "x-zitadel-availability": "both",
+        "x-zitadel-self": true,
+        "summary": "Finish adding a passkey to my account",
+        "description": "Verifies the browser's answer and stores the new passkey for the signed-in\nuser. `registration_id` is the one that `createMyPasskeyRegistration`\n(`POST /users/me/passkeys/registrations`) returned to this session; a\nregistration of another session or user answers `404 att.not_found`.\n\n`auth_attempt_id` is checked again, as `createMyPasskeyRegistration` checks\nit, in the transaction that stores the passkey. The attempt is deleted with\nit, so one attempt adds one passkey.\n\nA rejected attestation leaves the ceremony open for a retry. An expired\nceremony answers `att.stale_challenge`: begin a new registration.\n\nAdding a passkey emits `auth.factor.passkey.enrolled` and leaves the user's\nsessions and personal access tokens as they are.\n\nWith `project_id`, the passkey is stored only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/passkey-registration-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/complete-my-passkey-registration-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The passkey that was added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/finish-user-passkey-registration-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-not-found",
+            "description": "This session started no registration with this ID."
+          },
+          "409": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
+            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "429": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -3474,6 +3719,7 @@
               "dep.not_found",
               "flow.not_found",
               "rel.not_found",
+              "user.identity_link_not_found",
               "user.not_found"
             ],
             "x-zitadel-status-override": true,
@@ -3499,7 +3745,8 @@
               "rel.revoked",
               "team.last_admin",
               "user.already_exists",
-              "user.conflict"
+              "user.conflict",
+              "user.last_sign_in_method"
             ],
             "x-zitadel-status-override": true,
             "description": "The flow cannot continue: the flow's authentication attempt (one\nsign-in journey) expired or was already handed off\n(`flow.restart_required`), the provider's identity is linked to a user\nof a schema this flow does not serve (`flow.sso_user_schema_mismatch`,\nwhich starting again does not fix), or the sealed release was revoked\n(`rel.revoked`). Otherwise start a new flow with `createFlow`\n(`POST /flows`).\n",
@@ -3578,7 +3825,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enforced`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
           "Flows"
         ],
@@ -4066,7 +4313,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Complete an authentication attempt and create a handoff token",
-        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this once the attempt is in `completed`\nstate. An attempt with no verified password, passkey or external sign-in\nanswers `409` with `att.not_completed`: verify one, then call again.\n\nThe release the attempt was created under can hold an `authentication`\npolicy, for example with `mfa_enabled`. When the verified factors do not\nmeet that policy, the attempt stays `in_progress` and this call returns\n`409` with `att.unmet_authentication_requirements`: verify one of the\nmethods in `required_factors`, such as a passkey after a password, then\ncall again. The refusal is\nrecorded as a `policy.evaluate.denied` event, which the webhook of the\nsame name delivers. The event is best-effort, and it is not recorded when\nthe server records no denied decisions.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n",
+        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this once the attempt is in `completed`\nstate. An attempt with no verified password, passkey or external sign-in\nanswers `409` with `att.not_completed`: verify one, then call again.\n\nThe release the attempt was created under can hold an `authentication`\npolicy, for example with `mfa_enforced`. When the verified factors do not\nmeet that policy, the attempt stays `in_progress` and this call returns\n`409` with `att.unmet_authentication_requirements`: verify one of the\nmethods in `required_factors`, such as a passkey after a password, then\ncall again. The refusal is\nrecorded as a `policy.evaluate.denied` event, which the webhook of the\nsame name delivers. The event is best-effort, and it is not recorded when\nthe server records no denied decisions.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -10434,7 +10681,7 @@
                   "value": {
                     "policy": "authentication",
                     "config": {
-                      "mfa_enabled": true
+                      "mfa_enforced": true
                     },
                     "operation": "auth.attempt.hand_off",
                     "facts": {
@@ -10764,7 +11011,7 @@
         "operationId": "createRelease",
         "x-zitadel-availability": "both",
         "summary": "Create a release",
-        "description": "Creates a release from existing revisions, given as `(kind, revision_id)`\npairs. To build one from files on disk, use `buildRelease` (`POST /releases/build`)\n(`POST /releases/build`).\n\nA release is a snapshot of the project's configuration: it pins one\nrevision of each resource it includes, and it is not tied to an origin.\nTake each `revision_id` from the operation that created the revision, for\nexample the `id` that `publishBranding` (`POST /branding`) or `publishFlowDefinition` (`POST /flow_definitions`) returns.\n\nEach revision must exist in the project and is recorded under the handle\nit declares. The release must be complete and consistent:\n\n- Every handle its revisions name must be in the release: a flow's\n  `user_schema`, and the identity provider (IdP) connections named by a\n  flow step's `sso_providers` or a schema's `x-auth-methods.sso.providers`.\n  A missing one answers `rel.unresolved_reference`, naming the resource and\n  the handle, for example `flow_definition default-login: user_schema\n  human-user not found`. Add the missing revision to the request.\n- Every flow is validated as on save, against the user schema revision in\n  the release. A flow that fails answers `rel.invalid`, with the reason in\n  `details`. Fix the flow and send the request again.\n- With `mfa_enabled: true` in the `authentication` policy, the\n  `factor_enrollment` policy must set `first_enrollment`, and every user\n  schema whose users sign in must enable `passkey` in `x-auth-methods`.\n  A release that fails answers `rel.invalid` with the message\n  `policy factor_enrollment: invalid` or `schema <object type>: invalid`,\n  and the fix in `details`. Each flow of such a schema must also reach a\n  step with a `passkey` action under its `login` purpose and a step with\n  a `passkey_register` action under its `register` purpose. A purpose the\n  flow does not serve, or one that reaches only steps with `complete`, is\n  not checked. A flow that fails answers `rel.invalid` with the message\n  `flow_definition <name>: invalid`, and the steps that count in\n  `details`.\n\nThe call is idempotent on the set of revisions: the same revisions with a\ndifferent `message` answer `200` with the existing release. A new release\nanswers `201`.\n\nCreating a release does not deploy it. Pass the returned `id` to\n`createDeployment` (`POST /deployments`) to make the release live.\n",
+        "description": "Creates a release from existing revisions, given as `(kind, revision_id)`\npairs. To build one from files on disk, use `buildRelease` (`POST /releases/build`)\n(`POST /releases/build`).\n\nA release is a snapshot of the project's configuration: it pins one\nrevision of each resource it includes, and it is not tied to an origin.\nTake each `revision_id` from the operation that created the revision, for\nexample the `id` that `publishBranding` (`POST /branding`) or `publishFlowDefinition` (`POST /flow_definitions`) returns.\n\nEach revision must exist in the project and is recorded under the handle\nit declares. The release must be complete and consistent:\n\n- Every handle its revisions name must be in the release: a flow's\n  `user_schema`, and the identity provider (IdP) connections named by a\n  flow step's `sso_providers` or a schema's `x-auth-methods.sso.providers`.\n  A missing one answers `rel.unresolved_reference`, naming the resource and\n  the handle, for example `flow_definition default-login: user_schema\n  human-user not found`. Add the missing revision to the request.\n- Every flow is validated as on save, against the user schema revision in\n  the release. A flow that fails answers `rel.invalid`, with the reason in\n  `details`. Fix the flow and send the request again.\n- With `mfa_enforced: true` in the `authentication` policy, the\n  `factor_enrollment` policy must set `first_enrollment`, and every user\n  schema whose users sign in must enable `passkey` in `x-auth-methods`.\n  A release that fails answers `rel.invalid` with the message\n  `policy factor_enrollment: invalid` or `schema <object type>: invalid`,\n  and the fix in `details`. Each flow of such a schema must also reach a\n  step with a `passkey` action under its `login` purpose and a step with\n  a `passkey_register` action under its `register` purpose. A purpose the\n  flow does not serve, or one that reaches only steps with `complete`, is\n  not checked. A flow that fails answers `rel.invalid` with the message\n  `flow_definition <name>: invalid`, and the steps that count in\n  `details`.\n\nThe call is idempotent on the set of revisions: the same revisions with a\ndifferent `message` answer `200` with the existing release. A new release\nanswers `201`.\n\nCreating a release does not deploy it. Pass the returned `id` to\n`createDeployment` (`POST /deployments`) to make the release live.\n",
         "tags": [
           "Releases"
         ],
@@ -11140,7 +11387,7 @@
         "x-zitadel-cli": "deploy",
         "x-zitadel-availability": "both",
         "summary": "Build a release from files",
-        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `connection.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
+        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enforced` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `connection.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
         "tags": [
           "Releases"
         ],
@@ -16304,6 +16551,71 @@
         "x-zitadel-platform-of": "listMyIdentityLinks"
       }
     },
+    "/platform/users/me/identity_links/{identity_link_id}": {
+      "delete": {
+        "operationId": "deleteMyPlatformIdentityLink",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "summary": "Unlink a provider account from me on the platform",
+        "description": "Removes one provider account from the signed-in user, so signing in\nthrough it no longer reaches them. The `id` is the one\n`listMyIdentityLinks` (`GET /users/me/identity_links`) returns.\n\nThe session must have signed in within the last 15 minutes, and since the\nuser's current password was set. Otherwise the request answers\n`403 user.sign_in_required`: sign in again and retry.\n\nThe last way to sign in cannot be removed: when the account is the only\none the user has, with no password the project lets them use, no passkey\nand no other linked account, the request answers `409`\n`user.last_sign_in_method` and changes nothing. A magic link or an email\ncode does not count as a way in here, so a user who relies on one keeps\na link, a password or a passkey as well. Which methods are on comes from\nthe user schema the project's primary deployment pins, read just before\nthe removal, not under its lock. A link that does not\nexist, or belongs to another user, answers `404`\n`user.identity_link_not_found`.\n\nRemoving it ends the user's personal access tokens for the project that\nissues them, as setting a password does, and emits\n`connection.identity_link.deleted`. Their other sessions end too, and\ntheir sign-ins in progress stop, as when a passkey is removed. The session\nthat asks stays open.\n\nWith `project_id`, the link is removed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n\nThe platform's own `deleteMyIdentityLink`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/identity-link-id"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The account was unlinked."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-forbidden",
+            "description": "`user.sign_in_required`: sign in again. Otherwise the session belongs\nto a different project than `project_id`, or the CSRF token is missing.\n"
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "deleteMyIdentityLink"
+      }
+    },
     "/platform/users/me/passkeys": {
       "get": {
         "operationId": "listMyPlatformPasskeys",
@@ -16541,6 +16853,180 @@
           }
         },
         "x-zitadel-platform-of": "updateMyPasskey"
+      }
+    },
+    "/platform/users/me/passkeys/registrations": {
+      "post": {
+        "operationId": "createMyPlatformPasskeyRegistration",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-self": true,
+        "summary": "Begin adding a passkey to my account on the platform",
+        "description": "Starts adding a passkey to the signed-in user's account, and returns the\ncreation options for `navigator.credentials.create()`. A passkey is added\nin two steps: this one returns options for the browser, and\n`completeMyPasskeyRegistration` (`POST /users/me/passkeys/registrations/{registration_id}`)\nverifies the browser's answer and stores the passkey.\n\nA session alone does not allow this. `auth_attempt_id` names an auth\nattempt on this session, which `createAuthAttempt` (`POST /auth_attempts`)\nreturned for this session's `session_id`. That call needs a project secret\nwith `auth_attempt.write`, so the application's backend makes it. In that\nattempt, within the last 15 minutes, the user must have completed:\n\n- when they have a passkey, a check of one of their passkeys with user\n  verification, or a check of one of their passkeys without it together\n  with a check of their current password;\n- when they have no passkey, a check of their current password.\n\nA password counts only when the user's schema enables it. A check copied\nfrom the session, a passkey registered in the attempt and an external\nsign-in do not count. An attempt that does not prove the change answers\n`409 att.unmet_authentication_requirements`. A user whose schema does not\nenable passkeys answers `409 user.passkeys_not_enabled`. There is no\nfallback to the sign-in of the session. A user who has neither a passkey\nnor a password, such as one who signs in only through an external provider,\ncannot add a passkey here, and neither can a user who has only passkeys\nwithout user verification and no password. They need an administrator.\n\nThe check must still hold for the five minutes that the ceremony lasts, so\nit must be at most 10 minutes old, and the attempt must not expire within\nfive minutes, when this operation runs. Otherwise the user would answer the\nbrowser for nothing.\n\n`createUserPasskeyRegistration`, which an administrator uses, does not apply\nthe schema rule: it adds a passkey for a user whose schema does not enable\nthem.\n\nThe passkey is stored for the hostname of the request's `Origin` header,\nwhich must be one the project allows. A relying party ID that is a parent\ndomain of that hostname is not supported. Finish the ceremony within five\nminutes. Nothing is stored for the user until then.\n\nWith `project_id`, the ceremony starts only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n\nThe platform's own `createMyPasskeyRegistration`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "description": "Standard browser `Origin` header. The WebAuthn relying-party ID and the\nallowed origin of the ceremony are derived from it, and it must be an\norigin of the project. Browsers send it on every `POST`.\n",
+            "schema": {
+              "type": "string",
+              "format": "uri",
+              "example": "https://www.acme.com"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-my-passkey-registration-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The started registration ceremony.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/create-my-passkey-registration-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
+            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "createMyPasskeyRegistration"
+      }
+    },
+    "/platform/users/me/passkeys/registrations/{registration_id}": {
+      "post": {
+        "operationId": "completeMyPlatformPasskeyRegistration",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-self": true,
+        "summary": "Finish adding a passkey to my account on the platform",
+        "description": "Verifies the browser's answer and stores the new passkey for the signed-in\nuser. `registration_id` is the one that `createMyPasskeyRegistration`\n(`POST /users/me/passkeys/registrations`) returned to this session; a\nregistration of another session or user answers `404 att.not_found`.\n\n`auth_attempt_id` is checked again, as `createMyPasskeyRegistration` checks\nit, in the transaction that stores the passkey. The attempt is deleted with\nit, so one attempt adds one passkey.\n\nA rejected attestation leaves the ceremony open for a retry. An expired\nceremony answers `att.stale_challenge`: begin a new registration.\n\nAdding a passkey emits `auth.factor.passkey.enrolled` and leaves the user's\nsessions and personal access tokens as they are.\n\nWith `project_id`, the passkey is stored only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n\nThe platform's own `completeMyPasskeyRegistration`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/passkey-registration-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/complete-my-passkey-registration-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The passkey that was added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/finish-user-passkey-registration-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-not-found",
+            "description": "This session started no registration with this ID."
+          },
+          "409": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
+            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "429": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "completeMyPasskeyRegistration"
       }
     },
     "/platform/users/me/password": {
@@ -17021,6 +17507,7 @@
               "dep.not_found",
               "flow.not_found",
               "rel.not_found",
+              "user.identity_link_not_found",
               "user.not_found"
             ],
             "x-zitadel-status-override": true,
@@ -17046,7 +17533,8 @@
               "rel.revoked",
               "team.last_admin",
               "user.already_exists",
-              "user.conflict"
+              "user.conflict",
+              "user.last_sign_in_method"
             ],
             "x-zitadel-status-override": true,
             "description": "The flow cannot continue: the flow's authentication attempt (one\nsign-in journey) expired or was already handed off\n(`flow.restart_required`), the provider's identity is linked to a user\nof a schema this flow does not serve (`flow.sso_user_schema_mismatch`,\nwhich starting again does not fix), or the sealed release was revoked\n(`rel.revoked`). Otherwise start a new flow with `createFlow`\n(`POST /flows`).\n",
@@ -17126,7 +17614,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step on the platform",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `submitFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enforced`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `submitFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -17602,7 +18090,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Complete an authentication attempt and create a handoff token on the platform",
-        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this once the attempt is in `completed`\nstate. An attempt with no verified password, passkey or external sign-in\nanswers `409` with `att.not_completed`: verify one, then call again.\n\nThe release the attempt was created under can hold an `authentication`\npolicy, for example with `mfa_enabled`. When the verified factors do not\nmeet that policy, the attempt stays `in_progress` and this call returns\n`409` with `att.unmet_authentication_requirements`: verify one of the\nmethods in `required_factors`, such as a passkey after a password, then\ncall again. The refusal is\nrecorded as a `policy.evaluate.denied` event, which the webhook of the\nsame name delivers. The event is best-effort, and it is not recorded when\nthe server records no denied decisions.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n\nThe platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this once the attempt is in `completed`\nstate. An attempt with no verified password, passkey or external sign-in\nanswers `409` with `att.not_completed`: verify one, then call again.\n\nThe release the attempt was created under can hold an `authentication`\npolicy, for example with `mfa_enforced`. When the verified factors do not\nmeet that policy, the attempt stays `in_progress` and this call returns\n`409` with `att.unmet_authentication_requirements`: verify one of the\nmethods in `required_factors`, such as a passkey after a password, then\ncall again. The refusal is\nrecorded as a `policy.evaluate.denied` event, which the webhook of the\nsame name delivers. The event is best-effort, and it is not recorded when\nthe server records no denied decisions.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n\nThe platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -23025,7 +23513,7 @@
                   "value": {
                     "policy": "authentication",
                     "config": {
-                      "mfa_enabled": true
+                      "mfa_enforced": true
                     },
                     "operation": "auth.attempt.hand_off",
                     "facts": {
@@ -23349,7 +23837,7 @@
         "operationId": "createPlatformRelease",
         "x-zitadel-availability": "platform",
         "summary": "Create a release on the platform",
-        "description": "Creates a release from existing revisions, given as `(kind, revision_id)`\npairs. To build one from files on disk, use `buildRelease` (`POST /releases/build`)\n(`POST /releases/build`).\n\nA release is a snapshot of the project's configuration: it pins one\nrevision of each resource it includes, and it is not tied to an origin.\nTake each `revision_id` from the operation that created the revision, for\nexample the `id` that `publishBranding` (`POST /branding`) or `publishFlowDefinition` (`POST /flow_definitions`) returns.\n\nEach revision must exist in the project and is recorded under the handle\nit declares. The release must be complete and consistent:\n\n- Every handle its revisions name must be in the release: a flow's\n  `user_schema`, and the identity provider (IdP) connections named by a\n  flow step's `sso_providers` or a schema's `x-auth-methods.sso.providers`.\n  A missing one answers `rel.unresolved_reference`, naming the resource and\n  the handle, for example `flow_definition default-login: user_schema\n  human-user not found`. Add the missing revision to the request.\n- Every flow is validated as on save, against the user schema revision in\n  the release. A flow that fails answers `rel.invalid`, with the reason in\n  `details`. Fix the flow and send the request again.\n- With `mfa_enabled: true` in the `authentication` policy, the\n  `factor_enrollment` policy must set `first_enrollment`, and every user\n  schema whose users sign in must enable `passkey` in `x-auth-methods`.\n  A release that fails answers `rel.invalid` with the message\n  `policy factor_enrollment: invalid` or `schema <object type>: invalid`,\n  and the fix in `details`. Each flow of such a schema must also reach a\n  step with a `passkey` action under its `login` purpose and a step with\n  a `passkey_register` action under its `register` purpose. A purpose the\n  flow does not serve, or one that reaches only steps with `complete`, is\n  not checked. A flow that fails answers `rel.invalid` with the message\n  `flow_definition <name>: invalid`, and the steps that count in\n  `details`.\n\nThe call is idempotent on the set of revisions: the same revisions with a\ndifferent `message` answer `200` with the existing release. A new release\nanswers `201`.\n\nCreating a release does not deploy it. Pass the returned `id` to\n`createDeployment` (`POST /deployments`) to make the release live.\n\nThe platform's own `createRelease`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Creates a release from existing revisions, given as `(kind, revision_id)`\npairs. To build one from files on disk, use `buildRelease` (`POST /releases/build`)\n(`POST /releases/build`).\n\nA release is a snapshot of the project's configuration: it pins one\nrevision of each resource it includes, and it is not tied to an origin.\nTake each `revision_id` from the operation that created the revision, for\nexample the `id` that `publishBranding` (`POST /branding`) or `publishFlowDefinition` (`POST /flow_definitions`) returns.\n\nEach revision must exist in the project and is recorded under the handle\nit declares. The release must be complete and consistent:\n\n- Every handle its revisions name must be in the release: a flow's\n  `user_schema`, and the identity provider (IdP) connections named by a\n  flow step's `sso_providers` or a schema's `x-auth-methods.sso.providers`.\n  A missing one answers `rel.unresolved_reference`, naming the resource and\n  the handle, for example `flow_definition default-login: user_schema\n  human-user not found`. Add the missing revision to the request.\n- Every flow is validated as on save, against the user schema revision in\n  the release. A flow that fails answers `rel.invalid`, with the reason in\n  `details`. Fix the flow and send the request again.\n- With `mfa_enforced: true` in the `authentication` policy, the\n  `factor_enrollment` policy must set `first_enrollment`, and every user\n  schema whose users sign in must enable `passkey` in `x-auth-methods`.\n  A release that fails answers `rel.invalid` with the message\n  `policy factor_enrollment: invalid` or `schema <object type>: invalid`,\n  and the fix in `details`. Each flow of such a schema must also reach a\n  step with a `passkey` action under its `login` purpose and a step with\n  a `passkey_register` action under its `register` purpose. A purpose the\n  flow does not serve, or one that reaches only steps with `complete`, is\n  not checked. A flow that fails answers `rel.invalid` with the message\n  `flow_definition <name>: invalid`, and the steps that count in\n  `details`.\n\nThe call is idempotent on the set of revisions: the same revisions with a\ndifferent `message` answer `200` with the existing release. A new release\nanswers `201`.\n\nCreating a release does not deploy it. Pass the returned `id` to\n`createDeployment` (`POST /deployments`) to make the release live.\n\nThe platform's own `createRelease`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -23717,7 +24205,7 @@
         "operationId": "buildPlatformRelease",
         "x-zitadel-availability": "platform",
         "summary": "Build a release from files on the platform",
-        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `connection.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n\nThe platform's own `buildRelease`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enforced` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `connection.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n\nThe platform's own `buildRelease`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -26572,6 +27060,35 @@
         }
       }
     },
+    "auth.factor.passkey.enrollment_refused": {
+      "post": {
+        "operationId": "authFactorPasskeyEnrollmentRefused",
+        "summary": "auth.factor.passkey.enrollment_refused",
+        "description": "An auth attempt refused to enroll a passkey for a user, because the user\ndid not complete the checks the enrollment takes in that attempt. No\npasskey was stored.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-factor-passkey-enrollment_refused-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "auth.factor.passkey.removed": {
       "post": {
         "operationId": "authFactorPasskeyRemoved",
@@ -27140,6 +27657,35 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/connection-identity_link-created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "connection.identity_link.deleted": {
+      "post": {
+        "operationId": "connectionIdentityLinkDeleted",
+        "summary": "connection.identity_link.deleted",
+        "description": "A person unlinked a provider account from their user. The payload names\nthe connection and the user, never the provider's subject.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/connection-identity_link-deleted-event"
               }
             }
           }
@@ -30055,12 +30601,11 @@
           }
         ]
       },
-      "attempt-id": {
+      "identity-link-id": {
         "type": "string",
-        "pattern": "^att_[a-zA-Z0-9_-]+$",
-        "x-zitadel-pattern-message": "must be an attempt ID: att_ followed by letters, digits, _ or -",
-        "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
-        "description": "The unique identifier of this authentication attempt, an opaque string with an `att_` prefix."
+        "pattern": "^connlink_[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be an identity link ID: connlink_ followed by letters, digits, _ or -",
+        "example": "connlink_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
       },
       "user-sign_in_required": {
         "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
@@ -30082,6 +30627,53 @@
           }
         ]
       },
+      "user-identity_link_not_found": {
+        "description": "The user has no such linked account.\n\nError code: user.identity_link_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.identity_link_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-last_sign_in_method": {
+        "description": "This is the only way the user can sign in. Add a passkey or another sign-in method first.\n\nError code: user.last_sign_in_method\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.last_sign_in_method"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "attempt-id": {
+        "type": "string",
+        "pattern": "^att_[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be an attempt ID: att_ followed by letters, digits, _ or -",
+        "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
+        "description": "The unique identifier of this authentication attempt, an opaque string with an `att_` prefix."
+      },
       "update-my-passkey-request": {
         "type": "object",
         "description": "The request body for renaming one of the signed-in user's passkeys.",
@@ -30094,6 +30686,93 @@
             "type": "string",
             "minLength": 1,
             "description": "The new label for the passkey in passkey management surfaces. Surrounding\nspaces are removed, and a blank name is refused.\n",
+            "example": "Work laptop"
+          }
+        }
+      },
+      "create-my-passkey-registration-request": {
+        "type": "object",
+        "description": "The request body for starting to add a passkey to the signed-in user's account.",
+        "required": [
+          "auth_attempt_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "auth_attempt_id": {
+            "$ref": "#/components/schemas/attempt-id"
+          },
+          "username": {
+            "type": "string",
+            "description": "The account label the browser shows in its credential picker. Optional:\nwhen omitted, a neutral default is used.\n",
+            "example": "alice@example.com"
+          },
+          "display_name": {
+            "type": "string",
+            "description": "The display name the browser shows. Optional; defaults to the username.",
+            "example": "Alice Example"
+          }
+        }
+      },
+      "create-my-passkey-registration-response": {
+        "type": "object",
+        "description": "The started registration ceremony.",
+        "required": [
+          "registration_id",
+          "options"
+        ],
+        "properties": {
+          "registration_id": {
+            "type": "string",
+            "description": "The ID of this ceremony. Pass it to `completeMyPasskeyRegistration`\n(`POST /users/me/passkeys/registrations/{registration_id}`) together with\nthe attestation.\n"
+          },
+          "options": {
+            "type": "object",
+            "description": "The `PublicKeyCredentialCreationOptions` object, passed directly to the\nbrowser's `navigator.credentials.create()`.\n",
+            "additionalProperties": true
+          }
+        }
+      },
+      "user-passkeys_not_enabled": {
+        "description": "The user's schema does not enable passkeys.\n\nError code: user.passkeys_not_enabled\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.passkeys_not_enabled"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "complete-my-passkey-registration-request": {
+        "type": "object",
+        "description": "The request body for finishing to add a passkey to the signed-in user's account.",
+        "required": [
+          "auth_attempt_id",
+          "attestation"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "auth_attempt_id": {
+            "$ref": "#/components/schemas/attempt-id"
+          },
+          "attestation": {
+            "type": "object",
+            "description": "The WebAuthn AttestationResponse object from `navigator.credentials.create()`.",
+            "additionalProperties": true
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Label for the passkey in passkey management surfaces. Optional: when\nomitted, a name is derived from the credential itself.\n",
             "example": "Work laptop"
           }
         }
@@ -31566,7 +32245,7 @@
           },
           "auth_request_id": {
             "type": "string",
-            "description": "The handle of the OAuth authorization request this flow answers: the\n`auth_request` query parameter the authorization endpoint sent the\nbrowser to the login page with. The login component sends it; page\ncode never needs to.\n\nThe handle alone opens nothing. The flow starts only from the browser\nthe authorization endpoint redirected, which holds the cookie that\nendpoint set for the request, on the issuer's origin, and only while\nthe request is open: not expired, and not answered. Anything else\nanswers `400` with `flow.auth_request_invalid`, and the client starts\nits sign-in again.\n\nA request expires 15 minutes after the authorization endpoint\nredirected the browser, however long its flow takes. The flow's own\ncookie is renewed on every step, the request is not: a sign-in that\nis still going at minute 15 fails on the step that would answer the\nrequest, with the same `400`.\n\nThe request shapes the flow. One that says `prompt=create` starts the\nproject's registration in place of `purpose`: in the definition\n`flow_definition_name` names, else in the one the audience picks. It\nsigns the user in as `purpose` says when the project has no\nregistration. Its `login_hint` takes the place of `hint.login_name`.\n\nA flow that signs the user in ends in a `redirect` to the client,\nwhatever its terminal step says: `redirect_uri` is the client's\nregistered redirect URI with `code`, `state` and `iss`. Exchange the\n`handoff_token` before navigating there, because the code buys a\ntoken only once the session it is bound to holds the sign-in. For a\nclient that is not the project's own, and for the project's own when\nthe request says `prompt=consent`, the server inserts a `consent`\nstep before that (`step.consent`).\n\nA user already signed in needs no page to sign in. A flow of purpose\n`login` ends at once in a `redirect` that carries the code, with no\n`handoff_token`, when the browser's session cookie holds an active\nsession of the project and all of these hold:\n\n- its user is active, of the flow definition's user schema, and the\n  one the request's `login_hint` names, when it names one;\n- the user last signed in within the request's `max_age`;\n- the client holds a secret, or its answer goes to an `https` address\n  that is not a loopback one;\n- the client needs no consent, or the user already gave it for every\n  scope the request asks.\n\n`prompt=login`, `prompt=select_account` and `prompt=create` ask for a\npage all the same. A request that says `prompt=none` and cannot be\nanswered so ends at once too, with `error=login_required`, or\n`error=consent_required` when the client needs consent. So does one\nno flow definition resolves for, with `error=login_required`. A\nrefusal spends the request: a later flow for it is refused with\n`400`. A flow that ends at once runs against no session of its own:\n`session_id` is the live session's, or empty for a refusal. It has\nno `handoff_token` and sets no flow cookie, so navigate to\n`redirect_uri` at once; for a refusal it carries `error` in place of\n`code`.\n"
+            "description": "The handle of the OAuth authorization request this flow answers: the\n`auth_request` query parameter the authorization endpoint sent the\nbrowser to the login page with. The login component sends it; page\ncode never needs to.\n\nThe handle alone opens nothing. The flow starts only from the browser\nthe authorization endpoint redirected, which holds the cookie that\nendpoint set for the request, on the issuer's origin, and only while\nthe request is open: not expired, and not answered. Anything else\nanswers `400` with `flow.auth_request_invalid`, and the client starts\nits sign-in again.\n\nA request expires 15 minutes after the authorization endpoint\nredirected the browser, however long its flow takes. The flow's own\ncookie is renewed on every step, the request is not: a sign-in that\nis still going at minute 15 fails on the step that would answer the\nrequest, with the same `400`.\n\nThe request shapes the flow. One that says `prompt=create` starts the\nproject's registration in place of `purpose`: in the definition\n`flow_definition_name` names, else in the one the audience picks. It\nsigns the user in as `purpose` says when the project has no\nregistration. Its `login_hint` takes the place of `hint.login_name`.\n\nA flow that signs the user in ends in a `redirect` to the client,\nwhatever its terminal step says: `redirect_uri` is the client's\nregistered redirect URI with `code`, `state` and `iss`. Exchange the\n`handoff_token` before navigating there, because the code buys a\ntoken only once the session it is bound to holds the sign-in. For a\nclient that is not the project's own, and for the project's own when\nthe request says `prompt=consent`, the server inserts a `consent`\nstep before that (`step.consent`).\n\nA user already signed in needs no page to sign in. A flow of purpose\n`login` ends at once in a `redirect` that carries the code, with no\n`handoff_token`, when the browser's session cookie holds an active\nsession of the project and all of these hold:\n\n- its user is active, of the flow definition's user schema, and the\n  one the request's `login_hint` names, when it names one;\n- the user last signed in within the request's `max_age`;\n- the checks of the session meet the `authentication` policy of the\n  release that serves the request, when the release has one;\n- the client holds a secret, or its answer goes to an `https` address\n  that is not a loopback one;\n- the client needs no consent, or the user already gave it for every\n  scope the request asks.\n\n`prompt=login`, `prompt=select_account` and `prompt=create` ask for a\npage all the same. A request that says `prompt=none` and cannot be\nanswered so ends at once too, with `error=login_required`, or\n`error=consent_required` when the client needs consent. So does one\nno flow definition resolves for, with `error=login_required`. A\nrefusal spends the request: a later flow for it is refused with\n`400`. A flow that ends at once runs against no session of its own:\n`session_id` is the live session's, or empty for a refusal. It has\nno `handoff_token` and sets no flow cookie, so navigate to\n`redirect_uri` at once; for a refusal it carries `error` in place of\n`code`.\n"
           },
           "redirect_uri": {
             "type": "string",
@@ -33335,7 +34014,7 @@
           },
           "required_factors": {
             "type": "array",
-            "description": "The methods the user can verify next to complete this attempt: those the user\nhas enrolled whose check would meet the `authentication` policy of the release\nthe attempt was created under. Issue a challenge for one of them.\n\nThe list is filled only for an `in_progress` attempt with a verified `password`,\n`passkey` or `sso` factor, which a step-up attempt can take over from its session.\nIt is empty before that, after an `identifier` too, so it does not show which\nmethods a user has. It is empty for an attempt that is not `in_progress`, and under\na release with no `authentication` policy or with `mfa_enabled: false`.\n\nAny one of the listed methods completes the attempt. `passkey` is listed after a\npasskey verified without user verification too: the next passkey challenge asks\nfor user verification as `required`, and a passkey check with it completes the\nattempt. An empty list on an `in_progress` attempt with a verified `password`,\n`passkey` or `sso` factor means no enrolled method can complete it: the user has\nto enroll one, which starts from a login flow.\n",
+            "description": "The methods the user can verify next to complete this attempt: those the user\nhas enrolled whose check would meet the `authentication` policy of the release\nthe attempt was created under. Issue a challenge for one of them.\n\nThe list is filled only for an `in_progress` attempt with a verified `password`,\n`passkey` or `sso` factor, which a step-up attempt can take over from its session.\nIt is empty before that, after an `identifier` too, so it does not show which\nmethods a user has. It is empty for an attempt that is not `in_progress`, and under\na release with no `authentication` policy or with `mfa_enforced: false`.\n\nAny one of the listed methods completes the attempt. `passkey` is listed after a\npasskey verified without user verification too: the next passkey challenge asks\nfor user verification as `required`, and a passkey check with it completes the\nattempt. An empty list on an `in_progress` attempt with a verified `password`,\n`passkey` or `sso` factor means no enrolled method can complete it: the user has\nto enroll one, which starts from a login flow.\n",
             "items": {
               "$ref": "#/components/schemas/factor-method"
             },
@@ -33426,7 +34105,7 @@
               },
               "user_verification": {
                 "type": "string",
-                "description": "The user verification the caller asks for. When the release the auth\nattempt was created under sets `mfa_enabled: true` in its\n`authentication` policy, the server raises it. It becomes `required`\nwhen the user of the attempt is known and their user schema does not\nenable `password`, and when the attempt holds a passkey verified\nwithout user verification and no password, so only a passkey with\nuser verification can complete it. Otherwise it becomes at least\n`preferred`, also for a challenge issued before a user is known. The\nresponse field `payload.public_key.user_verification` holds the value\nthe challenge uses.\n",
+                "description": "The user verification the caller asks for. When the release the auth\nattempt was created under sets `mfa_enforced: true` in its\n`authentication` policy, the server raises it. It becomes `required`\nwhen the user of the attempt is known and their user schema does not\nenable `password`, and when the attempt holds a passkey verified\nwithout user verification and no password, so only a passkey with\nuser verification can complete it. Otherwise it becomes at least\n`preferred`, also for a challenge issued before a user is known. The\nresponse field `payload.public_key.user_verification` holds the value\nthe challenge uses.\n",
                 "enum": [
                   "required",
                   "preferred",
@@ -37621,7 +38300,7 @@
         "additionalProperties": false,
         "description": "The settings of an `authentication` policy: what every session in the\nproject has to prove. Every setting is optional; a setting left out\nswitches its rule off, and `{}` switches every rule off. There are no\ndefaults.\n",
         "properties": {
-          "mfa_enabled": {
+          "mfa_enforced": {
             "type": "boolean",
             "description": "Whether a session has to prove at least two different factor types.\n"
           }
@@ -41341,6 +42020,54 @@
           }
         ]
       },
+      "auth-factor-passkey-enrollment-refused-payload": {
+        "title": "AuthFactorPasskeyEnrollmentRefusedPayload",
+        "type": "object",
+        "description": "Payload for `auth.factor.passkey.enrollment_refused`. The user the passkey\nwas to be enrolled for is the event's entity.\n",
+        "required": [
+          "auth_attempt_id",
+          "reason"
+        ],
+        "properties": {
+          "auth_attempt_id": {
+            "type": "string",
+            "description": "The auth attempt that refused the enrollment."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the enrollment was refused. `no_check`: the user completed no check\nin the attempt; an unauthenticated visitor who only entered the user's\nidentifier causes it too. `no_user_verified_passkey`: the user has a\npasskey and completed no passkey check with user verification in the\nattempt.\n",
+            "enum": [
+              "no_check",
+              "no_user_verified_passkey"
+            ]
+          }
+        }
+      },
+      "auth-factor-passkey-enrollment_refused-event": {
+        "title": "AuthFactorPasskeyEnrollmentRefusedEvent",
+        "description": "An event of type auth.factor.passkey.enrollment_refused, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.factor.passkey.enrollment_refused"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-factor-passkey-enrollment-refused-payload"
+              }
+            }
+          }
+        ]
+      },
       "auth-factor-passkey-removed-event": {
         "title": "AuthFactorPasskeyRemovedEvent",
         "description": "An event of type auth.factor.passkey.removed, with the shared event fields and its own payload.\n",
@@ -41678,7 +42405,7 @@
       "auth-token-revoked-payload": {
         "title": "AuthTokenRevokedPayload",
         "type": "object",
-        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens, except that a session ended by a passkey removal names\n`passkey_removed`. When setting a person's password or removing a passkey\nended their personal access tokens, one event stands for all of them and says\nso. When a refresh grant ended because someone revoked it, `reason` says who.\n",
+        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens, except that a session ended by a passkey removal names\n`passkey_removed`, and one ended by an identity unlink names\n`identity_unlinked`. When setting a person's password or removing a passkey\nended their personal access tokens, one event stands for all of them and says\nso. When a refresh grant ended because someone revoked it, `reason` says who.\n",
         "properties": {
           "reason": {
             "type": "string",
@@ -41689,9 +42416,10 @@
               "app_disconnected",
               "admin_revoked",
               "client_revoked",
-              "user_deleted"
+              "user_deleted",
+              "identity_unlinked"
             ],
-            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `passkey_removed`: a passkey of the person was\nremoved (`deleteMyPasskey` or `deleteUserPasskey`), which ended their\npersonal access tokens and their sessions, all but the one that made a\n`deleteMyPasskey` request.\n`apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. Absent for a token\nthat ended otherwise.\n"
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `passkey_removed`: a passkey of the person was\nremoved (`deleteMyPasskey` or `deleteUserPasskey`), which ended their\npersonal access tokens and their sessions, all but the one that made a\n`deleteMyPasskey` request.\n`apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. `identity_unlinked`:\nthe person unlinked a provider account, which ended their personal access\ntokens for the project that issues them. Absent for a token that ended\notherwise.\n"
           },
           "type": {
             "type": "string",
@@ -42084,6 +42812,50 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/connection-identity-link-created-payload"
+              }
+            }
+          }
+        ]
+      },
+      "connection-identity-link-deleted-payload": {
+        "title": "ConnectionIdentityLinkDeletedPayload",
+        "type": "object",
+        "description": "Payload for `connection.identity_link.deleted`, sent when a person unlinks a\nprovider account from their user. The link ID is the event's `entity_id`.\nThe provider's subject and claims are never included.\n",
+        "required": [
+          "connection_id",
+          "user_id"
+        ],
+        "properties": {
+          "connection_id": {
+            "type": "string",
+            "description": "The IdP connection the account signed in through."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The user the provider account was linked to."
+          }
+        }
+      },
+      "connection-identity_link-deleted-event": {
+        "title": "ConnectionIdentityLinkDeletedEvent",
+        "description": "An event of type connection.identity_link.deleted, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "connection.identity_link.deleted"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/connection-identity-link-deleted-payload"
               }
             }
           }
@@ -43901,6 +44673,9 @@
             "$ref": "#/components/schemas/auth-factor-passkey-enrolled-event"
           },
           {
+            "$ref": "#/components/schemas/auth-factor-passkey-enrollment_refused-event"
+          },
+          {
             "$ref": "#/components/schemas/auth-factor-passkey-removed-event"
           },
           {
@@ -43953,6 +44728,9 @@
           },
           {
             "$ref": "#/components/schemas/connection-identity_link-created-event"
+          },
+          {
+            "$ref": "#/components/schemas/connection-identity_link-deleted-event"
           },
           {
             "$ref": "#/components/schemas/connection-updated-event"
@@ -44093,6 +44871,7 @@
             "auth.check.succeeded": "#/components/schemas/auth-check-succeeded-event",
             "auth.consent.granted": "#/components/schemas/auth-consent-granted-event",
             "auth.factor.passkey.enrolled": "#/components/schemas/auth-factor-passkey-enrolled-event",
+            "auth.factor.passkey.enrollment_refused": "#/components/schemas/auth-factor-passkey-enrollment_refused-event",
             "auth.factor.passkey.removed": "#/components/schemas/auth-factor-passkey-removed-event",
             "auth.factor.passkey.renamed": "#/components/schemas/auth-factor-passkey-renamed-event",
             "auth.factor.password.set": "#/components/schemas/auth-factor-password-set-event",
@@ -44111,6 +44890,7 @@
             "claim.completed": "#/components/schemas/claim-completed-event",
             "connection.created": "#/components/schemas/connection-created-event",
             "connection.identity_link.created": "#/components/schemas/connection-identity_link-created-event",
+            "connection.identity_link.deleted": "#/components/schemas/connection-identity_link-deleted-event",
             "connection.updated": "#/components/schemas/connection-updated-event",
             "deployment.created": "#/components/schemas/deployment-created-event",
             "flow.signup_challenge.consumed": "#/components/schemas/flow-signup_challenge-consumed-event",
@@ -45387,6 +46167,34 @@
         "value": {
           "code": "user.sign_in_required",
           "message": "Sign in again, then retry."
+        }
+      },
+      "user-identity_link_not_found": {
+        "summary": "user.identity_link_not_found",
+        "value": {
+          "code": "user.identity_link_not_found",
+          "message": "The user has no such linked account."
+        }
+      },
+      "user-last_sign_in_method": {
+        "summary": "user.last_sign_in_method",
+        "value": {
+          "code": "user.last_sign_in_method",
+          "message": "This is the only way the user can sign in. Add a passkey or another sign-in method first."
+        }
+      },
+      "user-passkeys_not_enabled": {
+        "summary": "user.passkeys_not_enabled",
+        "value": {
+          "code": "user.passkeys_not_enabled",
+          "message": "The user's schema does not enable passkeys."
+        }
+      },
+      "user-password_hashing_busy": {
+        "summary": "user.password_hashing_busy",
+        "value": {
+          "code": "user.password_hashing_busy",
+          "message": "The server is hashing too many passwords right now. Try again in a moment."
         }
       },
       "tkn-pat_owner_not_platform": {
@@ -48630,6 +49438,148 @@
           }
         }
       },
+      "deleteMyIdentityLink-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyIdentityLink-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.root_protected": "#/components/schemas/user-root_protected",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyIdentityLink-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-identity_link_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "user.identity_link_not_found": "#/components/schemas/user-identity_link_not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "user.identity_link_not_found": {
+                "$ref": "#/components/examples/user-identity_link_not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyIdentityLink-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-last_sign_in_method"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.last_sign_in_method": "#/components/schemas/user-last_sign_in_method"
+                }
+              }
+            },
+            "examples": {
+              "user.last_sign_in_method": {
+                "$ref": "#/components/examples/user-last_sign_in_method"
+              }
+            }
+          }
+        }
+      },
       "listMyPasskeys-forbidden": {
         "description": "Forbidden",
         "content": {
@@ -48913,6 +49863,399 @@
             "examples": {
               "user.passkey_not_found": {
                 "$ref": "#/components/examples/user-passkey_not_found"
+              }
+            }
+          }
+        }
+      },
+      "createMyPasskeyRegistration-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-invalid_request"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "att.invalid_request": {
+                "$ref": "#/components/examples/att-invalid_request"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "createMyPasskeyRegistration-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              }
+            }
+          }
+        }
+      },
+      "createMyPasskeyRegistration-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createMyPasskeyRegistration-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/user-passkeys_not_enabled"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "user.passkeys_not_enabled": "#/components/schemas/user-passkeys_not_enabled"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "user.passkeys_not_enabled": {
+                "$ref": "#/components/examples/user-passkeys_not_enabled"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-invalid_proof"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_request"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.invalid_proof": "#/components/schemas/att-invalid_proof",
+                  "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                }
+              }
+            },
+            "examples": {
+              "att.invalid_proof": {
+                "$ref": "#/components/examples/att-invalid_proof"
+              },
+              "att.invalid_request": {
+                "$ref": "#/components/examples/att-invalid_request"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-proof_rejected"
+                },
+                {
+                  "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/user-passkeys_not_enabled"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.proof_rejected": "#/components/schemas/att-proof_rejected",
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "user.passkeys_not_enabled": "#/components/schemas/user-passkeys_not_enabled"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.proof_rejected": {
+                "$ref": "#/components/examples/att-proof_rejected"
+              },
+              "att.stale_challenge": {
+                "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "user.passkeys_not_enabled": {
+                "$ref": "#/components/examples/user-passkeys_not_enabled"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-too-many-requests": {
+        "description": "Too Many Requests",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy"
+                }
+              }
+            },
+            "examples": {
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
               }
             }
           }
@@ -50720,6 +52063,9 @@
                   "$ref": "#/components/schemas/rel-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/user-identity_link_not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
@@ -50730,6 +52076,7 @@
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flow.not_found": "#/components/schemas/flow-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
+                  "user.identity_link_not_found": "#/components/schemas/user-identity_link_not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
@@ -50746,6 +52093,9 @@
               },
               "rel.not_found": {
                 "$ref": "#/components/examples/rel-not_found"
+              },
+              "user.identity_link_not_found": {
+                "$ref": "#/components/examples/user-identity_link_not_found"
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
@@ -50801,6 +52151,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/user-last_sign_in_method"
                 }
               ],
               "discriminator": {
@@ -50819,7 +52172,8 @@
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "team.last_admin": "#/components/schemas/team-last_admin",
                   "user.already_exists": "#/components/schemas/user-already_exists",
-                  "user.conflict": "#/components/schemas/user-conflict"
+                  "user.conflict": "#/components/schemas/user-conflict",
+                  "user.last_sign_in_method": "#/components/schemas/user-last_sign_in_method"
                 }
               }
             },
@@ -50865,6 +52219,9 @@
               },
               "user.conflict": {
                 "$ref": "#/components/examples/user-conflict"
+              },
+              "user.last_sign_in_method": {
+                "$ref": "#/components/examples/user-last_sign_in_method"
               }
             }
           }
@@ -60019,6 +61376,16 @@
           "$ref": "#/components/schemas/consent-id"
         },
         "example": "consent_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+      },
+      "identity-link-id": {
+        "name": "identity_link_id",
+        "in": "path",
+        "required": true,
+        "description": "The ID of an identity link: the `id` that `listMyIdentityLinks`\n(`GET /users/me/identity_links`) returns.\n",
+        "schema": {
+          "$ref": "#/components/schemas/identity-link-id"
+        },
+        "example": "connlink_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
       },
       "passkey-id": {
         "name": "passkey_id",

@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/api"
 	gen "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
@@ -48,10 +49,12 @@ type fakeFlowSvc struct {
 	gotAdmit    service.AdmitAuthRequestInput
 	gotResolves []service.ResolveFlowRequest
 	// resolve, when set, answers Resolve.
-	resolve      func(service.ResolveFlowRequest) (*domain.FlowDefinition, error)
-	gotStartReq  service.StartFlowRequest
-	gotSubmitReq service.SubmitFlowRequest
-	gotGetReq    service.GetFlowStepRequest
+	resolve     func(service.ResolveFlowRequest) (*domain.FlowDefinition, error)
+	gotStartReq service.StartFlowRequest
+	// The session the request's events name while Start runs.
+	gotStartSession *string
+	gotSubmitReq    service.SubmitFlowRequest
+	gotGetReq       service.GetFlowStepRequest
 }
 
 func (f *fakeFlowSvc) Resolve(_ context.Context, req service.ResolveFlowRequest) (*domain.FlowDefinition, error) {
@@ -73,8 +76,11 @@ func (f *fakeFlowSvc) AdmitAuthRequest(_ context.Context, in service.AdmitAuthRe
 	return f.admitResult, f.admitErr
 }
 
-func (f *fakeFlowSvc) Start(_ context.Context, req service.StartFlowRequest) (flowengine.StepResult, error) {
+func (f *fakeFlowSvc) Start(ctx context.Context, req service.StartFlowRequest) (flowengine.StepResult, error) {
 	f.gotStartReq = req
+	if slot, ok := audit.ActorSlotFromContext(ctx); ok {
+		f.gotStartSession = slot.SessionID
+	}
 	return f.startResult, f.startErr
 }
 
@@ -503,7 +509,7 @@ func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
 					if tt.cookie != "" {
 						r.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: tt.cookie})
 					}
-					next.ServeHTTP(w, r)
+					next.ServeHTTP(w, r.WithContext(audit.WithActorSlot(r.Context())))
 				})
 			}
 			ts := newTestServer(t, withCookie)
@@ -525,6 +531,11 @@ func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
 
 			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
 			assert.Equal(t, tt.wantSession, ts.fake.gotStartReq.BrowserSession)
+			if tt.wantSession == nil {
+				assert.Nil(t, ts.fake.gotStartSession)
+			} else if assert.NotNil(t, ts.fake.gotStartSession, "a denial of the session names it") {
+				assert.Equal(t, tt.wantSession.ID, *ts.fake.gotStartSession)
+			}
 			assert.Empty(t, resp.Header.Values("Set-Cookie"), "nothing is left to continue")
 			var fr gen.FlowResponse
 			require.NoError(t, json.Unmarshal(respBody, &fr))
@@ -1479,4 +1490,12 @@ func TestCreateFlow_RegistersOutsideTheNamedDefinition(t *testing.T) {
 	require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
 	assert.Same(t, register, ts.fake.gotStartReq.Definition)
 	assert.Equal(t, domain.FlowDefinitionPurposeRegister, ts.fake.gotStartReq.Purpose)
+}
+
+func (stubAuthAttempt) BeginMyPasskeyEnrollment(context.Context, service.BeginMyPasskeyEnrollmentInput) (*service.BeginPasskeyEnrollmentOutput, error) {
+	return nil, errors.New("stub auth attempt")
+}
+
+func (stubAuthAttempt) FinishMyPasskeyEnrollment(context.Context, service.FinishMyPasskeyEnrollmentInput) (*service.FinishPasskeyEnrollmentOutput, error) {
+	return nil, errors.New("stub auth attempt")
 }

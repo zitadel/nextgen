@@ -1,4 +1,5 @@
 import { Environment, type EnvironmentKey } from "@/lib/environment";
+import { SignIn } from "@/lib/sign-in";
 
 import { type Refusal, refusalError } from "./refusal";
 
@@ -79,4 +80,83 @@ export function givenPersonToken(
  */
 export function refuseGivenTokenTo(server: string, source: string): never {
   throw refusalError(GIVEN_TOKEN_NOT_FOR_A_FOLDER_SERVER_REFUSAL, { server, source });
+}
+
+/** A person's token, and where it came from. */
+export interface PersonToken {
+  /** The token. */
+  token: string;
+  /** `ZITADEL_TOKEN`, or the sign-in `zitadel login` kept. */
+  via: "ZITADEL_TOKEN" | "sign-in";
+}
+
+/**
+ * The person's token at `server`: `ZITADEL_TOKEN`, else the sign-in
+ * `zitadel login` kept. `ZITADEL_TOKEN` goes only to a server named on the
+ * command line, in the process environment or with `zitadel project use`,
+ * never to one only a file in the folder names; the sign-in is kept per
+ * server and goes to its own. A dry run sends nothing, so it takes the
+ * sign-in's token as it was stored rather than refresh it; a machine with no
+ * config directory has nobody signed in.
+ *
+ * @param server - The server, as the environment names it.
+ * @param source - Where the server came from; undefined when nothing named it.
+ * @param run - The run's environment, abort signal and whether it is a dry
+ *   run, and `address`: where the request goes, when that is not `server` as
+ *   named. `LocalRuntime.addressFor` answers a local server this project
+ *   started at the address it was recorded at, whichever spelling
+ *   (`localhost`, `127.0.0.1`, `[::1]`) named it. The sign-in is the one kept
+ *   for that address, else the one kept for `server` as named, where
+ *   `zitadel login` keeps it when it was given that spelling: the request goes
+ *   to the address either way. `ZITADEL_TOKEN`'s rule still goes by `server`
+ *   and `source`.
+ * @returns The token, or undefined when there is neither.
+ * @throws {ZitadelError} When `ZITADEL_TOKEN` was held back and nobody signed in there.
+ */
+export async function personTokenAt(
+  server: string,
+  source: string | undefined,
+  run: { env: NodeJS.ProcessEnv; signal: AbortSignal; dryRun?: boolean; address?: string },
+): Promise<PersonToken | undefined> {
+  const given = givenPersonToken(run.env, source);
+  if (given.token !== undefined) {
+    return { token: given.token, via: "ZITADEL_TOKEN" };
+  }
+  const signIn = await keptSignIn([run.address ?? server, server], run);
+  const token =
+    signIn === undefined
+      ? undefined
+      : run.dryRun === true
+        ? (await signIn.stored())?.access_token
+        : await signIn.accessToken();
+  if (token === undefined && given.withheld && source !== undefined) {
+    refuseGivenTokenTo(server, source);
+  }
+  return token === undefined ? undefined : { token, via: "sign-in" };
+}
+
+/**
+ * The first of `servers` someone signed in at with `zitadel login`, tried in
+ * order: the address a request goes to, then the server as named, where the
+ * sign-in is kept when `zitadel login` was given that spelling.
+ *
+ * @param servers - Where to look, nearest first.
+ * @param run - The run's environment and signal.
+ * @returns The sign-in, or undefined when none of them has one, or the
+ *   machine has no config directory to keep one in.
+ */
+export async function keptSignIn(
+  servers: readonly string[],
+  run: { env: NodeJS.ProcessEnv; signal: AbortSignal },
+): Promise<SignIn | undefined> {
+  for (const server of new Set(servers)) {
+    const signIn = SignIn.findAt(server, { env: run.env, signal: run.signal });
+    if (signIn === undefined) {
+      return undefined;
+    }
+    if ((await signIn.stored()) !== undefined) {
+      return signIn;
+    }
+  }
+  return undefined;
 }

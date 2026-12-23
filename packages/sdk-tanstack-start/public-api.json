@@ -19,6 +19,10 @@
         "createZitadelRequestMiddleware",
         "getApi",
         "getAuth",
+        "ensureAuthenticated",
+        "ensureUnauthenticated",
+        "ZitadelEnsureAuthenticatedOptions",
+        "ZitadelEnsureUnauthenticatedOptions",
         "getZitadelConfig",
         "handleZitadelRequest"
       ]
@@ -38,7 +42,11 @@
         "ZitadelRequestMiddlewareContext",
         "ZitadelRequestResult",
         "ZitadelRequestOptions",
-        "handleZitadelRequest"
+        "handleZitadelRequest",
+        "ensureAuthenticated",
+        "ensureUnauthenticated",
+        "ZitadelEnsureAuthenticatedOptions",
+        "ZitadelEnsureUnauthenticatedOptions"
       ]
     },
     "./client": {

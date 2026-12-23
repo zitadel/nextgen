@@ -1,0 +1,257 @@
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/zitadel)](https://artifacthub.io/packages/search?repo=zitadel)
+
+# Zitadel
+
+{{ template "chart.versionBadge" . }}{{ template "chart.typeBadge" . }}{{ template "chart.appVersionBadge" . }}
+
+## A Better Identity and Access Management Solution
+
+Identity infrastructure, simplified for you.
+
+Learn more about Zitadel by checking out the [source repository on GitHub](https://github.com/zitadel/nextgen/tree/main/packages/helm)
+
+## What's in the Chart
+
+This chart deploys the Zitadel single-binary server. It includes:
+
+- A Deployment running the Zitadel server
+- A PersistentVolumeClaim for the SQLite data of a standalone install
+- With an external PostgreSQL database: a migrate init container on every pod
+  (database schema migration), or a migrate Job and a seed Job (platform
+  project, bootstrap users and platform admins) with `migrationMode=job`
+- Optional Ingress, HTTPRoute, ServiceMonitor, HPA, PDB, and NetworkPolicy
+
+## Install the Chart
+
+With no database settings, the chart runs standalone: one server pod keeps its
+data in a SQLite file on a PersistentVolumeClaim. This suits trials and small
+installs.
+
+```bash
+helm install zitadel oci://ghcr.io/zitadel/nextgen/charts/zitadel \
+  --set zitadel.publicBase=https://id.example.com
+```
+
+A standalone install runs one replica and cannot scale out. For production,
+point the chart at PostgreSQL:
+
+```bash
+helm install zitadel oci://ghcr.io/zitadel/nextgen/charts/zitadel \
+  --set zitadel.database.host=my-postgres.default.svc \
+  --set zitadel.publicBase=https://id.example.com
+```
+
+## Master key
+
+The server wraps every project's keys with a master key. The chart mounts it as
+a file from a Secret, because the server cannot read it from an environment
+variable. Without `zitadel.masterkey` or `zitadel.masterkeyRef`, the chart
+generates an AES-256 key on first install and keeps it in an immutable Secret
+that `helm upgrade` and `helm uninstall` leave alone. Back that Secret up: lose
+the key and everything encrypted under it is unrecoverable.
+
+Tools that render the chart without a cluster (Argo CD, `helm template`)
+cannot see that Secret and would generate a new key on every render. With them,
+create the Secret yourself and set `zitadel.masterkeyRef.name`; its key holds
+the JWK, `{"kty":"oct","k":"<32 random bytes, base64url>"}`.
+
+## Platform settings and environment variables
+
+Settings that describe where and how the server runs come through environment
+variables, and settings about Zitadel itself go in the configuration file. The
+chart sets the log level and format, the listen address, the idle timeout and
+the database through `NEXTGEN_*` variables, and the server's own configuration
+keys work the same way. A variable outranks the same key in the configuration
+file. The chart aims to work with no configuration file at all: a database DSN
+and the master key are enough.
+
+| Need | Value | Variable it sets |
+| --- | --- | --- |
+| Outbound proxy | `zitadel.proxy.http`, `zitadel.proxy.https`, `zitadel.proxy.noProxy` | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` (defaults to `localhost,127.0.0.1,.svc,.cluster.local`) |
+| Extra trusted CA certificates | `zitadel.trustedCA.secretName` or `zitadel.trustedCA.configMapName` (PEM files, mounted at `/etc/zitadel/ca`) | `SSL_CERT_DIR=/etc/ssl/certs:/etc/zitadel/ca`, so the system bundle stays trusted |
+| Time zone | `zitadel.timezone` | `TZ` (the image needs tzdata) |
+| Pod identity | `container.podIdentityEnv` (default on) | `POD_NAME`, `POD_NAMESPACE`, `POD_IP`, `NODE_NAME` from the downward API |
+| Log level and format | `zitadel.logging.level`, `zitadel.logging.format` | `NEXTGEN_INSTRUMENTATION_LOG_LEVEL`, `NEXTGEN_INSTRUMENTATION_LOG_FORMAT` |
+| Prometheus metrics | `metrics.enabled` (with `metrics.serviceMonitor.enabled` for the Operator) | `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE=prometheus`; the server then serves `GET /metrics` on the main address, unauthenticated, so block it at the public ingress |
+| Telemetry | `env` | the standard `OTEL_*` variables |
+| Anything else | `env`, `extraEnvVarsCM`, `extraEnvVarsSecret` | any variable |
+
+Go reads `SSL_CERT_FILE`, `SSL_CERT_DIR`, the proxy variables and `GOMAXPROCS` itself, and
+the server sets its memory limit from the container limit, so the chart sets
+none of those from resources. The same variables reach the migrate init
+container and the jobs.
+
+## Bootstrap users
+
+Set `zitadel.userFiles` to the bootstrap users the server imports when it
+seeds: each key is a file name and each value the JSON of that file. The chart
+keeps them in a Secret and passes every file with `--user-file`, to the seed job
+or, when no seed job runs, to the server. To keep the files out of your values,
+create the Secret yourself and name it in `zitadel.userFilesRef.name` with the
+file names in `zitadel.userFilesRef.keys`.
+
+## Migrations and seeding
+
+A standalone install has no migration step: the server migrates and seeds when
+it starts. With PostgreSQL, `migrationMode` sets where the database migrates.
+
+- `initContainer` (default): every pod runs `migrate` in an init container
+  before the server starts, and the server seeds as it starts. The server
+  takes a database lock, so pods that start together apply each migration once
+  and a pod that finds nothing pending continues at once. A failed migration
+  leaves the new pod in `Init:CrashLoopBackOff` while the old pods keep
+  serving, so upgrade with `helm upgrade --wait` to fail the release.
+- `job`: before each install and upgrade, a Helm hook `migrate` job applies the
+  migrations and a `seed` job creates the platform project, bootstrap users and
+  platform admins (set `zitadel.platform.bootstrapProject`). The servers then
+  start with `--require-schema`. Helm does not track hooks, so the ConfigMap,
+  Secrets and ServiceAccount stay behind on uninstall (see below). Choose it
+  to keep schema-change credentials out of the serving pods or to run the
+  migration as one supervised step.
+- `server`: each server applies the migrations as it starts. A migration longer
+  than the startup probe allows restarts the pod.
+
+Connect to PostgreSQL directly, not through a connection pooler in transaction
+mode: the migration lock is a session lock. Keep migrations expand-only, so
+pods still serving an older release keep working on a newer schema.
+
+## Configuring PostgreSQL
+
+Set `zitadel.database.host` or `zitadel.database.dsnRef`, or give `NEXTGEN_DATABASE_POSTGRES` in `env` (not through `extraEnvVarsSecret`), to use PostgreSQL
+instead of SQLite. With `dsnRef`, name a Secret that holds the full DSN, for
+example `postgres://user:password@host:5432/zitadel?sslmode=require`, and the
+chart passes it to the server as is. With `host`, the chart assembles the
+connection string internally from discrete fields under `zitadel.database`.
+Set one of the two, not both. You only need to provide the host and optionally
+a password or TLS certificates depending on your setup.
+
+### Basic connection (trust authentication)
+
+If your PostgreSQL instance allows trust authentication, set only the host.
+The chart defaults to user `postgres`, port `5432`, database `zitadel`, and
+`sslmode=prefer`, which uses TLS when the server offers it and falls back to
+plaintext otherwise. Set `sslmode` to `disable` to turn TLS off, or to `require`
+or stricter to refuse a plaintext connection. A CA or client certificate needs
+`require`, `verify-ca` or `verify-full`; the chart refuses to render with a mode
+that would ignore them.
+
+```yaml
+zitadel:
+  database:
+    host: my-postgres.default.svc
+```
+
+### Password authentication
+
+To connect with a password, set it directly in your values file. The chart
+stores the password in a Kubernetes Secret and injects it via the `PGPASSWORD`
+environment variable so it never appears in the connection string.
+
+```yaml
+zitadel:
+  database:
+    host: my-postgres.default.svc
+    password: my-secret-password
+```
+
+If you prefer to manage the password in a separate Kubernetes Secret that
+already exists in the cluster, reference it with `passwordRef` instead. The
+chart will read the password from the key you specify (defaulting to
+`password`).
+
+```yaml
+zitadel:
+  database:
+    host: my-postgres.default.svc
+    passwordRef:
+      name: my-pg-credentials
+      key: password
+```
+
+### TLS with server verification
+
+When your PostgreSQL server uses TLS, set `sslmode` to `verify-ca` or
+`verify-full` and point `caCertRef` at a Kubernetes Secret that holds the CA
+certificate. The chart mounts the certificate and sets the `PGSSLROOTCERT`
+environment variable automatically.
+
+```yaml
+zitadel:
+  database:
+    host: my-postgres.default.svc
+    password: my-secret-password
+    sslmode: verify-ca
+    tls:
+      caCertRef:
+        name: pg-ca-cert
+        key: ca.crt
+```
+
+### Mutual TLS (client certificate authentication)
+
+The chart mounts the certificate files as one directory, `/etc/zitadel/db-certs`, with files that every user in the container can read. A renewed certificate reaches running pods in place, but connections already open keep the old one, so restart the pods after a rotation.
+
+For mutual TLS, add `clientCertRef` and `clientKeyRef` alongside the CA
+certificate. PostgreSQL will verify the client certificate against its
+configured CA, and the client certificate's Common Name must match the
+database user. No password is needed when using certificate authentication.
+
+```yaml
+zitadel:
+  database:
+    host: my-postgres.default.svc
+    sslmode: verify-full
+    tls:
+      caCertRef:
+        name: pg-certs
+        key: ca.crt
+      clientCertRef:
+        name: pg-certs
+        key: tls.crt
+      clientKeyRef:
+        name: pg-certs
+        key: tls.key
+```
+
+All three references can point to the same Kubernetes Secret if it contains
+all the required keys, or they can reference separate secrets.
+
+
+## Uninstalling the Chart
+
+`helm uninstall` removes everything the chart renders except the master key
+Secret and, in standalone mode, the SQLite data claim, which the chart keeps on
+purpose: the data and the key belong together. To delete the data too, delete
+the claim (`kubectl delete pvc <release>-zitadel-data`) and the master key
+Secret together, or set `persistence.annotations.helm\.sh/resource-policy=null`
+before you uninstall. With `migrationMode=job`, Helm hooks
+also stay behind: the jobs, ConfigMap, Secrets and ServiceAccount. To remove
+them, which also deletes the master key Secret, so back it up first:
+
+```bash
+helm uninstall my-zitadel
+kubectl delete job,secret,configmap,serviceaccount -n <namespace> \
+  --selector app.kubernetes.io/instance=my-zitadel,app.kubernetes.io/name=zitadel,app.kubernetes.io/managed-by=Helm
+```
+
+{{ template "chart.requirementsSection" . }}
+
+{{ template "chart.valuesSection" . }}
+
+## Contributing
+
+### Validate the chart
+
+From the repository root:
+
+```bash
+turbo run lint --filter=helm
+```
+
+### Test the chart
+
+The smoke and acceptance tests start a K3s cluster and need Docker:
+
+```bash
+turbo run test:cluster --filter=helm
+```

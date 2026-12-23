@@ -18,11 +18,11 @@ import (
 
 // IssuedTokens are what the token endpoint answers a grant with.
 type IssuedTokens struct {
-	AccessToken string
+	AccessToken domain.Secret
 	// ExpiresIn is the access token's lifetime.
 	ExpiresIn time.Duration
 	// RefreshToken is empty for a grant that has none.
-	RefreshToken string
+	RefreshToken domain.Secret
 	// Scopes are the scopes the answer names: the access token's, and
 	// `offline_access` beside a refresh token.
 	Scopes []string
@@ -283,17 +283,17 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		if err := emitAuthTokenIssued(ctx, stmts, token.ProjectID, tokenID, &token.SessionID, &token.UserID, domain.APIScopes(answered), token.ClientID); err != nil {
 			return IssuedTokens{}, nil, err
 		}
-		return IssuedTokens{AccessToken: accessToken, ExpiresIn: expiresIn, RefreshToken: refreshToken, Scopes: answered}, nil, nil
+		return IssuedTokens{AccessToken: accessToken, ExpiresIn: expiresIn, RefreshToken: domain.NewSecret(refreshToken), Scopes: answered}, nil, nil
 	}
 }
 
 // startRefreshGrant stores a new grant for token and returns its first
 // refresh token, the grant's id, and the auth.token.issued event spec for
 // the caller to batch with the access token's event.
-func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, now time.Time) (string, string, *audit.EmitSpec, error) {
+func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.Encrypter, token domain.RefreshToken, now time.Time) (domain.Secret, string, *audit.EmitSpec, error) {
 	tokenID, err := stmts.NewManagedID(string(domain.TokenPrefix))
 	if err != nil {
-		return "", "", nil, err
+		return domain.Secret{}, "", nil, err
 	}
 	grant := &domain.RefreshGrant{
 		ProjectID: token.ProjectID,
@@ -304,12 +304,12 @@ func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.En
 		ExpiresAt: refreshExpiry(now, now),
 	}
 	if err := stmts.CreateRefreshGrant(ctx, grant); err != nil {
-		return "", "", nil, err
+		return domain.Secret{}, "", nil, err
 	}
 	token.GrantID, token.TokenID = grant.ID, tokenID
 	sealed, err := token.Seal(encrypter)
 	if err != nil {
-		return "", "", nil, err
+		return domain.Secret{}, "", nil, err
 	}
 	actorType := domain.EventActorTypeHuman
 	spec := &audit.EmitSpec{
@@ -325,7 +325,7 @@ func startRefreshGrant(ctx context.Context, stmts AllStatements, encrypter op.En
 		ClientID:   grant.ClientID,
 		Payload:    domain.AuthTokenIssuedPayload{Scopes: token.Scopes, ClientID: grant.ClientID},
 	}
-	return sealed, grant.ID, spec, nil
+	return domain.NewSecret(sealed), grant.ID, spec, nil
 }
 
 // refreshExpiry is when a refresh token issued at now, for a grant given at
@@ -387,10 +387,10 @@ type accessTokenGrant struct {
 // and lifetime. A token issued without a refresh grant never outlives
 // session, whose zero ExpiresAt never expires; one issued from a grant
 // ignores the session, which may be nil.
-func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenGrant, session *domain.Session, now time.Time) (token, tokenID string, expiresIn time.Duration, err error) {
+func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenGrant, session *domain.Session, now time.Time) (_ domain.Secret, tokenID string, expiresIn time.Duration, err error) {
 	tokenID, err = stmts.NewManagedID(string(domain.TokenPrefix))
 	if err != nil {
-		return "", "", 0, err
+		return domain.Secret{}, "", 0, err
 	}
 	expiresAt := now.Add(domain.AccessTokenTTL)
 	if grant.GrantID == "" && session != nil && !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
@@ -428,7 +428,7 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 		scopes = []string{}
 	}
 	// Set field by field: oidc.NewAccessTokenClaims would add nbf.
-	token, err = crypto.Sign(&oidc.AccessTokenClaims{
+	token, err := crypto.Sign(&oidc.AccessTokenClaims{
 		Issuer:     grant.Issuer,
 		Subject:    grant.UserID,
 		Audience:   audience,
@@ -440,9 +440,9 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 		Claims:     private,
 	}, signer)
 	if err != nil {
-		return "", "", 0, domain.ErrInternal(err).WithMessage("failed to sign the access token")
+		return domain.Secret{}, "", 0, domain.ErrInternal(err).WithMessage("failed to sign the access token")
 	}
-	return token, tokenID, expiresAt.Sub(now), nil
+	return domain.NewSecret(token), tokenID, expiresAt.Sub(now), nil
 }
 
 // sessionCarries reports whether session is an active session of userID that

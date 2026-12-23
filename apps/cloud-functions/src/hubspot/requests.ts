@@ -1,5 +1,5 @@
-import type { SignupAttribution } from "../contract";
-import type { Caller, CrmRequest } from "../ports";
+import type { SignupAttribution } from "@/contract";
+import type { Caller, CrmRequest } from "@/ports";
 
 /**
  * HubSpot's API calls for onboarding (root ADR 084 §3, §7), built from our

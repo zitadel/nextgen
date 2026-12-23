@@ -85,8 +85,8 @@ repository and dialect tree under `internal/storage/database/` is **retired**
 ([ADR 028](028-storage-v2-statements-and-dialects.md)). Product persistence is
 fully on `AllStatements`. Mutating statement methods that need an audit record
 call `InsertEvent` in the same transaction once `EventStatements` exists.
-Operational request middleware logs ([ADR 030](030-error-model-mapping-and-reporting.md)
-MaskConfig / `zlog`) are **not** the audit source of truth.
+Operational request middleware logs ([ADR 030](030-error-model-mapping-and-reporting.md),
+`zlog`) are **not** the audit source of truth.
 
 **Pre-claim policy:** Per [ADR 046](046-claim-lifecycle-v2.md) (and
 [claim-flow](../design/platform/claim-flow.md)), events are **emitted and stored
@@ -529,9 +529,9 @@ payloads use a **deny-by-default** model:
    input masking, and config normalize still use it. These mechanisms are
    complementary, not replacements. See
    [user-schema.md](../design/flowengine/user-schema.md).
-5. **Not log masking:** [`zlog`](../../apps/api/internal/instrumentation/zlog/) /
-   [ADR 030](030-error-model-mapping-and-reporting.md) MaskConfig redacts
-   operational log attributes; it does **not** define audit allowlists.
+5. **Not log redaction:** [ADR 030](030-error-model-mapping-and-reporting.md)
+   keeps secrets out of operational logs by type (`domain.Hashed`); that does
+   **not** define audit allowlists.
 
 Secrets, passwords, challenge material, and token values are **never** included
 regardless of annotation.

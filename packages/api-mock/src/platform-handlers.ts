@@ -23,6 +23,19 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import { serverCanonicalFlow } from "./server-canonical-flow.js";
+import { csrfRefusal, csrfTokenOf, signedInUser } from "./session.js";
+import {
+  errorBody,
+  INVALID_JSON,
+  isObject,
+  listQueryRecord,
+  pageOf,
+  parse,
+  parseOut,
+  queryRecord,
+  readJson,
+  type ErrorBody,
+} from "./validation.js";
 
 import type {
   AddProjectOrigin201,
@@ -183,10 +196,6 @@ const buildReleaseRequestSchema = BuildReleaseBody.extend({
   }),
 });
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function shortId(): string {
   return randomUUID().replaceAll("-", "").slice(0, 12);
 }
@@ -203,84 +212,6 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-/**
- * Spec-defined error envelope. Matches `api/openapi/components/error-details.yaml`
- * and the structural shape of every per-endpoint `*Default`/`*4xx` error type
- * orval emits.
- */
-export type ErrorBody = {
-  code: string;
-  message: string;
-  details?: Record<string, unknown>;
-};
-
-export function errorBody(
-  code: string,
-  message: string,
-  details?: Record<string, unknown>,
-): ErrorBody {
-  return details === undefined ? { code, message } : { code, message, details };
-}
-
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  try {
-    const parsed = (await request.json()) as unknown;
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return null;
-    }
-    return parsed as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
-const INVALID_JSON = errorBody("req.invalid", "request body must be valid JSON");
-
-/**
- * Run `safeParse` against the generated Zod and return either the
- * parsed (and defaulted) value or a 400 `req.invalid` `HttpResponse`
- * carrying the Zod issue list, as the server answers a request that fails
- * base validation. The discriminant key (`ok`) lets the caller short-
- * circuit cleanly. Used uniformly for path params, query params and
- * request bodies.
- */
-function parse<S extends z.ZodTypeAny>(
-  schema: S,
-  value: unknown,
-): { ok: true; data: z.output<S> } | { ok: false; response: HttpResponse<ErrorBody> } {
-  return check(schema, value, 400, "req.invalid", "request does not conform to spec");
-}
-
-/**
- * `parse` for a response on its way out: a body the mock builds that breaks
- * the spec is the mock's own fault, so it answers `500 internal`.
- */
-function parseOut<S extends z.ZodTypeAny>(
-  schema: S,
-  value: unknown,
-): { ok: true; data: z.output<S> } | { ok: false; response: HttpResponse<ErrorBody> } {
-  return check(schema, value, 500, "internal", "mock response does not conform to spec");
-}
-
-function check<S extends z.ZodTypeAny>(
-  schema: S,
-  value: unknown,
-  status: number,
-  code: string,
-  message: string,
-): { ok: true; data: z.output<S> } | { ok: false; response: HttpResponse<ErrorBody> } {
-  const result = schema.safeParse(value);
-  if (result.success) {
-    return { ok: true, data: result.data };
-  }
-  return {
-    ok: false,
-    response: HttpResponse.json(errorBody(code, message, { issues: result.error.issues }), {
-      status,
-    }),
-  };
-}
-
 /** Build a query-string record msw can hand to the generated `QueryParams` zod. */
 /**
  * The project a request's path names (`/projects/{project_id}/...`).
@@ -293,47 +224,6 @@ function pathProject(
 ): string {
   const value = params.project_id;
   return typeof value === "string" ? value : "";
-}
-
-function queryRecord(request: Request): Record<string, string> {
-  return Object.fromEntries(new URL(request.url).searchParams);
-}
-
-/**
- * A `GET` list's query record with `limit` as a number: URLs carry strings and
- * the generated zod does not coerce, so an out-of-range limit is refused by the
- * schema rather than silently normalised.
- */
-function listQueryRecord(request: Request): Record<string, unknown> {
-  const { limit, ...rest } = queryRecord(request);
-  return { ...rest, ...(limit === undefined ? {} : { limit: Number(limit) }) };
-}
-
-/**
- * One page of a `GET` list. The real cursor is opaque; the mock's is the next
- * start index, and a token it never minted is refused with `req.invalid`, like
- * the real server.
- */
-function pageOf<T>(
-  records: readonly T[],
-  limit: number,
-  pageToken: string | undefined,
-):
-  | { ok: true; page: T[]; next: string | undefined }
-  | { ok: false; response: HttpResponse<ErrorBody> } {
-  const start = pageToken === undefined ? 0 : Number(pageToken);
-  if (!Number.isInteger(start) || start < 0) {
-    return {
-      ok: false,
-      response: HttpResponse.json(errorBody("req.invalid", "invalid page token"), { status: 400 }),
-    };
-  }
-  const page = records.slice(start, start + limit);
-  return {
-    ok: true,
-    page,
-    next: start + limit < records.length ? String(start + limit) : undefined,
-  };
 }
 
 /**
@@ -759,6 +649,39 @@ function bearerToken(request: Request): string {
 }
 
 /**
+ * Who a personal access token request acts for. A bearer names its person as it always has. With no
+ * bearer, the signed-in session's user does, and such a write must carry the session's CSRF token,
+ * as the spec's cookie scheme requires.
+ *
+ * @param request - The request.
+ * @returns The owner the token is kept under, and the CSRF token a cookie write must carry (`undefined`
+ *   for a bearer); `undefined` when neither a bearer nor a signed-in session authenticates the request.
+ */
+function tokenOwnerOf(request: Request): { owner: string; csrf: string | undefined } | undefined {
+  const bearer = bearerToken(request);
+  if (bearer !== "") {
+    return { owner: bearer, csrf: undefined };
+  }
+  const signed = signedInUser();
+  return signed ? { owner: `user:${signed.userId}`, csrf: csrfTokenOf(signed.session) } : undefined;
+}
+
+/**
+ * A cookie-authenticated write without the session's CSRF token is refused; a bearer is never
+ * checked for one.
+ *
+ * @param request - The request.
+ * @param csrf - The CSRF token a cookie write must carry, or `undefined` for a bearer.
+ * @returns The refusal, or `undefined` when the request may go on.
+ */
+function csrfRefusalFor(request: Request, csrf: string | undefined): Response | undefined {
+  if (csrf === undefined || request.headers.get("x-zitadel-csrf") === csrf) {
+    return undefined;
+  }
+  return csrfRefusal();
+}
+
+/**
  * Build a `flow-definition-response` envelope around a stored body, as
  * specified by `api/openapi/components/flows/flow-definition-response.yaml`.
  * Every read serves this — list included, which is the point of #939.
@@ -1068,14 +991,14 @@ const EvaluatePolicyStrictBody = z.discriminatedUnion("policy", [
  * server's `fromAPICompletedFactors` (internal/api/policy.go) and
  * `domain.FactorTypes` (internal/domain/auth_check.go). A password and a
  * passkey's user verification are knowledge, a passkey is possession, and
- * `mfa_enabled` asks for both. A refusal has the server's code for the handoff
+ * `mfa_enforced` asks for both. A refusal has the server's code for the handoff
  * only, as in `PolicyService.Evaluate` (internal/service/policy_evaluate.go).
  *
  * @returns The decision, or `null` for a check the server refuses with
  *   `req.invalid`: a passkey without a payload, or a payload of another method.
  */
 function evaluateAuthentication(
-  config: { mfa_enabled?: boolean | undefined },
+  config: { mfa_enforced?: boolean | undefined },
   operation: string,
   factors: readonly {
     method: string;
@@ -1099,7 +1022,7 @@ function evaluateAuthentication(
       knowledge ||= factor.payload.user_verified === true;
     }
   }
-  if (config.mfa_enabled !== true || (knowledge && possession)) {
+  if (config.mfa_enforced !== true || (knowledge && possession)) {
     return { allowed: true };
   }
   // Only the handoff refuses on the decision, so only it has a code. Without
@@ -4774,10 +4697,15 @@ export function setupPlatformHandlers() {
     }),
 
     http.post("*/platform/users/me/personal_access_tokens", async ({ request }) => {
-      const owner = bearerToken(request);
-      if (owner === "") {
+      const who = tokenOwnerOf(request);
+      if (who === undefined) {
         return HttpResponse.json(UNAUTHORIZED, { status: 401 });
       }
+      const csrfRefused = csrfRefusalFor(request, who.csrf);
+      if (csrfRefused !== undefined) {
+        return csrfRefused;
+      }
+      const owner = who.owner;
       // ADR 095 §5: a PAT never creates a PAT. The server's security handler
       // refuses it before the operation, as it refuses any credential the
       // operation does not take.
@@ -4830,10 +4758,11 @@ export function setupPlatformHandlers() {
     }),
 
     http.get("*/platform/users/me/personal_access_tokens", ({ request }) => {
-      const owner = bearerToken(request);
-      if (owner === "") {
+      const who = tokenOwnerOf(request);
+      if (who === undefined) {
         return HttpResponse.json(UNAUTHORIZED, { status: 401 });
       }
+      const owner = who.owner;
       const query = parse(ListMyPersonalAccessTokensQueryParams, listQueryRecord(request));
       if (!query.ok) {
         return query.response;
@@ -4858,10 +4787,15 @@ export function setupPlatformHandlers() {
     http.delete(
       "*/platform/users/me/personal_access_tokens/:personal_access_token_id",
       ({ params, request }) => {
-        const owner = bearerToken(request);
-        if (owner === "") {
+        const who = tokenOwnerOf(request);
+        if (who === undefined) {
           return HttpResponse.json(UNAUTHORIZED, { status: 401 });
         }
+        const csrfRefused = csrfRefusalFor(request, who.csrf);
+        if (csrfRefused !== undefined) {
+          return csrfRefused;
+        }
+        const owner = who.owner;
         const path = parse(RevokeMyPersonalAccessTokenParams, params);
         if (!path.ok) {
           return path.response;

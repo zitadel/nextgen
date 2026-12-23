@@ -167,7 +167,7 @@ SDK answers the 404 itself.
 | Boundary | Change |
 |---|---|
 | Next.js | Generated `matcher` entries; the SDK maps the paths. |
-| Nuxt, SvelteKit, SolidStart, TanStack Start, Qwik Router | The SDK alone. |
+| Nuxt, SvelteKit, SolidStart, TanStack Start, Qwik Router, Astro, Remix | The SDK alone. |
 | SPA dev proxies (Vite, Angular) | Two generated entries, with the project from `ZITADEL_PROJECT_ID`, read as the cookie hooks read it (ADR 073). |
 | SPA production hop | The hop `setup` will write ([#560](https://github.com/zitadel/nextgen/issues/560)), with the project id in its destination. |
 
@@ -706,3 +706,24 @@ definition is resolved, and a client of no application hints none. Not yet:
   to resolve.
 - The widget's template context and `zitadel-flow-step`: a change to the
   SDKs' event contract, made on its own.
+
+## Amendment (2026-12-21): §8.5, a session answers only when it meets the authentication policy
+
+Before the server issues an authorization code for a session without a
+sign-in, it compares the checks of the session with the `authentication`
+policy of the serving release
+([ADR 097 §4.1](097-authentication-requirements.md#41-sign-in-and-session-reuse)).
+
+- The checks meet the policy: the user does not sign in again. The server
+  redirects the browser to the redirect URI of the client, with the
+  authorization code in the `code` parameter.
+- The checks do not meet the policy: the server issues no authorization
+  code. The login page shows the sign-in step, as for a browser without a
+  session. A `prompt=none` request gets `login_required`
+  ([ADR 097 §4.2](097-authentication-requirements.md#42-step-up-and-reauthentication-sensitive-actions)).
+  The server does not end the session.
+
+This replaces one statement of the amendment of 2026-12-02 to §8.5: a session
+from a password sign-in no longer answers under a policy that sets
+`mfa_enforced`. Still not evaluated: the factors a definition asks for beyond
+its user schema, and `acr_values`.

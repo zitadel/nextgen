@@ -17,6 +17,8 @@ import {
   useMyAccessTokens,
   useMyTeams,
 } from "../../../lib/index.js";
+import ActionsHarness from "./ActionsHarness.svelte";
+import ConsentsHarness from "./ConsentsHarness.svelte";
 import ProfileHarness from "./ProfileHarness.svelte";
 
 configureZitadel({ projectId: "svelte-me", proxyPath: "/__nextgen" });
@@ -51,6 +53,10 @@ const status = (host: HTMLElement): string => {
 
 const id = (host: HTMLElement): string => {
   return host.querySelector("[data-id]")?.textContent ?? "";
+};
+
+const text = (host: HTMLElement, selector: string): string => {
+  return host.querySelector(selector)?.textContent ?? "";
 };
 
 describe("self-scoped resource hooks", () => {
@@ -106,6 +112,82 @@ describe("useMyProfile()", () => {
 
     await expect.poll(() => status(host)).toBe("error");
     expect(id(host)).toBe("none");
+    unmount(app);
+    host.remove();
+  });
+});
+
+describe("self-scoped resource hooks with actions", () => {
+  it("useMyConsents returns remove() next to refresh", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const app = mount(ActionsHarness, { target: host, props: {} });
+
+    expect(text(host, "[data-consents-refresh]")).toBe("function");
+    expect(text(host, "[data-consents-remove]")).toBe("function");
+    unmount(app);
+    host.remove();
+  });
+
+  it("useMyPasskeys returns rename() and remove()", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const app = mount(ActionsHarness, { target: host, props: {} });
+    expect(text(host, "[data-passkeys-rename]")).toBe("function");
+    expect(text(host, "[data-passkeys-remove]")).toBe("function");
+    unmount(app);
+    host.remove();
+  });
+
+  it("useMySessions returns signOut()", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const app = mount(ActionsHarness, { target: host, props: {} });
+
+    expect(text(host, "[data-sessions-sign-out]")).toBe("function");
+    unmount(app);
+    host.remove();
+  });
+
+  it("useMyProfile returns update()", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const app = mount(ActionsHarness, { target: host, props: {} });
+
+    expect(text(host, "[data-profile-update]")).toBe("function");
+    unmount(app);
+    host.remove();
+  });
+
+  it("useMyAccessTokens returns remove()", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const app = mount(ActionsHarness, { target: host, props: {} });
+
+    expect(text(host, "[data-tokens-remove]")).toBe("function");
+    unmount(app);
+    host.remove();
+  });
+
+  it("useMyConsents remove() reads the list again", async ({ worker }) => {
+    let reads = 0;
+    worker.use(
+      http.get("*/sessions/me/csrf", () => HttpResponse.json({ csrf_token: "csrf-1" })),
+      http.get("*/users/me/consents", () => {
+        reads += 1;
+        return HttpResponse.json({ consents: [] });
+      }),
+      http.delete("*/users/me/consents/:id", () => new HttpResponse(null, { status: 204 })),
+    );
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const app = mount(ConsentsHarness, { target: host, props: {} });
+    await expect.poll(() => text(host, "[data-count]")).toBe("0");
+
+    const before = reads;
+    host.querySelector("button")?.click();
+
+    await expect.poll(() => reads).toBe(before + 1);
     unmount(app);
     host.remove();
   });

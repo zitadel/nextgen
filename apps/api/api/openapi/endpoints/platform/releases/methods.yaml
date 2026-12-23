@@ -25,7 +25,7 @@ post:
     - Every flow is validated as on save, against the user schema revision in
       the release. A flow that fails answers `rel.invalid`, with the reason in
       `details`. Fix the flow and send the request again.
-    - With `mfa_enabled: true` in the `authentication` policy, the
+    - With `mfa_enforced: true` in the `authentication` policy, the
       `factor_enrollment` policy must set `first_enrollment`, and every user
       schema whose users sign in must enable `passkey` in `x-auth-methods`.
       A release that fails answers `rel.invalid` with the message

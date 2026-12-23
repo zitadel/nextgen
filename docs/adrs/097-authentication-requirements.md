@@ -67,10 +67,10 @@ Each method proves a fixed factor type.
   does not say which of the two was used, and no `acr` value requires a
   biometric. When the user schema enables no method of another factor type, such
   as a password, the server sets `user_verification` to `required`, because a
-  passkey without user verification cannot meet `mfa_enabled` for any user of
+  passkey without user verification cannot meet `mfa_enforced` for any user of
   that schema.
 - **No same-type stacking:** Two possession methods (e.g., TOTP + SMS, or an
-  email code + TOTP) count as one factor type and do not satisfy `mfa_enabled`
+  email code + TOTP) count as one factor type and do not satisfy `mfa_enforced`
   ([#3166](https://github.com/zitadel/nextgen/issues/3166)).
 - **Non-factor checks:** Recovery checks and external sign-ins count as no
   factor type, except as defined in [§4.4](#44-account-recovery) and
@@ -85,7 +85,7 @@ The table shows the policy setting and the request parameter for each property.
 
 | Property            | What the proof has to show                                                  | Setting in the policy         | Parameter in a request |
 | ------------------- | --------------------------------------------------------------------------- | ----------------------------- | ---------------------- |
-| Strength            | At least two different factor types                                         | `mfa_enabled`                 | `acr_values`           |
+| Strength            | At least two different factor types                                         | `mfa_enforced`                 | `acr_values`           |
 | Phishing resistance | A method that a fake login page cannot capture and reuse                    | `phishing_resistance_enabled` | `acr_values`           |
 | Age                 | Every check that counts toward the requirement is within a limit in seconds | `max_age_seconds`             | `max_age`              |
 | Recent check        | A qualifying check is within a limit in seconds                             | `recent_check_seconds`        | None                   |
@@ -106,11 +106,11 @@ in every project:
   multiple `acr_values` as an ordered preference list and returns only one in
   the token's `acr` claim
   ([OpenID Connect Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)).
-- **Age applies to every required check:** Under `mfa_enabled` with a 5-minute
+- **Age applies to every required check:** Under `mfa_enforced` with a 5-minute
   limit, a 2-hour-old password verification must be repeated even if the TOTP
   code is 1 minute old.
 - **A recent check preserves older checks:** Only one check needs to be within
-  the limit, and it must be a qualifying check. Under `mfa_enabled` with a
+  the limit, and it must be a qualifying check. Under `mfa_enforced` with a
   `recent_check_seconds` of 5 minutes, a user whose password and TOTP code are
   both 2 hours old only needs to enter a new TOTP code; the 2-hour-old password
   still counts.
@@ -120,23 +120,23 @@ requirement by its policy setting, whether the policy or a request sets it:
 
 | Requirement in force                                    | Qualifying check                                                                                                                     |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Neither `mfa_enabled` nor `phishing_resistance_enabled` | Any method that completes a sign-in, including a password or an external sign-in                                                     |
-| `mfa_enabled`                                           | Any method except a password; a passkey with user verification, or without it when the checks of the same attempt meet `mfa_enabled` |
+| Neither `mfa_enforced` nor `phishing_resistance_enabled` | Any method that completes a sign-in, including a password or an external sign-in                                                     |
+| `mfa_enforced`                                           | Any method except a password; a passkey with user verification, or without it when the checks of the same attempt meet `mfa_enforced` |
 | `phishing_resistance_enabled`                           | A passkey                                                                                                                            |
-| `mfa_enabled` and `phishing_resistance_enabled`         | A passkey with user verification, or without it when the checks of the same attempt meet `mfa_enabled`                               |
+| `mfa_enforced` and `phishing_resistance_enabled`         | A passkey with user verification, or without it when the checks of the same attempt meet `mfa_enforced`                               |
 
 - A recovery check never qualifies
 - An external sign-in:
-  - qualifies when neither `mfa_enabled` nor `phishing_resistance_enabled`
+  - qualifies when neither `mfa_enforced` nor `phishing_resistance_enabled`
     applies and its `auth_time` is within the limit
     ([§4.5](#45-external-sign-in), rule 4)
-  - qualifies under `mfa_enabled` or `phishing_resistance_enabled` when its
+  - qualifies under `mfa_enforced` or `phishing_resistance_enabled` when its
     connection is trusted and its provider reports it
     ([§4.5](#45-external-sign-in), rules 2 and 3)
-- For a passkey under `mfa_enabled`, the server sets `user_verification` to
+- For a passkey under `mfa_enforced`, the server sets `user_verification` to
   `preferred` and reads the UV flag of the response. With the flag set, the
   passkey qualifies. Without it, the passkey qualifies only when the checks
-  completed in the same attempt meet `mfa_enabled` together, such as a password
+  completed in the same attempt meet `mfa_enforced` together, such as a password
   and the passkey. The server does not set `required` here, except in the case
   under "Passkey with UV" above. With `required`, a browser does not send the
   request to an authenticator that has no PIN or biometric, such as an older
@@ -223,12 +223,12 @@ yet is listed under [Open questions](#open-questions).
 
 | Feature                | How the model handles it                                                                                                                                                                                        |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Mandatory MFA**      | Policy sets `mfa_enabled`; every sign-in is evaluated against it.                                                                                                                                               |
+| **Mandatory MFA**      | Policy sets `mfa_enforced`; every sign-in is evaluated against it.                                                                                                                                               |
 | **Step-up**            | Proof lacks a factor type or phishing-resistant method; apps trigger it via `acr_values` ([§1](#1-model)).                                                                                                      |
 | **Reauthentication**   | Proof is too old; the user repeats any checks exceeding the age limit, or completes a single fresh check when only a recent check applies.                                                                      |
 | **Conditional MFA**    | App evaluates custom conditions (e.g., a stricter workspace) and sends `acr_values` when they apply.                                                                                                            |
 | **Adaptive MFA**       | The app or an external service assesses risk, such as an unfamiliar device. The app sends `acr_values` to step up, or blocks the attempt on rejection.                                                          |
-| **Ongoing evaluation** | Server compares the policy on every session reuse, and its `mfa_enabled` and `phishing_resistance_enabled` settings on every token refresh and session read. Apps send a new request when circumstances change. |
+| **Ongoing evaluation** | Server compares the policy on every session reuse, and its `mfa_enforced` and `phishing_resistance_enabled` settings on every token refresh and session read. Apps send a new request when circumstances change. |
 
 ### 2. Policy Configuration
 
@@ -255,7 +255,7 @@ is an example.
   "$schema": "../meta/policy.json",
   "policy": "authentication",
   "config": {
-    "mfa_enabled": true,
+    "mfa_enforced": true,
     "phishing_resistance_enabled": true,
     "max_age_seconds": 43200,
     "recent_check_seconds": 3600
@@ -286,7 +286,7 @@ in [§5](#5-policy-templates).
 
 | Setting                          | Policy              | Type    | Meaning                                                                                                                                                                             |
 | -------------------------------- | ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mfa_enabled`                    | `authentication`    | boolean | Proof must contain at least two different factor types.                                                                                                                             |
+| `mfa_enforced`                    | `authentication`    | boolean | Proof must contain at least two different factor types.                                                                                                                             |
 | `phishing_resistance_enabled`    | `authentication`    | boolean | Proof must include a method a fake login page cannot capture and replay (passkeys qualify; password + TOTP does not).                                                               |
 | `max_age_seconds`                | `authentication`    | integer | Maximum age for every check needed to satisfy the requirement.                                                                                                                      |
 | `recent_check_seconds`           | `authentication`    | integer | Maximum age of the newest qualifying check ([§1](#1-model)). Older checks remain valid (up to `max_age_seconds`, if set). Must be smaller than `max_age_seconds` when both are set. |
@@ -312,12 +312,12 @@ The following rules apply to the settings:
 3. **Project-wide scope:** Applies to all users and apps in the release until
    [ADR 066's audience mechanism](066-operation-policies.md#applicability) is
    decided.
-4. **Independent flags:** `mfa_enabled` and `phishing_resistance_enabled` do not
+4. **Independent flags:** `mfa_enforced` and `phishing_resistance_enabled` do not
    imply each other. A passkey without user verification is phishing-resistant
    but proves only one factor type, so a policy that requires MFA with a
    phishing-resistant method needs both settings.
 5. **Minimal proof subset:** Not every session check is needed. A UV passkey
-   satisfies `mfa_enabled` alone, making an older password check in the same
+   satisfies `mfa_enforced` alone, making an older password check in the same
    session irrelevant.
 6. **Checks of the current attempt:** A check that the user completes in the
    current attempt always meets the age limit and the recent check of that
@@ -334,9 +334,9 @@ following cases.
 
 | Case                                                                                                                                                                                                                                             | Reason                                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| A user schema that enables a sign-in method cannot satisfy the policy, such as password-only under `mfa_enabled` ([§4.1](#41-sign-in-and-session-reuse))                                                                                         | No user of that schema could sign in                                                           |
-| A flow definition of such a schema has a `login` or `register` purpose in which no path from the entry step offers the methods that the policy needs, such as the default login flow under `mfa_enabled` ([§4.1](#41-sign-in-and-session-reuse)) | No user could complete a sign-in or a registration in that flow definition                     |
-| `mfa_enabled` or `phishing_resistance_enabled` is set and the release has no `first_enrollment` ([§4.3](#43-first-enrollment))                                                                                                                   | The release requires a method, and no setting states who may enroll the method                 |
+| A user schema that enables a sign-in method cannot satisfy the policy, such as password-only under `mfa_enforced` ([§4.1](#41-sign-in-and-session-reuse))                                                                                         | No user of that schema could sign in                                                           |
+| A flow definition of such a schema has a `login` or `register` purpose in which no path from the entry step offers the methods that the policy needs, such as the default login flow under `mfa_enforced` ([§4.1](#41-sign-in-and-session-reuse)) | No user could complete a sign-in or a registration in that flow definition                     |
+| `mfa_enforced` or `phishing_resistance_enabled` is set and the release has no `first_enrollment` ([§4.3](#43-first-enrollment))                                                                                                                   | The release requires a method, and no setting states who may enroll the method                 |
 | `recent_check_seconds` is not smaller than `max_age_seconds`                                                                                                                                                                                     | The recent check would have no effect, and swapped values make every user repeat every check   |
 | `first_enrollment` is `admin` and `factor_enrollment_link_seconds` is not set ([§4.3](#43-first-enrollment))                                                                                                                                     | No administrator could issue an authorization, so a user without a method could not enroll one |
 
@@ -400,13 +400,13 @@ methods before completion:
    schemas and several flow definitions, so the server validates each of them
    against the policy ([#3202](https://github.com/zitadel/nextgen/issues/3202)).
    - **User schema:** A release is rejected if any user schema cannot satisfy
-     the policy (e.g., password-only under `mfa_enabled`), and the error
+     the policy (e.g., password-only under `mfa_enforced`), and the error
      identifies the schema. One schema that cannot satisfy the policy rejects
      the release, even when the other schemas of the release can.
    - **Schema without a sign-in method:** A schema that enables no sign-in
      method is not validated, because its users do not sign in. For example, a
      machine schema that authenticates by client credentials does not block an
-     `mfa_enabled` policy for human users.
+     `mfa_enforced` policy for human users.
    - **Flow definition:** A release is rejected if a flow definition of a
      validated schema has a `login` or `register` purpose in which no path from
      the entry step offers the methods that the policy needs, such as a passkey
@@ -424,7 +424,7 @@ methods before completion:
 3. **Runtime safeguard:** Sign-in never completes without sufficient proof, even
    if release validation missed an issue
    ([#3202](https://github.com/zitadel/nextgen/issues/3202)).
-4. **Forced enrollment:** Users who cannot satisfy `mfa_enabled` or
+4. **Forced enrollment:** Users who cannot satisfy `mfa_enforced` or
    `phishing_resistance_enabled` with enrolled methods must enroll before
    sign-in finishes ([§4.3](#43-first-enrollment)).
 5. **Project administrators:** Customer project admins are platform project
@@ -458,7 +458,7 @@ methods before completion:
 - A policy update applies to existing sessions. The server compares a session
   with the serving release's policy when an app refreshes a token and when an
   app that hosts the login reads the session (`getSession`). A session that no
-  longer satisfies `mfa_enabled` or `phishing_resistance_enabled` does not get a
+  longer satisfies `mfa_enforced` or `phishing_resistance_enabled` does not get a
   new token and cannot be read. The user is not signed out. The server asks only
   for the missing checks, and the checks already in the session still count. A
   user who has to enroll a method first completes a check in the same attempt
@@ -473,7 +473,7 @@ methods before completion:
     the session (`POST /auth_attempts` with `session_id`).
 - On a token refresh and a session read the server does not compare
   `max_age_seconds` or `recent_check_seconds`. A session stops satisfying
-  `mfa_enabled` or `phishing_resistance_enabled` only after a policy update, so
+  `mfa_enforced` or `phishing_resistance_enabled` only after a policy update, so
   a refused refresh interrupts the user once. A session exceeds an age limit as
   time passes, so a comparison on every refresh would interrupt every user each
   time `recent_check_seconds` elapses. The server therefore compares the two
@@ -566,9 +566,9 @@ recommends for access tokens. With `prompt=none`, insufficient proof returns
   - `auth_time`: The time from which the user's checks satisfy the requirement.
     A combination of checks is as old as its oldest check, and if several
     combinations satisfy the requirement, the server reports the most recent
-    one. For example, under `mfa_enabled`, a 2-hour-old password with a
+    one. For example, under `mfa_enforced`, a 2-hour-old password with a
     1-minute-old TOTP code is 2 hours old, while a 5-minute-old UV passkey
-    satisfies `mfa_enabled` alone, so `auth_time` is 5 minutes ago. Without a
+    satisfies `mfa_enforced` alone, so `auth_time` is 5 minutes ago. Without a
     policy or `acr_values`, `auth_time` is the time of the newest check
     ([§2](#2-policy-configuration)).
 
@@ -630,7 +630,7 @@ The sequence diagram for a sensitive action is in the
 
 #### 4.3 First Enrollment
 
-Users who cannot meet `mfa_enabled` or `phishing_resistance_enabled` with their
+Users who cannot meet `mfa_enforced` or `phishing_resistance_enabled` with their
 enrolled methods or a trusted external sign-in ([§4.5](#45-external-sign-in),
 rules 2 and 3) must enroll a method before sign-in completes, such as a user who
 has only a password under `phishing_resistance_enabled`. Enrollment is protected
@@ -639,7 +639,7 @@ against account takeover via stolen credentials through the following rules:
 1. Before enrolling a method, existing users must complete at least one check in
    the same attempt, and the checks must meet the policy. A user who has
    enrolled methods of both factor types, such as a password and TOTP, completes
-   a check of each type, even when the policy does not require `mfa_enabled`.
+   a check of each type, even when the policy does not require `mfa_enforced`.
    Older session checks do not count.
    - **Adding a passkey when the user has one:** The user must verify with a
      passkey using user verification; a password and an SMS code are not enough
@@ -684,11 +684,11 @@ a password:
 
 **Rules:**
 
-1. A release setting `mfa_enabled` or `phishing_resistance_enabled` without
+1. A release setting `mfa_enforced` or `phishing_resistance_enabled` without
    `first_enrollment` is rejected, because the release then requires a method
    and no setting states who may enroll the method. The server does not choose a
    value itself.
-2. A release that sets neither `mfa_enabled` nor `phishing_resistance_enabled`
+2. A release that sets neither `mfa_enforced` nor `phishing_resistance_enabled`
    can leave `first_enrollment` unset. Self-enrollment is then not restricted,
    as under `none`.
 3. Also applies when `acr_values` triggers enrollment.
@@ -707,7 +707,7 @@ to a verified email address
 The following rules apply:
 
 1. A recovery check does not count as a factor type (password + recovery code
-   does not satisfy `mfa_enabled`), which prevents the use of a recovery code as
+   does not satisfy `mfa_enforced`), which prevents the use of a recovery code as
    a standing second factor
    ([#3166](https://github.com/zitadel/nextgen/issues/3166)).
 2. A recovery check substitutes for the lost method's check, allowing the user
@@ -755,13 +755,13 @@ values (supplied as OIDC ID token claims):
 **Rules:**
 
 1. By default, an external sign-in does not count as a factor type (external
-   sign-in + TOTP does not satisfy `mfa_enabled`), because the server does not
+   sign-in + TOTP does not satisfy `mfa_enforced`), because the server does not
    know what the provider checked
    ([#3166](https://github.com/zitadel/nextgen/issues/3166)). The exceptions are
    a trusted connection whose provider reports MFA (rule 2) or returns an
    accepted `acr` value (rule 3).
 2. A connection marked trusted in the connection document satisfies
-   `mfa_enabled` when its provider reports MFA; otherwise it counts as no factor
+   `mfa_enforced` when its provider reports MFA; otherwise it counts as no factor
    type ([#3166](https://github.com/zitadel/nextgen/issues/3166)). The provider
    reports MFA when `amr` contains `mfa`, or when `acr` is a value that the
    connection document accepts for `urn:zitadel:loa:2fa:any` or
@@ -783,7 +783,7 @@ values (supplied as OIDC ID token claims):
      single check, so satisfying a recent check requires signing in again at the
      provider. A Zitadel method that qualifies ([§1](#1-model)) also satisfies
      the recent check, such as a TOTP code or a passkey with user verification,
-     and the earlier external sign-in still counts toward `mfa_enabled`.
+     and the earlier external sign-in still counts toward `mfa_enforced`.
    - **`auth_time` later than the user's return:** A sign-in at the provider
      cannot be later than the user's return to Zitadel. When the provider's
      `auth_time` is later, the server uses the time the user returned, so a
@@ -830,7 +830,7 @@ session, and the following rules apply to it:
    same attempt (older session checks do not count), also when the project has
    no policy. The checks must meet the policy. A user who has enrolled methods
    of both factor types, such as a password and TOTP, completes a check of each
-   type, even when the policy does not require `mfa_enabled`.
+   type, even when the policy does not require `mfa_enforced`.
    - A passkey with user verification is required to add another passkey
      ([#3202](https://github.com/zitadel/nextgen/issues/3202)) and to remove one
      (rule 5).
@@ -889,7 +889,7 @@ The following template is for the `authentication` policy
     "session.read": ["mfa", "phishing_resistance"]
   },
   "config": {
-    "mfa_enabled": { "type": "boolean" },
+    "mfa_enforced": { "type": "boolean" },
     "phishing_resistance_enabled": { "type": "boolean" },
     "max_age_seconds": { "type": "integer", "minimum": 0 },
     "recent_check_seconds": { "type": "integer", "minimum": 0 }
@@ -911,7 +911,7 @@ The following template is for the `authentication` policy
   "rules": [
     {
       "name": "mfa",
-      "expression": "!config.mfa_enabled || proof.factor_types >= 2"
+      "expression": "!config.mfa_enforced || proof.factor_types >= 2"
     },
     {
       "name": "phishing_resistance",
@@ -1046,7 +1046,7 @@ and a recent check of 1 hour.
 {
   "policy": "authentication",
   "config": {
-    "mfa_enabled": true,
+    "mfa_enforced": true,
     "max_age_seconds": 43200,
     "recent_check_seconds": 3600
   }
@@ -1071,8 +1071,8 @@ result for the user.
 | Session reuse                                                          | 30 minutes                          | All rules of `authentication`                                                                                                                                                       | Every rule passes, and the user is not prompted.                                                                                                                                                                                                                   |
 | Session reuse                                                          | 2 hours                             | All rules of `authentication`                                                                                                                                                       | `recent_check_seconds` fails. The user enters a new TOTP code, and the password check still counts.                                                                                                                                                                |
 | Session reuse                                                          | 13 hours                            | All rules of `authentication`                                                                                                                                                       | `max_age_seconds` and `recent_check_seconds` fail. The user enters the password and a new TOTP code.                                                                                                                                                               |
-| Token refresh                                                          | 13 hours                            | `mfa`, `phishing_resistance`                                                                                                                                                        | The session satisfies `mfa_enabled`, and the app gets a new token.                                                                                                                                                                                                 |
-| Session read                                                           | 13 hours                            | `mfa`, `phishing_resistance`                                                                                                                                                        | The session satisfies `mfa_enabled`, and the app reads the session.                                                                                                                                                                                                |
+| Token refresh                                                          | 13 hours                            | `mfa`, `phishing_resistance`                                                                                                                                                        | The session satisfies `mfa_enforced`, and the app gets a new token.                                                                                                                                                                                                 |
+| Session read                                                           | 13 hours                            | `mfa`, `phishing_resistance`                                                                                                                                                        | The session satisfies `mfa_enforced`, and the app reads the session.                                                                                                                                                                                                |
 | Token refresh after a release adds `phishing_resistance_enabled: true` | 30 minutes                          | `mfa`, `phishing_resistance`                                                                                                                                                        | The session does not satisfy `phishing_resistance_enabled`. The server refuses the refresh with `invalid_grant`.                                                                                                                                                   |
 | Sensitive action, the app sends `max_age=300`                          | 30 minutes                          | <ul><li>All rules of `authentication`</li><li>The server also compares `max_age`</li></ul>                                                                                          | Every rule passes, but the checks are older than `max_age`. The user enters the password and a new TOTP code.                                                                                                                                                      |
 | Sensitive action, the app sends `acr_values=urn:zitadel:loa:1fa:phr`   | 30 minutes                          | <ul><li>The built-in rules for an enrollment</li><li>All rules of `authentication`</li><li>All rules of `factor_enrollment`</li><li>The server also compares `acr_values`</li></ul> | Every rule passes, but the proof has no phishing-resistant method and the user has no passkey. The user enters the password and a TOTP code in the same attempt ([§4.3](#43-first-enrollment), rule 1) and enrolls a passkey, and the passkey satisfies the value. |
@@ -1091,11 +1091,11 @@ result for the user.
    applies to the policy's recent check. Only the server compares it, so a check
    can be up to 15 minutes older than `recent_check_seconds` when the attempt
    completes.
-2. **Enrollment is the weakest link:** Proof of `mfa_enabled` or
+2. **Enrollment is the weakest link:** Proof of `mfa_enforced` or
    `phishing_resistance_enabled` confirms which methods were used, not who
    enrolled them.
    - _Via recovery:_ Someone with a user's password and recovery code can enroll
-     their own passkey and subsequently satisfy `mfa_enabled` and
+     their own passkey and subsequently satisfy `mfa_enforced` and
      `phishing_resistance_enabled`, also under `first_enrollment: admin`
      ([§4.4](#44-account-recovery)).
    - _Via recovery checks alone:_ Someone with a user's recovery code and access
@@ -1128,10 +1128,10 @@ result for the user.
    a user with one passkey and another method remove that passkey after
    verifying with it, without an admin?
 2. **What an external sign-in counts for:** A trusted connection counts toward
-   `mfa_enabled` only when its provider reports MFA
+   `mfa_enforced` only when its provider reports MFA
    ([§4.5](#45-external-sign-in), rule 2). Zitadel v4 has two settings that
    this ADR does not cover, and a v4 project that uses one of them cannot move
-   to a policy with `mfa_enabled` before the question is answered:
+   to a policy with `mfa_enforced` before the question is answered:
    - **"Force MFA":** v4 treats an external sign-in followed by a TOTP code,
      an SMS code, an email code, or a security key in Zitadel as MFA. Should a
      connection count its sign-in as one factor type, based on a single `amr`
@@ -1139,7 +1139,7 @@ result for the user.
      document ([#3166](https://github.com/zitadel/nextgen/issues/3166))?
    - **"Force MFA for local users only":** v4 does not ask for MFA after an
      external sign-in. Should a connection document be able to state that its
-     sign-in satisfies `mfa_enabled` when the provider reports neither `amr` nor
+     sign-in satisfies `mfa_enforced` when the provider reports neither `amr` nor
      `acr`?
 3. **Admin password setting:** `setUserPassword` currently requires only
    `user.write`, letting admins set a known password. Should admins retain this
@@ -1195,14 +1195,14 @@ result for the user.
    when `factor_enrollment_link_seconds` is absent, as an invitation link has 72
    hours?
 9. **Base rules without a policy:** The server enforces some rules in every
-   project, also with `mfa_enabled: false` and with no policy
+   project, also with `mfa_enforced: false` and with no policy
    ([§2](#2-policy-configuration), rule 2). A rule belongs in the base when the
    rule protects the account itself, not the strength of the sign-in. Are the
    following two rules base rules?
    - **External sign-in before an enrollment:** An external sign-in counts for
      an enrollment only when the `auth_time` is after the attempt started
      ([§4.5](#45-external-sign-in), rule 5). Does the rule also apply in a
-     project that sets neither `mfa_enabled` nor `phishing_resistance_enabled`?
+     project that sets neither `mfa_enforced` nor `phishing_resistance_enabled`?
    - **Standalone codes:** A TOTP code or an SMS code is accepted only after
      another check ([§3](#anti-enumeration-rules), "No standalone codes"). Can
      a project allow a TOTP code or an SMS code as the first check?
@@ -1251,14 +1251,16 @@ result for the user.
    of another passkey in an attempt the request names, or, when it names none, a
    sign-in within the last 15 minutes (`requireRecentSignIn`), which rule 1 of
    §4.6 does not allow for. `deleteMyPasskey` refuses to remove the only passkey
-   (`409 att.unmet_authentication_requirements`), with or without `mfa_enabled`,
+   (`409 att.unmet_authentication_requirements`), with or without `mfa_enforced`,
    so today a user with one passkey and another method cannot remove that
    passkey, also not after verifying with it
    ([Open question 1](#open-questions)). `deleteUserPasskey` lets an
    administrator remove it. `setUserPassword` still requires `user.write`. A
-   user can still add a passkey only through an attempt. That
-   attempt accepts a copied check of any age, so a passkey enrolled by the
-   holder of a stolen session can be the proof for a removal. A sign-in whose
+   user adds a passkey with `createMyPasskeyRegistration` and
+   `completeMyPasskeyRegistration`, which need a check made in the attempt they
+   name. An enrollment inside an attempt itself still accepts a copied check of
+   any age, so a passkey enrolled by the holder of a stolen session can be the
+   proof for a removal. A sign-in whose
    passkey verification runs at the same moment as the removal of that passkey
    can also still finish.
 8. **A caller with `user.write` can enroll a passkey for a user.**
@@ -1287,7 +1289,7 @@ provides the steps for a list.
 ### A.1 Sign-In
 
 The following diagram shows a sign-in with methods in Zitadel under a policy
-with `mfa_enabled: true`. Every sign-in starts with the same steps, and the
+with `mfa_enforced: true`. Every sign-in starts with the same steps, and the
 result of the first evaluation decides which of the four cases follows.
 
 ```mermaid
@@ -1347,7 +1349,7 @@ The table shows the user and the result of each case.
 
 | Case | The user has                     | `first_enrollment` | Result                                                                                                                 |
 | ---- | -------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| 1    | A passkey with user verification | Not evaluated      | The passkey meets `mfa_enabled` alone ([§1](#1-model)).                                                                |
+| 1    | A passkey with user verification | Not evaluated      | The passkey meets `mfa_enforced` alone ([§1](#1-model)).                                                                |
 | 2    | A password and TOTP              | Not evaluated      | The user enters the password and a TOTP code.                                                                          |
 | 3    | A password                       | `none`             | The user enters the password and enrolls a passkey during the sign-in ([§4.3](#43-first-enrollment)).                  |
 | 4    | A password                       | `admin`            | The server refuses the sign-in, and the user needs admin-authorized enrollment ([§4.3](#43-first-enrollment), rule 4). |
@@ -1356,7 +1358,7 @@ The table shows the user and the result of each case.
 
 The following diagram shows a session reuse for a user who has a password and
 TOTP. The policy is the `authentication` policy of [§6](#6-examples), with
-`mfa_enabled`, an age limit of 12 hours and a recent check of 1 hour. The age
+`mfa_enforced`, an age limit of 12 hours and a recent check of 1 hour. The age
 of the checks in the session decides which of the three cases follows.
 
 ```mermaid
@@ -1448,7 +1450,7 @@ The table shows the result of each case.
 
 | Case | Policy of the serving release                           | Age of the password and TOTP checks | Result                                                                                                                                                                                                                                                                                                 |
 | ---- | ------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1    | The policy of [§6](#6-examples)                         | 13 hours                            | The session satisfies `mfa_enabled`, and the app gets new tokens. The age of the checks has no effect.                                                                                                                                                                                                 |
+| 1    | The policy of [§6](#6-examples)                         | 13 hours                            | The session satisfies `mfa_enforced`, and the app gets new tokens. The age of the checks has no effect.                                                                                                                                                                                                 |
 | 2    | A release has added `phishing_resistance_enabled: true` | 30 minutes                          | The session does not satisfy `phishing_resistance_enabled`. The server refuses with `invalid_grant`, and an access token issued earlier stays valid until it expires. In the session reuse, the user enters the password and a TOTP code and enrolls a passkey ([§4.3](#43-first-enrollment), rule 1). |
 
 ### A.4 Sensitive Action

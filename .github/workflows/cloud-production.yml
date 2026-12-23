@@ -10,16 +10,16 @@
 # version for each component.
 #
 # Off until production exists: the repository variable CLOUD_PRODUCTION
-# turns it on once the project holds its database, load balancer, the
-# production-run and gh-production-deploy identities, and the WIF
-# provider's "production" deploy attribute (deploy/cloud/base/github.tf).
+# turns it on once deploy/cloud/base/production*.tf is applied and its
+# secrets are set (deploy/cloud/base/README.md, "Production").
 # Merging the pull request that changes the file is the approval. The
 # `production` environment needs no required reviewer; it holds the rule
 # that only main deploys.
 #
-# Until zitadel.ai points at production's load balancer, the repository
-# variable CLOUD_PRODUCTION_ADDRESS holds the balancer's address, and the
-# deploy checks the environment there. Delete it after the DNS switch.
+# Until preview.zitadel.com points at production's load balancer, the
+# repository variable CLOUD_PRODUCTION_ADDRESS holds the balancer's address,
+# and the deploy checks the environment there. Delete it after the DNS
+# switch.
 name: cloud-production
 
 on:
