@@ -1259,9 +1259,12 @@ beside such a proof.
   SHA-256 thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)).
 - **A public client's refresh token is bound too.** The thumbprint is sealed
   into the token's encrypted payload and carried over each rotation, so a
-  refresh needs a proof of the same key. A confidential client authenticates
-  on each refresh, so its refresh token is not bound, and it may change its
-  key ([RFC 9449 §5](https://www.rfc-editor.org/rfc/rfc9449#section-5)).
+  refresh needs a proof of the same key. One without it is refused, and the
+  grant stays for the client that holds the key. A refresh token that is not
+  bound yet is bound from the first refresh with a proof on. A confidential
+  client authenticates on each refresh, so its refresh token is not bound,
+  and it may change its key
+  ([RFC 9449 §5](https://www.rfc-editor.org/rfc/rfc9449#section-5)).
 - **The API and the MCP endpoint check the proof** of a request that sends
   `Authorization: DPoP`, and that its key is the one the token names. The
   scheme and the token must agree: a bound token sent as `Bearer` is refused,
