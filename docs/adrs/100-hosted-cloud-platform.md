@@ -161,9 +161,9 @@ argument `daemon`. Vercel stays the platform.
 
 - **Why.** The Go runtime pauses an instance once no request is in flight.
   Work left after a response waits for the instance's next request, so
-  background jobs, audit writes and telemetry each needed a workaround, and 773
-  telemetry flushes still failed in two days of production. Both runtimes signal
-  a stop. In four preview deployments the container kept working after its
+  background jobs, audit writes and telemetry each needed a workaround, and
+  1,610 telemetry flushes still failed in four days of production. Both runtimes
+  signal a stop. In four preview deployments the container kept working after its
   responses, shut down cleanly 275 of 275 times and served 24 slow requests at
   once in one instance where the Go runtime started 13 to 20.
 - **What it costs.** A container has one vCPU where the Go function had two,
