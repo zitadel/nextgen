@@ -56927,6 +56927,22 @@ func (s CreateSignUpForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SignInRefusedCreateSignUpForbidden:
+		e.FieldStart("code")
+		e.Str("sign_in.refused")
+		{
+			s := s.SignInRefused
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case SignUpCaptchaRefusedCreateSignUpForbidden:
 		e.FieldStart("code")
 		e.Str("sign_up.captcha_refused")
@@ -57000,6 +57016,9 @@ func (s *CreateSignUpForbidden) Decode(d *jx.Decoder) error {
 				case "sign_in.method_not_allowed":
 					s.Type = SignInMethodNotAllowedCreateSignUpForbidden
 					found = true
+				case "sign_in.refused":
+					s.Type = SignInRefusedCreateSignUpForbidden
+					found = true
 				case "sign_up.captcha_refused":
 					s.Type = SignUpCaptchaRefusedCreateSignUpForbidden
 					found = true
@@ -57038,6 +57057,10 @@ func (s *CreateSignUpForbidden) Decode(d *jx.Decoder) error {
 		}
 	case SignInMethodNotAllowedCreateSignUpForbidden:
 		if err := s.SignInMethodNotAllowed.Decode(d); err != nil {
+			return err
+		}
+	case SignInRefusedCreateSignUpForbidden:
+		if err := s.SignInRefused.Decode(d); err != nil {
 			return err
 		}
 	case SignUpCaptchaRefusedCreateSignUpForbidden:

@@ -35603,6 +35603,7 @@ type CreateSignUpForbidden struct {
 	ProjOriginNotAllowed   ProjOriginNotAllowed
 	ProjPreviewNotLive     ProjPreviewNotLive
 	SignInMethodNotAllowed SignInMethodNotAllowed
+	SignInRefused          SignInRefused
 	SignUpCaptchaRefused   SignUpCaptchaRefused
 	SignUpClosed           SignUpClosed
 }
@@ -35617,6 +35618,7 @@ const (
 	ProjOriginNotAllowedCreateSignUpForbidden   CreateSignUpForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveCreateSignUpForbidden     CreateSignUpForbiddenType = "proj.preview_not_live"
 	SignInMethodNotAllowedCreateSignUpForbidden CreateSignUpForbiddenType = "sign_in.method_not_allowed"
+	SignInRefusedCreateSignUpForbidden          CreateSignUpForbiddenType = "sign_in.refused"
 	SignUpCaptchaRefusedCreateSignUpForbidden   CreateSignUpForbiddenType = "sign_up.captcha_refused"
 	SignUpClosedCreateSignUpForbidden           CreateSignUpForbiddenType = "sign_up.closed"
 )
@@ -35644,6 +35646,11 @@ func (s CreateSignUpForbidden) IsProjPreviewNotLive() bool {
 // IsSignInMethodNotAllowed reports whether CreateSignUpForbidden is SignInMethodNotAllowed.
 func (s CreateSignUpForbidden) IsSignInMethodNotAllowed() bool {
 	return s.Type == SignInMethodNotAllowedCreateSignUpForbidden
+}
+
+// IsSignInRefused reports whether CreateSignUpForbidden is SignInRefused.
+func (s CreateSignUpForbidden) IsSignInRefused() bool {
+	return s.Type == SignInRefusedCreateSignUpForbidden
 }
 
 // IsSignUpCaptchaRefused reports whether CreateSignUpForbidden is SignUpCaptchaRefused.
@@ -35758,6 +35765,27 @@ func (s CreateSignUpForbidden) GetSignInMethodNotAllowed() (v SignInMethodNotAll
 func NewSignInMethodNotAllowedCreateSignUpForbidden(v SignInMethodNotAllowed) CreateSignUpForbidden {
 	var s CreateSignUpForbidden
 	s.SetSignInMethodNotAllowed(v)
+	return s
+}
+
+// SetSignInRefused sets CreateSignUpForbidden to SignInRefused.
+func (s *CreateSignUpForbidden) SetSignInRefused(v SignInRefused) {
+	s.Type = SignInRefusedCreateSignUpForbidden
+	s.SignInRefused = v
+}
+
+// GetSignInRefused returns SignInRefused and true boolean if CreateSignUpForbidden is SignInRefused.
+func (s CreateSignUpForbidden) GetSignInRefused() (v SignInRefused, ok bool) {
+	if !s.IsSignInRefused() {
+		return v, false
+	}
+	return s.SignInRefused, true
+}
+
+// NewSignInRefusedCreateSignUpForbidden returns new CreateSignUpForbidden from SignInRefused.
+func NewSignInRefusedCreateSignUpForbidden(v SignInRefused) CreateSignUpForbidden {
+	var s CreateSignUpForbidden
+	s.SetSignInRefused(v)
 	return s
 }
 
