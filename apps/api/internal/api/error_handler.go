@@ -18,6 +18,7 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 )
@@ -288,6 +289,13 @@ func OgenErrorHandler(retryAfter time.Duration) ogenerrors.ErrorHandler {
 		if status == http.StatusForbidden && logged.Code == scopeInsufficientCode {
 			w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope"`)
 		}
+		// RFC 9449 §7.1: a refused proof, or a token refused for the key it
+		// is bound to, is answered with the challenge that says why, beside
+		// the bearer one for a token bound to no key.
+		if refusal, ok := errors.Into[*dpop.Error](err); ok && status == http.StatusUnauthorized {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			w.Header().Add("WWW-Authenticate", dpop.Challenge(refusal))
+		}
 		writeErrorResponse(ctx, w, &api.ErrorDetailsStatusCode{StatusCode: status, Response: details})
 	}
 }
@@ -446,9 +454,14 @@ func isSecurityError(err error) bool {
 
 // securityError maps an ogen security failure to the auth.unauthorized
 // wire contract. Session-only ops use sessionUnauthorizedMessage; dual-scheme
-// ops stay on the default unauthorized message (ADR 030, Decision 4).
+// ops stay on the default unauthorized message (ADR 030, Decision 4). A token
+// refused for the key it is bound to says why on either: a client that signs
+// proofs cannot fix one without it.
 func securityError(err error) domain.Error {
 	unauthorized := domain.ErrAuthUnauthorized(err)
+	if refusal, ok := errors.Into[*dpop.Error](err); ok {
+		return unauthorized.WithMessage("The access token was refused: " + refusal.Description)
+	}
 	if secErr := new(ogenerrors.SecurityError); errors.As(err, &secErr) && sessionCookieOperations[secErr.OperationContext.Name] {
 		unauthorized = unauthorized.WithMessage(sessionUnauthorizedMessage)
 	}

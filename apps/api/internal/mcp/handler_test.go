@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -25,6 +26,7 @@ import (
 
 	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
 	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/dpop"
 )
 
 const (
@@ -1217,6 +1219,69 @@ func TestChallengeNamesTheEndpointsMetadata(t *testing.T) {
 	assert.Equal(t, "Bearer", challenge(endpointWith(nil), ""))
 }
 
+// An endpoint that signed tokens reach offers a token with a proof too, after
+// the bearer challenge, since some clients read only the first. A token
+// refused for its proof is told why there (RFC 9449 §7.1, and MCP's DPoP
+// profile).
+func TestEndpointChallengesForAProof(t *testing.T) {
+	t.Parallel()
+	const metadata = `resource_metadata="https://zitadel.example/.well-known/oauth-protected-resource/api/v1/mcp"`
+	refusals := map[string]error{
+		"broken": &dpop.Error{Code: dpop.CodeInvalidProof, Description: "the proof has no jti"},
+		"stolen": fmt.Errorf("check the credential: %w", &dpop.Error{Code: dpop.CodeInvalidToken, Description: "the token is bound to a key"}),
+	}
+	for name, tt := range map[string]struct {
+		authorization string
+		challenges    []string
+		body          string
+	}{
+		"no credential": {
+			challenges: []string{"Bearer " + metadata, `DPoP algs="ES256 EdDSA", ` + metadata},
+			body:       "a bearer credential is required",
+		},
+		"a credential the server refuses": {
+			authorization: "Bearer refused",
+			challenges:    []string{`Bearer error="invalid_token", ` + metadata, `DPoP algs="ES256 EdDSA", ` + metadata},
+			body:          "the credential is not valid",
+		},
+		"a broken proof": {
+			authorization: "Bearer broken",
+			challenges:    []string{"Bearer " + metadata, `DPoP error="invalid_dpop_proof", error_description="the proof has no jti", algs="ES256 EdDSA", ` + metadata},
+			body:          "the proof has no jti",
+		},
+		"a bound token without its proof": {
+			authorization: "Bearer stolen",
+			challenges:    []string{"Bearer " + metadata, `DPoP error="invalid_token", error_description="the token is bound to a key", algs="ES256 EdDSA", ` + metadata},
+			body:          "the token is bound to a key",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			handler, err := New(Config{
+				Document:   openapibundled.Reader(),
+				PathPrefix: apiPrefix,
+				MountPath:  Path,
+				API:        &fakeAPI{status: http.StatusOK},
+				Authenticate: func(_ context.Context, bearer string) (Credential, bool, error) {
+					return Credential{}, false, refusals[bearer]
+				},
+				Discovery: testDiscovery,
+			})
+			require.NoError(t, err)
+			req := httptest.NewRequest(http.MethodPost, Path, strings.NewReader(`{}`))
+			if tt.authorization != "" {
+				req.Header.Set("Authorization", tt.authorization)
+			}
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+
+			assert.Equal(t, http.StatusUnauthorized, rec.Code)
+			assert.Equal(t, tt.challenges, rec.Header().Values("WWW-Authenticate"))
+			assert.Equal(t, tt.body+"\n", rec.Body.String())
+		})
+	}
+}
+
 // The metadata names the endpoint as the resource, the issuers whose tokens
 // it takes and the scopes such a token can be used for, at the path RFC 9728
 // gives the endpoint's URL.
@@ -1235,6 +1300,8 @@ func TestMetadataHandler(t *testing.T) {
 		"authorization_servers":    []any{"https://zitadel.example/oauth"},
 		"scopes_supported":         []any{"team.read", "user.read"},
 		"bearer_methods_supported": []any{"header"},
+
+		"dpop_signing_alg_values_supported": []any{"ES256", "EdDSA"},
 	}, document)
 
 	t.Run("an endpoint that cannot read its scopes says so, and names none", func(t *testing.T) {
