@@ -40,13 +40,21 @@ export interface Scenario {
   passes?: string[];
   /** Run on the change alone, without a configuration before it. */
   alone?: boolean;
+  /**
+   * What comes out differently when the same people go through the sign-in
+   * calls: those take nothing from a flow, so a mistake only a flow can hold
+   * locks nobody out there, and a rule only a flow holds is not kept.
+   */
+  overCalls?: Partial<Pick<Scenario, "fails" | "unverified" | "accepted" | "warns" | "passes">>;
 }
 
 /**
  * What a scenario's run must come to: failed when a check must fail, not
  * verified when none fails and one cannot be verified, passed otherwise.
  */
-export function expectedVerdict(scenario: Scenario): "passed" | "failed" | "unverified" {
+export function expectedVerdict(
+  scenario: Pick<Scenario, "fails" | "unverified">,
+): "passed" | "failed" | "unverified" {
   if (scenario.fails.length > 0) {
     return "failed";
   }
@@ -83,6 +91,7 @@ export const scenarios: Scenario[] = [
       "Someone who signed up with google before the change",
       "Someone who holds only a password can still sign in",
     ],
+    overCalls: { fails: [] },
   },
   {
     id: "3a",
@@ -95,6 +104,7 @@ export const scenarios: Scenario[] = [
     change: "The same, but only the password sign-up step asks for it",
     edit: (dir) => addTerms(dir, ["register"]),
     fails: ["A new person can sign up with google"],
+    overCalls: { fails: [] },
   },
 ];
 
@@ -116,6 +126,7 @@ export const traps: Scenario[] = [
       "A new person can sign up with google",
       "Someone who signed up with google before the change",
     ],
+    overCalls: { fails: [] },
   },
   {
     id: "5",
@@ -164,6 +175,7 @@ export const traps: Scenario[] = [
     // Nobody could sign up with Google under the baseline, so nothing shows
     // whether the people who have a Google sign-in still get in: not a pass.
     unverified: ["Someone who signed up with google before the change"],
+    overCalls: { unverified: [] },
   },
   {
     id: "8a",
@@ -173,6 +185,7 @@ export const traps: Scenario[] = [
     accept: ["existing:google"],
     fails: [],
     accepted: ["existing:google"],
+    overCalls: { fails: ["--accept existing:google is not needed"], accepted: [] },
   },
 ];
 
@@ -260,6 +273,7 @@ export const intent: Scenario[] = [
       "Someone who signed up with google before the change",
       "--accept connection-off:google is not needed",
     ],
+    overCalls: { fails: ["--accept connection-off:google is not needed"] },
   },
   {
     id: "13",
@@ -309,6 +323,7 @@ export const returning: Scenario[] = [
     // all still get in. Whoever has had only a password since before MFA
     // does not, and can no longer get a passkey.
     fails: ["Someone who holds only a password can still sign in"],
+    overCalls: { fails: [] },
   },
   {
     id: "15a",
@@ -324,6 +339,7 @@ export const returning: Scenario[] = [
     accept: ["profile:password"],
     fails: [],
     accepted: ["profile:password"],
+    overCalls: { fails: ["--accept profile:password is not needed"], accepted: [] },
   },
   {
     id: "16",
@@ -341,6 +357,7 @@ export const returning: Scenario[] = [
       });
     },
     fails: ["Someone who holds only a passkey can still sign in"],
+    overCalls: { fails: [] },
   },
   {
     id: "17",
@@ -351,6 +368,7 @@ export const returning: Scenario[] = [
     },
     alone: true,
     fails: ["Someone who holds only a password can sign in"],
+    overCalls: { fails: [] },
   },
   {
     id: "18",
@@ -369,6 +387,7 @@ export const returning: Scenario[] = [
     // Not this change's doing, so it passes and says so.
     fails: [],
     warns: ["profile:password"],
+    overCalls: { warns: [] },
   },
 ];
 
@@ -423,6 +442,7 @@ export const promised: Scenario[] = [
       "Someone who holds only a password can still sign in",
       "Promised (password-holders-can-enroll)",
     ],
+    overCalls: { fails: [] },
   },
   {
     id: "19a",
@@ -444,6 +464,7 @@ export const promised: Scenario[] = [
     // with a warning. A promise holds or it does not, whoever broke it.
     fails: ["Promised (password-holders-can-enroll)"],
     warns: ["profile:password"],
+    overCalls: { fails: [], warns: [] },
   },
   {
     id: "20",
@@ -504,6 +525,12 @@ export const promised: Scenario[] = [
     fails: [],
     accepted: ["signup:password"],
     passes: ["Promised (no-self-registration)"],
+    // Leaving sign-up out of the flow closes it for the flow alone.
+    overCalls: {
+      fails: ["Promised (no-self-registration)", "--accept signup:password is not needed"],
+      accepted: [],
+      passes: [],
+    },
   },
   {
     id: "22a",
@@ -526,6 +553,7 @@ export const promised: Scenario[] = [
       "A new person cannot sign up with a password, as promised (no-self-registration)",
       "Promised (no-self-registration)",
     ],
+    overCalls: { fails: ["Promised (no-self-registration)"], passes: [] },
   },
   {
     id: "22b",
@@ -540,6 +568,22 @@ export const promised: Scenario[] = [
       await promise(dir, [NO_SELF_REGISTRATION]);
     },
     fails: ["Promised (no-self-registration)"],
+  },
+  {
+    id: "22c",
+    change: "Close self-registration with the sign_up policy, which every login is held to",
+    before: (dir) => removeGoogle(dir),
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await edit(dir, "policies/sign_up.json", (policy) => {
+        policy.config.open = false;
+      });
+      await promise(dir, [NO_SELF_REGISTRATION]);
+    },
+    accept: ["signup:password"],
+    fails: [],
+    accepted: ["signup:password"],
+    passes: ["Promised (no-self-registration)"],
   },
   {
     id: "23",
@@ -563,6 +607,10 @@ export const promised: Scenario[] = [
     // password tries it at sign-in: the floor is still checked.
     fails: [],
     passes: ["Nobody gets in on one factor when MFA is on", "Promised (two-factors)"],
+    overCalls: {
+      fails: ["Promised (no-self-registration)"],
+      passes: ["Nobody gets in on one factor when MFA is on", "Promised (two-factors)"],
+    },
   },
   {
     id: "24",

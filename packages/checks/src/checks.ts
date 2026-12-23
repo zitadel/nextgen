@@ -34,6 +34,7 @@ import {
   explainRevertedConnection,
   explainStaleAccept,
   explainWalk,
+  screenOf,
   together,
   type Explanation,
   type Finding,
@@ -983,9 +984,7 @@ async function judge(
       // Someone from before the change got in; that no step asks them for
       // the new property is worth knowing, not a lockout.
       if (group === "existing" || group === "profiles") {
-        result.warnings.push(
-          `${message}, and no ${places.app ? "page" : "step"} of the sign-in asks for it`,
-        );
+        result.warnings.push(`${message}, and no ${screenOf(places)} of the sign-in asks for it`);
       } else {
         found(message, {
           kind: "missing_property",
@@ -1006,7 +1005,7 @@ async function judge(
         provider: providerName,
         sent: sent[claim],
         stored: attributes[property],
-        askedOn: askedOn && `${places.app ? "page" : "step"} "${askedOn}"`,
+        askedOn: askedOn && `${screenOf(places)} "${askedOn}"`,
       });
       if (verdict.ok) {
         result.notes.push(verdict.line);

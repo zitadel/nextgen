@@ -108,6 +108,19 @@ describe("judgeSkipAttempt", () => {
     expect(note).toContain('took the skip link on "One more step (/passkey)" and did not get in');
   });
 
+  it("says how somebody tried to get around it where there is no skip link", () => {
+    const { status, note } = judgeSkipAttempt({
+      ok: false,
+      factors: [],
+      skippedAt: "second factor",
+      skipped: "gave the first factor again",
+      turnedAway: true,
+      failure: "the server gives no session for the first factor alone",
+    });
+    expect(status).toBe("passed");
+    expect(note).toContain("gave the first factor again and did not get in");
+  });
+
   it("fails when an app lets the person in, whatever Zitadel says", () => {
     expect(
       judgeSkipAttempt({

@@ -29,6 +29,7 @@ import {
   type ConfigFacts,
   type ConnectionInfo,
 } from "./configuration";
+import { screenOf } from "./explain";
 import { chooseLogin } from "./logins";
 import { deriveProfiles, type Profile } from "./profiles";
 import {
@@ -382,7 +383,7 @@ function missingProperty(facts: ConfigFacts): string[] {
     ? [
         `Warns, and still passes, when the user lacks a property the schema requires (${required.join(
           ", ",
-        )}) and no ${facts.places.app ? "page" : "step"} asks for it.`,
+        )}) and no ${screenOf(facts.places)} asks for it.`,
       ]
     : [];
 }

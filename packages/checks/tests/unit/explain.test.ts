@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  CALL_SHAPES,
   explainApply,
   explainFinding,
   explainFloor,
@@ -564,5 +565,83 @@ describe("an app's own pages", () => {
     );
     expect(shape).toBe("there is no flow at all");
     expect(suggestedFix).toContain('{ "app": { "command":');
+  });
+});
+
+/** The same for the sign-in calls: one walk per row of their table. */
+describe("the sign-in calls", () => {
+  const own: Places = { ...places, flows: new Map(), calls: true };
+  const call = (more: Partial<WalkFailure>): WalkFailure => walk({ places: own, ...more });
+  const refused = (error?: string): Partial<WalkFailure> => ({
+    stopped: "refused",
+    stuck: stuck({ step: "sign-in", why: "refused", error }),
+  });
+  const calls: Record<string, WalkFailure> = {
+    "sign-up is closed": call({ stopped: "refused", closed: "register" }),
+    "the walk broke": call({ stopped: "broken", failure: "the server answered 500" }),
+    "the provider is gone": call({
+      provider: { ...google, configured: false },
+      stuck: stuck({ step: "sign-in", why: "provider" }),
+    }),
+    "the server knows no providers": call({
+      provider: google,
+      stuck: stuck({ step: "sign-in", why: "provider", error: "it knows none" }),
+    }),
+    "the provider is not offered": call({
+      provider: google,
+      stuck: stuck({ step: "sign-in", why: "provider" }),
+    }),
+    "the provider's user gets no account": call({
+      provider: google,
+      ...refused("No account (sign_in.no_account)"),
+    }),
+    "the schema refuses what the provider said": call({
+      provider: google,
+      ...refused("Not a name (sign_in.provider_data_rejected)"),
+    }),
+    "the server refused them": call(refused("Wrong password (sign_in.invalid_credentials)")),
+    "the person has no password": call({
+      stuck: stuck({ step: "sign-in", why: "nothing", lacks: ["password"] }),
+    }),
+    "the person has no passkey": call({
+      stuck: stuck({ step: "sign-in", why: "nothing", lacks: ["passkey"] }),
+    }),
+    "the settings turn every way in off": call({
+      stuck: stuck({ step: "sign-in", why: "nothing" }),
+    }),
+  };
+
+  it("has a walk for every row of the table, and each lands on its own row", () => {
+    expect(Object.keys(calls)).toEqual([...CALL_SHAPES]);
+    for (const [shape, failure] of Object.entries(calls)) {
+      expect(explainWalk(failure).shape).toBe(shape);
+    }
+  });
+
+  it("never sends anyone to a flow file, which the calls do not read", () => {
+    const said = [
+      ...Object.values(calls).map(explainWalk),
+      explainFinding({ kind: "missing_property", property: "first_name" }, own),
+      explainFinding({ kind: "one_factor", methods: ["password"] }, own),
+      explainPromiseBreak({ kind: "got_in", session: "password" }, own),
+      explainPromiseBreak(
+        { kind: "not_enrolled", credential: "passkey", session: "password" },
+        own,
+      ),
+      explainFloor({ status: "failed", methods: ["password"], places: own }),
+    ].map((explained) => JSON.stringify(explained));
+
+    for (const words of said) {
+      expect(words).not.toMatch(/flows\/|\bstep\b|\bflow\b/);
+    }
+  });
+
+  it("names the policy that closes sign-up, to close it and to open it", () => {
+    expect(explainWalk(calls["sign-up is closed"] as WalkFailure).explanation).toContain(
+      '.zitadel/policies/sign_up.json sets "open" to false',
+    );
+    expect(
+      explainPromiseBreak({ kind: "got_in", session: "password" }, own).suggestedFix,
+    ).toContain('"open": false in .zitadel/policies/sign_up.json');
   });
 });

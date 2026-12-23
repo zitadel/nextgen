@@ -416,6 +416,21 @@ describe("listChecks", () => {
     expect(JSON.stringify(checks)).not.toMatch(/\bstep\b/);
   });
 
+  it("lists what the sign-in calls are checked for when no flow is stored", async () => {
+    const dir = await configuration({ mfa: true });
+    await rm(join(dir, ".zitadel", "flows"), { recursive: true });
+
+    const checks = await listChecks({ configDir: dir });
+
+    expect(checks).toEqual(await listChecks({ configDir: dir, login: "calls" }));
+    expect(ids(checks)).toEqual(expect.arrayContaining(["profile:passkey", "mfa"]));
+    expect(named(checks, "mfa")).toMatchObject({
+      title: "Nobody gets in on one factor when MFA is on (tries the first one again)",
+      asserts: [expect.stringContaining("by proving the first one again")],
+    });
+    expect(JSON.stringify(checks)).not.toMatch(/\bstep\b|skip link/);
+  });
+
   it("names the configuration a file that cannot be read belongs to", async () => {
     const before = await configuration();
     await writeFile(join(before, ".zitadel", "checks.json"), "{");

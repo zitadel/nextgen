@@ -1,9 +1,8 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { base, promised, scenarios } from "../../examples/checks/scenarios";
+import { all, scenarioDirs } from "../../examples/checks/scenarios";
 import { AppError, listChecks, runChecks, type CheckReport } from "../../src/checks/index";
 import { runCli } from "../../src/cli";
 import { bootLocalServer } from "../../src/lifecycle";
@@ -24,7 +23,7 @@ const appWith = (mistake = "") => ({
 // which installs Chromium.
 describe.skipIf(!serverBinary)("login outcome checks of an app's own login (real instance)", () => {
   let server: Awaited<ReturnType<typeof bootLocalServer>>;
-  const folders: string[] = [];
+  const folders: { remove(): Promise<void> }[] = [];
 
   beforeAll(async () => {
     server = await bootLocalServer();
@@ -32,27 +31,21 @@ describe.skipIf(!serverBinary)("login outcome checks of an app's own login (real
 
   afterAll(async () => {
     await server?.stop();
-    for (const dir of folders) {
-      await rm(dir, { recursive: true, force: true });
-    }
+    await Promise.all(folders.map((folder) => folder.remove()));
   });
-
-  async function copyOfBase(): Promise<string> {
-    const dir = await mkdtemp(join(tmpdir(), "app-checks-test-"));
-    folders.push(dir);
-    await cp(base, dir, { recursive: true });
-    return dir;
-  }
 
   /** A scenario's configurations before and after, with the app named beside what it promises. */
   async function prepare(id: string, app: ReturnType<typeof appWith>) {
-    const scenario = [...scenarios, ...promised].find((candidate) => candidate.id === id);
-    const [configDir, baselineDir] = [await copyOfBase(), await copyOfBase()];
-    await scenario?.before?.(baselineDir);
-    await scenario?.edit(configDir);
-    const file = join(configDir, ".zitadel/checks.json");
-    const promises = JSON.parse(await readFile(file, "utf8").catch(() => "{}")) as object;
-    await writeFile(file, JSON.stringify({ ...promises, app }));
+    const scenario = all.find((candidate) => candidate.id === id);
+    if (!scenario) {
+      throw new Error(`no scenario ${id}`);
+    }
+    const { configDir, baselineDir, remove } = await scenarioDirs(scenario, async (dir) => {
+      const file = join(dir, ".zitadel/checks.json");
+      const promises = JSON.parse(await readFile(file, "utf8").catch(() => "{}")) as object;
+      await writeFile(file, JSON.stringify({ ...promises, app }));
+    });
+    folders.push({ remove });
     return { configDir, baselineDir };
   }
 
