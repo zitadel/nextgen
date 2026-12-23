@@ -637,8 +637,10 @@ Each invocation prints one JSON object:
   config would lock existing users out: users of a
   schema who lack its `x-identifier` property while a step on the login path
   collects it (it cannot tell who signs in with a password, so it counts them
-  all), users of a schema no flow uses any more, who cannot sign in at all
-  (the warning counts those with an SSO link on top), or users whose only
+  all), users of a schema no flow uses any more, who cannot sign in through a
+  flow (the warning counts those with an SSO link on top; a project that has no
+  flow and had none live draws its login itself and gets no such warning), or
+  users whose only
   credential is a method the release disables on their schema, such as a
   passkey once passkeys are off. Each lockout is listed in `warnings`, and a
   non-interactive run fails with `E_CONFIRMATION_REQUIRED`; `--force` deploys
@@ -674,9 +676,26 @@ Each invocation prints one JSON object:
   only warns about). Use it to answer "what does this check?" and to tell the
   developer what a change will be held to before you run it; it takes no
   `--accept`.
+  `data.login` says which login was walked: `flow` is the one Zitadel serves,
+  from the flow in `.zitadel/flows/`. `calls` is the sign-in calls an app's
+  server makes (`createSignIn`, `verifySignIn`, `createSignUp`), walked when
+  no flow is stored: it shows what the settings let people do, and nothing
+  about the app's pages. `app` is the pages the developer's app draws. When
+  the app draws its own sign-in pages, name it in `.zitadel/checks.json`, or
+  the run says nothing about them: `{ "app": { "command": "npm run build && npm start", "sign_in":
+  "/sign-in", "sign_up": "/sign-up", "account": "/account" } }`. The command
+  has to listen on `PORT` and gets the `ZITADEL_*` variables of the run's
+  project; `account` is a page that shows the signed-in person's email
+  address. It takes Playwright and its Chromium in that directory (`npm
+  install --save-dev playwright && npx playwright install chromium`). The
+  checks sign people up in the app, so an app with a database of its own needs
+  a test one in `command`. After building or changing such a login, run
+  `check` and fix the pages until it passes.
   What the project promises lives in `.zitadel/checks.json`, which `deploy`
   ignores; a promise a change removes fails as `promise:<name>` until it is
-  accepted:
+  accepted. To close sign-up, set `"open": false` in
+  `.zitadel/policies/sign_up.json`. Taking `register` out of a flow closes
+  that flow only, and the sign-in calls still create accounts.
   <https://preview.zitadel.com/docs/guides/check-login-changes.md> has the
   format and every check.
 - `preview` is `deploy` for a pull-request build: it deploys the release to the

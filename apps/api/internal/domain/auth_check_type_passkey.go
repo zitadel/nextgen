@@ -54,6 +54,10 @@ type AuthChallengePasskeyRegistration struct {
 	// the user row does not exist yet and is created when the attestation is
 	// verified.
 	Provisional bool
+	// WaitingUser is the account a sign-up creates once the attestation is
+	// verified, encrypted by the service that asked. Empty when the caller
+	// that verifies brings the account.
+	WaitingUser string `json:",omitempty"`
 	authChallenge
 }
 

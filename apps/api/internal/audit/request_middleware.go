@@ -167,6 +167,9 @@ func mcpFromRequest(r *http.Request) *domain.EventMCPMetadata {
 }
 
 func clientFromRequest(r *http.Request) *domain.EventClientMetadata {
+	if slot, ok := ActorSlotFromContext(r.Context()); ok && slot.Client != nil {
+		return slot.Client
+	}
 	var c domain.EventClientMetadata
 	if ua, ok := middleware.UserAgentFromContext(r.Context()); ok {
 		c.IP = ua.IP

@@ -382,7 +382,7 @@ not yet exposed.
 | Permission | Endpoints | Notes |
 |---|---|---|
 | `auth_attempt.read` | `GET /auth_attempts/{id}` | Operator/debug read. |
-| `auth_attempt.write` | `POST /auth_attempts`, `POST …/challenges`, `POST …/verify`, `POST …/handoff` | App plane. Session materialization is `session.write` (`POST /sessions/exchange`). |
+| `auth_attempt.write` | `POST /auth_attempts`, `POST …/challenges`, `POST …/verify`, `POST …/handoff`, `POST /sign_ins`, `POST /sign_ins/{attempt_id}/verify`, `POST /sign_ups` | App plane. Session materialization is `session.write` (`POST /sessions/exchange`). |
 
 ### Events
 

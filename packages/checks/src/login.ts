@@ -4,10 +4,13 @@
  *
  * Everything the checks know apart from this holds for any login: who has to
  * get in, what their session has to hold, what a change takes away. How
- * somebody walks one login is behind {@link Login}, and `flow/` holds the one
- * there is: the flow stored in `.zitadel/flows/`, walked over the Flow API.
+ * somebody walks one login is behind {@link Login}. There are three: `flow/`
+ * walks the flow stored in `.zitadel/flows/` over the Flow API, `calls/` walks
+ * the sign-in calls an app's server makes, and `app/` walks the pages of an
+ * app that draws its own login, in a browser.
  */
 import { SoftwareAuthenticator } from "./authenticator";
+import type { ConfigFacts } from "./configuration";
 import type { IdpDouble } from "./idp";
 import type { SessionFactor } from "./rules";
 import { Persona } from "./values";
@@ -21,14 +24,16 @@ export interface CheckTarget {
   origin: string;
   /** Stops every request when the run is cancelled. */
   signal?: AbortSignal;
+  /** The key a browser may name the project with, for an app that needs one. */
+  publishableKey?: string;
 }
 
 /** A login the checks can walk people through. */
 export interface Login {
   /**
    * Makes the login ready for one run. The project exists by then and holds
-   * no configuration yet; a run applies several, and one opened login serves
-   * them all.
+   * the first configuration of the run; a run applies several, and one opened
+   * login serves them all.
    *
    * @param target - The project the people sign in to.
    * @param idp - The stand-in every connection of the project is pointed at.
@@ -46,10 +51,21 @@ export interface OpenLogin {
 /**
  * Has one person sign up or sign in, choosing what someone who wants
  * `intent` and holds what `person` holds would choose, until they have a
- * session or cannot get any further. It never throws for a login that does
- * not let them in: that is a result.
+ * session or cannot get any further. `facts` is what the configuration in
+ * force says about people, for a login that does not say it itself. It never
+ * throws for a login that does not let them in: that is a result.
  */
-export type Walk = (person: Person, intent: JourneyIntent) => Promise<JourneyResult>;
+export type Walk = (
+  person: Person,
+  intent: JourneyIntent,
+  facts: UserFacts,
+) => Promise<JourneyResult>;
+
+/** What a configuration says about the people who sign in under it. */
+export type UserFacts = Pick<
+  ConfigFacts,
+  "properties" | "required" | "identifier" | "userType" | "passwordMinLength" | "connections"
+>;
 
 /** A credential a person can hold and a step can ask for. */
 export type Credential = "password" | "passkey";
@@ -83,7 +99,7 @@ export interface JourneyIntent {
   sso?: { slug: string; claims: Record<string, unknown> };
 }
 
-/** The step a walk could not get past, as the person saw it. */
+/** The step, or the app's page, a walk could not get past, as the person saw it. */
 export interface StuckStep {
   step: string;
   /**
@@ -92,8 +108,24 @@ export interface StuckStep {
    * there without a session. `left`: the only way on led out of what they
    * came for. `provider`: the step asked for a password or a passkey, and
    * they came for a provider no step before it had offered.
+   *
+   * On an app's pages also: `unmoved`: the page did not react to what they
+   * did. `circles`: it led back to where they had been. `crashed`: the app
+   * answered with a server error. `lost`: Zitadel signed them in and the app
+   * does not know them. `outside`: the app lets them in, and Zitadel has no
+   * session for them.
    */
-  why: "refused" | "nothing" | "ended" | "left" | "provider";
+  why:
+    | "refused"
+    | "nothing"
+    | "ended"
+    | "left"
+    | "provider"
+    | "unmoved"
+    | "circles"
+    | "crashed"
+    | "lost"
+    | "outside";
   /** The fields the step asked for, by name. */
   fields: string[];
   /** What the step offered. */

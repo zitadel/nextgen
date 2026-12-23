@@ -1,24 +1,12 @@
-import { cp, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import {
-  base,
-  expectedVerdict,
-  intent,
-  promised,
-  returning,
-  scenarios,
-  traps,
-  type Scenario,
-} from "../../examples/checks/scenarios";
+import { all, expectedVerdict, scenarioDirs, type Scenario } from "../../examples/checks/scenarios";
 import { bootLocalServer } from "../../src/lifecycle";
 import {
   listChecks,
   runChecks,
   type CheckReport,
-  type CheckStatus,
+  type CheckResult,
   type ListedCheck,
 } from "../../src/checks/index";
 
@@ -37,27 +25,65 @@ describe.skipIf(!serverBinary)("login outcome checks (real instance)", () => {
     await server?.stop();
   });
 
-  it.each([...scenarios, ...traps, ...intent, ...returning, ...promised])(
-    "$id: $change",
-    async (scenario) => {
-      const { report, listed } = await run(scenario, server.baseUrl);
-      expectListedAsRun(listed, report);
-      const titles = (status: CheckStatus) =>
-        report.results.filter((result) => result.status === status).map((result) => result.title);
-      expectTitles(titles("failed"), scenario.fails);
-      expectTitles(titles("unverified"), scenario.unverified ?? []);
-      expect([...report.accepted].sort()).toEqual([...(scenario.accepted ?? [])].sort());
-      const warned = report.results
-        .filter((result) => result.status === "passed" && result.warnings.length > 0)
-        .map((result) => result.id);
-      expect(warned).toEqual(expect.arrayContaining(scenario.warns ?? []));
-      for (const part of scenario.passes ?? []) {
-        expect(titles("passed").some((title) => title.includes(part))).toBe(true);
-      }
-      expect(report.verdict).toBe(expectedVerdict(scenario));
-    },
-  );
+  it.each(all)("$id: $change", async (scenario) => {
+    const { report, listed } = await run(scenario, server.baseUrl, "flow");
+    expectListedAsRun(listed, report);
+    expectOutcome(report.results, report, scenario);
+    expect(report.verdict).toBe(expectedVerdict(scenario));
+  });
+
+  // The same people on the calls an app's server makes. What comes out
+  // differently there is written down with the scenario.
+  it.concurrent.each(all)("over the sign-in calls, $id: $change", async (scenario) => {
+    const { report, listed } = await run(scenario, server.baseUrl, "calls");
+    expect(report.login).toBe("calls");
+    expectListedAsRun(listed, report);
+    const expected = { ...scenario, ...scenario.overCalls };
+    // A server whose calls know no identity provider cannot answer for one.
+    const providers = !report.results.some((result) =>
+      `${result.explanation} ${result.reason}`.includes(NO_PROVIDERS),
+    );
+    if (providers) {
+      expectOutcome(report.results, report, expected);
+      expect(report.verdict).toBe(expectedVerdict(expected));
+    } else {
+      const about = (text: string) => !/google|entra|microsoft/i.test(text);
+      expectOutcome(
+        report.results.filter(({ id, title }) => about(id) && about(title)),
+        { accepted: report.accepted.filter(about) },
+        {
+          fails: expected.fails.filter(about),
+          unverified: expected.unverified?.filter(about),
+          accepted: expected.accepted?.filter(about),
+          warns: expected.warns?.filter(about),
+          passes: expected.passes?.filter(about),
+        },
+      );
+    }
+  });
 });
+
+const NO_PROVIDERS = "do not know identity providers yet";
+
+/** What came out of a run is what the scenario says, and nothing else failed. */
+function expectOutcome(
+  results: CheckResult[],
+  { accepted }: Pick<CheckReport, "accepted">,
+  expected: Pick<Scenario, "fails" | "unverified" | "accepted" | "warns" | "passes">,
+): void {
+  const titles = (status: CheckResult["status"]) =>
+    results.filter((result) => result.status === status).map((result) => result.title);
+  expectTitles(titles("failed"), expected.fails);
+  expectTitles(titles("unverified"), expected.unverified ?? []);
+  expect([...accepted].sort()).toEqual([...(expected.accepted ?? [])].sort());
+  const warned = results
+    .filter((result) => result.status === "passed" && result.warnings.length > 0)
+    .map((result) => result.id);
+  expect(warned).toEqual(expect.arrayContaining(expected.warns ?? []));
+  for (const part of expected.passes ?? []) {
+    expect(titles("passed").some((title) => title.includes(part))).toBe(true);
+  }
+}
 
 /** Exactly the expected checks, each named by a part of its title. */
 function expectTitles(actual: string[], parts: string[]): void {
@@ -103,34 +129,16 @@ function expectListedAsRun(listed: ListedCheck[], report: CheckReport): void {
 async function run(
   scenario: Scenario,
   baseUrl: string,
+  login: "flow" | "calls",
 ): Promise<{ report: CheckReport; listed: ListedCheck[] }> {
-  const dir = await copyOfBase();
-  const before = scenario.before ? await copyOfBase() : base;
+  const { remove, ...dirs } = await scenarioDirs(scenario);
+  const { accept, revert } = scenario;
   try {
-    if (scenario.before) {
-      await scenario.before(before);
-    }
-    await scenario.edit(dir);
-    const baselineDir = scenario.alone ? undefined : before;
-    const listed = await listChecks({ configDir: dir, baselineDir, revert: scenario.revert });
-    const report = await runChecks({
-      configDir: dir,
-      baselineDir,
-      baseUrl,
-      accept: scenario.accept,
-      revert: scenario.revert,
-    });
-    return { report, listed };
+    return {
+      listed: await listChecks({ ...dirs, revert, login }),
+      report: await runChecks({ ...dirs, baseUrl, accept, revert, login }),
+    };
   } finally {
-    await rm(dir, { recursive: true, force: true });
-    if (before !== base) {
-      await rm(before, { recursive: true, force: true });
-    }
+    await remove();
   }
-}
-
-async function copyOfBase(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "checks-test-"));
-  await cp(base, dir, { recursive: true });
-  return dir;
 }

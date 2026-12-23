@@ -107,6 +107,13 @@ type ReportedListing = Readonly<{
   notes: readonly string[];
 }>;
 
+/** What a run says it walked, where that is not the login Zitadel serves. */
+const WALKED = {
+  app: "They walked your app's own pages in a browser.",
+  calls:
+    'They made the sign-in calls your app\'s server makes, and saw none of its pages. Name the app under "app" in .zitadel/checks.json to have those checked.',
+} as const;
+
 /** A run's checks as a terminal shows them, in the parts a rendering picks from. */
 export type DrawnChecks = Readonly<{
   /** A line per check, and under one that did not pass what belongs to it. */
@@ -136,7 +143,7 @@ export default class Check extends Telemetered(ChoosingServerCommand(BaseCommand
   static override description =
     `Check that people can still sign up and sign in under your local configuration.
 
-Reads .zitadel/, works out what its login has to let people do, and walks it as each of them: someone new, with a password and through each identity provider, and returning users by what they hold. With --baseline it also signs people up under the configuration from before the change, so you see whether they still get in. What .zitadel/checks.json promises is checked as well.
+Reads .zitadel/, works out what its login has to let people do, and walks it as each of them: someone new, with a password and through each identity provider, and returning users by what they hold. That is the login Zitadel serves, or the sign-in calls your app's server makes when no login flow is stored, or your app's own pages in a browser when .zitadel/checks.json names an "app". With --baseline it also signs people up under the configuration from before the change, so you see whether they still get in. What .zitadel/checks.json promises is checked as well.
 
 The checks run on a local server, in a project they create for themselves. Without --server they start a server for the run and stop it again. Nothing is deployed to your own project, and none of your files is changed. https://preview.zitadel.com/docs/guides/check-login-changes explains each result.
 
@@ -237,12 +244,14 @@ With --list nothing runs: it prints every check a run with the same flags would 
       checks_accepted: counts.accepted,
       baseline_source: sourceOfBaseline(flags.baseline),
       is_revert_checked: flags.revert === true,
+      walked_login: report.login,
       is_throwaway_server: run.throwaway,
       is_listed: false,
     });
 
     const data = {
       verdict: report.verdict,
+      login: report.login,
       counts,
       checks: report.results.map((check) => {
         return this.reported(check);
@@ -484,9 +493,10 @@ With --list nothing runs: it prints every check a run with the same flags would 
     ].filter((part) => {
       return part !== undefined;
     });
+    const walked = report.login === "flow" ? "" : ` ${WALKED[report.login]}`;
     const where = run.throwaway
-      ? "The checks ran on a local server started for them and stopped again. Your project was not touched."
-      : `The checks ran on ${run.server}, in a project of their own that stays there. Your project was not touched.`;
+      ? `The checks ran on a local server started for them and stopped again. Your project was not touched.${walked}`
+      : `The checks ran on ${run.server}, in a project of their own that stays there. Your project was not touched.${walked}`;
     return {
       // A check that did not pass ends on a blank line, which the last one
       // leaves to whatever follows the checks.

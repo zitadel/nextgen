@@ -96,6 +96,42 @@ describe("judgeSkipAttempt", () => {
     expect(verdict.note).toContain("no step offers a way around");
   });
 
+  it("passes when an app keeps the person out after the skip, in its own words", () => {
+    const { status, note } = judgeSkipAttempt({
+      ok: false,
+      factors: [],
+      skippedAt: "One more step (/passkey)",
+      turnedAway: true,
+      failure: "stuck at the same page",
+    });
+    expect(status).toBe("passed");
+    expect(note).toContain('took the skip link on "One more step (/passkey)" and did not get in');
+  });
+
+  it("says how somebody tried to get around it where there is no skip link", () => {
+    const { status, note } = judgeSkipAttempt({
+      ok: false,
+      factors: [],
+      skippedAt: "second factor",
+      skipped: "gave the first factor again",
+      turnedAway: true,
+      failure: "the server gives no session for the first factor alone",
+    });
+    expect(status).toBe("passed");
+    expect(note).toContain("gave the first factor again and did not get in");
+  });
+
+  it("fails when an app lets the person in, whatever Zitadel says", () => {
+    expect(
+      judgeSkipAttempt({
+        ok: false,
+        factors: [],
+        signedIn: true,
+        failure: '"/account" shows them as signed in',
+      }),
+    ).toEqual({ status: "failed", reason: '"/account" shows them as signed in' });
+  });
+
   it("is unverified, never passed, on a sign-in that stopped before the skip", () => {
     const broken = judgeSkipAttempt({
       ok: false,
@@ -136,7 +172,7 @@ describe("judgeClaim", () => {
       ...mapping,
       sent: undefined,
       stored: "typed",
-      askedOn: "register-sso",
+      askedOn: 'step "register-sso"',
     });
     expect(verdict.ok).toBe(false);
     expect(verdict.line).toContain('the person had to type it on step "register-sso"');

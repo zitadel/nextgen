@@ -31,6 +31,14 @@ export function formatReport(report: CheckReport): string {
       ", ",
     )} (${(report.durationMs / 1000).toFixed(1)} s)`,
   ];
+  if (report.login === "app" && report.results.some(({ group }) => group !== "apply")) {
+    lines.push("  Walked the app's own pages in a browser.");
+  }
+  if (report.login === "calls" && report.results.some(({ group }) => group !== "apply")) {
+    lines.push(
+      "  Walked the sign-in calls. What an app's own pages make of them is not part of it.",
+    );
+  }
   if (report.verdict === "unverified") {
     lines.push("  Nothing failed, and not everything could be checked, so this is not a pass.");
   }

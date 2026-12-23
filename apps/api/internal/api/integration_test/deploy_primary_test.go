@@ -22,11 +22,19 @@ const primaryOriginForTests = "https://deployed.acme.test"
 // again after publishing something the next request should serve.
 func deployPrimary(t *testing.T, projectID string) {
 	t.Helper()
+	deployPrimaryLeavingOut(t, projectID, func(domain.ReleasePointer) bool { return false })
+}
+
+// deployPrimaryLeavingOut deploys like deployPrimary, without the revisions
+// leaveOut names.
+func deployPrimaryLeavingOut(t *testing.T, projectID string, leaveOut func(domain.ReleasePointer) bool) {
+	t.Helper()
 	_, err := harness.EnsureProjectService(t).AddOrigin(t.Context(), projectID, domain.Origin{Pattern: primaryOriginForTests, Kind: domain.OriginKindPrimary})
 	require.NoError(t, err)
 	ctx := service.WithAuthzListUnrestricted(t.Context())
 	pointers, err := projectContent(t, ctx, projectID).Pointers()
 	require.NoError(t, err)
+	pointers = slices.DeleteFunc(pointers, leaveOut)
 	require.NotEmpty(t, pointers, "a deployment needs at least one revision")
 
 	created, err := harness.EnsureReleaseService(t).Create(t.Context(), service.CreateReleaseInput{

@@ -102,6 +102,34 @@ describe("readConfigFacts", () => {
     expect([...facts.properties.keys()]).toEqual(["email"]);
     expect(facts.places.schema).toBe(".zitadel/schemas/02-consumer.json");
   });
+
+  it("goes by the schema alone for an app that draws its own login", async () => {
+    const app = { command: "npm start", sign_in: "/sign-in", account: "/account" };
+    const schema = (password: boolean) =>
+      writeFile(
+        join(dir, ".zitadel", "schemas", "user.json"),
+        JSON.stringify({
+          objectType: "human-user",
+          "x-identifier": "email",
+          "x-auth-methods": { password: { enabled: password }, passkey: { enabled: true } },
+          properties: { email: { type: "string", format: "email" } },
+        }),
+      );
+
+    await schema(true);
+    // Without a flow nobody could create a passkey in the login Zitadel serves.
+    expect((await readConfigFacts(dir)).methods).toMatchObject({ password: true, passkey: false });
+    const facts = await readConfigFacts(dir, { kind: "app", app });
+    expect(facts.methods).toEqual({ password: true, passkey: true, passkeyAlone: false });
+    expect(facts.places.app).toBe(app);
+
+    await schema(false);
+    expect((await readConfigFacts(dir, { kind: "app", app })).methods).toEqual({
+      password: false,
+      passkey: true,
+      passkeyAlone: true,
+    });
+  });
 });
 
 describe("externalReferencedFiles", () => {

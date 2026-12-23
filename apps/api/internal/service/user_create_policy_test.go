@@ -105,7 +105,7 @@ func TestUserCreatePolicy_FailsClosed(t *testing.T) {
 	ctx := t.Context()
 	for name, resolver := range map[string]service.PolicyResolver{
 		"the policy cannot be read":                        failingPolicy{},
-		"a stored challenge the template no longer admits": userCreatePolicy{config: map[string]any{"challenge": "turnstile"}},
+		"a stored challenge the template no longer admits": userCreatePolicy{config: map[string]any{"challenge": "recaptcha"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			gate := newUserCreateGate(t, mustPolicyEngine(t), resolver)

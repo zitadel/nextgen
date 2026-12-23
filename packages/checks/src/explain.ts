@@ -10,6 +10,10 @@
  * as its explanation and gets no fix.
  */
 
+import type { AppSettings } from "./app/settings";
+import { PAGE_WALKS } from "./app/explain";
+import { CALL_WALKS } from "./calls/explain";
+import { CHECKS_FILE } from "./configuration";
 import type { Credential, StuckStep } from "./login";
 import { MFA_REFUSAL } from "./rules";
 
@@ -33,10 +37,16 @@ export interface Places {
   connections: ReadonlyMap<string, string>;
   /** The file of the schema people sign in with. */
   schema?: string;
+  /** The app whose pages were walked, when it draws the login itself. */
+  app?: AppSettings;
+  /** Whether the sign-in calls were walked, which no file of a flow is behind. */
+  calls?: true;
 }
 
 const AUTHENTICATION_POLICY = ".zitadel/policies/authentication.json";
-const CHECKS_FILE = ".zitadel/checks.json";
+
+/** What the login asks people on. A stored flow has steps, and any other login has pages. */
+export const screenOf = ({ app, calls }: Places): string => (app || calls ? "page" : "step");
 
 /** The flow file a step lives in; the only flow file when the step is not known. */
 function flowFile(places: Places, step?: string): string {
@@ -118,7 +128,7 @@ export interface WalkFailure {
   places: Places;
 }
 
-interface WalkRow {
+export interface WalkRow {
   /** The shape of failure the row is for; names it in the tests. */
   shape: string;
   when(failure: WalkFailure): boolean;
@@ -140,6 +150,16 @@ const asksFor = (stuck: StuckStep): string =>
  * explains it.
  */
 const WALKS: readonly WalkRow[] = [
+  {
+    shape: "there is no flow at all",
+    when: (failure) => failure.closed !== undefined && failure.places.flows.size === 0,
+    say: ({ closed }) => ({
+      explanation: `This configuration has no flow, so the login Zitadel serves lets nobody ${
+        closed === "register" ? "sign up" : "sign in"
+      }.`,
+      suggestedFix: `If your app draws its own login, name it in ${CHECKS_FILE} and the checks walk its pages instead: { "app": { "command": "npm run build && npm start", "sign_in": "/sign-in", "sign_up": "/sign-up", "account": "/account" } }. If it does not, add a flow under .zitadel/flows/.`,
+    }),
+  },
   {
     shape: "sign-up is closed",
     when: (failure) => failure.closed === "register",
@@ -290,12 +310,16 @@ const WALKS: readonly WalkRow[] = [
   },
 ];
 
-/** The names of the shapes the table of walks knows, in the order it tries them. */
+/** The names of the shapes each table of walks knows, in the order it tries them. */
 export const WALK_SHAPES: readonly string[] = WALKS.map((row) => row.shape);
+export const PAGE_SHAPES: readonly string[] = PAGE_WALKS.map((row) => row.shape);
+export const CALL_SHAPES: readonly string[] = CALL_WALKS.map((row) => row.shape);
 
 /** Explain a walk that did not end the way its check needs. */
 export function explainWalk(failure: WalkFailure): Explanation & { shape?: string } {
-  const row = WALKS.find((candidate) => candidate.when(failure));
+  const { app, calls } = failure.places;
+  const rows = app ? PAGE_WALKS : calls ? CALL_WALKS : WALKS;
+  const row = rows.find((candidate) => candidate.when(failure));
   return row ? { ...row.say(failure), shape: row.shape } : inItsOwnWords(failure.failure);
 }
 
@@ -329,6 +353,9 @@ export type Finding =
       filled: boolean;
     };
 
+const SECOND_FACTOR_FIRST =
+  "Have the app treat someone as signed in only once Zitadel says nothing is missing from their sign-in.";
+
 const WAY_NAMES: Record<string, string> = {
   password: "a password",
   passkey: "a passkey",
@@ -355,15 +382,23 @@ export function explainFinding(finding: Finding, places: Places): Explanation {
       return {
         explanation: `MFA is on, and the session holds only ${
           finding.methods.join(" + ") || "the identifier"
-        }: the flow ended without a second factor and the server let it through.`,
+        }: ${
+          places.app
+            ? "the app let the person in before they showed a second factor"
+            : `${places.calls ? "the sign-in" : "the flow"} ended without a second factor and the server let it through`
+        }.`,
+        ...(places.app ? { suggestedFix: SECOND_FACTOR_FIRST } : {}),
       };
     case "missing_property": {
       const schema = places.schema ?? "the user schema";
       return {
-        explanation: `The new user has no "${finding.property}", which ${schema} requires: no step of sign-up asks for it${
+        explanation: `The new user has no "${finding.property}", which ${schema} requires: no ${screenOf(places)} of sign-up asks for it${
           finding.provider ? ` and ${finding.provider} does not supply it` : ""
         }.`,
-        suggestedFix: `Add "${finding.property}" to "fields" of a step people pass when they sign up, or take it out of "required" in ${schema}.`,
+        suggestedFix:
+          places.app || places.calls
+            ? `Ask for "${finding.property}" when people sign up, or take it out of "required" in ${schema}.`
+            : `Add "${finding.property}" to "fields" of a step people pass when they sign up, or take it out of "required" in ${schema}.`,
       };
     }
     case "claim":
@@ -374,8 +409,9 @@ export function explainFinding(finding: Finding, places: Places): Explanation {
 function explainClaim(finding: Extract<Finding, { kind: "claim" }>, places: Places): Explanation {
   const { property, claim, provider, providerName, askedOn } = finding;
   const file = connectionFile(places, provider);
+  const kind = screenOf(places);
   const consequence = askedOn
-    ? ` and the person has to type it on step "${askedOn}"`
+    ? ` and the person has to type it on ${kind} "${askedOn}"`
     : finding.filled
       ? ""
       : " and it stays empty";
@@ -396,7 +432,7 @@ function explainClaim(finding: Extract<Finding, { kind: "claim" }>, places: Plac
   }
   return {
     explanation: `${provider} sent the claim "${claim}", and the user ended up with another value in "${property}"${
-      askedOn ? `: step "${askedOn}" had the person type it` : ""
+      askedOn ? `: ${kind} "${askedOn}" had the person type it` : ""
     }.`,
   };
 }
@@ -473,6 +509,21 @@ export function explainFloor(attempt: {
 }): Explanation {
   const { skippedAt, places } = attempt;
   const session = attempt.methods.join(" + ") || "the identifier";
+  if (attempt.status === "failed" && places.app) {
+    const how =
+      attempt.methods.length > 0 ? `with only ${session}` : "before Zitadel had a session for them";
+    return {
+      explanation: skippedAt
+        ? `MFA is on, and someone who took the skip link on page "${skippedAt}" got in ${how}. The second factor can be skipped.`
+        : `MFA is on, and the app let someone in ${how}. They had not shown a second factor yet.`,
+      suggestedFix: SECOND_FACTOR_FIRST,
+    };
+  }
+  if (attempt.status === "failed" && places.calls) {
+    return {
+      explanation: `MFA is on, and the server gave someone a session with only ${session}.`,
+    };
+  }
   if (attempt.status === "failed") {
     return skippedAt
       ? {
@@ -487,8 +538,14 @@ export function explainFloor(attempt: {
   const stopped = attempt.failure ?? "no reason given";
   return {
     explanation: skippedAt
-      ? `After the skip link on step "${skippedAt}" the sign-in stopped for another reason than the MFA refusal (${stopped}), so this run does not show that MFA holds.`
-      : `The sign-in stopped before any skip link could be tried (${stopped}), so this run does not show that MFA holds.`,
+      ? `After ${
+          places.calls
+            ? "someone gave the first factor again"
+            : `the skip link on ${screenOf(places)} "${skippedAt}"`
+        } the sign-in stopped for another reason than the MFA refusal (${stopped}), so this run does not show that MFA holds.`
+      : `The sign-in stopped before ${
+          places.calls ? "anyone came to a second factor" : "any skip link could be tried"
+        } (${stopped}), so this run does not show that MFA holds.`,
     suggestedFix:
       "Fix what stops the sign-in first. The check can tell once someone gets as far as the second factor.",
   };
@@ -532,21 +589,30 @@ export function explainPromiseBreak(broken: PromiseBreak, places: Places): Expla
     case "got_in":
       return {
         explanation: `The promise says this must end in a refusal, and the person got in (signed in with ${broken.session}).`,
-        suggestedFix: `Close that way in. If the promise is over instead, accept this check by name and take the promise out of ${CHECKS_FILE}.`,
+        suggestedFix: `Close that way in${
+          places.calls
+            ? ': "open": false in .zitadel/policies/sign_up.json closes sign-up for every login'
+            : ""
+        }. If the promise is over instead, accept this check by name and take the promise out of ${CHECKS_FILE}.`,
       };
     case "not_enrolled":
       return {
-        explanation: `The person got in without creating a ${broken.credential} (signed in with ${broken.session}): no step on the way had them create one.`,
-        suggestedFix:
-          broken.credential === "passkey"
-            ? `Add an action of kind "passkey_register" to a step these people pass when they sign in, in ${flowFile(places)}.`
-            : `Add a step to ${flowFile(places)} that has these people choose a password when they sign in.`,
+        explanation: `The person got in without creating a ${broken.credential} (signed in with ${broken.session}): no ${screenOf(places)} on the way had them create one.`,
+        suggestedFix: places.app
+          ? `Have the app offer to create a ${broken.credential} to these people when they sign in.`
+          : places.calls
+            ? broken.credential === "passkey"
+              ? `Require a second factor ("mfa_enforced" in ${AUTHENTICATION_POLICY}): the sign-in then has everyone without one create a passkey.`
+              : "Have the app offer to choose a password to these people."
+            : broken.credential === "passkey"
+              ? `Add an action of kind "passkey_register" to a step these people pass when they sign in, in ${flowFile(places)}.`
+              : `Add a step to ${flowFile(places)} that has these people choose a password when they sign in.`,
       };
     case "not_from_provider": {
       const file = broken.connection ? connectionFile(places, broken.connection) : undefined;
       return {
         explanation: broken.askedOn
-          ? `"${broken.property}" did not come from the provider: the person had to type it on step "${broken.askedOn}".`
+          ? `"${broken.property}" did not come from the provider: the person had to type it on ${screenOf(places)} "${broken.askedOn}".`
           : `"${broken.property}" did not come from the provider: no claim landed in it.`,
         suggestedFix: `Map a claim the provider sends to "${broken.property}" under "claim_mapping"${
           file ? ` in ${file}` : " of the connection"

@@ -15,6 +15,7 @@ type Handler struct {
 
 	flowService           service.FlowService
 	authAttemptService    service.AuthAttemptService
+	signInService         service.SignInService
 	sessionService        service.SessionService
 	projectService        service.ProjectService
 	userService           service.UserService

@@ -1032,10 +1032,31 @@ describe("lockoutStep", () => {
       ]);
     });
 
-    it("warns about every user when the release carries no flow definitions, as it serves no sign-in", async ({
+    it("warns about nobody when no flow is live either, as the application draws its login", async ({
       server,
     }) => {
-      aPlatform(server, { users: [aUser("u1", "human-user")], linked: ["u1"] });
+      aPlatform(server, {
+        users: [aUser("u1", "human-user")],
+        listing: [{ id: HUMAN, schema: aUserSchema() }],
+        pinned: [HUMAN],
+        pinsNoFlow: true,
+      });
+      const context = aStepContext({
+        config: aConfig({ schemas: { "1.json": aUserSchema() } }),
+      });
+
+      const said = await everythingSaid(context);
+
+      expect(said).toEqual([]);
+    });
+
+    it("warns about every user when the release removes the live flow", async ({ server }) => {
+      aPlatform(server, {
+        users: [aUser("u1", "human-user")],
+        linked: ["u1"],
+        listing: [{ id: HUMAN, schema: aUserSchema() }],
+        pinned: [HUMAN],
+      });
       const context = aStepContext({
         config: aConfig({ schemas: { "1.json": withoutIdentifier("employee") } }),
       });
@@ -1893,12 +1914,14 @@ describe("lockoutStep", () => {
       ]);
     });
 
-    it("takes no method as live when the live release pins no flow", async ({ server }) => {
+    it("takes the methods as live when the live release pins no flow, as the application draws its login", async ({
+      server,
+    }) => {
       aPlatform(server, {
         users,
         listing: [
-          { id: "sch_newest", schema: enabling("password", "passkey") },
-          { id: "sch_pinned", schema: enabling("password") },
+          { id: "sch_newest", schema: enabling("password") },
+          { id: "sch_pinned", schema: enabling("password", "passkey") },
         ],
         pinned: ["sch_pinned"],
         pinsNoFlow: true,
@@ -1907,13 +1930,12 @@ describe("lockoutStep", () => {
       const context = aStepContext({
         config: aConfig({
           schemas: { "1.json": enabling("password") },
-          flows: { "1.json": aLoginFlow() },
         }),
       });
 
       const said = await everythingSaid(context);
 
-      expect(said).toEqual([]);
+      expect(said).toEqual([expect.stringContaining("can only sign in with passkey")]);
     });
 
     it("asks to keep both methods when two are disabled", async ({ server }) => {

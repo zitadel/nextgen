@@ -159,8 +159,14 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "Check that the server binary exists and can be run, or reinstall @zitadel/cli.",
     next: [suggestedCommandOf(PM.named("npm").add([`${CliPackage.NAME}@latest`]))],
   },
+  "checks-no-app": {
+    hint: 'Make the command under "app" in .zitadel/checks.json start your app on the port in PORT, then run the checks again.',
+  },
   "checks-no-baseline": {
     hint: "Name a folder that holds the .zitadel/ folder from before the change, or a commit that has it as git:<ref>, such as git:HEAD.",
+  },
+  "checks-no-browser": {
+    hint: "Install Playwright in this directory, then run the checks again. Only an app that draws its own login needs it.",
   },
   "checks-no-configuration": {
     hint: "Run the checks in the directory of a project, or name it with --cwd. Creating a project writes its .zitadel/ folder.",

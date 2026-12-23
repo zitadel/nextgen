@@ -3,7 +3,7 @@ import { createHash, createPublicKey, pbkdf2Sync, verify } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { SoftwareAuthenticator } from "../../src/authenticator";
-import { solveSignupPow } from "../../src/flow/pow";
+import { solveSignupPow } from "../../src/pow";
 import { Persona, generate, makePassword } from "../../src/values";
 
 describe("generate", () => {
@@ -134,5 +134,29 @@ describe("SoftwareAuthenticator", () => {
     expect(
       verify("sha256", Buffer.concat([data, clientHash]), key, Buffer.from(signature, "base64url")),
     ).toBe(true);
+  });
+
+  it("carries its passkeys into a browser and back", () => {
+    const mine = new SoftwareAuthenticator("http://localhost:3000");
+    const { id } = mine.create({
+      publicKey: { challenge: "c1", rp: { id: "localhost" }, user: { id: "dXNlcg" } },
+    }) as { id: string };
+    const held = mine.export().map((passkey) => ({ ...passkey, signCount: 7 }));
+
+    const other = new SoftwareAuthenticator("http://localhost:3000");
+    other.import(held);
+
+    expect(held).toMatchObject([
+      { credentialId: Buffer.from(id, "base64url").toString("base64"), rpId: "localhost" },
+    ]);
+    expect(other.export()).toEqual(held);
+    const asserted = other.get({ publicKey: { challenge: "c2" } }) as {
+      id: string;
+      response: { userHandle: string };
+    };
+    expect(asserted).toMatchObject({ id, response: { userHandle: "dXNlcg" } });
+
+    other.import([]);
+    expect(other.hasCredential()).toBe(false);
   });
 });

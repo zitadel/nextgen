@@ -542,6 +542,26 @@ func TestFlowStateMachine_Render_SSOCreationDisabledRendersStepError(t *testing.
 	assert.True(t, result.Reseal)
 }
 
+// A stranger gets no account while sign-up is closed: nothing is created, and
+// the row stays parked.
+func TestFlowStateMachine_Render_SSOSignUpClosedCreatesNothing(t *testing.T) {
+	t.Parallel()
+	w, def, state := ssoRenderWorld(t)
+	parked := unlinkedParked(completeClaims())
+	parked.SignUpClosed = true
+	w.expectParked(parked, nil)
+	w.ssoIdentities.EXPECT().FindUniqueOwner(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).Times(3)
+	w.ssoIdentities.EXPECT().CreateLinked(gomock.Any(), gomock.Any()).Times(0)
+
+	result, err := w.sm.Render(t.Context(), served(def), state)
+	require.NoError(t, err)
+	assert.Equal(t, "credentials", result.Step.Name)
+	require.NotNil(t, result.Step.Error)
+	assert.Equal(t, flowengine.StepErrorSSOCreationDisabled, *result.Step.Error)
+	assert.Empty(t, result.State.CollectedData.UserID)
+	assert.Empty(t, result.HandoffToken)
+}
+
 func TestFlowStateMachine_Render_SSOParkedErrorRendersStepError(t *testing.T) {
 	t.Parallel()
 	w, def, state := ssoRenderWorld(t)
@@ -2532,6 +2552,13 @@ func TestFlowStateMachine_Process_SSOCollectionStepErrors(t *testing.T) {
 				w.expectCreateLinked(complete, "", "", domain.ErrUserPasswordPolicyViolation(map[string]any{"max_length": int64(64)}))
 			},
 			wantErr: "error.x-auth-methods#password_max_length",
+		},
+		"sign-up closed while the user filled the form in": {
+			expect: func(w *flowTestWorld) {
+				probeMisses(w)
+				w.expectCreateLinked(complete, "", "", domain.ErrSignUpClosed())
+			},
+			wantErr: flowengine.StepErrorSSOCreationDisabled,
 		},
 		"taken value without an owner": {
 			expect: func(w *flowTestWorld) {

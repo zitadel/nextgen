@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 
+import type { SchemaProperty } from "./configuration";
+
 /** A value a login asks someone for, with the rules it has to meet. */
 export interface AskedField {
   name: string;
@@ -19,6 +21,28 @@ export interface AskedField {
     max_length?: number;
     enum?: unknown[];
     const?: unknown;
+  };
+}
+
+/** What a login that asks for `property` asks, read off its definition in the user schema. */
+export function fieldFor(property: string, definition: SchemaProperty = {}): AskedField {
+  return {
+    name: property,
+    type:
+      definition.format === "email"
+        ? "email"
+        : definition.type === "boolean"
+          ? "checkbox"
+          : definition.type === "number" || definition.type === "integer"
+            ? "number"
+            : "text",
+    validation: {
+      format: definition.format,
+      enum: definition.enum,
+      const: definition.const,
+      min_length: definition.minLength,
+      max_length: definition.maxLength,
+    },
   };
 }
 

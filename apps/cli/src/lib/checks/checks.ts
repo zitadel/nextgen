@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import {
+  AppError,
   ApplyRefusal,
   type ApplyRequest,
   type CheckOptions,
@@ -137,7 +138,8 @@ export class Checks {
    * @param request - What to compare with, what to accept, and where to run.
    * @returns The report, and the server it was made on.
    * @throws {ChecksError} When the folder has no configuration, the baseline cannot be found,
-   *   a file of either cannot be read, or the throwaway server does not start.
+   *   a file of either cannot be read, the throwaway server does not start, or the app that
+   *   draws the login cannot be walked.
    * @throws {BackendError} When the server the checks run on does not answer as a Zitadel server.
    */
   async run(request: CheckRequest): Promise<CheckRun> {
@@ -158,7 +160,7 @@ export class Checks {
             revert: request.revert,
           });
         } catch (error) {
-          throw unreadable(error, request.baseline) ?? translateFailure(error);
+          throw unreadable(error, request.baseline) ?? unwalkable(error) ?? translateFailure(error);
         }
       });
     });
@@ -424,6 +426,25 @@ function unreadable(error: unknown, baseline: Baseline | undefined): ChecksError
     "checks-unreadable",
     `The checks cannot read ${fileOf(error, baseline)}: ${error.problem}`,
   );
+}
+
+/**
+ * What the engine threw, as the failure of an app that cannot be walked.
+ *
+ * @param error - What the engine threw.
+ * @returns The failure to throw, or nothing when the engine threw something else.
+ */
+function unwalkable(error: unknown): ChecksError | undefined {
+  if (!(error instanceof AppError)) {
+    return undefined;
+  }
+  const { kind, message, output } = error;
+  const said = `The checks could not open your app's login: ${message}`;
+  if (kind === "browser") {
+    return new ChecksError("checks-no-browser", said);
+  }
+  // What it printed is the only trace of why, as the app is gone by now.
+  return new ChecksError("checks-no-app", said, { output: output ?? null });
 }
 
 /**

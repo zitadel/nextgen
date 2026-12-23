@@ -1,6 +1,7 @@
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
 import type { CheckTarget } from "../login";
+import type { PowChallenge } from "../pow";
 import type { AskedField } from "../values";
 
 /**
@@ -25,16 +26,6 @@ export interface FlowStep {
   gates: Record<string, { kind: string; provider: string; challenge?: PowChallenge }>;
   sso_providers?: { id: string; name: string }[];
   challenge?: { challenge_id: string; method: string; options: Record<string, unknown> };
-}
-
-export interface PowChallenge {
-  protocol: string;
-  challenge_id: string;
-  profile_id: string;
-  salt: string;
-  nonce: string;
-  key_prefix: string;
-  expires_at: string;
 }
 
 export interface FlowResponse {

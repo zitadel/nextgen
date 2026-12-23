@@ -1,17 +1,19 @@
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
+import { chooseAction, describeLack, lacking } from "../choose";
 import type { IdpDouble } from "../idp";
 import type {
   CheckTarget,
   Credential,
-  Holds,
   JourneyIntent,
   JourneyResult,
   Person,
   StuckStep,
 } from "../login";
-import type { SessionFactor } from "../rules";
-import { asksForHeldPassword, isCredentialField } from "../values";
+import { solveSignupPow } from "../pow";
+import { visitProvider } from "../provider";
+import { readSession, type SignedIn, type WireSession } from "../session";
+import { isCredentialField } from "../values";
 import {
   FlowCallError,
   FlowDriver,
@@ -19,7 +21,6 @@ import {
   type FlowStep,
   type SubmitInput,
 } from "./driver";
-import { solveSignupPow } from "./pow";
 
 const MAX_HOPS = 14;
 
@@ -220,112 +221,6 @@ export async function walkFlow(
   }
 }
 
-/** What a step can be answered with, or why this person cannot answer it. */
-export type Choice =
-  | {
-      action: string;
-      /** A skip link taken to dodge the second factor. */
-      skips?: boolean;
-      /** A link taken because nothing else on the step was open to them. */
-      detour?: boolean;
-    }
-  | { stuck: string };
-
-/** Links that leave what the person came for; never a way in. */
-const LEAVES = /^(register|sign_?up|sign_?in|log_?in)$/i;
-
-/**
- * What a person who wants to get in picks, given what they hold. The primary
- * submit when the step has one and they can answer it. On a passkey step,
- * their passkey if they hold one, else create one, else skip. Someone without
- * a password takes their passkey wherever a step offers it and never types a
- * password they do not have. When nothing else is open, a link that stays in
- * the flow (`Use email instead`); links that leave the purpose (`register`,
- * `sign_in`) are never taken.
- */
-export function chooseAction(
-  step: FlowStep,
-  holds: Holds,
-  intent: JourneyIntent,
-  detours: ReadonlySet<string> = new Set(),
-): Choice {
-  const byKind = (kind: string) => step.actions.find((action) => action.kind === kind);
-  const skip = step.actions.find(
-    (action) => action.kind === "navigate" && /skip|later/i.test(action.name),
-  );
-  if (intent.skipSecondFactor && skip && step.fields.length === 0) {
-    return { action: skip.name, skips: true };
-  }
-  const passkey = byKind("passkey");
-  const register = byKind("passkey_register");
-  const lacksPassword =
-    !holds.password && step.fields.some((field) => asksForHeldPassword(field, intent.purpose));
-  if (passkey && holds.passkey && (step.fields.length === 0 || !holds.password)) {
-    return { action: passkey.name };
-  }
-  if (register && step.fields.length === 0) {
-    return { action: register.name };
-  }
-  const submit =
-    step.actions.find((action) => action.kind === "submit" && action.primary) ?? byKind("submit");
-  if (submit && !lacksPassword) {
-    return { action: submit.name };
-  }
-  if (register && !lacksPassword) {
-    return { action: register.name };
-  }
-  if (passkey && holds.passkey) {
-    return { action: passkey.name };
-  }
-  if (skip) {
-    return { action: skip.name };
-  }
-  const detour = step.actions.find(
-    (action) =>
-      action.kind === "navigate" &&
-      !LEAVES.test(action.name) &&
-      !detours.has(`${step.name}:${action.name}`),
-  );
-  if (detour) {
-    return { action: detour.name, detour: true };
-  }
-  const lacks = lacking(step, holds, intent.purpose);
-  return {
-    stuck:
-      lacks.length > 0
-        ? `step "${step.name}": ${describeLack(step, lacks)} (${describeActions(step)})`
-        : `step "${step.name}" offers nothing this person can do (${describeActions(step)})`,
-  };
-}
-
-/**
- * What a step asks for that the person does not have: a password it checks,
- * or a passkey on a step that takes nothing else.
- */
-export function lacking(step: FlowStep, holds: Holds, purpose: string): Credential[] {
-  const lacks: Credential[] = [];
-  if (!holds.password && step.fields.some((field) => asksForHeldPassword(field, purpose))) {
-    lacks.push("password");
-  }
-  const kinds = step.actions.map((action) => action.kind);
-  const passkeyOnly =
-    kinds.includes("passkey") && step.fields.length === 0 && !kinds.includes("submit");
-  if (!holds.passkey && (passkeyOnly || step.challenge?.method === "passkey")) {
-    lacks.push("passkey");
-  }
-  return lacks;
-}
-
-function describeLack(step: FlowStep, lacks: Credential[]): string {
-  const creates = step.actions.some((action) => action.kind === "passkey_register");
-  const parts = lacks.map((lack) =>
-    lack === "passkey" && !creates
-      ? "a passkey, which this person does not have and the step offers no way to create"
-      : `a ${lack}, which this person does not have`,
-  );
-  return `it asks for ${parts.join(" and for ")}`;
-}
-
 async function gateProofs(
   driver: FlowDriver,
   step: FlowStep,
@@ -366,30 +261,11 @@ async function providerSignIn(
       `submitting ${slug} returned step "${started.step.name}" without a provider redirect`,
     );
   }
-  const atProvider = await fetch(authorize, { redirect: "manual", signal: target.signal });
-  const callback = new URL(atProvider.headers.get("location") ?? "");
-  // The redirect URI is the app's `/__nextgen/idp/<slug>/callback`; the app
-  // proxies it to the server's own path, which the check calls directly.
-  const upstream = new URL(
-    `${apiBaseUrl(target.baseUrl).replace(/\/api\/v1$/, "")}/idp/${slug}/callback`,
-  );
-  upstream.search = callback.search;
-  const returned = await fetch(upstream, {
-    redirect: "manual",
-    headers: { cookie: driver.cookieHeader(), origin: target.origin },
-    signal: target.signal,
-  });
-  driver.absorb(returned);
-  if (returned.status >= 400) {
-    throw new Error(`the ${slug} callback answered ${returned.status}`);
-  }
+  driver.absorb(await visitProvider(target, slug, authorize, driver.cookieHeader()));
   return driver.current();
 }
 
-async function exchange(
-  target: CheckTarget,
-  handoffToken: string,
-): Promise<{ userId?: string; factors: SessionFactor[] }> {
+async function exchange(target: CheckTarget, handoffToken: string): Promise<SignedIn> {
   const response = await fetch(
     `${apiBaseUrl(target.baseUrl)}/projects/${encodeURIComponent(target.projectId)}/sessions/exchange`,
     {
@@ -404,26 +280,10 @@ async function exchange(
     },
   );
   const body = (await response.json().catch(() => undefined)) as
-    | {
-        session?: {
-          user_id?: string | null;
-          factors?: { method: string; payload?: { user_verified?: boolean } }[];
-        };
-      }
+    | { session?: WireSession }
     | undefined;
   if (!response.ok || !body?.session) {
     throw new Error(`exchanging the handoff answered ${response.status}`);
   }
-  return {
-    userId: body.session.user_id ?? undefined,
-    factors: (body.session.factors ?? []).map((factor) => ({
-      method: factor.method,
-      userVerified: factor.payload?.user_verified,
-    })),
-  };
-}
-
-function describeActions(step: FlowStep): string {
-  const actions = step.actions.map((action) => `${action.name}:${action.kind}`).join(", ");
-  return `actions ${actions || "none"}`;
+  return readSession(body.session);
 }

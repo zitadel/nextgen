@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { Places } from "./explain";
+import type { ChosenLogin } from "./logins";
 import { signUpWithoutPassword, type CredentialMethods, type FlowShape } from "./profiles";
 
 /**
@@ -33,6 +34,9 @@ export class ConfigurationError extends Error {
   }
 }
 
+/** What the checks are told beside the configuration, from the folder that holds `.zitadel/`. */
+export const CHECKS_FILE = ".zitadel/checks.json";
+
 export interface SchemaProperty {
   type?: string;
   format?: string;
@@ -47,6 +51,8 @@ export interface ConnectionInfo {
   /** Where the connection is defined, from the folder that holds `.zitadel/`. */
   file: string;
   template?: string;
+  /** What a login's button calls it. */
+  displayName?: string;
   claimMapping: Record<string, string>;
   verifiedClaims: Record<string, string | true>;
   /** The scopes the connection asks for; unset means the server's default. */
@@ -125,6 +131,7 @@ async function readConnections(configDir: string): Promise<ConnectionInfo[]> {
       slug: string;
       protocol?: string;
       template?: string;
+      display_name?: string;
       claim_mapping?: Record<string, string>;
       verified_claims?: Record<string, string | true>;
       oidc?: { scopes?: string[] };
@@ -134,6 +141,7 @@ async function readConnections(configDir: string): Promise<ConnectionInfo[]> {
         slug: parsed.slug,
         file,
         template: parsed.template,
+        displayName: parsed.display_name,
         claimMapping: parsed.claim_mapping ?? {},
         verifiedClaims: parsed.verified_claims ?? {},
         scopes: parsed.oidc?.scopes,
@@ -147,8 +155,15 @@ async function readConnections(configDir: string): Promise<ConnectionInfo[]> {
  * Read the facts the checks derive from `.zitadel/`. Kept in one module so the
  * on-disk layout of schemas, login flows, policies and connections is read in
  * one place.
+ *
+ * @param configDir - The folder that holds `.zitadel/`.
+ * @param login - The login that is walked. What the stored flow lets people do
+ *   says nothing about any other.
  */
-export async function readConfigFacts(configDir: string): Promise<ConfigFacts> {
+export async function readConfigFacts(
+  configDir: string,
+  { kind, app }: ChosenLogin = { kind: "flow" },
+): Promise<ConfigFacts> {
   const flowFiles = await readJsonFiles<FlowShape & { user_schema?: string }>(configDir, "flows");
   const flows = flowFiles.map(({ content }) => content);
   const schemaFiles = await readJsonFiles<RawSchema>(configDir, "schemas");
@@ -181,11 +196,14 @@ export async function readConfigFacts(configDir: string): Promise<ConfigFacts> {
 
   // A passkey is something a user can come to hold only where a step lets
   // them create one; the default schema enables passkeys for every project.
-  const createsPasskeys = flows.some((flow) =>
-    (flow.steps ?? []).some((step) =>
-      (step.actions ?? []).some((action) => action.kind === "passkey_register"),
-    ),
-  );
+  // Without a stored flow nothing says beforehand, so the schema decides alone.
+  const createsPasskeys =
+    kind !== "flow" ||
+    flows.some((flow) =>
+      (flow.steps ?? []).some((step) =>
+        (step.actions ?? []).some((action) => action.kind === "passkey_register"),
+      ),
+    );
   const stepFiles = new Map<string, string>();
   for (const { file, content } of flowFiles) {
     for (const step of content.steps ?? []) {
@@ -219,7 +237,12 @@ export async function readConfigFacts(configDir: string): Promise<ConfigFacts> {
     methods: {
       password: enabled.password,
       passkey: enabled.passkey && createsPasskeys,
-      passkeyAlone: !enabled.password || flows.some(signUpWithoutPassword),
+      // The calls sign up whoever brings a passkey and no password. Whether an
+      // app's pages do is not known.
+      passkeyAlone:
+        !enabled.password ||
+        kind === "calls" ||
+        (kind === "flow" && flows.some(signUpWithoutPassword)),
     },
     userType,
     identifier,
@@ -228,8 +251,16 @@ export async function readConfigFacts(configDir: string): Promise<ConfigFacts> {
       flows: stepFiles,
       connections: new Map(connections.map(({ slug, file }) => [slug, file])),
       ...(schemaFile ? { schema: schemaFile } : {}),
+      ...(app ? { app } : {}),
+      ...(kind === "calls" ? { calls: true } : {}),
     },
   };
+}
+
+/** Whether a configuration stores a flow, which the login Zitadel serves needs. */
+export async function hasFlows(configDir: string): Promise<boolean> {
+  const files = await readdir(join(configDir, ".zitadel", "flows")).catch(() => [] as string[]);
+  return files.some((name) => name.endsWith(".json"));
 }
 
 /**

@@ -258,7 +258,8 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		// The refused calls wrote nothing onto the internal attempt...
 		after, err := stmts.GetAuthAttemptByID(t.Context(), projectID, string(begun.RegistrationID))
 		require.NoError(t, err)
-		assert.Equal(t, before.Checks, after.Checks, "a refused call must not change the internal attempt's checks")
+		// The checks come back in no particular order.
+		assert.ElementsMatch(t, before.Checks, after.Checks, "a refused call must not change the internal attempt's checks")
 
 		// ...and the enrollment still finishes.
 		finished, err := client.CompleteUserPasskeyRegistration(t.Context(), &api.FinishUserPasskeyRegistrationRequest{

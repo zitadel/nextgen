@@ -79,6 +79,9 @@ type SSOParkedIdentity struct {
 	// Verified is keyed by user-schema property.
 	Verified         map[string]bool
 	CreationDisabled bool
+	// SignUpClosed is set for an identity without a link while the project's
+	// sign_up policy keeps sign-up closed.
+	SignUpClosed bool
 	// Link is nil when the subject has no identity link on the connection.
 	Link *SSOLinkedUser
 	// BoundUserID is set when a previous request already bound the attempt
