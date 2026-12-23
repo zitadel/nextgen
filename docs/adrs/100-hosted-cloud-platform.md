@@ -18,7 +18,7 @@
 ## Context
 
 - The hosted cloud is one Vercel project, `cloud`, built from this
-  repository's `vercel.json`: the Go server in `fra1`, the console, the docs,
+  repository's `vercel.json`: the Go server in `fra1`, in a container, the console, the docs,
   the website, `cloud-functions` and two static services. Its database is
   PlanetScale Postgres in AWS `eu-central-1`.
 - The team is small and builds with agents. Every tool is one more sign-in,
@@ -33,7 +33,7 @@
 
 | Job | Tool |
 |---|---|
-| Compute, CDN, WAF, bot checks, cron | Vercel (Pro) |
+| Compute, one always-on daemon for background jobs, CDN, WAF, bot checks, cron | Vercel (Pro) |
 | Source, CI, releases | GitHub (Actions, merge queue, Changesets) |
 | Database | PlanetScale Postgres |
 | Logs, traces, metrics, business and product events | Axiom (EU) |
@@ -108,7 +108,7 @@ the list, the break-glass logins and offboarding.
 | Static IPs, private links | A database vendor requires an IP allowlist |
 | Vercel Observability Plus | We want Vercel's own queries or alerts |
 | SAML or SCIM for Vercel and GitHub | Offboarding by hand stops being a five-minute task |
-| The Go server off Vercel | Long-running processes, processing in Switzerland, more than about 100 million requests a month, or Vercel's limits (no `os/exec`, an instance that runs only while a request does) cost more than a move |
+| The Go server off Vercel | Long-running processes, processing in Switzerland, more than about 100 million requests a month, or Vercel's limits (a container stops after 5 idle minutes, containers and daemons are in beta) cost more than a move |
 | A second cloud | Never for hosting itself: the self-hosted server is the exit path |
 
 ## Consequences
@@ -146,3 +146,23 @@ the list, the break-glass logins and offboarding.
   2026; the cells design on Postgres replaced them.
 - **A data warehouse (BigQuery, Snowflake):** an ETL job and a second query
   language for questions Axiom and Stripe answer at our size.
+
+## Amendment (2026-12-23): the Go server runs in a container
+
+The Go server moves from Vercel's Go runtime to its container runtime, and an
+always-on Vercel Daemon runs the background jobs from the same image with the
+argument `daemon`. Vercel stays the platform.
+
+- **Why.** The Go runtime pauses an instance once no request is in flight and
+  never tells it that it is about to stop. Background jobs, audit writes and
+  telemetry each needed a workaround. In four preview deployments the container
+  kept working after its responses, got SIGTERM with 30 seconds to finish (275
+  of 275 shut down cleanly) and served 24 slow requests at once in one instance
+  where the Go runtime started 13 to 20.
+- **What it costs.** A container has one vCPU where the Go function had two,
+  so a burst of 24 database requests took about 0.1 s longer. A container is
+  billed for memory until it stops, 5 idle minutes after its last request.
+- **What stays.** Vercel Cron still calls `/cron/jobs` every minute, as the
+  fallback for the daemon.
+- **Look again** when containers or daemons leave beta, or if Vercel drops
+  either. The image also runs outside Vercel.
