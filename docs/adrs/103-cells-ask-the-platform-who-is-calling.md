@@ -200,7 +200,10 @@ data, written and read on the platform:
 
 The project's own event list does not show access changes; the platform's
 does. Whether the platform also writes them into the project's cell is
-open.
+open. The calls a project's secret makes on its access are in the
+project's own list: the cell that takes such a call and forwards it (§5)
+writes its `request.api` event, and the platform writes none, since it
+answers nobody for the events of a project on another cell.
 
 ### 5. How a cell sorts a credential
 
@@ -239,14 +242,13 @@ and sends a secret of a `proj_us1_…` project there. The cell serves
 `/projects/query` itself. It opens the secret and forwards an access
 request to the platform, with its word for the secret in
 `X-Zitadel-Cell-Vouch` (the project, the secret's type, id, scopes and
-expiry, the SHA-256 of the bearer, and the client's address). The request's
-assertion (§7) signs the word with the method, path, query and body. The
-platform takes the word only on that project's access paths, from the cell
-the project is placed on, for the bearer the request carries. It then
-serves the request as from the secret, holding on the project what every
-project's secret holds from its creation (`project.admin`, limited by the
-secret's scopes), and records the client's address on its `request.api`
-event.
+expiry, and the SHA-256 of the bearer). The request's assertion (§7) signs
+the word with the method, path, query and body. The platform takes the
+word only on that project's access paths, from the cell the project is
+placed on, for the bearer the request carries. It then serves the request
+as from the secret, holding on the project what every project's secret
+holds from its creation (`project.admin`, limited by the secret's scopes).
+The cell records the call with the status the platform answered (§4).
 That row is the cell's, so the platform does not read its own. The built-in
 cell takes the same way, in memory. Any other credential on these paths
 is the platform's, and the cell answers it `421` naming the platform.
@@ -382,7 +384,10 @@ Today's server in `fra1` and its database become the `platform` role with
 a built-in cell `eu1`: same data, same ids, no migration, and `eu1` is the
 default cell. `eu1` asks the platform through the same HTTP contract over
 an in-memory transport (same encoding and checks, no network), so the
-HTTP path is used by every EU request. The first remote cell is `us1` in
+HTTP path is used by every EU request. It enrolls itself when the platform
+first starts, as §7 says; a start that stopped on the way is finished by
+the next one, which replaces the unused join token, or signs with the key
+the platform took already. The first remote cell is `us1` in
 `iad1`, a Vercel project with its own PlanetScale database.
 
 `eu1` shares the platform's database and secrets, so EU projects do not

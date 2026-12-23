@@ -70,6 +70,24 @@ func TestRequestEventMiddleware_SkipsMissingProjectID(t *testing.T) {
 	assert.Equal(t, 0, ins.count())
 }
 
+func TestRequestEventMiddleware_SkipsARequestRecordedElsewhere(t *testing.T) {
+	ins := &channelInserter{}
+	buf := NewRequestBuffer(ins, RequestBufferConfig{BatchSize: 1, Capacity: 10, MaxAge: time.Hour})
+
+	var domainEvent *domain.Event
+	h := WithRequestEventMiddleware(buf, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		ctx := WithActorContext(r.Context(), ActorContext{ProjectID: "proj_1", TokenID: "tok_1"})
+		domainEvent = FromContext(ctx, domain.EventTypeRoleAssignmentCreated, domain.EventCategoryAdmin)
+	}))
+	r := httptest.NewRequest(http.MethodGet, "/members", nil)
+	h.ServeHTTP(httptest.NewRecorder(), r.WithContext(WithRequestRecordedElsewhere(r.Context())))
+	h.ServeHTTP(httptest.NewRecorder(), r)
+	buf.Close()
+
+	assert.Equal(t, 1, ins.count(), "only the request without the mark")
+	assert.Equal(t, "tok_1", domainEvent.TokenID, "a domain event of the request still names its actor")
+}
+
 func TestRequestEventMiddleware_EmitsWhenProjectIDWithoutAuth(t *testing.T) {
 	ins, buf := startPathA(t)
 

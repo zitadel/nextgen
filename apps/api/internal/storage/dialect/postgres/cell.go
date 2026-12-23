@@ -29,6 +29,9 @@ FROM zitadel_nextgen.cell_join_tokens WHERE cell_id = $1`
 	useCellJoinTokenStmt = `UPDATE zitadel_nextgen.cell_join_tokens SET used_at = $3
 WHERE cell_id = $1 AND token_hash = $2 AND used_at IS NULL AND expires_at > $3`
 
+	replaceCellJoinTokenStmt = `UPDATE zitadel_nextgen.cell_join_tokens SET token_hash = $2, expires_at = $3, created_at = $4
+WHERE cell_id = $1 AND used_at IS NULL`
+
 	setCellStateStmt = `UPDATE zitadel_nextgen.cells SET state = $3, updated_at = $4 WHERE id = $1 AND state = $2`
 
 	addCellKeyStmt = `INSERT INTO zitadel_nextgen.cell_keys (cell_id, key_id, public_key, not_before, retire_after, created_at)
@@ -144,6 +147,15 @@ func (s cellStatements) GetCellJoinToken(ctx context.Context, cellID string) (*d
 // UseCellJoinToken implements [service.CellStatements].
 func (s cellStatements) UseCellJoinToken(ctx context.Context, cellID, tokenHash string, now time.Time) (bool, error) {
 	tag, err := s.client.Exec(ctx, useCellJoinTokenStmt, cellID, tokenHash, now)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+// ReplaceCellJoinToken implements [service.CellStatements].
+func (s cellStatements) ReplaceCellJoinToken(ctx context.Context, token *domain.CellJoinToken) (bool, error) {
+	tag, err := s.client.Exec(ctx, replaceCellJoinTokenStmt, token.CellID, token.TokenHash, token.ExpiresAt, token.CreatedAt)
 	if err != nil {
 		return false, wrapError(err)
 	}

@@ -7,6 +7,7 @@ import (
 	"github.com/ogen-go/ogen/uri"
 
 	"github.com/zitadel/nextgen/api/client"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/httputil"
 )
 
@@ -85,7 +86,14 @@ func servePathProject(w http.ResponseWriter, r *http.Request, prefix, platformPr
 		}
 		r = r.WithContext(withPathProject(r.Context(), id))
 		if platformPath && placement.Access != nil {
-			// Only a secret of the project takes its access to its cell.
+			// Only a secret of the project takes its access to its cell. The
+			// generated server, which names the operation in the request's log
+			// line and event, never sees the request.
+			if router, ok := next.(Router); ok {
+				if route, ok := router.FindPath(r.Method, r.URL); ok {
+					r = r.WithContext(middleware.WithOperationIDContext(r.Context(), route.OperationID()))
+				}
+			}
 			placement.Access.ServeHTTP(w, r)
 			return
 		}

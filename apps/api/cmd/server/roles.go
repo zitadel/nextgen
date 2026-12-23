@@ -16,6 +16,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/cell"
+	"github.com/zitadel/nextgen/internal/cell/assertion"
 	"github.com/zitadel/nextgen/internal/cell/cphttp"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -94,7 +95,8 @@ func mountCellCalls(cfg cphttp.PlatformConfig) muxMount {
 // enrollBuiltinCell enrolls the platform's built-in cell with the platform,
 // as a platform admin and a remote cell would (ADR 103 §7, §10), unless it
 // has joined: the platform records the cell, and the cell joins with the
-// one-time token over platform, the in-memory client.
+// one-time token over platform, the in-memory client. A start that stopped on
+// the way is finished by the next one ([resumeBuiltinCell]).
 func enrollBuiltinCell(ctx context.Context, cfg Config, cells *service.CellService, keys *service.CellKeyService, platform *http.Client) error {
 	joined, err := keys.HasKey(ctx)
 	if err != nil || joined {
@@ -110,9 +112,10 @@ func enrollBuiltinCell(ctx context.Context, cfg Config, cells *service.CellServi
 	}
 	_, token, err := cells.Create(ctx, cfg.Cell.ID, jurisdiction, cellURL)
 	if errors.Is(err, domain.ErrCellAlreadyExists()) {
-		return fmt.Errorf("the built-in cell %s is a cell of the platform, but holds no key to sign with: a start stopped between adding and joining it, and its join token is gone", cfg.Cell.ID)
-	}
-	if err != nil {
+		if joined, token, err = resumeBuiltinCell(ctx, cfg.Cell.ID, cells, keys); err != nil || joined {
+			return err
+		}
+	} else if err != nil {
 		return fmt.Errorf("add the built-in cell %s: %w", cfg.Cell.ID, err)
 	}
 	if err := cphttp.Join(ctx, platform, inMemoryPlatformURL, cfg.Cell.ID, token, keys); err != nil {
@@ -120,6 +123,34 @@ func enrollBuiltinCell(ctx context.Context, cfg Config, cells *service.CellServi
 	}
 	slog.InfoContext(ctx, "the built-in cell joined the platform", slog.String("cell", cfg.Cell.ID))
 	return nil
+}
+
+// resumeBuiltinCell picks up the enrollment of the built-in cell where an
+// earlier start stopped. If the platform took the join, the key the cell
+// offered is the platform's to accept already, and only becomes the one it
+// signs with: joined is true. If it did not, the cell joins with token, a new
+// one, since the earlier start took the only copy of its own with it.
+func resumeBuiltinCell(ctx context.Context, cellID string, cells *service.CellService, keys *service.CellKeyService) (joined bool, token string, err error) {
+	key, err := keys.PendingKey(ctx)
+	if err != nil {
+		return false, "", err
+	}
+	_, err = cells.PublicKey(ctx, cellID, key.ID, time.Now())
+	if err == nil {
+		slog.InfoContext(ctx, "the built-in cell had joined the platform in an earlier start", slog.String("cell", cellID))
+		return true, "", keys.Activate(ctx, key.ID)
+	}
+	if !errors.Is(err, assertion.ErrUnknownKey) {
+		return false, "", err
+	}
+	token, err = cells.RenewJoinToken(ctx, cellID)
+	if errors.Is(err, service.ErrCellNotPending) {
+		return false, "", fmt.Errorf("the built-in cell %s joined the platform with a key this server does not have: its signing keys are missing from the database: %w", cellID, err)
+	}
+	if err != nil {
+		return false, "", fmt.Errorf("renew the join token of the built-in cell %s: %w", cellID, err)
+	}
+	return false, token, nil
 }
 
 // startCell is a cell's side of the platform, once it has joined: the client

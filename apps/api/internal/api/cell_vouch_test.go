@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/cell/assertion"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -43,16 +43,15 @@ func (c oneCell) ProjectCell(_ context.Context, projectID string) (string, error
 	return "us1", nil
 }
 
-// The platform takes the client's address from a cell's word only once every
-// check of the word has passed, and serves a word without one as before.
-func TestAVouchedClientAddressIsTakenOnlyFromAVerifiedWord(t *testing.T) {
+// The platform serves a forwarded request as from the secret only once every
+// check of the cell's word has passed, and writes no request.api event of
+// it: the cell does.
+func TestACellsWordForASecretIsTakenOnlyWhenVerified(t *testing.T) {
 	t.Parallel()
 	const (
 		project = "proj_us1_01KWH1P4MYS7F0N9WD3P2E4YM5"
 		moved   = "proj_us1_01KWH1P4MYS7F0N9WD3P2E4YM6"
 		secret  = "zs_us1_secret"
-		client  = "203.0.113.9"
-		hop     = "198.51.100.7"
 	)
 	_, private, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
@@ -66,14 +65,10 @@ func TestAVouchedClientAddressIsTakenOnlyFromAVerifiedWord(t *testing.T) {
 		change, tamper func(*cell.Vouch)
 		key            assertion.Key
 		project        string
-		// want is the address served; "" for a refusal.
-		want string
+		served         bool
 	}{
-		{name: "a verified word's address", want: client},
-		{name: "an IPv6 address", change: func(v *cell.Vouch) { v.ClientAddress = "2001:db8::1" }, want: "2001:db8::1"},
-		{name: "a word without an address", change: func(v *cell.Vouch) { v.ClientAddress = "" }, want: hop},
-		{name: "a word whose address is none", change: func(v *cell.Vouch) { v.ClientAddress = "not-an-ip" }, want: hop},
-		{name: "an address changed after the cell signed the word", tamper: func(v *cell.Vouch) { v.ClientAddress = "203.0.113.66" }},
+		{name: "a verified word", served: true},
+		{name: "a word changed after the cell signed it", tamper: func(v *cell.Vouch) { v.Scopes = []string{"project.admin"} }},
 		{name: "a word signed with another key", key: assertion.Key{ID: "kid", Private: stranger}},
 		{name: "a word for another credential", change: func(v *cell.Vouch) { v.CredentialSHA256 = domain.HashSecret("another") }},
 		{name: "a word for another project", change: func(v *cell.Vouch) { v.ProjectID = moved }},
@@ -84,16 +79,18 @@ func TestAVouchedClientAddressIsTakenOnlyFromAVerifiedWord(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			var served string
+			recorded := &recordedEvents{}
+			buf := audit.NewRequestBuffer(recorded, audit.DefaultRequestBufferConfig())
+			var served *verifiedBearer
 			handler := WithCellVouches(CellVouches{Verifier: &assertion.Verifier{Store: platform}, Cells: platform},
-				middleware.WithUserAgentMiddleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-					ua, _ := middleware.UserAgentFromContext(r.Context())
-					served = ua.IP
+				audit.WithRequestEventMiddleware(buf, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+					served = verifiedBearerFromContext(r.Context())
+					withActorFromToken(r.Context(), served.secret)
 				})))
 
 			vouch := cell.Vouch{
 				CredentialSHA256: domain.HashSecret(secret), ProjectID: project,
-				TokenType: domain.TokenTypeProjectToken.String(), ClientAddress: client,
+				TokenType: domain.TokenTypeProjectToken.String(),
 			}
 			if tt.change != nil {
 				tt.change(&vouch)
@@ -108,7 +105,6 @@ func TestAVouchedClientAddressIsTakenOnlyFromAVerifiedWord(t *testing.T) {
 				path = "/api/v1/projects/" + tt.project + "/members"
 			}
 			r := httptest.NewRequest(http.MethodGet, path, nil)
-			r.RemoteAddr = hop + ":54321"
 			r.Header.Set("Authorization", "Bearer "+secret)
 			word, err := assertion.SignVouched(key, "us1", r.Method, assertion.Target(r.URL), nil, signed, time.Now())
 			require.NoError(t, err)
@@ -122,10 +118,24 @@ func TestAVouchedClientAddressIsTakenOnlyFromAVerifiedWord(t *testing.T) {
 
 			w := httptest.NewRecorder()
 			handler.ServeHTTP(w, r)
-			assert.Equal(t, tt.want, served)
-			if tt.want == "" {
+			buf.Close()
+			assert.Empty(t, recorded.events, "the cell records the call")
+			if !tt.served {
+				assert.Nil(t, served)
 				assert.Equal(t, http.StatusUnauthorized, w.Code)
+				return
 			}
+			require.NotNil(t, served)
+			assert.Equal(t, project, served.secret.ProjectID)
+			assert.Equal(t, "us1", served.vouchedBy)
 		})
 	}
+}
+
+// recordedEvents keeps the request events a buffer writes.
+type recordedEvents struct{ events []*domain.Event }
+
+func (r *recordedEvents) InsertEvents(_ context.Context, events []*domain.Event) error {
+	r.events = append(r.events, events...)
+	return nil
 }

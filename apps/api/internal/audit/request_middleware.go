@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -24,6 +25,16 @@ const (
 	// revision an MCP client sends, which it chooses.
 	maxEventMCPClientBytes = 256
 )
+
+type recordedElsewhereKey struct{}
+
+// WithRequestRecordedElsewhere has WithRequestEventMiddleware write no
+// request.api event for the request: the server that forwarded it records the
+// call it took, and one call is one event. The domain events of the request
+// are written as ever, with its actor.
+func WithRequestRecordedElsewhere(ctx context.Context) context.Context {
+	return context.WithValue(ctx, recordedElsewhereKey{}, true)
+}
 
 type statusCapturingWriter struct {
 	http.ResponseWriter
@@ -57,7 +68,8 @@ func (w *statusCapturingWriter) Flush() {
 // WithRequestEventMiddleware enqueues Path A request.api events after the
 // handler when project_id is known (authenticated API, public login/flow, or
 // POST /projects after the new id is stamped). Probes (livez, readyz) leave
-// project_id empty and are skipped.
+// project_id empty and are skipped, and so is a request that
+// WithRequestRecordedElsewhere marked.
 func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -67,6 +79,9 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		next.ServeHTTP(sw, r)
 
 		if buf == nil {
+			return
+		}
+		if elsewhere, _ := ctx.Value(recordedElsewhereKey{}).(bool); elsewhere {
 			return
 		}
 		ac, ok := ActorSlotFromContext(r.Context())

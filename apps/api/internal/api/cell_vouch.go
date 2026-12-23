@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -16,7 +15,7 @@ import (
 	"github.com/ogen-go/ogen/uri"
 
 	"github.com/zitadel/nextgen/api/client"
-	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/cell/assertion"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -100,6 +99,10 @@ func (f secretAccessForwarder) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		fail(domain.ErrAuthProjectMismatch())
 		return
 	}
+	// The call is recorded here, among the events of the secret's own project,
+	// which only its cell holds; the platform records none of it
+	// (WithCellVouches).
+	ctx = withActorFromToken(ctx, payload)
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxForwardedBody+1))
 	if err != nil || len(body) > maxForwardedBody {
 		fail(domain.ErrRequestInvalid().WithMessage("The request's body cannot be read, or is larger than 1 MiB."))
@@ -112,7 +115,6 @@ func (f secretAccessForwarder) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		TokenType:        payload.Type.String(),
 		Scopes:           payload.Scope,
 		ExpiresAt:        payload.ExpiresAt,
-		ClientAddress:    httputil.ClientIP(r),
 	})
 	if err != nil {
 		fail(domain.ErrInternal(err))
@@ -125,7 +127,8 @@ func (f secretAccessForwarder) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	}
 	defer resp.Body.Close()
 	for name, values := range resp.Header {
-		if hopByHop(name) {
+		// The request keeps the id this server gave it, which its event has.
+		if hopByHop(name) || http.CanonicalHeaderKey(name) == "X-Request-Id" {
 			continue
 		}
 		for _, v := range values {
@@ -185,10 +188,10 @@ type CellVouches struct {
 // its word for the secret it carries ([cell.VouchHeader]) as from that
 // secret, once it checked that the cell signed that very request and word,
 // that the project is placed on that cell, and that the word is for the
-// bearer the request carries, on one of the project's access paths. The
-// client's address the word names is then the request's. A request with a
-// word that fails any check is refused 401; one without a word is served as
-// it is.
+// bearer the request carries, on one of the project's access paths. The cell
+// records the call, so the platform writes no request.api event of it. A
+// request with a word that fails any check is refused 401; one without a
+// word is served as it is.
 func WithCellVouches(v CellVouches, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := r.Header.Get(cell.VouchHeader)
@@ -266,12 +269,7 @@ func WithCellVouches(v CellVouches, next http.Handler) http.Handler {
 			ExpiresAt: vouch.ExpiresAt,
 		}
 		ctx = withVerifiedBearer(ctx, &verifiedBearer{raw: raw, secret: secret, vouchedBy: verified.CellID})
-		// A word without an address, or with something that is none, leaves
-		// the request the one it arrived from.
-		if net.ParseIP(vouch.ClientAddress) != nil {
-			ctx = middleware.WithVerifiedClientAddress(ctx, vouch.ClientAddress)
-		}
-		r = r.WithContext(ctx)
+		r = r.WithContext(audit.WithRequestRecordedElsewhere(ctx))
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		next.ServeHTTP(w, r)
 	})

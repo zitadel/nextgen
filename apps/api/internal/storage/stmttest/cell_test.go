@@ -134,6 +134,56 @@ func TestCellStatements_JoinTokenAndState(t *testing.T) {
 	})
 }
 
+func TestCellStatements_ReplaceJoinToken(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		ctx := t.Context()
+		now := time.Now().UTC().Truncate(time.Millisecond)
+		c, first := createTestCell(t, d, now)
+		other, _ := createTestCell(t, d, now)
+		untouched, err := d.stmts.GetCellJoinToken(ctx, other.ID)
+		require.NoError(t, err)
+
+		// The first token has expired; the new one takes its place.
+		later := now.Add(domain.CellJoinTokenTTL + time.Minute)
+		second, _, err := domain.NewCellJoinToken(c.ID, later)
+		require.NoError(t, err)
+		replaced, err := d.stmts.ReplaceCellJoinToken(ctx, second)
+		require.NoError(t, err)
+		assert.True(t, replaced)
+		got, err := d.stmts.GetCellJoinToken(ctx, c.ID)
+		require.NoError(t, err)
+		assert.Equal(t, second.TokenHash, got.TokenHash)
+		assert.True(t, got.ExpiresAt.Equal(second.ExpiresAt), "%s != %s", got.ExpiresAt, second.ExpiresAt)
+		assert.True(t, got.CreatedAt.Equal(later), "%s != %s", got.CreatedAt, later)
+		got, err = d.stmts.GetCellJoinToken(ctx, other.ID)
+		require.NoError(t, err)
+		assert.Equal(t, untouched, got, "another cell keeps its token")
+
+		used, err := d.stmts.UseCellJoinToken(ctx, c.ID, domain.HashSecret(first), now)
+		require.NoError(t, err)
+		assert.False(t, used, "the replaced token works no more")
+		used, err = d.stmts.UseCellJoinToken(ctx, c.ID, second.TokenHash, later)
+		require.NoError(t, err)
+		assert.True(t, used)
+
+		// A used token stays, as the record of the join.
+		third, _, err := domain.NewCellJoinToken(c.ID, later)
+		require.NoError(t, err)
+		replaced, err = d.stmts.ReplaceCellJoinToken(ctx, third)
+		require.NoError(t, err)
+		assert.False(t, replaced)
+		got, err = d.stmts.GetCellJoinToken(ctx, c.ID)
+		require.NoError(t, err)
+		assert.Equal(t, second.TokenHash, got.TokenHash)
+
+		unknown, _, err := domain.NewCellJoinToken(uniqueCellID(), now)
+		require.NoError(t, err)
+		replaced, err = d.stmts.ReplaceCellJoinToken(ctx, unknown)
+		require.NoError(t, err)
+		assert.False(t, replaced, "a cell that does not exist has no token to replace")
+	})
+}
+
 func TestCellStatements_Keys(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		ctx := t.Context()
