@@ -88,12 +88,15 @@ func (t *trial) sendSpan(ctx context.Context, network, address, traceID, spanID 
 		return err.Error()
 	}
 	req.Header.Set("Content-Type", "application/json")
+	//egress:allow Vercel's own collector inside this instance, not user-injectable (ADR 061)
 	transport := &http.Transport{
 		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			//egress:allow Vercel's own collector inside this instance, not user-injectable (ADR 061)
 			return new(net.Dialer).DialContext(ctx, network, address)
 		},
 	}
+	//egress:allow Vercel's own collector inside this instance, not user-injectable (ADR 061)
 	res, err := (&http.Client{Transport: transport}).Do(req)
 	if err != nil {
 		return err.Error()
