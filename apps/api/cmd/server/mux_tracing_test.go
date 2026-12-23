@@ -83,7 +83,7 @@ func TestBuildHTTPMuxTracesTheAuditEventUnderTheServerSpan(t *testing.T) {
 			require.NoError(t, err)
 			events := audit.NewRequestBuffer(audit.BatchInserter(func(context.Context, []*domain.Event) error { return nil }), audit.RequestBufferConfig{})
 			t.Cleanup(events.Close)
-			mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(), nil, events, nil, nil, nil)
+			mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(), nil, events, nil, nil)
 			require.NoError(t, err)
 			handler := withTracing(instrumentation.TraceConfig{}, propagation.TraceContext{}, muxTracerProvider, mux)
 
@@ -130,7 +130,7 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 	retention := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
 	jobsDrain := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
 	mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(),
-		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, retention, jobsDrain, nil)
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, map[string]http.Handler{audit.RetentionTriggerPath: retention, jobs.TriggerPath: jobsDrain}, nil)
 	require.NoError(t, err)
 	handler := withTracing(instrumentation.TraceConfig{TrustRemoteSpans: true}, propagation.TraceContext{}, muxTracerProvider, mux)
 
@@ -224,7 +224,7 @@ func TestBuildHTTPMuxNamesEveryOAuthEndpoint(t *testing.T) {
 		apiServerOptions(muxTracerProvider, noop.NewMeterProvider(), nil, 0)...)
 	require.NoError(t, err)
 	mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(),
-		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, nil, nil, handlers)
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, nil, handlers)
 	require.NoError(t, err)
 	handler := withTracing(instrumentation.TraceConfig{}, propagation.TraceContext{}, muxTracerProvider, mux)
 
@@ -289,7 +289,7 @@ func TestBuildHTTPMuxLogsARequestUnderItsServerSpan(t *testing.T) {
 		apiServerOptions(muxTracerProvider, noop.NewMeterProvider(), nil, 0)...)
 	require.NoError(t, err)
 	mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(),
-		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, nil, nil, nil)
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil), nil, nil, nil)
 	require.NoError(t, err)
 	handler := withTracing(instrumentation.TraceConfig{}, propagation.TraceContext{}, muxTracerProvider, mux)
 
