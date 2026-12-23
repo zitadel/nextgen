@@ -63,6 +63,14 @@
 // production's rules. Such a deployment names its own URL
 // (NEXTGEN_SERVER_PUBLIC_BASE, NEXTGEN_SERVER_CONSOLE_ORIGINS).
 //
+// `launcher daemon` is the server as an always-on Vercel Daemon (vercel.json's
+// `jobs`, built from the Dockerfile next to this file). It runs between
+// requests, so it takes no trigger secret: the server polls for due jobs and
+// purges expired events on its own timers. The cron jobs keep calling the
+// functions as the fallback; a job is leased by whoever takes it first, and
+// a purge that finds nothing left deletes nothing. A daemon gets no traffic:
+// the server listens on loopback, for the liveness probe alone.
+//
 // `launcher drop-preview` removes preview databases from the preview cluster:
 // a closed pull request's branch's, or every one no deployment stamped for a
 // while (.github/workflows/preview-cleanup.yml).
@@ -101,6 +109,10 @@ import (
 const (
 	defaultDataDir = "/tmp/nextgen-data"
 	defaultPort    = "8080"
+
+	// daemonAddress is where the daemon answers its liveness probe, which
+	// Vercel sends from inside the instance. vercel.json names the port.
+	daemonAddress = "127.0.0.1:8080"
 
 	// consolePath is where vercel.json mounts the console service and the
 	// base its build is made for (CONSOLE_BASE_PATH), not the self-hosted
@@ -159,7 +171,11 @@ func main() {
 		}
 		return
 	}
-	args, err := prepareServer(os.Args[1:])
+	prepare, extra := prepareServer, os.Args[1:]
+	if len(extra) > 0 && extra[0] == "daemon" {
+		prepare, extra = prepareDaemon, extra[1:]
+	}
+	args, err := prepare(extra)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "launcher:", err)
 		os.Exit(64)
@@ -281,7 +297,7 @@ func prepareSeed() (args []string, cleanup func(), err error) {
 		_ = os.Remove(filepath.Join(dataDir, configFile))
 		_ = os.Remove(filepath.Join(dataDir, adminFile))
 	}
-	r, err := render()
+	r, err := render(false)
 	if err != nil {
 		cleanup()
 		return nil, nil, err
@@ -743,12 +759,16 @@ type rendered struct {
 // from what parseServing finds. The server and the deploy-time seeding both
 // start from it, so the seeding seeds what the function serves. Secrets leave
 // the environment once they are on disk or parsed, so the server process does
-// not carry them.
-func render() (*rendered, error) {
+// not carry them. For the daemon it leaves the trigger secret out, so the
+// server runs its background work itself.
+func render(daemon bool) (*rendered, error) {
 	env := deploymentEnv()
 	s, err := parseServing(env)
 	if err != nil {
 		return nil, err
+	}
+	if daemon {
+		s.cronSecret = ""
 	}
 	if s.dsn != "" {
 		if err := os.Setenv("NEXTGEN_DATABASE_POSTGRES", s.dsn); err != nil {
@@ -804,6 +824,9 @@ func render() (*rendered, error) {
 			"NEXTGEN_SERVER_CONSOLE_ENABLED": "true",
 			"NEXTGEN_SERVER_CONSOLE_PATH":    consolePath,
 		}
+	}
+	if daemon {
+		shape["NEXTGEN_SERVER_ADDRESS"] = daemonAddress
 	}
 	for key, value := range shape {
 		if err := os.Setenv(key, value); err != nil {
@@ -876,12 +899,27 @@ func (r *rendered) adminArgs() ([]string, error) {
 // prepareServer renders the function's configuration and returns the
 // arguments the server serves with.
 func prepareServer(extra []string) ([]string, error) {
+	return prepareServing(extra, false)
+}
+
+// prepareDaemon is prepareServer for the always-on daemon. Outside a
+// deployment it refuses to start: without VERCEL_ENV the launcher would take
+// itself for a local run and serve an empty SQLite database, and the daemon
+// would look healthy while it runs nobody's jobs.
+func prepareDaemon(extra []string) ([]string, error) {
+	if !deployed(deploymentEnv()) {
+		return nil, errors.New("the daemon runs in a deployment only: VERCEL_ENV must be production or preview (enable access to System Environment Variables on the Vercel project)")
+	}
+	return prepareServing(extra, true)
+}
+
+func prepareServing(extra []string, daemon bool) ([]string, error) {
 	for _, arg := range extra {
 		if arg == "--migrate" || strings.HasPrefix(arg, "--migrate=") {
 			return nil, errors.New("refusing --migrate; migrations run in the build step (launcher migrate), never in the serving function")
 		}
 	}
-	r, err := render()
+	r, err := render(daemon)
 	if err != nil {
 		return nil, err
 	}
@@ -1020,13 +1058,16 @@ func prepareServer(extra []string) ([]string, error) {
 			// for less still finishes. The OTLP exporters (10 s) and the
 			// span batcher (30 s) bound each export on their own, so they
 			// get the same minute, or a shorter pause still drops it.
-			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1m"); err != nil {
-				return nil, err
-			}
-			for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
-				// Milliseconds, as OpenTelemetry reads them.
-				if err := setDefault(key, "60000"); err != nil {
+			// The daemon never pauses, so its exporters keep their timers.
+			if !daemon {
+				if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1m"); err != nil {
 					return nil, err
+				}
+				for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
+					// Milliseconds, as OpenTelemetry reads them.
+					if err := setDefault(key, "60000"); err != nil {
+						return nil, err
+					}
 				}
 			}
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
@@ -1038,6 +1079,11 @@ func prepareServer(extra []string) ([]string, error) {
 			// region (iad1, fra1, ...) on every signal, metrics included.
 			if region := os.Getenv("VERCEL_REGION"); region != "" && !strings.Contains(attrs, "cloud.region") {
 				attrs = strings.Trim(attrs+",cloud.region="+region, ",")
+			}
+			// The daemon shares the service name; this tells its signals from
+			// the functions'.
+			if daemon {
+				attrs = strings.Trim(attrs+",zitadel.process=daemon", ",")
 			}
 			if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
 				return nil, err

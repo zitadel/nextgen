@@ -1,3 +1,9 @@
 **
 !linux/**
 !LICENSE
+# What the hosted cloud's daemon compiles (apps/api/cmd/cloud-launcher/Dockerfile).
+!apps/api/**
+!packages/config/defaults/**
+!packages/design-tokens/**
+!packages/go/**
+**/node_modules

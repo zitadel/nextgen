@@ -33,7 +33,7 @@
 
 | Job | Tool |
 |---|---|
-| Compute, CDN, WAF, bot checks, cron | Vercel (Pro) |
+| Compute, one always-on daemon for background jobs, CDN, WAF, bot checks, cron | Vercel (Pro) |
 | Source, CI, releases | GitHub (Actions, merge queue, Changesets) |
 | Database | PlanetScale Postgres |
 | Logs, traces, metrics, business and product events | Axiom (EU) |

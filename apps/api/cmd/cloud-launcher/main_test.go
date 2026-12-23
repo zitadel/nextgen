@@ -376,6 +376,72 @@ func TestPrepareServerLeavesThePurgeToTheCronJob(t *testing.T) {
 	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret leaves the environment once it is on disk")
 }
 
+// The daemon runs between requests, so its server polls for due jobs and
+// purges on its own timers: a trigger secret in its config would turn both off.
+func TestPrepareDaemonRunsTheBackgroundWorkItself(t *testing.T) {
+	dataDir := t.TempDir()
+	setLauncherEnv(t, dataDir)
+	t.Setenv("VERCEL_ENV", "production")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+	t.Setenv("CRON_SECRET", testCronSecret)
+	t.Setenv("PORT", "3000")
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://otlp.example.com")
+	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "")
+	t.Setenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "")
+
+	args, err := prepareDaemon(nil)
+	require.NoError(t, err)
+
+	raw, err := os.ReadFile(filepath.Join(dataDir, "nextgen.yaml"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "trigger_secret")
+	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret does not stay in the environment either")
+	assert.Contains(t, args, "--seed=false", "the build seeded")
+	assert.Equal(t, daemonAddress, os.Getenv("NEXTGEN_SERVER_ADDRESS"), "loopback, whatever PORT says")
+	assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"), "nothing pauses a daemon")
+	assert.Contains(t, os.Getenv("OTEL_RESOURCE_ATTRIBUTES"), "zitadel.process=daemon")
+}
+
+func TestPrepareDaemonRefusesToRunOutsideADeployment(t *testing.T) {
+	setLauncherEnv(t, t.TempDir())
+	t.Setenv("VERCEL_ENV", "")
+
+	_, err := prepareDaemon(nil)
+	assert.ErrorContains(t, err, "VERCEL_ENV")
+}
+
+// Vercel builds the daemon from the Dockerfile vercel.json names and probes
+// the port it names: the image and the launcher have to agree with both.
+func TestVercelJSONRunsTheJobsDaemon(t *testing.T) {
+	repo := filepath.Join("..", "..", "..", "..")
+	raw, err := os.ReadFile(filepath.Join(repo, "vercel.json"))
+	require.NoError(t, err)
+	var config struct {
+		Daemons map[string]struct {
+			Root          string         `json:"root"`
+			Entrypoint    string         `json:"entrypoint"`
+			Instances     map[string]int `json:"instances"`
+			LivenessProbe struct {
+				HTTPGet struct {
+					Port int    `json:"port"`
+					Path string `json:"path"`
+				} `json:"httpGet"`
+			} `json:"livenessProbe"`
+		} `json:"daemons"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &config))
+
+	require.Contains(t, config.Daemons, "jobs")
+	daemon := config.Daemons["jobs"]
+	assert.Equal(t, map[string]int{"fra1": 1}, daemon.Instances, "next to the functions and the database")
+	assert.Equal(t, daemonAddress, fmt.Sprintf("127.0.0.1:%d", daemon.LivenessProbe.HTTPGet.Port))
+	assert.Equal(t, "/livez", daemon.LivenessProbe.HTTPGet.Path)
+
+	dockerfile, err := os.ReadFile(filepath.Join(repo, daemon.Root, daemon.Entrypoint))
+	require.NoError(t, err)
+	assert.Contains(t, string(dockerfile), `ENTRYPOINT ["/launcher", "daemon"]`)
+}
+
 func TestPrepareServerServesAPreviewFromItsOwnDatabase(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 	t.Setenv("VERCEL_ENV", "preview")

@@ -378,6 +378,15 @@ or doesn't match the deployment's `CRON_SECRET`.
 | [`/cron/events-retention`](../../apps/api/internal/audit/retention.go) | Hourly at :17 | `event retention: purged events` with the count older than 30 days. Look for `event retention: purge failed` on 500 |
 | [`/cloud/cron/planetscale-metrics`](../../apps/cloud-functions/app/cloud/cron/planetscale-metrics/route.ts) | Every minute | Branches scraped and points sent across the org, including preview. Check `failures` even on 200. A 502 indicates a failed run, 503 means [missing configuration](#database-metrics) |
 
+The [`jobs` daemon](../../apps/api/cmd/cloud-launcher/Dockerfile), a Vercel
+Daemon in `fra1`, runs the first two on its own timers: it polls for due jobs
+every second and purges hourly. The cron jobs stay as the fallback, so
+`/cron/jobs` usually reports `ran` 0. It runs in production only. View it
+under **Daemons** or with `vercel logs --query 'source:daemon'`. Its signals
+in Axiom carry `zitadel.process=daemon`. To stop it without a deployment run
+`vercel daemons scale jobs fra1=0`, and `vercel daemons scale jobs --reset`
+to restore it. Background work then waits for the next cron call.
+
 For a manual preview run use the **preview** secret and the
 [automation bypass](#deployment-checks). This example runs retention.
 
