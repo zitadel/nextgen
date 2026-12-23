@@ -1,0 +1,71 @@
+# The AWS side of .github/workflows/claude-bedrock-review.yml: a role that only
+# that repository's main branch can sign in to, and that can only run one
+# Claude model on Amazon Bedrock. No key is stored anywhere. How it is made and
+# removed: README.md.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Claude reviews of zitadel/nextgen pull requests on Amazon Bedrock
+
+Parameters:
+  Model:
+    Type: String
+    Default: anthropic.claude-opus-5-6
+    Description: The model in the workflow's --model, without "global.".
+
+Resources:
+  # An account holds one of these per address. If it already has GitHub's,
+  # delete this resource and put that one's ARN in the role below.
+  GitHub:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  Review:
+    Type: AWS::IAM::Role
+    Properties:
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHub
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:zitadel/nextgen:ref:refs/heads/main
+                # The number stays with the repository if the name changes hands.
+                token.actions.githubusercontent.com:repository_id: "1213375111"
+      Policies:
+        - PolicyName: run-claude
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # A global profile is checked three times: the profile, the model
+              # in this Region, and the model without a Region.
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                Resource: !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/global.${Model}
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                Resource:
+                  - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/${Model}
+                  - !Sub arn:aws:bedrock:::foundation-model/${Model}
+                Condition:
+                  StringEquals:
+                    bedrock:InferenceProfileArn: !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/global.${Model}
+              - Effect: Allow
+                Action:
+                  - bedrock:GetInferenceProfile
+                  - bedrock:ListInferenceProfiles
+                Resource: "*"
+
+Outputs:
+  Role:
+    Description: The value of the repository variable CLAUDE_REVIEW_ROLE_ARN.
+    Value: !GetAtt Review.Arn

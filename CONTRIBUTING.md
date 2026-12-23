@@ -588,6 +588,26 @@ sections:
   changes.
 - `Notes` — reviewer context, follow-ups, risks, or `None`.
 
+### Asking Claude for a review
+
+This is a trial of Claude on Amazon Bedrock, beside the managed Claude Code
+Review that answers `@claude review`. Both follow [`REVIEW.md`](REVIEW.md).
+With write access to the repository, comment on the pull request:
+
+```text
+/claude-review
+/claude-review the migration and its rollback
+```
+
+Text after the command is what Claude reviews first. Findings arrive as inline
+comments and a summary in one conversation comment. Claude never pushes or
+approves. Asking again replaces a review that is still running. Pull requests
+from forks are skipped.
+
+One review can cost at most about $10. What it did cost is `total_cost_usd` in
+the log of the `claude-bedrock-review` run. Setup and the off switch:
+[`deploy/aws`](deploy/aws/README.md).
+
 ### Merging
 
 `main` takes pull requests through GitHub's merge queue, squashed. Click
