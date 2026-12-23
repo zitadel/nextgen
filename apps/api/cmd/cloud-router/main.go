@@ -100,6 +100,12 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "cells-cloudfront" {
+		if err := printCloudFrontFunction(os.Args[2:]); err != nil {
+			log.Fatalf("router: cells-cloudfront: %v", err)
+		}
+		return
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	shutdown, err := setupTelemetry(ctx)
