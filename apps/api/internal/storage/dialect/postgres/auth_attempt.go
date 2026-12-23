@@ -166,6 +166,8 @@ const deleteSSOCallbackStmt = `DELETE FROM zitadel_nextgen.checks WHERE project_
 const markSSOCallbackCollisionStmt = `UPDATE zitadel_nextgen.checks SET factor_payload = $5::JSONB` +
 	` WHERE project_id = $1 AND auth_attempt_id = $2 AND type = $3 AND id = $4`
 
+const setAuthAttemptSignInStmt = `UPDATE zitadel_nextgen.auth_attempts SET sign_in = $3::JSONB WHERE project_id = $1 AND id = $2 AND sign_in IS NOT NULL`
+
 const authAttemptChallengeFailedStmt = `UPDATE zitadel_nextgen.checks` +
 	` SET last_failed_at = NOW(), failure_count = failure_count + 1` +
 	` WHERE project_id = $1 AND auth_attempt_id = $2 AND type = $3 AND id = $4` +
@@ -689,6 +691,21 @@ func (as authAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, pr
 	}
 	if tag.RowsAffected() == 0 {
 		return domain.ErrSSOStateInvalid()
+	}
+	return nil
+}
+
+func (as authAttemptStatements) SetAuthAttemptSignIn(ctx context.Context, projectID, authAttemptID string, signIn *domain.AttemptSignIn) error {
+	encoded, err := authattempt.MarshalSignIn(signIn)
+	if err != nil {
+		return err
+	}
+	tag, err := as.client.Exec(ctx, setAuthAttemptSignInStmt, projectID, authAttemptID, encoded)
+	if err != nil {
+		return fmt.Errorf("failed to set the sign-in of an auth attempt: %w", wrapError(err))
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrAuthAttemptNotFound()
 	}
 	return nil
 }

@@ -132,6 +132,20 @@ func personKnown(attempt *domain.AuthAttempt) bool {
 	return attempt.IsCompleted() || attempt.RequirementsUnmet || collision(attempt) != nil
 }
 
+// provenLately reports whether the person of the session this sign-in continues
+// proved who they are within the time the page allows. A sign-in without that
+// limit always meets it.
+func provenLately(attempt *domain.AuthAttempt) bool {
+	if attempt.SignIn.MaxAge == nil {
+		return true
+	}
+	oldest := attempt.CreatedAt.Add(-*attempt.SignIn.MaxAge)
+	return slices.ContainsFunc(attempt.Checks, func(check domain.AuthCheck) bool {
+		factor, ok := check.(domain.AuthFactor)
+		return ok && factor.Type().IsCredential() && !factor.GetLastVerifiedAt().Before(oldest)
+	})
+}
+
 // loginName is the field a password sign-in asks for. A project whose schemas
 // name different identifiers gets one plain field for all of them, because the
 // sign-in looks for the person in every schema.

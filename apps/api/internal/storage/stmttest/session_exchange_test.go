@@ -64,7 +64,7 @@ func exchangeAtOnce(stmts service.AllStatements, projectID string, handoffs []st
 		go func() {
 			defer wg.Done()
 			<-start
-			session, _, err := stmts.ExchangeSession(context.Background(), projectID, plain, nil, time.Hour)
+			session, _, err := stmts.ExchangeSession(context.Background(), projectID, plain, nil, time.Hour, nil)
 			results[i] = exchangeResult{session: session, err: err}
 		}()
 	}
@@ -110,7 +110,7 @@ func TestSessionStatements_Exchange_handoffIsSingleUse(t *testing.T) {
 		assert.Equal(t, domain.SessionStateActive, got.State())
 		assertOneSetOfFactors(t, got)
 
-		_, _, err = d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
+		_, _, err = d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour, nil)
 		require.Error(t, err, "a consumed handoff is refused")
 
 		after, err := d.stmts.GetSessionByID(t.Context(), projectID, sessionID)
@@ -152,5 +152,31 @@ func TestSessionStatements_Exchange_concurrentHandoffsOfOneSession(t *testing.T)
 			_, err := d.stmts.GetTokenByID(t.Context(), projectID, tokenID)
 			assert.Error(t, err, "a superseded token %s is revoked", tokenID)
 		}
+	})
+}
+
+// The caller may name the session an exchange creates and say which device it is
+// on. A session that exists keeps both.
+func TestSessionStatements_Exchange_createdSession(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, userID, sessionID := exchangeTestSession(t, d.stmts, "exchange-created")
+		created := &domain.Session{ID: "sess_" + uniqueSuffix(t), UserAgent: &domain.UserAgent{IP: "203.0.113.9", Info: map[string]any{"user_agent": "a phone"}}}
+
+		plain, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
+			a.RequiredChecks = []domain.AuthCheckType{domain.AuthCheckTypeUser, domain.AuthCheckTypePassword}
+			a.Checks = []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}}
+		})
+		exchanged, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour, created)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = d.stmts.DeleteSessionByID(context.Background(), projectID, created.ID) })
+		assert.Equal(t, created.ID, exchanged.ID)
+		got, err := d.stmts.GetSessionByID(t.Context(), projectID, created.ID)
+		require.NoError(t, err)
+		assert.Equal(t, created.UserAgent, got.UserAgent)
+
+		existing := handoffForSession(t, d.stmts, projectID, userID, sessionID)
+		exchanged, _, err = d.stmts.ExchangeSession(t.Context(), projectID, existing, nil, time.Hour, created)
+		require.NoError(t, err)
+		assert.Equal(t, sessionID, exchanged.ID)
 	})
 }

@@ -3,7 +3,7 @@ type: object
 additionalProperties: false
 description: |
   The next step of a sign-in in progress. Send one of `password`, `passkey`,
-  `redirect` and `attributes`, whichever action the person chose. Send none of
+  `redirect`, `attributes` and `consent`, whichever action the person chose. Send none of
   them after the person comes back from an identity provider.
 required:
   - origin
@@ -54,3 +54,30 @@ properties:
     description: |
       What the person entered for the action `collect`. It creates the account,
       tied to the provider they came back from.
+  consent:
+    title: SignInConsent
+    type: object
+    additionalProperties: false
+    description: What the person answered to the action `consent`.
+    required:
+      - decision
+    properties:
+      decision:
+        type: string
+        enum: [accept, deny]
+        description: |
+          `deny` sends the person back to the application with
+          `error=access_denied` and signs nobody in.
+      scopes:
+        type: array
+        uniqueItems: true
+        maxItems: 200
+        items:
+          type: string
+          maxLength: 200
+        description: |
+          The `name` of every scope the person ticked. The application gets no
+          other. Required to `accept` when any scope reaches an API, and at least
+          one of those has to be in it; anything else gets `400` with
+          `flow.consent_scopes_invalid`.
+        example: [user.read]

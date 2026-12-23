@@ -14,6 +14,45 @@ properties:
     $ref: sign-in-client.yaml
   can:
     $ref: sign-in-can.yaml
+  auth_request_id:
+    type: string
+    maxLength: 200
+    description: |
+      The `auth_request` query parameter your login page was opened with, when
+      an application sent the person here with OAuth. The sign-in then ends
+      with `redirect_to`. A request that expired or was answered already gets
+      `400` with `flow.auth_request_invalid`.
+  auth_request_binding:
+    type: string
+    maxLength: 200
+    description: |
+      The value of the cookie `__Host-_zauth_<auth_request_id>` that the browser
+      sent to your page, or `_zauth_<auth_request_id>` on a loopback `http`
+      origin. It shows that this is the browser the application sent. Without
+      it, the request is refused.
+  session_token:
+    type: string
+    format: password
+    maxLength: 4096
+    description: |
+      The token of the session the person has with you already.
+
+      With `auth_request_id`, it answers the application at once when the
+      session is good enough and the person has nothing left to agree to. A
+      token that is no longer valid is ignored, and the person signs in.
+
+      Without `auth_request_id`, the sign-in continues that session and asks only
+      for what is missing, for example a second factor the project requires by
+      now. The session keeps its id and gets a new token. A token that is no
+      longer valid gets `400`.
+  max_age:
+    type: integer
+    minimum: 0
+    maximum: 31536000
+    description: |
+      How many seconds ago the person of `session_token` may last have proven who
+      they are. When it is longer ago, they do it again, for example before a
+      payment. Not with `auth_request_id`, which carries the application's own.
   identifier:
     type: string
     maxLength: 320

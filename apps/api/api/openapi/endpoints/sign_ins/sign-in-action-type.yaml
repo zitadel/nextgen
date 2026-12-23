@@ -6,6 +6,7 @@ enum:
   - passkey_register
   - redirect
   - collect
+  - consent
 description: |
   - `password`: ask for the login name and the password. Without an `identifier`
     on the action, the person is known already: ask for the password only.
@@ -19,3 +20,5 @@ description: |
     per provider.
   - `collect`: the provider did not say everything an account needs. Ask for
     the `fields` of the answer.
+  - `consent`: another application asked for this sign-in. Ask the person to
+    allow what the action's `scopes` say.

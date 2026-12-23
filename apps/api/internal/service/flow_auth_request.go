@@ -2,7 +2,9 @@ package service
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
+	"fmt"
 	"net"
 	"net/url"
 	"slices"
@@ -58,6 +60,223 @@ func (a *FlowAuthRequests) WithoutConsentSkip() *FlowAuthRequests {
 	return a
 }
 
+// AdmittedAuthRequest is an authorization request a flow may answer, and the
+// client that sent it.
+type AdmittedAuthRequest struct {
+	*domain.AuthRequest
+	Client flowengine.RequestingClient
+	// ClientIdentityAssured is whether only the client can receive the
+	// answer ([clientIdentityAssured]). A request of any other client is
+	// never answered without a page (RFC 8252 §8.6).
+	ClientIdentityAssured bool
+}
+
+// AdmitAuthRequestInput names an authorization request a flow is to be
+// started for, with what the browser that asks sent.
+type AdmitAuthRequestInput struct {
+	ProjectID string
+	ID        string
+	// Binding is the nonce of the cookie that binds the request to the
+	// browser, and Origin the origin the browser sent the request from.
+	Binding string
+	Origin  string
+}
+
+// BrowserSession is the session a browser's session cookie proves, and the
+// user it is signed in to.
+type BrowserSession struct {
+	ID     string
+	UserID string
+}
+
+// Admit returns the authorization request a sign-in is started for. See
+// [FlowService.AdmitAuthRequest].
+func (a *FlowAuthRequests) Admit(ctx context.Context, in AdmitAuthRequestInput) (_ *AdmittedAuthRequest, err error) {
+	ctx, end := startSpan(ctx, "FlowAuthRequests.Admit")
+	defer end(&err)
+
+	return admitAuthRequest(ctx, a.db.Statements(), a.clients, in)
+}
+
+// Requester names the client that sent a request, for a page that shows who the
+// person signs in to.
+func (a *FlowAuthRequests) Requester(ctx context.Context, projectID, requestID string) (_ *flowengine.RequestingClient, err error) {
+	ctx, end := startSpan(ctx, "FlowAuthRequests.Requester")
+	defer end(&err)
+
+	request, target, err := a.request(ctx, flowengine.AuthRequestInput{ProjectID: projectID, RequestID: requestID})
+	if err != nil {
+		return nil, err
+	}
+	client, err := requestingClient(ctx, a.clients, request)
+	if err != nil {
+		return nil, err
+	}
+	asks := whoAsks(request, client, target)
+	return &asks, nil
+}
+
+// admitAuthRequest returns the authorization request a sign-in may answer, and
+// puts the asking request into its chain. See [FlowService.AdmitAuthRequest].
+func admitAuthRequest(ctx context.Context, stmts AllStatements, clients RequestClients, in AdmitAuthRequestInput) (*AdmittedAuthRequest, error) {
+	request, err := stmts.GetAuthRequest(ctx, in.ProjectID, in.ID)
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return nil, domain.ErrFlowAuthRequestInvalid()
+		}
+		return nil, fmt.Errorf("read auth request: %w", err)
+	}
+	if !authRequestOpenFor(request, in, time.Now()) {
+		return nil, domain.ErrFlowAuthRequestInvalid()
+	}
+	// The flow reads the release the request resolved (ADR 081 §10).
+	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil && resolution.Deployment != nil &&
+		request.DeploymentID != "" && resolution.Deployment.ID != request.DeploymentID {
+		return nil, domain.ErrFlowAuthRequestInvalid()
+	}
+	audit.JoinCorrelation(ctx, request.CorrelationID)
+	client, err := requestingClient(ctx, clients, request)
+	if err != nil {
+		return nil, err
+	}
+	target, err := url.Parse(request.RedirectURI)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("the authorization request holds a redirect URI that does not parse")
+	}
+	return &AdmittedAuthRequest{
+		AuthRequest:           request,
+		Client:                whoAsks(request, client, target),
+		ClientIdentityAssured: clientIdentityAssured(client, target),
+	}, nil
+}
+
+// authRequestOpenFor reports whether request may still be answered by a flow
+// started for in: it has no code yet, has not expired, is bound to the
+// browser that sent in, and was sent to the origin in came from.
+func authRequestOpenFor(request *domain.AuthRequest, in AdmitAuthRequestInput, now time.Time) bool {
+	if !request.CodeHash.IsZero() || !now.Before(request.ExpiresAt) {
+		return false
+	}
+	if in.Binding == "" || request.BindingHash == "" ||
+		subtle.ConstantTimeCompare([]byte(domain.HashSecret(in.Binding)), []byte(request.BindingHash)) != 1 {
+		return false
+	}
+	issuer, err := url.Parse(request.Issuer)
+	if err != nil || in.Origin == "" {
+		return false
+	}
+	return strings.EqualFold(issuer.Scheme+"://"+issuer.Host, in.Origin)
+}
+
+// whoAsks names the client of request, as a page shows who the person signs in
+// to.
+func whoAsks(request *domain.AuthRequest, client *RequestClient, target *url.URL) flowengine.RequestingClient {
+	return flowengine.RequestingClient{
+		ID:            request.ClientID,
+		ApplicationID: client.ApplicationID,
+		Name:          client.Name,
+		RedirectHost:  target.Host,
+		DocumentHost:  client.DocumentHost,
+		FirstParty:    client.FirstParty,
+		Loopback:      client.Public && onDevice(target),
+	}
+}
+
+// sessionMayAnswer reports whether the browser's session may answer request
+// without a sign-in: it is active and signed in to an active user, who last
+// proved a credential within the request's max_age, and its checks meet the
+// serving release's authentication policy (ADR 097 §4.1). `prompt=login` is a
+// max_age of 0, which no session meets. The user must be one the
+// sign-in finds, of one of its user schemas (userSchemaURLs), and the one the
+// request's login_hint names, when it names one.
+func sessionMayAnswer(ctx context.Context, stmts AllStatements, requirements *AuthenticationPolicy, request *AdmittedAuthRequest, browser BrowserSession, userSchemaURLs []string, now time.Time) (bool, error) {
+	// A client anyone could present gets the page, where the person sees what
+	// signs in. prompt=select_account asks for a page: the person picks the
+	// account by signing in, until account choice is a step (ADR 081 §11).
+	// prompt=create asks for a new account, which no session holds.
+	if !request.ClientIdentityAssured || slices.Contains(request.Prompt, domain.AuthRequestPromptSelectAccount) ||
+		slices.Contains(request.Prompt, domain.AuthRequestPromptCreate) {
+		return false, nil
+	}
+	session, err := stmts.GetSessionByID(ctx, request.ProjectID, browser.ID)
+	if errors.Is(err, domain.ErrSessionNotFound()) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !sessionCarries(session, browser.UserID, now) {
+		return false, nil
+	}
+	// prompt=login: a new sign-in, whatever the clocks say about the last.
+	if request.MaxAge != nil && *request.MaxAge == 0 {
+		return false, nil
+	}
+	if request.MaxAge != nil {
+		var signedInAt time.Time
+		for _, factor := range session.Factors {
+			if factor.Type().IsCredential() && factor.GetLastVerifiedAt().After(signedInAt) {
+				signedInAt = factor.GetLastVerifiedAt()
+			}
+		}
+		if now.Sub(signedInAt) > *request.MaxAge {
+			return false, nil
+		}
+	}
+	user, err := activeUser(ctx, stmts, request.ProjectID, browser.UserID)
+	if err != nil || user == nil {
+		return false, err
+	}
+	// A sign-in finds only users of its schemas (ADR 058 §5): a session of
+	// anyone else's is no answer for it.
+	found := false
+	for _, userSchemaURL := range userSchemaURLs {
+		revisions, err := userSchemaRevisionURLs(ctx, stmts, request.ProjectID, userSchemaURL)
+		// The sign-in resolved this schema a moment ago.
+		if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
+			return false, domain.ErrInternal(err).WithMessage("user schema revision not found")
+		}
+		if err != nil {
+			return false, err
+		}
+		found = found || slices.Contains(revisions, user.SchemaURL)
+	}
+	if !found {
+		return false, nil
+	}
+	if request.LoginHint != "" {
+		// The client says who signs in; a session of someone else, or a hint
+		// that names nobody, leaves the person to sign in.
+		hinted, err := resolveDesignatedUser(ctx, stmts, request.ProjectID, request.LoginHint, false, "flow")
+		if errors.Is(err, errIdentifierUnresolved) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		if hinted.ID != user.ID {
+			return false, nil
+		}
+	}
+	// The last check of the session, so no denial is recorded for a session
+	// that fails an earlier one. Consent is checked after this, in the engine.
+	checks := make([]domain.AuthCheck, len(session.Factors))
+	for i, factor := range session.Factors {
+		checks[i] = factor
+	}
+	// true writes the decision as an event (ADR 097 §4). Nothing else
+	// evaluates the policy for a session reuse, so without the event nobody
+	// can see why the person had to sign in again.
+	// This runs on every session reuse. Limit the event volume with
+	// events.policy.decisions, not here: with its default, deny, only a
+	// session that fails the policy writes an event.
+	decision, err := requirements.Check(ctx, request.ProjectID, browser.UserID, checks, true)
+	if err != nil {
+		return false, err
+	}
+	return decision.Allow, nil
+}
+
 // Consent implements [flowengine.AuthRequestService]. A first-party client
 // needs no consent unless the request says `prompt=consent` (ADR 081 §11,
 // ADR 082 §3). Every other client is asked, with the person's last answer
@@ -72,9 +291,9 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	if err != nil {
 		return nil, err
 	}
-	// Another flow answered the request: its scopes are the ones that flow
-	// granted, and nothing is left to consent to.
-	if !request.CodeHash.IsZero() {
+	// Another sign-in answered the request, or it expired, as a refused one
+	// does: nothing is left to consent to.
+	if !request.CodeHash.IsZero() || !a.now().Before(request.ExpiresAt) {
 		return nil, domain.ErrFlowAuthRequestInvalid()
 	}
 	client, err := requestingClient(ctx, a.clients, request)

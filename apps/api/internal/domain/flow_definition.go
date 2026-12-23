@@ -391,6 +391,30 @@ type FlowSSOProvider struct {
 	ConnectionID string
 }
 
+// HintedSSOProvider is the id of the provider that an authorization request's
+// hint names: the one whose id is the hint, else the one whose catalog template
+// is, so `idp_hint=claude` finds a Claude connection under any slug. Two
+// providers of that template leave the choice to the person, and so does a hint
+// no provider goes by.
+func HintedSSOProvider(hint string, providers []FlowSSOProvider) string {
+	if hint == "" {
+		return ""
+	}
+	byTemplate := ""
+	for _, p := range providers {
+		if p.ID == hint {
+			return p.ID
+		}
+		if p.Template == hint {
+			if byTemplate != "" {
+				return ""
+			}
+			byTemplate = p.ID
+		}
+	}
+	return byTemplate
+}
+
 // FlowStepTransition says where an action or outcome goes: a step of this
 // flow, the entry step of a purpose it serves, or another flow.
 type FlowStepTransition struct {

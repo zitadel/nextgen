@@ -120,19 +120,30 @@ on; a server that forgets gets no sign-in, not an unprotected one.
 browser, `prompt`, `max_age` and `login_hint`, a live session that answers at
 once when the authentication policy is met, and `prompt=none`.
 
-- The answer names the client that asks (`requested_by`) for the page to show.
+- A browser proves the request is its own with the cookie. An app's server
+  passes that cookie's value on as `auth_request_binding`, and the token of the
+  session the person has already as `session_token`.
+- The answer names the client that asks (`requested_by`) for the page to show,
+  and what that client wants the page to open with (`start_with`): a sign-up,
+  or a provider without a click.
 - A finished sign-in carries `redirect_to`, the client's registered address
   with the code or the refusal. The server computes it. No call takes a target
   for it.
 - `consent` is an action like the others. A page that cannot draw it
   (`can`, §4) gets a refusal, never a skipped consent.
+- A request that a live session answers, or that forbids a page, starts no
+  attempt. Its answer is `redirect_to` alone, without an `attempt_id`.
 
 ### 6. A person who is signed in already
 
-A page can start a sign-in on an existing session, to meet a stricter rule or
-to prove a credential again. `actions` then lists only what is missing. The
-session has to be active, and the sign-in ends in the same session. A proof of
-another person's account is refused.
+A page can start a sign-in on an existing session (`session_token`), to meet a
+stricter rule or to prove a credential again (`max_age`, in seconds). `actions`
+then lists only what is missing. The session has to be active, and the sign-in
+ends in the same session, with a new token. A proof of another person's account
+is refused.
+
+Whoever holds a signed-in browser has proven nothing yet. Before such a sign-in
+adds a passkey, the person proves a credential again (ADR 097 §4.3).
 
 ### 7. What a sign-up asks for comes from the user schema
 

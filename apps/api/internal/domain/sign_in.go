@@ -21,6 +21,9 @@ const (
 	// SignInActionCollect asks for what the provider did not say about a new
 	// account.
 	SignInActionCollect SignInActionType = "collect"
+	// SignInActionConsent asks whether the application that sent the person here
+	// may do what it asks for.
+	SignInActionConsent SignInActionType = "consent"
 )
 
 // ErrSignInRefused is the one answer to an identifier nobody has, a wrong

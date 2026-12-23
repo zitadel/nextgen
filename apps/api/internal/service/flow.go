@@ -2,12 +2,8 @@ package service
 
 import (
 	"context"
-	"crypto/subtle"
-	"errors"
 	"fmt"
-	"net/url"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -44,28 +40,6 @@ type FlowService interface {
 	GetStep(ctx context.Context, req GetFlowStepRequest) (flowengine.StepResult, error)
 }
 
-// AdmittedAuthRequest is an authorization request a flow may answer, and the
-// client that sent it.
-type AdmittedAuthRequest struct {
-	*domain.AuthRequest
-	Client flowengine.RequestingClient
-	// ClientIdentityAssured is whether only the client can receive the
-	// answer ([clientIdentityAssured]). A request of any other client is
-	// never answered without a page (RFC 8252 §8.6).
-	ClientIdentityAssured bool
-}
-
-// AdmitAuthRequestInput names an authorization request a flow is to be
-// started for, with what the browser that asks sent.
-type AdmitAuthRequestInput struct {
-	ProjectID string
-	ID        string
-	// Binding is the nonce of the cookie that binds the request to the
-	// browser, and Origin the origin the browser sent the request from.
-	Binding string
-	Origin  string
-}
-
 type StartFlowRequest struct {
 	Definition  *domain.FlowDefinition
 	Purpose     domain.FlowDefinitionPurpose
@@ -81,13 +55,6 @@ type StartFlowRequest struct {
 	BrowserSession *BrowserSession
 	SessionID      *string
 	UserAgent      *domain.UserAgent
-}
-
-// BrowserSession is the session a browser's session cookie proves, and the
-// user it is signed in to.
-type BrowserSession struct {
-	ID     string
-	UserID string
 }
 
 type SubmitFlowRequest struct {
@@ -302,15 +269,9 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 			None:      slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptNone),
 		}
 		// The session answers a sign-in only: a page that asks to register,
-		// to prove a credential afresh or for any other purpose gets its
-		// step. A client anyone could present gets the page, where the
-		// person sees what signs in. prompt=select_account asks for a page: the person picks the
-		// account by signing in, until account choice is a step (ADR 081
-		// §11). prompt=create asks for a new account, which no session holds.
-		if req.BrowserSession != nil && req.Purpose == domain.FlowDefinitionPurposeLogin && req.AuthRequest.ClientIdentityAssured &&
-			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptSelectAccount) &&
-			!slices.Contains(req.AuthRequest.Prompt, domain.AuthRequestPromptCreate) {
-			answers, err := sessionMayAnswer(ctx, s.v2Pool.Statements(), s.requirements, req.AuthRequest.AuthRequest, *req.BrowserSession, userSchema.URL, time.Now())
+		// to prove a credential afresh or for any other purpose gets its step.
+		if req.BrowserSession != nil && req.Purpose == domain.FlowDefinitionPurposeLogin {
+			answers, err := sessionMayAnswer(ctx, s.v2Pool.Statements(), s.requirements, req.AuthRequest, *req.BrowserSession, []string{userSchema.URL}, time.Now())
 			if err != nil {
 				return flowengine.StepResult{}, fmt.Errorf("flow service: read the browser's session: %w", err)
 			}
@@ -344,143 +305,11 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 	return s.stateMachine.Start(ctx, in)
 }
 
-// sessionMayAnswer reports whether the browser's session may answer request
-// without a sign-in: it is active and signed in to an active user, who last
-// proved a credential within the request's max_age, and its checks meet the
-// serving release's authentication policy (ADR 097 §4.1). `prompt=login` is a
-// max_age of 0, which no session meets. The user must be one the flow's
-// definition signs in, of its user schema (userSchemaURL), and the one the
-// request's login_hint names, when it names one.
-func sessionMayAnswer(ctx context.Context, stmts AllStatements, requirements *AuthenticationPolicy, request *domain.AuthRequest, browser BrowserSession, userSchemaURL string, now time.Time) (bool, error) {
-	session, err := stmts.GetSessionByID(ctx, request.ProjectID, browser.ID)
-	if errors.Is(err, domain.ErrSessionNotFound()) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	if !sessionCarries(session, browser.UserID, now) {
-		return false, nil
-	}
-	// prompt=login: a new sign-in, whatever the clocks say about the last.
-	if request.MaxAge != nil && *request.MaxAge == 0 {
-		return false, nil
-	}
-	if request.MaxAge != nil {
-		var signedInAt time.Time
-		for _, factor := range session.Factors {
-			if factor.Type().IsCredential() && factor.GetLastVerifiedAt().After(signedInAt) {
-				signedInAt = factor.GetLastVerifiedAt()
-			}
-		}
-		if now.Sub(signedInAt) > *request.MaxAge {
-			return false, nil
-		}
-	}
-	user, err := activeUser(ctx, stmts, request.ProjectID, browser.UserID)
-	if err != nil || user == nil {
-		return false, err
-	}
-	// A sign-in through the definition finds only users of its schema
-	// (ADR 058 §5): a session of anyone else's is no answer for it.
-	revisions, err := userSchemaRevisionURLs(ctx, stmts, request.ProjectID, userSchemaURL)
-	// The flow resolved this schema a moment ago.
-	if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
-		return false, domain.ErrInternal(err).WithMessage("user schema revision not found")
-	}
-	if err != nil {
-		return false, err
-	}
-	if !slices.Contains(revisions, user.SchemaURL) {
-		return false, nil
-	}
-	if request.LoginHint != "" {
-		// The client says who signs in; a session of someone else, or a hint
-		// that names nobody, leaves the person to sign in.
-		hinted, err := resolveDesignatedUser(ctx, stmts, request.ProjectID, request.LoginHint, false, "flow")
-		if errors.Is(err, errIdentifierUnresolved) {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		if hinted.ID != user.ID {
-			return false, nil
-		}
-	}
-	// The last check of the session, so no denial is recorded for a session
-	// that fails an earlier one. Consent is checked after this, in the engine.
-	checks := make([]domain.AuthCheck, len(session.Factors))
-	for i, factor := range session.Factors {
-		checks[i] = factor
-	}
-	// true writes the decision as an event (ADR 097 §4). Nothing else
-	// evaluates the policy for a session reuse, so without the event nobody
-	// can see why the person had to sign in again.
-	// This runs on every session reuse. Limit the event volume with
-	// events.policy.decisions, not here: with its default, deny, only a
-	// session that fails the policy writes an event.
-	decision, err := requirements.Check(ctx, request.ProjectID, browser.UserID, checks, true)
-	if err != nil {
-		return false, err
-	}
-	return decision.Allow, nil
-}
-
 func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestInput) (_ *AdmittedAuthRequest, err error) {
 	ctx, end := startSpan(ctx, "FlowService.AdmitAuthRequest")
 	defer end(&err)
 
-	request, err := s.v2Pool.Statements().GetAuthRequest(ctx, in.ProjectID, in.ID)
-	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return nil, domain.ErrFlowAuthRequestInvalid()
-		}
-		return nil, fmt.Errorf("flow service: read auth request: %w", err)
-	}
-	if !authRequestOpenFor(request, in, time.Now()) {
-		return nil, domain.ErrFlowAuthRequestInvalid()
-	}
-	// The flow reads the release the request resolved (ADR 081 §10).
-	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil && resolution.Deployment != nil &&
-		request.DeploymentID != "" && resolution.Deployment.ID != request.DeploymentID {
-		return nil, domain.ErrFlowAuthRequestInvalid()
-	}
-	audit.JoinCorrelation(ctx, request.CorrelationID)
-	client, err := requestingClient(ctx, s.clients, request)
-	if err != nil {
-		return nil, err
-	}
-	target, err := url.Parse(request.RedirectURI)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("the authorization request holds a redirect URI that does not parse")
-	}
-	return &AdmittedAuthRequest{AuthRequest: request, Client: flowengine.RequestingClient{
-		ID:            request.ClientID,
-		ApplicationID: client.ApplicationID,
-		Name:          client.Name,
-		RedirectHost:  target.Host,
-		DocumentHost:  client.DocumentHost,
-		FirstParty:    client.FirstParty,
-	}, ClientIdentityAssured: clientIdentityAssured(client, target)}, nil
-}
-
-// authRequestOpenFor reports whether request may still be answered by a flow
-// started for in: it has no code yet, has not expired, is bound to the
-// browser that sent in, and was sent to the origin in came from.
-func authRequestOpenFor(request *domain.AuthRequest, in AdmitAuthRequestInput, now time.Time) bool {
-	if !request.CodeHash.IsZero() || !now.Before(request.ExpiresAt) {
-		return false
-	}
-	if in.Binding == "" || request.BindingHash == "" ||
-		subtle.ConstantTimeCompare([]byte(domain.HashSecret(in.Binding)), []byte(request.BindingHash)) != 1 {
-		return false
-	}
-	issuer, err := url.Parse(request.Issuer)
-	if err != nil || in.Origin == "" {
-		return false
-	}
-	return strings.EqualFold(issuer.Scheme+"://"+issuer.Host, in.Origin)
+	return admitAuthRequest(ctx, s.v2Pool.Statements(), s.clients, in)
 }
 
 func (s *flowService) Submit(ctx context.Context, req SubmitFlowRequest) (res flowengine.StepResult, err error) {

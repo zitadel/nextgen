@@ -54962,6 +54962,38 @@ func (s CreateSignInBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case FlowAuthRequestInvalidCreateSignInBadRequest:
+		e.FieldStart("code")
+		e.Str("flow.auth_request_invalid")
+		{
+			s := s.FlowAuthRequestInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowConsentScopesInvalidCreateSignInBadRequest:
+		e.FieldStart("code")
+		e.Str("flow.consent_scopes_invalid")
+		{
+			s := s.FlowConsentScopesInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case OriginInvalidCreateSignInBadRequest:
 		e.FieldStart("code")
 		e.Str("origin.invalid")
@@ -55138,6 +55170,12 @@ func (s *CreateSignInBadRequest) Decode(d *jx.Decoder) error {
 				case "evt.invalid":
 					s.Type = EvtInvalidCreateSignInBadRequest
 					found = true
+				case "flow.auth_request_invalid":
+					s.Type = FlowAuthRequestInvalidCreateSignInBadRequest
+					found = true
+				case "flow.consent_scopes_invalid":
+					s.Type = FlowConsentScopesInvalidCreateSignInBadRequest
+					found = true
 				case "origin.invalid":
 					s.Type = OriginInvalidCreateSignInBadRequest
 					found = true
@@ -55185,6 +55223,14 @@ func (s *CreateSignInBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case EvtInvalidCreateSignInBadRequest:
 		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case FlowAuthRequestInvalidCreateSignInBadRequest:
+		if err := s.FlowAuthRequestInvalid.Decode(d); err != nil {
+			return err
+		}
+	case FlowConsentScopesInvalidCreateSignInBadRequest:
+		if err := s.FlowConsentScopesInvalid.Decode(d); err != nil {
 			return err
 		}
 	case OriginInvalidCreateSignInBadRequest:
@@ -55883,6 +55929,22 @@ func (s CreateSignInInternalServerError) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case TknRevokedCreateSignInInternalServerError:
+		e.FieldStart("code")
+		e.Str("tkn.revoked")
+		{
+			s := s.TknRevoked
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -55933,6 +55995,9 @@ func (s *CreateSignInInternalServerError) Decode(d *jx.Decoder) error {
 				case "enc_key.unknown_alg":
 					s.Type = EncKeyUnknownAlgCreateSignInInternalServerError
 					found = true
+				case "tkn.revoked":
+					s.Type = TknRevokedCreateSignInInternalServerError
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -55979,6 +56044,10 @@ func (s *CreateSignInInternalServerError) Decode(d *jx.Decoder) error {
 		if err := s.EncKeyUnknownAlg.Decode(d); err != nil {
 			return err
 		}
+	case TknRevokedCreateSignInInternalServerError:
+		if err := s.TknRevoked.Decode(d); err != nil {
+			return err
+		}
 	default:
 		return errors.Errorf("inferred invalid type: %s", s.Type)
 	}
@@ -56012,6 +56081,22 @@ func (s CreateSignInNotFound) encodeFields(e *jx.Encoder) {
 		e.Str("att.not_found")
 		{
 			s := s.AttNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepNotFoundCreateSignInNotFound:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -56132,6 +56217,9 @@ func (s *CreateSignInNotFound) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundCreateSignInNotFound
 					found = true
+				case "dep.not_found":
+					s.Type = DepNotFoundCreateSignInNotFound
+					found = true
 				case "conn.not_found":
 					s.Type = ConnNotFoundCreateSignInNotFound
 					found = true
@@ -56163,6 +56251,10 @@ func (s *CreateSignInNotFound) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AttNotFoundCreateSignInNotFound:
 		if err := s.AttNotFound.Decode(d); err != nil {
+			return err
+		}
+	case DepNotFoundCreateSignInNotFound:
+		if err := s.DepNotFound.Decode(d); err != nil {
 			return err
 		}
 	case ConnNotFoundCreateSignInNotFound:
@@ -56230,6 +56322,30 @@ func (s *CreateSignInRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.AuthRequestID.Set {
+			e.FieldStart("auth_request_id")
+			s.AuthRequestID.Encode(e)
+		}
+	}
+	{
+		if s.AuthRequestBinding.Set {
+			e.FieldStart("auth_request_binding")
+			s.AuthRequestBinding.Encode(e)
+		}
+	}
+	{
+		if s.SessionToken.Set {
+			e.FieldStart("session_token")
+			s.SessionToken.Encode(e)
+		}
+	}
+	{
+		if s.MaxAge.Set {
+			e.FieldStart("max_age")
+			s.MaxAge.Encode(e)
+		}
+	}
+	{
 		if s.Identifier.Set {
 			e.FieldStart("identifier")
 			s.Identifier.Encode(e)
@@ -56243,12 +56359,16 @@ func (s *CreateSignInRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateSignInRequest = [5]string{
+var jsonFieldsNameOfCreateSignInRequest = [9]string{
 	0: "origin",
 	1: "client",
 	2: "can",
-	3: "identifier",
-	4: "password",
+	3: "auth_request_id",
+	4: "auth_request_binding",
+	5: "session_token",
+	6: "max_age",
+	7: "identifier",
+	8: "password",
 }
 
 // Decode decodes CreateSignInRequest from json.
@@ -56256,7 +56376,7 @@ func (s *CreateSignInRequest) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CreateSignInRequest to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -56289,6 +56409,46 @@ func (s *CreateSignInRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"can\"")
 			}
+		case "auth_request_id":
+			if err := func() error {
+				s.AuthRequestID.Reset()
+				if err := s.AuthRequestID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"auth_request_id\"")
+			}
+		case "auth_request_binding":
+			if err := func() error {
+				s.AuthRequestBinding.Reset()
+				if err := s.AuthRequestBinding.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"auth_request_binding\"")
+			}
+		case "session_token":
+			if err := func() error {
+				s.SessionToken.Reset()
+				if err := s.SessionToken.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"session_token\"")
+			}
+		case "max_age":
+			if err := func() error {
+				s.MaxAge.Reset()
+				if err := s.MaxAge.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"max_age\"")
+			}
 		case "identifier":
 			if err := func() error {
 				s.Identifier.Reset()
@@ -56318,8 +56478,9 @@ func (s *CreateSignInRequest) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b00000001,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -56486,6 +56647,38 @@ func (s CreateSignUpBadRequest) encodeFields(e *jx.Encoder) {
 		e.Str("evt.invalid")
 		{
 			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowAuthRequestInvalidCreateSignUpBadRequest:
+		e.FieldStart("code")
+		e.Str("flow.auth_request_invalid")
+		{
+			s := s.FlowAuthRequestInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowConsentScopesInvalidCreateSignUpBadRequest:
+		e.FieldStart("code")
+		e.Str("flow.consent_scopes_invalid")
+		{
+			s := s.FlowConsentScopesInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -56673,6 +56866,12 @@ func (s *CreateSignUpBadRequest) Decode(d *jx.Decoder) error {
 				case "evt.invalid":
 					s.Type = EvtInvalidCreateSignUpBadRequest
 					found = true
+				case "flow.auth_request_invalid":
+					s.Type = FlowAuthRequestInvalidCreateSignUpBadRequest
+					found = true
+				case "flow.consent_scopes_invalid":
+					s.Type = FlowConsentScopesInvalidCreateSignUpBadRequest
+					found = true
 				case "origin.invalid":
 					s.Type = OriginInvalidCreateSignUpBadRequest
 					found = true
@@ -56720,6 +56919,14 @@ func (s *CreateSignUpBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case EvtInvalidCreateSignUpBadRequest:
 		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case FlowAuthRequestInvalidCreateSignUpBadRequest:
+		if err := s.FlowAuthRequestInvalid.Decode(d); err != nil {
+			return err
+		}
+	case FlowConsentScopesInvalidCreateSignUpBadRequest:
+		if err := s.FlowConsentScopesInvalid.Decode(d); err != nil {
 			return err
 		}
 	case OriginInvalidCreateSignUpBadRequest:
@@ -57696,6 +57903,22 @@ func (s CreateSignUpNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case DepNotFoundCreateSignUpNotFound:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ConnNotFoundCreateSignUpNotFound:
 		e.FieldStart("code")
 		e.Str("conn.not_found")
@@ -57805,6 +58028,9 @@ func (s *CreateSignUpNotFound) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundCreateSignUpNotFound
 					found = true
+				case "dep.not_found":
+					s.Type = DepNotFoundCreateSignUpNotFound
+					found = true
 				case "conn.not_found":
 					s.Type = ConnNotFoundCreateSignUpNotFound
 					found = true
@@ -57836,6 +58062,10 @@ func (s *CreateSignUpNotFound) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AttNotFoundCreateSignUpNotFound:
 		if err := s.AttNotFound.Decode(d); err != nil {
+			return err
+		}
+	case DepNotFoundCreateSignUpNotFound:
+		if err := s.DepNotFound.Decode(d); err != nil {
 			return err
 		}
 	case ConnNotFoundCreateSignUpNotFound:
@@ -57903,6 +58133,18 @@ func (s *CreateSignUpRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.AuthRequestID.Set {
+			e.FieldStart("auth_request_id")
+			s.AuthRequestID.Encode(e)
+		}
+	}
+	{
+		if s.AuthRequestBinding.Set {
+			e.FieldStart("auth_request_binding")
+			s.AuthRequestBinding.Encode(e)
+		}
+	}
+	{
 		if s.Schema.Set {
 			e.FieldStart("schema")
 			s.Schema.Encode(e)
@@ -57934,15 +58176,17 @@ func (s *CreateSignUpRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateSignUpRequest = [8]string{
+var jsonFieldsNameOfCreateSignUpRequest = [10]string{
 	0: "origin",
 	1: "client",
 	2: "can",
-	3: "schema",
-	4: "attempt_id",
-	5: "attributes",
-	6: "password",
-	7: "captcha",
+	3: "auth_request_id",
+	4: "auth_request_binding",
+	5: "schema",
+	6: "attempt_id",
+	7: "attributes",
+	8: "password",
+	9: "captcha",
 }
 
 // Decode decodes CreateSignUpRequest from json.
@@ -57950,7 +58194,7 @@ func (s *CreateSignUpRequest) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CreateSignUpRequest to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -57982,6 +58226,26 @@ func (s *CreateSignUpRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"can\"")
+			}
+		case "auth_request_id":
+			if err := func() error {
+				s.AuthRequestID.Reset()
+				if err := s.AuthRequestID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"auth_request_id\"")
+			}
+		case "auth_request_binding":
+			if err := func() error {
+				s.AuthRequestBinding.Reset()
+				if err := s.AuthRequestBinding.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"auth_request_binding\"")
 			}
 		case "schema":
 			if err := func() error {
@@ -58042,8 +58306,9 @@ func (s *CreateSignUpRequest) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b00000001,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -139568,6 +139833,39 @@ func (s *OptSignInRefusedDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes SignInRequester as json.
+func (o OptSignInRequester) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes SignInRequester from json.
+func (o *OptSignInRequester) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSignInRequester to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSignInRequester) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSignInRequester) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes SignInResponseCaptcha as json.
 func (o OptSignInResponseCaptcha) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -139597,6 +139895,39 @@ func (s OptSignInResponseCaptcha) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptSignInResponseCaptcha) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SignInResponseStartWith as json.
+func (o OptSignInResponseStartWith) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes SignInResponseStartWith from json.
+func (o *OptSignInResponseStartWith) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSignInResponseStartWith to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSignInResponseStartWith) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSignInResponseStartWith) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -140641,6 +140972,40 @@ func (s OptTknPatSignInRequiredDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptTknPatSignInRequiredDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes TknRevokedDetails as json.
+func (o OptTknRevokedDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes TknRevokedDetails from json.
+func (o *OptTknRevokedDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptTknRevokedDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(TknRevokedDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptTknRevokedDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptTknRevokedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -142224,6 +142589,39 @@ func (s OptVerifySignInRequestAttributes) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptVerifySignInRequestAttributes) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes VerifySignInRequestConsent as json.
+func (o OptVerifySignInRequestConsent) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes VerifySignInRequestConsent from json.
+func (o *OptVerifySignInRequestConsent) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptVerifySignInRequestConsent to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptVerifySignInRequestConsent) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptVerifySignInRequestConsent) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -195718,9 +196116,25 @@ func (s *SignInAction) encodeFields(e *jx.Encoder) {
 			s.SetCookie.Encode(e)
 		}
 	}
+	{
+		if s.Resource.Set {
+			e.FieldStart("resource")
+			s.Resource.Encode(e)
+		}
+	}
+	{
+		if s.Scopes != nil {
+			e.FieldStart("scopes")
+			e.ArrStart()
+			for _, elem := range s.Scopes {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
 }
 
-var jsonFieldsNameOfSignInAction = [7]string{
+var jsonFieldsNameOfSignInAction = [9]string{
 	0: "type",
 	1: "options",
 	2: "identifier",
@@ -195728,6 +196142,8 @@ var jsonFieldsNameOfSignInAction = [7]string{
 	4: "connection",
 	5: "url",
 	6: "set_cookie",
+	7: "resource",
+	8: "scopes",
 }
 
 // Decode decodes SignInAction from json.
@@ -195735,7 +196151,7 @@ func (s *SignInAction) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode SignInAction to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -195809,6 +196225,33 @@ func (s *SignInAction) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"set_cookie\"")
 			}
+		case "resource":
+			if err := func() error {
+				s.Resource.Reset()
+				if err := s.Resource.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"resource\"")
+			}
+		case "scopes":
+			if err := func() error {
+				s.Scopes = make([]SignInScope, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem SignInScope
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Scopes = append(s.Scopes, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"scopes\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -195818,8 +196261,9 @@ func (s *SignInAction) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b00000001,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -196250,6 +196694,8 @@ func (s *SignInActionType) Decode(d *jx.Decoder) error {
 		*s = SignInActionTypeRedirect
 	case SignInActionTypeCollect:
 		*s = SignInActionTypeCollect
+	case SignInActionTypeConsent:
+		*s = SignInActionTypeConsent
 	default:
 		*s = SignInActionType(v)
 	}
@@ -198108,6 +198554,204 @@ func (s *SignInRefusedDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *SignInRequester) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SignInRequester) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("client_id")
+		e.Str(s.ClientID)
+	}
+	{
+		if s.ApplicationID.Set {
+			e.FieldStart("application_id")
+			s.ApplicationID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("redirect_host")
+		e.Str(s.RedirectHost)
+	}
+	{
+		if s.DocumentHost.Set {
+			e.FieldStart("document_host")
+			s.DocumentHost.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("first_party")
+		e.Bool(s.FirstParty)
+	}
+	{
+		if s.Loopback.Set {
+			e.FieldStart("loopback")
+			s.Loopback.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfSignInRequester = [7]string{
+	0: "client_id",
+	1: "application_id",
+	2: "name",
+	3: "redirect_host",
+	4: "document_host",
+	5: "first_party",
+	6: "loopback",
+}
+
+// Decode decodes SignInRequester from json.
+func (s *SignInRequester) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SignInRequester to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "client_id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ClientID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_id\"")
+			}
+		case "application_id":
+			if err := func() error {
+				s.ApplicationID.Reset()
+				if err := s.ApplicationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"application_id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "redirect_host":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.RedirectHost = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"redirect_host\"")
+			}
+		case "document_host":
+			if err := func() error {
+				s.DocumentHost.Reset()
+				if err := s.DocumentHost.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"document_host\"")
+			}
+		case "first_party":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Bool()
+				s.FirstParty = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"first_party\"")
+			}
+		case "loopback":
+			if err := func() error {
+				s.Loopback.Reset()
+				if err := s.Loopback.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"loopback\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SignInRequester")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00101101,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSignInRequester) {
+					name = jsonFieldsNameOfSignInRequester[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SignInRequester) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SignInRequester) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *SignInResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -198117,8 +198761,10 @@ func (s *SignInResponse) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *SignInResponse) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("attempt_id")
-		s.AttemptID.Encode(e)
+		if s.AttemptID.Set {
+			e.FieldStart("attempt_id")
+			s.AttemptID.Encode(e)
+		}
 	}
 	{
 		e.FieldStart("state")
@@ -198161,20 +198807,43 @@ func (s *SignInResponse) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		e.FieldStart("expires_at")
-		json.EncodeDateTime(e, s.ExpiresAt)
+		if s.RedirectTo.Set {
+			e.FieldStart("redirect_to")
+			s.RedirectTo.Encode(e)
+		}
+	}
+	{
+		if s.RequestedBy.Set {
+			e.FieldStart("requested_by")
+			s.RequestedBy.Encode(e)
+		}
+	}
+	{
+		if s.StartWith.Set {
+			e.FieldStart("start_with")
+			s.StartWith.Encode(e)
+		}
+	}
+	{
+		if s.ExpiresAt.Set {
+			e.FieldStart("expires_at")
+			s.ExpiresAt.Encode(e, json.EncodeDateTime)
+		}
 	}
 }
 
-var jsonFieldsNameOfSignInResponse = [8]string{
-	0: "attempt_id",
-	1: "state",
-	2: "actions",
-	3: "fields",
-	4: "captcha",
-	5: "session",
-	6: "session_token",
-	7: "expires_at",
+var jsonFieldsNameOfSignInResponse = [11]string{
+	0:  "attempt_id",
+	1:  "state",
+	2:  "actions",
+	3:  "fields",
+	4:  "captcha",
+	5:  "session",
+	6:  "session_token",
+	7:  "redirect_to",
+	8:  "requested_by",
+	9:  "start_with",
+	10: "expires_at",
 }
 
 // Decode decodes SignInResponse from json.
@@ -198182,13 +198851,13 @@ func (s *SignInResponse) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode SignInResponse to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
 		case "attempt_id":
-			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
+				s.AttemptID.Reset()
 				if err := s.AttemptID.Decode(d); err != nil {
 					return err
 				}
@@ -198271,12 +198940,40 @@ func (s *SignInResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"session_token\"")
 			}
-		case "expires_at":
-			requiredBitSet[0] |= 1 << 7
+		case "redirect_to":
 			if err := func() error {
-				v, err := json.DecodeDateTime(d)
-				s.ExpiresAt = v
-				if err != nil {
+				s.RedirectTo.Reset()
+				if err := s.RedirectTo.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"redirect_to\"")
+			}
+		case "requested_by":
+			if err := func() error {
+				s.RequestedBy.Reset()
+				if err := s.RequestedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"requested_by\"")
+			}
+		case "start_with":
+			if err := func() error {
+				s.StartWith.Reset()
+				if err := s.StartWith.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"start_with\"")
+			}
+		case "expires_at":
+			if err := func() error {
+				s.ExpiresAt.Reset()
+				if err := s.ExpiresAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
 				}
 				return nil
@@ -198292,8 +198989,9 @@ func (s *SignInResponse) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b10000111,
+	for i, mask := range [2]uint8{
+		0b00000110,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -198490,6 +199188,86 @@ func (s *SignInResponseCaptchaProvider) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode implements json.Marshaler.
+func (s *SignInResponseStartWith) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SignInResponseStartWith) encodeFields(e *jx.Encoder) {
+	{
+		if s.SignUp.Set {
+			e.FieldStart("sign_up")
+			s.SignUp.Encode(e)
+		}
+	}
+	{
+		if s.Connection.Set {
+			e.FieldStart("connection")
+			s.Connection.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfSignInResponseStartWith = [2]string{
+	0: "sign_up",
+	1: "connection",
+}
+
+// Decode decodes SignInResponseStartWith from json.
+func (s *SignInResponseStartWith) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SignInResponseStartWith to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "sign_up":
+			if err := func() error {
+				s.SignUp.Reset()
+				if err := s.SignUp.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sign_up\"")
+			}
+		case "connection":
+			if err := func() error {
+				s.Connection.Reset()
+				if err := s.Connection.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"connection\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SignInResponseStartWith")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SignInResponseStartWith) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SignInResponseStartWith) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes SignInResponseState as json.
 func (s SignInResponseState) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -198526,6 +199304,195 @@ func (s SignInResponseState) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *SignInResponseState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *SignInScope) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SignInScope) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		if s.Group.Set {
+			e.FieldStart("group")
+			s.Group.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("access")
+		s.Access.Encode(e)
+	}
+	{
+		e.FieldStart("selected")
+		e.Bool(s.Selected)
+	}
+}
+
+var jsonFieldsNameOfSignInScope = [4]string{
+	0: "name",
+	1: "group",
+	2: "access",
+	3: "selected",
+}
+
+// Decode decodes SignInScope from json.
+func (s *SignInScope) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SignInScope to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "name":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "group":
+			if err := func() error {
+				s.Group.Reset()
+				if err := s.Group.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"group\"")
+			}
+		case "access":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Access.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"access\"")
+			}
+		case "selected":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.Selected = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"selected\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SignInScope")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001101,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSignInScope) {
+					name = jsonFieldsNameOfSignInScope[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SignInScope) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SignInScope) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SignInScopeAccess as json.
+func (s SignInScopeAccess) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes SignInScopeAccess from json.
+func (s *SignInScopeAccess) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SignInScopeAccess to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch SignInScopeAccess(v) {
+	case SignInScopeAccessRead:
+		*s = SignInScopeAccessRead
+	case SignInScopeAccessChange:
+		*s = SignInScopeAccessChange
+	case SignInScopeAccessDelete:
+		*s = SignInScopeAccessDelete
+	case SignInScopeAccessOffline:
+		*s = SignInScopeAccessOffline
+	default:
+		*s = SignInScopeAccess(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SignInScopeAccess) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SignInScopeAccess) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -207727,6 +208694,194 @@ func (s TknPatSignInRequiredDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *TknPatSignInRequiredDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *TknRevoked) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *TknRevoked) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("tkn.revoked")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfTknRevoked = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes TknRevoked from json.
+func (s *TknRevoked) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode TknRevoked to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode TknRevoked")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfTknRevoked) {
+					name = jsonFieldsNameOfTknRevoked[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *TknRevoked) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *TknRevoked) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s TknRevokedDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s TknRevokedDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes TknRevokedDetails from json.
+func (s *TknRevokedDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode TknRevokedDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode TknRevokedDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s TknRevokedDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *TknRevokedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -224138,6 +225293,38 @@ func (s VerifySignInBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case FlowAuthRequestInvalidVerifySignInBadRequest:
+		e.FieldStart("code")
+		e.Str("flow.auth_request_invalid")
+		{
+			s := s.FlowAuthRequestInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowConsentScopesInvalidVerifySignInBadRequest:
+		e.FieldStart("code")
+		e.Str("flow.consent_scopes_invalid")
+		{
+			s := s.FlowConsentScopesInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case OriginInvalidVerifySignInBadRequest:
 		e.FieldStart("code")
 		e.Str("origin.invalid")
@@ -224314,6 +225501,12 @@ func (s *VerifySignInBadRequest) Decode(d *jx.Decoder) error {
 				case "evt.invalid":
 					s.Type = EvtInvalidVerifySignInBadRequest
 					found = true
+				case "flow.auth_request_invalid":
+					s.Type = FlowAuthRequestInvalidVerifySignInBadRequest
+					found = true
+				case "flow.consent_scopes_invalid":
+					s.Type = FlowConsentScopesInvalidVerifySignInBadRequest
+					found = true
 				case "origin.invalid":
 					s.Type = OriginInvalidVerifySignInBadRequest
 					found = true
@@ -224361,6 +225554,14 @@ func (s *VerifySignInBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case EvtInvalidVerifySignInBadRequest:
 		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case FlowAuthRequestInvalidVerifySignInBadRequest:
+		if err := s.FlowAuthRequestInvalid.Decode(d); err != nil {
+			return err
+		}
+	case FlowConsentScopesInvalidVerifySignInBadRequest:
+		if err := s.FlowConsentScopesInvalid.Decode(d); err != nil {
 			return err
 		}
 	case OriginInvalidVerifySignInBadRequest:
@@ -225429,6 +226630,22 @@ func (s VerifySignInNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case DepNotFoundVerifySignInNotFound:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ConnNotFoundVerifySignInNotFound:
 		e.FieldStart("code")
 		e.Str("conn.not_found")
@@ -225538,6 +226755,9 @@ func (s *VerifySignInNotFound) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundVerifySignInNotFound
 					found = true
+				case "dep.not_found":
+					s.Type = DepNotFoundVerifySignInNotFound
+					found = true
 				case "conn.not_found":
 					s.Type = ConnNotFoundVerifySignInNotFound
 					found = true
@@ -225569,6 +226789,10 @@ func (s *VerifySignInNotFound) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AttNotFoundVerifySignInNotFound:
 		if err := s.AttNotFound.Decode(d); err != nil {
+			return err
+		}
+	case DepNotFoundVerifySignInNotFound:
+		if err := s.DepNotFound.Decode(d); err != nil {
 			return err
 		}
 	case ConnNotFoundVerifySignInNotFound:
@@ -225659,9 +226883,15 @@ func (s *VerifySignInRequest) encodeFields(e *jx.Encoder) {
 			s.Attributes.Encode(e)
 		}
 	}
+	{
+		if s.Consent.Set {
+			e.FieldStart("consent")
+			s.Consent.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfVerifySignInRequest = [7]string{
+var jsonFieldsNameOfVerifySignInRequest = [8]string{
 	0: "origin",
 	1: "client",
 	2: "identifier",
@@ -225669,6 +226899,7 @@ var jsonFieldsNameOfVerifySignInRequest = [7]string{
 	4: "passkey",
 	5: "redirect",
 	6: "attributes",
+	7: "consent",
 }
 
 // Decode decodes VerifySignInRequest from json.
@@ -225749,6 +226980,16 @@ func (s *VerifySignInRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"attributes\"")
+			}
+		case "consent":
+			if err := func() error {
+				s.Consent.Reset()
+				if err := s.Consent.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"consent\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -225860,6 +227101,170 @@ func (s VerifySignInRequestAttributes) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *VerifySignInRequestAttributes) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *VerifySignInRequestConsent) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *VerifySignInRequestConsent) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("decision")
+		s.Decision.Encode(e)
+	}
+	{
+		if s.Scopes != nil {
+			e.FieldStart("scopes")
+			e.ArrStart()
+			for _, elem := range s.Scopes {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+}
+
+var jsonFieldsNameOfVerifySignInRequestConsent = [2]string{
+	0: "decision",
+	1: "scopes",
+}
+
+// Decode decodes VerifySignInRequestConsent from json.
+func (s *VerifySignInRequestConsent) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode VerifySignInRequestConsent to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "decision":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Decision.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decision\"")
+			}
+		case "scopes":
+			if err := func() error {
+				s.Scopes = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Scopes = append(s.Scopes, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"scopes\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode VerifySignInRequestConsent")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfVerifySignInRequestConsent) {
+					name = jsonFieldsNameOfVerifySignInRequestConsent[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *VerifySignInRequestConsent) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *VerifySignInRequestConsent) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes VerifySignInRequestConsentDecision as json.
+func (s VerifySignInRequestConsentDecision) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes VerifySignInRequestConsentDecision from json.
+func (s *VerifySignInRequestConsentDecision) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode VerifySignInRequestConsentDecision to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch VerifySignInRequestConsentDecision(v) {
+	case VerifySignInRequestConsentDecisionAccept:
+		*s = VerifySignInRequestConsentDecisionAccept
+	case VerifySignInRequestConsentDecisionDeny:
+		*s = VerifySignInRequestConsentDecisionDeny
+	default:
+		*s = VerifySignInRequestConsentDecision(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s VerifySignInRequestConsentDecision) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *VerifySignInRequestConsentDecision) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

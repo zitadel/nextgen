@@ -66,10 +66,11 @@ func (s *signInService) redirect(ctx context.Context, in SignInRedirect, attempt
 		return nil, domain.ErrSignInMethodNotAllowed()
 	}
 	started, err := s.redirects.Issue(ctx, flowengine.IssueSSORedirectInput{
-		ProjectID:     attempt.ProjectID,
-		AttemptID:     attempt.ID,
-		ProviderSlug:  in.Connection,
-		FlowSSOReturn: domain.FlowSSOReturn{RedirectURI: in.RedirectURI, ReturnTarget: in.ReturnTo},
+		ProjectID:    attempt.ProjectID,
+		AttemptID:    attempt.ID,
+		ProviderSlug: in.Connection,
+		RedirectURI:  in.RedirectURI,
+		ReturnTarget: in.ReturnTo,
 	})
 	if errors.Is(err, domain.ErrFlowSSOUnavailable(nil)) {
 		return nil, domain.ErrSignInProviderFailed(err)
@@ -114,7 +115,7 @@ func (s *signInService) settleProvider(ctx context.Context, in SignInInput, atte
 		if in.Attributes != nil {
 			return nil, domain.ErrAuthAttemptInvalidState()
 		}
-		return s.advance(ctx, in.Origin, attempt, schemas)
+		return s.advance(ctx, in.SignInPage, attempt, schemas)
 	}
 	result, err := s.settleAnswer(ctx, in, attempt, schemas, check)
 	if leadsNowhere(err) {
@@ -177,7 +178,7 @@ func (s *signInService) settleAnswer(ctx context.Context, in SignInInput, attemp
 		return s.settleStranger(ctx, in, attempt, schemas, answer)
 	}
 	err = s.bind(ctx, &bindProviderAction{attempt: attempt, checkID: check.ID, userID: link.UserID, link: link})
-	return s.advanceBound(ctx, in.Origin, attempt, schemas, err)
+	return s.advanceBound(ctx, in.SignInPage, attempt, schemas, err)
 }
 
 // settleStranger settles a provider account that is linked to nobody here: the
@@ -237,7 +238,7 @@ func (s *signInService) settleStranger(ctx context.Context, in SignInInput, atte
 		case domain.IsUserInvalid(err) && in.Attributes == nil:
 			return collect(attempt, schema, claims)
 		}
-		return s.advanceBound(ctx, in.Origin, attempt, schemas, err)
+		return s.advanceBound(ctx, in.SignInPage, attempt, schemas, err)
 	}
 }
 
@@ -291,7 +292,7 @@ func (s *signInService) settleOwner(ctx context.Context, in SignInInput, attempt
 				CollisionUserID:      owner.ID,
 				IdentifierKnown:      known,
 			}})
-			result, err := s.advanceBound(ctx, in.Origin, attempt, schemas, err)
+			result, err := s.advanceBound(ctx, in.SignInPage, attempt, schemas, err)
 			return result, true, err
 		}
 	}
@@ -307,14 +308,23 @@ func (s *signInService) ownerRef(ctx context.Context, user *domain.User) (domain
 	return domain.ResolveUserRef(user, schema.Schema), nil
 }
 
-// askOwner lists the ways the owner of the account a provider named can prove
-// it. The provider that named it is none of them.
+// askOwner lists the ways a known person can prove who they are: the owner of
+// the account a provider named, where that provider is none of them, or of the
+// session this sign-in continues.
 func (s *signInService) askOwner(ctx context.Context, origin url.URL, attempt *domain.AuthAttempt, methods signInWays, schemas []signInSchema) (*SignInResult, error) {
-	marker, stmts, actions := collision(attempt), s.db.Statements(), newActionList(attempt)
+	marker, userID, stmts, actions := collision(attempt), attempt.ResolvedUserID(), s.db.Statements(), newActionList(attempt)
+	if marker == nil && methods.password {
+		// Said only to the person themselves. The owner of a named account is
+		// asked for a password whether they have one or not.
+		var err error
+		if methods.password, err = userHasPassword(ctx, stmts, attempt.ProjectID, userID); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to get the password of the user")
+		}
+	}
 	if methods.password && actions.wants(domain.SignInActionPassword) {
 		action := SignInAction{Type: domain.SignInActionPassword}
-		if marker.IdentifierKnown {
-			user, err := activeUser(ctx, stmts, attempt.ProjectID, marker.CollisionUserID)
+		if marker == nil || marker.IdentifierKnown {
+			user, err := activeUser(ctx, stmts, attempt.ProjectID, userID)
 			if err != nil || user == nil {
 				return nil, domain.ErrInternal(err).WithMessage("failed to get the user who signs in")
 			}
@@ -335,7 +345,7 @@ func (s *signInService) askOwner(ctx context.Context, origin url.URL, attempt *d
 		// Shows that this account has a passkey, to somebody whose provider
 		// account carries its data. Offering one that does not exist would
 		// leave its owner stuck.
-		has, err := userHasPasskey(ctx, stmts, attempt.ProjectID, marker.CollisionUserID)
+		has, err := userHasPasskey(ctx, stmts, attempt.ProjectID, userID)
 		if err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to list the passkeys of the user")
 		}
@@ -347,16 +357,41 @@ func (s *signInService) askOwner(ctx context.Context, origin url.URL, attempt *d
 			actions.add(action)
 		}
 	}
-	named, err := s.connections.GetRevision(ctx, attempt.ProjectID, marker.ConnectionRevisionID)
-	if err != nil && !errors.Is(err, domain.ErrIDPConnectionNotFound()) {
+	proves, err := s.provingConnections(ctx, attempt.ProjectID, userID, marker)
+	if err != nil {
 		return nil, err
 	}
 	if err := s.addProviders(ctx, actions, attempt.ProjectID, enabledMethods(schemas).providers, func(provider domain.FlowSSOProvider) bool {
-		return (named == nil || provider.ConnectionID != named.ID) && methods.allowConnection(provider.ConnectionID)
+		return proves(provider.ConnectionID) && methods.allowConnection(provider.ConnectionID)
 	}); err != nil {
 		return nil, err
 	}
 	return actions.result(attempt)
+}
+
+// provingConnections tells the providers that can prove a known person: every
+// one but the one that named the account, or the ones linked to the person who
+// is signed in already.
+func (s *signInService) provingConnections(ctx context.Context, projectID, userID string, marker *domain.SSOCallbackResult) (func(connectionID string) bool, error) {
+	if marker != nil {
+		named, err := s.connections.GetRevision(ctx, projectID, marker.ConnectionRevisionID)
+		if err != nil && !errors.Is(err, domain.ErrIDPConnectionNotFound()) {
+			return nil, err
+		}
+		return func(id string) bool { return named == nil || named.ID != id }, nil
+	}
+	links, err := s.db.Statements().ListIDPIdentityLinks(ctx, &database.ListOptions[domain.IDPIdentityLinkField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), projectID),
+			database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), userID),
+		),
+	})
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to list the provider accounts of the user")
+	}
+	return func(id string) bool {
+		return slices.ContainsFunc(links.Items, func(link *domain.IDPIdentityLink) bool { return link.ConnectionID == id })
+	}, nil
 }
 
 // createFromProvider creates the account, links it to the provider account and
@@ -393,7 +428,7 @@ func (s *signInService) bind(ctx context.Context, action *bindProviderAction) er
 
 // advanceBound goes on with the person a provider named, unless tying them to
 // the attempt failed.
-func (s *signInService) advanceBound(ctx context.Context, origin string, attempt *domain.AuthAttempt, schemas []signInSchema, err error) (*SignInResult, error) {
+func (s *signInService) advanceBound(ctx context.Context, page SignInPage, attempt *domain.AuthAttempt, schemas []signInSchema, err error) (*SignInResult, error) {
 	switch {
 	case errors.Is(err, domain.ErrSSOStateInvalid()), errors.Is(err, &database.GuardError{Guard: database.GuardAuthAttemptUser}):
 		// A concurrent call settled the answer, or proved another person.
@@ -405,7 +440,7 @@ func (s *signInService) advanceBound(ctx context.Context, origin string, attempt
 	if err != nil {
 		return nil, err
 	}
-	return s.advance(ctx, origin, attempt, schemas)
+	return s.advance(ctx, page, attempt, schemas)
 }
 
 // claimProviderAnswer takes the parked answer off the attempt, or leaves only
@@ -503,6 +538,17 @@ func uniqueValueOwner(ctx context.Context, stmts AllStatements, projectID, attri
 		return nil, nil
 	}
 	return user, err
+}
+
+func userHasPassword(ctx context.Context, stmts AllStatements, projectID, userID string) (bool, error) {
+	_, err := stmts.GetUserPassword(ctx, database.And(
+		database.Equal(database.Col(domain.UserPasswordFieldProjectID), projectID),
+		database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
+	))
+	if isNoRowFound(err) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 func userHasPasskey(ctx context.Context, stmts AllStatements, projectID, userID string) (bool, error) {

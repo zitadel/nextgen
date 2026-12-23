@@ -133,13 +133,23 @@ type AuthAttempt struct {
 	SignIn *AttemptSignIn
 }
 
-// AttemptSignIn is written when the attempt is created and never changes.
+// AttemptSignIn is written when the attempt is created. Only ShownClient changes
+// after that.
 type AttemptSignIn struct {
 	// Can are the actions the login page has screens for.
 	Can []SignInActionType `json:"can,omitempty"`
 	// Schema names the user schema a new account gets, as a release pins it;
 	// empty when the page named none and the project has several.
 	Schema string `json:"schema,omitempty"`
+	// AuthRequestID is the authorization request of another application that the
+	// sign-in answers, empty for a sign-in to the page's own.
+	AuthRequestID string `json:"auth_request_id,omitempty"`
+	// ShownClient is the client the person was last asked to agree to, by its
+	// digest, so an answer never counts for a client that changed since.
+	ShownClient string `json:"shown_client,omitempty"`
+	// MaxAge is how long before this sign-in the person of the session it
+	// continues may last have proven who they are, nil for no limit.
+	MaxAge *time.Duration `json:"max_age,omitempty"`
 }
 
 const AuthAttemptTTL = 15 * time.Minute

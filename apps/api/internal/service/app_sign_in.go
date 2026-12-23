@@ -25,20 +25,40 @@ type SignInProof struct {
 	Passkey []byte
 }
 
-// SignInInput is one call of the application's server.
-type SignInInput struct {
-	ProjectID string
+// SignInPage is where a call comes from: the login page and the device the
+// person holds.
+type SignInPage struct {
 	// Origin is the application's origin the login page runs on, already
 	// matched against the project's origins. Passkeys are bound to it.
 	Origin string
+	// UserAgent is what the new session says about the device. May be nil.
+	UserAgent *domain.UserAgent
+}
+
+// SignInInput is one call of the application's server.
+type SignInInput struct {
+	SignInPage
+	ProjectID string
 	// Can are the actions the login page has a screen for, remembered by Start.
 	// Nil stands for [defaultSignInActions].
-	Can   []domain.SignInActionType
-	Proof SignInProof
+	Can []domain.SignInActionType
+	// AuthRequest is what sent the person here, nil for the application's own
+	// sign-in. Start only.
+	AuthRequest *SignInAuthRequest
+	// Session is the one the person holds already. With an AuthRequest it
+	// answers that one at once when it may; otherwise the sign-in continues it
+	// and asks only for what is missing. Start only.
+	Session *BrowserSession
+	// MaxAge is how long ago the person of Session may last have proven who they
+	// are, nil for no limit. Start only.
+	MaxAge *time.Duration
+	Proof  SignInProof
 	// Redirect starts a sign-in with an identity provider. Verify only.
 	Redirect *SignInRedirect
 	// Attributes answer [domain.SignInActionCollect]. Verify only.
 	Attributes map[string]any
+	// Consent answers [domain.SignInActionConsent]. Verify only.
+	Consent *SignInConsent
 }
 
 // SignInRedirect sends the person to an identity provider and back.
@@ -59,10 +79,12 @@ var defaultSignInActions = []domain.SignInActionType{domain.SignInActionPassword
 // SignUpInput creates an account for a stranger. It differs from creating a
 // user through the management API: the project's sign_up policy applies.
 type SignUpInput struct {
+	SignInPage
 	ProjectID string
-	Origin    string
-	// Can is as in [SignInInput]. An attempt named by AttemptID remembers its own.
-	Can []domain.SignInActionType
+	// Can and AuthRequest are as in [SignInInput]. An attempt named by AttemptID
+	// remembers its own.
+	Can         []domain.SignInActionType
+	AuthRequest *SignInAuthRequest
 	// Schema is the user schema's name; empty when the project has one.
 	Schema string
 	// AttemptID names the answer that said what to show. The built-in captcha
@@ -99,6 +121,8 @@ type SignInAction struct {
 	// redirect started.
 	URL          string
 	BindingNonce string
+	// Consent is what [domain.SignInActionConsent] asks the person to allow.
+	Consent *flowengine.StepConsent
 }
 
 // PasswordLength is how long the project's password policy wants a password.
@@ -123,9 +147,19 @@ type SignInResult struct {
 	Fields []domain.FlowField
 	// Captcha is set for a sign-up that asked what to show.
 	Captcha *SignUpCaptcha
-	// Session is set when the sign-in is done.
+	// Session is set when the person is signed in.
 	Session *domain.Session
+	// RedirectTo is set when an authorization request is answered: where the
+	// browser goes with the code or the refusal.
+	RedirectTo string
+	// RequestedBy is the application the person signs in to, when it is not the
+	// login page's own, and StartWith what it asked the page to start with.
+	RequestedBy *flowengine.RequestingClient
+	StartWith   SignInStart
 }
+
+// Done reports that nothing is left to ask. The person may have refused.
+func (r *SignInResult) Done() bool { return r.Session != nil || r.RedirectTo != "" }
 
 // SignInService is the sign-in an application's own server makes: it draws
 // the login itself and sends what the person typed. It adds no rule of its
@@ -165,6 +199,10 @@ type signInService struct {
 	// connections and redirects are for the sign-in with a provider.
 	connections IDPConnectionService
 	redirects   *FlowSSORedirectIssuer
+	// authRequests and requirements are for a sign-in that another application
+	// asked for.
+	authRequests *FlowAuthRequests
+	requirements *AuthenticationPolicy
 }
 
 var _ SignInService = (*signInService)(nil)
@@ -194,6 +232,10 @@ type SignInDeps struct {
 	// HTTPClient the hardened egress client that asks them where to go.
 	IDPConnections IDPConnectionService
 	HTTPClient     *http.Client
+	// AuthRequests answers the applications that send people here to sign in,
+	// and Requirements says whether a session may do that without asking anybody.
+	AuthRequests *FlowAuthRequests
+	Requirements *AuthenticationPolicy
 }
 
 func NewSignInService(deps SignInDeps) SignInService {
@@ -213,6 +255,9 @@ func NewSignInService(deps SignInDeps) SignInService {
 
 		connections: deps.IDPConnections,
 		redirects:   NewFlowSSORedirectIssuer(deps.IDPConnections, deps.Attempts, deps.Keys, deps.Variables, deps.HTTPClient),
+
+		authRequests: deps.AuthRequests,
+		requirements: deps.Requirements,
 	}
 }
 
@@ -220,15 +265,32 @@ func (s *signInService) Start(ctx context.Context, in SignInInput) (_ *SignInRes
 	ctx, end := startSpan(ctx, "SignInService.Start")
 	defer end(&err)
 
+	request, err := s.admit(ctx, in.ProjectID, in.Origin, in.AuthRequest)
+	if err != nil {
+		return nil, err
+	}
 	schemas, err := s.userSchemas(ctx, in.ProjectID)
 	if err != nil {
 		return nil, err
 	}
-	attempt, err := s.createAttempt(ctx, in.ProjectID, in.Can, "")
+	if request != nil {
+		if answered, err := s.answerWithoutSignIn(ctx, request, in.Session, schemas); answered != nil || err != nil {
+			return answered, err
+		}
+	}
+	create := CreateAuthAttemptInput{ProjectID: in.ProjectID, SignIn: rememberedBy(in.Can, "", request)}
+	if request == nil && in.Session != nil {
+		create.SessionID, create.SignIn.MaxAge = &in.Session.ID, in.MaxAge
+	}
+	attempt, err := s.attempts.Create(ctx, create)
 	if err != nil {
 		return nil, err
 	}
-	return s.prove(ctx, in, attempt, schemas)
+	result, err := s.prove(ctx, in, attempt, schemas)
+	if err != nil {
+		return nil, err
+	}
+	return result.asRequested(request), nil
 }
 
 func (s *signInService) Verify(ctx context.Context, id string, in SignInInput) (_ *SignInResult, err error) {
@@ -246,22 +308,33 @@ func (s *signInService) Verify(ctx context.Context, id string, in SignInInput) (
 	if err != nil {
 		return nil, err
 	}
+	var result *SignInResult
 	switch {
 	case in.Redirect != nil:
-		return s.redirect(ctx, *in.Redirect, attempt, schemas)
+		result, err = s.redirect(ctx, *in.Redirect, attempt, schemas)
+	case in.Consent != nil:
+		result, err = s.answerConsent(ctx, in, attempt, schemas)
 	case len(in.Proof.Passkey) > 0 || in.Proof.Password != "":
-		return s.prove(ctx, in, attempt, schemas)
+		result, err = s.prove(ctx, in, attempt, schemas)
 	default:
-		return s.settleProvider(ctx, in, attempt, schemas)
+		result, err = s.settleProvider(ctx, in, attempt, schemas)
 	}
+	if err != nil {
+		return nil, err
+	}
+	return s.nameRequester(ctx, attempt, result)
 }
 
-// createAttempt starts a sign-in that remembers what its login page can show.
-func (s *signInService) createAttempt(ctx context.Context, projectID string, can []domain.SignInActionType, schema string) (*domain.AuthAttempt, error) {
+// rememberedBy is what a new sign-in keeps between its calls.
+func rememberedBy(can []domain.SignInActionType, schema string, request *AdmittedAuthRequest) *domain.AttemptSignIn {
 	if can == nil {
 		can = defaultSignInActions
 	}
-	return s.attempts.Create(ctx, CreateAuthAttemptInput{ProjectID: projectID, SignIn: &domain.AttemptSignIn{Can: can, Schema: schema}})
+	signIn := &domain.AttemptSignIn{Can: can, Schema: schema}
+	if request != nil {
+		signIn.AuthRequestID = request.ID
+	}
+	return signIn
 }
 
 // ownAttempt is the sign-in in progress with this id. An attempt of another
@@ -302,15 +375,39 @@ func (s *signInService) SignUp(ctx context.Context, in SignUpInput) (_ *SignInRe
 	ctx, end := startSpan(ctx, "SignInService.SignUp")
 	defer end(&err)
 
-	var attempt *domain.AuthAttempt
-	if in.AttemptID != "" {
-		if attempt, err = s.signUpAttempt(ctx, in.ProjectID, in.AttemptID); err != nil {
+	if in.AttemptID == "" {
+		request, err := s.admit(ctx, in.ProjectID, in.Origin, in.AuthRequest)
+		if err != nil {
 			return nil, err
 		}
-		if ctx, err = s.sealedRuntime(ctx, attempt); err != nil {
+		if request != nil {
+			// Nobody signs up without a page, and no session is a new account.
+			if refused, err := s.answerWithoutSignIn(ctx, request, nil, nil); refused != nil || err != nil {
+				return refused, err
+			}
+		}
+		result, err := s.signUp(ctx, in, nil, request)
+		if err != nil {
 			return nil, err
 		}
+		return result.asRequested(request), nil
 	}
+	attempt, err := s.signUpAttempt(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	if ctx, err = s.sealedRuntime(ctx, attempt); err != nil {
+		return nil, err
+	}
+	result, err := s.signUp(ctx, in, attempt, nil)
+	if err != nil {
+		return nil, err
+	}
+	return s.nameRequester(ctx, attempt, result)
+}
+
+// signUp continues attempt, or starts one for request, which may be nil.
+func (s *signInService) signUp(ctx context.Context, in SignUpInput, attempt *domain.AuthAttempt, request *AdmittedAuthRequest) (*SignInResult, error) {
 	captcha, err := s.signUps.OpenChallenge(ctx, in.ProjectID)
 	if err != nil {
 		return nil, err
@@ -324,7 +421,7 @@ func (s *signInService) SignUp(ctx context.Context, in SignUpInput) (_ *SignInRe
 		return nil, err
 	}
 	if in.Attributes == nil {
-		return s.describeSignUp(ctx, in, schema, captcha)
+		return s.describeSignUp(ctx, in, schema, captcha, request)
 	}
 
 	withPasskey := in.Password == "" && schema.passkey
@@ -355,7 +452,7 @@ func (s *signInService) SignUp(ctx context.Context, in SignUpInput) (_ *SignInRe
 	if attempt == nil {
 		// Created only now: a visitor who did not solve the captcha leaves none
 		// behind.
-		if attempt, err = s.createAttempt(ctx, in.ProjectID, in.Can, schema.name); err != nil {
+		if attempt, err = s.attempts.Create(ctx, CreateAuthAttemptInput{ProjectID: in.ProjectID, SignIn: rememberedBy(in.Can, schema.name, request)}); err != nil {
 			return nil, err
 		}
 	}
@@ -390,17 +487,17 @@ func (s *signInService) SignUp(ctx context.Context, in SignUpInput) (_ *SignInRe
 	if err != nil {
 		return nil, err
 	}
-	return s.advance(ctx, in.Origin, attempt, []signInSchema{schema})
+	return s.advance(ctx, in.SignInPage, attempt, []signInSchema{schema})
 }
 
 // describeSignUp answers what a sign-up page has to show, before anybody
 // entered anything.
-func (s *signInService) describeSignUp(ctx context.Context, in SignUpInput, schema signInSchema, captcha string) (*SignInResult, error) {
+func (s *signInService) describeSignUp(ctx context.Context, in SignUpInput, schema signInSchema, captcha string, request *AdmittedAuthRequest) (*SignInResult, error) {
 	fields, err := domain.SignUpFields(schema.document)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the sign-up fields of the user schema")
 	}
-	attempt, err := s.createAttempt(ctx, in.ProjectID, in.Can, schema.name)
+	attempt, err := s.attempts.Create(ctx, CreateAuthAttemptInput{ProjectID: in.ProjectID, SignIn: rememberedBy(in.Can, schema.name, request)})
 	if err != nil {
 		return nil, err
 	}
@@ -423,6 +520,17 @@ func (s *signInService) describeSignUp(ctx context.Context, in SignUpInput, sche
 	if err != nil {
 		return nil, err
 	}
+	if request != nil && request.LoginHint != "" {
+		identifier, _, err := domain.IdentifierField(schema.document)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read the identifier of a user schema")
+		}
+		for i := range fields {
+			if fields[i].Name == identifier.Name {
+				fields[i].Value = &request.LoginHint
+			}
+		}
+	}
 	result.Fields = fields
 	result.Captcha = &SignUpCaptcha{Provider: captcha}
 	if captcha == domain.SignupGateProvider {
@@ -436,10 +544,14 @@ func (s *signInService) describeSignUp(ctx context.Context, in SignUpInput, sche
 }
 
 // signUpAttempt is the attempt a sign-up continues.
-func (s *signInService) signUpAttempt(ctx context.Context, projectID, id string) (*domain.AuthAttempt, error) {
-	attempt, err := s.ownAttempt(ctx, projectID, id)
+func (s *signInService) signUpAttempt(ctx context.Context, in SignUpInput) (*domain.AuthAttempt, error) {
+	attempt, err := s.ownAttempt(ctx, in.ProjectID, in.AttemptID)
 	if err != nil {
 		return nil, err
+	}
+	if in.AuthRequest != nil && in.AuthRequest.ID != attempt.SignIn.AuthRequestID {
+		// Dropped silently, the application that asked would wait forever.
+		return nil, domain.ErrRequestInvalid().WithMessage("this sign-up was not started for that auth_request_id")
 	}
 	if attempt.IsExpired() || attempt.IsHandedOff() || attempt.ResolvedUserID() != "" {
 		return nil, domain.ErrAuthAttemptInvalidState()
@@ -548,11 +660,19 @@ func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *doma
 	if err != nil {
 		return nil, err
 	}
-	return s.advance(ctx, in.Origin, attempt, schemas)
+	return s.advance(ctx, in.SignInPage, attempt, schemas)
 }
 
 func (s *signInService) provePassword(ctx context.Context, attempt *domain.AuthAttempt, proof SignInProof) (_ *domain.AuthAttempt, err error) {
 	switch {
+	case proof.Identifier != "" && attempt.SessionID != nil && attempt.ResolvedUserID() != "":
+		// The session says who signs in, and the page sends the name it showed
+		// back with the password.
+		var named *domain.User
+		named, err = resolveDesignatedUser(ctx, s.db.Statements(), attempt.ProjectID, proof.Identifier, false, "sign_in")
+		if errors.Is(err, errIdentifierUnresolved) || (err == nil && named.ID != attempt.ResolvedUserID()) {
+			err = domain.ErrAuthAttemptProofRejected(nil)
+		}
 	case proof.Identifier != "":
 		attempt, err = s.answer(ctx, attempt, UserChallenge{}, UserProof{LoginName: proof.Identifier})
 	case !personKnown(attempt):
@@ -663,33 +783,13 @@ func (s *signInService) answer(ctx context.Context, attempt *domain.AuthAttempt,
 
 // advance finishes the sign-in when the project's rules are met, and
 // otherwise answers what the person can do next.
-func (s *signInService) advance(ctx context.Context, rawOrigin string, attempt *domain.AuthAttempt, schemas []signInSchema) (*SignInResult, error) {
-	if err := s.attempts.CheckRequirements(ctx, attempt, false); err != nil {
+func (s *signInService) advance(ctx context.Context, page SignInPage, attempt *domain.AuthAttempt, schemas []signInSchema) (*SignInResult, error) {
+	methods, err := s.judge(ctx, attempt, schemas)
+	if err != nil {
 		return nil, err
 	}
-	methods := enabledMethods(schemas)
-	// Before that, a login name alone proves nothing: narrowing on it would
-	// tell a stranger that somebody has it.
-	if personKnown(attempt) {
-		var err error
-		if methods, err = s.ownMethods(ctx, attempt); err != nil {
-			return nil, err
-		}
-	}
-	// Only a verified passkey or provider account says whose it is, so what the
-	// person's own schema turned off is refused here, and again on every later
-	// call.
-	if !methods.allow(attempt) {
-		return nil, domain.ErrSignInRefused(nil)
-	}
-	if attempt.IsCompleted() {
-		handedOff, err := s.attempts.Handoff(ctx, HandoffInput{ProjectID: attempt.ProjectID, AttemptID: attempt.ID})
-		if err != nil {
-			return nil, err
-		}
-		result := &SignInResult{ID: attempt.ID, ExpiresAt: attempt.ExpiresAt()}
-		result.Session, err = s.sessions.Exchange(ctx, ExchangeInput{ProjectID: attempt.ProjectID, HandoffToken: handedOff.HandoffToken.Plain()})
-		return result, err
+	if attempt.IsCompleted() && provenLately(attempt) {
+		return s.finish(ctx, page, attempt, nil)
 	}
 
 	if sealed := attempt.WaitingUser(); sealed != "" {
@@ -697,21 +797,81 @@ func (s *signInService) advance(ctx context.Context, rawOrigin string, attempt *
 		if err != nil {
 			return nil, err
 		}
-		return s.askNewPasskey(ctx, rawOrigin, attempt, user)
+		return s.askNewPasskey(ctx, page.Origin, attempt, user)
 	}
 
-	origin, err := url.Parse(rawOrigin)
+	origin, err := url.Parse(page.Origin)
 	if err != nil {
 		return nil, domain.ErrOriginInvalid().WithParent(err)
 	}
 	switch {
 	case attempt.RequirementsUnmet:
-		return s.askSecondFactor(ctx, *origin, attempt, methods)
+		return s.askSecondFactor(ctx, *origin, attempt, methods, schemas)
 	case personKnown(attempt):
 		return s.askOwner(ctx, *origin, attempt, methods, schemas)
 	default:
 		return s.askAnyone(ctx, *origin, attempt, schemas)
 	}
+}
+
+// judge applies the project's rules to what the attempt holds, and answers the
+// ways in that are left to this person.
+func (s *signInService) judge(ctx context.Context, attempt *domain.AuthAttempt, schemas []signInSchema) (signInWays, error) {
+	if err := s.attempts.CheckRequirements(ctx, attempt, false); err != nil {
+		return signInWays{}, err
+	}
+	methods := enabledMethods(schemas)
+	// Before that, a login name alone proves nothing: narrowing on it would
+	// tell a stranger that somebody has it.
+	if personKnown(attempt) {
+		var err error
+		if methods, err = s.ownMethods(ctx, attempt); err != nil {
+			return signInWays{}, err
+		}
+	}
+	// Only a verified passkey or provider account says whose it is, so what the
+	// person's own schema turned off is refused here, and again on every later
+	// call.
+	if !methods.allow(attempt) {
+		return signInWays{}, domain.ErrSignInRefused(nil)
+	}
+	return methods, nil
+}
+
+// finish signs the person in, once they agreed to what another application
+// asks for. The request is answered before the browser gets its session, and its
+// code buys nothing until then.
+func (s *signInService) finish(ctx context.Context, page SignInPage, attempt *domain.AuthAttempt, consent *SignInConsent) (*SignInResult, error) {
+	created, err := domain.NewSession(attempt.ProjectID, page.UserAgent)
+	if err != nil {
+		return nil, domain.ErrInternal(err)
+	}
+	var answer *flowengine.AuthRequestInput
+	if attempt.SignIn.AuthRequestID != "" {
+		if created.ID, err = s.db.Statements().NewManagedID(string(domain.PrefixSession)); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to mint a session id")
+		}
+		var asks *SignInResult
+		if answer, asks, err = s.agree(ctx, attempt, created.ID, consent); asks != nil || err != nil {
+			return asks, err
+		}
+	}
+	handedOff, err := s.attempts.Handoff(ctx, HandoffInput{ProjectID: attempt.ProjectID, AttemptID: attempt.ID})
+	if err != nil {
+		return nil, err
+	}
+	result := &SignInResult{ID: attempt.ID, ExpiresAt: attempt.ExpiresAt()}
+	if answer != nil {
+		if result.RedirectTo, err = s.authRequests.Answer(ctx, *answer); err != nil {
+			return nil, err
+		}
+	}
+	result.Session, err = s.sessions.Exchange(ctx, ExchangeInput{
+		ProjectID:    attempt.ProjectID,
+		HandoffToken: handedOff.HandoffToken.Plain(),
+		NewSession:   created,
+	})
+	return result, err
 }
 
 // askAnyone lists what the project offers before a first check: the person has
@@ -741,7 +901,7 @@ func (s *signInService) askAnyone(ctx context.Context, origin url.URL, attempt *
 // askSecondFactor lists what the person has set up that would meet the
 // project's rules. When nothing they have is enough, they set up a passkey
 // now, which counts for this sign-in.
-func (s *signInService) askSecondFactor(ctx context.Context, origin url.URL, attempt *domain.AuthAttempt, methods signInWays) (*SignInResult, error) {
+func (s *signInService) askSecondFactor(ctx context.Context, origin url.URL, attempt *domain.AuthAttempt, methods signInWays, schemas []signInSchema) (*SignInResult, error) {
 	completing, err := s.attempts.ListCompletingMethods(ctx, attempt)
 	if err != nil {
 		return nil, err
@@ -766,6 +926,11 @@ func (s *signInService) askSecondFactor(ctx context.Context, origin url.URL, att
 			}
 			actions.add(action)
 		}
+	}
+	if !enough && attempt.PasskeyEnrollmentRefusal(false) != "" {
+		// The person is known only from the session this sign-in continues.
+		// Whoever holds a signed-in browser must not add a passkey with it.
+		return s.askOwner(ctx, origin, attempt, methods, schemas)
 	}
 	if !enough && actions.wants(domain.SignInActionPasskeyRegister) {
 		action, err := s.passkeyCeremony(ctx, attempt, PasskeyRegistrationChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{origin}})

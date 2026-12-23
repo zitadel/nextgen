@@ -668,9 +668,11 @@ type SessionStatements interface {
 	// (create or upgrade), rotates the session token, and deletes the attempt.
 	// It wraps the multi-write steps in withTransaction.
 	// idempotencyKey is accepted for API compatibility and currently ignored.
+	// created gives a session this exchange creates its ID and UserAgent; nil
+	// mints an ID and knows no device. A session the attempt names keeps its own.
 	// revokedTokenID is the previous session token this exchange deleted, empty
 	// when there was none or the named row was already gone.
-	ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (session *domain.Session, revokedTokenID string, err error)
+	ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration, created *domain.Session) (session *domain.Session, revokedTokenID string, err error)
 	GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error)
 	ListSessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) (*database.ListResult[*domain.Session], error)
 	DeleteSessionByID(ctx context.Context, projectID, sessionID string) error
@@ -774,6 +776,9 @@ type AuthAttemptStatements interface {
 	// retry and a later render can tell the collision from an unrelated user
 	// factor. It returns ErrSSOStateInvalid when no row matched.
 	MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID string, marker domain.SSOCallbackResult) error
+	// SetAuthAttemptSignIn replaces what the sign-in calls keep on an attempt
+	// they started. It returns ErrAuthAttemptNotFound when no row matched.
+	SetAuthAttemptSignIn(ctx context.Context, projectID, authAttemptID string, signIn *domain.AttemptSignIn) error
 }
 
 // UniqueAttributeClaim is a value of a unique attribute as

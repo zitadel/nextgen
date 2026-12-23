@@ -44,7 +44,7 @@ func startPausedExchange(t *testing.T, projectID, plain string) (release chan st
 				read:                 read,
 				release:              release,
 			}
-			_, err := v2session.RunExchange(ctx, store, projectID, plain, time.Hour)
+			_, err := v2session.RunExchange(ctx, store, projectID, plain, time.Hour, nil)
 			return err
 		})
 	}()
@@ -88,7 +88,7 @@ func TestSessionStatements_Exchange_concurrentHandoffsKeepOneSetOfChecks(t *test
 	require.NotEqual(t, first, second)
 
 	release, done := startPausedExchange(t, projectID, second)
-	winner, _, err := testPool.ExchangeSession(t.Context(), projectID, first, nil, time.Hour)
+	winner, _, err := testPool.ExchangeSession(t.Context(), projectID, first, nil, time.Hour, nil)
 	require.NoError(t, err)
 	close(release)
 	require.ErrorIs(t, <-done, domain.ErrSessionExchangeConflict())
@@ -110,7 +110,7 @@ func TestSessionStatements_Exchange_concurrentReuseOfOneHandoffMintsOneToken(t *
 	signIn, _ := handoffCompletedAttemptForSession(t, projectID, func(a *domain.AuthAttempt) {
 		a.Checks = []domain.AuthCheck{domain.SetAuthFactorPassword(time.Now().UTC().Add(-20 * time.Minute))}
 	})
-	session, _, err := testPool.ExchangeSession(t.Context(), projectID, signIn, nil, time.Hour)
+	session, _, err := testPool.ExchangeSession(t.Context(), projectID, signIn, nil, time.Hour, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = testPool.DeleteSessionByID(context.Background(), projectID, session.ID) })
 
@@ -123,7 +123,7 @@ func TestSessionStatements_Exchange_concurrentReuseOfOneHandoffMintsOneToken(t *
 	})
 
 	release, done := startPausedExchange(t, projectID, stepUp)
-	renewed, _, err := testPool.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour)
+	renewed, _, err := testPool.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour, nil)
 	require.NoError(t, err)
 	close(release)
 	require.ErrorIs(t, <-done, domain.ErrSessionExchangeConflict())

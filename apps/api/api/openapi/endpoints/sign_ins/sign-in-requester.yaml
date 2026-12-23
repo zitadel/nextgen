@@ -1,0 +1,41 @@
+title: SignInRequester
+type: object
+description: |
+  The application the person signs in to, when it sent them to your login with
+  an OAuth authorization request. Show `name` as text, never as markup: for an
+  application nobody registered, it is that application's own claim, and only
+  `document_host` vouches for it.
+required:
+  - client_id
+  - name
+  - redirect_host
+  - first_party
+properties:
+  client_id:
+    type: string
+    example: client_01JZ8C6Q2B4Y8F2K7N9T5W3X1D
+  application_id:
+    type: string
+    description: Absent for an application nobody registered with the project.
+  name:
+    type: string
+    example: Acme Reports
+  redirect_host:
+    type: string
+    description: Where the answer goes, which tells an application from one that took its name.
+    example: reports.acme.example
+  document_host:
+    type: string
+    description: |
+      Who serves the document that names this application. Set only when nobody
+      registered it with the project.
+    example: claude.ai
+  first_party:
+    type: boolean
+    description: Whether it is one of the project's own applications.
+  loopback:
+    type: boolean
+    description: |
+      `true` when any program on the person's device could take this
+      application's name and get the answer. Warn them to allow only a sign-in
+      they started themselves.

@@ -33753,6 +33753,8 @@ type CreateSignInBadRequest struct {
 	Type                        CreateSignInBadRequestType
 	AttInvalidRequest           AttInvalidRequest
 	EvtInvalid                  EvtInvalid
+	FlowAuthRequestInvalid      FlowAuthRequestInvalid
+	FlowConsentScopesInvalid    FlowConsentScopesInvalid
 	OriginInvalid               OriginInvalid
 	ReqInvalid                  ReqInvalid
 	SessExchangeConflict        SessExchangeConflict
@@ -33771,6 +33773,8 @@ type CreateSignInBadRequestType string
 const (
 	AttInvalidRequestCreateSignInBadRequest           CreateSignInBadRequestType = "att.invalid_request"
 	EvtInvalidCreateSignInBadRequest                  CreateSignInBadRequestType = "evt.invalid"
+	FlowAuthRequestInvalidCreateSignInBadRequest      CreateSignInBadRequestType = "flow.auth_request_invalid"
+	FlowConsentScopesInvalidCreateSignInBadRequest    CreateSignInBadRequestType = "flow.consent_scopes_invalid"
 	OriginInvalidCreateSignInBadRequest               CreateSignInBadRequestType = "origin.invalid"
 	ReqInvalidCreateSignInBadRequest                  CreateSignInBadRequestType = "req.invalid"
 	SessExchangeConflictCreateSignInBadRequest        CreateSignInBadRequestType = "sess.exchange_conflict"
@@ -33790,6 +33794,16 @@ func (s CreateSignInBadRequest) IsAttInvalidRequest() bool {
 // IsEvtInvalid reports whether CreateSignInBadRequest is EvtInvalid.
 func (s CreateSignInBadRequest) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidCreateSignInBadRequest
+}
+
+// IsFlowAuthRequestInvalid reports whether CreateSignInBadRequest is FlowAuthRequestInvalid.
+func (s CreateSignInBadRequest) IsFlowAuthRequestInvalid() bool {
+	return s.Type == FlowAuthRequestInvalidCreateSignInBadRequest
+}
+
+// IsFlowConsentScopesInvalid reports whether CreateSignInBadRequest is FlowConsentScopesInvalid.
+func (s CreateSignInBadRequest) IsFlowConsentScopesInvalid() bool {
+	return s.Type == FlowConsentScopesInvalidCreateSignInBadRequest
 }
 
 // IsOriginInvalid reports whether CreateSignInBadRequest is OriginInvalid.
@@ -33876,6 +33890,48 @@ func (s CreateSignInBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidCreateSignInBadRequest(v EvtInvalid) CreateSignInBadRequest {
 	var s CreateSignInBadRequest
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetFlowAuthRequestInvalid sets CreateSignInBadRequest to FlowAuthRequestInvalid.
+func (s *CreateSignInBadRequest) SetFlowAuthRequestInvalid(v FlowAuthRequestInvalid) {
+	s.Type = FlowAuthRequestInvalidCreateSignInBadRequest
+	s.FlowAuthRequestInvalid = v
+}
+
+// GetFlowAuthRequestInvalid returns FlowAuthRequestInvalid and true boolean if CreateSignInBadRequest is FlowAuthRequestInvalid.
+func (s CreateSignInBadRequest) GetFlowAuthRequestInvalid() (v FlowAuthRequestInvalid, ok bool) {
+	if !s.IsFlowAuthRequestInvalid() {
+		return v, false
+	}
+	return s.FlowAuthRequestInvalid, true
+}
+
+// NewFlowAuthRequestInvalidCreateSignInBadRequest returns new CreateSignInBadRequest from FlowAuthRequestInvalid.
+func NewFlowAuthRequestInvalidCreateSignInBadRequest(v FlowAuthRequestInvalid) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetFlowAuthRequestInvalid(v)
+	return s
+}
+
+// SetFlowConsentScopesInvalid sets CreateSignInBadRequest to FlowConsentScopesInvalid.
+func (s *CreateSignInBadRequest) SetFlowConsentScopesInvalid(v FlowConsentScopesInvalid) {
+	s.Type = FlowConsentScopesInvalidCreateSignInBadRequest
+	s.FlowConsentScopesInvalid = v
+}
+
+// GetFlowConsentScopesInvalid returns FlowConsentScopesInvalid and true boolean if CreateSignInBadRequest is FlowConsentScopesInvalid.
+func (s CreateSignInBadRequest) GetFlowConsentScopesInvalid() (v FlowConsentScopesInvalid, ok bool) {
+	if !s.IsFlowConsentScopesInvalid() {
+		return v, false
+	}
+	return s.FlowConsentScopesInvalid, true
+}
+
+// NewFlowConsentScopesInvalidCreateSignInBadRequest returns new CreateSignInBadRequest from FlowConsentScopesInvalid.
+func NewFlowConsentScopesInvalidCreateSignInBadRequest(v FlowConsentScopesInvalid) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetFlowConsentScopesInvalid(v)
 	return s
 }
 
@@ -34558,6 +34614,7 @@ type CreateSignInInternalServerError struct {
 	TknInvalidTknid         TknInvalidTknid
 	SessTokenCreationFailed SessTokenCreationFailed
 	EncKeyUnknownAlg        EncKeyUnknownAlg
+	TknRevoked              TknRevoked
 }
 
 // CreateSignInInternalServerErrorType is oneOf type of CreateSignInInternalServerError.
@@ -34573,6 +34630,7 @@ const (
 	TknInvalidTknidCreateSignInInternalServerError         CreateSignInInternalServerErrorType = "tkn.invalid_tknid"
 	SessTokenCreationFailedCreateSignInInternalServerError CreateSignInInternalServerErrorType = "sess.token_creation_failed"
 	EncKeyUnknownAlgCreateSignInInternalServerError        CreateSignInInternalServerErrorType = "enc_key.unknown_alg"
+	TknRevokedCreateSignInInternalServerError              CreateSignInInternalServerErrorType = "tkn.revoked"
 )
 
 // IsEncKeyDecryptFailed reports whether CreateSignInInternalServerError is EncKeyDecryptFailed.
@@ -34613,6 +34671,11 @@ func (s CreateSignInInternalServerError) IsSessTokenCreationFailed() bool {
 // IsEncKeyUnknownAlg reports whether CreateSignInInternalServerError is EncKeyUnknownAlg.
 func (s CreateSignInInternalServerError) IsEncKeyUnknownAlg() bool {
 	return s.Type == EncKeyUnknownAlgCreateSignInInternalServerError
+}
+
+// IsTknRevoked reports whether CreateSignInInternalServerError is TknRevoked.
+func (s CreateSignInInternalServerError) IsTknRevoked() bool {
+	return s.Type == TknRevokedCreateSignInInternalServerError
 }
 
 // SetEncKeyDecryptFailed sets CreateSignInInternalServerError to EncKeyDecryptFailed.
@@ -34783,6 +34846,27 @@ func NewEncKeyUnknownAlgCreateSignInInternalServerError(v EncKeyUnknownAlg) Crea
 	return s
 }
 
+// SetTknRevoked sets CreateSignInInternalServerError to TknRevoked.
+func (s *CreateSignInInternalServerError) SetTknRevoked(v TknRevoked) {
+	s.Type = TknRevokedCreateSignInInternalServerError
+	s.TknRevoked = v
+}
+
+// GetTknRevoked returns TknRevoked and true boolean if CreateSignInInternalServerError is TknRevoked.
+func (s CreateSignInInternalServerError) GetTknRevoked() (v TknRevoked, ok bool) {
+	if !s.IsTknRevoked() {
+		return v, false
+	}
+	return s.TknRevoked, true
+}
+
+// NewTknRevokedCreateSignInInternalServerError returns new CreateSignInInternalServerError from TknRevoked.
+func NewTknRevokedCreateSignInInternalServerError(v TknRevoked) CreateSignInInternalServerError {
+	var s CreateSignInInternalServerError
+	s.SetTknRevoked(v)
+	return s
+}
+
 func (*CreateSignInInternalServerError) createSignInRes() {}
 
 // CreateSignInNotFound represents sum type.
@@ -34790,6 +34874,7 @@ type CreateSignInNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         CreateSignInNotFoundType
 	AttNotFound  AttNotFound
+	DepNotFound  DepNotFound
 	ConnNotFound ConnNotFound
 	ProjNotFound ProjNotFound
 	RelNotFound  RelNotFound
@@ -34803,6 +34888,7 @@ type CreateSignInNotFoundType string
 // Possible values for CreateSignInNotFoundType.
 const (
 	AttNotFoundCreateSignInNotFound  CreateSignInNotFoundType = "att.not_found"
+	DepNotFoundCreateSignInNotFound  CreateSignInNotFoundType = "dep.not_found"
 	ConnNotFoundCreateSignInNotFound CreateSignInNotFoundType = "conn.not_found"
 	ProjNotFoundCreateSignInNotFound CreateSignInNotFoundType = "proj.not_found"
 	RelNotFoundCreateSignInNotFound  CreateSignInNotFoundType = "rel.not_found"
@@ -34812,6 +34898,9 @@ const (
 
 // IsAttNotFound reports whether CreateSignInNotFound is AttNotFound.
 func (s CreateSignInNotFound) IsAttNotFound() bool { return s.Type == AttNotFoundCreateSignInNotFound }
+
+// IsDepNotFound reports whether CreateSignInNotFound is DepNotFound.
+func (s CreateSignInNotFound) IsDepNotFound() bool { return s.Type == DepNotFoundCreateSignInNotFound }
 
 // IsConnNotFound reports whether CreateSignInNotFound is ConnNotFound.
 func (s CreateSignInNotFound) IsConnNotFound() bool {
@@ -34854,6 +34943,27 @@ func (s CreateSignInNotFound) GetAttNotFound() (v AttNotFound, ok bool) {
 func NewAttNotFoundCreateSignInNotFound(v AttNotFound) CreateSignInNotFound {
 	var s CreateSignInNotFound
 	s.SetAttNotFound(v)
+	return s
+}
+
+// SetDepNotFound sets CreateSignInNotFound to DepNotFound.
+func (s *CreateSignInNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundCreateSignInNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if CreateSignInNotFound is DepNotFound.
+func (s CreateSignInNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundCreateSignInNotFound returns new CreateSignInNotFound from DepNotFound.
+func NewDepNotFoundCreateSignInNotFound(v DepNotFound) CreateSignInNotFound {
+	var s CreateSignInNotFound
+	s.SetDepNotFound(v)
 	return s
 }
 
@@ -34971,6 +35081,28 @@ type CreateSignInRequest struct {
 	Origin AppOrigin       `json:"origin"`
 	Client OptSignInClient `json:"client"`
 	Can    SignInCan       `json:"can"`
+	// The `auth_request` query parameter your login page was opened with, when an application sent the
+	// person here with OAuth. The sign-in then ends with `redirect_to`. A request that expired or was
+	// answered already gets `400` with `flow.auth_request_invalid`.
+	AuthRequestID OptString `json:"auth_request_id"`
+	// The value of the cookie `__Host-_zauth_<auth_request_id>` that the browser sent to your page, or
+	// `_zauth_<auth_request_id>` on a loopback `http` origin. It shows that this is the browser the
+	// application sent. Without it, the request is refused.
+	AuthRequestBinding OptString `json:"auth_request_binding"`
+	// The token of the session the person has with you already.
+	//
+	// With `auth_request_id`, it answers the application at once when the session is good enough and the
+	// person has nothing left to agree to. A token that is no longer valid is ignored, and the person
+	// signs in.
+	//
+	// Without `auth_request_id`, the sign-in continues that session and asks only for what is missing, for
+	// example a second factor the project requires by now. The session keeps its id and gets a new token.
+	// A token that is no longer valid gets `400`.
+	SessionToken OptString `json:"session_token"`
+	// How many seconds ago the person of `session_token` may last have proven who they are. When it is
+	// longer ago, they do it again, for example before a payment. Not with `auth_request_id`, which
+	// carries the application's own.
+	MaxAge OptInt `json:"max_age"`
 	// The login name the person typed, the property the user schema marks as its identifier.
 	Identifier OptString `json:"identifier"`
 	// The password the person typed. Keep it out of your logs.
@@ -34990,6 +35122,26 @@ func (s *CreateSignInRequest) GetClient() OptSignInClient {
 // GetCan returns the value of Can.
 func (s *CreateSignInRequest) GetCan() SignInCan {
 	return s.Can
+}
+
+// GetAuthRequestID returns the value of AuthRequestID.
+func (s *CreateSignInRequest) GetAuthRequestID() OptString {
+	return s.AuthRequestID
+}
+
+// GetAuthRequestBinding returns the value of AuthRequestBinding.
+func (s *CreateSignInRequest) GetAuthRequestBinding() OptString {
+	return s.AuthRequestBinding
+}
+
+// GetSessionToken returns the value of SessionToken.
+func (s *CreateSignInRequest) GetSessionToken() OptString {
+	return s.SessionToken
+}
+
+// GetMaxAge returns the value of MaxAge.
+func (s *CreateSignInRequest) GetMaxAge() OptInt {
+	return s.MaxAge
 }
 
 // GetIdentifier returns the value of Identifier.
@@ -35015,6 +35167,26 @@ func (s *CreateSignInRequest) SetClient(val OptSignInClient) {
 // SetCan sets the value of Can.
 func (s *CreateSignInRequest) SetCan(val SignInCan) {
 	s.Can = val
+}
+
+// SetAuthRequestID sets the value of AuthRequestID.
+func (s *CreateSignInRequest) SetAuthRequestID(val OptString) {
+	s.AuthRequestID = val
+}
+
+// SetAuthRequestBinding sets the value of AuthRequestBinding.
+func (s *CreateSignInRequest) SetAuthRequestBinding(val OptString) {
+	s.AuthRequestBinding = val
+}
+
+// SetSessionToken sets the value of SessionToken.
+func (s *CreateSignInRequest) SetSessionToken(val OptString) {
+	s.SessionToken = val
+}
+
+// SetMaxAge sets the value of MaxAge.
+func (s *CreateSignInRequest) SetMaxAge(val OptInt) {
+	s.MaxAge = val
 }
 
 // SetIdentifier sets the value of Identifier.
@@ -35076,6 +35248,8 @@ type CreateSignUpBadRequest struct {
 	Type                        CreateSignUpBadRequestType
 	AttInvalidRequest           AttInvalidRequest
 	EvtInvalid                  EvtInvalid
+	FlowAuthRequestInvalid      FlowAuthRequestInvalid
+	FlowConsentScopesInvalid    FlowConsentScopesInvalid
 	OriginInvalid               OriginInvalid
 	ReqInvalid                  ReqInvalid
 	SessExchangeConflict        SessExchangeConflict
@@ -35094,6 +35268,8 @@ type CreateSignUpBadRequestType string
 const (
 	AttInvalidRequestCreateSignUpBadRequest           CreateSignUpBadRequestType = "att.invalid_request"
 	EvtInvalidCreateSignUpBadRequest                  CreateSignUpBadRequestType = "evt.invalid"
+	FlowAuthRequestInvalidCreateSignUpBadRequest      CreateSignUpBadRequestType = "flow.auth_request_invalid"
+	FlowConsentScopesInvalidCreateSignUpBadRequest    CreateSignUpBadRequestType = "flow.consent_scopes_invalid"
 	OriginInvalidCreateSignUpBadRequest               CreateSignUpBadRequestType = "origin.invalid"
 	ReqInvalidCreateSignUpBadRequest                  CreateSignUpBadRequestType = "req.invalid"
 	SessExchangeConflictCreateSignUpBadRequest        CreateSignUpBadRequestType = "sess.exchange_conflict"
@@ -35113,6 +35289,16 @@ func (s CreateSignUpBadRequest) IsAttInvalidRequest() bool {
 // IsEvtInvalid reports whether CreateSignUpBadRequest is EvtInvalid.
 func (s CreateSignUpBadRequest) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidCreateSignUpBadRequest
+}
+
+// IsFlowAuthRequestInvalid reports whether CreateSignUpBadRequest is FlowAuthRequestInvalid.
+func (s CreateSignUpBadRequest) IsFlowAuthRequestInvalid() bool {
+	return s.Type == FlowAuthRequestInvalidCreateSignUpBadRequest
+}
+
+// IsFlowConsentScopesInvalid reports whether CreateSignUpBadRequest is FlowConsentScopesInvalid.
+func (s CreateSignUpBadRequest) IsFlowConsentScopesInvalid() bool {
+	return s.Type == FlowConsentScopesInvalidCreateSignUpBadRequest
 }
 
 // IsOriginInvalid reports whether CreateSignUpBadRequest is OriginInvalid.
@@ -35199,6 +35385,48 @@ func (s CreateSignUpBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidCreateSignUpBadRequest(v EvtInvalid) CreateSignUpBadRequest {
 	var s CreateSignUpBadRequest
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetFlowAuthRequestInvalid sets CreateSignUpBadRequest to FlowAuthRequestInvalid.
+func (s *CreateSignUpBadRequest) SetFlowAuthRequestInvalid(v FlowAuthRequestInvalid) {
+	s.Type = FlowAuthRequestInvalidCreateSignUpBadRequest
+	s.FlowAuthRequestInvalid = v
+}
+
+// GetFlowAuthRequestInvalid returns FlowAuthRequestInvalid and true boolean if CreateSignUpBadRequest is FlowAuthRequestInvalid.
+func (s CreateSignUpBadRequest) GetFlowAuthRequestInvalid() (v FlowAuthRequestInvalid, ok bool) {
+	if !s.IsFlowAuthRequestInvalid() {
+		return v, false
+	}
+	return s.FlowAuthRequestInvalid, true
+}
+
+// NewFlowAuthRequestInvalidCreateSignUpBadRequest returns new CreateSignUpBadRequest from FlowAuthRequestInvalid.
+func NewFlowAuthRequestInvalidCreateSignUpBadRequest(v FlowAuthRequestInvalid) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetFlowAuthRequestInvalid(v)
+	return s
+}
+
+// SetFlowConsentScopesInvalid sets CreateSignUpBadRequest to FlowConsentScopesInvalid.
+func (s *CreateSignUpBadRequest) SetFlowConsentScopesInvalid(v FlowConsentScopesInvalid) {
+	s.Type = FlowConsentScopesInvalidCreateSignUpBadRequest
+	s.FlowConsentScopesInvalid = v
+}
+
+// GetFlowConsentScopesInvalid returns FlowConsentScopesInvalid and true boolean if CreateSignUpBadRequest is FlowConsentScopesInvalid.
+func (s CreateSignUpBadRequest) GetFlowConsentScopesInvalid() (v FlowConsentScopesInvalid, ok bool) {
+	if !s.IsFlowConsentScopesInvalid() {
+		return v, false
+	}
+	return s.FlowConsentScopesInvalid, true
+}
+
+// NewFlowConsentScopesInvalidCreateSignUpBadRequest returns new CreateSignUpBadRequest from FlowConsentScopesInvalid.
+func NewFlowConsentScopesInvalidCreateSignUpBadRequest(v FlowConsentScopesInvalid) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetFlowConsentScopesInvalid(v)
 	return s
 }
 
@@ -36281,6 +36509,7 @@ type CreateSignUpNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         CreateSignUpNotFoundType
 	AttNotFound  AttNotFound
+	DepNotFound  DepNotFound
 	ConnNotFound ConnNotFound
 	ProjNotFound ProjNotFound
 	RelNotFound  RelNotFound
@@ -36294,6 +36523,7 @@ type CreateSignUpNotFoundType string
 // Possible values for CreateSignUpNotFoundType.
 const (
 	AttNotFoundCreateSignUpNotFound  CreateSignUpNotFoundType = "att.not_found"
+	DepNotFoundCreateSignUpNotFound  CreateSignUpNotFoundType = "dep.not_found"
 	ConnNotFoundCreateSignUpNotFound CreateSignUpNotFoundType = "conn.not_found"
 	ProjNotFoundCreateSignUpNotFound CreateSignUpNotFoundType = "proj.not_found"
 	RelNotFoundCreateSignUpNotFound  CreateSignUpNotFoundType = "rel.not_found"
@@ -36303,6 +36533,9 @@ const (
 
 // IsAttNotFound reports whether CreateSignUpNotFound is AttNotFound.
 func (s CreateSignUpNotFound) IsAttNotFound() bool { return s.Type == AttNotFoundCreateSignUpNotFound }
+
+// IsDepNotFound reports whether CreateSignUpNotFound is DepNotFound.
+func (s CreateSignUpNotFound) IsDepNotFound() bool { return s.Type == DepNotFoundCreateSignUpNotFound }
 
 // IsConnNotFound reports whether CreateSignUpNotFound is ConnNotFound.
 func (s CreateSignUpNotFound) IsConnNotFound() bool {
@@ -36345,6 +36578,27 @@ func (s CreateSignUpNotFound) GetAttNotFound() (v AttNotFound, ok bool) {
 func NewAttNotFoundCreateSignUpNotFound(v AttNotFound) CreateSignUpNotFound {
 	var s CreateSignUpNotFound
 	s.SetAttNotFound(v)
+	return s
+}
+
+// SetDepNotFound sets CreateSignUpNotFound to DepNotFound.
+func (s *CreateSignUpNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundCreateSignUpNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if CreateSignUpNotFound is DepNotFound.
+func (s CreateSignUpNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundCreateSignUpNotFound returns new CreateSignUpNotFound from DepNotFound.
+func NewDepNotFoundCreateSignUpNotFound(v DepNotFound) CreateSignUpNotFound {
+	var s CreateSignUpNotFound
+	s.SetDepNotFound(v)
 	return s
 }
 
@@ -36462,6 +36716,13 @@ type CreateSignUpRequest struct {
 	Origin AppOrigin       `json:"origin"`
 	Client OptSignInClient `json:"client"`
 	Can    SignInCan       `json:"can"`
+	// The `auth_request` query parameter your sign-up page was opened with, when an application sent the
+	// person here with OAuth, as in `createSignIn`. Remembered with the `attempt_id`.
+	AuthRequestID OptString `json:"auth_request_id"`
+	// The value of the cookie `__Host-_zauth_<auth_request_id>` that the browser sent to your page, or
+	// `_zauth_<auth_request_id>` on a loopback `http` origin. It shows that this is the browser the
+	// application sent. Without it, the request is refused.
+	AuthRequestBinding OptString `json:"auth_request_binding"`
 	// The name of the user schema. Leave it out when the project has one.
 	Schema OptString `json:"schema"`
 	// The `attempt_id` of the answer that named the captcha. The built-in `zitadel_pow` captcha needs it.
@@ -36489,6 +36750,16 @@ func (s *CreateSignUpRequest) GetClient() OptSignInClient {
 // GetCan returns the value of Can.
 func (s *CreateSignUpRequest) GetCan() SignInCan {
 	return s.Can
+}
+
+// GetAuthRequestID returns the value of AuthRequestID.
+func (s *CreateSignUpRequest) GetAuthRequestID() OptString {
+	return s.AuthRequestID
+}
+
+// GetAuthRequestBinding returns the value of AuthRequestBinding.
+func (s *CreateSignUpRequest) GetAuthRequestBinding() OptString {
+	return s.AuthRequestBinding
 }
 
 // GetSchema returns the value of Schema.
@@ -36529,6 +36800,16 @@ func (s *CreateSignUpRequest) SetClient(val OptSignInClient) {
 // SetCan sets the value of Can.
 func (s *CreateSignUpRequest) SetCan(val SignInCan) {
 	s.Can = val
+}
+
+// SetAuthRequestID sets the value of AuthRequestID.
+func (s *CreateSignUpRequest) SetAuthRequestID(val OptString) {
+	s.AuthRequestID = val
+}
+
+// SetAuthRequestBinding sets the value of AuthRequestBinding.
+func (s *CreateSignUpRequest) SetAuthRequestBinding(val OptString) {
+	s.AuthRequestBinding = val
 }
 
 // SetSchema sets the value of Schema.
@@ -94248,6 +94529,52 @@ func (o OptSignInRefusedDetails) Or(d SignInRefusedDetails) SignInRefusedDetails
 	return d
 }
 
+// NewOptSignInRequester returns new OptSignInRequester with value set to v.
+func NewOptSignInRequester(v SignInRequester) OptSignInRequester {
+	return OptSignInRequester{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInRequester is optional SignInRequester.
+type OptSignInRequester struct {
+	Value SignInRequester
+	Set   bool
+}
+
+// IsSet returns true if OptSignInRequester was set.
+func (o OptSignInRequester) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInRequester) Reset() {
+	var v SignInRequester
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInRequester) SetTo(v SignInRequester) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInRequester) Get() (v SignInRequester, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInRequester) Or(d SignInRequester) SignInRequester {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSignInResponseCaptcha returns new OptSignInResponseCaptcha with value set to v.
 func NewOptSignInResponseCaptcha(v SignInResponseCaptcha) OptSignInResponseCaptcha {
 	return OptSignInResponseCaptcha{
@@ -94288,6 +94615,52 @@ func (o OptSignInResponseCaptcha) Get() (v SignInResponseCaptcha, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptSignInResponseCaptcha) Or(d SignInResponseCaptcha) SignInResponseCaptcha {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInResponseStartWith returns new OptSignInResponseStartWith with value set to v.
+func NewOptSignInResponseStartWith(v SignInResponseStartWith) OptSignInResponseStartWith {
+	return OptSignInResponseStartWith{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInResponseStartWith is optional SignInResponseStartWith.
+type OptSignInResponseStartWith struct {
+	Value SignInResponseStartWith
+	Set   bool
+}
+
+// IsSet returns true if OptSignInResponseStartWith was set.
+func (o OptSignInResponseStartWith) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInResponseStartWith) Reset() {
+	var v SignInResponseStartWith
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInResponseStartWith) SetTo(v SignInResponseStartWith) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInResponseStartWith) Get() (v SignInResponseStartWith, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInResponseStartWith) Or(d SignInResponseStartWith) SignInResponseStartWith {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -95714,6 +96087,52 @@ func (o OptTknPatSignInRequiredDetails) Get() (v TknPatSignInRequiredDetails, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTknPatSignInRequiredDetails) Or(d TknPatSignInRequiredDetails) TknPatSignInRequiredDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTknRevokedDetails returns new OptTknRevokedDetails with value set to v.
+func NewOptTknRevokedDetails(v TknRevokedDetails) OptTknRevokedDetails {
+	return OptTknRevokedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTknRevokedDetails is optional TknRevokedDetails.
+type OptTknRevokedDetails struct {
+	Value TknRevokedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTknRevokedDetails was set.
+func (o OptTknRevokedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTknRevokedDetails) Reset() {
+	var v TknRevokedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTknRevokedDetails) SetTo(v TknRevokedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTknRevokedDetails) Get() (v TknRevokedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTknRevokedDetails) Or(d TknRevokedDetails) TknRevokedDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -97922,6 +98341,52 @@ func (o OptVerifySignInRequestAttributes) Get() (v VerifySignInRequestAttributes
 
 // Or returns value if set, or given parameter if does not.
 func (o OptVerifySignInRequestAttributes) Or(d VerifySignInRequestAttributes) VerifySignInRequestAttributes {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptVerifySignInRequestConsent returns new OptVerifySignInRequestConsent with value set to v.
+func NewOptVerifySignInRequestConsent(v VerifySignInRequestConsent) OptVerifySignInRequestConsent {
+	return OptVerifySignInRequestConsent{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVerifySignInRequestConsent is optional VerifySignInRequestConsent.
+type OptVerifySignInRequestConsent struct {
+	Value VerifySignInRequestConsent
+	Set   bool
+}
+
+// IsSet returns true if OptVerifySignInRequestConsent was set.
+func (o OptVerifySignInRequestConsent) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVerifySignInRequestConsent) Reset() {
+	var v VerifySignInRequestConsent
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVerifySignInRequestConsent) SetTo(v VerifySignInRequestConsent) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVerifySignInRequestConsent) Get() (v VerifySignInRequestConsent, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVerifySignInRequestConsent) Or(d VerifySignInRequestConsent) VerifySignInRequestConsent {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -126971,6 +127436,11 @@ type SignInAction struct {
 	// A `Set-Cookie` header value to pass on to the browser together with `url`. It ties the provider's
 	// answer to this browser: without it, coming back from the provider signs nobody in.
 	SetCookie OptString `json:"set_cookie"`
+	// The API a `consent` is for. Absent when the application asked for none.
+	Resource OptString `json:"resource"`
+	// What the application asks for with a `consent`. The person chooses among them. Send the names of the
+	// ticked ones to `verifySignIn`.
+	Scopes []SignInScope `json:"scopes"`
 }
 
 // GetType returns the value of Type.
@@ -127008,6 +127478,16 @@ func (s *SignInAction) GetSetCookie() OptString {
 	return s.SetCookie
 }
 
+// GetResource returns the value of Resource.
+func (s *SignInAction) GetResource() OptString {
+	return s.Resource
+}
+
+// GetScopes returns the value of Scopes.
+func (s *SignInAction) GetScopes() []SignInScope {
+	return s.Scopes
+}
+
 // SetType sets the value of Type.
 func (s *SignInAction) SetType(val SignInActionType) {
 	s.Type = val
@@ -127041,6 +127521,16 @@ func (s *SignInAction) SetURL(val OptString) {
 // SetSetCookie sets the value of SetCookie.
 func (s *SignInAction) SetSetCookie(val OptString) {
 	s.SetCookie = val
+}
+
+// SetResource sets the value of Resource.
+func (s *SignInAction) SetResource(val OptString) {
+	s.Resource = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *SignInAction) SetScopes(val []SignInScope) {
+	s.Scopes = val
 }
 
 // Merged schema.
@@ -127148,6 +127638,8 @@ func (s *SignInActionPasswordLength) SetMax(val int) {
 //   - `redirect`: sign in with the identity provider in `connection`. One action per provider.
 //   - `collect`: the provider did not say everything an account needs. Ask for the `fields` of the
 //     answer.
+//   - `consent`: another application asked for this sign-in. Ask the person to allow what the action's
+//     `scopes` say.
 //
 // Ref: #
 type SignInActionType string
@@ -127158,6 +127650,7 @@ const (
 	SignInActionTypePasskeyRegister SignInActionType = "passkey_register"
 	SignInActionTypeRedirect        SignInActionType = "redirect"
 	SignInActionTypeCollect         SignInActionType = "collect"
+	SignInActionTypeConsent         SignInActionType = "consent"
 )
 
 // AllValues returns all SignInActionType values.
@@ -127168,6 +127661,7 @@ func (SignInActionType) AllValues() []SignInActionType {
 		SignInActionTypePasskeyRegister,
 		SignInActionTypeRedirect,
 		SignInActionTypeCollect,
+		SignInActionTypeConsent,
 	}
 }
 
@@ -127183,6 +127677,8 @@ func (s SignInActionType) MarshalText() ([]byte, error) {
 	case SignInActionTypeRedirect:
 		return []byte(s), nil
 	case SignInActionTypeCollect:
+		return []byte(s), nil
+	case SignInActionTypeConsent:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -127206,6 +127702,9 @@ func (s *SignInActionType) UnmarshalText(data []byte) error {
 		return nil
 	case SignInActionTypeCollect:
 		*s = SignInActionTypeCollect
+		return nil
+	case SignInActionTypeConsent:
+		*s = SignInActionTypeConsent
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -127919,12 +128418,105 @@ func (s *SignInRefusedDetails) init() SignInRefusedDetails {
 	return m
 }
 
-// Where a sign-in stands. When `state` is `done`, set `session_token` as your session cookie.
-// Otherwise draw what `actions` lists.
+// The application the person signs in to, when it sent them to your login with an OAuth authorization
+// request. Show `name` as text, never as markup: for an application nobody registered, it is that
+// application's own claim, and only `document_host` vouches for it.
+// Ref: #
+type SignInRequester struct {
+	ClientID string `json:"client_id"`
+	// Absent for an application nobody registered with the project.
+	ApplicationID OptString `json:"application_id"`
+	Name          string    `json:"name"`
+	// Where the answer goes, which tells an application from one that took its name.
+	RedirectHost string `json:"redirect_host"`
+	// Who serves the document that names this application. Set only when nobody registered it with the
+	// project.
+	DocumentHost OptString `json:"document_host"`
+	// Whether it is one of the project's own applications.
+	FirstParty bool `json:"first_party"`
+	// `true` when any program on the person's device could take this application's name and get the
+	// answer. Warn them to allow only a sign-in they started themselves.
+	Loopback OptBool `json:"loopback"`
+}
+
+// GetClientID returns the value of ClientID.
+func (s *SignInRequester) GetClientID() string {
+	return s.ClientID
+}
+
+// GetApplicationID returns the value of ApplicationID.
+func (s *SignInRequester) GetApplicationID() OptString {
+	return s.ApplicationID
+}
+
+// GetName returns the value of Name.
+func (s *SignInRequester) GetName() string {
+	return s.Name
+}
+
+// GetRedirectHost returns the value of RedirectHost.
+func (s *SignInRequester) GetRedirectHost() string {
+	return s.RedirectHost
+}
+
+// GetDocumentHost returns the value of DocumentHost.
+func (s *SignInRequester) GetDocumentHost() OptString {
+	return s.DocumentHost
+}
+
+// GetFirstParty returns the value of FirstParty.
+func (s *SignInRequester) GetFirstParty() bool {
+	return s.FirstParty
+}
+
+// GetLoopback returns the value of Loopback.
+func (s *SignInRequester) GetLoopback() OptBool {
+	return s.Loopback
+}
+
+// SetClientID sets the value of ClientID.
+func (s *SignInRequester) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetApplicationID sets the value of ApplicationID.
+func (s *SignInRequester) SetApplicationID(val OptString) {
+	s.ApplicationID = val
+}
+
+// SetName sets the value of Name.
+func (s *SignInRequester) SetName(val string) {
+	s.Name = val
+}
+
+// SetRedirectHost sets the value of RedirectHost.
+func (s *SignInRequester) SetRedirectHost(val string) {
+	s.RedirectHost = val
+}
+
+// SetDocumentHost sets the value of DocumentHost.
+func (s *SignInRequester) SetDocumentHost(val OptString) {
+	s.DocumentHost = val
+}
+
+// SetFirstParty sets the value of FirstParty.
+func (s *SignInRequester) SetFirstParty(val bool) {
+	s.FirstParty = val
+}
+
+// SetLoopback sets the value of Loopback.
+func (s *SignInRequester) SetLoopback(val OptBool) {
+	s.Loopback = val
+}
+
+// Where a sign-in stands. When `state` is `done`, set `session_token` as your session cookie when
+// there is one, and go to `redirect_to` when there is one. Otherwise draw what `actions` lists.
 // Ref: #
 type SignInResponse struct {
-	AttemptID AttemptID `json:"attempt_id"`
-	// Whether the person is signed in.
+	// What to continue this sign-in with. Absent when an application's request was answered without one.
+	AttemptID OptAttemptID `json:"attempt_id"`
+	// `done` when nothing is left to ask. The person is signed in, unless they refused what an application
+	// asked for.
 	State SignInResponseState `json:"state"`
 	// What the person can do next. Any one of them takes the sign-in further, so draw them all and let the
 	// person choose. Until a first proof succeeded they depend on the project only and say nothing about
@@ -127937,14 +128529,22 @@ type SignInResponse struct {
 	// what the sign-up page has to show.
 	Captcha OptSignInResponseCaptcha `json:"captcha"`
 	Session OptSessionResponse       `json:"session"`
-	// The session's token, set once `state` is `done`. Keep it in an `HttpOnly` cookie.
+	// The session's token, set once the person signed in. Keep it in an `HttpOnly` cookie.
 	SessionToken OptString `json:"session_token"`
-	// When this sign-in can no longer be continued.
-	ExpiresAt time.Time `json:"expires_at"`
+	// Where to send the browser when an application asked for this sign-in: back to that application, with
+	// the code or the refusal. Set the `session_token` first, because the person is signed in to your
+	// login as well.
+	RedirectTo  OptString          `json:"redirect_to"`
+	RequestedBy OptSignInRequester `json:"requested_by"`
+	// What the application asks your page to open with. Only in the first answer, and only a wish: the
+	// person may do something else.
+	StartWith OptSignInResponseStartWith `json:"start_with"`
+	// When this sign-in can no longer be continued. Set with `attempt_id`.
+	ExpiresAt OptDateTime `json:"expires_at"`
 }
 
 // GetAttemptID returns the value of AttemptID.
-func (s *SignInResponse) GetAttemptID() AttemptID {
+func (s *SignInResponse) GetAttemptID() OptAttemptID {
 	return s.AttemptID
 }
 
@@ -127978,13 +128578,28 @@ func (s *SignInResponse) GetSessionToken() OptString {
 	return s.SessionToken
 }
 
+// GetRedirectTo returns the value of RedirectTo.
+func (s *SignInResponse) GetRedirectTo() OptString {
+	return s.RedirectTo
+}
+
+// GetRequestedBy returns the value of RequestedBy.
+func (s *SignInResponse) GetRequestedBy() OptSignInRequester {
+	return s.RequestedBy
+}
+
+// GetStartWith returns the value of StartWith.
+func (s *SignInResponse) GetStartWith() OptSignInResponseStartWith {
+	return s.StartWith
+}
+
 // GetExpiresAt returns the value of ExpiresAt.
-func (s *SignInResponse) GetExpiresAt() time.Time {
+func (s *SignInResponse) GetExpiresAt() OptDateTime {
 	return s.ExpiresAt
 }
 
 // SetAttemptID sets the value of AttemptID.
-func (s *SignInResponse) SetAttemptID(val AttemptID) {
+func (s *SignInResponse) SetAttemptID(val OptAttemptID) {
 	s.AttemptID = val
 }
 
@@ -128018,8 +128633,23 @@ func (s *SignInResponse) SetSessionToken(val OptString) {
 	s.SessionToken = val
 }
 
+// SetRedirectTo sets the value of RedirectTo.
+func (s *SignInResponse) SetRedirectTo(val OptString) {
+	s.RedirectTo = val
+}
+
+// SetRequestedBy sets the value of RequestedBy.
+func (s *SignInResponse) SetRequestedBy(val OptSignInRequester) {
+	s.RequestedBy = val
+}
+
+// SetStartWith sets the value of StartWith.
+func (s *SignInResponse) SetStartWith(val OptSignInResponseStartWith) {
+	s.StartWith = val
+}
+
 // SetExpiresAt sets the value of ExpiresAt.
-func (s *SignInResponse) SetExpiresAt(val time.Time) {
+func (s *SignInResponse) SetExpiresAt(val OptDateTime) {
 	s.ExpiresAt = val
 }
 
@@ -128101,7 +128731,37 @@ func (s *SignInResponseCaptchaProvider) UnmarshalText(data []byte) error {
 	}
 }
 
-// Whether the person is signed in.
+// What the application asks your page to open with. Only in the first answer, and only a wish: the
+// person may do something else.
+type SignInResponseStartWith struct {
+	// Show the sign-up page.
+	SignUp OptBool `json:"sign_up"`
+	// The `slug` of the provider to go to without a click.
+	Connection OptString `json:"connection"`
+}
+
+// GetSignUp returns the value of SignUp.
+func (s *SignInResponseStartWith) GetSignUp() OptBool {
+	return s.SignUp
+}
+
+// GetConnection returns the value of Connection.
+func (s *SignInResponseStartWith) GetConnection() OptString {
+	return s.Connection
+}
+
+// SetSignUp sets the value of SignUp.
+func (s *SignInResponseStartWith) SetSignUp(val OptBool) {
+	s.SignUp = val
+}
+
+// SetConnection sets the value of Connection.
+func (s *SignInResponseStartWith) SetConnection(val OptString) {
+	s.Connection = val
+}
+
+// `done` when nothing is left to ask. The person is signed in, unless they refused what an application
+// asked for.
 type SignInResponseState string
 
 const (
@@ -128137,6 +128797,114 @@ func (s *SignInResponseState) UnmarshalText(data []byte) error {
 		return nil
 	case SignInResponseStateDone:
 		*s = SignInResponseStateDone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One thing an application asks to be allowed to do.
+// Ref: #
+type SignInScope struct {
+	Name string `json:"name"`
+	// What to show the scope under: the part of `name` before its verb. Absent for `offline_access`.
+	Group OptString `json:"group"`
+	// What the scope lets the application do. `offline` keeps it connected and reaches no API on its own.
+	Access SignInScopeAccess `json:"access"`
+	// Whether the choice starts ticked. Changing and deleting take a deliberate tick.
+	Selected bool `json:"selected"`
+}
+
+// GetName returns the value of Name.
+func (s *SignInScope) GetName() string {
+	return s.Name
+}
+
+// GetGroup returns the value of Group.
+func (s *SignInScope) GetGroup() OptString {
+	return s.Group
+}
+
+// GetAccess returns the value of Access.
+func (s *SignInScope) GetAccess() SignInScopeAccess {
+	return s.Access
+}
+
+// GetSelected returns the value of Selected.
+func (s *SignInScope) GetSelected() bool {
+	return s.Selected
+}
+
+// SetName sets the value of Name.
+func (s *SignInScope) SetName(val string) {
+	s.Name = val
+}
+
+// SetGroup sets the value of Group.
+func (s *SignInScope) SetGroup(val OptString) {
+	s.Group = val
+}
+
+// SetAccess sets the value of Access.
+func (s *SignInScope) SetAccess(val SignInScopeAccess) {
+	s.Access = val
+}
+
+// SetSelected sets the value of Selected.
+func (s *SignInScope) SetSelected(val bool) {
+	s.Selected = val
+}
+
+// What the scope lets the application do. `offline` keeps it connected and reaches no API on its own.
+type SignInScopeAccess string
+
+const (
+	SignInScopeAccessRead    SignInScopeAccess = "read"
+	SignInScopeAccessChange  SignInScopeAccess = "change"
+	SignInScopeAccessDelete  SignInScopeAccess = "delete"
+	SignInScopeAccessOffline SignInScopeAccess = "offline"
+)
+
+// AllValues returns all SignInScopeAccess values.
+func (SignInScopeAccess) AllValues() []SignInScopeAccess {
+	return []SignInScopeAccess{
+		SignInScopeAccessRead,
+		SignInScopeAccessChange,
+		SignInScopeAccessDelete,
+		SignInScopeAccessOffline,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignInScopeAccess) MarshalText() ([]byte, error) {
+	switch s {
+	case SignInScopeAccessRead:
+		return []byte(s), nil
+	case SignInScopeAccessChange:
+		return []byte(s), nil
+	case SignInScopeAccessDelete:
+		return []byte(s), nil
+	case SignInScopeAccessOffline:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignInScopeAccess) UnmarshalText(data []byte) error {
+	switch SignInScopeAccess(data) {
+	case SignInScopeAccessRead:
+		*s = SignInScopeAccessRead
+		return nil
+	case SignInScopeAccessChange:
+		*s = SignInScopeAccessChange
+		return nil
+	case SignInScopeAccessDelete:
+		*s = SignInScopeAccessDelete
+		return nil
+	case SignInScopeAccessOffline:
+		*s = SignInScopeAccessOffline
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -133320,6 +134088,59 @@ func (s *TknPatSignInRequired) SetDetails(val OptTknPatSignInRequiredDetails) {
 type TknPatSignInRequiredDetails map[string]jx.Raw
 
 func (s *TknPatSignInRequiredDetails) init() TknPatSignInRequiredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type TknRevoked struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTknRevokedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TknRevoked) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TknRevoked) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TknRevoked) GetDetails() OptTknRevokedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TknRevoked) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TknRevoked) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TknRevoked) SetDetails(val OptTknRevokedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TknRevokedDetails map[string]jx.Raw
+
+func (s *TknRevokedDetails) init() TknRevokedDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -142973,6 +143794,8 @@ type VerifySignInBadRequest struct {
 	Type                        VerifySignInBadRequestType
 	AttInvalidRequest           AttInvalidRequest
 	EvtInvalid                  EvtInvalid
+	FlowAuthRequestInvalid      FlowAuthRequestInvalid
+	FlowConsentScopesInvalid    FlowConsentScopesInvalid
 	OriginInvalid               OriginInvalid
 	ReqInvalid                  ReqInvalid
 	SessExchangeConflict        SessExchangeConflict
@@ -142991,6 +143814,8 @@ type VerifySignInBadRequestType string
 const (
 	AttInvalidRequestVerifySignInBadRequest           VerifySignInBadRequestType = "att.invalid_request"
 	EvtInvalidVerifySignInBadRequest                  VerifySignInBadRequestType = "evt.invalid"
+	FlowAuthRequestInvalidVerifySignInBadRequest      VerifySignInBadRequestType = "flow.auth_request_invalid"
+	FlowConsentScopesInvalidVerifySignInBadRequest    VerifySignInBadRequestType = "flow.consent_scopes_invalid"
 	OriginInvalidVerifySignInBadRequest               VerifySignInBadRequestType = "origin.invalid"
 	ReqInvalidVerifySignInBadRequest                  VerifySignInBadRequestType = "req.invalid"
 	SessExchangeConflictVerifySignInBadRequest        VerifySignInBadRequestType = "sess.exchange_conflict"
@@ -143010,6 +143835,16 @@ func (s VerifySignInBadRequest) IsAttInvalidRequest() bool {
 // IsEvtInvalid reports whether VerifySignInBadRequest is EvtInvalid.
 func (s VerifySignInBadRequest) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidVerifySignInBadRequest
+}
+
+// IsFlowAuthRequestInvalid reports whether VerifySignInBadRequest is FlowAuthRequestInvalid.
+func (s VerifySignInBadRequest) IsFlowAuthRequestInvalid() bool {
+	return s.Type == FlowAuthRequestInvalidVerifySignInBadRequest
+}
+
+// IsFlowConsentScopesInvalid reports whether VerifySignInBadRequest is FlowConsentScopesInvalid.
+func (s VerifySignInBadRequest) IsFlowConsentScopesInvalid() bool {
+	return s.Type == FlowConsentScopesInvalidVerifySignInBadRequest
 }
 
 // IsOriginInvalid reports whether VerifySignInBadRequest is OriginInvalid.
@@ -143096,6 +143931,48 @@ func (s VerifySignInBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidVerifySignInBadRequest(v EvtInvalid) VerifySignInBadRequest {
 	var s VerifySignInBadRequest
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetFlowAuthRequestInvalid sets VerifySignInBadRequest to FlowAuthRequestInvalid.
+func (s *VerifySignInBadRequest) SetFlowAuthRequestInvalid(v FlowAuthRequestInvalid) {
+	s.Type = FlowAuthRequestInvalidVerifySignInBadRequest
+	s.FlowAuthRequestInvalid = v
+}
+
+// GetFlowAuthRequestInvalid returns FlowAuthRequestInvalid and true boolean if VerifySignInBadRequest is FlowAuthRequestInvalid.
+func (s VerifySignInBadRequest) GetFlowAuthRequestInvalid() (v FlowAuthRequestInvalid, ok bool) {
+	if !s.IsFlowAuthRequestInvalid() {
+		return v, false
+	}
+	return s.FlowAuthRequestInvalid, true
+}
+
+// NewFlowAuthRequestInvalidVerifySignInBadRequest returns new VerifySignInBadRequest from FlowAuthRequestInvalid.
+func NewFlowAuthRequestInvalidVerifySignInBadRequest(v FlowAuthRequestInvalid) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetFlowAuthRequestInvalid(v)
+	return s
+}
+
+// SetFlowConsentScopesInvalid sets VerifySignInBadRequest to FlowConsentScopesInvalid.
+func (s *VerifySignInBadRequest) SetFlowConsentScopesInvalid(v FlowConsentScopesInvalid) {
+	s.Type = FlowConsentScopesInvalidVerifySignInBadRequest
+	s.FlowConsentScopesInvalid = v
+}
+
+// GetFlowConsentScopesInvalid returns FlowConsentScopesInvalid and true boolean if VerifySignInBadRequest is FlowConsentScopesInvalid.
+func (s VerifySignInBadRequest) GetFlowConsentScopesInvalid() (v FlowConsentScopesInvalid, ok bool) {
+	if !s.IsFlowConsentScopesInvalid() {
+		return v, false
+	}
+	return s.FlowConsentScopesInvalid, true
+}
+
+// NewFlowConsentScopesInvalidVerifySignInBadRequest returns new VerifySignInBadRequest from FlowConsentScopesInvalid.
+func NewFlowConsentScopesInvalidVerifySignInBadRequest(v FlowConsentScopesInvalid) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetFlowConsentScopesInvalid(v)
 	return s
 }
 
@@ -144290,6 +145167,7 @@ type VerifySignInNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         VerifySignInNotFoundType
 	AttNotFound  AttNotFound
+	DepNotFound  DepNotFound
 	ConnNotFound ConnNotFound
 	ProjNotFound ProjNotFound
 	RelNotFound  RelNotFound
@@ -144303,6 +145181,7 @@ type VerifySignInNotFoundType string
 // Possible values for VerifySignInNotFoundType.
 const (
 	AttNotFoundVerifySignInNotFound  VerifySignInNotFoundType = "att.not_found"
+	DepNotFoundVerifySignInNotFound  VerifySignInNotFoundType = "dep.not_found"
 	ConnNotFoundVerifySignInNotFound VerifySignInNotFoundType = "conn.not_found"
 	ProjNotFoundVerifySignInNotFound VerifySignInNotFoundType = "proj.not_found"
 	RelNotFoundVerifySignInNotFound  VerifySignInNotFoundType = "rel.not_found"
@@ -144312,6 +145191,9 @@ const (
 
 // IsAttNotFound reports whether VerifySignInNotFound is AttNotFound.
 func (s VerifySignInNotFound) IsAttNotFound() bool { return s.Type == AttNotFoundVerifySignInNotFound }
+
+// IsDepNotFound reports whether VerifySignInNotFound is DepNotFound.
+func (s VerifySignInNotFound) IsDepNotFound() bool { return s.Type == DepNotFoundVerifySignInNotFound }
 
 // IsConnNotFound reports whether VerifySignInNotFound is ConnNotFound.
 func (s VerifySignInNotFound) IsConnNotFound() bool {
@@ -144354,6 +145236,27 @@ func (s VerifySignInNotFound) GetAttNotFound() (v AttNotFound, ok bool) {
 func NewAttNotFoundVerifySignInNotFound(v AttNotFound) VerifySignInNotFound {
 	var s VerifySignInNotFound
 	s.SetAttNotFound(v)
+	return s
+}
+
+// SetDepNotFound sets VerifySignInNotFound to DepNotFound.
+func (s *VerifySignInNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundVerifySignInNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if VerifySignInNotFound is DepNotFound.
+func (s VerifySignInNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundVerifySignInNotFound returns new VerifySignInNotFound from DepNotFound.
+func NewDepNotFoundVerifySignInNotFound(v DepNotFound) VerifySignInNotFound {
+	var s VerifySignInNotFound
+	s.SetDepNotFound(v)
 	return s
 }
 
@@ -144464,8 +145367,8 @@ func NewUserNotFoundVerifySignInNotFound(v UserNotFound) VerifySignInNotFound {
 
 func (*VerifySignInNotFound) verifySignInRes() {}
 
-// The next step of a sign-in in progress. Send one of `password`, `passkey`, `redirect` and
-// `attributes`, whichever action the person chose. Send none of them after the person comes back from
+// The next step of a sign-in in progress. Send one of `password`, `passkey`, `redirect`, `attributes`
+// and `consent`, whichever action the person chose. Send none of them after the person comes back from
 // an identity provider.
 // Ref: #
 type VerifySignInRequest struct {
@@ -144481,6 +145384,8 @@ type VerifySignInRequest struct {
 	// What the person entered for the action `collect`. It creates the account, tied to the provider they
 	// came back from.
 	Attributes OptVerifySignInRequestAttributes `json:"attributes"`
+	// What the person answered to the action `consent`.
+	Consent OptVerifySignInRequestConsent `json:"consent"`
 }
 
 // GetOrigin returns the value of Origin.
@@ -144518,6 +145423,11 @@ func (s *VerifySignInRequest) GetAttributes() OptVerifySignInRequestAttributes {
 	return s.Attributes
 }
 
+// GetConsent returns the value of Consent.
+func (s *VerifySignInRequest) GetConsent() OptVerifySignInRequestConsent {
+	return s.Consent
+}
+
 // SetOrigin sets the value of Origin.
 func (s *VerifySignInRequest) SetOrigin(val AppOrigin) {
 	s.Origin = val
@@ -144553,6 +145463,11 @@ func (s *VerifySignInRequest) SetAttributes(val OptVerifySignInRequestAttributes
 	s.Attributes = val
 }
 
+// SetConsent sets the value of Consent.
+func (s *VerifySignInRequest) SetConsent(val OptVerifySignInRequestConsent) {
+	s.Consent = val
+}
+
 // What the person entered for the action `collect`. It creates the account, tied to the provider they
 // came back from.
 type VerifySignInRequestAttributes map[string]jx.Raw
@@ -144564,6 +145479,78 @@ func (s *VerifySignInRequestAttributes) init() VerifySignInRequestAttributes {
 		*s = m
 	}
 	return m
+}
+
+// What the person answered to the action `consent`.
+type VerifySignInRequestConsent struct {
+	// `deny` sends the person back to the application with `error=access_denied` and signs nobody in.
+	Decision VerifySignInRequestConsentDecision `json:"decision"`
+	// The `name` of every scope the person ticked. The application gets no other. Required to `accept`
+	// when any scope reaches an API, and at least one of those has to be in it; anything else gets `400`
+	// with `flow.consent_scopes_invalid`.
+	Scopes []string `json:"scopes"`
+}
+
+// GetDecision returns the value of Decision.
+func (s *VerifySignInRequestConsent) GetDecision() VerifySignInRequestConsentDecision {
+	return s.Decision
+}
+
+// GetScopes returns the value of Scopes.
+func (s *VerifySignInRequestConsent) GetScopes() []string {
+	return s.Scopes
+}
+
+// SetDecision sets the value of Decision.
+func (s *VerifySignInRequestConsent) SetDecision(val VerifySignInRequestConsentDecision) {
+	s.Decision = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *VerifySignInRequestConsent) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// `deny` sends the person back to the application with `error=access_denied` and signs nobody in.
+type VerifySignInRequestConsentDecision string
+
+const (
+	VerifySignInRequestConsentDecisionAccept VerifySignInRequestConsentDecision = "accept"
+	VerifySignInRequestConsentDecisionDeny   VerifySignInRequestConsentDecision = "deny"
+)
+
+// AllValues returns all VerifySignInRequestConsentDecision values.
+func (VerifySignInRequestConsentDecision) AllValues() []VerifySignInRequestConsentDecision {
+	return []VerifySignInRequestConsentDecision{
+		VerifySignInRequestConsentDecisionAccept,
+		VerifySignInRequestConsentDecisionDeny,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s VerifySignInRequestConsentDecision) MarshalText() ([]byte, error) {
+	switch s {
+	case VerifySignInRequestConsentDecisionAccept:
+		return []byte(s), nil
+	case VerifySignInRequestConsentDecisionDeny:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *VerifySignInRequestConsentDecision) UnmarshalText(data []byte) error {
+	switch VerifySignInRequestConsentDecision(data) {
+	case VerifySignInRequestConsentDecisionAccept:
+		*s = VerifySignInRequestConsentDecisionAccept
+		return nil
+	case VerifySignInRequestConsentDecisionDeny:
+		*s = VerifySignInRequestConsentDecisionDeny
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Starts a sign-in with an identity provider.

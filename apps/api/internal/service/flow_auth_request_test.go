@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -52,6 +53,7 @@ func storedFlowAuthRequest() *domain.AuthRequest {
 		Resource:     "https://api.example.test/api/v1",
 		Issuer:       "https://login.example.test/oauth",
 		DeploymentID: "dep_1",
+		ExpiresAt:    time.Now().Add(domain.AuthRequestTTL),
 	}
 }
 

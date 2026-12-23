@@ -49,3 +49,14 @@ properties:
       A `Set-Cookie` header value to pass on to the browser together with `url`.
       It ties the provider's answer to this browser: without it, coming back
       from the provider signs nobody in.
+  resource:
+    type: string
+    description: The API a `consent` is for. Absent when the application asked for none.
+    example: https://zitadel.example/api/v1
+  scopes:
+    type: array
+    items:
+      $ref: sign-in-scope.yaml
+    description: |
+      What the application asks for with a `consent`. The person chooses among
+      them. Send the names of the ticked ones to `verifySignIn`.

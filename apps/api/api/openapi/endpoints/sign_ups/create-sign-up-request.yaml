@@ -13,6 +13,21 @@ properties:
     $ref: ../sign_ins/sign-in-client.yaml
   can:
     $ref: ../sign_ins/sign-in-can.yaml
+  auth_request_id:
+    type: string
+    maxLength: 200
+    description: |
+      The `auth_request` query parameter your sign-up page was opened with,
+      when an application sent the person here with OAuth, as in
+      `createSignIn`. Remembered with the `attempt_id`.
+  auth_request_binding:
+    type: string
+    maxLength: 200
+    description: |
+      The value of the cookie `__Host-_zauth_<auth_request_id>` that the browser
+      sent to your page, or `_zauth_<auth_request_id>` on a loopback `http`
+      origin. It shows that this is the browser the application sent. Without
+      it, the request is refused.
   schema:
     type: string
     minLength: 1

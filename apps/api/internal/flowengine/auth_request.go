@@ -103,6 +103,8 @@ type RequestingClient struct {
 	DocumentHost string `json:",omitempty"`
 	// FirstParty is whether the client is the project's own (ADR 082 §3).
 	FirstParty bool `json:",omitempty"`
+	// Loopback is as in [ConsentClient].
+	Loopback bool `json:",omitempty"`
 }
 
 // ConsentClient is the client that asks.
@@ -307,16 +309,6 @@ func (r *Runtime) askConsent(ctx context.Context, state *State) (*Step, error) {
 // as its scopes rather than as fields.
 func consentStep(consent *Consent, purpose domain.FlowDefinitionPurpose) *Step {
 	name := domain.FlowStepNameConsent
-	scopes := make([]ConsentScope, 0, len(consent.Scopes))
-	for _, scope := range consent.Scopes {
-		scopes = append(scopes, ConsentScope{
-			Name:     scope,
-			TextKey:  name + ".scope." + scope,
-			Group:    domain.ScopeGroup(scope),
-			Access:   domain.ScopeAccessOf(scope),
-			Selected: selected(consent, scope),
-		})
-	}
 	return &Step{
 		Name:    name,
 		Texts:   StepTexts{TitleKey: name + ".title", DescriptionKey: name + ".description"},
@@ -325,8 +317,23 @@ func consentStep(consent *Consent, purpose domain.FlowDefinitionPurpose) *Step {
 			{Name: ConsentActionAccept, Kind: domain.FlowActionKindSubmit, TextKey: name + ".action." + ConsentActionAccept, Primary: true},
 			{Name: ConsentActionDeny, Kind: domain.FlowActionKindSubmit, TextKey: name + ".action." + ConsentActionDeny},
 		},
-		Consent: &StepConsent{Client: consent.Client, Resource: consent.Resource, Scopes: scopes},
+		Consent: &StepConsent{Client: consent.Client, Resource: consent.Resource, Scopes: consent.Choices()},
 	}
+}
+
+// Choices are the scopes as the person chooses among them.
+func (c *Consent) Choices() []ConsentScope {
+	scopes := make([]ConsentScope, 0, len(c.Scopes))
+	for _, scope := range c.Scopes {
+		scopes = append(scopes, ConsentScope{
+			Name:     scope,
+			TextKey:  domain.FlowStepNameConsent + ".scope." + scope,
+			Group:    domain.ScopeGroup(scope),
+			Access:   domain.ScopeAccessOf(scope),
+			Selected: selected(c, scope),
+		})
+	}
+	return scopes
 }
 
 // selected is whether the step starts scope ticked: as the person last

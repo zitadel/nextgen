@@ -2,21 +2,25 @@ title: SignIn
 type: object
 description: |
   Where a sign-in stands. When `state` is `done`, set `session_token` as your
-  session cookie. Otherwise draw what `actions` lists.
+  session cookie when there is one, and go to `redirect_to` when there is one.
+  Otherwise draw what `actions` lists.
 required:
-  - attempt_id
   - state
   - actions
-  - expires_at
 properties:
   attempt_id:
     $ref: ../../components/schemas/attempt-id.yaml
+    description: |
+      What to continue this sign-in with. Absent when an application's request
+      was answered without one.
   state:
     type: string
     enum:
       - in_progress
       - done
-    description: Whether the person is signed in.
+    description: |
+      `done` when nothing is left to ask. The person is signed in, unless they
+      refused what an application asked for.
   actions:
     type: array
     items:
@@ -59,8 +63,33 @@ properties:
     $ref: ../sessions/session-response.yaml
   session_token:
     type: string
-    description: The session's token, set once `state` is `done`. Keep it in an `HttpOnly` cookie.
+    description: |
+      The session's token, set once the person signed in. Keep it in an
+      `HttpOnly` cookie.
+  redirect_to:
+    type: string
+    description: |
+      Where to send the browser when an application asked for this sign-in: back
+      to that application, with the code or the refusal. Set the
+      `session_token` first, because the person is signed in to your login as
+      well.
+  requested_by:
+    $ref: sign-in-requester.yaml
+  start_with:
+    title: SignInStart
+    type: object
+    description: |
+      What the application asks your page to open with. Only in the first answer,
+      and only a wish: the person may do something else.
+    properties:
+      sign_up:
+        type: boolean
+        description: Show the sign-up page.
+      connection:
+        type: string
+        description: The `slug` of the provider to go to without a click.
+        example: google
   expires_at:
     type: string
     format: date-time
-    description: When this sign-in can no longer be continued.
+    description: When this sign-in can no longer be continued. Set with `attempt_id`.

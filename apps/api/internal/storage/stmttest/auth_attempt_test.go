@@ -204,6 +204,17 @@ func TestAuthAttemptStatements_SignInRoundTrip(t *testing.T) {
 			got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)
 			require.NoError(t, err)
 			assert.Equal(t, signIn, got.SignIn)
+
+			changed := &domain.AttemptSignIn{AuthRequestID: "authreq_1", ShownClient: "digest", MaxAge: new(time.Minute)}
+			err = d.stmts.SetAuthAttemptSignIn(t.Context(), projectID, attempt.ID, changed)
+			if signIn == nil {
+				require.ErrorIs(t, err, domain.ErrAuthAttemptNotFound(), "an attempt of another surface is no sign-in")
+				continue
+			}
+			require.NoError(t, err)
+			got, err = d.stmts.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)
+			require.NoError(t, err)
+			assert.Equal(t, changed, got.SignIn)
 		}
 	})
 }
@@ -251,7 +262,7 @@ func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
 			plain, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
 				a.Checks = []domain.AuthCheck{domain.SetAuthFactorPassword(signedInAt)}
 			})
-			session, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
+			session, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour, nil)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = d.stmts.DeleteSessionByID(context.Background(), projectID, session.ID) })
 			require.True(t, session.AuthenticatedAt().Equal(signedInAt), "the session's sign-in time: %s", session.AuthenticatedAt())
@@ -265,7 +276,7 @@ func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
 					a.Checks[i] = factor
 				}
 			})
-			renewed, _, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour)
+			renewed, _, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour, nil)
 			require.NoError(t, err)
 			require.Equal(t, session.ID, renewed.ID)
 			assert.NotEqual(t, session.TokenID, renewed.TokenID, "the exchange did renew the session's token")
@@ -276,7 +287,7 @@ func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
 			plain, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
 				a.Checks = []domain.AuthCheck{domain.SetAuthFactorPassword(signedInAt)}
 			})
-			session, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
+			session, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour, nil)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = d.stmts.DeleteSessionByID(context.Background(), projectID, session.ID) })
 
@@ -284,7 +295,7 @@ func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
 				a.SessionID = &session.ID
 				a.Checks = []domain.AuthCheck{&domain.AuthFactorPassword{}}
 			})
-			renewed, _, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour)
+			renewed, _, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour, nil)
 			require.NoError(t, err)
 			assert.WithinDuration(t, time.Now(), renewed.AuthenticatedAt(), time.Minute)
 		})

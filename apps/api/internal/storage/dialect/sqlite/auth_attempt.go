@@ -124,6 +124,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
 	markSSOCallbackCollisionStmt = `UPDATE checks SET factor_payload = ?` +
 		` WHERE project_id = ? AND auth_attempt_id = ? AND type = ? AND id = ?`
 
+	setAuthAttemptSignInStmt = `UPDATE auth_attempts SET sign_in = ? WHERE project_id = ? AND id = ? AND sign_in IS NOT NULL`
+
 	authAttemptChallengeFailedStmt = `UPDATE checks SET last_failed_at = ?, failure_count = failure_count + 1` +
 		` WHERE project_id = ? AND auth_attempt_id = ? AND type = ? AND id = ?` +
 		` RETURNING failure_count, last_failed_at`
@@ -726,6 +728,21 @@ func (as authAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, pr
 	}
 	if n == 0 {
 		return domain.ErrSSOStateInvalid()
+	}
+	return nil
+}
+
+func (as authAttemptStatements) SetAuthAttemptSignIn(ctx context.Context, projectID, authAttemptID string, signIn *domain.AttemptSignIn) error {
+	encoded, err := authattempt.MarshalSignIn(signIn)
+	if err != nil {
+		return err
+	}
+	n, err := execAffected(ctx, as.client, setAuthAttemptSignInStmt, encoded, projectID, authAttemptID)
+	if err != nil {
+		return fmt.Errorf("failed to set the sign-in of an auth attempt: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrAuthAttemptNotFound()
 	}
 	return nil
 }

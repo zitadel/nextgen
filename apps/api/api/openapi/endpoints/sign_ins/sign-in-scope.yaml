@@ -1,0 +1,26 @@
+title: SignInScope
+type: object
+description: One thing an application asks to be allowed to do.
+required:
+  - name
+  - access
+  - selected
+properties:
+  name:
+    type: string
+    example: user.read
+  group:
+    type: string
+    description: |
+      What to show the scope under: the part of `name` before its verb. Absent
+      for `offline_access`.
+    example: user
+  access:
+    type: string
+    enum: [read, change, delete, offline]
+    description: |
+      What the scope lets the application do. `offline` keeps it connected and
+      reaches no API on its own.
+  selected:
+    type: boolean
+    description: Whether the choice starts ticked. Changing and deleting take a deliberate tick.

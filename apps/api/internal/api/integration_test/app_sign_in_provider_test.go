@@ -49,12 +49,12 @@ func TestAppSignInWithProvider(t *testing.T) {
 		assert.Equal(t, api.SignInConnection{Slug: "google", Name: "Google"}, offer.Connection.Value)
 		assert.False(t, offer.URL.Set, "the person did not choose the provider yet")
 
-		app.done(t, app.throughProvider(t, start.AttemptID))
+		app.done(t, app.throughProvider(t, start.AttemptID.Value))
 		require.Len(t, app.users(t, email), 1)
 
 		// The provider account is the person's, whatever address it has now.
 		app.provider.claims = map[string]any{"email": "other@example.com", "email_verified": true}
-		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID))
+		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value))
 		assert.Empty(t, app.users(t, "other@example.com"))
 	})
 
@@ -66,7 +66,7 @@ func TestAppSignInWithProvider(t *testing.T) {
 		require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
 		page := res.(*api.SignInResponse)
 		require.Equal(t, []api.SignInActionType{api.SignInActionTypePassword, api.SignInActionTypePasskeyRegister, api.SignInActionTypeRedirect}, actionTypes(page))
-		app.done(t, app.throughProvider(t, page.AttemptID))
+		app.done(t, app.throughProvider(t, page.AttemptID.Value))
 		assert.Len(t, app.users(t, email), 1)
 	})
 
@@ -79,9 +79,9 @@ func TestAppSignInWithProvider(t *testing.T) {
 		app.provider.claims = verified
 
 		// A page without a screen for it is told so, and nothing is created.
-		app.refused(t, app.throughProvider(t, app.start(t, api.SignInCan{api.SignInActionTypeRedirect}).AttemptID), "sign_in.action_not_supported")
+		app.refused(t, app.throughProvider(t, app.start(t, api.SignInCan{api.SignInActionTypeRedirect}).AttemptID.Value), "sign_in.action_not_supported")
 
-		attempt := app.start(t, everyAction).AttemptID
+		attempt := app.start(t, everyAction).AttemptID.Value
 		page := app.asks(t, app.throughProvider(t, attempt), api.SignInActionTypeCollect)
 		require.Len(t, page.Fields, 2)
 		assert.Equal(t, "email", page.Fields[0].Name)
@@ -96,7 +96,7 @@ func TestAppSignInWithProvider(t *testing.T) {
 		app.asks(t, app.verify(t, attempt, ""), api.SignInActionTypeCollect)
 		app.done(t, app.collect(t, attempt, map[string]string{"username": "ada"}))
 		assert.Len(t, app.users(t, email), 1)
-		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID))
+		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value))
 	})
 
 	t.Run("an address somebody has is theirs to prove", func(t *testing.T) {
@@ -105,7 +105,7 @@ func TestAppSignInWithProvider(t *testing.T) {
 		app.provider.claims = verified
 		app.done(t, app.signUpWithPassword(t, email, password))
 
-		attempt := app.start(t, everyAction).AttemptID
+		attempt := app.start(t, everyAction).AttemptID.Value
 		page := app.asks(t, app.throughProvider(t, attempt), api.SignInActionTypePassword)
 		identifier := page.Actions[0].Identifier.Value
 		assert.Equal(t, email, identifier.Value.Value)
@@ -117,11 +117,11 @@ func TestAppSignInWithProvider(t *testing.T) {
 
 		// Proving the account once links nothing, so the provider still opens
 		// nothing.
-		app.asks(t, app.throughProvider(t, app.start(t, everyAction).AttemptID), api.SignInActionTypePassword)
+		app.asks(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value), api.SignInActionTypePassword)
 
 		// Of an address the provider did not verify, the page learns nothing.
 		app.provider.claims = map[string]any{"email": email}
-		page = app.asks(t, app.throughProvider(t, app.start(t, everyAction).AttemptID), api.SignInActionTypePassword)
+		page = app.asks(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value), api.SignInActionTypePassword)
 		assert.False(t, page.Actions[0].Identifier.Set)
 	})
 
@@ -134,24 +134,24 @@ func TestAppSignInWithProvider(t *testing.T) {
 		step := app.asks(t, app.signUpWithPassword(t, email, ""), api.SignInActionTypePasskeyRegister)
 		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
-		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
+		app.done(t, app.verify(t, step.AttemptID.Value, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
 		authenticator.AddCredential(credential)
 		authenticator.Options.UserHandle = []byte(app.users(t, email)[0])
 
-		res := app.throughProvider(t, app.start(t, everyAction).AttemptID)
+		res := app.throughProvider(t, app.start(t, everyAction).AttemptID.Value)
 		require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
 		step = res.(*api.SignInResponse)
 		require.Equal(t, []api.SignInActionType{api.SignInActionTypePassword, api.SignInActionTypePasskey}, actionTypes(step))
 		request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, step.Actions[1].Options))
 		require.NoError(t, err)
-		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *request)))
+		app.done(t, app.verify(t, step.AttemptID.Value, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *request)))
 	})
 
 	t.Run("a refusal of the provider is told once", func(t *testing.T) {
 		t.Parallel()
 		app := newProviderApp(t, open, nil)
 		app.provider.claims = verified
-		attempt := app.start(t, everyAction).AttemptID
+		attempt := app.start(t, everyAction).AttemptID.Value
 
 		app.comeBack(t, app.leave(t, attempt), "error=access_denied")
 		app.refused(t, app.verify(t, attempt, ""), "sign_in.provider_cancelled")
@@ -169,13 +169,13 @@ func TestAppSignInWithProvider(t *testing.T) {
 		t.Parallel()
 		app := newProviderApp(t, open, nil)
 		app.provider.claims = verified
-		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID))
+		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value))
 
 		app.publishSignUp(t, api.UserCreateConfig{Open: api.NewOptBool(false)})
 		deployPrimary(t, app.project.ID)
-		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID))
+		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value))
 		app.provider.subject, app.provider.claims = "sub-2", map[string]any{"email": "eve@example.com", "email_verified": true}
-		attempt := app.start(t, everyAction).AttemptID
+		attempt := app.start(t, everyAction).AttemptID.Value
 		app.refused(t, app.throughProvider(t, attempt), "sign_in.no_account")
 		assert.Empty(t, app.users(t, "eve@example.com"))
 
@@ -186,7 +186,7 @@ func TestAppSignInWithProvider(t *testing.T) {
 		})
 		app.publishConnection(t, connection)
 		deployPrimary(t, app.project.ID)
-		app.refused(t, app.throughProvider(t, app.start(t, everyAction).AttemptID), "sign_in.no_account")
+		app.refused(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value), "sign_in.no_account")
 		assert.Empty(t, app.users(t, "eve@example.com"))
 	})
 
@@ -209,7 +209,7 @@ func TestAppSignInWithProvider(t *testing.T) {
 		t.Parallel()
 		app := newProviderApp(t, open, nil)
 		app.provider.claims = verified
-		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID))
+		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value))
 
 		// Another schema of the project keeps the provider on.
 		publishProviderSchema(t, app.project, func(doc map[string]any) {
@@ -220,7 +220,7 @@ func TestAppSignInWithProvider(t *testing.T) {
 			delete(doc["x-auth-methods"].(map[string]any), "sso")
 		})
 		deployPrimary(t, app.project.ID)
-		attempt := app.start(t, everyAction).AttemptID
+		attempt := app.start(t, everyAction).AttemptID.Value
 		app.refused(t, app.throughProvider(t, attempt), "sign_in.refused")
 		app.refused(t, app.verify(t, attempt, ""), "sign_in.refused")
 	})
@@ -229,18 +229,18 @@ func TestAppSignInWithProvider(t *testing.T) {
 		t.Parallel()
 		app := newProviderApp(t, open, nil, publishMFAPolicies)
 		app.provider.claims = verified
-		step := app.asks(t, app.throughProvider(t, app.start(t, everyAction).AttemptID), api.SignInActionTypePasskeyRegister)
+		step := app.asks(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value), api.SignInActionTypePasskeyRegister)
 		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
 		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
-		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *creation)))
+		app.done(t, app.verify(t, step.AttemptID.Value, virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *creation)))
 	})
 
 	t.Run("only the browser that left comes back", func(t *testing.T) {
 		t.Parallel()
 		app := newProviderApp(t, open, nil)
 		app.provider.claims = verified
-		attempt := app.start(t, everyAction).AttemptID
+		attempt := app.start(t, everyAction).AttemptID.Value
 		trip := app.leave(t, attempt)
 		assert.Equal(t, "__Host-_zsso", trip.cookie.Name)
 		assert.True(t, trip.cookie.Secure && trip.cookie.HttpOnly)
@@ -258,7 +258,7 @@ func TestAppSignInWithProvider(t *testing.T) {
 	t.Run("a redirect stays with the application and its providers", func(t *testing.T) {
 		t.Parallel()
 		app := newProviderApp(t, open, nil)
-		attempt := app.start(t, everyAction).AttemptID
+		attempt := app.start(t, everyAction).AttemptID.Value
 		for _, elsewhere := range []string{"https://evil.example.com/login", "/login", "https://shop.example.com@evil.example.com/", "javascript:alert(1)"} {
 			app.refused(t, app.redirect(t, attempt, "google", elsewhere), "req.invalid")
 		}
@@ -281,9 +281,9 @@ func TestAppSignInKeepsItsRules(t *testing.T) {
 	publishUserSchemaOf(t, app.project, "", false, true)
 	deployPrimary(t, app.project.ID)
 	app.refused(t, app.signIn(t, email, password), "sign_in.method_not_allowed")
-	app.done(t, app.prove(t, running.AttemptID, email, password))
+	app.done(t, app.prove(t, running.AttemptID.Value, email, password))
 	app.done(t, app.createSignUp(t, &api.CreateSignUpRequest{
-		AttemptID:  api.NewOptAttemptID(page.AttemptID),
+		AttemptID:  page.AttemptID,
 		Attributes: signUpEmail("bob@example.com"),
 		Password:   api.NewOptString(password),
 		Captcha:    api.NewOptString(solveCaptcha(t, page)),
@@ -357,7 +357,7 @@ func (a *loginApp) signUpWithPassword(t *testing.T, email, password string) any 
 	t.Helper()
 	page := a.askSignUp(t)
 	req := &api.CreateSignUpRequest{
-		AttemptID:  api.NewOptAttemptID(page.AttemptID),
+		AttemptID:  page.AttemptID,
 		Attributes: signUpEmail(email),
 		Captcha:    api.NewOptString(solveCaptcha(t, page)),
 	}

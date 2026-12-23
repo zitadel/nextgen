@@ -38,17 +38,25 @@ func (h *Harness) EnsureFlowService(t testing.TB) service.FlowService {
 			HTTPClient:     h.EnsureHttpClient(t),
 			Root:           h.RootAccount(t),
 		})
-		policyEngine, err := policy.New()
-		require.NoError(t, err)
-		requirements, err := service.NewAuthenticationPolicy(service.NewPolicyGates(policyEngine, h.EnsurePolicyService(t), policyDecisions(h.EnsureServiceDB(t))), domain.OperationAuthAttemptHandOff)
-		require.NoError(t, err)
 		h.flowService.value = service.NewFlowService(
 			h.EnsureServiceDB(t),
 			engine,
 			BuiltinSchemaBases(),
 			protection,
 			h.EnsureClientDirectory(t),
-			requirements)
+			h.newAuthenticationPolicy(t))
 	}
 	return h.flowService.value
+}
+
+// newAuthenticationPolicy says whether a session may answer an application's
+// request without a page.
+func (h *Harness) newAuthenticationPolicy(t testing.TB) *service.AuthenticationPolicy {
+	t.Helper()
+	engine, err := policy.New()
+	require.NoError(t, err)
+	gates := service.NewPolicyGates(engine, h.EnsurePolicyService(t), policyDecisions(h.EnsureServiceDB(t)))
+	requirements, err := service.NewAuthenticationPolicy(gates, domain.OperationAuthAttemptHandOff)
+	require.NoError(t, err)
+	return requirements
 }

@@ -34101,9 +34101,10 @@
           "passkey",
           "passkey_register",
           "redirect",
-          "collect"
+          "collect",
+          "consent"
         ],
-        "description": "- `password`: ask for the login name and the password. Without an `identifier`\n  on the action, the person is known already: ask for the password only.\n- `passkey`: ask for a passkey the person has, with\n  `navigator.credentials.get`.\n- `passkey_register`: set up a new passkey, with\n  `navigator.credentials.create`. You get it for a sign-up without a\n  password, or because the project requires a second factor and the person\n  has none.\n- `redirect`: sign in with the identity provider in `connection`. One action\n  per provider.\n- `collect`: the provider did not say everything an account needs. Ask for\n  the `fields` of the answer.\n"
+        "description": "- `password`: ask for the login name and the password. Without an `identifier`\n  on the action, the person is known already: ask for the password only.\n- `passkey`: ask for a passkey the person has, with\n  `navigator.credentials.get`.\n- `passkey_register`: set up a new passkey, with\n  `navigator.credentials.create`. You get it for a sign-up without a\n  password, or because the project requires a second factor and the person\n  has none.\n- `redirect`: sign in with the identity provider in `connection`. One action\n  per provider.\n- `collect`: the provider did not say everything an account needs. Ask for\n  the `fields` of the answer.\n- `consent`: another application asked for this sign-in. Ask the person to\n  allow what the action's `scopes` say.\n"
       },
       "sign-in-can": {
         "type": "array",
@@ -34119,7 +34120,8 @@
           "passkey",
           "passkey_register",
           "redirect",
-          "collect"
+          "collect",
+          "consent"
         ]
       },
       "create-sign-in-request": {
@@ -34139,6 +34141,28 @@
           },
           "can": {
             "$ref": "#/components/schemas/sign-in-can"
+          },
+          "auth_request_id": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The `auth_request` query parameter your login page was opened with, when\nan application sent the person here with OAuth. The sign-in then ends\nwith `redirect_to`. A request that expired or was answered already gets\n`400` with `flow.auth_request_invalid`.\n"
+          },
+          "auth_request_binding": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The value of the cookie `__Host-_zauth_<auth_request_id>` that the browser\nsent to your page, or `_zauth_<auth_request_id>` on a loopback `http`\norigin. It shows that this is the browser the application sent. Without\nit, the request is refused.\n"
+          },
+          "session_token": {
+            "type": "string",
+            "format": "password",
+            "maxLength": 4096,
+            "description": "The token of the session the person has with you already.\n\nWith `auth_request_id`, it answers the application at once when the\nsession is good enough and the person has nothing left to agree to. A\ntoken that is no longer valid is ignored, and the person signs in.\n\nWithout `auth_request_id`, the sign-in continues that session and asks only\nfor what is missing, for example a second factor the project requires by\nnow. The session keeps its id and gets a new token. A token that is no\nlonger valid gets `400`.\n"
+          },
+          "max_age": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31536000,
+            "description": "How many seconds ago the person of `session_token` may last have proven who\nthey are. When it is longer ago, they do it again, for example before a\npayment. Not with `auth_request_id`, which carries the application's own.\n"
           },
           "identifier": {
             "type": "string",
@@ -34265,6 +34289,41 @@
           }
         }
       },
+      "sign-in-scope": {
+        "title": "SignInScope",
+        "type": "object",
+        "description": "One thing an application asks to be allowed to do.",
+        "required": [
+          "name",
+          "access",
+          "selected"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "user.read"
+          },
+          "group": {
+            "type": "string",
+            "description": "What to show the scope under: the part of `name` before its verb. Absent\nfor `offline_access`.\n",
+            "example": "user"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "read",
+              "change",
+              "delete",
+              "offline"
+            ],
+            "description": "What the scope lets the application do. `offline` keeps it connected and\nreaches no API on its own.\n"
+          },
+          "selected": {
+            "type": "boolean",
+            "description": "Whether the choice starts ticked. Changing and deleting take a deliberate tick."
+          }
+        }
+      },
       "sign-in-action": {
         "title": "SignInAction",
         "type": "object",
@@ -34313,22 +34372,76 @@
           "set_cookie": {
             "type": "string",
             "description": "A `Set-Cookie` header value to pass on to the browser together with `url`.\nIt ties the provider's answer to this browser: without it, coming back\nfrom the provider signs nobody in.\n"
+          },
+          "resource": {
+            "type": "string",
+            "description": "The API a `consent` is for. Absent when the application asked for none.",
+            "example": "https://zitadel.example/api/v1"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/sign-in-scope"
+            },
+            "description": "What the application asks for with a `consent`. The person chooses among\nthem. Send the names of the ticked ones to `verifySignIn`.\n"
+          }
+        }
+      },
+      "sign-in-requester": {
+        "title": "SignInRequester",
+        "type": "object",
+        "description": "The application the person signs in to, when it sent them to your login with\nan OAuth authorization request. Show `name` as text, never as markup: for an\napplication nobody registered, it is that application's own claim, and only\n`document_host` vouches for it.\n",
+        "required": [
+          "client_id",
+          "name",
+          "redirect_host",
+          "first_party"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "example": "client_01JZ8C6Q2B4Y8F2K7N9T5W3X1D"
+          },
+          "application_id": {
+            "type": "string",
+            "description": "Absent for an application nobody registered with the project."
+          },
+          "name": {
+            "type": "string",
+            "example": "Acme Reports"
+          },
+          "redirect_host": {
+            "type": "string",
+            "description": "Where the answer goes, which tells an application from one that took its name.",
+            "example": "reports.acme.example"
+          },
+          "document_host": {
+            "type": "string",
+            "description": "Who serves the document that names this application. Set only when nobody\nregistered it with the project.\n",
+            "example": "claude.ai"
+          },
+          "first_party": {
+            "type": "boolean",
+            "description": "Whether it is one of the project's own applications."
+          },
+          "loopback": {
+            "type": "boolean",
+            "description": "`true` when any program on the person's device could take this\napplication's name and get the answer. Warn them to allow only a sign-in\nthey started themselves.\n"
           }
         }
       },
       "sign-in-response": {
         "title": "SignIn",
         "type": "object",
-        "description": "Where a sign-in stands. When `state` is `done`, set `session_token` as your\nsession cookie. Otherwise draw what `actions` lists.\n",
+        "description": "Where a sign-in stands. When `state` is `done`, set `session_token` as your\nsession cookie when there is one, and go to `redirect_to` when there is one.\nOtherwise draw what `actions` lists.\n",
         "required": [
-          "attempt_id",
           "state",
-          "actions",
-          "expires_at"
+          "actions"
         ],
         "properties": {
           "attempt_id": {
-            "$ref": "#/components/schemas/attempt-id"
+            "$ref": "#/components/schemas/attempt-id",
+            "description": "What to continue this sign-in with. Absent when an application's request\nwas answered without one.\n"
           },
           "state": {
             "type": "string",
@@ -34336,7 +34449,7 @@
               "in_progress",
               "done"
             ],
-            "description": "Whether the person is signed in."
+            "description": "`done` when nothing is left to ask. The person is signed in, unless they\nrefused what an application asked for.\n"
           },
           "actions": {
             "type": "array",
@@ -34378,12 +34491,35 @@
           },
           "session_token": {
             "type": "string",
-            "description": "The session's token, set once `state` is `done`. Keep it in an `HttpOnly` cookie."
+            "description": "The session's token, set once the person signed in. Keep it in an\n`HttpOnly` cookie.\n"
+          },
+          "redirect_to": {
+            "type": "string",
+            "description": "Where to send the browser when an application asked for this sign-in: back\nto that application, with the code or the refusal. Set the\n`session_token` first, because the person is signed in to your login as\nwell.\n"
+          },
+          "requested_by": {
+            "$ref": "#/components/schemas/sign-in-requester"
+          },
+          "start_with": {
+            "title": "SignInStart",
+            "type": "object",
+            "description": "What the application asks your page to open with. Only in the first answer,\nand only a wish: the person may do something else.\n",
+            "properties": {
+              "sign_up": {
+                "type": "boolean",
+                "description": "Show the sign-up page."
+              },
+              "connection": {
+                "type": "string",
+                "description": "The `slug` of the provider to go to without a click.",
+                "example": "google"
+              }
+            }
           },
           "expires_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When this sign-in can no longer be continued."
+            "description": "When this sign-in can no longer be continued. Set with `attempt_id`."
           }
         }
       },
@@ -34607,6 +34743,26 @@
           }
         ]
       },
+      "tkn-revoked": {
+        "description": "The token is not valid\n\nError code: tkn.revoked\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "tkn.revoked"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "passkey-credential": {
         "type": "object",
         "additionalProperties": true,
@@ -34616,7 +34772,7 @@
         "title": "VerifySignInRequest",
         "type": "object",
         "additionalProperties": false,
-        "description": "The next step of a sign-in in progress. Send one of `password`, `passkey`,\n`redirect` and `attributes`, whichever action the person chose. Send none of\nthem after the person comes back from an identity provider.\n",
+        "description": "The next step of a sign-in in progress. Send one of `password`, `passkey`,\n`redirect`, `attributes` and `consent`, whichever action the person chose. Send none of\nthem after the person comes back from an identity provider.\n",
         "required": [
           "origin"
         ],
@@ -34671,6 +34827,38 @@
             "type": "object",
             "additionalProperties": true,
             "description": "What the person entered for the action `collect`. It creates the account,\ntied to the provider they came back from.\n"
+          },
+          "consent": {
+            "title": "SignInConsent",
+            "type": "object",
+            "additionalProperties": false,
+            "description": "What the person answered to the action `consent`.",
+            "required": [
+              "decision"
+            ],
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "accept",
+                  "deny"
+                ],
+                "description": "`deny` sends the person back to the application with\n`error=access_denied` and signs nobody in.\n"
+              },
+              "scopes": {
+                "type": "array",
+                "uniqueItems": true,
+                "maxItems": 200,
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "description": "The `name` of every scope the person ticked. The application gets no\nother. Required to `accept` when any scope reaches an API, and at least\none of those has to be in it; anything else gets `400` with\n`flow.consent_scopes_invalid`.\n",
+                "example": [
+                  "user.read"
+                ]
+              }
+            }
           }
         }
       },
@@ -34791,6 +34979,16 @@
           },
           "can": {
             "$ref": "#/components/schemas/sign-in-can"
+          },
+          "auth_request_id": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The `auth_request` query parameter your sign-up page was opened with,\nwhen an application sent the person here with OAuth, as in\n`createSignIn`. Remembered with the `attempt_id`.\n"
+          },
+          "auth_request_binding": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The value of the cookie `__Host-_zauth_<auth_request_id>` that the browser\nsent to your page, or `_zauth_<auth_request_id>` on a loopback `http`\norigin. It shows that this is the browser the application sent. Without\nit, the request is refused.\n"
           },
           "schema": {
             "type": "string",
@@ -47513,6 +47711,13 @@
           "message": "The session token could not be created"
         }
       },
+      "tkn-revoked": {
+        "summary": "tkn.revoked",
+        "value": {
+          "code": "tkn.revoked",
+          "message": "the token is not valid"
+        }
+      },
       "sign_in-no_account": {
         "summary": "sign_in.no_account",
         "value": {
@@ -53357,6 +53562,12 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/flow-auth_request_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-consent_scopes_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/origin-invalid"
                 },
                 {
@@ -53389,6 +53600,8 @@
                 "mapping": {
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
+                  "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
                   "origin.invalid": "#/components/schemas/origin-invalid",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "sess.exchange_conflict": "#/components/schemas/sess-exchange_conflict",
@@ -53407,6 +53620,12 @@
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "flow.auth_request_invalid": {
+                "$ref": "#/components/examples/flow-auth_request_invalid"
+              },
+              "flow.consent_scopes_invalid": {
+                "$ref": "#/components/examples/flow-consent_scopes_invalid"
               },
               "origin.invalid": {
                 "$ref": "#/components/examples/origin-invalid"
@@ -53516,6 +53735,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/conn-not_found"
                 },
                 {
@@ -53535,6 +53757,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
                   "conn.not_found": "#/components/schemas/conn-not_found",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
@@ -53546,6 +53769,9 @@
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
               },
               "conn.not_found": {
                 "$ref": "#/components/examples/conn-not_found"
@@ -53701,6 +53927,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/enc_key-unknown_alg"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-revoked"
                 }
               ],
               "discriminator": {
@@ -53713,7 +53942,8 @@
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
                   "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
-                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
+                  "tkn.revoked": "#/components/schemas/tkn-revoked"
                 }
               }
             },
@@ -53741,6 +53971,9 @@
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"
+              },
+              "tkn.revoked": {
+                "$ref": "#/components/examples/tkn-revoked"
               }
             }
           }
@@ -53757,6 +53990,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-auth_request_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-consent_scopes_invalid"
                 },
                 {
                   "$ref": "#/components/schemas/origin-invalid"
@@ -53791,6 +54030,8 @@
                 "mapping": {
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
+                  "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
                   "origin.invalid": "#/components/schemas/origin-invalid",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "sess.exchange_conflict": "#/components/schemas/sess-exchange_conflict",
@@ -53809,6 +54050,12 @@
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "flow.auth_request_invalid": {
+                "$ref": "#/components/examples/flow-auth_request_invalid"
+              },
+              "flow.consent_scopes_invalid": {
+                "$ref": "#/components/examples/flow-consent_scopes_invalid"
               },
               "origin.invalid": {
                 "$ref": "#/components/examples/origin-invalid"
@@ -53953,6 +54200,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/conn-not_found"
                 },
                 {
@@ -53972,6 +54222,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
                   "conn.not_found": "#/components/schemas/conn-not_found",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
@@ -53983,6 +54234,9 @@
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
               },
               "conn.not_found": {
                 "$ref": "#/components/examples/conn-not_found"
@@ -54231,6 +54485,12 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/flow-auth_request_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-consent_scopes_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/origin-invalid"
                 },
                 {
@@ -54263,6 +54523,8 @@
                 "mapping": {
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
+                  "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
                   "origin.invalid": "#/components/schemas/origin-invalid",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "sess.exchange_conflict": "#/components/schemas/sess-exchange_conflict",
@@ -54281,6 +54543,12 @@
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "flow.auth_request_invalid": {
+                "$ref": "#/components/examples/flow-auth_request_invalid"
+              },
+              "flow.consent_scopes_invalid": {
+                "$ref": "#/components/examples/flow-consent_scopes_invalid"
               },
               "origin.invalid": {
                 "$ref": "#/components/examples/origin-invalid"
@@ -54404,6 +54672,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/conn-not_found"
                 },
                 {
@@ -54423,6 +54694,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
                   "conn.not_found": "#/components/schemas/conn-not_found",
                   "proj.not_found": "#/components/schemas/proj-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
@@ -54434,6 +54706,9 @@
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
               },
               "conn.not_found": {
                 "$ref": "#/components/examples/conn-not_found"
