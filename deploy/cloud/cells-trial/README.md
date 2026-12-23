@@ -55,11 +55,14 @@ From the repository root, signed in with `gcloud` to `zitadel-cloud-preview`:
    deploy/cloud/cells-trial/set-secrets.sh us1
    ```
 
-4. The image, and the platform.
+4. The image, and the platform. Cloud Run runs only `linux/amd64` images,
+   which a Mac with Apple silicon does not build by default.
 
    ```sh
+   gcloud auth configure-docker europe-west3-docker.pkg.dev   # once per machine
    IMAGE=europe-west3-docker.pkg.dev/zitadel-cloud-infra/cloud/nextgen-cells:trial-$(git rev-parse --short HEAD)
-   docker build -f deploy/cells/Dockerfile -t "$IMAGE" . && docker push "$IMAGE"
+   docker build --platform linux/amd64 -f deploy/cells/Dockerfile -t "$IMAGE" . &&
+     docker push "$IMAGE"
    IMAGE=$IMAGE deploy/cloud/cells-trial/deploy.sh eu1
    URL=$(cd deploy/cloud/cells-trial && tofu output -raw url)
    ```
