@@ -137,33 +137,6 @@ export async function withErrorBody<T>(call: Promise<T>): Promise<T> {
 }
 
 /**
- * Builds a release pinning the newest revision of every user schema the
- * instance seeds. Releases are assembled by the CLI from a
- * repository, so a spec arranges one here rather than through the read-only
- * screens. Returns the release id and the handles it pinned.
- */
-export async function createRelease(
-  zitadel: ConnectedZitadel,
-  message: string,
-): Promise<{ id: string; message: string; handles: string[] }> {
-  const projectId = zitadel.handle.projectId;
-  const schemas = await withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" }));
-  const release = await withErrorBody(
-    zitadel.api.createRelease(projectId, {
-      message,
-      pointers: [
-        ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
-      ],
-    }),
-  );
-  return {
-    id: release.id,
-    message: release.metadata.message ?? "",
-    handles: release.pointers.map((pointer) => pointer.handle),
-  };
-}
-
-/**
  * Makes `origin` a primary origin of the instance's project and deploys the
  * release to every primary origin. The pattern stays: the project admits
  * loopback origins without one, so the console and the other specs, all on
@@ -194,15 +167,21 @@ export async function addPrimaryOrigin(zitadel: ConnectedZitadel, origin: string
 }
 
 /**
- * Builds a release unlike any other on the instance: it pins the seeded
- * schemas plus a branding revision published here with a template
- * of its own. A release is one per pinned set, so two calls give two
- * releases, which is what a rollback or a revoke needs.
+ * Builds a release unlike any other on the instance: it pins the newest
+ * revision of every user schema, plus a branding revision published here with a
+ * template of its own. A release is one per pinned set, so two calls give two
+ * releases, which is what a rollback or a revoke needs. Releases are assembled
+ * by the CLI from a repository, so a spec arranges one here rather than through
+ * the read-only screens.
  */
-export async function createDistinctRelease(
+export async function createRelease(
   zitadel: ConnectedZitadel,
   message: string,
-): Promise<{ id: string; message: string }> {
+): Promise<{
+  id: string;
+  message: string;
+  schemas: { objectType: string; revisionId: string }[];
+}> {
   const projectId = zitadel.handle.projectId;
   const [schemas, branding] = await Promise.all([
     withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
@@ -221,7 +200,13 @@ export async function createDistinctRelease(
       ],
     }),
   );
-  return { id: release.id, message: release.metadata.message ?? "" };
+  return {
+    id: release.id,
+    message: release.metadata.message ?? "",
+    schemas: release.pointers
+      .filter((pointer) => pointer.kind === "schema")
+      .map((pointer) => ({ objectType: pointer.handle, revisionId: pointer.revision_id })),
+  };
 }
 
 /**

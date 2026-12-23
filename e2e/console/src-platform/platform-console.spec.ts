@@ -56,16 +56,16 @@ test("a platform admin reaches every management screen without an error", async 
   await expect(page.getByRole("tab", { name: "Connections", selected: true })).toBeVisible();
   await expectNoErrorBoundary(page);
 
-  // The branding preview starts its sign-in in the selected customer project,
+  // The branding preview starts its sign-up in the selected customer project,
   // not the platform project the operator signed in to. Only here do the two
   // differ, so the request's path is what says which one it ran in.
-  const signInStart = page.waitForRequest(
+  const signUpStart = page.waitForRequest(
     (request) =>
-      request.method() === "POST" && new URL(request.url()).pathname.endsWith("/sign_ins"),
+      request.method() === "POST" && new URL(request.url()).pathname.endsWith("/sign_ups"),
   );
   await page.goto("/ui/console/branding");
-  expect(new URL((await signInStart).url()).pathname).toBe(
-    `/api/v1/projects/${zitadel.handle.projectId}/sign_ins`,
+  expect(new URL((await signUpStart).url()).pathname).toBe(
+    `/api/v1/projects/${zitadel.handle.projectId}/sign_ups`,
   );
   await expect(page.locator("zitadel-login").getByRole("textbox", { name: "Email" })).toBeVisible();
 
