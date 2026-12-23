@@ -1355,6 +1355,15 @@ describe("check", () => {
       expect(drawn.where).toMatch(/ They walked your app's own pages in a browser\.$/);
     });
 
+    it("says of the sign-in calls that no page was seen, and how to have those checked", () => {
+      const run = aRunOf(SIGNED_UP);
+
+      const drawn = aCommand().draw({ ...run, report: { ...run.report, login: "calls" } });
+
+      expect(drawn.where).toContain(" They made the sign-in calls your app's server makes");
+      expect(drawn.where).toMatch(/Name the app under "app" in \.zitadel\/checks\.json/);
+    });
+
     it("names a server that was named, and says that the checks' project stays on it", () => {
       const run = { ...aRunOf(SIGNED_UP), throwaway: false };
 

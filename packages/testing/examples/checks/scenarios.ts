@@ -112,7 +112,7 @@ export const scenarios: Scenario[] = [
  * Changes that once passed and must not: each breaks something the checks
  * did not look at closely enough.
  */
-export const traps: Scenario[] = [
+const traps: Scenario[] = [
   {
     id: "4",
     change: "Take the Google button off every step, leaving the connection in place",
@@ -193,7 +193,7 @@ export const traps: Scenario[] = [
  * Changes that mean to take something away, a promise the project declared,
  * and the way back.
  */
-export const intent: Scenario[] = [
+const intent: Scenario[] = [
   {
     id: "9",
     change: "Remove the Google connection",
@@ -307,7 +307,7 @@ export const intent: Scenario[] = [
  * see. The people they hit hold less than sign-up gives today, or something
  * else, so nobody who signs up under the baseline stands for them.
  */
-export const returning: Scenario[] = [
+const returning: Scenario[] = [
   {
     id: "15",
     change: "Stop creating passkeys at sign-in, in a project that already requires MFA",
@@ -423,7 +423,7 @@ const NO_SELF_REGISTRATION = {
  * get a passkey, Google fills the first name, everyone holds two factor
  * types, and nobody registers themselves.
  */
-export const promised: Scenario[] = [
+const promised: Scenario[] = [
   {
     id: "19",
     change:
@@ -648,6 +648,14 @@ export const promised: Scenario[] = [
 ];
 
 /** Every change, in the order the demo shows them. */
+/** The project as it is, for a test that is not about a change. */
+export const unchanged: Scenario = {
+  id: "same",
+  change: "Nothing",
+  edit: async () => {},
+  fails: [],
+};
+
 export const all: Scenario[] = [...scenarios, ...traps, ...intent, ...returning, ...promised];
 
 /**

@@ -676,10 +676,13 @@ Each invocation prints one JSON object:
   only warns about). Use it to answer "what does this check?" and to tell the
   developer what a change will be held to before you run it; it takes no
   `--accept`.
-  `data.login` says whose pages were walked: `flow` is the login Zitadel
-  serves, `app` is one the developer's app draws. When the app draws its own
-  sign-in pages, name it in `.zitadel/checks.json` or the run checks a login
-  nobody uses: `{ "app": { "command": "npm run build && npm start", "sign_in":
+  `data.login` says which login was walked: `flow` is the one Zitadel serves,
+  from the flow in `.zitadel/flows/`. `calls` is the sign-in calls an app's
+  server makes (`createSignIn`, `verifySignIn`, `createSignUp`), walked when
+  no flow is stored: it shows what the settings let people do, and nothing
+  about the app's pages. `app` is the pages the developer's app draws. When
+  the app draws its own sign-in pages, name it in `.zitadel/checks.json`, or
+  the run says nothing about them: `{ "app": { "command": "npm run build && npm start", "sign_in":
   "/sign-in", "sign_up": "/sign-up", "account": "/account" } }`. The command
   has to listen on `PORT` and gets the `ZITADEL_*` variables of the run's
   project; `account` is a page that shows the signed-in person's email
@@ -690,7 +693,9 @@ Each invocation prints one JSON object:
   `check` and fix the pages until it passes.
   What the project promises lives in `.zitadel/checks.json`, which `deploy`
   ignores; a promise a change removes fails as `promise:<name>` until it is
-  accepted:
+  accepted. To close sign-up, set `"open": false` in
+  `.zitadel/policies/sign_up.json`. Taking `register` out of a flow closes
+  that flow only, and the sign-in calls still create accounts.
   <https://preview.zitadel.com/docs/guides/check-login-changes.md> has the
   format and every check.
 - `preview` is `deploy` for a pull-request build: it deploys the release to the

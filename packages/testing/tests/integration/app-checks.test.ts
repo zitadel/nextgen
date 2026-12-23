@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { all, scenarioDirs } from "../../examples/checks/scenarios";
+import { all, scenarioDirs, unchanged } from "../../examples/checks/scenarios";
 import { AppError, listChecks, runChecks, type CheckReport } from "../../src/checks/index";
 import { runCli } from "../../src/cli";
 import { bootLocalServer } from "../../src/lifecycle";
@@ -36,7 +36,7 @@ describe.skipIf(!serverBinary)("login outcome checks of an app's own login (real
 
   /** A scenario's configurations before and after, with the app named beside what it promises. */
   async function prepare(id: string, app: ReturnType<typeof appWith>) {
-    const scenario = all.find((candidate) => candidate.id === id);
+    const scenario = [unchanged, ...all].find((candidate) => candidate.id === id);
     if (!scenario) {
       throw new Error(`no scenario ${id}`);
     }

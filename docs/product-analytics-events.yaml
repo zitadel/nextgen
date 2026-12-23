@@ -450,9 +450,10 @@ properties:
   is_revert_checked:
     type: boolean
     description: Whether `check` also checked the way back to the baseline.
-  is_app_login:
-    type: boolean
-    description: Whether `check` walked the pages of an app that draws its own login; never the app or a page.
+  walked_login:
+    type: string
+    values: [flow, calls, app]
+    description: Which login `check` walked, the stored flow, the sign-in calls or an app's own pages; never the app or a page.
   is_throwaway_server:
     type: boolean
     description: Whether `check` ran on a server it started for the run; never an address.
@@ -622,7 +623,7 @@ components:
       deploy: [resources, origin_count, stage, changed_configuration_types]
       doctor: [runtime, checks_total, checks_failed, checks_warn, failed_checks]
       policy:test: [policy_source, case_count, failed_count]
-      check: [check_verdict, checks_total, checks_failed, checks_unverified, checks_accepted, baseline_source, is_revert_checked, is_app_login, is_throwaway_server, is_listed]
+      check: [check_verdict, checks_total, checks_failed, checks_unverified, checks_accepted, baseline_source, is_revert_checked, walked_login, is_throwaway_server, is_listed]
       start: [runtime]
       variable:get: [is_secret]
       variable:list: [variable_count]

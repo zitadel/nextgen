@@ -5,7 +5,15 @@ description: Check that people can still sign up and sign in after a change to .
 
 `zitadel check` signs people up and signs them in under the configuration in `.zitadel/`. It reports who can no longer get in, why, and what to change. It derives the checks from your schemas, flows, policies and connection files, so you write no test. The checks run on a local runtime the command starts for the run. Nothing is deployed to your project.
 
-They walk the login Zitadel serves, without a browser. When your app draws its own login, they walk [your app's pages](#check-a-login-your-app-draws) in a browser instead.
+Which login they walk depends on your project:
+
+| Your project | The checks walk | `login` in the JSON |
+| --- | --- | --- |
+| Stores a login flow in `.zitadel/flows/` | The login Zitadel serves, without a browser | `flow` |
+| Stores no login flow | The [sign-in calls](/docs/reference/api/sign-in) your app's server makes, without a browser | `calls` |
+| Names your app in `.zitadel/checks.json` | [Your app's pages](#check-a-login-your-app-draws), in a browser | `app` |
+
+With `--baseline`, a flow on either side of the change counts as stored.
 
 <Callout title="Preview" type="warn">
   `check` is a preview. Its checks, its output and the format of `.zitadel/checks.json` can change in any release.
@@ -44,7 +52,7 @@ Each line is one check:
 - **Apply the change** deploys a copy of `.zitadel/` to a project the run creates, the way `deploy` does. A configuration that `deploy` refuses fails this check with the message `deploy` gives.
 - **A new person** signs up through every way in: with a password, and through each identity provider (IdP) that has a connection file under `.zitadel/connections/`. Then the same person signs in again. Every required property must end up on the user. Every claim a connection maps must arrive in its property.
 - **Someone who holds only a password** is a returning user. The run creates one user for each set of credentials the configuration allows, and each must get in ([Returning users](#returning-users-by-what-they-hold)).
-- **Nobody gets in on one factor when MFA is on** appears when the authentication policy sets `mfa_enforced` ([Policies](/docs/concepts/policies)). A sign-in that takes a skip link must be refused by the server.
+- **Nobody gets in on one factor when MFA is on** appears when the authentication policy sets `mfa_enforced` ([Policies](/docs/concepts/policies)). Someone who tries to go on without a second factor must be refused by the server: with the skip link of a flow, or over the sign-in calls with the same password again.
 
 A line that starts with `!` under a `✓` is a warning: the check passed, and `deploy` or the checks noticed something a person would still trip over.
 
@@ -100,7 +108,9 @@ The assertions use the names in your files: the properties your schema requires,
 
 ## Check a login your app draws
 
-An app that draws its own sign-in pages can break in places no configuration file shows. Name the app in `.zitadel/checks.json`, and every check on this page goes through its pages in a browser:
+An app that draws its own sign-in pages gets its answers from the [sign-in calls](/docs/reference/api/sign-in). Without a login flow, `check` makes those calls itself, as a page would that shows everything an answer lists. That proves what your settings let people do.
+
+Your own pages can still break in places no configuration file shows. Name the app in `.zitadel/checks.json`, and every check on this page goes through its pages in a browser instead:
 
 ```json title=".zitadel/checks.json"
 {
@@ -270,8 +280,8 @@ Comparing with the last commit covers the people that commit's sign-up produces.
 | Check ID | Who | Assumed when |
 | --- | --- | --- |
 | `profile:password` | Holds only a password | The user schema allows passwords |
-| `profile:password+passkey` | Holds a password and a passkey | A step also lets people create a passkey. For an [app's own login](#check-a-login-your-app-draws): the user schema also allows passkeys |
-| `profile:passkey` | Holds only a passkey | Sign-up can finish without a password |
+| `profile:password+passkey` | Holds a password and a passkey | A step also lets people create a passkey. Without a flow, and for an [app's own login](#check-a-login-your-app-draws): the user schema also allows passkeys |
+| `profile:passkey` | Holds only a passkey | Sign-up can finish without a password. Over the sign-in calls it always can when the user schema allows passkeys |
 
 With a baseline, the states come from the configuration before the change, and each kind of user also signs in before the change:
 
@@ -313,6 +323,7 @@ A promise states at least one of `ends`, `enrolls`, `from_provider` and `factors
 - A promise that nobody could be tried for is unverified.
 - Promises are read from the baseline too. A promise the change removes fails as `promise:<name>`, even while it still holds, until you accept it by that ID, which a reviewer sees. A promise the change rewrites is checked in both wordings, the old one as `promise-before:<name>`.
 - A promise that someone is refused turns the derived check around. Where the baseline promises sign-up closed, `signup:password` passes because the server refuses it.
+- To close sign-up, set `"open": false` in `.zitadel/policies/sign_up.json` ([Policies](/docs/concepts/policies)). It holds for every login. Taking the `register` purpose out of a flow closes that flow only: over the sign-in calls new people still get an account, and the promise `no-self-registration` fails there.
 - A promise about `password`, `password+passkey` or `passkey` tells the run that the project has users in that state. That profile is tried even where the configuration no longer produces it.
 
 `deploy` ignores `.zitadel/checks.json`. Keep the file in source control.
@@ -359,7 +370,7 @@ The reviewer reads the line beside the diff. Once the check passes again, the st
 `--json` returns one envelope on stdout. On a pass, `data` holds:
 
 - `verdict`: `passed`.
-- `login`: whose pages were walked. `flow` is the login Zitadel serves, and `app` is your app's own.
+- `login`: which login was walked, `flow`, `calls` or `app`, as in the table at the top.
 - `counts`: how many checks ended as `passed`, `failed`, `unverified` and `accepted`.
 - `checks`: one entry per check, with `id`, `group`, `title`, `status`, `trail`, `notes` and `warnings`. A check that did not pass also has `explanation`, and `suggested_fix` where the checks know one.
 - `accepted`: the IDs you accepted.
@@ -385,6 +396,7 @@ These refusals stop the command before any check runs. Each exits with 3 and `E_
 ## What the checks do not cover
 
 - **Real providers.** The stand-in IdP proves Zitadel's side of a connection only.
+- **Your app's pages, unless you name the app.** Over the sign-in calls, the checks see the answers your server gets and none of the pages it draws from them.
 - **What a page looks like.** With an [app's own login](#check-a-login-your-app-draws), the checks prove that people get through it. They judge neither its design nor its accessibility.
 - **Remote servers.** The checks need a project of their own, which only a runtime on your machine lets them create. `check` never runs against your hosted project.
 - **States no compared configuration produces.** A credential state from several changes ago is tried only when a promise names it. Users who hold both an IdP link and a password are not created.

@@ -3,9 +3,10 @@
  * sign up, sign in, use their provider and their second factor, and do the
  * people who signed up before the change still get in. The checks are derived
  * from the configuration and walk the login on a throwaway project: the real
- * Flow API without a browser, or the pages of an app that draws its own. They
- * are the checks `zitadel check` runs; this entry runs them from a test or a
- * script, on an instance the kit booted.
+ * Flow API, or the sign-in calls an app's server makes, without a browser, or
+ * the pages of an app that draws its own. They are the checks `zitadel check`
+ * runs; this entry runs them from a test or a script, on an instance the kit
+ * booted.
  *
  * @example
  * import { formatReport, runChecks } from "@zitadel/testing/checks";

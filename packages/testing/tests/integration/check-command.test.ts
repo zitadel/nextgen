@@ -4,7 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { base, scenarios, type Scenario } from "../../examples/checks/scenarios";
+import {
+  base,
+  removeGoogle,
+  scenarioDirs,
+  scenarios,
+  unchanged,
+  type Scenario,
+} from "../../examples/checks/scenarios";
 import { runCli, type RunCliResult } from "../../src/cli";
 
 const serverBinary = process.env.ZITADEL_SERVER_BINARY;
@@ -22,6 +29,7 @@ interface ReportedCheck {
 interface Reported {
   verdict: "passed" | "failed" | "unverified";
   checks: ReportedCheck[];
+  login: "flow" | "calls" | "app";
   baseline: { commit: string } | { folder: string } | null;
   throwaway_server: boolean;
 }
@@ -105,6 +113,20 @@ describe.skipIf(!serverBinary)("zitadel check (the CLI command, real instance)",
     expect(result.stderr).toContain("Suggested fix: ");
     expect(result.stderr).toContain("pass --accept ");
     expect(result.stderr).toContain("Your project was not touched.");
+  });
+
+  it("makes the sign-in calls for a project that stores no flow", async () => {
+    const { configDir, remove } = await scenarioDirs(unchanged, async (dir) => {
+      await removeGoogle(dir);
+      await rm(join(dir, ".zitadel", "flows"), { recursive: true });
+    });
+
+    const result = await check(configDir, "--json").finally(remove);
+
+    expect(result.exitCode, result.stdout || result.stderr).toBe(0);
+    const { login, verdict, checks } = (JSON.parse(result.stdout) as { data: Reported }).data;
+    expect({ login, verdict }).toEqual({ login: "calls", verdict: "passed" });
+    expect(checks.map((one) => one.id)).toContain("profile:passkey");
   });
 
   it("leaves the working tree and the repository as they were", async () => {

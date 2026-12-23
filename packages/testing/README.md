@@ -322,13 +322,17 @@ An app that draws its own login is checked through its pages: name it under
 `"app"` in `.zitadel/checks.json`, as
 [the guide](https://preview.zitadel.com/docs/guides/check-login-changes#check-a-login-your-app-draws)
 says, and the run starts it and walks it in Chromium, for which the folder
-needs `playwright` or `@playwright/test`. `report.login` is `"app"` then, and
-`"flow"` otherwise. A run that cannot start the app, or finds no browser,
-throws an `AppError`.
+needs `playwright` or `@playwright/test`. A run that cannot start the app, or
+finds no browser, throws an `AppError`.
 
-Without one, each check walks the real Flow API the way `<zitadel-login>` does: it fills
+Without one, each check walks the real Flow API the way `<zitadel-login>`
+does, or the sign-in calls an app's server makes (`createSignIn`,
+`verifySignIn`, `createSignUp`) when neither folder stores a flow. It fills
 every field from the rules the server sends, solves the built-in sign-up
 challenge, and registers and uses a passkey with a software authenticator.
+`report.login` says which login was walked: `"app"`, `"flow"` or `"calls"`.
+The option `login: "flow"` or `login: "calls"` picks one of the last two
+whatever the folders hold, so the same people can go through both.
 Every OIDC connection is pointed at an IdP double that answers at once; for
 a known provider (`google`, `entra`, `github`) it sends only that provider's
 claims, so a mapping to a claim the provider never sends fails as it would in
@@ -345,7 +349,10 @@ returning users. The integration lane runs the same list and expects each
 verdict, and runs the built `zitadel check` against two of them. It also walks
 [`examples/checks/app.mjs`](examples/checks/app.mjs), an app that draws its
 own login, as it should be and with each of five mistakes left in;
-`pnpm run demo:checks --app` runs the example changes against that app.
+`pnpm run demo:checks --app` runs the example changes against that app, and
+`--calls` runs them over the sign-in calls. `pnpm run compare:checks` sends
+the same people through the stored flow and through the calls, and prints
+where the two come to another answer.
 
 ### How good are the checks?
 
