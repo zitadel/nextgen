@@ -172,10 +172,6 @@ test("restored Go caches skip compilation, refresh metadata, still migrate, seed
     "preset toolchain",
   );
   expect(readFileSync(join(first, "calls"), "utf8")).toBe("migrate\nseed\ndeploy\n");
-  // The container service's image takes the very binary the function runs.
-  expect(readFileSync(join(first, "apps/cloud/container/dist/nextgen-launcher"))).toEqual(
-    readFileSync(join(first, "function")),
-  );
 
   await new Promise((resolve) => setTimeout(resolve, 1100));
   const next = fixture();

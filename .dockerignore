@@ -1,3 +1,13 @@
 **
 !linux/**
 !LICENSE
+# What the hosted cloud's container compiles (apps/cloud/container/Dockerfile),
+# without what the other services' builds write there meanwhile.
+!apps/api/**
+!apps/server/package.json
+!packages/config/defaults/**
+!packages/design-tokens/**
+!packages/go/**
+**/node_modules
+**/.vercel
+**/dist

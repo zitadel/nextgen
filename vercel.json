@@ -13,10 +13,10 @@
       }
     },
     "server": {
-      "root": "apps/cloud/container",
-      "entrypoint": "Dockerfile",
+      "root": ".",
+      "entrypoint": "apps/cloud/container/Dockerfile",
       "functions": {
-        "Dockerfile": {
+        "apps/cloud/container/Dockerfile": {
           "regions": ["fra1"]
         }
       }
