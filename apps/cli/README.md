@@ -3564,8 +3564,8 @@ USAGE
     [--dry-run] [-f] [--telemetry] [--name <value>] [--password-hash-algorithm
     argon2i|argon2id|bcrypt|scrypt|pbkdf2|sha2] [--password-hash-params-time <value>] [--password-hash-params-memory
     <value>] [--password-hash-params-threads <value>] [--password-hash-params-cost <value>]
-    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512] [--data
-    <value> | --file <value>] [--set <value>...]
+    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512]
+    [--link-target-origin <value>] [--link-target-path <value>] [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  project id
@@ -3592,6 +3592,10 @@ RAW BODY FLAGS
 
 GLOBAL FLAGS
   --json  Format output as json.
+
+LINK TARGET FIELD FLAGS
+  --link-target-origin=<value>  (required with link_target.*) One of the project's `primary` origins.
+  --link-target-path=<value>    (required with link_target.*) The path of the login page.
 
 OPTIONAL FIELD FLAGS
   --name=<value>  The name of the project.

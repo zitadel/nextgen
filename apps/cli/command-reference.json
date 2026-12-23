@@ -4025,6 +4025,18 @@
           "helpGroup": "PASSWORD HASH FIELD"
         },
         {
+          "name": "link-target-origin",
+          "description": "(required with link_target.*) One of the project's `primary` origins.",
+          "type": "option",
+          "helpGroup": "LINK TARGET FIELD"
+        },
+        {
+          "name": "link-target-path",
+          "description": "(required with link_target.*) The path of the login page.",
+          "type": "option",
+          "helpGroup": "LINK TARGET FIELD"
+        },
+        {
           "name": "data",
           "description": "Whole body as a JSON object. Field flags and --set apply over it.",
           "type": "option",

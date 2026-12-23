@@ -1301,7 +1301,7 @@ const YOUR_PROJECTS = {
     idField: "id",
     columns: ["id", "name", "created_at"],
     heading: "name",
-    detail: ["id", "origins", "created_at", "updated_at"],
+    detail: ["id", "origins", "link_target", "created_at", "updated_at"],
     list: list({
       item: ListMyProjectsResponse.shape.projects.element,
       sorts: ["created_at"],

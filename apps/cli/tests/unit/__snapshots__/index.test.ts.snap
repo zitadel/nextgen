@@ -1119,6 +1119,8 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "file",
     "force",
     "input",
+    "link-target-origin",
+    "link-target-path",
     "name",
     "non-interactive",
     "password-hash-algorithm",
