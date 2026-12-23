@@ -65,6 +65,18 @@ export function projectRegion(
 }
 
 /**
+ * The region the platform itself runs in, labelled: that of its built-in
+ * cell, which is the default one and shares the platform's database. A
+ * project's name, access and administrators are kept there whatever the
+ * project's own region is (root ADR 103 §4). `undefined` when the platform
+ * lists no built-in cell.
+ */
+export function platformRegion(residencies: readonly Residency[]): string | undefined {
+  const builtIn = residencies.find((residency) => residency.default);
+  return builtIn && cellLabel(builtIn.id, residencies);
+}
+
+/**
  * The residency a new project starts with: the team's default when the
  * platform still lists it, else the cell marked as the default, else the
  * first. `undefined` without cells.

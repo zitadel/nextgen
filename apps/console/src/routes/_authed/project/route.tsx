@@ -32,8 +32,8 @@ import { projectRegion } from "@/features/residencies/model";
  * `updated_at`, and `issuer` appears nowhere in the spec, the console or the
  * domain layer. The value is left out rather than shown empty, and returns as one
  * more `meta` item when the field lands. On a deployment with cells it also
- * carries `Region`: the cell the project's id names, where its data is kept
- * (root ADR 103 §11), with the cell's jurisdiction.
+ * carries `Region`: the cell the project's id names (root ADR 103 §11), with
+ * the cell's jurisdiction. General says what is kept there.
  */
 export const Route = createFileRoute("/_authed/project")({
   loaderDeps: projectScopeDeps,
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/_authed/project")({
       api.getProject(requireProjectScope(deps.project)),
       fetchResidencies(),
     ]);
-    return { project, region: projectRegion(project.id, residencies) };
+    return { project, residencies, region: projectRegion(project.id, residencies) };
   },
   component: ProjectSettingsLayout,
 });

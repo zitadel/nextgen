@@ -13,12 +13,13 @@ import {
 } from "@/features/project-settings/components/project-policies";
 import { ProjectVariables } from "@/features/project-settings/components/project-variables";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
+import { DataLocationCard } from "@/features/residencies/components/data-location";
 import { describeError } from "@/lib/api-error";
 
 /**
  * Project Settings → General (Vercel's name for it; Overview is the project's
- * landing, D35): the project's name, its origins, its variables and secrets
- * and its policies. The project and its origins come from the Settings layout
+ * landing, D35): the project's name, its origins, its variables and secrets,
+ * its policies and, on a deployment with cells, where its data is kept. The project and its origins come from the Settings layout
  * (`route.tsx`), which draws the header; this page reads the rest.
  */
 export const Route = createFileRoute("/_authed/project/general")({
@@ -57,7 +58,7 @@ export const Route = createFileRoute("/_authed/project/general")({
 });
 
 function ProjectGeneral() {
-  const { project } = useLoaderData({ from: "/_authed/project" });
+  const { project, region, residencies } = useLoaderData({ from: "/_authed/project" });
   const { variables, passwordPolicy, issuers } = Route.useLoaderData();
   const router = useRouter();
   const reload = () => void router.invalidate();
@@ -83,6 +84,7 @@ function ProjectGeneral() {
       />
       <ProjectVariables variables={variables} />
       <ProjectPolicies password={passwordPolicy} />
+      {region && <DataLocationCard region={region} residencies={residencies} />}
     </div>
   );
 }

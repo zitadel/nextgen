@@ -95,6 +95,14 @@ describe("ProjectCreateCommand", () => {
       expect(await shownCommand()).toMatch(/ --residency eu1$/);
     });
 
+    it("says what the chosen region keeps and what the platform's does", async () => {
+      withCells("us1");
+      render(<ProjectCreateCommand />);
+
+      expect(await screen.findByText("Project region, us1 (US)")).toBeInTheDocument();
+      expect(screen.getByText("Platform region, eu1 (EU)")).toBeInTheDocument();
+    });
+
     it("puts the chosen region in the command it copies", async () => {
       withCells();
       const user = userEvent.setup();

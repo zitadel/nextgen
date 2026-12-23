@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cellOfProject, hasCells, initialResidency, projectRegion } from "./model";
+import { cellOfProject, hasCells, initialResidency, platformRegion, projectRegion } from "./model";
 
 const CELLS = [
   { id: "eu1", jurisdiction: "eu", default: true },
@@ -44,6 +44,16 @@ describe("projectRegion", () => {
 
   it("has none on a deployment without cells", () => {
     expect(projectRegion("proj_local_01JZ", [])).toBeUndefined();
+  });
+});
+
+describe("platformRegion", () => {
+  it("is the built-in cell, labelled", () => {
+    expect(platformRegion(CELLS)).toBe("eu1 (EU)");
+  });
+
+  it("is unknown when no built-in cell is listed", () => {
+    expect(platformRegion([{ id: "us1", jurisdiction: "us", default: false }])).toBeUndefined();
   });
 });
 
