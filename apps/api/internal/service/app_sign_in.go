@@ -447,10 +447,22 @@ func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *doma
 }
 
 func (s *signInService) provePassword(ctx context.Context, attempt *domain.AuthAttempt, proof SignInProof, allowed []string) (*domain.AuthAttempt, error) {
-	if proof.Identifier == "" {
+	var err error
+	proven := attempt.IsCompleted() || attempt.RequirementsUnmet
+	switch {
+	case proven && proof.Identifier == "":
+		// An earlier check, a passkey, says who signs in.
+	case proven:
+		var named *domain.User
+		named, err = resolveDesignatedUser(ctx, s.db.Statements(), attempt.ProjectID, proof.Identifier, false, "sign_in")
+		if errors.Is(err, errIdentifierUnresolved) || (err == nil && named.ID != attempt.ResolvedUserID()) {
+			err = domain.ErrAuthAttemptProofRejected(nil)
+		}
+	case proof.Identifier == "":
 		return nil, domain.ErrRequestInvalid().WithMessage("a password needs the identifier it belongs to")
+	default:
+		attempt, err = s.answer(ctx, attempt, UserChallenge{}, UserProof{LoginName: proof.Identifier})
 	}
-	attempt, err := s.answer(ctx, attempt, UserChallenge{}, UserProof{LoginName: proof.Identifier})
 	if err == nil {
 		allowed, err = s.ownMethods(ctx, attempt, allowed)
 	}
