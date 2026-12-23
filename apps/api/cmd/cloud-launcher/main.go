@@ -139,6 +139,9 @@ var servingParams = []struct{ key, value string }{
 var keyIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 func main() {
+	// Vercel hands an image build none of its own Git variables, so the image's
+	// binary has no commit stamped in; the running container has them.
+	build.StampCommit(os.Getenv("VERCEL_GIT_COMMIT_SHA"))
 	if len(os.Args) > 1 && os.Args[1] == "migrate" {
 		if err := runMigrate(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "launcher:", err)
@@ -920,7 +923,7 @@ func prepareServing(extra []string, daemon bool) ([]string, error) {
 		return nil, err
 	}
 	if r.dsn != "" {
-		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s\n", describeEnv(r.env), r.database)
+		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s, commit %s\n", describeEnv(r.env), r.database, buildCommit())
 	}
 	if r.previousID != "" {
 		fmt.Fprintf(os.Stderr, "launcher: master key %s, re-wrapping what %s wrapped; delete MASTER_KEY_PREVIOUS_PEM_B64 and MASTER_KEY_PREVIOUS_ID only after the runbook's re-wrap check (docs/runbooks/cloud.md, \"Rotating the master key\")\n", r.keyID, r.previousID)
