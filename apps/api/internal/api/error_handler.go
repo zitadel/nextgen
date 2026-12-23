@@ -284,10 +284,15 @@ func OgenErrorHandler(retryAfter time.Duration) ogenerrors.ErrorHandler {
 			w.Header().Set("Retry-After", unavailableRetryAfter)
 		}
 		// RFC 6750 §3.1: a token refused for a scope it lacks is answered
-		// with the bearer challenge that says so, which is where an OAuth
-		// client looks before it reads a body.
+		// with the challenge that says so, which is where an OAuth client
+		// looks before it reads a body: in the scheme the token came in (RFC
+		// 9449 §7.1).
 		if status == http.StatusForbidden && logged.Code == scopeInsufficientCode {
-			w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope"`)
+			challenge := `Bearer error="insufficient_scope"`
+			if dpop.Sent(ctx) {
+				challenge = dpop.Challenge(&dpop.Error{Code: "insufficient_scope", Description: "the token lacks a scope the operation needs"})
+			}
+			w.Header().Set("WWW-Authenticate", challenge)
 		}
 		// RFC 9449 §7.1: a refused proof, or a token refused for the key it
 		// is bound to, is answered with the challenge that says why, beside

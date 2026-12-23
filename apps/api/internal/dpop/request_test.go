@@ -51,15 +51,19 @@ func TestMiddlewarePassesABoundTokenOnAsABearerToken(t *testing.T) {
 	}
 }
 
-func TestMiddlewareReadsTheSchemeInAnyCase(t *testing.T) {
+// The scheme is written in any case, with one space or more behind it, and the
+// proof's ath is the hash of the token alone.
+func TestMiddlewareReadsTheCredentialAsHTTPWritesIt(t *testing.T) {
 	key := dpoptest.NewKey(t)
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/mcp", nil)
-	key.Send(t, r, "https://api.example.com/mcp", accessToken)
-	r.Header.Set("Authorization", "dpop "+accessToken)
+	for _, authorization := range []string{"dpop " + accessToken, "DPoP  " + accessToken} {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/mcp", nil)
+		key.Send(t, r, "https://api.example.com/mcp", accessToken)
+		r.Header.Set("Authorization", authorization)
 
-	got := through(t, "https://api.example.com", r)
-	assert.Equal(t, "Bearer "+accessToken, got.Header.Get("Authorization"))
-	assert.NoError(t, dpop.CheckBinding(got.Context(), key.Thumbprint))
+		got := through(t, "https://api.example.com", r)
+		assert.Equal(t, "Bearer "+accessToken, got.Header.Get("Authorization"), authorization)
+		assert.NoError(t, dpop.CheckBinding(got.Context(), key.Thumbprint), authorization)
+	}
 }
 
 // Of two credentials the one the proof was checked with is the one the
@@ -76,10 +80,11 @@ func TestMiddlewareLeavesOneCredential(t *testing.T) {
 
 func TestMiddlewareLeavesOtherRequestsAlone(t *testing.T) {
 	for name, authorization := range map[string]string{
-		"no credential":  "",
-		"a bearer token": "Bearer " + accessToken,
-		"basic":          "Basic " + accessToken,
-		"a scheme alone": "DPoP",
+		"no credential":            "",
+		"a bearer token":           "Bearer " + accessToken,
+		"basic":                    "Basic " + accessToken,
+		"a scheme alone":           "DPoP",
+		"a scheme before no token": "DPoP ",
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/mcp", nil)
