@@ -80,7 +80,7 @@ field or an answer that a server would not get.
 
 ### 4. The actions that are missing
 
-The answer's list of `actions` gets three entries. Each stands for a step a
+The answer's list of `actions` gets four entries. Each stands for a step a
 stored flow had.
 
 | Action | When | The page sends |
@@ -88,6 +88,7 @@ stored flow had.
 | `redirect` | One per provider the user schema lists | the provider it was, and where to come back to; the answer has the address to go to |
 | `collect` | The provider did not say something the user schema requires | the missing fields |
 | `consent` | Another app asked for the sign-in and needs the person's yes | yes with the scopes, or no |
+| `skip` | The person has done enough, and the other actions are an offer | that they skip it |
 
 **An app says what it can draw.** `createSignIn` and `createSignUp` take `can`,
 the list of actions the page has screens for. It is remembered with the
@@ -96,6 +97,17 @@ sign-in. Without it, the page gets `password`, `passkey` and
 finish the sign-in is in the list, the call refuses with
 `sign_in.action_not_supported` and names them. It never signs the person in
 with less.
+
+**An offer.** Somebody who signed in with a password and has no passkey is
+offered one before the sign-in ends, when the page lists `skip` and
+`passkey_register` and the user schema has passkeys on. A second factor the
+project requires is no offer, so its answer has no `skip`, and a call that
+sends one is refused.
+
+**Why it asks.** Once somebody is known, an answer that asks for more says why
+(`reason`): a second factor, an account that exists already, or a session whose
+person proves again that it is them. The actions alone look the same, and a
+page needs other words for each.
 
 **A provider's account and an existing one.** A provider that returns an email
 that an account already has signs nobody in. The sign-in is tied to that
@@ -174,11 +186,16 @@ the settings applies to the next sign-in and never moves the ground under one
 that is running. The release is still held to be active: a revoked one ends
 its sign-ins.
 
-### 9. The page's look comes with the first answer
+### 9. What a page needs when it opens
 
 The project's branding, with its template and texts, is part of a browser's
-first answer, so the login needs no second request before it can draw. An
-app's server does not get it: it draws its own pages.
+first answer, so the login needs no second request before it can draw. A page
+that was loaded again, or that the person came back to from a provider, calls
+`verifySignIn` without a proof and gets it there. An app's server does not get
+it: it draws its own pages.
+
+Both answers also say whether strangers may create an account (`sign_up_open`),
+for either caller. A page shows its link to the sign-up only then.
 
 ### 10. Stored flows end
 

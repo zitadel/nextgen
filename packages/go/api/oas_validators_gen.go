@@ -24924,6 +24924,8 @@ func (s SignInActionType) Validate() error {
 		return nil
 	case "consent":
 		return nil
+	case "skip":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -25272,6 +25274,24 @@ func (s *SignInResponse) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Reason.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		var failures []validate.FieldError
 		for i, elem := range s.Fields {
 			if err := func() error {
@@ -25429,6 +25449,19 @@ func (s *SignInResponseHeaders) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s SignInResponseReason) Validate() error {
+	switch s {
+	case "second_factor":
+		return nil
+	case "account_exists":
+		return nil
+	case "proof_again":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s SignInResponseState) Validate() error {

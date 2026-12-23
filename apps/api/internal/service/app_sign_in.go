@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/crypto/pow"
@@ -63,6 +64,15 @@ type SignInInput struct {
 	Attributes map[string]any
 	// Consent answers [domain.SignInActionConsent]. Verify only.
 	Consent *SignInConsent
+	// Skip answers [domain.SignInActionSkip]. Verify only.
+	Skip bool
+}
+
+// AsksOnly reports a call that brings nothing, as a page makes it that was just
+// loaded: it wants to know what to show.
+func (in SignInInput) AsksOnly() bool {
+	return in.Proof.Password == "" && len(in.Proof.Passkey) == 0 &&
+		in.Redirect == nil && in.Attributes == nil && in.Consent == nil && !in.Skip
 }
 
 // SignInRedirect sends the person to an identity provider and back.
@@ -145,6 +155,12 @@ type SignInResult struct {
 	// sign-in further. Until a first check of the person succeeded they are
 	// what the project's user schemas enable, the same for everyone.
 	Actions []SignInAction
+	// Reason is why a person who is known is asked for more, empty before that
+	// and for an offer they can skip.
+	Reason domain.SignInReason
+	// SignUpOpen says whether a stranger can create an account, for a page that
+	// has nothing on the screen yet. It is nil when somebody is known.
+	SignUpOpen *bool
 	// Fields are what a sign-up page or [domain.SignInActionCollect] asks for.
 	Fields []domain.FlowField
 	// Captcha is set for a sign-up that asked what to show.
@@ -183,7 +199,8 @@ type SignInService interface {
 	// password sign-in without a second factor is this one call.
 	Start(ctx context.Context, in SignInInput) (*SignInResult, error)
 	// Verify takes the next step of the sign-in in progress with this id: a
-	// proof, a redirect to a provider, or what the provider did not say.
+	// proof, a redirect to a provider, what the provider did not say, or that
+	// the person skips an offer.
 	// Without any of them it settles what a provider answered meanwhile. It
 	// runs on the release the sign-in started with, whichever ctx names.
 	Verify(ctx context.Context, id string, in SignInInput) (*SignInResult, error)
@@ -302,7 +319,23 @@ func (s *signInService) Start(ctx context.Context, in SignInInput) (_ *SignInRes
 	if err != nil {
 		return nil, err
 	}
+	if err := s.saySignUp(ctx, in.ProjectID, result); err != nil {
+		return nil, err
+	}
 	return result.asRequested(request), nil
+}
+
+// saySignUp tells a page that opens whether to show a way to the sign-up.
+func (s *signInService) saySignUp(ctx context.Context, projectID string, result *SignInResult) error {
+	if result.Done() || result.Reason != "" {
+		return nil
+	}
+	open, err := s.signUps.Open(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	result.SignUpOpen = &open
+	return nil
 }
 
 func (s *signInService) Verify(ctx context.Context, id string, in SignInInput) (_ *SignInResult, err error) {
@@ -326,6 +359,8 @@ func (s *signInService) Verify(ctx context.Context, id string, in SignInInput) (
 		result, err = s.redirect(ctx, *in.Redirect, attempt, schemas)
 	case in.Consent != nil:
 		result, err = s.answerConsent(ctx, in, attempt, schemas)
+	case in.Skip:
+		result, err = s.skip(ctx, in, attempt, schemas)
 	case len(in.Proof.Passkey) > 0 || in.Proof.Password != "":
 		result, err = s.prove(ctx, in, attempt, schemas)
 	default:
@@ -333,6 +368,11 @@ func (s *signInService) Verify(ctx context.Context, id string, in SignInInput) (
 	}
 	if err != nil {
 		return nil, err
+	}
+	if in.AsksOnly() {
+		if err := s.saySignUp(ctx, in.ProjectID, result); err != nil {
+			return nil, err
+		}
 	}
 	return s.nameRequester(ctx, attempt, result)
 }
@@ -800,7 +840,14 @@ func (s *signInService) advance(ctx context.Context, page SignInPage, attempt *d
 	if err != nil {
 		return nil, err
 	}
+	origin, err := url.Parse(page.Origin)
+	if err != nil {
+		return nil, domain.ErrOriginInvalid().WithParent(err)
+	}
 	if attempt.IsCompleted() && provenLately(attempt) {
+		if offer, err := s.offerPasskey(ctx, *origin, attempt, methods); offer != nil || err != nil {
+			return offer, err
+		}
 		return s.finish(ctx, page, attempt, nil)
 	}
 
@@ -812,10 +859,6 @@ func (s *signInService) advance(ctx context.Context, page SignInPage, attempt *d
 		return s.askNewPasskey(ctx, page.Origin, attempt, user)
 	}
 
-	origin, err := url.Parse(page.Origin)
-	if err != nil {
-		return nil, domain.ErrOriginInvalid().WithParent(err)
-	}
 	switch {
 	case attempt.RequirementsUnmet:
 		return s.askSecondFactor(ctx, *origin, attempt, methods, schemas)
@@ -848,6 +891,49 @@ func (s *signInService) judge(ctx context.Context, attempt *domain.AuthAttempt, 
 		return signInWays{}, domain.ErrSignInRefused(nil)
 	}
 	return methods, nil
+}
+
+// offerPasskey asks a person who signed in with their password whether they want
+// a passkey for the next time. It is nil when the page has no way to skip it, or
+// there is nothing to offer.
+func (s *signInService) offerPasskey(ctx context.Context, origin url.URL, attempt *domain.AuthAttempt, methods signInWays) (*SignInResult, error) {
+	can := attempt.SignIn.Can
+	_, withPassword := attempt.FactorByType(domain.AuthCheckTypePassword)
+	if !slices.Contains(can, domain.SignInActionSkip) || !slices.Contains(can, domain.SignInActionPasskeyRegister) ||
+		!withPassword || !methods.passkey || attempt.PasskeyEnrollmentRefusal(false) != "" ||
+		// The person was here before: they are asked about the application now.
+		attempt.SignIn.ShownClient != "" {
+		return nil, nil
+	}
+	has, err := userHasPasskey(ctx, s.db.Statements(), attempt.ProjectID, attempt.ResolvedUserID())
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to list the passkeys of the user")
+	}
+	if has {
+		return nil, nil
+	}
+	action, err := s.passkeyCeremony(ctx, attempt, PasskeyRegistrationChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{origin}})
+	if err != nil {
+		return nil, err
+	}
+	actions := newActionList(attempt)
+	actions.add(action)
+	actions.add(SignInAction{Type: domain.SignInActionSkip})
+	return actions.result(attempt)
+}
+
+// skip finishes a sign-in that only had an offer left.
+func (s *signInService) skip(ctx context.Context, in SignInInput, attempt *domain.AuthAttempt, schemas []signInSchema) (*SignInResult, error) {
+	if attempt.IsExpired() || attempt.IsHandedOff() {
+		return nil, domain.ErrAuthAttemptInvalidState()
+	}
+	if _, err := s.judge(ctx, attempt, schemas); err != nil {
+		return nil, err
+	}
+	if !attempt.IsCompleted() || !provenLately(attempt) {
+		return nil, domain.ErrAuthAttemptInvalidState()
+	}
+	return s.finish(ctx, in.SignInPage, attempt, nil)
 }
 
 // finish signs the person in, once they agreed to what another application
@@ -950,7 +1036,7 @@ func (s *signInService) askSecondFactor(ctx context.Context, origin url.URL, att
 		}
 		actions.add(action)
 	}
-	return actions.result(attempt)
+	return actions.because(domain.SignInReasonSecondFactor, attempt)
 }
 
 // passkeyCeremony issues the challenge and answers the action that runs it.

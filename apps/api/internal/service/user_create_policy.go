@@ -48,10 +48,24 @@ func (p *UserCreatePolicy) OpenChallenge(ctx context.Context, projectID string) 
 	if err != nil {
 		return "", err
 	}
-	if open, set := rules["open"]; set && open != true {
+	if !isOpen(rules) {
 		return "", domain.ErrSignUpClosed()
 	}
 	return challengeOf(rules)
+}
+
+// Open reports whether strangers may create an account at all.
+func (p *UserCreatePolicy) Open(ctx context.Context, projectID string) (bool, error) {
+	rules, err := p.rules(ctx, projectID)
+	if err != nil {
+		return false, err
+	}
+	return isOpen(rules), nil
+}
+
+func isOpen(rules map[string]any) bool {
+	open, set := rules["open"]
+	return !set || open == true
 }
 
 func (p *UserCreatePolicy) rules(ctx context.Context, projectID string) (map[string]any, error) {

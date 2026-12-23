@@ -266,6 +266,7 @@ func TestAppSignInFromASession(t *testing.T) {
 		app.refused(t, app.createSignIn(t, &api.CreateSignInRequest{MaxAge: api.NewOptInt(0)}), "req.invalid")
 
 		page := app.asks(t, again(renewed, 0), api.SignInActionTypePassword)
+		assert.Equal(t, api.SignInResponseReasonProofAgain, page.Reason.Value)
 		assert.Equal(t, f.email, page.Actions[0].Identifier.Value.Value.Value)
 		assert.True(t, page.Actions[0].Identifier.Value.ReadOnly.Value)
 		app.refused(t, app.prove(t, page.AttemptID.Value, "", "a guess"), "sign_in.refused")

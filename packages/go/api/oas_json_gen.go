@@ -139885,6 +139885,39 @@ func (s *OptSignInResponseCaptcha) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes SignInResponseReason as json.
+func (o OptSignInResponseReason) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes SignInResponseReason from json.
+func (o *OptSignInResponseReason) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSignInResponseReason to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSignInResponseReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSignInResponseReason) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes SignInResponseStartWith as json.
 func (o OptSignInResponseStartWith) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -196682,6 +196715,8 @@ func (s *SignInActionType) Decode(d *jx.Decoder) error {
 		*s = SignInActionTypeCollect
 	case SignInActionTypeConsent:
 		*s = SignInActionTypeConsent
+	case SignInActionTypeSkip:
+		*s = SignInActionTypeSkip
 	default:
 		*s = SignInActionType(v)
 	}
@@ -198765,6 +198800,18 @@ func (s *SignInResponse) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		if s.Reason.Set {
+			e.FieldStart("reason")
+			s.Reason.Encode(e)
+		}
+	}
+	{
+		if s.SignUpOpen.Set {
+			e.FieldStart("sign_up_open")
+			s.SignUpOpen.Encode(e)
+		}
+	}
+	{
 		if s.Fields != nil {
 			e.FieldStart("fields")
 			e.ArrStart()
@@ -198836,21 +198883,23 @@ func (s *SignInResponse) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSignInResponse = [14]string{
+var jsonFieldsNameOfSignInResponse = [16]string{
 	0:  "attempt_id",
 	1:  "state",
 	2:  "actions",
-	3:  "fields",
-	4:  "captcha",
-	5:  "session",
-	6:  "session_token",
-	7:  "handoff_token",
-	8:  "handoff_token_expires_at",
-	9:  "branding",
-	10: "redirect_to",
-	11: "requested_by",
-	12: "start_with",
-	13: "expires_at",
+	3:  "reason",
+	4:  "sign_up_open",
+	5:  "fields",
+	6:  "captcha",
+	7:  "session",
+	8:  "session_token",
+	9:  "handoff_token",
+	10: "handoff_token_expires_at",
+	11: "branding",
+	12: "redirect_to",
+	13: "requested_by",
+	14: "start_with",
+	15: "expires_at",
 }
 
 // Decode decodes SignInResponse from json.
@@ -198899,6 +198948,26 @@ func (s *SignInResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"actions\"")
+			}
+		case "reason":
+			if err := func() error {
+				s.Reason.Reset()
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		case "sign_up_open":
+			if err := func() error {
+				s.SignUpOpen.Reset()
+				if err := s.SignUpOpen.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sign_up_open\"")
 			}
 		case "fields":
 			if err := func() error {
@@ -199221,6 +199290,48 @@ func (s SignInResponseCaptchaProvider) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *SignInResponseCaptchaProvider) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SignInResponseReason as json.
+func (s SignInResponseReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes SignInResponseReason from json.
+func (s *SignInResponseReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SignInResponseReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch SignInResponseReason(v) {
+	case SignInResponseReasonSecondFactor:
+		*s = SignInResponseReasonSecondFactor
+	case SignInResponseReasonAccountExists:
+		*s = SignInResponseReasonAccountExists
+	case SignInResponseReasonProofAgain:
+		*s = SignInResponseReasonProofAgain
+	default:
+		*s = SignInResponseReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SignInResponseReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SignInResponseReason) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -226923,6 +227034,12 @@ func (s *VerifySignInRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Skip.Set {
+			e.FieldStart("skip")
+			s.Skip.Encode(e)
+		}
+	}
+	{
 		if s.Consent.Set {
 			e.FieldStart("consent")
 			s.Consent.Encode(e)
@@ -226930,7 +227047,7 @@ func (s *VerifySignInRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfVerifySignInRequest = [8]string{
+var jsonFieldsNameOfVerifySignInRequest = [9]string{
 	0: "origin",
 	1: "client",
 	2: "identifier",
@@ -226938,7 +227055,8 @@ var jsonFieldsNameOfVerifySignInRequest = [8]string{
 	4: "passkey",
 	5: "redirect",
 	6: "attributes",
-	7: "consent",
+	7: "skip",
+	8: "consent",
 }
 
 // Decode decodes VerifySignInRequest from json.
@@ -227018,6 +227136,16 @@ func (s *VerifySignInRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"attributes\"")
+			}
+		case "skip":
+			if err := func() error {
+				s.Skip.Reset()
+				if err := s.Skip.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"skip\"")
 			}
 		case "consent":
 			if err := func() error {

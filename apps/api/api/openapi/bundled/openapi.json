@@ -34423,9 +34423,10 @@
           "passkey_register",
           "redirect",
           "collect",
-          "consent"
+          "consent",
+          "skip"
         ],
-        "description": "- `password`: ask for the login name and the password. Without an `identifier`\n  on the action, the person is known already: ask for the password only.\n- `passkey`: ask for a passkey the person has, with\n  `navigator.credentials.get`.\n- `passkey_register`: set up a new passkey, with\n  `navigator.credentials.create`. You get it for a sign-up without a\n  password, or because the project requires a second factor and the person\n  has none.\n- `redirect`: sign in with the identity provider in `connection`. One action\n  per provider.\n- `collect`: the provider did not say everything an account needs. Ask for\n  the `fields` of the answer.\n- `consent`: another application asked for this sign-in. Ask the person to\n  allow what the action's `scopes` say.\n"
+        "description": "- `password`: ask for the login name and the password. Without an `identifier`\n  on the action, the person is known already: ask for the password only.\n- `passkey`: ask for a passkey the person has, with\n  `navigator.credentials.get`.\n- `passkey_register`: set up a new passkey, with\n  `navigator.credentials.create`. You get it for a sign-up without a\n  password, or because the project requires a second factor and the person\n  has none. Together with `skip`, it is an offer.\n- `redirect`: sign in with the identity provider in `connection`. One action\n  per provider.\n- `collect`: the provider did not say everything an account needs. Ask for\n  the `fields` of the answer.\n- `consent`: another application asked for this sign-in. Ask the person to\n  allow what the action's `scopes` say.\n- `skip`: the person has done enough and is only offered the other actions,\n  for example a passkey after they signed in with their password. You get no\n  offers unless you list `skip` in `can`.\n"
       },
       "sign-in-can": {
         "type": "array",
@@ -34442,7 +34443,8 @@
           "passkey_register",
           "redirect",
           "collect",
-          "consent"
+          "consent",
+          "skip"
         ]
       },
       "create-sign-in-request": {
@@ -34780,6 +34782,20 @@
             },
             "description": "What the person can do next. Any one of them takes the sign-in further, so\ndraw them all and let the person choose. Until a first proof succeeded\nthey depend on the project only and say nothing about the person signing\nin. Empty once `state` is `done`.\n"
           },
+          "reason": {
+            "title": "SignInReason",
+            "type": "string",
+            "enum": [
+              "second_factor",
+              "account_exists",
+              "proof_again"
+            ],
+            "description": "Why you still have to ask a person who is known, for the words on your\npage:\n\n- `second_factor`: one proof is not enough for this project.\n- `account_exists`: the provider named somebody who has an account here.\n  They sign in to it with one of its own methods.\n- `proof_again`: the person is signed in, and has to show that it is still\n  them.\n"
+          },
+          "sign_up_open": {
+            "type": "boolean",
+            "description": "Whether a stranger can create an account, so whether to link to your\nsign-up page. In the answer to `createSignIn`, and to a `verifySignIn`\nwithout a proof, until somebody is known.\n"
+          },
           "fields": {
             "type": "array",
             "items": {
@@ -34826,7 +34842,7 @@
           },
           "branding": {
             "$ref": "#/components/schemas/branding",
-            "description": "How the project's login looks, in the first answer to a browser.\n"
+            "description": "How the project's login looks. A browser gets it when its page opens: in\nthe first answer, and for a `verifySignIn` without a proof.\n"
           },
           "redirect_to": {
             "type": "string",
@@ -35107,7 +35123,7 @@
         "title": "VerifySignInRequest",
         "type": "object",
         "additionalProperties": false,
-        "description": "The next step of a sign-in in progress. Send one of `password`, `passkey`,\n`redirect`, `attributes` and `consent`, whichever action the person chose. Send none of\nthem after the person comes back from an identity provider. `origin` and\n`client` go with the project secret, as in `createSignIn`.\n",
+        "description": "The next step of a sign-in in progress. Send one of `password`, `passkey`,\n`redirect`, `attributes`, `consent` and `skip`, whichever action the person\nchose. Send none of them after the person comes back from an identity\nprovider, or when your page was loaded again. `origin` and `client` go with\nthe project secret, as in `createSignIn`.\n",
         "properties": {
           "origin": {
             "$ref": "#/components/schemas/app-origin"
@@ -35159,6 +35175,10 @@
             "type": "object",
             "additionalProperties": true,
             "description": "What the person entered for the action `collect`. It creates the account,\ntied to the provider they came back from.\n"
+          },
+          "skip": {
+            "type": "boolean",
+            "description": "`true` when the person chose the action `skip`: signs them in without the\nrest.\n"
           },
           "consent": {
             "title": "SignInConsent",

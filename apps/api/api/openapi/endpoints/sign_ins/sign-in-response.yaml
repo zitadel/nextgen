@@ -31,6 +31,28 @@ properties:
       draw them all and let the person choose. Until a first proof succeeded
       they depend on the project only and say nothing about the person signing
       in. Empty once `state` is `done`.
+  reason:
+    title: SignInReason
+    type: string
+    enum:
+      - second_factor
+      - account_exists
+      - proof_again
+    description: |
+      Why you still have to ask a person who is known, for the words on your
+      page:
+
+      - `second_factor`: one proof is not enough for this project.
+      - `account_exists`: the provider named somebody who has an account here.
+        They sign in to it with one of its own methods.
+      - `proof_again`: the person is signed in, and has to show that it is still
+        them.
+  sign_up_open:
+    type: boolean
+    description: |
+      Whether a stranger can create an account, so whether to link to your
+      sign-up page. In the answer to `createSignIn`, and to a `verifySignIn`
+      without a proof, until somebody is known.
   fields:
     type: array
     items:
@@ -79,7 +101,8 @@ properties:
   branding:
     $ref: ../../components/flows/branding.yaml
     description: |
-      How the project's login looks, in the first answer to a browser.
+      How the project's login looks. A browser gets it when its page opens: in
+      the first answer, and for a `verifySignIn` without a proof.
   redirect_to:
     type: string
     description: |

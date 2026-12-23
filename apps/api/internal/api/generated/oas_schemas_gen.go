@@ -94703,6 +94703,52 @@ func (o OptSignInResponseCaptcha) Or(d SignInResponseCaptcha) SignInResponseCapt
 	return d
 }
 
+// NewOptSignInResponseReason returns new OptSignInResponseReason with value set to v.
+func NewOptSignInResponseReason(v SignInResponseReason) OptSignInResponseReason {
+	return OptSignInResponseReason{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInResponseReason is optional SignInResponseReason.
+type OptSignInResponseReason struct {
+	Value SignInResponseReason
+	Set   bool
+}
+
+// IsSet returns true if OptSignInResponseReason was set.
+func (o OptSignInResponseReason) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInResponseReason) Reset() {
+	var v SignInResponseReason
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInResponseReason) SetTo(v SignInResponseReason) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInResponseReason) Get() (v SignInResponseReason, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInResponseReason) Or(d SignInResponseReason) SignInResponseReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSignInResponseStartWith returns new OptSignInResponseStartWith with value set to v.
 func NewOptSignInResponseStartWith(v SignInResponseStartWith) OptSignInResponseStartWith {
 	return OptSignInResponseStartWith{
@@ -127720,12 +127766,14 @@ func (s *SignInActionPasswordLength) SetMax(val int) {
 //   - `passkey`: ask for a passkey the person has, with `navigator.credentials.get`.
 //   - `passkey_register`: set up a new passkey, with `navigator.credentials.create`. You get it for a
 //     sign-up without a password, or because the project requires a second factor and the person has
-//     none.
+//     none. Together with `skip`, it is an offer.
 //   - `redirect`: sign in with the identity provider in `connection`. One action per provider.
 //   - `collect`: the provider did not say everything an account needs. Ask for the `fields` of the
 //     answer.
 //   - `consent`: another application asked for this sign-in. Ask the person to allow what the action's
 //     `scopes` say.
+//   - `skip`: the person has done enough and is only offered the other actions, for example a passkey
+//     after they signed in with their password. You get no offers unless you list `skip` in `can`.
 //
 // Ref: #
 type SignInActionType string
@@ -127737,6 +127785,7 @@ const (
 	SignInActionTypeRedirect        SignInActionType = "redirect"
 	SignInActionTypeCollect         SignInActionType = "collect"
 	SignInActionTypeConsent         SignInActionType = "consent"
+	SignInActionTypeSkip            SignInActionType = "skip"
 )
 
 // AllValues returns all SignInActionType values.
@@ -127748,6 +127797,7 @@ func (SignInActionType) AllValues() []SignInActionType {
 		SignInActionTypeRedirect,
 		SignInActionTypeCollect,
 		SignInActionTypeConsent,
+		SignInActionTypeSkip,
 	}
 }
 
@@ -127765,6 +127815,8 @@ func (s SignInActionType) MarshalText() ([]byte, error) {
 	case SignInActionTypeCollect:
 		return []byte(s), nil
 	case SignInActionTypeConsent:
+		return []byte(s), nil
+	case SignInActionTypeSkip:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -127791,6 +127843,9 @@ func (s *SignInActionType) UnmarshalText(data []byte) error {
 		return nil
 	case SignInActionTypeConsent:
 		*s = SignInActionTypeConsent
+		return nil
+	case SignInActionTypeSkip:
+		*s = SignInActionTypeSkip
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -128609,6 +128664,16 @@ type SignInResponse struct {
 	// person choose. Until a first proof succeeded they depend on the project only and say nothing about
 	// the person signing in. Empty once `state` is `done`.
 	Actions []SignInAction `json:"actions"`
+	// Why you still have to ask a person who is known, for the words on your page:
+	//
+	//  - `second_factor`: one proof is not enough for this project.
+	//  - `account_exists`: the provider named somebody who has an account here. They sign in to it with
+	//    one of its own methods.
+	//  - `proof_again`: the person is signed in, and has to show that it is still them.
+	Reason OptSignInResponseReason `json:"reason"`
+	// Whether a stranger can create an account, so whether to link to your sign-up page. In the answer to
+	// `createSignIn`, and to a `verifySignIn` without a proof, until somebody is known.
+	SignUpOpen OptBool `json:"sign_up_open"`
 	// What to ask the person for, in this order: on a sign-up page, or for the action `collect`. The user
 	// schema decides it, with `x-sign-up`. Send the values as `attributes`.
 	Fields []SignInField `json:"fields"`
@@ -128624,7 +128689,8 @@ type SignInResponse struct {
 	HandoffToken OptString `json:"handoff_token"`
 	// When `handoff_token` can no longer be exchanged.
 	HandoffTokenExpiresAt OptDateTime `json:"handoff_token_expires_at"`
-	// How the project's login looks, in the first answer to a browser.
+	// How the project's login looks. A browser gets it when its page opens: in the first answer, and for a
+	// `verifySignIn` without a proof.
 	Branding OptBranding `json:"branding"`
 	// Where to send the browser when an application asked for this sign-in: back to that application, with
 	// the code or the refusal. Set the session's cookie first, because the person is signed in to your
@@ -128651,6 +128717,16 @@ func (s *SignInResponse) GetState() SignInResponseState {
 // GetActions returns the value of Actions.
 func (s *SignInResponse) GetActions() []SignInAction {
 	return s.Actions
+}
+
+// GetReason returns the value of Reason.
+func (s *SignInResponse) GetReason() OptSignInResponseReason {
+	return s.Reason
+}
+
+// GetSignUpOpen returns the value of SignUpOpen.
+func (s *SignInResponse) GetSignUpOpen() OptBool {
+	return s.SignUpOpen
 }
 
 // GetFields returns the value of Fields.
@@ -128721,6 +128797,16 @@ func (s *SignInResponse) SetState(val SignInResponseState) {
 // SetActions sets the value of Actions.
 func (s *SignInResponse) SetActions(val []SignInAction) {
 	s.Actions = val
+}
+
+// SetReason sets the value of Reason.
+func (s *SignInResponse) SetReason(val OptSignInResponseReason) {
+	s.Reason = val
+}
+
+// SetSignUpOpen sets the value of SignUpOpen.
+func (s *SignInResponse) SetSignUpOpen(val OptBool) {
+	s.SignUpOpen = val
 }
 
 // SetFields sets the value of Fields.
@@ -128895,6 +128981,60 @@ func (*SignInResponseHeaders) createSignInRes()         {}
 func (*SignInResponseHeaders) createSignUpRes()         {}
 func (*SignInResponseHeaders) verifyPlatformSignInRes() {}
 func (*SignInResponseHeaders) verifySignInRes()         {}
+
+// Why you still have to ask a person who is known, for the words on your page:
+//
+//   - `second_factor`: one proof is not enough for this project.
+//   - `account_exists`: the provider named somebody who has an account here. They sign in to it with
+//     one of its own methods.
+//   - `proof_again`: the person is signed in, and has to show that it is still them.
+type SignInResponseReason string
+
+const (
+	SignInResponseReasonSecondFactor  SignInResponseReason = "second_factor"
+	SignInResponseReasonAccountExists SignInResponseReason = "account_exists"
+	SignInResponseReasonProofAgain    SignInResponseReason = "proof_again"
+)
+
+// AllValues returns all SignInResponseReason values.
+func (SignInResponseReason) AllValues() []SignInResponseReason {
+	return []SignInResponseReason{
+		SignInResponseReasonSecondFactor,
+		SignInResponseReasonAccountExists,
+		SignInResponseReasonProofAgain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignInResponseReason) MarshalText() ([]byte, error) {
+	switch s {
+	case SignInResponseReasonSecondFactor:
+		return []byte(s), nil
+	case SignInResponseReasonAccountExists:
+		return []byte(s), nil
+	case SignInResponseReasonProofAgain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignInResponseReason) UnmarshalText(data []byte) error {
+	switch SignInResponseReason(data) {
+	case SignInResponseReasonSecondFactor:
+		*s = SignInResponseReasonSecondFactor
+		return nil
+	case SignInResponseReasonAccountExists:
+		*s = SignInResponseReasonAccountExists
+		return nil
+	case SignInResponseReasonProofAgain:
+		*s = SignInResponseReasonProofAgain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // What the application asks your page to open with. Only in the first answer, and only a wish: the
 // person may do something else.
@@ -145540,9 +145680,10 @@ func NewUserNotFoundVerifySignInNotFound(v UserNotFound) VerifySignInNotFound {
 func (*VerifySignInNotFound) verifyPlatformSignInRes() {}
 func (*VerifySignInNotFound) verifySignInRes()         {}
 
-// The next step of a sign-in in progress. Send one of `password`, `passkey`, `redirect`, `attributes`
-// and `consent`, whichever action the person chose. Send none of them after the person comes back from
-// an identity provider. `origin` and `client` go with the project secret, as in `createSignIn`.
+// The next step of a sign-in in progress. Send one of `password`, `passkey`, `redirect`, `attributes`,
+// `consent` and `skip`, whichever action the person chose. Send none of them after the person comes
+// back from an identity provider, or when your page was loaded again. `origin` and `client` go with
+// the project secret, as in `createSignIn`.
 // Ref: #
 type VerifySignInRequest struct {
 	Origin OptAppOrigin    `json:"origin"`
@@ -145557,6 +145698,8 @@ type VerifySignInRequest struct {
 	// What the person entered for the action `collect`. It creates the account, tied to the provider they
 	// came back from.
 	Attributes OptVerifySignInRequestAttributes `json:"attributes"`
+	// `true` when the person chose the action `skip`: signs them in without the rest.
+	Skip OptBool `json:"skip"`
 	// What the person answered to the action `consent`.
 	Consent OptVerifySignInRequestConsent `json:"consent"`
 }
@@ -145594,6 +145737,11 @@ func (s *VerifySignInRequest) GetRedirect() OptVerifySignInRequestRedirect {
 // GetAttributes returns the value of Attributes.
 func (s *VerifySignInRequest) GetAttributes() OptVerifySignInRequestAttributes {
 	return s.Attributes
+}
+
+// GetSkip returns the value of Skip.
+func (s *VerifySignInRequest) GetSkip() OptBool {
+	return s.Skip
 }
 
 // GetConsent returns the value of Consent.
@@ -145634,6 +145782,11 @@ func (s *VerifySignInRequest) SetRedirect(val OptVerifySignInRequestRedirect) {
 // SetAttributes sets the value of Attributes.
 func (s *VerifySignInRequest) SetAttributes(val OptVerifySignInRequestAttributes) {
 	s.Attributes = val
+}
+
+// SetSkip sets the value of Skip.
+func (s *VerifySignInRequest) SetSkip(val OptBool) {
+	s.Skip = val
 }
 
 // SetConsent sets the value of Consent.

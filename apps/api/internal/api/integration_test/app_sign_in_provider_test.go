@@ -107,6 +107,8 @@ func TestAppSignInWithProvider(t *testing.T) {
 
 		attempt := app.start(t, everyAction).AttemptID.Value
 		page := app.asks(t, app.throughProvider(t, attempt), api.SignInActionTypePassword)
+		assert.Equal(t, api.SignInResponseReasonAccountExists, page.Reason.Value)
+		assert.False(t, page.SignUpOpen.Set)
 		identifier := page.Actions[0].Identifier.Value
 		assert.Equal(t, email, identifier.Value.Value)
 		assert.True(t, identifier.ReadOnly.Value)

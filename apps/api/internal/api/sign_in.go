@@ -64,7 +64,7 @@ func (h Handler) CreateSignIn(ctx context.Context, req *api.CreateSignInRequest,
 	if err != nil {
 		return nil, err
 	}
-	return h.signInToAPI(ctx, in.ProjectID, page, true, result)
+	return h.signInToAPI(ctx, in.ProjectID, page, signInStarts, result)
 }
 
 // VerifySignIn takes the next step of a sign-in in progress.
@@ -91,18 +91,30 @@ func (h Handler) VerifySignIn(ctx context.Context, req *api.VerifySignInRequest,
 			return nil, domain.ErrRequestInvalid().WithParent(err)
 		}
 	}
-	result, err := h.signInService.Verify(ctx, string(params.AttemptID), service.SignInInput{
+	in := service.SignInInput{
 		ProjectID:  string(params.ProjectID),
 		SignInPage: page,
 		Proof:      proof,
 		Redirect:   redirect,
 		Attributes: attributes,
 		Consent:    signInConsent(req.Consent),
-	})
+		Skip:       req.Skip.Or(false),
+	}
+	result, err := h.signInService.Verify(ctx, string(params.AttemptID), in)
 	if err != nil {
 		return nil, userAttributesRequestInvalid(err)
 	}
-	return h.signInToAPI(ctx, string(params.ProjectID), page, false, result)
+	if !in.AsksOnly() {
+		return h.signInToAPI(ctx, in.ProjectID, page, signInGoesOn, result)
+	}
+	if page.InBrowser {
+		// The page was loaded again and looks as the release that serves it now
+		// says. The rules stay the ones the sign-in started with.
+		if ctx, err = h.resolveRuntime(ctx, in.ProjectID, page.Origin); err != nil {
+			return nil, err
+		}
+	}
+	return h.signInToAPI(ctx, in.ProjectID, page, signInResumes, result)
 }
 
 // signInAuthRequest is the application's request the page was opened for. The
@@ -210,7 +222,11 @@ func (h Handler) CreateSignUp(ctx context.Context, req *api.CreateSignUpRequest,
 	if err != nil {
 		return nil, userAttributesRequestInvalid(err)
 	}
-	return h.signInToAPI(ctx, string(params.ProjectID), page, attemptID == "", result)
+	stage := signInGoesOn
+	if attemptID == "" {
+		stage = signInStarts
+	}
+	return h.signInToAPI(ctx, string(params.ProjectID), page, stage, result)
 }
 
 // signInFromServer is what only an application's server says in the body. Of a
@@ -303,9 +319,21 @@ func signInCaller(ctx context.Context, projectID api.ProjectID, header string, s
 	return page, nil
 }
 
-// signInToAPI is the answer to the page or to the server behind it. first is set
-// for the call that started the sign-in.
-func (h Handler) signInToAPI(ctx context.Context, projectID string, page service.SignInPage, first bool, result *service.SignInResult) (*api.SignInResponseHeaders, error) {
+// signInStage is what a call means to the page that made it.
+type signInStage int
+
+const (
+	// signInStarts is the first call of a sign-in.
+	signInStarts signInStage = iota
+	// signInResumes is a page that was loaded again, or that the person came
+	// back to from a provider. It shows nothing yet.
+	signInResumes
+	// signInGoesOn is a page the person did something on.
+	signInGoesOn
+)
+
+// signInToAPI is the answer to the page or to the server behind it.
+func (h Handler) signInToAPI(ctx context.Context, projectID string, page service.SignInPage, stage signInStage, result *service.SignInResult) (*api.SignInResponseHeaders, error) {
 	answer := &api.SignInResponseHeaders{CacheControl: api.NewOptString(sessionStateCacheControl)}
 	out := &answer.Response
 	*out = api.SignInResponse{
@@ -334,6 +362,12 @@ func (h Handler) signInToAPI(ctx context.Context, projectID string, page service
 			out.StartWith.Value.Connection = api.NewOptString(start.Connection)
 		}
 	}
+	if result.Reason != "" {
+		out.Reason = api.NewOptSignInResponseReason(api.SignInResponseReason(result.Reason))
+	}
+	if result.SignUpOpen != nil {
+		out.SignUpOpen = api.NewOptBool(*result.SignUpOpen)
+	}
 	for i, action := range result.Actions {
 		shown, err := signInActionToAPI(page.Origin, action)
 		if err != nil {
@@ -352,7 +386,7 @@ func (h Handler) signInToAPI(ctx context.Context, projectID string, page service
 		out.Captcha = api.NewOptSignInResponseCaptcha(shown)
 	}
 	if page.InBrowser {
-		return answer, h.answerBrowser(ctx, projectID, page, first, result, answer)
+		return answer, h.answerBrowser(ctx, projectID, page, stage, result, answer)
 	}
 	if result.Session == nil {
 		return answer, nil
@@ -372,18 +406,20 @@ func (h Handler) signInToAPI(ctx context.Context, projectID string, page service
 
 // answerBrowser adds what only the login page itself gets: its cookies, what its
 // server exchanges for the session, and how the page looks.
-func (h Handler) answerBrowser(ctx context.Context, projectID string, page service.SignInPage, first bool, result *service.SignInResult, answer *api.SignInResponseHeaders) error {
+func (h Handler) answerBrowser(ctx context.Context, projectID string, page service.SignInPage, stage signInStage, result *service.SignInResult, answer *api.SignInResponseHeaders) error {
 	secure := cookieSecure(page.Origin)
 	switch {
-	case !result.Done() && first:
+	case !result.Done() && stage == signInStarts:
 		started, err := h.startSignInCookies(ctx, projectID, result.ID, secure)
 		if err != nil {
 			return err
 		}
 		answer.SetCookie = started
-		answer.Response.Branding = api.NewOptBranding(h.resolveBranding(ctx, projectID))
-	case result.Done() && !first:
+	case result.Done() && stage != signInStarts:
 		answer.SetCookie = []string{signInCookie(signInCookiePrefix(secure)+result.ID, "", secure)}
+	}
+	if !result.Done() && stage != signInGoesOn {
+		answer.Response.Branding = api.NewOptBranding(h.resolveBranding(ctx, projectID))
 	}
 	for i := range answer.Response.Actions {
 		if cookie, ok := answer.Response.Actions[i].SetCookie.Get(); ok {

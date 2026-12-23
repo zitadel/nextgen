@@ -24,6 +24,24 @@ const (
 	// SignInActionConsent asks whether the application that sent the person here
 	// may do what it asks for.
 	SignInActionConsent SignInActionType = "consent"
+	// SignInActionSkip finishes the sign-in without the other actions, which are
+	// an offer then.
+	SignInActionSkip SignInActionType = "skip"
+)
+
+// SignInReason is why a sign-in asks a person it knows for more.
+type SignInReason string
+
+const (
+	// SignInReasonSecondFactor is a rule of the project that one proof does not
+	// meet.
+	SignInReasonSecondFactor SignInReason = "second_factor"
+	// SignInReasonAccountExists is a provider account that carries the data of
+	// an account somebody has. Its owner proves that it is theirs.
+	SignInReasonAccountExists SignInReason = "account_exists"
+	// SignInReasonProofAgain is a session whose person has to show that it is
+	// still them.
+	SignInReasonProofAgain SignInReason = "proof_again"
 )
 
 // ErrSignInRefused is the one answer to an identifier nobody has, a wrong

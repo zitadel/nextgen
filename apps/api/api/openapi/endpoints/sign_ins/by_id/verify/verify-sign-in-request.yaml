@@ -3,9 +3,10 @@ type: object
 additionalProperties: false
 description: |
   The next step of a sign-in in progress. Send one of `password`, `passkey`,
-  `redirect`, `attributes` and `consent`, whichever action the person chose. Send none of
-  them after the person comes back from an identity provider. `origin` and
-  `client` go with the project secret, as in `createSignIn`.
+  `redirect`, `attributes`, `consent` and `skip`, whichever action the person
+  chose. Send none of them after the person comes back from an identity
+  provider, or when your page was loaded again. `origin` and `client` go with
+  the project secret, as in `createSignIn`.
 properties:
   origin:
     $ref: ../../app-origin.yaml
@@ -54,6 +55,11 @@ properties:
     description: |
       What the person entered for the action `collect`. It creates the account,
       tied to the provider they came back from.
+  skip:
+    type: boolean
+    description: |
+      `true` when the person chose the action `skip`: signs them in without the
+      rest.
   consent:
     title: SignInConsent
     type: object

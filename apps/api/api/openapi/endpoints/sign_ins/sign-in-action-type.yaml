@@ -7,6 +7,7 @@ enum:
   - redirect
   - collect
   - consent
+  - skip
 description: |
   - `password`: ask for the login name and the password. Without an `identifier`
     on the action, the person is known already: ask for the password only.
@@ -15,10 +16,13 @@ description: |
   - `passkey_register`: set up a new passkey, with
     `navigator.credentials.create`. You get it for a sign-up without a
     password, or because the project requires a second factor and the person
-    has none.
+    has none. Together with `skip`, it is an offer.
   - `redirect`: sign in with the identity provider in `connection`. One action
     per provider.
   - `collect`: the provider did not say everything an account needs. Ask for
     the `fields` of the answer.
   - `consent`: another application asked for this sign-in. Ask the person to
     allow what the action's `scopes` say.
+  - `skip`: the person has done enough and is only offered the other actions,
+    for example a passkey after they signed in with their password. You get no
+    offers unless you list `skip` in `can`.

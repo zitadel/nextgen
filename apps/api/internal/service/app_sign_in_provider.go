@@ -366,7 +366,10 @@ func (s *signInService) askOwner(ctx context.Context, origin url.URL, attempt *d
 	}); err != nil {
 		return nil, err
 	}
-	return actions.result(attempt)
+	if marker != nil {
+		return actions.because(domain.SignInReasonAccountExists, attempt)
+	}
+	return actions.because(domain.SignInReasonProofAgain, attempt)
 }
 
 // provingConnections tells the providers that can prove a known person: every

@@ -191,6 +191,16 @@ func (l *actionList) wants(action domain.SignInActionType) bool {
 
 func (l *actionList) add(action SignInAction) { l.actions = append(l.actions, action) }
 
+// because is [actionList.result] for a person who is known.
+func (l *actionList) because(reason domain.SignInReason, attempt *domain.AuthAttempt) (*SignInResult, error) {
+	result, err := l.result(attempt)
+	if err != nil {
+		return nil, err
+	}
+	result.Reason = reason
+	return result, nil
+}
+
 // result is the answer with these actions. It refuses a sign-in whose page can
 // show none of them, and one nobody can finish.
 func (l *actionList) result(attempt *domain.AuthAttempt) (*SignInResult, error) {

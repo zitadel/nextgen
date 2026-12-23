@@ -176,12 +176,13 @@ func TestBrowserSignIn(t *testing.T) {
 		assert.Empty(t, person.cookies)
 	})
 
-	t.Run("the first answer says how the page looks", func(t *testing.T) {
+	t.Run("a page that opens is told how it looks", func(t *testing.T) {
 		t.Parallel()
 		person := app.visitor()
-		page := person.start(t, map[string]any{})
+		page := person.start(t, map[string]any{"can": []string{"password", "passkey_register", "skip"}})
 		assert.True(t, page.Branding.Set)
-		assert.False(t, person.verify(t, page.AttemptID.Value, map[string]any{}).Branding.Set)
+		assert.Equal(t, page.Branding, person.verify(t, page.AttemptID.Value, map[string]any{}).Branding, "it was loaded again")
+		assert.False(t, person.verify(t, page.AttemptID.Value, proof).Branding.Set)
 		assert.False(t, app.startSignIn(t).Branding.Set, "a server draws its own pages")
 	})
 

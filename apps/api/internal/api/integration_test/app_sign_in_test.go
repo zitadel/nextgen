@@ -58,6 +58,9 @@ func TestAppSignIn(t *testing.T) {
 		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(false)})
 		app.refused(t, app.signUp(t, email, password, ""), "sign_up.closed")
 		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{}), "sign_up.closed")
+		start := app.startSignIn(t)
+		assert.Equal(t, api.NewOptBool(false), start.SignUpOpen, "a page has to know that before it links to one")
+		assert.Equal(t, api.NewOptBool(false), app.verify(t, start.AttemptID.Value, "").(*api.SignInResponse).SignUpOpen)
 	})
 
 	t.Run("the built-in captcha is solved for the sign-up that asked", func(t *testing.T) {
@@ -144,15 +147,70 @@ func TestAppSignIn(t *testing.T) {
 		authenticator, credential := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
 
 		step := app.asks(t, app.signUp(t, email, password, helpers.TurnstileToken+"3"), api.SignInActionTypePasskeyRegister)
+		assert.Equal(t, api.SignInResponseReasonSecondFactor, step.Reason.Value)
+		assert.False(t, step.SignUpOpen.Set)
 		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
 		app.done(t, app.verify(t, step.AttemptID.Value, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
 		authenticator.AddCredential(credential)
 
 		step = app.asks(t, app.signIn(t, email, password), api.SignInActionTypePasskey)
+		assert.Equal(t, api.SignInResponseReasonSecondFactor, step.Reason.Value)
+		assert.False(t, step.SignUpOpen.Set)
 		request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
 		app.done(t, app.verify(t, step.AttemptID.Value, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *request)))
+	})
+
+	t.Run("a passkey is offered after a password, and can be skipped", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
+		page := app.askSignUp(t)
+		app.done(t, app.createSignUp(t, &api.CreateSignUpRequest{
+			AttemptID:  page.AttemptID,
+			Attributes: signUpEmail(email),
+			Password:   api.NewOptString(password),
+			Captcha:    api.NewOptString(solveCaptcha(t, page)),
+		}))
+		skip := &api.VerifySignInRequest{Skip: api.NewOptBool(true)}
+		can := append(api.SignInCan{api.SignInActionTypeSkip}, api.SignInActionTypePassword, api.SignInActionTypePasskey, api.SignInActionTypePasskeyRegister)
+		start := app.start(t, can)
+		assert.Equal(t, api.NewOptBool(true), start.SignUpOpen)
+		attempt := start.AttemptID.Value
+		app.refused(t, app.verifySignIn(t, attempt, skip), "att.invalid_state")
+
+		offered := []api.SignInActionType{api.SignInActionTypePasskeyRegister, api.SignInActionTypeSkip}
+		offer := app.prove(t, attempt, email, password).(*api.SignInResponse)
+		assert.Equal(t, offered, actionTypes(offer))
+		assert.False(t, offer.Reason.Set)
+		assert.False(t, offer.SessionToken.Set)
+		app.done(t, app.verifySignIn(t, attempt, skip))
+
+		attempt = app.start(t, can).AttemptID.Value
+		app.prove(t, attempt, email, password)
+		offer = app.verify(t, attempt, "").(*api.SignInResponse)
+		require.Equal(t, offered, actionTypes(offer), "the page was loaded again")
+		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, offer.Actions[0].Options))
+		require.NoError(t, err)
+		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
+		app.done(t, app.verify(t, attempt, virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *creation)))
+		app.done(t, app.prove(t, app.start(t, can).AttemptID.Value, email, password))
+	})
+
+	t.Run("a second factor cannot be skipped", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{
+			Challenge: api.NewOptUserCreateConfigChallenge(api.UserCreateConfigChallengeTurnstile),
+		}, publishMFAPolicies)
+		app.setCaptchaSecret(t)
+		res := app.createSignUp(t, &api.CreateSignUpRequest{
+			Can:        api.SignInCan{api.SignInActionTypePassword, api.SignInActionTypePasskeyRegister, api.SignInActionTypeSkip},
+			Attributes: signUpEmail(email),
+			Password:   api.NewOptString(password),
+			Captcha:    api.NewOptString(helpers.TurnstileToken + "4"),
+		})
+		step := app.asks(t, res, api.SignInActionTypePasskeyRegister)
+		app.refused(t, app.verifySignIn(t, step.AttemptID.Value, &api.VerifySignInRequest{Skip: api.NewOptBool(true)}), "att.invalid_state")
 	})
 
 	t.Run("a second factor is set up in a sign-in that first offered a passkey", func(t *testing.T) {
