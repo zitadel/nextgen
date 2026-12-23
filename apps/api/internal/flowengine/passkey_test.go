@@ -1649,11 +1649,11 @@ func TestFlowStateMachine_Process_PasskeyRegisterExternalSignInNotRecent(t *test
 			if tt.wantRedirect || tt.issueErr != nil {
 				w.ssoRedirects.EXPECT().
 					Issue(gomock.Any(), flowengine.IssueSSORedirectInput{
-						ProjectID:     testProjectID,
-						AttemptID:     "attempt-1",
-						ProviderSlug:  "google",
-						FlowSSOReturn: *ssoSubmitReturn,
-						MaxAge:        new(0),
+						ProjectID:      testProjectID,
+						AttemptID:      "attempt-1",
+						ProviderSlug:   "google",
+						FlowSSOReturn:  *ssoSubmitReturn,
+						Reauthenticate: true,
 					}).
 					Return(flowengine.SSORedirectOutput{RedirectURL: "https://accounts.google.com/authorize?state=abc", BindingNonce: "nonce-1"}, tt.issueErr)
 			}

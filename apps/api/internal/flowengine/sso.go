@@ -670,23 +670,23 @@ func (r *Runtime) processSSO(pc *processCtx) (StepResult, error) {
 	if in.SSOReturn == nil {
 		return StepResult{}, fmt.Errorf("%w: sso return params missing", domain.ErrFlowIntegrity())
 	}
-	return r.redirectToSSOProvider(pc, in.SSOProvider.ID, *in.SSOReturn, nil)
+	return r.redirectToSSOProvider(pc, in.SSOProvider.ID, *in.SSOReturn, false)
 }
 
 // redirectToSSOProvider issues the redirect to the provider slug names and
-// emits the redirect step. maxAge is the max_age the provider is sent; a trip
-// with one is the engine's, for the flow's user to sign in again.
-func (r *Runtime) redirectToSSOProvider(pc *processCtx, slug string, ssoReturn domain.FlowSSOReturn, maxAge *int) (StepResult, error) {
+// emits the redirect step. A reauth trip is the engine's, for the flow's user
+// to sign in again: the provider is sent max_age=0.
+func (r *Runtime) redirectToSSOProvider(pc *processCtx, slug string, ssoReturn domain.FlowSSOReturn, reauth bool) (StepResult, error) {
 	// Leaving for the provider abandons any pending ceremony; without this
 	// the stale challenge re-attaches on the next render (the mismatch
 	// cleanup in [takeInputs] never runs on this path).
 	pc.state.ClearPendingChallenge()
 	out, err := r.ssoRedirects.Issue(pc.ctx, IssueSSORedirectInput{
-		ProjectID:     pc.state.ProjectID,
-		AttemptID:     pc.state.AuthAttemptID,
-		ProviderSlug:  slug,
-		FlowSSOReturn: ssoReturn,
-		MaxAge:        maxAge,
+		ProjectID:      pc.state.ProjectID,
+		AttemptID:      pc.state.AuthAttemptID,
+		ProviderSlug:   slug,
+		FlowSSOReturn:  ssoReturn,
+		Reauthenticate: reauth,
 	})
 	switch {
 	case errors.Is(err, domain.ErrIDPConnectionNotFound()):
@@ -701,7 +701,7 @@ func (r *Runtime) redirectToSSOProvider(pc *processCtx, slug string, ssoReturn d
 	case err != nil:
 		return StepResult{}, err
 	}
-	pc.state.SSOProviderID, pc.state.SSOReauth = slug, maxAge != nil
+	pc.state.SSOProviderID, pc.state.SSOReauth = slug, reauth
 	pc.state.IssuedAt = r.now()
 	return StepResult{
 		State: pc.state,

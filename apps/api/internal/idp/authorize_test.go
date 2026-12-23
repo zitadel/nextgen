@@ -67,34 +67,10 @@ func TestNewAuthorizeRedirect(t *testing.T) {
 		wantErr      error
 	}{
 		{
-			name:       "max_age=0 of the request is sent over a larger static one",
+			name:       "a reauthentication sends max_age=0 over a static one",
 			conn:       withStaticMaxAge("3600"),
-			req:        AuthorizeRequest{State: "state-1", Nonce: "nonce-1", MaxAge: new(0)},
+			req:        AuthorizeRequest{State: "state-1", Nonce: "nonce-1", Reauthenticate: true},
 			wantParams: withMaxAge("0"),
-			wantRedirect: AuthorizeRedirect{
-				State:       "state-1",
-				Nonce:       "nonce-1",
-				RedirectURI: redirectURI,
-				RevisionID:  "connrev_1",
-			},
-		},
-		{
-			name:       "a smaller static max_age is sent over the request's",
-			conn:       withStaticMaxAge("3600"),
-			req:        AuthorizeRequest{State: "state-1", Nonce: "nonce-1", MaxAge: new(86400)},
-			wantParams: withMaxAge("3600"),
-			wantRedirect: AuthorizeRedirect{
-				State:       "state-1",
-				Nonce:       "nonce-1",
-				RedirectURI: redirectURI,
-				RevisionID:  "connrev_1",
-			},
-		},
-		{
-			name:       "a static max_age that is no number gives way to the request's",
-			conn:       withStaticMaxAge("an hour"),
-			req:        AuthorizeRequest{State: "state-1", Nonce: "nonce-1", MaxAge: new(300)},
-			wantParams: withMaxAge("300"),
 			wantRedirect: AuthorizeRedirect{
 				State:       "state-1",
 				Nonce:       "nonce-1",
@@ -155,18 +131,6 @@ func TestNewAuthorizeRedirect(t *testing.T) {
 				PKCEVerifier: "verifier-1",
 				RedirectURI:  redirectURI,
 				RevisionID:   "connrev_1",
-			},
-		},
-		{
-			name:       "a negative static max_age gives way to the request's",
-			conn:       withStaticMaxAge("-1"),
-			req:        AuthorizeRequest{State: "state-1", Nonce: "nonce-1", MaxAge: new(300)},
-			wantParams: withMaxAge("300"),
-			wantRedirect: AuthorizeRedirect{
-				State:       "state-1",
-				Nonce:       "nonce-1",
-				RedirectURI: redirectURI,
-				RevisionID:  "connrev_1",
 			},
 		},
 		{

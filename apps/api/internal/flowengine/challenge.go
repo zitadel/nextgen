@@ -83,7 +83,7 @@ func (r *Runtime) issueChallenge(pc *processCtx, method string, resolved, fields
 		refusal, _ := errors.AsType[domain.Error](err)
 		details, _ := refusal.Details.(map[string]any)
 		if details["reason"] == domain.PasskeyEnrollmentRefusedExternalSignInNotRecent && pc.in.SSOReturn != nil && state.SSOProviderID != "" {
-			return r.redirectToSSOProvider(pc, state.SSOProviderID, *pc.in.SSOReturn, new(0))
+			return r.redirectToSSOProvider(pc, state.SSOProviderID, *pc.in.SSOReturn, true)
 		}
 		// An enrollment for a user who completed no check that counts for it
 		// in this attempt: the step stays, so the user completes one and asks
