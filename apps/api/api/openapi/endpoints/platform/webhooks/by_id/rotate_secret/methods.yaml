@@ -16,6 +16,9 @@ post:
     rotation within those 24 hours drops the older of the two secrets at
     once.
 
+    The rotation records a `webhook.secret_rotated` event, which holds
+    neither secret.
+
     A repeated request rotates again. After a lost response that means the
     secret nobody received becomes the previous one, and the secret the
     endpoint still verifies with stops being valid at once. Give the
@@ -75,9 +78,9 @@ post:
       $ref: ../../../../webhooks/by_id/rotate_secret/errors/rotateWebhookSecret-not-found.yaml
       description: Webhook or project not found.
     '400':
-      $ref: ../../../../../components/responses/bad-request-response.yaml
+      $ref: ../../../../webhooks/by_id/rotate_secret/errors/rotateWebhookSecret-bad-request.yaml
     '500':
-      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+      $ref: ../../../../webhooks/by_id/rotate_secret/errors/rotateWebhookSecret-internal-server-error.yaml
     '501':
       $ref: ../../../../../components/responses/not-implemented-response.yaml
     '503':

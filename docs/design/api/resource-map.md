@@ -23,7 +23,6 @@ A project is a tenant / deployment. One project is reserved as the **platform pr
 /projects/{id}/origins/remove
 /projects/{id}/signing_keys
 /projects/{id}/api_keys
-/projects/{id}/webhooks
 ```
 
 Branding is project-scoped but flat by revision id — see [Branding](#branding).
@@ -287,6 +286,27 @@ the event, not recomputed membership. See [ADR 049](../../adrs/049-events-api-re
 `category=admin` covers admin and configuration changes (formerly sketched as
 `/audit_events`). `category=auth` and `category=session` cover sign-in, token,
 and session lifecycle events.
+
+---
+
+## Webhooks
+
+The URLs a project's events are sent to ([ADR 103](../../adrs/103-project-webhooks.md)).
+The paths are flat and every operation names the project in `project_id`. A
+webhook is not registered in `resource_scope_index`: the project decides
+access. The server stores webhooks and does not deliver to them yet.
+
+```http
+POST   /projects/{project_id}/webhooks                             # returns the signing secret, this once
+GET    /projects/{project_id}/webhooks                             # newest first
+GET    /projects/{project_id}/webhooks/{webhook_id}
+PATCH  /projects/{project_id}/webhooks/{webhook_id}                # url, description, event_types, enabled
+DELETE /projects/{project_id}/webhooks/{webhook_id}                # removes the row
+POST   /projects/{project_id}/webhooks/{webhook_id}/rotate_secret  # returns the new secret, this once
+```
+
+Permission names in
+[`system-permission-catalog.md`](system-permission-catalog.md#project-scoped-configuration).
 
 ---
 

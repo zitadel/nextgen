@@ -12725,7 +12725,7 @@ func decodeCreatePlatformWebhookResponse(resp *http.Response) (res CreatePlatfor
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response InternalServerErrorResponse
+			var response CreateWebhookInternalServerError
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -16562,7 +16562,7 @@ func decodeCreateWebhookResponse(resp *http.Response) (res CreateWebhookRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response InternalServerErrorResponse
+			var response CreateWebhookInternalServerError
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -20620,7 +20620,7 @@ func decodeDeletePlatformWebhookResponse(resp *http.Response) (res DeletePlatfor
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response BadRequestResponse
+			var response DeleteWebhookBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -22466,7 +22466,7 @@ func decodeDeleteWebhookResponse(resp *http.Response) (res DeleteWebhookRes, _ e
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response BadRequestResponse
+			var response DeleteWebhookBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -80058,7 +80058,7 @@ func decodeRotatePlatformWebhookSecretResponse(resp *http.Response) (res RotateP
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response BadRequestResponse
+			var response RotateWebhookSecretBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -80198,7 +80198,7 @@ func decodeRotatePlatformWebhookSecretResponse(resp *http.Response) (res RotateP
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response InternalServerErrorResponse
+			var response RotateWebhookSecretInternalServerError
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -80395,7 +80395,7 @@ func decodeRotateWebhookSecretResponse(resp *http.Response) (res RotateWebhookSe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response BadRequestResponse
+			var response RotateWebhookSecretBadRequest
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -80535,7 +80535,7 @@ func decodeRotateWebhookSecretResponse(resp *http.Response) (res RotateWebhookSe
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response InternalServerErrorResponse
+			var response RotateWebhookSecretInternalServerError
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err

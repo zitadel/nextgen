@@ -15618,8 +15618,6 @@ func NewReqInvalidBadRequestResponse(v ReqInvalid) BadRequestResponse {
 	return s
 }
 
-func (*BadRequestResponse) deletePlatformWebhookRes()           {}
-func (*BadRequestResponse) deleteWebhookRes()                   {}
 func (*BadRequestResponse) getApplicationRes()                  {}
 func (*BadRequestResponse) getApplicationRevisionRes()          {}
 func (*BadRequestResponse) getAuthAttemptRes()                  {}
@@ -15728,8 +15726,6 @@ func (*BadRequestResponse) queryPlatformTeamsRes()              {}
 func (*BadRequestResponse) queryPlatformUsersRes()              {}
 func (*BadRequestResponse) queryTeamsRes()                      {}
 func (*BadRequestResponse) queryUsersRes()                      {}
-func (*BadRequestResponse) rotatePlatformWebhookSecretRes()     {}
-func (*BadRequestResponse) rotateWebhookSecretRes()             {}
 
 // The request body for beginning a WebAuthn registration ceremony for the user.
 //
@@ -35181,6 +35177,7 @@ func (s *CreateUserRequestAttributes) init() CreateUserRequestAttributes {
 type CreateWebhookBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
 	Type           CreateWebhookBadRequestType
+	EvtInvalid     EvtInvalid
 	ReqInvalid     ReqInvalid
 	WebhookInvalid WebhookInvalid
 }
@@ -35190,9 +35187,15 @@ type CreateWebhookBadRequestType string
 
 // Possible values for CreateWebhookBadRequestType.
 const (
+	EvtInvalidCreateWebhookBadRequest     CreateWebhookBadRequestType = "evt.invalid"
 	ReqInvalidCreateWebhookBadRequest     CreateWebhookBadRequestType = "req.invalid"
 	WebhookInvalidCreateWebhookBadRequest CreateWebhookBadRequestType = "webhook.invalid"
 )
+
+// IsEvtInvalid reports whether CreateWebhookBadRequest is EvtInvalid.
+func (s CreateWebhookBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateWebhookBadRequest
+}
 
 // IsReqInvalid reports whether CreateWebhookBadRequest is ReqInvalid.
 func (s CreateWebhookBadRequest) IsReqInvalid() bool {
@@ -35202,6 +35205,27 @@ func (s CreateWebhookBadRequest) IsReqInvalid() bool {
 // IsWebhookInvalid reports whether CreateWebhookBadRequest is WebhookInvalid.
 func (s CreateWebhookBadRequest) IsWebhookInvalid() bool {
 	return s.Type == WebhookInvalidCreateWebhookBadRequest
+}
+
+// SetEvtInvalid sets CreateWebhookBadRequest to EvtInvalid.
+func (s *CreateWebhookBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateWebhookBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateWebhookBadRequest is EvtInvalid.
+func (s CreateWebhookBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateWebhookBadRequest returns new CreateWebhookBadRequest from EvtInvalid.
+func NewEvtInvalidCreateWebhookBadRequest(v EvtInvalid) CreateWebhookBadRequest {
+	var s CreateWebhookBadRequest
+	s.SetEvtInvalid(v)
+	return s
 }
 
 // SetReqInvalid sets CreateWebhookBadRequest to ReqInvalid.
@@ -35420,6 +35444,162 @@ func NewWebhookPermissionDeniedCreateWebhookForbidden(v WebhookPermissionDenied)
 
 func (*CreateWebhookForbidden) createPlatformWebhookRes() {}
 func (*CreateWebhookForbidden) createWebhookRes()         {}
+
+// CreateWebhookInternalServerError represents sum type.
+type CreateWebhookInternalServerError struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                CreateWebhookInternalServerErrorType
+	EncKeyDecryptFailed EncKeyDecryptFailed
+	EncKeyEncryptFailed EncKeyEncryptFailed
+	Internal            Internal
+	TknInvalid          TknInvalid
+	EncKeyUnknownAlg    EncKeyUnknownAlg
+}
+
+// CreateWebhookInternalServerErrorType is oneOf type of CreateWebhookInternalServerError.
+type CreateWebhookInternalServerErrorType string
+
+// Possible values for CreateWebhookInternalServerErrorType.
+const (
+	EncKeyDecryptFailedCreateWebhookInternalServerError CreateWebhookInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedCreateWebhookInternalServerError CreateWebhookInternalServerErrorType = "enc_key.encrypt_failed"
+	InternalCreateWebhookInternalServerError            CreateWebhookInternalServerErrorType = "internal"
+	TknInvalidCreateWebhookInternalServerError          CreateWebhookInternalServerErrorType = "tkn.invalid"
+	EncKeyUnknownAlgCreateWebhookInternalServerError    CreateWebhookInternalServerErrorType = "enc_key.unknown_alg"
+)
+
+// IsEncKeyDecryptFailed reports whether CreateWebhookInternalServerError is EncKeyDecryptFailed.
+func (s CreateWebhookInternalServerError) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedCreateWebhookInternalServerError
+}
+
+// IsEncKeyEncryptFailed reports whether CreateWebhookInternalServerError is EncKeyEncryptFailed.
+func (s CreateWebhookInternalServerError) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedCreateWebhookInternalServerError
+}
+
+// IsInternal reports whether CreateWebhookInternalServerError is Internal.
+func (s CreateWebhookInternalServerError) IsInternal() bool {
+	return s.Type == InternalCreateWebhookInternalServerError
+}
+
+// IsTknInvalid reports whether CreateWebhookInternalServerError is TknInvalid.
+func (s CreateWebhookInternalServerError) IsTknInvalid() bool {
+	return s.Type == TknInvalidCreateWebhookInternalServerError
+}
+
+// IsEncKeyUnknownAlg reports whether CreateWebhookInternalServerError is EncKeyUnknownAlg.
+func (s CreateWebhookInternalServerError) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgCreateWebhookInternalServerError
+}
+
+// SetEncKeyDecryptFailed sets CreateWebhookInternalServerError to EncKeyDecryptFailed.
+func (s *CreateWebhookInternalServerError) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedCreateWebhookInternalServerError
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if CreateWebhookInternalServerError is EncKeyDecryptFailed.
+func (s CreateWebhookInternalServerError) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedCreateWebhookInternalServerError returns new CreateWebhookInternalServerError from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedCreateWebhookInternalServerError(v EncKeyDecryptFailed) CreateWebhookInternalServerError {
+	var s CreateWebhookInternalServerError
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetEncKeyEncryptFailed sets CreateWebhookInternalServerError to EncKeyEncryptFailed.
+func (s *CreateWebhookInternalServerError) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedCreateWebhookInternalServerError
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if CreateWebhookInternalServerError is EncKeyEncryptFailed.
+func (s CreateWebhookInternalServerError) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedCreateWebhookInternalServerError returns new CreateWebhookInternalServerError from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedCreateWebhookInternalServerError(v EncKeyEncryptFailed) CreateWebhookInternalServerError {
+	var s CreateWebhookInternalServerError
+	s.SetEncKeyEncryptFailed(v)
+	return s
+}
+
+// SetInternal sets CreateWebhookInternalServerError to Internal.
+func (s *CreateWebhookInternalServerError) SetInternal(v Internal) {
+	s.Type = InternalCreateWebhookInternalServerError
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if CreateWebhookInternalServerError is Internal.
+func (s CreateWebhookInternalServerError) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalCreateWebhookInternalServerError returns new CreateWebhookInternalServerError from Internal.
+func NewInternalCreateWebhookInternalServerError(v Internal) CreateWebhookInternalServerError {
+	var s CreateWebhookInternalServerError
+	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets CreateWebhookInternalServerError to TknInvalid.
+func (s *CreateWebhookInternalServerError) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidCreateWebhookInternalServerError
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if CreateWebhookInternalServerError is TknInvalid.
+func (s CreateWebhookInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidCreateWebhookInternalServerError returns new CreateWebhookInternalServerError from TknInvalid.
+func NewTknInvalidCreateWebhookInternalServerError(v TknInvalid) CreateWebhookInternalServerError {
+	var s CreateWebhookInternalServerError
+	s.SetTknInvalid(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets CreateWebhookInternalServerError to EncKeyUnknownAlg.
+func (s *CreateWebhookInternalServerError) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgCreateWebhookInternalServerError
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if CreateWebhookInternalServerError is EncKeyUnknownAlg.
+func (s CreateWebhookInternalServerError) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgCreateWebhookInternalServerError returns new CreateWebhookInternalServerError from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgCreateWebhookInternalServerError(v EncKeyUnknownAlg) CreateWebhookInternalServerError {
+	var s CreateWebhookInternalServerError
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+func (*CreateWebhookInternalServerError) createPlatformWebhookRes() {}
+func (*CreateWebhookInternalServerError) createWebhookRes()         {}
 
 // CreateWebhookNotFound represents sum type.
 type CreateWebhookNotFound struct {
@@ -39094,6 +39274,78 @@ func NewVarNotFoundDeleteVariableNotFound(v VarNotFound) DeleteVariableNotFound 
 func (*DeleteVariableNotFound) deletePlatformVariableRes() {}
 func (*DeleteVariableNotFound) deleteVariableRes()         {}
 
+// DeleteWebhookBadRequest represents sum type.
+type DeleteWebhookBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       DeleteWebhookBadRequestType
+	EvtInvalid EvtInvalid
+	ReqInvalid ReqInvalid
+}
+
+// DeleteWebhookBadRequestType is oneOf type of DeleteWebhookBadRequest.
+type DeleteWebhookBadRequestType string
+
+// Possible values for DeleteWebhookBadRequestType.
+const (
+	EvtInvalidDeleteWebhookBadRequest DeleteWebhookBadRequestType = "evt.invalid"
+	ReqInvalidDeleteWebhookBadRequest DeleteWebhookBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether DeleteWebhookBadRequest is EvtInvalid.
+func (s DeleteWebhookBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeleteWebhookBadRequest
+}
+
+// IsReqInvalid reports whether DeleteWebhookBadRequest is ReqInvalid.
+func (s DeleteWebhookBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeleteWebhookBadRequest
+}
+
+// SetEvtInvalid sets DeleteWebhookBadRequest to EvtInvalid.
+func (s *DeleteWebhookBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeleteWebhookBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if DeleteWebhookBadRequest is EvtInvalid.
+func (s DeleteWebhookBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidDeleteWebhookBadRequest returns new DeleteWebhookBadRequest from EvtInvalid.
+func NewEvtInvalidDeleteWebhookBadRequest(v EvtInvalid) DeleteWebhookBadRequest {
+	var s DeleteWebhookBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets DeleteWebhookBadRequest to ReqInvalid.
+func (s *DeleteWebhookBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeleteWebhookBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if DeleteWebhookBadRequest is ReqInvalid.
+func (s DeleteWebhookBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidDeleteWebhookBadRequest returns new DeleteWebhookBadRequest from ReqInvalid.
+func NewReqInvalidDeleteWebhookBadRequest(v ReqInvalid) DeleteWebhookBadRequest {
+	var s DeleteWebhookBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*DeleteWebhookBadRequest) deletePlatformWebhookRes() {}
+func (*DeleteWebhookBadRequest) deleteWebhookRes()         {}
+
 // DeleteWebhookForbidden represents sum type.
 type DeleteWebhookForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -42150,6 +42402,10 @@ type Event struct {
 	UserUpdatedEvent                        UserUpdatedEvent
 	VariableRemovedEvent                    VariableRemovedEvent
 	VariableSetEvent                        VariableSetEvent
+	WebhookCreatedEvent                     WebhookCreatedEvent
+	WebhookDeletedEvent                     WebhookDeletedEvent
+	WebhookSecretRotatedEvent               WebhookSecretRotatedEvent
+	WebhookUpdatedEvent                     WebhookUpdatedEvent
 }
 
 // EventType is oneOf type of Event.
@@ -42228,6 +42484,10 @@ const (
 	UserUpdatedEventEvent                        EventType = "user.updated"
 	VariableRemovedEventEvent                    EventType = "variable.removed"
 	VariableSetEventEvent                        EventType = "variable.set"
+	WebhookCreatedEventEvent                     EventType = "webhook.created"
+	WebhookDeletedEventEvent                     EventType = "webhook.deleted"
+	WebhookSecretRotatedEventEvent               EventType = "webhook.secret_rotated"
+	WebhookUpdatedEventEvent                     EventType = "webhook.updated"
 )
 
 // IsApplicationClientSecretRotatedEvent reports whether Event is ApplicationClientSecretRotatedEvent.
@@ -42470,6 +42730,18 @@ func (s Event) IsVariableRemovedEvent() bool { return s.Type == VariableRemovedE
 
 // IsVariableSetEvent reports whether Event is VariableSetEvent.
 func (s Event) IsVariableSetEvent() bool { return s.Type == VariableSetEventEvent }
+
+// IsWebhookCreatedEvent reports whether Event is WebhookCreatedEvent.
+func (s Event) IsWebhookCreatedEvent() bool { return s.Type == WebhookCreatedEventEvent }
+
+// IsWebhookDeletedEvent reports whether Event is WebhookDeletedEvent.
+func (s Event) IsWebhookDeletedEvent() bool { return s.Type == WebhookDeletedEventEvent }
+
+// IsWebhookSecretRotatedEvent reports whether Event is WebhookSecretRotatedEvent.
+func (s Event) IsWebhookSecretRotatedEvent() bool { return s.Type == WebhookSecretRotatedEventEvent }
+
+// IsWebhookUpdatedEvent reports whether Event is WebhookUpdatedEvent.
+func (s Event) IsWebhookUpdatedEvent() bool { return s.Type == WebhookUpdatedEventEvent }
 
 // SetApplicationClientSecretRotatedEvent sets Event to ApplicationClientSecretRotatedEvent.
 func (s *Event) SetApplicationClientSecretRotatedEvent(v ApplicationClientSecretRotatedEvent) {
@@ -43959,6 +44231,90 @@ func (s Event) GetVariableSetEvent() (v VariableSetEvent, ok bool) {
 func NewVariableSetEventEvent(v VariableSetEvent) Event {
 	var s Event
 	s.SetVariableSetEvent(v)
+	return s
+}
+
+// SetWebhookCreatedEvent sets Event to WebhookCreatedEvent.
+func (s *Event) SetWebhookCreatedEvent(v WebhookCreatedEvent) {
+	s.Type = WebhookCreatedEventEvent
+	s.WebhookCreatedEvent = v
+}
+
+// GetWebhookCreatedEvent returns WebhookCreatedEvent and true boolean if Event is WebhookCreatedEvent.
+func (s Event) GetWebhookCreatedEvent() (v WebhookCreatedEvent, ok bool) {
+	if !s.IsWebhookCreatedEvent() {
+		return v, false
+	}
+	return s.WebhookCreatedEvent, true
+}
+
+// NewWebhookCreatedEventEvent returns new Event from WebhookCreatedEvent.
+func NewWebhookCreatedEventEvent(v WebhookCreatedEvent) Event {
+	var s Event
+	s.SetWebhookCreatedEvent(v)
+	return s
+}
+
+// SetWebhookDeletedEvent sets Event to WebhookDeletedEvent.
+func (s *Event) SetWebhookDeletedEvent(v WebhookDeletedEvent) {
+	s.Type = WebhookDeletedEventEvent
+	s.WebhookDeletedEvent = v
+}
+
+// GetWebhookDeletedEvent returns WebhookDeletedEvent and true boolean if Event is WebhookDeletedEvent.
+func (s Event) GetWebhookDeletedEvent() (v WebhookDeletedEvent, ok bool) {
+	if !s.IsWebhookDeletedEvent() {
+		return v, false
+	}
+	return s.WebhookDeletedEvent, true
+}
+
+// NewWebhookDeletedEventEvent returns new Event from WebhookDeletedEvent.
+func NewWebhookDeletedEventEvent(v WebhookDeletedEvent) Event {
+	var s Event
+	s.SetWebhookDeletedEvent(v)
+	return s
+}
+
+// SetWebhookSecretRotatedEvent sets Event to WebhookSecretRotatedEvent.
+func (s *Event) SetWebhookSecretRotatedEvent(v WebhookSecretRotatedEvent) {
+	s.Type = WebhookSecretRotatedEventEvent
+	s.WebhookSecretRotatedEvent = v
+}
+
+// GetWebhookSecretRotatedEvent returns WebhookSecretRotatedEvent and true boolean if Event is WebhookSecretRotatedEvent.
+func (s Event) GetWebhookSecretRotatedEvent() (v WebhookSecretRotatedEvent, ok bool) {
+	if !s.IsWebhookSecretRotatedEvent() {
+		return v, false
+	}
+	return s.WebhookSecretRotatedEvent, true
+}
+
+// NewWebhookSecretRotatedEventEvent returns new Event from WebhookSecretRotatedEvent.
+func NewWebhookSecretRotatedEventEvent(v WebhookSecretRotatedEvent) Event {
+	var s Event
+	s.SetWebhookSecretRotatedEvent(v)
+	return s
+}
+
+// SetWebhookUpdatedEvent sets Event to WebhookUpdatedEvent.
+func (s *Event) SetWebhookUpdatedEvent(v WebhookUpdatedEvent) {
+	s.Type = WebhookUpdatedEventEvent
+	s.WebhookUpdatedEvent = v
+}
+
+// GetWebhookUpdatedEvent returns WebhookUpdatedEvent and true boolean if Event is WebhookUpdatedEvent.
+func (s Event) GetWebhookUpdatedEvent() (v WebhookUpdatedEvent, ok bool) {
+	if !s.IsWebhookUpdatedEvent() {
+		return v, false
+	}
+	return s.WebhookUpdatedEvent, true
+}
+
+// NewWebhookUpdatedEventEvent returns new Event from WebhookUpdatedEvent.
+func NewWebhookUpdatedEventEvent(v WebhookUpdatedEvent) Event {
+	var s Event
+	s.SetWebhookUpdatedEvent(v)
 	return s
 }
 
@@ -57565,7 +57921,6 @@ func (*InternalServerErrorResponse) createPlatformTeamMembershipRes()           
 func (*InternalServerErrorResponse) createPlatformTeamRes()                      {}
 func (*InternalServerErrorResponse) createPlatformUserPasskeyRegistrationRes()   {}
 func (*InternalServerErrorResponse) createPlatformUserRes()                      {}
-func (*InternalServerErrorResponse) createPlatformWebhookRes()                   {}
 func (*InternalServerErrorResponse) createProjectClaimRes()                      {}
 func (*InternalServerErrorResponse) createReleaseRes()                           {}
 func (*InternalServerErrorResponse) createRoleAssignmentRes()                    {}
@@ -57573,7 +57928,6 @@ func (*InternalServerErrorResponse) createTeamMembershipRes()                   
 func (*InternalServerErrorResponse) createTeamRes()                              {}
 func (*InternalServerErrorResponse) createUserPasskeyRegistrationRes()           {}
 func (*InternalServerErrorResponse) createUserRes()                              {}
-func (*InternalServerErrorResponse) createWebhookRes()                           {}
 func (*InternalServerErrorResponse) deactivatePlatformTeamRes()                  {}
 func (*InternalServerErrorResponse) deactivateTeamRes()                          {}
 func (*InternalServerErrorResponse) deleteMyIdentityLinkRes()                    {}
@@ -57750,8 +58104,6 @@ func (*InternalServerErrorResponse) revokeSessionRes()                          
 func (*InternalServerErrorResponse) revokeUserConsentsRes()                      {}
 func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()           {}
 func (*InternalServerErrorResponse) rotatePlatformApplicationClientSecretRes()   {}
-func (*InternalServerErrorResponse) rotatePlatformWebhookSecretRes()             {}
-func (*InternalServerErrorResponse) rotateWebhookSecretRes()                     {}
 func (*InternalServerErrorResponse) searchRes()                                  {}
 func (*InternalServerErrorResponse) setPlatformTeamRoleRes()                     {}
 func (*InternalServerErrorResponse) setPlatformUserPasswordRes()                 {}
@@ -77697,6 +78049,546 @@ func (o NilWebhookEvent70Entity) Or(d WebhookEvent70Entity) WebhookEvent70Entity
 	return d
 }
 
+// NewNilWebhookEvent71Actor returns new NilWebhookEvent71Actor with value set to v.
+func NewNilWebhookEvent71Actor(v WebhookEvent71Actor) NilWebhookEvent71Actor {
+	return NilWebhookEvent71Actor{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent71Actor is nullable WebhookEvent71Actor.
+type NilWebhookEvent71Actor struct {
+	Value WebhookEvent71Actor
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent71Actor) SetTo(v WebhookEvent71Actor) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent71Actor) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent71Actor) SetToNull() {
+	o.Null = true
+	var v WebhookEvent71Actor
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent71Actor) Get() (v WebhookEvent71Actor, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent71Actor) Or(d WebhookEvent71Actor) WebhookEvent71Actor {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent71ActorType returns new NilWebhookEvent71ActorType with value set to v.
+func NewNilWebhookEvent71ActorType(v WebhookEvent71ActorType) NilWebhookEvent71ActorType {
+	return NilWebhookEvent71ActorType{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent71ActorType is nullable WebhookEvent71ActorType.
+type NilWebhookEvent71ActorType struct {
+	Value WebhookEvent71ActorType
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent71ActorType) SetTo(v WebhookEvent71ActorType) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent71ActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent71ActorType) SetToNull() {
+	o.Null = true
+	var v WebhookEvent71ActorType
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent71ActorType) Get() (v WebhookEvent71ActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent71ActorType) Or(d WebhookEvent71ActorType) WebhookEvent71ActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent71Entity returns new NilWebhookEvent71Entity with value set to v.
+func NewNilWebhookEvent71Entity(v WebhookEvent71Entity) NilWebhookEvent71Entity {
+	return NilWebhookEvent71Entity{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent71Entity is nullable WebhookEvent71Entity.
+type NilWebhookEvent71Entity struct {
+	Value WebhookEvent71Entity
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent71Entity) SetTo(v WebhookEvent71Entity) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent71Entity) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent71Entity) SetToNull() {
+	o.Null = true
+	var v WebhookEvent71Entity
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent71Entity) Get() (v WebhookEvent71Entity, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent71Entity) Or(d WebhookEvent71Entity) WebhookEvent71Entity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent72Actor returns new NilWebhookEvent72Actor with value set to v.
+func NewNilWebhookEvent72Actor(v WebhookEvent72Actor) NilWebhookEvent72Actor {
+	return NilWebhookEvent72Actor{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent72Actor is nullable WebhookEvent72Actor.
+type NilWebhookEvent72Actor struct {
+	Value WebhookEvent72Actor
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent72Actor) SetTo(v WebhookEvent72Actor) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent72Actor) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent72Actor) SetToNull() {
+	o.Null = true
+	var v WebhookEvent72Actor
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent72Actor) Get() (v WebhookEvent72Actor, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent72Actor) Or(d WebhookEvent72Actor) WebhookEvent72Actor {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent72ActorType returns new NilWebhookEvent72ActorType with value set to v.
+func NewNilWebhookEvent72ActorType(v WebhookEvent72ActorType) NilWebhookEvent72ActorType {
+	return NilWebhookEvent72ActorType{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent72ActorType is nullable WebhookEvent72ActorType.
+type NilWebhookEvent72ActorType struct {
+	Value WebhookEvent72ActorType
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent72ActorType) SetTo(v WebhookEvent72ActorType) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent72ActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent72ActorType) SetToNull() {
+	o.Null = true
+	var v WebhookEvent72ActorType
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent72ActorType) Get() (v WebhookEvent72ActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent72ActorType) Or(d WebhookEvent72ActorType) WebhookEvent72ActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent72Entity returns new NilWebhookEvent72Entity with value set to v.
+func NewNilWebhookEvent72Entity(v WebhookEvent72Entity) NilWebhookEvent72Entity {
+	return NilWebhookEvent72Entity{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent72Entity is nullable WebhookEvent72Entity.
+type NilWebhookEvent72Entity struct {
+	Value WebhookEvent72Entity
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent72Entity) SetTo(v WebhookEvent72Entity) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent72Entity) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent72Entity) SetToNull() {
+	o.Null = true
+	var v WebhookEvent72Entity
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent72Entity) Get() (v WebhookEvent72Entity, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent72Entity) Or(d WebhookEvent72Entity) WebhookEvent72Entity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent73Actor returns new NilWebhookEvent73Actor with value set to v.
+func NewNilWebhookEvent73Actor(v WebhookEvent73Actor) NilWebhookEvent73Actor {
+	return NilWebhookEvent73Actor{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent73Actor is nullable WebhookEvent73Actor.
+type NilWebhookEvent73Actor struct {
+	Value WebhookEvent73Actor
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent73Actor) SetTo(v WebhookEvent73Actor) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent73Actor) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent73Actor) SetToNull() {
+	o.Null = true
+	var v WebhookEvent73Actor
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent73Actor) Get() (v WebhookEvent73Actor, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent73Actor) Or(d WebhookEvent73Actor) WebhookEvent73Actor {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent73ActorType returns new NilWebhookEvent73ActorType with value set to v.
+func NewNilWebhookEvent73ActorType(v WebhookEvent73ActorType) NilWebhookEvent73ActorType {
+	return NilWebhookEvent73ActorType{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent73ActorType is nullable WebhookEvent73ActorType.
+type NilWebhookEvent73ActorType struct {
+	Value WebhookEvent73ActorType
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent73ActorType) SetTo(v WebhookEvent73ActorType) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent73ActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent73ActorType) SetToNull() {
+	o.Null = true
+	var v WebhookEvent73ActorType
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent73ActorType) Get() (v WebhookEvent73ActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent73ActorType) Or(d WebhookEvent73ActorType) WebhookEvent73ActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent73Entity returns new NilWebhookEvent73Entity with value set to v.
+func NewNilWebhookEvent73Entity(v WebhookEvent73Entity) NilWebhookEvent73Entity {
+	return NilWebhookEvent73Entity{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent73Entity is nullable WebhookEvent73Entity.
+type NilWebhookEvent73Entity struct {
+	Value WebhookEvent73Entity
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent73Entity) SetTo(v WebhookEvent73Entity) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent73Entity) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent73Entity) SetToNull() {
+	o.Null = true
+	var v WebhookEvent73Entity
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent73Entity) Get() (v WebhookEvent73Entity, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent73Entity) Or(d WebhookEvent73Entity) WebhookEvent73Entity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent74Actor returns new NilWebhookEvent74Actor with value set to v.
+func NewNilWebhookEvent74Actor(v WebhookEvent74Actor) NilWebhookEvent74Actor {
+	return NilWebhookEvent74Actor{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent74Actor is nullable WebhookEvent74Actor.
+type NilWebhookEvent74Actor struct {
+	Value WebhookEvent74Actor
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent74Actor) SetTo(v WebhookEvent74Actor) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent74Actor) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent74Actor) SetToNull() {
+	o.Null = true
+	var v WebhookEvent74Actor
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent74Actor) Get() (v WebhookEvent74Actor, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent74Actor) Or(d WebhookEvent74Actor) WebhookEvent74Actor {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent74ActorType returns new NilWebhookEvent74ActorType with value set to v.
+func NewNilWebhookEvent74ActorType(v WebhookEvent74ActorType) NilWebhookEvent74ActorType {
+	return NilWebhookEvent74ActorType{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent74ActorType is nullable WebhookEvent74ActorType.
+type NilWebhookEvent74ActorType struct {
+	Value WebhookEvent74ActorType
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent74ActorType) SetTo(v WebhookEvent74ActorType) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent74ActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent74ActorType) SetToNull() {
+	o.Null = true
+	var v WebhookEvent74ActorType
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent74ActorType) Get() (v WebhookEvent74ActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent74ActorType) Or(d WebhookEvent74ActorType) WebhookEvent74ActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilWebhookEvent74Entity returns new NilWebhookEvent74Entity with value set to v.
+func NewNilWebhookEvent74Entity(v WebhookEvent74Entity) NilWebhookEvent74Entity {
+	return NilWebhookEvent74Entity{
+		Value: v,
+	}
+}
+
+// NilWebhookEvent74Entity is nullable WebhookEvent74Entity.
+type NilWebhookEvent74Entity struct {
+	Value WebhookEvent74Entity
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilWebhookEvent74Entity) SetTo(v WebhookEvent74Entity) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilWebhookEvent74Entity) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilWebhookEvent74Entity) SetToNull() {
+	o.Null = true
+	var v WebhookEvent74Entity
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilWebhookEvent74Entity) Get() (v WebhookEvent74Entity, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilWebhookEvent74Entity) Or(d WebhookEvent74Entity) WebhookEvent74Entity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilWebhookEvent7Actor returns new NilWebhookEvent7Actor with value set to v.
 func NewNilWebhookEvent7Actor(v WebhookEvent7Actor) NilWebhookEvent7Actor {
 	return NilWebhookEvent7Actor{
@@ -95633,6 +96525,278 @@ func (o OptNilVariableSetEventActorType) Or(d VariableSetEventActorType) Variabl
 	return d
 }
 
+// NewOptNilWebhookCreatedEventActorType returns new OptNilWebhookCreatedEventActorType with value set to v.
+func NewOptNilWebhookCreatedEventActorType(v WebhookCreatedEventActorType) OptNilWebhookCreatedEventActorType {
+	return OptNilWebhookCreatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilWebhookCreatedEventActorType is optional nullable WebhookCreatedEventActorType.
+type OptNilWebhookCreatedEventActorType struct {
+	Value WebhookCreatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilWebhookCreatedEventActorType was set.
+func (o OptNilWebhookCreatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilWebhookCreatedEventActorType) Reset() {
+	var v WebhookCreatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilWebhookCreatedEventActorType) SetTo(v WebhookCreatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilWebhookCreatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilWebhookCreatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v WebhookCreatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilWebhookCreatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilWebhookCreatedEventActorType) Get() (v WebhookCreatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilWebhookCreatedEventActorType) Or(d WebhookCreatedEventActorType) WebhookCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilWebhookDeletedEventActorType returns new OptNilWebhookDeletedEventActorType with value set to v.
+func NewOptNilWebhookDeletedEventActorType(v WebhookDeletedEventActorType) OptNilWebhookDeletedEventActorType {
+	return OptNilWebhookDeletedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilWebhookDeletedEventActorType is optional nullable WebhookDeletedEventActorType.
+type OptNilWebhookDeletedEventActorType struct {
+	Value WebhookDeletedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilWebhookDeletedEventActorType was set.
+func (o OptNilWebhookDeletedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilWebhookDeletedEventActorType) Reset() {
+	var v WebhookDeletedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilWebhookDeletedEventActorType) SetTo(v WebhookDeletedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilWebhookDeletedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilWebhookDeletedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v WebhookDeletedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilWebhookDeletedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilWebhookDeletedEventActorType) Get() (v WebhookDeletedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilWebhookDeletedEventActorType) Or(d WebhookDeletedEventActorType) WebhookDeletedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilWebhookSecretRotatedEventActorType returns new OptNilWebhookSecretRotatedEventActorType with value set to v.
+func NewOptNilWebhookSecretRotatedEventActorType(v WebhookSecretRotatedEventActorType) OptNilWebhookSecretRotatedEventActorType {
+	return OptNilWebhookSecretRotatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilWebhookSecretRotatedEventActorType is optional nullable WebhookSecretRotatedEventActorType.
+type OptNilWebhookSecretRotatedEventActorType struct {
+	Value WebhookSecretRotatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilWebhookSecretRotatedEventActorType was set.
+func (o OptNilWebhookSecretRotatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilWebhookSecretRotatedEventActorType) Reset() {
+	var v WebhookSecretRotatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilWebhookSecretRotatedEventActorType) SetTo(v WebhookSecretRotatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilWebhookSecretRotatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilWebhookSecretRotatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v WebhookSecretRotatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilWebhookSecretRotatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilWebhookSecretRotatedEventActorType) Get() (v WebhookSecretRotatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilWebhookSecretRotatedEventActorType) Or(d WebhookSecretRotatedEventActorType) WebhookSecretRotatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilWebhookUpdatedEventActorType returns new OptNilWebhookUpdatedEventActorType with value set to v.
+func NewOptNilWebhookUpdatedEventActorType(v WebhookUpdatedEventActorType) OptNilWebhookUpdatedEventActorType {
+	return OptNilWebhookUpdatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilWebhookUpdatedEventActorType is optional nullable WebhookUpdatedEventActorType.
+type OptNilWebhookUpdatedEventActorType struct {
+	Value WebhookUpdatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilWebhookUpdatedEventActorType was set.
+func (o OptNilWebhookUpdatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilWebhookUpdatedEventActorType) Reset() {
+	var v WebhookUpdatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilWebhookUpdatedEventActorType) SetTo(v WebhookUpdatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilWebhookUpdatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilWebhookUpdatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v WebhookUpdatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilWebhookUpdatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilWebhookUpdatedEventActorType) Get() (v WebhookUpdatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilWebhookUpdatedEventActorType) Or(d WebhookUpdatedEventActorType) WebhookUpdatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNotImplementedDetails returns new OptNotImplementedDetails with value set to v.
 func NewOptNotImplementedDetails(v NotImplementedDetails) OptNotImplementedDetails {
 	return OptNotImplementedDetails{
@@ -104465,6 +105629,98 @@ func (o OptVariableSetPayloadKind) Or(d VariableSetPayloadKind) VariableSetPaylo
 	return d
 }
 
+// NewOptWebhookCreatedEventDelegationType returns new OptWebhookCreatedEventDelegationType with value set to v.
+func NewOptWebhookCreatedEventDelegationType(v WebhookCreatedEventDelegationType) OptWebhookCreatedEventDelegationType {
+	return OptWebhookCreatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptWebhookCreatedEventDelegationType is optional WebhookCreatedEventDelegationType.
+type OptWebhookCreatedEventDelegationType struct {
+	Value WebhookCreatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptWebhookCreatedEventDelegationType was set.
+func (o OptWebhookCreatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptWebhookCreatedEventDelegationType) Reset() {
+	var v WebhookCreatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptWebhookCreatedEventDelegationType) SetTo(v WebhookCreatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptWebhookCreatedEventDelegationType) Get() (v WebhookCreatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptWebhookCreatedEventDelegationType) Or(d WebhookCreatedEventDelegationType) WebhookCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptWebhookDeletedEventDelegationType returns new OptWebhookDeletedEventDelegationType with value set to v.
+func NewOptWebhookDeletedEventDelegationType(v WebhookDeletedEventDelegationType) OptWebhookDeletedEventDelegationType {
+	return OptWebhookDeletedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptWebhookDeletedEventDelegationType is optional WebhookDeletedEventDelegationType.
+type OptWebhookDeletedEventDelegationType struct {
+	Value WebhookDeletedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptWebhookDeletedEventDelegationType was set.
+func (o OptWebhookDeletedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptWebhookDeletedEventDelegationType) Reset() {
+	var v WebhookDeletedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptWebhookDeletedEventDelegationType) SetTo(v WebhookDeletedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptWebhookDeletedEventDelegationType) Get() (v WebhookDeletedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptWebhookDeletedEventDelegationType) Or(d WebhookDeletedEventDelegationType) WebhookDeletedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptWebhookInvalidDetails returns new OptWebhookInvalidDetails with value set to v.
 func NewOptWebhookInvalidDetails(v WebhookInvalidDetails) OptWebhookInvalidDetails {
 	return OptWebhookInvalidDetails{
@@ -104649,6 +105905,52 @@ func (o OptWebhookPermissionDeniedDetails) Or(d WebhookPermissionDeniedDetails) 
 	return d
 }
 
+// NewOptWebhookSecretRotatedEventDelegationType returns new OptWebhookSecretRotatedEventDelegationType with value set to v.
+func NewOptWebhookSecretRotatedEventDelegationType(v WebhookSecretRotatedEventDelegationType) OptWebhookSecretRotatedEventDelegationType {
+	return OptWebhookSecretRotatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptWebhookSecretRotatedEventDelegationType is optional WebhookSecretRotatedEventDelegationType.
+type OptWebhookSecretRotatedEventDelegationType struct {
+	Value WebhookSecretRotatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptWebhookSecretRotatedEventDelegationType was set.
+func (o OptWebhookSecretRotatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptWebhookSecretRotatedEventDelegationType) Reset() {
+	var v WebhookSecretRotatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptWebhookSecretRotatedEventDelegationType) SetTo(v WebhookSecretRotatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptWebhookSecretRotatedEventDelegationType) Get() (v WebhookSecretRotatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptWebhookSecretRotatedEventDelegationType) Or(d WebhookSecretRotatedEventDelegationType) WebhookSecretRotatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptWebhookURL returns new OptWebhookURL with value set to v.
 func NewOptWebhookURL(v WebhookURL) OptWebhookURL {
 	return OptWebhookURL{
@@ -104689,6 +105991,52 @@ func (o OptWebhookURL) Get() (v WebhookURL, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptWebhookURL) Or(d WebhookURL) WebhookURL {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptWebhookUpdatedEventDelegationType returns new OptWebhookUpdatedEventDelegationType with value set to v.
+func NewOptWebhookUpdatedEventDelegationType(v WebhookUpdatedEventDelegationType) OptWebhookUpdatedEventDelegationType {
+	return OptWebhookUpdatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptWebhookUpdatedEventDelegationType is optional WebhookUpdatedEventDelegationType.
+type OptWebhookUpdatedEventDelegationType struct {
+	Value WebhookUpdatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptWebhookUpdatedEventDelegationType was set.
+func (o OptWebhookUpdatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptWebhookUpdatedEventDelegationType) Reset() {
+	var v WebhookUpdatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptWebhookUpdatedEventDelegationType) SetTo(v WebhookUpdatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptWebhookUpdatedEventDelegationType) Get() (v WebhookUpdatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptWebhookUpdatedEventDelegationType) Or(d WebhookUpdatedEventDelegationType) WebhookUpdatedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -127130,6 +128478,78 @@ func (s *RotateClientSecretResponse) SetPreviousSecretsEndAt(val time.Time) {
 func (*RotateClientSecretResponse) rotateApplicationClientSecretRes()         {}
 func (*RotateClientSecretResponse) rotatePlatformApplicationClientSecretRes() {}
 
+// RotateWebhookSecretBadRequest represents sum type.
+type RotateWebhookSecretBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       RotateWebhookSecretBadRequestType
+	EvtInvalid EvtInvalid
+	ReqInvalid ReqInvalid
+}
+
+// RotateWebhookSecretBadRequestType is oneOf type of RotateWebhookSecretBadRequest.
+type RotateWebhookSecretBadRequestType string
+
+// Possible values for RotateWebhookSecretBadRequestType.
+const (
+	EvtInvalidRotateWebhookSecretBadRequest RotateWebhookSecretBadRequestType = "evt.invalid"
+	ReqInvalidRotateWebhookSecretBadRequest RotateWebhookSecretBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether RotateWebhookSecretBadRequest is EvtInvalid.
+func (s RotateWebhookSecretBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRotateWebhookSecretBadRequest
+}
+
+// IsReqInvalid reports whether RotateWebhookSecretBadRequest is ReqInvalid.
+func (s RotateWebhookSecretBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRotateWebhookSecretBadRequest
+}
+
+// SetEvtInvalid sets RotateWebhookSecretBadRequest to EvtInvalid.
+func (s *RotateWebhookSecretBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRotateWebhookSecretBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RotateWebhookSecretBadRequest is EvtInvalid.
+func (s RotateWebhookSecretBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRotateWebhookSecretBadRequest returns new RotateWebhookSecretBadRequest from EvtInvalid.
+func NewEvtInvalidRotateWebhookSecretBadRequest(v EvtInvalid) RotateWebhookSecretBadRequest {
+	var s RotateWebhookSecretBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets RotateWebhookSecretBadRequest to ReqInvalid.
+func (s *RotateWebhookSecretBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRotateWebhookSecretBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RotateWebhookSecretBadRequest is ReqInvalid.
+func (s RotateWebhookSecretBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRotateWebhookSecretBadRequest returns new RotateWebhookSecretBadRequest from ReqInvalid.
+func NewReqInvalidRotateWebhookSecretBadRequest(v ReqInvalid) RotateWebhookSecretBadRequest {
+	var s RotateWebhookSecretBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*RotateWebhookSecretBadRequest) rotatePlatformWebhookSecretRes() {}
+func (*RotateWebhookSecretBadRequest) rotateWebhookSecretRes()         {}
+
 // RotateWebhookSecretForbidden represents sum type.
 type RotateWebhookSecretForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -127257,6 +128677,162 @@ func NewWebhookPermissionDeniedRotateWebhookSecretForbidden(v WebhookPermissionD
 
 func (*RotateWebhookSecretForbidden) rotatePlatformWebhookSecretRes() {}
 func (*RotateWebhookSecretForbidden) rotateWebhookSecretRes()         {}
+
+// RotateWebhookSecretInternalServerError represents sum type.
+type RotateWebhookSecretInternalServerError struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                RotateWebhookSecretInternalServerErrorType
+	EncKeyDecryptFailed EncKeyDecryptFailed
+	EncKeyEncryptFailed EncKeyEncryptFailed
+	Internal            Internal
+	TknInvalid          TknInvalid
+	EncKeyUnknownAlg    EncKeyUnknownAlg
+}
+
+// RotateWebhookSecretInternalServerErrorType is oneOf type of RotateWebhookSecretInternalServerError.
+type RotateWebhookSecretInternalServerErrorType string
+
+// Possible values for RotateWebhookSecretInternalServerErrorType.
+const (
+	EncKeyDecryptFailedRotateWebhookSecretInternalServerError RotateWebhookSecretInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedRotateWebhookSecretInternalServerError RotateWebhookSecretInternalServerErrorType = "enc_key.encrypt_failed"
+	InternalRotateWebhookSecretInternalServerError            RotateWebhookSecretInternalServerErrorType = "internal"
+	TknInvalidRotateWebhookSecretInternalServerError          RotateWebhookSecretInternalServerErrorType = "tkn.invalid"
+	EncKeyUnknownAlgRotateWebhookSecretInternalServerError    RotateWebhookSecretInternalServerErrorType = "enc_key.unknown_alg"
+)
+
+// IsEncKeyDecryptFailed reports whether RotateWebhookSecretInternalServerError is EncKeyDecryptFailed.
+func (s RotateWebhookSecretInternalServerError) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedRotateWebhookSecretInternalServerError
+}
+
+// IsEncKeyEncryptFailed reports whether RotateWebhookSecretInternalServerError is EncKeyEncryptFailed.
+func (s RotateWebhookSecretInternalServerError) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedRotateWebhookSecretInternalServerError
+}
+
+// IsInternal reports whether RotateWebhookSecretInternalServerError is Internal.
+func (s RotateWebhookSecretInternalServerError) IsInternal() bool {
+	return s.Type == InternalRotateWebhookSecretInternalServerError
+}
+
+// IsTknInvalid reports whether RotateWebhookSecretInternalServerError is TknInvalid.
+func (s RotateWebhookSecretInternalServerError) IsTknInvalid() bool {
+	return s.Type == TknInvalidRotateWebhookSecretInternalServerError
+}
+
+// IsEncKeyUnknownAlg reports whether RotateWebhookSecretInternalServerError is EncKeyUnknownAlg.
+func (s RotateWebhookSecretInternalServerError) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgRotateWebhookSecretInternalServerError
+}
+
+// SetEncKeyDecryptFailed sets RotateWebhookSecretInternalServerError to EncKeyDecryptFailed.
+func (s *RotateWebhookSecretInternalServerError) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedRotateWebhookSecretInternalServerError
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if RotateWebhookSecretInternalServerError is EncKeyDecryptFailed.
+func (s RotateWebhookSecretInternalServerError) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedRotateWebhookSecretInternalServerError returns new RotateWebhookSecretInternalServerError from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedRotateWebhookSecretInternalServerError(v EncKeyDecryptFailed) RotateWebhookSecretInternalServerError {
+	var s RotateWebhookSecretInternalServerError
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetEncKeyEncryptFailed sets RotateWebhookSecretInternalServerError to EncKeyEncryptFailed.
+func (s *RotateWebhookSecretInternalServerError) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedRotateWebhookSecretInternalServerError
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if RotateWebhookSecretInternalServerError is EncKeyEncryptFailed.
+func (s RotateWebhookSecretInternalServerError) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedRotateWebhookSecretInternalServerError returns new RotateWebhookSecretInternalServerError from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedRotateWebhookSecretInternalServerError(v EncKeyEncryptFailed) RotateWebhookSecretInternalServerError {
+	var s RotateWebhookSecretInternalServerError
+	s.SetEncKeyEncryptFailed(v)
+	return s
+}
+
+// SetInternal sets RotateWebhookSecretInternalServerError to Internal.
+func (s *RotateWebhookSecretInternalServerError) SetInternal(v Internal) {
+	s.Type = InternalRotateWebhookSecretInternalServerError
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if RotateWebhookSecretInternalServerError is Internal.
+func (s RotateWebhookSecretInternalServerError) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalRotateWebhookSecretInternalServerError returns new RotateWebhookSecretInternalServerError from Internal.
+func NewInternalRotateWebhookSecretInternalServerError(v Internal) RotateWebhookSecretInternalServerError {
+	var s RotateWebhookSecretInternalServerError
+	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets RotateWebhookSecretInternalServerError to TknInvalid.
+func (s *RotateWebhookSecretInternalServerError) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidRotateWebhookSecretInternalServerError
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if RotateWebhookSecretInternalServerError is TknInvalid.
+func (s RotateWebhookSecretInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidRotateWebhookSecretInternalServerError returns new RotateWebhookSecretInternalServerError from TknInvalid.
+func NewTknInvalidRotateWebhookSecretInternalServerError(v TknInvalid) RotateWebhookSecretInternalServerError {
+	var s RotateWebhookSecretInternalServerError
+	s.SetTknInvalid(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets RotateWebhookSecretInternalServerError to EncKeyUnknownAlg.
+func (s *RotateWebhookSecretInternalServerError) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgRotateWebhookSecretInternalServerError
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if RotateWebhookSecretInternalServerError is EncKeyUnknownAlg.
+func (s RotateWebhookSecretInternalServerError) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgRotateWebhookSecretInternalServerError returns new RotateWebhookSecretInternalServerError from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgRotateWebhookSecretInternalServerError(v EncKeyUnknownAlg) RotateWebhookSecretInternalServerError {
+	var s RotateWebhookSecretInternalServerError
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+func (*RotateWebhookSecretInternalServerError) rotatePlatformWebhookSecretRes() {}
+func (*RotateWebhookSecretInternalServerError) rotateWebhookSecretRes()         {}
 
 // RotateWebhookSecretNotFound represents sum type.
 type RotateWebhookSecretNotFound struct {
@@ -140861,6 +142437,7 @@ func (s *UpdateVariablesRequest) init() UpdateVariablesRequest {
 type UpdateWebhookBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
 	Type           UpdateWebhookBadRequestType
+	EvtInvalid     EvtInvalid
 	ReqInvalid     ReqInvalid
 	WebhookInvalid WebhookInvalid
 }
@@ -140870,9 +142447,15 @@ type UpdateWebhookBadRequestType string
 
 // Possible values for UpdateWebhookBadRequestType.
 const (
+	EvtInvalidUpdateWebhookBadRequest     UpdateWebhookBadRequestType = "evt.invalid"
 	ReqInvalidUpdateWebhookBadRequest     UpdateWebhookBadRequestType = "req.invalid"
 	WebhookInvalidUpdateWebhookBadRequest UpdateWebhookBadRequestType = "webhook.invalid"
 )
+
+// IsEvtInvalid reports whether UpdateWebhookBadRequest is EvtInvalid.
+func (s UpdateWebhookBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidUpdateWebhookBadRequest
+}
 
 // IsReqInvalid reports whether UpdateWebhookBadRequest is ReqInvalid.
 func (s UpdateWebhookBadRequest) IsReqInvalid() bool {
@@ -140882,6 +142465,27 @@ func (s UpdateWebhookBadRequest) IsReqInvalid() bool {
 // IsWebhookInvalid reports whether UpdateWebhookBadRequest is WebhookInvalid.
 func (s UpdateWebhookBadRequest) IsWebhookInvalid() bool {
 	return s.Type == WebhookInvalidUpdateWebhookBadRequest
+}
+
+// SetEvtInvalid sets UpdateWebhookBadRequest to EvtInvalid.
+func (s *UpdateWebhookBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidUpdateWebhookBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if UpdateWebhookBadRequest is EvtInvalid.
+func (s UpdateWebhookBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidUpdateWebhookBadRequest returns new UpdateWebhookBadRequest from EvtInvalid.
+func NewEvtInvalidUpdateWebhookBadRequest(v EvtInvalid) UpdateWebhookBadRequest {
+	var s UpdateWebhookBadRequest
+	s.SetEvtInvalid(v)
+	return s
 }
 
 // SetReqInvalid sets UpdateWebhookBadRequest to ReqInvalid.
@@ -148886,6 +150490,988 @@ func (*Webhook) getWebhookRes()            {}
 func (*Webhook) updatePlatformWebhookRes() {}
 func (*Webhook) updateWebhookRes()         {}
 
+// Merged schema.
+// Ref: #
+type WebhookCreatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category WebhookCreatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilWebhookCreatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptWebhookCreatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                            `json:"delegation_id"`
+	Grantor        OptString                            `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString     `json:"correlation_id"`
+	Metadata      OptEventMetadata `json:"metadata"`
+	Payload       WebhookPayload   `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *WebhookCreatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *WebhookCreatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *WebhookCreatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *WebhookCreatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *WebhookCreatedEvent) GetCategory() WebhookCreatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *WebhookCreatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *WebhookCreatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *WebhookCreatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *WebhookCreatedEvent) GetActorType() OptNilWebhookCreatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *WebhookCreatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *WebhookCreatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *WebhookCreatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *WebhookCreatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *WebhookCreatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *WebhookCreatedEvent) GetDelegationType() OptWebhookCreatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *WebhookCreatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *WebhookCreatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *WebhookCreatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *WebhookCreatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *WebhookCreatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *WebhookCreatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *WebhookCreatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *WebhookCreatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *WebhookCreatedEvent) GetPayload() WebhookPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *WebhookCreatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *WebhookCreatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *WebhookCreatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *WebhookCreatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *WebhookCreatedEvent) SetCategory(val WebhookCreatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *WebhookCreatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *WebhookCreatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *WebhookCreatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *WebhookCreatedEvent) SetActorType(val OptNilWebhookCreatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *WebhookCreatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *WebhookCreatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *WebhookCreatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *WebhookCreatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *WebhookCreatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *WebhookCreatedEvent) SetDelegationType(val OptWebhookCreatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *WebhookCreatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *WebhookCreatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *WebhookCreatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *WebhookCreatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *WebhookCreatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *WebhookCreatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *WebhookCreatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *WebhookCreatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *WebhookCreatedEvent) SetPayload(val WebhookPayload) {
+	s.Payload = val
+}
+
+type WebhookCreatedEventActorType string
+
+const (
+	WebhookCreatedEventActorTypeHuman   WebhookCreatedEventActorType = "human"
+	WebhookCreatedEventActorTypeService WebhookCreatedEventActorType = "service"
+	WebhookCreatedEventActorTypeSystem  WebhookCreatedEventActorType = "system"
+	WebhookCreatedEventActorTypeAgent   WebhookCreatedEventActorType = "agent"
+)
+
+// AllValues returns all WebhookCreatedEventActorType values.
+func (WebhookCreatedEventActorType) AllValues() []WebhookCreatedEventActorType {
+	return []WebhookCreatedEventActorType{
+		WebhookCreatedEventActorTypeHuman,
+		WebhookCreatedEventActorTypeService,
+		WebhookCreatedEventActorTypeSystem,
+		WebhookCreatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookCreatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookCreatedEventActorTypeHuman:
+		return []byte(s), nil
+	case WebhookCreatedEventActorTypeService:
+		return []byte(s), nil
+	case WebhookCreatedEventActorTypeSystem:
+		return []byte(s), nil
+	case WebhookCreatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookCreatedEventActorType) UnmarshalText(data []byte) error {
+	switch WebhookCreatedEventActorType(data) {
+	case WebhookCreatedEventActorTypeHuman:
+		*s = WebhookCreatedEventActorTypeHuman
+		return nil
+	case WebhookCreatedEventActorTypeService:
+		*s = WebhookCreatedEventActorTypeService
+		return nil
+	case WebhookCreatedEventActorTypeSystem:
+		*s = WebhookCreatedEventActorTypeSystem
+		return nil
+	case WebhookCreatedEventActorTypeAgent:
+		*s = WebhookCreatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type WebhookCreatedEventCategory string
+
+const (
+	WebhookCreatedEventCategoryRequest WebhookCreatedEventCategory = "request"
+	WebhookCreatedEventCategoryAuth    WebhookCreatedEventCategory = "auth"
+	WebhookCreatedEventCategorySession WebhookCreatedEventCategory = "session"
+	WebhookCreatedEventCategoryAdmin   WebhookCreatedEventCategory = "admin"
+	WebhookCreatedEventCategoryEntity  WebhookCreatedEventCategory = "entity"
+	WebhookCreatedEventCategorySignal  WebhookCreatedEventCategory = "signal"
+	WebhookCreatedEventCategoryPolicy  WebhookCreatedEventCategory = "policy"
+	WebhookCreatedEventCategoryAuthz   WebhookCreatedEventCategory = "authz"
+)
+
+// AllValues returns all WebhookCreatedEventCategory values.
+func (WebhookCreatedEventCategory) AllValues() []WebhookCreatedEventCategory {
+	return []WebhookCreatedEventCategory{
+		WebhookCreatedEventCategoryRequest,
+		WebhookCreatedEventCategoryAuth,
+		WebhookCreatedEventCategorySession,
+		WebhookCreatedEventCategoryAdmin,
+		WebhookCreatedEventCategoryEntity,
+		WebhookCreatedEventCategorySignal,
+		WebhookCreatedEventCategoryPolicy,
+		WebhookCreatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookCreatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookCreatedEventCategoryRequest:
+		return []byte(s), nil
+	case WebhookCreatedEventCategoryAuth:
+		return []byte(s), nil
+	case WebhookCreatedEventCategorySession:
+		return []byte(s), nil
+	case WebhookCreatedEventCategoryAdmin:
+		return []byte(s), nil
+	case WebhookCreatedEventCategoryEntity:
+		return []byte(s), nil
+	case WebhookCreatedEventCategorySignal:
+		return []byte(s), nil
+	case WebhookCreatedEventCategoryPolicy:
+		return []byte(s), nil
+	case WebhookCreatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookCreatedEventCategory) UnmarshalText(data []byte) error {
+	switch WebhookCreatedEventCategory(data) {
+	case WebhookCreatedEventCategoryRequest:
+		*s = WebhookCreatedEventCategoryRequest
+		return nil
+	case WebhookCreatedEventCategoryAuth:
+		*s = WebhookCreatedEventCategoryAuth
+		return nil
+	case WebhookCreatedEventCategorySession:
+		*s = WebhookCreatedEventCategorySession
+		return nil
+	case WebhookCreatedEventCategoryAdmin:
+		*s = WebhookCreatedEventCategoryAdmin
+		return nil
+	case WebhookCreatedEventCategoryEntity:
+		*s = WebhookCreatedEventCategoryEntity
+		return nil
+	case WebhookCreatedEventCategorySignal:
+		*s = WebhookCreatedEventCategorySignal
+		return nil
+	case WebhookCreatedEventCategoryPolicy:
+		*s = WebhookCreatedEventCategoryPolicy
+		return nil
+	case WebhookCreatedEventCategoryAuthz:
+		*s = WebhookCreatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type WebhookCreatedEventDelegationType string
+
+const (
+	WebhookCreatedEventDelegationTypeDirect    WebhookCreatedEventDelegationType = "direct"
+	WebhookCreatedEventDelegationTypeDelegated WebhookCreatedEventDelegationType = "delegated"
+	WebhookCreatedEventDelegationTypePatShared WebhookCreatedEventDelegationType = "pat_shared"
+	WebhookCreatedEventDelegationTypeExchanged WebhookCreatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all WebhookCreatedEventDelegationType values.
+func (WebhookCreatedEventDelegationType) AllValues() []WebhookCreatedEventDelegationType {
+	return []WebhookCreatedEventDelegationType{
+		WebhookCreatedEventDelegationTypeDirect,
+		WebhookCreatedEventDelegationTypeDelegated,
+		WebhookCreatedEventDelegationTypePatShared,
+		WebhookCreatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookCreatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookCreatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case WebhookCreatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case WebhookCreatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case WebhookCreatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookCreatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch WebhookCreatedEventDelegationType(data) {
+	case WebhookCreatedEventDelegationTypeDirect:
+		*s = WebhookCreatedEventDelegationTypeDirect
+		return nil
+	case WebhookCreatedEventDelegationTypeDelegated:
+		*s = WebhookCreatedEventDelegationTypeDelegated
+		return nil
+	case WebhookCreatedEventDelegationTypePatShared:
+		*s = WebhookCreatedEventDelegationTypePatShared
+		return nil
+	case WebhookCreatedEventDelegationTypeExchanged:
+		*s = WebhookCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type WebhookDeletedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category WebhookDeletedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilWebhookDeletedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptWebhookDeletedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                            `json:"delegation_id"`
+	Grantor        OptString                            `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString      `json:"correlation_id"`
+	Metadata      OptEventMetadata  `json:"metadata"`
+	Payload       EmptyEventPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *WebhookDeletedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *WebhookDeletedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *WebhookDeletedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *WebhookDeletedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *WebhookDeletedEvent) GetCategory() WebhookDeletedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *WebhookDeletedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *WebhookDeletedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *WebhookDeletedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *WebhookDeletedEvent) GetActorType() OptNilWebhookDeletedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *WebhookDeletedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *WebhookDeletedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *WebhookDeletedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *WebhookDeletedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *WebhookDeletedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *WebhookDeletedEvent) GetDelegationType() OptWebhookDeletedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *WebhookDeletedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *WebhookDeletedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *WebhookDeletedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *WebhookDeletedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *WebhookDeletedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *WebhookDeletedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *WebhookDeletedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *WebhookDeletedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *WebhookDeletedEvent) GetPayload() EmptyEventPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *WebhookDeletedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *WebhookDeletedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *WebhookDeletedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *WebhookDeletedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *WebhookDeletedEvent) SetCategory(val WebhookDeletedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *WebhookDeletedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *WebhookDeletedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *WebhookDeletedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *WebhookDeletedEvent) SetActorType(val OptNilWebhookDeletedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *WebhookDeletedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *WebhookDeletedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *WebhookDeletedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *WebhookDeletedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *WebhookDeletedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *WebhookDeletedEvent) SetDelegationType(val OptWebhookDeletedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *WebhookDeletedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *WebhookDeletedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *WebhookDeletedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *WebhookDeletedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *WebhookDeletedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *WebhookDeletedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *WebhookDeletedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *WebhookDeletedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *WebhookDeletedEvent) SetPayload(val EmptyEventPayload) {
+	s.Payload = val
+}
+
+type WebhookDeletedEventActorType string
+
+const (
+	WebhookDeletedEventActorTypeHuman   WebhookDeletedEventActorType = "human"
+	WebhookDeletedEventActorTypeService WebhookDeletedEventActorType = "service"
+	WebhookDeletedEventActorTypeSystem  WebhookDeletedEventActorType = "system"
+	WebhookDeletedEventActorTypeAgent   WebhookDeletedEventActorType = "agent"
+)
+
+// AllValues returns all WebhookDeletedEventActorType values.
+func (WebhookDeletedEventActorType) AllValues() []WebhookDeletedEventActorType {
+	return []WebhookDeletedEventActorType{
+		WebhookDeletedEventActorTypeHuman,
+		WebhookDeletedEventActorTypeService,
+		WebhookDeletedEventActorTypeSystem,
+		WebhookDeletedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookDeletedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookDeletedEventActorTypeHuman:
+		return []byte(s), nil
+	case WebhookDeletedEventActorTypeService:
+		return []byte(s), nil
+	case WebhookDeletedEventActorTypeSystem:
+		return []byte(s), nil
+	case WebhookDeletedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookDeletedEventActorType) UnmarshalText(data []byte) error {
+	switch WebhookDeletedEventActorType(data) {
+	case WebhookDeletedEventActorTypeHuman:
+		*s = WebhookDeletedEventActorTypeHuman
+		return nil
+	case WebhookDeletedEventActorTypeService:
+		*s = WebhookDeletedEventActorTypeService
+		return nil
+	case WebhookDeletedEventActorTypeSystem:
+		*s = WebhookDeletedEventActorTypeSystem
+		return nil
+	case WebhookDeletedEventActorTypeAgent:
+		*s = WebhookDeletedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type WebhookDeletedEventCategory string
+
+const (
+	WebhookDeletedEventCategoryRequest WebhookDeletedEventCategory = "request"
+	WebhookDeletedEventCategoryAuth    WebhookDeletedEventCategory = "auth"
+	WebhookDeletedEventCategorySession WebhookDeletedEventCategory = "session"
+	WebhookDeletedEventCategoryAdmin   WebhookDeletedEventCategory = "admin"
+	WebhookDeletedEventCategoryEntity  WebhookDeletedEventCategory = "entity"
+	WebhookDeletedEventCategorySignal  WebhookDeletedEventCategory = "signal"
+	WebhookDeletedEventCategoryPolicy  WebhookDeletedEventCategory = "policy"
+	WebhookDeletedEventCategoryAuthz   WebhookDeletedEventCategory = "authz"
+)
+
+// AllValues returns all WebhookDeletedEventCategory values.
+func (WebhookDeletedEventCategory) AllValues() []WebhookDeletedEventCategory {
+	return []WebhookDeletedEventCategory{
+		WebhookDeletedEventCategoryRequest,
+		WebhookDeletedEventCategoryAuth,
+		WebhookDeletedEventCategorySession,
+		WebhookDeletedEventCategoryAdmin,
+		WebhookDeletedEventCategoryEntity,
+		WebhookDeletedEventCategorySignal,
+		WebhookDeletedEventCategoryPolicy,
+		WebhookDeletedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookDeletedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookDeletedEventCategoryRequest:
+		return []byte(s), nil
+	case WebhookDeletedEventCategoryAuth:
+		return []byte(s), nil
+	case WebhookDeletedEventCategorySession:
+		return []byte(s), nil
+	case WebhookDeletedEventCategoryAdmin:
+		return []byte(s), nil
+	case WebhookDeletedEventCategoryEntity:
+		return []byte(s), nil
+	case WebhookDeletedEventCategorySignal:
+		return []byte(s), nil
+	case WebhookDeletedEventCategoryPolicy:
+		return []byte(s), nil
+	case WebhookDeletedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookDeletedEventCategory) UnmarshalText(data []byte) error {
+	switch WebhookDeletedEventCategory(data) {
+	case WebhookDeletedEventCategoryRequest:
+		*s = WebhookDeletedEventCategoryRequest
+		return nil
+	case WebhookDeletedEventCategoryAuth:
+		*s = WebhookDeletedEventCategoryAuth
+		return nil
+	case WebhookDeletedEventCategorySession:
+		*s = WebhookDeletedEventCategorySession
+		return nil
+	case WebhookDeletedEventCategoryAdmin:
+		*s = WebhookDeletedEventCategoryAdmin
+		return nil
+	case WebhookDeletedEventCategoryEntity:
+		*s = WebhookDeletedEventCategoryEntity
+		return nil
+	case WebhookDeletedEventCategorySignal:
+		*s = WebhookDeletedEventCategorySignal
+		return nil
+	case WebhookDeletedEventCategoryPolicy:
+		*s = WebhookDeletedEventCategoryPolicy
+		return nil
+	case WebhookDeletedEventCategoryAuthz:
+		*s = WebhookDeletedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type WebhookDeletedEventDelegationType string
+
+const (
+	WebhookDeletedEventDelegationTypeDirect    WebhookDeletedEventDelegationType = "direct"
+	WebhookDeletedEventDelegationTypeDelegated WebhookDeletedEventDelegationType = "delegated"
+	WebhookDeletedEventDelegationTypePatShared WebhookDeletedEventDelegationType = "pat_shared"
+	WebhookDeletedEventDelegationTypeExchanged WebhookDeletedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all WebhookDeletedEventDelegationType values.
+func (WebhookDeletedEventDelegationType) AllValues() []WebhookDeletedEventDelegationType {
+	return []WebhookDeletedEventDelegationType{
+		WebhookDeletedEventDelegationTypeDirect,
+		WebhookDeletedEventDelegationTypeDelegated,
+		WebhookDeletedEventDelegationTypePatShared,
+		WebhookDeletedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookDeletedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookDeletedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case WebhookDeletedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case WebhookDeletedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case WebhookDeletedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookDeletedEventDelegationType) UnmarshalText(data []byte) error {
+	switch WebhookDeletedEventDelegationType(data) {
+	case WebhookDeletedEventDelegationTypeDirect:
+		*s = WebhookDeletedEventDelegationTypeDirect
+		return nil
+	case WebhookDeletedEventDelegationTypeDelegated:
+		*s = WebhookDeletedEventDelegationTypeDelegated
+		return nil
+	case WebhookDeletedEventDelegationTypePatShared:
+		*s = WebhookDeletedEventDelegationTypePatShared
+		return nil
+	case WebhookDeletedEventDelegationTypeExchanged:
+		*s = WebhookDeletedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #
 type WebhookDelivered struct {
 	StatusCode int
@@ -148981,6 +151567,10 @@ type WebhookEvent struct {
 	WebhookEvent68 WebhookEvent68
 	WebhookEvent69 WebhookEvent69
 	WebhookEvent70 WebhookEvent70
+	WebhookEvent71 WebhookEvent71
+	WebhookEvent72 WebhookEvent72
+	WebhookEvent73 WebhookEvent73
+	WebhookEvent74 WebhookEvent74
 }
 
 // WebhookEventType is oneOf type of WebhookEvent.
@@ -149059,6 +151649,10 @@ const (
 	WebhookEvent68WebhookEvent WebhookEventType = "user.updated"
 	WebhookEvent69WebhookEvent WebhookEventType = "variable.removed"
 	WebhookEvent70WebhookEvent WebhookEventType = "variable.set"
+	WebhookEvent71WebhookEvent WebhookEventType = "webhook.created"
+	WebhookEvent72WebhookEvent WebhookEventType = "webhook.deleted"
+	WebhookEvent73WebhookEvent WebhookEventType = "webhook.secret_rotated"
+	WebhookEvent74WebhookEvent WebhookEventType = "webhook.updated"
 )
 
 // IsWebhookEvent0 reports whether WebhookEvent is WebhookEvent0.
@@ -149273,6 +151867,18 @@ func (s WebhookEvent) IsWebhookEvent69() bool { return s.Type == WebhookEvent69W
 
 // IsWebhookEvent70 reports whether WebhookEvent is WebhookEvent70.
 func (s WebhookEvent) IsWebhookEvent70() bool { return s.Type == WebhookEvent70WebhookEvent }
+
+// IsWebhookEvent71 reports whether WebhookEvent is WebhookEvent71.
+func (s WebhookEvent) IsWebhookEvent71() bool { return s.Type == WebhookEvent71WebhookEvent }
+
+// IsWebhookEvent72 reports whether WebhookEvent is WebhookEvent72.
+func (s WebhookEvent) IsWebhookEvent72() bool { return s.Type == WebhookEvent72WebhookEvent }
+
+// IsWebhookEvent73 reports whether WebhookEvent is WebhookEvent73.
+func (s WebhookEvent) IsWebhookEvent73() bool { return s.Type == WebhookEvent73WebhookEvent }
+
+// IsWebhookEvent74 reports whether WebhookEvent is WebhookEvent74.
+func (s WebhookEvent) IsWebhookEvent74() bool { return s.Type == WebhookEvent74WebhookEvent }
 
 // SetWebhookEvent0 sets WebhookEvent to WebhookEvent0.
 func (s *WebhookEvent) SetWebhookEvent0(v WebhookEvent0) {
@@ -150762,6 +153368,90 @@ func (s WebhookEvent) GetWebhookEvent70() (v WebhookEvent70, ok bool) {
 func NewWebhookEvent70WebhookEvent(v WebhookEvent70) WebhookEvent {
 	var s WebhookEvent
 	s.SetWebhookEvent70(v)
+	return s
+}
+
+// SetWebhookEvent71 sets WebhookEvent to WebhookEvent71.
+func (s *WebhookEvent) SetWebhookEvent71(v WebhookEvent71) {
+	s.Type = WebhookEvent71WebhookEvent
+	s.WebhookEvent71 = v
+}
+
+// GetWebhookEvent71 returns WebhookEvent71 and true boolean if WebhookEvent is WebhookEvent71.
+func (s WebhookEvent) GetWebhookEvent71() (v WebhookEvent71, ok bool) {
+	if !s.IsWebhookEvent71() {
+		return v, false
+	}
+	return s.WebhookEvent71, true
+}
+
+// NewWebhookEvent71WebhookEvent returns new WebhookEvent from WebhookEvent71.
+func NewWebhookEvent71WebhookEvent(v WebhookEvent71) WebhookEvent {
+	var s WebhookEvent
+	s.SetWebhookEvent71(v)
+	return s
+}
+
+// SetWebhookEvent72 sets WebhookEvent to WebhookEvent72.
+func (s *WebhookEvent) SetWebhookEvent72(v WebhookEvent72) {
+	s.Type = WebhookEvent72WebhookEvent
+	s.WebhookEvent72 = v
+}
+
+// GetWebhookEvent72 returns WebhookEvent72 and true boolean if WebhookEvent is WebhookEvent72.
+func (s WebhookEvent) GetWebhookEvent72() (v WebhookEvent72, ok bool) {
+	if !s.IsWebhookEvent72() {
+		return v, false
+	}
+	return s.WebhookEvent72, true
+}
+
+// NewWebhookEvent72WebhookEvent returns new WebhookEvent from WebhookEvent72.
+func NewWebhookEvent72WebhookEvent(v WebhookEvent72) WebhookEvent {
+	var s WebhookEvent
+	s.SetWebhookEvent72(v)
+	return s
+}
+
+// SetWebhookEvent73 sets WebhookEvent to WebhookEvent73.
+func (s *WebhookEvent) SetWebhookEvent73(v WebhookEvent73) {
+	s.Type = WebhookEvent73WebhookEvent
+	s.WebhookEvent73 = v
+}
+
+// GetWebhookEvent73 returns WebhookEvent73 and true boolean if WebhookEvent is WebhookEvent73.
+func (s WebhookEvent) GetWebhookEvent73() (v WebhookEvent73, ok bool) {
+	if !s.IsWebhookEvent73() {
+		return v, false
+	}
+	return s.WebhookEvent73, true
+}
+
+// NewWebhookEvent73WebhookEvent returns new WebhookEvent from WebhookEvent73.
+func NewWebhookEvent73WebhookEvent(v WebhookEvent73) WebhookEvent {
+	var s WebhookEvent
+	s.SetWebhookEvent73(v)
+	return s
+}
+
+// SetWebhookEvent74 sets WebhookEvent to WebhookEvent74.
+func (s *WebhookEvent) SetWebhookEvent74(v WebhookEvent74) {
+	s.Type = WebhookEvent74WebhookEvent
+	s.WebhookEvent74 = v
+}
+
+// GetWebhookEvent74 returns WebhookEvent74 and true boolean if WebhookEvent is WebhookEvent74.
+func (s WebhookEvent) GetWebhookEvent74() (v WebhookEvent74, ok bool) {
+	if !s.IsWebhookEvent74() {
+		return v, false
+	}
+	return s.WebhookEvent74, true
+}
+
+// NewWebhookEvent74WebhookEvent returns new WebhookEvent from WebhookEvent74.
+func NewWebhookEvent74WebhookEvent(v WebhookEvent74) WebhookEvent {
+	var s WebhookEvent
+	s.SetWebhookEvent74(v)
 	return s
 }
 
@@ -164529,6 +167219,810 @@ func (s *WebhookEvent70Entity) SetID(val NilString) {
 	s.ID = val
 }
 
+// Merged schema.
+type WebhookEvent71 struct {
+	// The event ID, in the form `evt_<opaque>`. It is the same on every retry, and the `id` that
+	// `getEvent` (`GET /projects/{project_id}/events/{event_id}`) takes.
+	ID string `json:"id"`
+	// Merged property.
+	Type string `json:"type"`
+	// When the event was stored, on the server's clock, in UTC.
+	CreatedAt time.Time `json:"created_at"`
+	ProjectID ProjectID `json:"project_id"`
+	// Who triggered the event: the event's `actor_type` and `actor_id`. `null` when the event has neither.
+	// When it has only one, the other is `null`: a project token acting for no user gives a `type` of
+	// `service` and an `id` of `null`.
+	Actor NilWebhookEvent71Actor `json:"actor"`
+	// The resource the event affected: the event's `entity_type` and `entity_id`. `null` when the event
+	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
+	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
+	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
+	Entity NilWebhookEvent71Entity `json:"entity"`
+	Data   WebhookPayload          `json:"data"`
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent71) GetID() string {
+	return s.ID
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent71) GetType() string {
+	return s.Type
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *WebhookEvent71) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *WebhookEvent71) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetActor returns the value of Actor.
+func (s *WebhookEvent71) GetActor() NilWebhookEvent71Actor {
+	return s.Actor
+}
+
+// GetEntity returns the value of Entity.
+func (s *WebhookEvent71) GetEntity() NilWebhookEvent71Entity {
+	return s.Entity
+}
+
+// GetData returns the value of Data.
+func (s *WebhookEvent71) GetData() WebhookPayload {
+	return s.Data
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent71) SetID(val string) {
+	s.ID = val
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent71) SetType(val string) {
+	s.Type = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *WebhookEvent71) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *WebhookEvent71) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetActor sets the value of Actor.
+func (s *WebhookEvent71) SetActor(val NilWebhookEvent71Actor) {
+	s.Actor = val
+}
+
+// SetEntity sets the value of Entity.
+func (s *WebhookEvent71) SetEntity(val NilWebhookEvent71Entity) {
+	s.Entity = val
+}
+
+// SetData sets the value of Data.
+func (s *WebhookEvent71) SetData(val WebhookPayload) {
+	s.Data = val
+}
+
+type WebhookEvent71Actor struct {
+	// The kind of actor.
+	Type NilWebhookEvent71ActorType `json:"type"`
+	// The ID of the actor, a user's for a `human`.
+	ID NilString `json:"id"`
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent71Actor) GetType() NilWebhookEvent71ActorType {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent71Actor) GetID() NilString {
+	return s.ID
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent71Actor) SetType(val NilWebhookEvent71ActorType) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent71Actor) SetID(val NilString) {
+	s.ID = val
+}
+
+type WebhookEvent71ActorType string
+
+const (
+	WebhookEvent71ActorTypeHuman   WebhookEvent71ActorType = "human"
+	WebhookEvent71ActorTypeService WebhookEvent71ActorType = "service"
+	WebhookEvent71ActorTypeSystem  WebhookEvent71ActorType = "system"
+	WebhookEvent71ActorTypeAgent   WebhookEvent71ActorType = "agent"
+)
+
+// AllValues returns all WebhookEvent71ActorType values.
+func (WebhookEvent71ActorType) AllValues() []WebhookEvent71ActorType {
+	return []WebhookEvent71ActorType{
+		WebhookEvent71ActorTypeHuman,
+		WebhookEvent71ActorTypeService,
+		WebhookEvent71ActorTypeSystem,
+		WebhookEvent71ActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookEvent71ActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookEvent71ActorTypeHuman:
+		return []byte(s), nil
+	case WebhookEvent71ActorTypeService:
+		return []byte(s), nil
+	case WebhookEvent71ActorTypeSystem:
+		return []byte(s), nil
+	case WebhookEvent71ActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookEvent71ActorType) UnmarshalText(data []byte) error {
+	switch WebhookEvent71ActorType(data) {
+	case WebhookEvent71ActorTypeHuman:
+		*s = WebhookEvent71ActorTypeHuman
+		return nil
+	case WebhookEvent71ActorTypeService:
+		*s = WebhookEvent71ActorTypeService
+		return nil
+	case WebhookEvent71ActorTypeSystem:
+		*s = WebhookEvent71ActorTypeSystem
+		return nil
+	case WebhookEvent71ActorTypeAgent:
+		*s = WebhookEvent71ActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type WebhookEvent71Entity struct {
+	// The type of resource, for example `user`.
+	Type NilString `json:"type"`
+	// The ID of the resource.
+	ID NilString `json:"id"`
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent71Entity) GetType() NilString {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent71Entity) GetID() NilString {
+	return s.ID
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent71Entity) SetType(val NilString) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent71Entity) SetID(val NilString) {
+	s.ID = val
+}
+
+// Merged schema.
+type WebhookEvent72 struct {
+	// The event ID, in the form `evt_<opaque>`. It is the same on every retry, and the `id` that
+	// `getEvent` (`GET /projects/{project_id}/events/{event_id}`) takes.
+	ID string `json:"id"`
+	// Merged property.
+	Type string `json:"type"`
+	// When the event was stored, on the server's clock, in UTC.
+	CreatedAt time.Time `json:"created_at"`
+	ProjectID ProjectID `json:"project_id"`
+	// Who triggered the event: the event's `actor_type` and `actor_id`. `null` when the event has neither.
+	// When it has only one, the other is `null`: a project token acting for no user gives a `type` of
+	// `service` and an `id` of `null`.
+	Actor NilWebhookEvent72Actor `json:"actor"`
+	// The resource the event affected: the event's `entity_type` and `entity_id`. `null` when the event
+	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
+	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
+	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
+	Entity NilWebhookEvent72Entity `json:"entity"`
+	Data   EmptyEventPayload       `json:"data"`
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent72) GetID() string {
+	return s.ID
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent72) GetType() string {
+	return s.Type
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *WebhookEvent72) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *WebhookEvent72) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetActor returns the value of Actor.
+func (s *WebhookEvent72) GetActor() NilWebhookEvent72Actor {
+	return s.Actor
+}
+
+// GetEntity returns the value of Entity.
+func (s *WebhookEvent72) GetEntity() NilWebhookEvent72Entity {
+	return s.Entity
+}
+
+// GetData returns the value of Data.
+func (s *WebhookEvent72) GetData() EmptyEventPayload {
+	return s.Data
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent72) SetID(val string) {
+	s.ID = val
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent72) SetType(val string) {
+	s.Type = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *WebhookEvent72) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *WebhookEvent72) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetActor sets the value of Actor.
+func (s *WebhookEvent72) SetActor(val NilWebhookEvent72Actor) {
+	s.Actor = val
+}
+
+// SetEntity sets the value of Entity.
+func (s *WebhookEvent72) SetEntity(val NilWebhookEvent72Entity) {
+	s.Entity = val
+}
+
+// SetData sets the value of Data.
+func (s *WebhookEvent72) SetData(val EmptyEventPayload) {
+	s.Data = val
+}
+
+type WebhookEvent72Actor struct {
+	// The kind of actor.
+	Type NilWebhookEvent72ActorType `json:"type"`
+	// The ID of the actor, a user's for a `human`.
+	ID NilString `json:"id"`
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent72Actor) GetType() NilWebhookEvent72ActorType {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent72Actor) GetID() NilString {
+	return s.ID
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent72Actor) SetType(val NilWebhookEvent72ActorType) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent72Actor) SetID(val NilString) {
+	s.ID = val
+}
+
+type WebhookEvent72ActorType string
+
+const (
+	WebhookEvent72ActorTypeHuman   WebhookEvent72ActorType = "human"
+	WebhookEvent72ActorTypeService WebhookEvent72ActorType = "service"
+	WebhookEvent72ActorTypeSystem  WebhookEvent72ActorType = "system"
+	WebhookEvent72ActorTypeAgent   WebhookEvent72ActorType = "agent"
+)
+
+// AllValues returns all WebhookEvent72ActorType values.
+func (WebhookEvent72ActorType) AllValues() []WebhookEvent72ActorType {
+	return []WebhookEvent72ActorType{
+		WebhookEvent72ActorTypeHuman,
+		WebhookEvent72ActorTypeService,
+		WebhookEvent72ActorTypeSystem,
+		WebhookEvent72ActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookEvent72ActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookEvent72ActorTypeHuman:
+		return []byte(s), nil
+	case WebhookEvent72ActorTypeService:
+		return []byte(s), nil
+	case WebhookEvent72ActorTypeSystem:
+		return []byte(s), nil
+	case WebhookEvent72ActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookEvent72ActorType) UnmarshalText(data []byte) error {
+	switch WebhookEvent72ActorType(data) {
+	case WebhookEvent72ActorTypeHuman:
+		*s = WebhookEvent72ActorTypeHuman
+		return nil
+	case WebhookEvent72ActorTypeService:
+		*s = WebhookEvent72ActorTypeService
+		return nil
+	case WebhookEvent72ActorTypeSystem:
+		*s = WebhookEvent72ActorTypeSystem
+		return nil
+	case WebhookEvent72ActorTypeAgent:
+		*s = WebhookEvent72ActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type WebhookEvent72Entity struct {
+	// The type of resource, for example `user`.
+	Type NilString `json:"type"`
+	// The ID of the resource.
+	ID NilString `json:"id"`
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent72Entity) GetType() NilString {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent72Entity) GetID() NilString {
+	return s.ID
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent72Entity) SetType(val NilString) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent72Entity) SetID(val NilString) {
+	s.ID = val
+}
+
+// Merged schema.
+type WebhookEvent73 struct {
+	// The event ID, in the form `evt_<opaque>`. It is the same on every retry, and the `id` that
+	// `getEvent` (`GET /projects/{project_id}/events/{event_id}`) takes.
+	ID string `json:"id"`
+	// Merged property.
+	Type string `json:"type"`
+	// When the event was stored, on the server's clock, in UTC.
+	CreatedAt time.Time `json:"created_at"`
+	ProjectID ProjectID `json:"project_id"`
+	// Who triggered the event: the event's `actor_type` and `actor_id`. `null` when the event has neither.
+	// When it has only one, the other is `null`: a project token acting for no user gives a `type` of
+	// `service` and an `id` of `null`.
+	Actor NilWebhookEvent73Actor `json:"actor"`
+	// The resource the event affected: the event's `entity_type` and `entity_id`. `null` when the event
+	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
+	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
+	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
+	Entity NilWebhookEvent73Entity `json:"entity"`
+	Data   EmptyEventPayload       `json:"data"`
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent73) GetID() string {
+	return s.ID
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent73) GetType() string {
+	return s.Type
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *WebhookEvent73) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *WebhookEvent73) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetActor returns the value of Actor.
+func (s *WebhookEvent73) GetActor() NilWebhookEvent73Actor {
+	return s.Actor
+}
+
+// GetEntity returns the value of Entity.
+func (s *WebhookEvent73) GetEntity() NilWebhookEvent73Entity {
+	return s.Entity
+}
+
+// GetData returns the value of Data.
+func (s *WebhookEvent73) GetData() EmptyEventPayload {
+	return s.Data
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent73) SetID(val string) {
+	s.ID = val
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent73) SetType(val string) {
+	s.Type = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *WebhookEvent73) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *WebhookEvent73) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetActor sets the value of Actor.
+func (s *WebhookEvent73) SetActor(val NilWebhookEvent73Actor) {
+	s.Actor = val
+}
+
+// SetEntity sets the value of Entity.
+func (s *WebhookEvent73) SetEntity(val NilWebhookEvent73Entity) {
+	s.Entity = val
+}
+
+// SetData sets the value of Data.
+func (s *WebhookEvent73) SetData(val EmptyEventPayload) {
+	s.Data = val
+}
+
+type WebhookEvent73Actor struct {
+	// The kind of actor.
+	Type NilWebhookEvent73ActorType `json:"type"`
+	// The ID of the actor, a user's for a `human`.
+	ID NilString `json:"id"`
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent73Actor) GetType() NilWebhookEvent73ActorType {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent73Actor) GetID() NilString {
+	return s.ID
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent73Actor) SetType(val NilWebhookEvent73ActorType) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent73Actor) SetID(val NilString) {
+	s.ID = val
+}
+
+type WebhookEvent73ActorType string
+
+const (
+	WebhookEvent73ActorTypeHuman   WebhookEvent73ActorType = "human"
+	WebhookEvent73ActorTypeService WebhookEvent73ActorType = "service"
+	WebhookEvent73ActorTypeSystem  WebhookEvent73ActorType = "system"
+	WebhookEvent73ActorTypeAgent   WebhookEvent73ActorType = "agent"
+)
+
+// AllValues returns all WebhookEvent73ActorType values.
+func (WebhookEvent73ActorType) AllValues() []WebhookEvent73ActorType {
+	return []WebhookEvent73ActorType{
+		WebhookEvent73ActorTypeHuman,
+		WebhookEvent73ActorTypeService,
+		WebhookEvent73ActorTypeSystem,
+		WebhookEvent73ActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookEvent73ActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookEvent73ActorTypeHuman:
+		return []byte(s), nil
+	case WebhookEvent73ActorTypeService:
+		return []byte(s), nil
+	case WebhookEvent73ActorTypeSystem:
+		return []byte(s), nil
+	case WebhookEvent73ActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookEvent73ActorType) UnmarshalText(data []byte) error {
+	switch WebhookEvent73ActorType(data) {
+	case WebhookEvent73ActorTypeHuman:
+		*s = WebhookEvent73ActorTypeHuman
+		return nil
+	case WebhookEvent73ActorTypeService:
+		*s = WebhookEvent73ActorTypeService
+		return nil
+	case WebhookEvent73ActorTypeSystem:
+		*s = WebhookEvent73ActorTypeSystem
+		return nil
+	case WebhookEvent73ActorTypeAgent:
+		*s = WebhookEvent73ActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type WebhookEvent73Entity struct {
+	// The type of resource, for example `user`.
+	Type NilString `json:"type"`
+	// The ID of the resource.
+	ID NilString `json:"id"`
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent73Entity) GetType() NilString {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent73Entity) GetID() NilString {
+	return s.ID
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent73Entity) SetType(val NilString) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent73Entity) SetID(val NilString) {
+	s.ID = val
+}
+
+// Merged schema.
+type WebhookEvent74 struct {
+	// The event ID, in the form `evt_<opaque>`. It is the same on every retry, and the `id` that
+	// `getEvent` (`GET /projects/{project_id}/events/{event_id}`) takes.
+	ID string `json:"id"`
+	// Merged property.
+	Type string `json:"type"`
+	// When the event was stored, on the server's clock, in UTC.
+	CreatedAt time.Time `json:"created_at"`
+	ProjectID ProjectID `json:"project_id"`
+	// Who triggered the event: the event's `actor_type` and `actor_id`. `null` when the event has neither.
+	// When it has only one, the other is `null`: a project token acting for no user gives a `type` of
+	// `service` and an `id` of `null`.
+	Actor NilWebhookEvent74Actor `json:"actor"`
+	// The resource the event affected: the event's `entity_type` and `entity_id`. `null` when the event
+	// has neither. When it has only one, the other is `null`: deleting a session revokes its tokens with a
+	// `type` of `token` and an `id` of `null`. To read the resource as it is now, pass `id` to the
+	// operation that reads its type, such as `GetUserByID` (`GET /users/{user_id}`).
+	Entity NilWebhookEvent74Entity `json:"entity"`
+	Data   WebhookPayload          `json:"data"`
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent74) GetID() string {
+	return s.ID
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent74) GetType() string {
+	return s.Type
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *WebhookEvent74) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *WebhookEvent74) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetActor returns the value of Actor.
+func (s *WebhookEvent74) GetActor() NilWebhookEvent74Actor {
+	return s.Actor
+}
+
+// GetEntity returns the value of Entity.
+func (s *WebhookEvent74) GetEntity() NilWebhookEvent74Entity {
+	return s.Entity
+}
+
+// GetData returns the value of Data.
+func (s *WebhookEvent74) GetData() WebhookPayload {
+	return s.Data
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent74) SetID(val string) {
+	s.ID = val
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent74) SetType(val string) {
+	s.Type = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *WebhookEvent74) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *WebhookEvent74) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetActor sets the value of Actor.
+func (s *WebhookEvent74) SetActor(val NilWebhookEvent74Actor) {
+	s.Actor = val
+}
+
+// SetEntity sets the value of Entity.
+func (s *WebhookEvent74) SetEntity(val NilWebhookEvent74Entity) {
+	s.Entity = val
+}
+
+// SetData sets the value of Data.
+func (s *WebhookEvent74) SetData(val WebhookPayload) {
+	s.Data = val
+}
+
+type WebhookEvent74Actor struct {
+	// The kind of actor.
+	Type NilWebhookEvent74ActorType `json:"type"`
+	// The ID of the actor, a user's for a `human`.
+	ID NilString `json:"id"`
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent74Actor) GetType() NilWebhookEvent74ActorType {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent74Actor) GetID() NilString {
+	return s.ID
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent74Actor) SetType(val NilWebhookEvent74ActorType) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent74Actor) SetID(val NilString) {
+	s.ID = val
+}
+
+type WebhookEvent74ActorType string
+
+const (
+	WebhookEvent74ActorTypeHuman   WebhookEvent74ActorType = "human"
+	WebhookEvent74ActorTypeService WebhookEvent74ActorType = "service"
+	WebhookEvent74ActorTypeSystem  WebhookEvent74ActorType = "system"
+	WebhookEvent74ActorTypeAgent   WebhookEvent74ActorType = "agent"
+)
+
+// AllValues returns all WebhookEvent74ActorType values.
+func (WebhookEvent74ActorType) AllValues() []WebhookEvent74ActorType {
+	return []WebhookEvent74ActorType{
+		WebhookEvent74ActorTypeHuman,
+		WebhookEvent74ActorTypeService,
+		WebhookEvent74ActorTypeSystem,
+		WebhookEvent74ActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookEvent74ActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookEvent74ActorTypeHuman:
+		return []byte(s), nil
+	case WebhookEvent74ActorTypeService:
+		return []byte(s), nil
+	case WebhookEvent74ActorTypeSystem:
+		return []byte(s), nil
+	case WebhookEvent74ActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookEvent74ActorType) UnmarshalText(data []byte) error {
+	switch WebhookEvent74ActorType(data) {
+	case WebhookEvent74ActorTypeHuman:
+		*s = WebhookEvent74ActorTypeHuman
+		return nil
+	case WebhookEvent74ActorTypeService:
+		*s = WebhookEvent74ActorTypeService
+		return nil
+	case WebhookEvent74ActorTypeSystem:
+		*s = WebhookEvent74ActorTypeSystem
+		return nil
+	case WebhookEvent74ActorTypeAgent:
+		*s = WebhookEvent74ActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type WebhookEvent74Entity struct {
+	// The type of resource, for example `user`.
+	Type NilString `json:"type"`
+	// The ID of the resource.
+	ID NilString `json:"id"`
+}
+
+// GetType returns the value of Type.
+func (s *WebhookEvent74Entity) GetType() NilString {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *WebhookEvent74Entity) GetID() NilString {
+	return s.ID
+}
+
+// SetType sets the value of Type.
+func (s *WebhookEvent74Entity) SetType(val NilString) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *WebhookEvent74Entity) SetID(val NilString) {
+	s.ID = val
+}
+
 type WebhookEvent7Actor struct {
 	// The kind of actor.
 	Type NilWebhookEvent7ActorType `json:"type"`
@@ -165222,6 +168716,62 @@ func (s *WebhookNotFoundDetails) init() WebhookNotFoundDetails {
 	return m
 }
 
+// Payload for `webhook.created`, which holds every field, and `webhook.updated`, which holds only the
+// fields the update named, with their new values. The webhook ID is the event's `entity_id`. The
+// signing secret is never included.
+// Ref: #
+type WebhookPayload struct {
+	// The scheme and host of the URL the webhook's events are sent to. Its path and query are left out:
+	// either may be the receiver's credential.
+	URL OptString `json:"url"`
+	// The note on what the webhook is for. Empty when it has none.
+	Description OptString `json:"description"`
+	// The event types the webhook receives, or the single entry `*`.
+	EventTypes []string `json:"event_types"`
+	// Whether the server sends events to the webhook.
+	Enabled OptBool `json:"enabled"`
+}
+
+// GetURL returns the value of URL.
+func (s *WebhookPayload) GetURL() OptString {
+	return s.URL
+}
+
+// GetDescription returns the value of Description.
+func (s *WebhookPayload) GetDescription() OptString {
+	return s.Description
+}
+
+// GetEventTypes returns the value of EventTypes.
+func (s *WebhookPayload) GetEventTypes() []string {
+	return s.EventTypes
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *WebhookPayload) GetEnabled() OptBool {
+	return s.Enabled
+}
+
+// SetURL sets the value of URL.
+func (s *WebhookPayload) SetURL(val OptString) {
+	s.URL = val
+}
+
+// SetDescription sets the value of Description.
+func (s *WebhookPayload) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetEventTypes sets the value of EventTypes.
+func (s *WebhookPayload) SetEventTypes(val []string) {
+	s.EventTypes = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *WebhookPayload) SetEnabled(val OptBool) {
+	s.Enabled = val
+}
+
 // Merged schema.
 // Ref: #
 type WebhookPermissionDenied struct {
@@ -165275,7 +168825,989 @@ func (s *WebhookPermissionDeniedDetails) init() WebhookPermissionDeniedDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type WebhookSecretRotatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category WebhookSecretRotatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilWebhookSecretRotatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptWebhookSecretRotatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                  `json:"delegation_id"`
+	Grantor        OptString                                  `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString      `json:"correlation_id"`
+	Metadata      OptEventMetadata  `json:"metadata"`
+	Payload       EmptyEventPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *WebhookSecretRotatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *WebhookSecretRotatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *WebhookSecretRotatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *WebhookSecretRotatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *WebhookSecretRotatedEvent) GetCategory() WebhookSecretRotatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *WebhookSecretRotatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *WebhookSecretRotatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *WebhookSecretRotatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *WebhookSecretRotatedEvent) GetActorType() OptNilWebhookSecretRotatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *WebhookSecretRotatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *WebhookSecretRotatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *WebhookSecretRotatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *WebhookSecretRotatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *WebhookSecretRotatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *WebhookSecretRotatedEvent) GetDelegationType() OptWebhookSecretRotatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *WebhookSecretRotatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *WebhookSecretRotatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *WebhookSecretRotatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *WebhookSecretRotatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *WebhookSecretRotatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *WebhookSecretRotatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *WebhookSecretRotatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *WebhookSecretRotatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *WebhookSecretRotatedEvent) GetPayload() EmptyEventPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *WebhookSecretRotatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *WebhookSecretRotatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *WebhookSecretRotatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *WebhookSecretRotatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *WebhookSecretRotatedEvent) SetCategory(val WebhookSecretRotatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *WebhookSecretRotatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *WebhookSecretRotatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *WebhookSecretRotatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *WebhookSecretRotatedEvent) SetActorType(val OptNilWebhookSecretRotatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *WebhookSecretRotatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *WebhookSecretRotatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *WebhookSecretRotatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *WebhookSecretRotatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *WebhookSecretRotatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *WebhookSecretRotatedEvent) SetDelegationType(val OptWebhookSecretRotatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *WebhookSecretRotatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *WebhookSecretRotatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *WebhookSecretRotatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *WebhookSecretRotatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *WebhookSecretRotatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *WebhookSecretRotatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *WebhookSecretRotatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *WebhookSecretRotatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *WebhookSecretRotatedEvent) SetPayload(val EmptyEventPayload) {
+	s.Payload = val
+}
+
+type WebhookSecretRotatedEventActorType string
+
+const (
+	WebhookSecretRotatedEventActorTypeHuman   WebhookSecretRotatedEventActorType = "human"
+	WebhookSecretRotatedEventActorTypeService WebhookSecretRotatedEventActorType = "service"
+	WebhookSecretRotatedEventActorTypeSystem  WebhookSecretRotatedEventActorType = "system"
+	WebhookSecretRotatedEventActorTypeAgent   WebhookSecretRotatedEventActorType = "agent"
+)
+
+// AllValues returns all WebhookSecretRotatedEventActorType values.
+func (WebhookSecretRotatedEventActorType) AllValues() []WebhookSecretRotatedEventActorType {
+	return []WebhookSecretRotatedEventActorType{
+		WebhookSecretRotatedEventActorTypeHuman,
+		WebhookSecretRotatedEventActorTypeService,
+		WebhookSecretRotatedEventActorTypeSystem,
+		WebhookSecretRotatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookSecretRotatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookSecretRotatedEventActorTypeHuman:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventActorTypeService:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventActorTypeSystem:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookSecretRotatedEventActorType) UnmarshalText(data []byte) error {
+	switch WebhookSecretRotatedEventActorType(data) {
+	case WebhookSecretRotatedEventActorTypeHuman:
+		*s = WebhookSecretRotatedEventActorTypeHuman
+		return nil
+	case WebhookSecretRotatedEventActorTypeService:
+		*s = WebhookSecretRotatedEventActorTypeService
+		return nil
+	case WebhookSecretRotatedEventActorTypeSystem:
+		*s = WebhookSecretRotatedEventActorTypeSystem
+		return nil
+	case WebhookSecretRotatedEventActorTypeAgent:
+		*s = WebhookSecretRotatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type WebhookSecretRotatedEventCategory string
+
+const (
+	WebhookSecretRotatedEventCategoryRequest WebhookSecretRotatedEventCategory = "request"
+	WebhookSecretRotatedEventCategoryAuth    WebhookSecretRotatedEventCategory = "auth"
+	WebhookSecretRotatedEventCategorySession WebhookSecretRotatedEventCategory = "session"
+	WebhookSecretRotatedEventCategoryAdmin   WebhookSecretRotatedEventCategory = "admin"
+	WebhookSecretRotatedEventCategoryEntity  WebhookSecretRotatedEventCategory = "entity"
+	WebhookSecretRotatedEventCategorySignal  WebhookSecretRotatedEventCategory = "signal"
+	WebhookSecretRotatedEventCategoryPolicy  WebhookSecretRotatedEventCategory = "policy"
+	WebhookSecretRotatedEventCategoryAuthz   WebhookSecretRotatedEventCategory = "authz"
+)
+
+// AllValues returns all WebhookSecretRotatedEventCategory values.
+func (WebhookSecretRotatedEventCategory) AllValues() []WebhookSecretRotatedEventCategory {
+	return []WebhookSecretRotatedEventCategory{
+		WebhookSecretRotatedEventCategoryRequest,
+		WebhookSecretRotatedEventCategoryAuth,
+		WebhookSecretRotatedEventCategorySession,
+		WebhookSecretRotatedEventCategoryAdmin,
+		WebhookSecretRotatedEventCategoryEntity,
+		WebhookSecretRotatedEventCategorySignal,
+		WebhookSecretRotatedEventCategoryPolicy,
+		WebhookSecretRotatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookSecretRotatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookSecretRotatedEventCategoryRequest:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventCategoryAuth:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventCategorySession:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventCategoryAdmin:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventCategoryEntity:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventCategorySignal:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventCategoryPolicy:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookSecretRotatedEventCategory) UnmarshalText(data []byte) error {
+	switch WebhookSecretRotatedEventCategory(data) {
+	case WebhookSecretRotatedEventCategoryRequest:
+		*s = WebhookSecretRotatedEventCategoryRequest
+		return nil
+	case WebhookSecretRotatedEventCategoryAuth:
+		*s = WebhookSecretRotatedEventCategoryAuth
+		return nil
+	case WebhookSecretRotatedEventCategorySession:
+		*s = WebhookSecretRotatedEventCategorySession
+		return nil
+	case WebhookSecretRotatedEventCategoryAdmin:
+		*s = WebhookSecretRotatedEventCategoryAdmin
+		return nil
+	case WebhookSecretRotatedEventCategoryEntity:
+		*s = WebhookSecretRotatedEventCategoryEntity
+		return nil
+	case WebhookSecretRotatedEventCategorySignal:
+		*s = WebhookSecretRotatedEventCategorySignal
+		return nil
+	case WebhookSecretRotatedEventCategoryPolicy:
+		*s = WebhookSecretRotatedEventCategoryPolicy
+		return nil
+	case WebhookSecretRotatedEventCategoryAuthz:
+		*s = WebhookSecretRotatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type WebhookSecretRotatedEventDelegationType string
+
+const (
+	WebhookSecretRotatedEventDelegationTypeDirect    WebhookSecretRotatedEventDelegationType = "direct"
+	WebhookSecretRotatedEventDelegationTypeDelegated WebhookSecretRotatedEventDelegationType = "delegated"
+	WebhookSecretRotatedEventDelegationTypePatShared WebhookSecretRotatedEventDelegationType = "pat_shared"
+	WebhookSecretRotatedEventDelegationTypeExchanged WebhookSecretRotatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all WebhookSecretRotatedEventDelegationType values.
+func (WebhookSecretRotatedEventDelegationType) AllValues() []WebhookSecretRotatedEventDelegationType {
+	return []WebhookSecretRotatedEventDelegationType{
+		WebhookSecretRotatedEventDelegationTypeDirect,
+		WebhookSecretRotatedEventDelegationTypeDelegated,
+		WebhookSecretRotatedEventDelegationTypePatShared,
+		WebhookSecretRotatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookSecretRotatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookSecretRotatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case WebhookSecretRotatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookSecretRotatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch WebhookSecretRotatedEventDelegationType(data) {
+	case WebhookSecretRotatedEventDelegationTypeDirect:
+		*s = WebhookSecretRotatedEventDelegationTypeDirect
+		return nil
+	case WebhookSecretRotatedEventDelegationTypeDelegated:
+		*s = WebhookSecretRotatedEventDelegationTypeDelegated
+		return nil
+	case WebhookSecretRotatedEventDelegationTypePatShared:
+		*s = WebhookSecretRotatedEventDelegationTypePatShared
+		return nil
+	case WebhookSecretRotatedEventDelegationTypeExchanged:
+		*s = WebhookSecretRotatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type WebhookURL string
+
+// Merged schema.
+// Ref: #
+type WebhookUpdatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category WebhookUpdatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilWebhookUpdatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptWebhookUpdatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                            `json:"delegation_id"`
+	Grantor        OptString                            `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString     `json:"correlation_id"`
+	Metadata      OptEventMetadata `json:"metadata"`
+	Payload       WebhookPayload   `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *WebhookUpdatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *WebhookUpdatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *WebhookUpdatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *WebhookUpdatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *WebhookUpdatedEvent) GetCategory() WebhookUpdatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *WebhookUpdatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *WebhookUpdatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *WebhookUpdatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *WebhookUpdatedEvent) GetActorType() OptNilWebhookUpdatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *WebhookUpdatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *WebhookUpdatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *WebhookUpdatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *WebhookUpdatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *WebhookUpdatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *WebhookUpdatedEvent) GetDelegationType() OptWebhookUpdatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *WebhookUpdatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *WebhookUpdatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *WebhookUpdatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *WebhookUpdatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *WebhookUpdatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *WebhookUpdatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *WebhookUpdatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *WebhookUpdatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *WebhookUpdatedEvent) GetPayload() WebhookPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *WebhookUpdatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *WebhookUpdatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *WebhookUpdatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *WebhookUpdatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *WebhookUpdatedEvent) SetCategory(val WebhookUpdatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *WebhookUpdatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *WebhookUpdatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *WebhookUpdatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *WebhookUpdatedEvent) SetActorType(val OptNilWebhookUpdatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *WebhookUpdatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *WebhookUpdatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *WebhookUpdatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *WebhookUpdatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *WebhookUpdatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *WebhookUpdatedEvent) SetDelegationType(val OptWebhookUpdatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *WebhookUpdatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *WebhookUpdatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *WebhookUpdatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *WebhookUpdatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *WebhookUpdatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *WebhookUpdatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *WebhookUpdatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *WebhookUpdatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *WebhookUpdatedEvent) SetPayload(val WebhookPayload) {
+	s.Payload = val
+}
+
+type WebhookUpdatedEventActorType string
+
+const (
+	WebhookUpdatedEventActorTypeHuman   WebhookUpdatedEventActorType = "human"
+	WebhookUpdatedEventActorTypeService WebhookUpdatedEventActorType = "service"
+	WebhookUpdatedEventActorTypeSystem  WebhookUpdatedEventActorType = "system"
+	WebhookUpdatedEventActorTypeAgent   WebhookUpdatedEventActorType = "agent"
+)
+
+// AllValues returns all WebhookUpdatedEventActorType values.
+func (WebhookUpdatedEventActorType) AllValues() []WebhookUpdatedEventActorType {
+	return []WebhookUpdatedEventActorType{
+		WebhookUpdatedEventActorTypeHuman,
+		WebhookUpdatedEventActorTypeService,
+		WebhookUpdatedEventActorTypeSystem,
+		WebhookUpdatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookUpdatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookUpdatedEventActorTypeHuman:
+		return []byte(s), nil
+	case WebhookUpdatedEventActorTypeService:
+		return []byte(s), nil
+	case WebhookUpdatedEventActorTypeSystem:
+		return []byte(s), nil
+	case WebhookUpdatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookUpdatedEventActorType) UnmarshalText(data []byte) error {
+	switch WebhookUpdatedEventActorType(data) {
+	case WebhookUpdatedEventActorTypeHuman:
+		*s = WebhookUpdatedEventActorTypeHuman
+		return nil
+	case WebhookUpdatedEventActorTypeService:
+		*s = WebhookUpdatedEventActorTypeService
+		return nil
+	case WebhookUpdatedEventActorTypeSystem:
+		*s = WebhookUpdatedEventActorTypeSystem
+		return nil
+	case WebhookUpdatedEventActorTypeAgent:
+		*s = WebhookUpdatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type WebhookUpdatedEventCategory string
+
+const (
+	WebhookUpdatedEventCategoryRequest WebhookUpdatedEventCategory = "request"
+	WebhookUpdatedEventCategoryAuth    WebhookUpdatedEventCategory = "auth"
+	WebhookUpdatedEventCategorySession WebhookUpdatedEventCategory = "session"
+	WebhookUpdatedEventCategoryAdmin   WebhookUpdatedEventCategory = "admin"
+	WebhookUpdatedEventCategoryEntity  WebhookUpdatedEventCategory = "entity"
+	WebhookUpdatedEventCategorySignal  WebhookUpdatedEventCategory = "signal"
+	WebhookUpdatedEventCategoryPolicy  WebhookUpdatedEventCategory = "policy"
+	WebhookUpdatedEventCategoryAuthz   WebhookUpdatedEventCategory = "authz"
+)
+
+// AllValues returns all WebhookUpdatedEventCategory values.
+func (WebhookUpdatedEventCategory) AllValues() []WebhookUpdatedEventCategory {
+	return []WebhookUpdatedEventCategory{
+		WebhookUpdatedEventCategoryRequest,
+		WebhookUpdatedEventCategoryAuth,
+		WebhookUpdatedEventCategorySession,
+		WebhookUpdatedEventCategoryAdmin,
+		WebhookUpdatedEventCategoryEntity,
+		WebhookUpdatedEventCategorySignal,
+		WebhookUpdatedEventCategoryPolicy,
+		WebhookUpdatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookUpdatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookUpdatedEventCategoryRequest:
+		return []byte(s), nil
+	case WebhookUpdatedEventCategoryAuth:
+		return []byte(s), nil
+	case WebhookUpdatedEventCategorySession:
+		return []byte(s), nil
+	case WebhookUpdatedEventCategoryAdmin:
+		return []byte(s), nil
+	case WebhookUpdatedEventCategoryEntity:
+		return []byte(s), nil
+	case WebhookUpdatedEventCategorySignal:
+		return []byte(s), nil
+	case WebhookUpdatedEventCategoryPolicy:
+		return []byte(s), nil
+	case WebhookUpdatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookUpdatedEventCategory) UnmarshalText(data []byte) error {
+	switch WebhookUpdatedEventCategory(data) {
+	case WebhookUpdatedEventCategoryRequest:
+		*s = WebhookUpdatedEventCategoryRequest
+		return nil
+	case WebhookUpdatedEventCategoryAuth:
+		*s = WebhookUpdatedEventCategoryAuth
+		return nil
+	case WebhookUpdatedEventCategorySession:
+		*s = WebhookUpdatedEventCategorySession
+		return nil
+	case WebhookUpdatedEventCategoryAdmin:
+		*s = WebhookUpdatedEventCategoryAdmin
+		return nil
+	case WebhookUpdatedEventCategoryEntity:
+		*s = WebhookUpdatedEventCategoryEntity
+		return nil
+	case WebhookUpdatedEventCategorySignal:
+		*s = WebhookUpdatedEventCategorySignal
+		return nil
+	case WebhookUpdatedEventCategoryPolicy:
+		*s = WebhookUpdatedEventCategoryPolicy
+		return nil
+	case WebhookUpdatedEventCategoryAuthz:
+		*s = WebhookUpdatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type WebhookUpdatedEventDelegationType string
+
+const (
+	WebhookUpdatedEventDelegationTypeDirect    WebhookUpdatedEventDelegationType = "direct"
+	WebhookUpdatedEventDelegationTypeDelegated WebhookUpdatedEventDelegationType = "delegated"
+	WebhookUpdatedEventDelegationTypePatShared WebhookUpdatedEventDelegationType = "pat_shared"
+	WebhookUpdatedEventDelegationTypeExchanged WebhookUpdatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all WebhookUpdatedEventDelegationType values.
+func (WebhookUpdatedEventDelegationType) AllValues() []WebhookUpdatedEventDelegationType {
+	return []WebhookUpdatedEventDelegationType{
+		WebhookUpdatedEventDelegationTypeDirect,
+		WebhookUpdatedEventDelegationTypeDelegated,
+		WebhookUpdatedEventDelegationTypePatShared,
+		WebhookUpdatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebhookUpdatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case WebhookUpdatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case WebhookUpdatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case WebhookUpdatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case WebhookUpdatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebhookUpdatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch WebhookUpdatedEventDelegationType(data) {
+	case WebhookUpdatedEventDelegationTypeDirect:
+		*s = WebhookUpdatedEventDelegationTypeDirect
+		return nil
+	case WebhookUpdatedEventDelegationTypeDelegated:
+		*s = WebhookUpdatedEventDelegationTypeDelegated
+		return nil
+	case WebhookUpdatedEventDelegationTypePatShared:
+		*s = WebhookUpdatedEventDelegationTypePatShared
+		return nil
+	case WebhookUpdatedEventDelegationTypeExchanged:
+		*s = WebhookUpdatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Merged schema.
 // Ref: #
