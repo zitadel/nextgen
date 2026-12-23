@@ -804,6 +804,11 @@ func (s *signInService) ownMethods(ctx context.Context, attempt *domain.AuthAtte
 	if err != nil {
 		return nil, err
 	}
+	if enabled.Unpinned {
+		// What another schema enables says nothing about the users of one that
+		// was taken out of the configuration.
+		return nil, nil
+	}
 	var own []string
 	for _, method := range allowed {
 		if (method == SignInMethodPassword && enabled.Password) || (method == SignInMethodPasskey && enabled.Passkey) {

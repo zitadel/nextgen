@@ -311,6 +311,27 @@ func TestAppSignIn(t *testing.T) {
 		app.refused(t, app.verify(t, attempt, ""), "sign_in.refused")
 	})
 
+	t.Run("the users of a schema the release leaves out are refused", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
+		publishUserSchemaOf(t, app.project, "partner", true, true)
+		deployPrimary(t, app.project.ID)
+		page := app.createSignUp(t, &api.CreateSignUpRequest{Schema: api.NewOptString("partner")}).(*api.SignInResponse)
+		app.done(t, app.createSignUp(t, &api.CreateSignUpRequest{
+			AttemptID:  api.NewOptAttemptID(page.AttemptID),
+			Schema:     api.NewOptString("partner"),
+			Attributes: signUpEmail(email),
+			Password:   api.NewOptString(password),
+			Captcha:    api.NewOptString(solveCaptcha(t, page)),
+		}))
+		app.done(t, app.signIn(t, email, password))
+
+		deployPrimaryLeavingOut(t, app.project.ID, func(pointer domain.ReleasePointer) bool {
+			return pointer.Kind == domain.ReleasePointerKindSchema && pointer.Handle == "partner"
+		})
+		app.refused(t, app.signIn(t, email, password), "sign_in.refused")
+	})
+
 	t.Run("a page on an IP address is not offered a passkey, which no browser runs there", func(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{})
