@@ -200,3 +200,129 @@ func TestProjectRegistryStatements_ListUnclaimedProjects(t *testing.T) {
 		assert.Empty(t, none, "nothing created before the cutoff")
 	})
 }
+
+// An `all` server upgraded from a release that kept no registry records the
+// projects it finds, and what that release changes while both serve.
+func TestProjectRegistryStatements_Reconcile(t *testing.T) {
+	// Alone: it reads every project of the cell.
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		ctx := t.Context()
+		reconcile := func(t *testing.T, cellID string) int64 {
+			t.Helper()
+			changed, err := d.stmts.ReconcileProjectRegistry(ctx, cellID)
+			require.NoError(t, err)
+			return changed
+		}
+		ulid := func() string { return rand.Text()[:26] }
+		store := func(t *testing.T, id string) *domain.Project {
+			t.Helper()
+			project := newTestProject(id)
+			project.Origins = []domain.Origin{
+				{Pattern: "https://acme.test", Kind: domain.OriginKindPrimary},
+				{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview},
+			}
+			require.NoError(t, d.stmts.CreateProject(ctx, project))
+			t.Cleanup(func() {
+				_, _ = d.stmts.DeleteProjectByID(context.Background(), id)
+				_, _ = d.stmts.DeleteProjectRegistryEntry(context.Background(), id)
+			})
+			stored, err := d.stmts.GetProjectByID(ctx, id)
+			require.NoError(t, err)
+			return stored
+		}
+		entryOf := func(t *testing.T, id string) *domain.ProjectRegistryEntry {
+			t.Helper()
+			entry, err := d.stmts.GetProjectRegistryEntry(ctx, id)
+			require.NoError(t, err)
+			return entry
+		}
+		hold := func(t *testing.T, id string) *domain.AuthzAssignment {
+			t.Helper()
+			grant := domain.NewClaimTeamAssignment(id, "team_"+ulid())
+			require.NoError(t, d.stmts.CreatePlatformGrant(ctx, grant))
+			held, err := d.stmts.GetActiveOwningTeamGrant(ctx, id)
+			require.NoError(t, err)
+			return held
+		}
+		// What other tests left behind is not this test's to count.
+		reconcile(t, domain.DefaultCellID)
+
+		t.Run("records exactly the projects the cell serves", func(t *testing.T) {
+			ids := []string{
+				"proj_" + ulid(), "proj_local_" + ulid(), "proj_local_demo_" + ulid(), "proj_local_",
+				"proj_eu1_" + ulid(), "proj_" + ulid()[:20], "proj_" + ulid()[:20] + "_abcde", "other-" + ulid(), "projx" + ulid(),
+			}
+			for _, id := range ids {
+				store(t, id)
+			}
+			for _, cellID := range []string{"eu1", domain.DefaultCellID} {
+				reconcile(t, cellID)
+				for _, id := range ids {
+					entry, err := d.stmts.GetProjectRegistryEntry(ctx, id)
+					if place, _ := domain.PlaceProject(id, cellID); place == domain.ProjectHere {
+						require.NoError(t, err, "%s in %s", id, cellID)
+						assert.Equal(t, cellID, entry.CellID, id)
+					} else if err == nil {
+						assert.NotEqual(t, cellID, entry.CellID, "%s is not a project of %s", id, cellID)
+					}
+				}
+			}
+		})
+
+		t.Run("records an unclaimed and a claimed project", func(t *testing.T) {
+			unclaimed, claimed := store(t, "proj_"+ulid()), store(t, "proj_"+ulid())
+			held := hold(t, claimed.ID)
+
+			assert.EqualValues(t, 2, reconcile(t, domain.DefaultCellID))
+
+			want := domain.ProjectRegistryEntry{
+				ProjectID: unclaimed.ID, CellID: domain.DefaultCellID, Name: unclaimed.Name,
+				Origins:   domain.RegistryOrigins(domain.OriginPatterns(unclaimed.Origins), domain.OriginKinds(unclaimed.Origins)),
+				CreatedAt: unclaimed.CreatedAt, UpdatedAt: unclaimed.UpdatedAt,
+			}
+			assert.Equal(t, &want, entryOf(t, unclaimed.ID))
+			got := entryOf(t, claimed.ID)
+			assert.Equal(t, held.PrincipalID, got.HoldingTeamID)
+			require.NotNil(t, got.ClaimedAt)
+			assert.True(t, held.CreatedAt.Equal(*got.ClaimedAt))
+
+			assert.Zero(t, reconcile(t, domain.DefaultCellID), "nothing is left to change")
+		})
+
+		t.Run("follows what a release without a registry changed", func(t *testing.T) {
+			project := store(t, "proj_"+ulid())
+			gone := store(t, "proj_"+ulid())
+			reconcile(t, domain.DefaultCellID)
+
+			project.Name = "renamed-" + ulid()
+			require.NoError(t, d.stmts.UpdateProject(ctx, project))
+			_, _, err := d.stmts.DeleteOriginByPattern(ctx, project.ID, "https://acme.test")
+			require.NoError(t, err)
+			held := hold(t, project.ID)
+			_, err = d.stmts.DeleteProjectByID(ctx, gone.ID)
+			require.NoError(t, err)
+
+			assert.EqualValues(t, 2, reconcile(t, domain.DefaultCellID))
+
+			got := entryOf(t, project.ID)
+			assert.Equal(t, project.Name, got.Name)
+			assert.Equal(t, []domain.Origin{{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview}}, got.Origins)
+			assert.Equal(t, held.PrincipalID, got.HoldingTeamID)
+			_, err = d.stmts.GetProjectRegistryEntry(ctx, gone.ID)
+			require.ErrorIs(t, err, new(database.NoRowFoundError), "a deleted project is listed no longer")
+		})
+
+		t.Run("keeps a holding team no grant names", func(t *testing.T) {
+			project := store(t, "proj_"+ulid())
+			reconcile(t, domain.DefaultCellID)
+			require.NoError(t, d.stmts.ClaimProjectRegistryEntry(ctx, project.ID, "team_x", project.CreatedAt))
+			project.Name = "renamed-" + ulid()
+			require.NoError(t, d.stmts.UpdateProject(ctx, project))
+			reconcile(t, domain.DefaultCellID)
+			got := entryOf(t, project.ID)
+			assert.Equal(t, project.Name, got.Name)
+			assert.Equal(t, "team_x", got.HoldingTeamID)
+			assert.NotNil(t, got.ClaimedAt)
+		})
+	})
+}

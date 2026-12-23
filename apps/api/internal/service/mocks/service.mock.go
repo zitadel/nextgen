@@ -10589,6 +10589,45 @@ func (c *MockAllStatementsPutProjectRegistryEntryCall) DoAndReturn(f func(contex
 	return c
 }
 
+// ReconcileProjectRegistry mocks base method.
+func (m *MockAllStatements) ReconcileProjectRegistry(ctx context.Context, cellID string) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReconcileProjectRegistry", ctx, cellID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReconcileProjectRegistry indicates an expected call of ReconcileProjectRegistry.
+func (mr *MockAllStatementsMockRecorder) ReconcileProjectRegistry(ctx, cellID any) *MockAllStatementsReconcileProjectRegistryCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReconcileProjectRegistry", reflect.TypeOf((*MockAllStatements)(nil).ReconcileProjectRegistry), ctx, cellID)
+	return &MockAllStatementsReconcileProjectRegistryCall{Call: call}
+}
+
+// MockAllStatementsReconcileProjectRegistryCall wrap *gomock.Call
+type MockAllStatementsReconcileProjectRegistryCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsReconcileProjectRegistryCall) Return(changed int64, err error) *MockAllStatementsReconcileProjectRegistryCall {
+	c.Call = c.Call.Return(changed, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsReconcileProjectRegistryCall) Do(f func(context.Context, string) (int64, error)) *MockAllStatementsReconcileProjectRegistryCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsReconcileProjectRegistryCall) DoAndReturn(f func(context.Context, string) (int64, error)) *MockAllStatementsReconcileProjectRegistryCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // RedeemAuthRequestCode mocks base method.
 func (m *MockAllStatements) RedeemAuthRequestCode(ctx context.Context, projectID string, codeHash domain.Hashed) (*domain.AuthRequest, error) {
 	m.ctrl.T.Helper()

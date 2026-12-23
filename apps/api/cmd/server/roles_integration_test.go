@@ -34,7 +34,11 @@ func startRole(t *testing.T, env map[string]string) (*app, *httptest.Server) {
 // handler.
 func startRoleWith(t *testing.T, env map[string]string, wrap func(http.Handler) http.Handler) (*app, *httptest.Server) {
 	t.Helper()
-	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+	dataDir := env["NEXTGEN_SERVER_DATA_DIR"]
+	if dataDir == "" {
+		dataDir = t.TempDir()
+	}
+	t.Setenv("NEXTGEN_SERVER_DATA_DIR", dataDir)
 	t.Setenv("NEXTGEN_SERVER_CONSOLE_ENABLED", "false")
 	for _, key := range []string{"NEXTGEN_ROLE", "NEXTGEN_CELL_ID", "NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT", "NEXTGEN_CELL_PLATFORM_URL", "NEXTGEN_CELL_JOIN_TOKEN"} {
 		t.Setenv(key, env[key])

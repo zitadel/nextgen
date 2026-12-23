@@ -258,6 +258,15 @@ type ProjectRegistryStatements interface {
 	// DeleteProjectRegistryEntry removes the project's entry. deleted is false
 	// when it had none.
 	DeleteProjectRegistryEntry(ctx context.Context, projectID string) (deleted bool, err error)
+	// ReconcileProjectRegistry makes the registry say what this database's
+	// projects say, for the projects a server of cellID serves
+	// ([domain.PlaceProject]): it records the ones without an entry, corrects
+	// a name, origins or a holding team that differ, and removes the entries
+	// of cellID whose project is gone. changed counts the entries it wrote or
+	// removed. Only for an `all` server, whose database holds every project
+	// and every grant: elsewhere an entry may stand for a project, or a claim,
+	// another database holds.
+	ReconcileProjectRegistry(ctx context.Context, cellID string) (changed int64, err error)
 	// ListProjectRegistry pages every entry, ordered and filtered as opts
 	// says: the projects a platform admin can act on (ADR 075 §6).
 	ListProjectRegistry(ctx context.Context, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error)

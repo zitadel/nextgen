@@ -589,6 +589,13 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		if err := seeding.seed(ctx, cfg, userFiles); err != nil {
 			return nil, err
 		}
+		// With the seeding, so a release job that seeds lists the projects of a
+		// release before the registry before this one serves.
+		if cfg.Role == RoleAll {
+			if err := service.ReconcileProjectRegistry(ctx, serviceDBPool, cfg.Cell.ID); err != nil {
+				return nil, err
+			}
+		}
 	}
 	// After the seeding, which imports the root account and makes it a
 	// platform admin, and as well on a start that does not seed: no server
@@ -807,6 +814,11 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		defer cancel()
 		_ = jobsEngine.Close(closeCtx)
 	})
+	if cfg.Role == RoleAll {
+		if err := startProjectRegistryReconcile(ctx, cfg.Cell.ID, serviceDBPool, jobsEngine); err != nil {
+			return nil, err
+		}
+	}
 
 	shipper := audit.NewShipper(exportAdapter, cfg.Events.Export)
 	if err := shipper.Start(ctx); err != nil {

@@ -34,6 +34,36 @@ FROM project_registry`
 
 	deleteProjectRegistryEntryStmt = `DELETE FROM project_registry WHERE project_id = ?`
 
+	// reconcileProjectRegistryStmt records the projects whose entry is missing
+	// or differs. ?2 is the prefix of the ids that name the cell, and ?3
+	// whether the cell also serves the ids of a release before cells
+	// (domain.LegacyProjectID). An entry's team is replaced by the grant's and
+	// never cleared.
+	reconcileProjectRegistryStmt = `WITH stored AS (
+	SELECT p.id, p.name, p.created_at, p.updated_at, held.principal_id AS team_id, held.created_at AS claimed_at,
+		(SELECT json_group_array(pattern ORDER BY created_at, pattern) FROM project_origins WHERE project_id = p.id) AS patterns,
+		(SELECT json_group_array(kind ORDER BY created_at, pattern) FROM project_origins WHERE project_id = p.id) AS kinds
+	FROM projects p
+	LEFT JOIN authz_assignments held ON held.project_id = p.id
+		AND held.object_type = 'project' AND held.relation = 'team' AND held.revoked_at IS NULL
+	WHERE (substr(p.id, 1, length(?2)) = ?2 AND length(p.id) > length(?2) AND instr(substr(p.id, length(?2) + 1), '_') = 0)
+		OR (?3 AND substr(p.id, 1, 5) = 'proj_' AND length(p.id) = 31 AND instr(substr(p.id, 6), '_') = 0)
+)
+INSERT INTO project_registry
+(project_id, cell_id, holding_team_id, name, origins, origin_kinds, created_at, updated_at, claimed_at)
+SELECT s.id, ?1, s.team_id, s.name, s.patterns, s.kinds, s.created_at, s.updated_at, s.claimed_at
+FROM stored s
+LEFT JOIN project_registry e ON e.project_id = s.id
+WHERE e.project_id IS NULL OR e.name <> s.name OR e.origins <> s.patterns OR e.origin_kinds <> s.kinds
+	OR (s.team_id IS NOT NULL AND e.holding_team_id IS NOT s.team_id)
+ON CONFLICT (project_id) DO UPDATE SET
+	name = excluded.name, origins = excluded.origins, origin_kinds = excluded.origin_kinds, updated_at = excluded.updated_at,
+	holding_team_id = COALESCE(excluded.holding_team_id, holding_team_id),
+	claimed_at = COALESCE(excluded.claimed_at, claimed_at)`
+
+	deleteOrphanedRegistryEntriesStmt = `DELETE FROM project_registry
+WHERE cell_id = ? AND NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = project_registry.project_id)`
+
 	// listUnclaimedProjectsStmt pages a cell's projects that this database
 	// holds and no team holds, oldest first, after a (created_at, project_id)
 	// cursor. The join leaves out the entries of projects held elsewhere.
@@ -118,6 +148,31 @@ func listProjectRegistry(ctx context.Context, client queryExecutor, opts *databa
 		return nil, err
 	}
 	return &database.ListResult[*domain.ProjectRegistryEntry]{Items: entries, NextCursor: nextCursor}, nil
+}
+
+// ReconcileProjectRegistry implements [service.ProjectRegistryStatements].
+func (s projectRegistryStatements) ReconcileProjectRegistry(ctx context.Context, cellID string) (changed int64, err error) {
+	err = withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+		written, err := tx.Exec(ctx, reconcileProjectRegistryStmt, cellID, string(domain.ProjectIDPrefix(cellID))+"_", cellID == domain.DefaultCellID)
+		if err != nil {
+			return wrapError(err)
+		}
+		removed, err := tx.Exec(ctx, deleteOrphanedRegistryEntriesStmt, cellID)
+		if err != nil {
+			return wrapError(err)
+		}
+		writtenRows, err := written.RowsAffected()
+		if err != nil {
+			return wrapError(err)
+		}
+		removedRows, err := removed.RowsAffected()
+		if err != nil {
+			return wrapError(err)
+		}
+		changed = writtenRows + removedRows
+		return nil
+	})
+	return changed, err
 }
 
 // ListUnclaimedProjects implements [service.ProjectRegistryStatements].
