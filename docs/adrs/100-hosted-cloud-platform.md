@@ -144,5 +144,11 @@ the list, the break-glass logins and offboarding.
   PlanetScale runs without them. Removed in #3955.
 - **CockroachDB, Spanner, Cloud Run:** tried for multi-region in December
   2026; the cells design on Postgres replaced them.
+- **The whole cloud on Google Cloud** (Cloud Run, Cloud SQL, a global load
+  balancer, OpenTofu): ran as previews and a staging beside Vercel from 15 to
+  23 December 2026, with production prepared but never created. It worked, but
+  doubled every build and brought four projects, a release process and
+  infrastructure code for what Vercel and PlanetScale already run. Added in
+  #4055 and #4057, removed again on 23 December.
 - **A data warehouse (BigQuery, Snowflake):** an ETL job and a second query
   language for questions Axiom and Stripe answer at our size.
