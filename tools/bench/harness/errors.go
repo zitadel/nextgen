@@ -33,9 +33,6 @@ type OpError struct {
 
 // Error codes for failures that carry no error-details body.
 const (
-	// CodeStepError is a flow step answered 200 with an error key: the
-	// server rejected the input and re-served the step.
-	CodeStepError = "flow.step_error"
 	// CodeUnexpectedResponse is a typed response the journey does not
 	// handle, such as a 2xx of an unexpected shape.
 	CodeUnexpectedResponse = "unexpected_response"

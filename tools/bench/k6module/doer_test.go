@@ -49,28 +49,24 @@ func testVU(t *testing.T) (*modulestest.VU, chan metrics.SampleContainer) {
 }
 
 // TestDoerBoundsTagsByOperation is the #1104 cardinality property at the
-// request layer: a hundred requests to a hundred distinct /flows/{flow_id}/submit
-// paths produce samples whose name and url tags are all the operation id,
+// request layer: a hundred requests to a hundred distinct
+// /sign_ins/{attempt_id}/verify paths produce samples whose name and url tags are all the operation id,
 // so the time-series count does not grow with the ids.
 func TestDoerBoundsTagsByOperation(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Origin") != "http://origin.test" {
-			http.Error(w, "missing origin", http.StatusBadRequest)
-			return
-		}
-		http.SetCookie(w, &http.Cookie{Name: "_zflow_1", Value: "sealed-" + strings.TrimPrefix(r.URL.Path, "/flows/"), Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "_visit", Value: "sealed-" + strings.TrimPrefix(r.URL.Path, "/sign_ins/"), Path: "/"})
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	}))
 	defer srv.Close()
 
 	vu, samples := testVU(t)
-	d := &doer{st: vu.State(), ctx: vu.Context, origin: "http://origin.test", lane: "test"}
+	d := &doer{st: vu.State(), ctx: vu.Context, lane: "test"}
 
 	const n = 100
 	for i := range n {
-		req, err := http.NewRequestWithContext(harness.WithOp(t.Context(), harness.OpSubmitIdent), http.MethodPost,
-			fmt.Sprintf("%s/flows/flow_%04d/submit", srv.URL, i), strings.NewReader(`{"action":"submit"}`))
+		req, err := http.NewRequestWithContext(harness.WithOp(t.Context(), harness.OpVerifyPassword), http.MethodPost,
+			fmt.Sprintf("%s/sign_ins/att_%04d/verify", srv.URL, i), strings.NewReader(`{}`))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,7 +78,7 @@ func TestDoerBoundsTagsByOperation(t *testing.T) {
 		if resp.StatusCode != 200 || string(body) != `{"ok":true}` {
 			t.Fatalf("response %d %q", resp.StatusCode, body)
 		}
-		if got := resp.Header.Values("Set-Cookie"); len(got) != 1 || !strings.HasPrefix(got[0], "_zflow_1=sealed-") {
+		if got := resp.Header.Values("Set-Cookie"); len(got) != 1 || !strings.HasPrefix(got[0], "_visit=sealed-") {
 			t.Fatalf("Set-Cookie not rebuilt from k6's cookies: %q", got)
 		}
 	}
@@ -95,11 +91,11 @@ func TestDoerBoundsTagsByOperation(t *testing.T) {
 			count++
 			tags := s.Tags.Map()
 			for _, k := range []string{"name", "url"} {
-				if tags[k] != harness.OpSubmitIdent {
+				if tags[k] != harness.OpVerifyPassword {
 					t.Fatalf("%s tag = %q, want the operation id", k, tags[k])
 				}
 			}
-			if tags["op"] != harness.OpSubmitIdent || tags["lane"] != "test" {
+			if tags["op"] != harness.OpVerifyPassword || tags["lane"] != "test" {
 				t.Fatalf("module tags missing: %v", tags)
 			}
 			series[s.Metric.Name+"|"+fmt.Sprint(tags)] = struct{}{}
@@ -119,29 +115,27 @@ func TestDoerBoundsTagsByOperation(t *testing.T) {
 // cookie parameter.
 func TestDoerStoresCookiesInTheJar(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		http.SetCookie(w, &http.Cookie{Name: "_zflow_1", Value: "v1", Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "_visit", Value: "v1", Path: "/"})
 	}))
 	defer srv.Close()
 	vu, _ := testVU(t)
-	d := &doer{st: vu.State(), ctx: vu.Context, origin: "http://origin.test", lane: "test"}
-	req, _ := http.NewRequestWithContext(harness.WithOp(t.Context(), harness.OpCreateFlow), http.MethodPost, srv.URL+"/flows", strings.NewReader("{}"))
+	d := &doer{st: vu.State(), ctx: vu.Context, lane: "test"}
+	req, _ := http.NewRequestWithContext(harness.WithOp(t.Context(), harness.OpCreateSignIn), http.MethodPost, srv.URL+"/sign_ins", strings.NewReader("{}"))
 	if _, err := d.Do(req); err != nil {
 		t.Fatal(err)
 	}
 	u := req.URL
 	var found bool
 	for _, c := range vu.State().CookieJar.Cookies(u) {
-		found = found || (c.Name == "_zflow_1" && c.Value == "v1")
+		found = found || (c.Name == "_visit" && c.Value == "v1")
 	}
 	if !found {
-		t.Fatalf("jar does not hold _zflow_1: %v", vu.State().CookieJar.Cookies(u))
+		t.Fatalf("jar does not hold _visit: %v", vu.State().CookieJar.Cookies(u))
 	}
 }
 
 // TestDoerSendsJarCookiesOnTheNextRequest: what one response set is sent on
-// the next request without the caller naming it, and the flow cookie a
-// journey attaches (harness.WithFlowCookie) is sent as given, not doubled
-// from the jar.
+// the next request without the caller naming it.
 func TestDoerSendsJarCookiesOnTheNextRequest(t *testing.T) {
 	var seen []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -150,26 +144,19 @@ func TestDoerSendsJarCookiesOnTheNextRequest(t *testing.T) {
 			got = append(got, c.Name+"="+c.Value)
 		}
 		seen = append(seen, strings.Join(got, ";"))
-		http.SetCookie(w, &http.Cookie{Name: "_zflow_1", Value: "from-server", Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "_visit", Value: "from-server", Path: "/"})
 	}))
 	defer srv.Close()
 	vu, _ := testVU(t)
-	d := &doer{st: vu.State(), ctx: vu.Context, origin: "http://origin.test", lane: "test"}
-	do := func(cookie string) {
-		t.Helper()
-		ctx := harness.WithOp(t.Context(), harness.OpSubmitIdent)
-		if cookie != "" {
-			ctx = harness.WithFlowCookie(ctx, &http.Cookie{Name: "_zflow_1", Value: cookie})
-		}
-		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+"/flows/1/submit", strings.NewReader("{}"))
+	d := &doer{st: vu.State(), ctx: vu.Context, lane: "test"}
+	for range 2 {
+		ctx := harness.WithOp(t.Context(), harness.OpVerifyPassword)
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+"/sign_ins/att_1/verify", strings.NewReader("{}"))
 		if _, err := d.Do(req); err != nil {
 			t.Fatal(err)
 		}
 	}
-	do("")
-	do("")
-	do("explicit")
-	want := []string{"", "_zflow_1=from-server", "_zflow_1=explicit"}
+	want := []string{"", "_visit=from-server"}
 	if fmt.Sprint(seen) != fmt.Sprint(want) {
 		t.Errorf("server saw cookies %q, want %q", seen, want)
 	}
@@ -182,7 +169,7 @@ func TestDoerCountsTransportErrorsAsFailed(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	srv.Close()
 	vu, samples := testVU(t)
-	d := &doer{st: vu.State(), ctx: vu.Context, origin: "http://origin.test", lane: "test"}
+	d := &doer{st: vu.State(), ctx: vu.Context, lane: "test"}
 	req, _ := http.NewRequestWithContext(harness.WithOp(t.Context(), harness.OpGetUser), http.MethodGet, srv.URL+"/users/u", nil)
 	if _, err := d.Do(req); err == nil {
 		t.Fatal("Do succeeded against a closed server")
