@@ -1,7 +1,6 @@
 # Removes what the Google Cloud trial created (deploy/cloud/base/README.md),
 # then goes away itself. Pull requests only validate, with no credentials.
-# Main plans with a read-only identity. Removing is a manual run on main, in
-# the `infra` environment.
+# Removing is a manual run on main, in the `infra` environment.
 name: infra
 
 on:
@@ -9,15 +8,10 @@ on:
     paths:
       - deploy/cloud/base/**
       - .github/workflows/infra.yml
-  push:
-    branches: [main]
-    paths:
-      - deploy/cloud/base/**
-      - .github/workflows/infra.yml
   workflow_dispatch:
     inputs:
       remove:
-        description: Delete everything the plan lists, databases included
+        description: Delete everything the trial created
         type: boolean
         default: false
 
@@ -32,7 +26,6 @@ env:
   WORKDIR: deploy/cloud/base
   # Not secret: Google checks the token, not these names.
   WIF_PROVIDER: projects/42811773565/locations/global/workloadIdentityPools/github/providers/nextgen
-  TF_PLAN_SA: tf-plan@zitadel-cloud-infra.iam.gserviceaccount.com
   TF_APPLY_SA: tf-apply@zitadel-cloud-infra.iam.gserviceaccount.com
 
 jobs:
@@ -56,57 +49,7 @@ jobs:
           tofu init -backend=false -input=false
           tofu validate
 
-  plan:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
-        with:
-          workload_identity_provider: ${{ env.WIF_PROVIDER }}
-          service_account: ${{ env.TF_PLAN_SA }}
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: ${{ env.TOFU_VERSION }}
-          tofu_wrapper: false
-      - name: Plan
-        working-directory: ${{ env.WORKDIR }}
-        # tf-plan may read the state but not write a lock.
-        run: |
-          tofu init -input=false
-          tofu plan -input=false -lock=false -no-color -out=tfplan
-          tofu show -json tfplan > plan.json
-      - name: Summary
-        working-directory: ${{ env.WORKDIR }}
-        run: |
-          {
-            echo "## OpenTofu plan"
-            echo
-            risky="$(jq -r '.resource_changes[] | select(.change.actions | index("delete")) | "- **\(.change.actions | join("/"))** `\(.address)`"' plan.json)"
-            if [ -n "$risky" ]; then
-              echo "### Deletes and replaces"
-              echo "$risky"
-              echo
-            fi
-            echo "### All changes"
-            jq -r '.resource_changes[] | select(.change.actions != ["no-op"]) | "- \(.change.actions | join("/")) `\(.address)`"' plan.json
-            echo
-            echo '<details><summary>Full plan</summary>'
-            echo
-            echo '```'
-            tofu show -no-color tfplan
-            echo '```'
-            echo '</details>'
-          } >> "$GITHUB_STEP_SUMMARY"
-
   remove:
-    needs: plan
     if: github.event_name == 'workflow_dispatch' && inputs.remove && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -128,12 +71,15 @@ jobs:
           tofu_wrapper: false
       - name: Delete what OpenTofu cannot
         run: deploy/cloud/base/remove.sh
-      # Not the plan job's plan: that one still holds what the step above
-      # deleted.
+      # The database went with its instance, but the provider fails to read a
+      # database whose instance is gone, instead of dropping it.
       - name: Apply
         working-directory: ${{ env.WORKDIR }}
         run: |
           tofu init -input=false
+          if [[ "$(tofu state list)" == *google_sql_database.staging* ]]; then
+            tofu state rm google_sql_database.staging
+          fi
           tofu apply -input=false -no-color -auto-approve
       - name: List what is left
         if: always()
