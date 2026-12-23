@@ -119,10 +119,14 @@ type SSOCallbackResult struct {
 	ErrorKey string `json:"error_key,omitempty"`
 	// CollisionUserID is written by a collision bind in the same transaction as
 	// the user factor, and replaces the whole result: after a collision the row
-	// holds only this marker, and the provider's subject and claims are gone.
+	// holds only the collision, and the provider's subject and claims are gone.
 	// It is the only signal a later render reconciles a lost collision cookie
 	// from.
 	CollisionUserID string `json:"collision_user_id,omitempty"`
+	// IdentifierKnown says, beside a collision, that the visitor brought the
+	// account's own identifier: the provider verified it, or they typed it. Only
+	// then may an answer show it, since it tells them nothing new.
+	IdentifierKnown bool `json:"identifier_known,omitempty"`
 }
 
 // IsError reports whether the ceremony failed; see [SSOCallbackResult.ErrorKey].

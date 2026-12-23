@@ -7,6 +7,22 @@ const (
 	PrefixSignUp ResourcePrefix = "sign_up"
 )
 
+// SignInActionType is one kind of step the sign-in calls can ask the login page
+// for.
+type SignInActionType string
+
+const (
+	SignInActionPassword SignInActionType = "password"
+	SignInActionPasskey  SignInActionType = "passkey"
+	// SignInActionPasskeyRegister sets up a new passkey.
+	SignInActionPasskeyRegister SignInActionType = "passkey_register"
+	// SignInActionRedirect sends the person to an identity provider.
+	SignInActionRedirect SignInActionType = "redirect"
+	// SignInActionCollect asks for what the provider did not say about a new
+	// account.
+	SignInActionCollect SignInActionType = "collect"
+)
+
 // ErrSignInRefused is the one answer to an identifier nobody has, a wrong
 // password and a rejected passkey, so a login cannot be used to find out who
 // has an account.
@@ -18,6 +34,42 @@ func ErrSignInRefused(parent error) Error {
 // not enable, whatever the application's login page shows.
 func ErrSignInMethodNotAllowed() Error {
 	return newError(PrefixSignIn.ErrorCodePrefix("method_not_allowed"), "The project does not allow this sign-in method.", nil, nil)
+}
+
+// ErrSignInActionNotSupported reports that the login page said which actions it
+// has screens for, and none of the ones that would take this sign-in further is
+// among them. Signing the person in with less is never the answer.
+func ErrSignInActionNotSupported(needed []SignInActionType) Error {
+	return newError(PrefixSignIn.ErrorCodePrefix("action_not_supported"), "The sign-in needs a step this login page cannot show.", SignInActionDetails{Actions: needed}, nil)
+}
+
+// SignInActionDetails names the steps a login page would need.
+type SignInActionDetails struct {
+	Actions []SignInActionType `json:"actions"`
+}
+
+// ErrSignInProviderCancelled reports that the person said no at the provider.
+func ErrSignInProviderCancelled() Error {
+	return newError(PrefixSignIn.ErrorCodePrefix("provider_cancelled"), "The sign-in was cancelled at the provider.", nil, nil)
+}
+
+// ErrSignInProviderFailed reports a provider that cannot be reached, is set up
+// wrong or answered with an error. The cause is for the log only.
+func ErrSignInProviderFailed(parent error) Error {
+	return newError(PrefixSignIn.ErrorCodePrefix("provider_failed"), "The provider could not sign the person in.", nil, parent)
+}
+
+// ErrSignInNoAccount reports a provider account that belongs to nobody here
+// while the project creates no account for it.
+func ErrSignInNoAccount(parent error) Error {
+	return newError(PrefixSignIn.ErrorCodePrefix("no_account"), "No account belongs to this provider sign-in.", nil, parent)
+}
+
+// ErrSignInProviderDataRejected reports a value the provider verified that the
+// user schema does not accept. The person may not change such a value, so no
+// account can be made from it.
+func ErrSignInProviderDataRejected() Error {
+	return newError(PrefixSignIn.ErrorCodePrefix("provider_data_rejected"), "The project does not accept what the provider said about the person.", nil, nil)
 }
 
 // ErrSignUpClosed refuses a sign-up while the project's sign_up policy has

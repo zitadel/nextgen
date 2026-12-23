@@ -17,13 +17,13 @@ import (
 
 const (
 	authAttemptGetSelect = `SELECT aa.project_id, aa.id, aa.handoff_token, aa.handed_off_at, aa.session_id,` +
-		` aa.required_checks, aa.created_at, c.type, aa.time_to_live, aa.internal, aa.deployment_id, aa.release_id, aa.flow_id, aa.correlation_id,` +
+		` aa.required_checks, aa.created_at, c.type, aa.time_to_live, aa.internal, aa.deployment_id, aa.release_id, aa.flow_id, aa.correlation_id, aa.sign_in,` +
 		` c.id, c.last_challenged_at, c.last_verified_at, c.last_failed_at, c.failure_count, c.challenge_payload, c.factor_payload` +
 		` FROM auth_attempts aa` +
 		` LEFT JOIN checks c ON aa.project_id = c.project_id AND aa.id = c.auth_attempt_id`
 
-	createAuthAttemptStmt = `INSERT INTO auth_attempts (project_id, id, required_checks, time_to_live, session_id, created_at, internal, deployment_id, release_id, flow_id, correlation_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	createAuthAttemptStmt = `INSERT INTO auth_attempts (project_id, id, required_checks, time_to_live, session_id, created_at, internal, deployment_id, release_id, flow_id, correlation_id, sign_in)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	createAuthCheckStmt = `INSERT INTO checks (project_id, auth_attempt_id, id, type, last_challenged_at, last_verified_at, challenge_payload, factor_payload, failure_count)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
@@ -163,6 +163,11 @@ func (as authAttemptStatements) CreateAuthAttempt(ctx context.Context, attempt *
 		sessionID = *attempt.SessionID
 	}
 
+	signIn, err := authattempt.MarshalSignIn(attempt.SignIn)
+	if err != nil {
+		return err
+	}
+
 	checkIDs := make([]string, len(attempt.Checks))
 	for i := range attempt.Checks {
 		if err := ensureManagedID(&checkIDs[i], domain.PrefixChallenge); err != nil {
@@ -174,7 +179,7 @@ func (as authAttemptStatements) CreateAuthAttempt(ctx context.Context, attempt *
 		if _, err := tx.Exec(ctx, createAuthAttemptStmt,
 			attempt.ProjectID, attempt.ID, string(req), ttlNanos, sessionID, now.UnixNano(), attempt.Internal,
 			authattempt.EmptyStringArg(attempt.DeploymentID), authattempt.EmptyStringArg(attempt.ReleaseID),
-			authattempt.EmptyStringArg(attempt.FlowID), authattempt.EmptyStringArg(attempt.CorrelationID),
+			authattempt.EmptyStringArg(attempt.FlowID), authattempt.EmptyStringArg(attempt.CorrelationID), signIn,
 		); err != nil {
 			return fmt.Errorf("failed to create auth attempt: %w", wrapError(err))
 		}
@@ -295,6 +300,7 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) ([]v2sessi
 			releaseIDVal       sql.NullString
 			flowIDVal          sql.NullString
 			correlationIDVal   sql.NullString
+			signIn             []byte
 			checkID            sql.NullString
 			lastChallengedNano sql.NullInt64
 			verifiedAtNano     sql.NullInt64
@@ -308,7 +314,7 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) ([]v2sessi
 		if err := rows.Scan(
 			&attempt.ProjectID, &attemptID, &handoffToken, &handedOffAtNano, &sessionIDVal,
 			&requiredChecksJSON, &createdNano, &checkType, &timeToLiveNano, &internalInt,
-			&deploymentIDVal, &releaseIDVal, &flowIDVal, &correlationIDVal,
+			&deploymentIDVal, &releaseIDVal, &flowIDVal, &correlationIDVal, &signIn,
 			&checkID, &lastChallengedNano, &verifiedAtNano, &lastFailedAtNano, &failureCount,
 			&challengePayload, &factorPayload,
 		); err != nil {
@@ -329,6 +335,11 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) ([]v2sessi
 		if correlationIDVal.Valid {
 			attempt.CorrelationID = correlationIDVal.String
 		}
+		signInState, err := authattempt.UnmarshalSignIn(signIn)
+		if err != nil {
+			return nil, err
+		}
+		attempt.SignIn = signInState
 
 		if attempt.RequiredChecks == nil && requiredChecksJSON.Valid {
 			var reqInts []int64
@@ -702,9 +713,9 @@ func (as authAttemptStatements) DeleteSSOCallback(ctx context.Context, projectID
 	return nil
 }
 
-func (as authAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID, userID string) error {
+func (as authAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID string, marker domain.SSOCallbackResult) error {
 	// The marker replaces the result: the provider's subject and claims go.
-	payload, err := authattempt.MarshalPayloadString(&domain.SSOCallbackResult{CollisionUserID: userID})
+	payload, err := authattempt.MarshalPayloadString(&marker)
 	if err != nil {
 		return fmt.Errorf("failed to marshal sso collision marker: %w", err)
 	}

@@ -17,7 +17,7 @@ import (
 )
 
 const authAttemptGetSelect = `SELECT aa.project_id, aa.id, aa.handoff_token, aa.handed_off_at, aa.session_id,` +
-	` aa.required_checks, aa.created_at, c.type, aa.time_to_live, aa.internal, aa.deployment_id, aa.release_id, aa.flow_id, aa.correlation_id,` +
+	` aa.required_checks, aa.created_at, c.type, aa.time_to_live, aa.internal, aa.deployment_id, aa.release_id, aa.flow_id, aa.correlation_id, aa.sign_in,` +
 	` c.id, c.last_challenged_at, c.last_verified_at, c.last_failed_at, c.failure_count, c.challenge_payload, c.factor_payload` +
 	` FROM zitadel_nextgen.auth_attempts aa` +
 	` LEFT JOIN zitadel_nextgen.checks c ON aa.project_id = c.project_id AND aa.id = c.auth_attempt_id`
@@ -27,8 +27,8 @@ const authAttemptGetSelect = `SELECT aa.project_id, aa.id, aa.handoff_token, aa.
 // would let whoever holds the session make an old sign-in look recent
 // without proving anything.
 const createAuthAttemptStmt = `WITH inserted_attempt AS (` +
-	` INSERT INTO zitadel_nextgen.auth_attempts (project_id, id, required_checks, time_to_live, session_id, internal, deployment_id, release_id, flow_id, correlation_id)` +
-	` VALUES ($1, $2, $3::SMALLINT[], $4::INTERVAL, $5, $6, $7, $8, $10, $11)` +
+	` INSERT INTO zitadel_nextgen.auth_attempts (project_id, id, required_checks, time_to_live, session_id, internal, deployment_id, release_id, flow_id, correlation_id, sign_in)` +
+	` VALUES ($1, $2, $3::SMALLINT[], $4::INTERVAL, $5, $6, $7, $8, $10, $11, $12::JSONB)` +
 	` RETURNING project_id, id, created_at` +
 	`), inserted_checks AS (` +
 	` INSERT INTO zitadel_nextgen.checks (project_id, auth_attempt_id, id, type, challenge_payload, factor_payload, last_challenged_at, last_verified_at)` +
@@ -200,11 +200,15 @@ func (as authAttemptStatements) CreateAuthAttempt(ctx context.Context, authAttem
 		requiredChecks[i] = int16(c)
 	}
 
+	signIn, err := authattempt.MarshalSignIn(authAttempt.SignIn)
+	if err != nil {
+		return err
+	}
 	rows, err := as.client.Query(ctx, createAuthAttemptStmt,
 		authAttempt.ProjectID, authAttempt.ID, requiredChecks, authAttempt.TimeToLive,
 		authattempt.SessionIDArg(authAttempt.SessionID), authAttempt.Internal,
 		authattempt.EmptyStringArg(authAttempt.DeploymentID), authattempt.EmptyStringArg(authAttempt.ReleaseID), checkRowsJSON,
-		authattempt.EmptyStringArg(authAttempt.FlowID), authattempt.EmptyStringArg(authAttempt.CorrelationID))
+		authattempt.EmptyStringArg(authAttempt.FlowID), authattempt.EmptyStringArg(authAttempt.CorrelationID), signIn)
 	if err != nil {
 		return wrapError(err)
 	}
@@ -332,6 +336,7 @@ func (as authAttemptStatements) scan(rows pgx.Rows, attempt *domain.AuthAttempt)
 			releaseID        *string
 			flowID           *string
 			correlationID    *string
+			signIn           []byte
 			challengeID      *string
 			lastChallengedAt *time.Time
 			verifiedAt       *time.Time
@@ -343,7 +348,7 @@ func (as authAttemptStatements) scan(rows pgx.Rows, attempt *domain.AuthAttempt)
 		err := rows.Scan(
 			&attempt.ProjectID, &attempt.ID, &handoffToken, &handedOffAt, &sessionID,
 			&requiredChecks, &attempt.CreatedAt, &checkType, &timeToLive, &attempt.Internal,
-			&deploymentID, &releaseID, &flowID, &correlationID,
+			&deploymentID, &releaseID, &flowID, &correlationID, &signIn,
 			&challengeID, &lastChallengedAt, &verifiedAt, &lastFailedAt, &failureCount, &challenge, &factor)
 		if err != nil {
 			return nil, wrapError(err)
@@ -372,6 +377,9 @@ func (as authAttemptStatements) scan(rows pgx.Rows, attempt *domain.AuthAttempt)
 		}
 		if correlationID != nil {
 			attempt.CorrelationID = *correlationID
+		}
+		if attempt.SignIn, err = authattempt.UnmarshalSignIn(signIn); err != nil {
+			return nil, err
 		}
 
 		if checkType == nil {
@@ -669,9 +677,9 @@ func (as authAttemptStatements) DeleteSSOCallback(ctx context.Context, projectID
 	return nil
 }
 
-func (as authAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID, userID string) error {
+func (as authAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID string, marker domain.SSOCallbackResult) error {
 	// The marker replaces the result: the provider's subject and claims go.
-	payload, err := authattempt.MarshalPayloadJSON(&domain.SSOCallbackResult{CollisionUserID: userID})
+	payload, err := authattempt.MarshalPayloadJSON(&marker)
 	if err != nil {
 		return fmt.Errorf("failed to marshal sso collision marker: %w", err)
 	}

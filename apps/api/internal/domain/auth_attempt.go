@@ -127,6 +127,19 @@ type AuthAttempt struct {
 	// (ADR 048, amendment of 2026-11-26). Empty for an attempt stored before
 	// chains.
 	CorrelationID string
+
+	// SignIn is what the sign-in calls keep between two calls; nil for an
+	// attempt another surface started, which those calls do not continue.
+	SignIn *AttemptSignIn
+}
+
+// AttemptSignIn is written when the attempt is created and never changes.
+type AttemptSignIn struct {
+	// Can are the actions the login page has screens for.
+	Can []SignInActionType `json:"can,omitempty"`
+	// Schema names the user schema a new account gets, as a release pins it;
+	// empty when the page named none and the project has several.
+	Schema string `json:"schema,omitempty"`
 }
 
 const AuthAttemptTTL = 15 * time.Minute

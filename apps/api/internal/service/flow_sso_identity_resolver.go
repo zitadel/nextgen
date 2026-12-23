@@ -216,7 +216,7 @@ func boundThroughSSO(attempt *domain.AuthAttempt) *flowengine.SSOParkedIdentity 
 // provider data), so a retry after a lost cookie raises the outcome again.
 func (r *FlowSSOIdentityResolver) BindCollision(ctx context.Context, in flowengine.SSOBindInput) error {
 	return r.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		if err := tx.Statements().MarkSSOCallbackCollision(ctx, in.ProjectID, in.AttemptID, in.CheckID, in.UserID); err != nil {
+		if err := tx.Statements().MarkSSOCallbackCollision(ctx, in.ProjectID, in.AttemptID, in.CheckID, domain.SSOCallbackResult{CollisionUserID: in.UserID}); err != nil {
 			return err
 		}
 		return bindSSOIdentity(ctx, tx.Statements(), in)

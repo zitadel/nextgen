@@ -9587,17 +9587,17 @@ func (c *MockAllStatementsMarkChallengeCompletedCall) DoAndReturn(f func(context
 }
 
 // MarkSSOCallbackCollision mocks base method.
-func (m *MockAllStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID, userID string) error {
+func (m *MockAllStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID string, marker domain.SSOCallbackResult) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "MarkSSOCallbackCollision", ctx, projectID, authAttemptID, checkID, userID)
+	ret := m.ctrl.Call(m, "MarkSSOCallbackCollision", ctx, projectID, authAttemptID, checkID, marker)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // MarkSSOCallbackCollision indicates an expected call of MarkSSOCallbackCollision.
-func (mr *MockAllStatementsMockRecorder) MarkSSOCallbackCollision(ctx, projectID, authAttemptID, checkID, userID any) *MockAllStatementsMarkSSOCallbackCollisionCall {
+func (mr *MockAllStatementsMockRecorder) MarkSSOCallbackCollision(ctx, projectID, authAttemptID, checkID, marker any) *MockAllStatementsMarkSSOCallbackCollisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkSSOCallbackCollision", reflect.TypeOf((*MockAllStatements)(nil).MarkSSOCallbackCollision), ctx, projectID, authAttemptID, checkID, userID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkSSOCallbackCollision", reflect.TypeOf((*MockAllStatements)(nil).MarkSSOCallbackCollision), ctx, projectID, authAttemptID, checkID, marker)
 	return &MockAllStatementsMarkSSOCallbackCollisionCall{Call: call}
 }
 
@@ -9613,13 +9613,13 @@ func (c *MockAllStatementsMarkSSOCallbackCollisionCall) Return(arg0 error) *Mock
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsMarkSSOCallbackCollisionCall) Do(f func(context.Context, string, string, string, string) error) *MockAllStatementsMarkSSOCallbackCollisionCall {
+func (c *MockAllStatementsMarkSSOCallbackCollisionCall) Do(f func(context.Context, string, string, string, domain.SSOCallbackResult) error) *MockAllStatementsMarkSSOCallbackCollisionCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsMarkSSOCallbackCollisionCall) DoAndReturn(f func(context.Context, string, string, string, string) error) *MockAllStatementsMarkSSOCallbackCollisionCall {
+func (c *MockAllStatementsMarkSSOCallbackCollisionCall) DoAndReturn(f func(context.Context, string, string, string, domain.SSOCallbackResult) error) *MockAllStatementsMarkSSOCallbackCollisionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -14873,17 +14873,17 @@ func (c *MockAuthAttemptStatementsIssueSSOStateCall) DoAndReturn(f func(context.
 }
 
 // MarkSSOCallbackCollision mocks base method.
-func (m *MockAuthAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID, userID string) error {
+func (m *MockAuthAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID string, marker domain.SSOCallbackResult) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "MarkSSOCallbackCollision", ctx, projectID, authAttemptID, checkID, userID)
+	ret := m.ctrl.Call(m, "MarkSSOCallbackCollision", ctx, projectID, authAttemptID, checkID, marker)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // MarkSSOCallbackCollision indicates an expected call of MarkSSOCallbackCollision.
-func (mr *MockAuthAttemptStatementsMockRecorder) MarkSSOCallbackCollision(ctx, projectID, authAttemptID, checkID, userID any) *MockAuthAttemptStatementsMarkSSOCallbackCollisionCall {
+func (mr *MockAuthAttemptStatementsMockRecorder) MarkSSOCallbackCollision(ctx, projectID, authAttemptID, checkID, marker any) *MockAuthAttemptStatementsMarkSSOCallbackCollisionCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkSSOCallbackCollision", reflect.TypeOf((*MockAuthAttemptStatements)(nil).MarkSSOCallbackCollision), ctx, projectID, authAttemptID, checkID, userID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkSSOCallbackCollision", reflect.TypeOf((*MockAuthAttemptStatements)(nil).MarkSSOCallbackCollision), ctx, projectID, authAttemptID, checkID, marker)
 	return &MockAuthAttemptStatementsMarkSSOCallbackCollisionCall{Call: call}
 }
 
@@ -14899,13 +14899,13 @@ func (c *MockAuthAttemptStatementsMarkSSOCallbackCollisionCall) Return(arg0 erro
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAuthAttemptStatementsMarkSSOCallbackCollisionCall) Do(f func(context.Context, string, string, string, string) error) *MockAuthAttemptStatementsMarkSSOCallbackCollisionCall {
+func (c *MockAuthAttemptStatementsMarkSSOCallbackCollisionCall) Do(f func(context.Context, string, string, string, domain.SSOCallbackResult) error) *MockAuthAttemptStatementsMarkSSOCallbackCollisionCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAuthAttemptStatementsMarkSSOCallbackCollisionCall) DoAndReturn(f func(context.Context, string, string, string, string) error) *MockAuthAttemptStatementsMarkSSOCallbackCollisionCall {
+func (c *MockAuthAttemptStatementsMarkSSOCallbackCollisionCall) DoAndReturn(f func(context.Context, string, string, string, domain.SSOCallbackResult) error) *MockAuthAttemptStatementsMarkSSOCallbackCollisionCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

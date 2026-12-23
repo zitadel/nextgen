@@ -189,6 +189,25 @@ func TestAuthAttemptStatements_FlowIDRoundTrip(t *testing.T) {
 	})
 }
 
+// Only an attempt the sign-in calls started keeps something for them, and an
+// empty one still tells it apart from an attempt they do not continue.
+func TestAuthAttemptStatements_SignInRoundTrip(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		for _, signIn := range []*domain.AttemptSignIn{
+			nil,
+			{},
+			{Can: []domain.SignInActionType{domain.SignInActionPassword, domain.SignInActionRedirect}, Schema: "customer"},
+		} {
+			attempt := &domain.AuthAttempt{ProjectID: projectID, SignIn: signIn}
+			require.NoError(t, d.stmts.CreateAuthAttempt(t.Context(), attempt))
+			got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)
+			require.NoError(t, err)
+			assert.Equal(t, signIn, got.SignIn)
+		}
+	})
+}
+
 // TestAuthAttemptStatements_InheritedFactorKeepsItsTime pins what "a recent
 // sign-in" rests on (ADR 095 §5): a factor that comes to an attempt already
 // verified, as a step-up attempt inherits its session's, keeps the time it

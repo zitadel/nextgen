@@ -61,6 +61,8 @@ func sharedSchemaColumns(t *testing.T) []schematest.ColumnNullability {
 	// The chain a carrier holds; NULL on a row stored before chains.
 	cols = append(cols, schematest.ColumnNullability{Table: "auth_requests", Column: "correlation_id", Nullable: true})
 	cols = append(cols, schematest.ColumnNullability{Table: "auth_attempts", Column: "correlation_id", Nullable: true})
+	// Only an attempt the sign-in calls started has one.
+	cols = append(cols, schematest.ColumnNullability{Table: "auth_attempts", Column: "sign_in", Nullable: true})
 	cols = append(cols, schematest.ColumnNullability{Table: "claim_challenges", Column: "correlation_id", Nullable: true})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "project_id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "id"})

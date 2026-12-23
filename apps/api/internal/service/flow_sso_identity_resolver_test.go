@@ -729,7 +729,7 @@ func TestFlowSSOIdentityResolver_BindCollision_WritesUserFactorOnlyAndKeepsRow(t
 	f.inTransaction(t)
 	var written []domain.AuthFactor
 	gomock.InOrder(
-		f.stmts.EXPECT().MarkSSOCallbackCollision(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1", "user-9").Return(nil),
+		f.stmts.EXPECT().MarkSSOCallbackCollision(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1", domain.SSOCallbackResult{CollisionUserID: "user-9"}).Return(nil),
 		f.expectAttempt(parkedAttempt(parkedResult())),
 		f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), ssoProjectID, ssoAttemptID, gomock.Any()).
 			DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor) (string, error) {
@@ -749,7 +749,7 @@ func TestFlowSSOIdentityResolver_BindCollision_StaleRowAbortsBeforeWrites(t *tes
 	t.Parallel()
 	f := newSSOResolverFixture(t)
 	f.inTransaction(t)
-	f.stmts.EXPECT().MarkSSOCallbackCollision(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1", "user-9").Return(domain.ErrSSOStateInvalid())
+	f.stmts.EXPECT().MarkSSOCallbackCollision(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1", domain.SSOCallbackResult{CollisionUserID: "user-9"}).Return(domain.ErrSSOStateInvalid())
 	f.stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 	f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
@@ -761,7 +761,7 @@ func TestFlowSSOIdentityResolver_BindCollision_RefusesDifferentBoundUser(t *test
 	t.Parallel()
 	f := newSSOResolverFixture(t)
 	f.inTransaction(t)
-	f.stmts.EXPECT().MarkSSOCallbackCollision(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1", "user-9").Return(nil)
+	f.stmts.EXPECT().MarkSSOCallbackCollision(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1", domain.SSOCallbackResult{CollisionUserID: "user-9"}).Return(nil)
 	f.expectAttempt(parkedAttempt(parkedResult(), &domain.AuthFactorUser{UserID: "user-a"}))
 	f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
@@ -776,7 +776,7 @@ func TestFlowSSOIdentityResolver_BindCollision_SameUserAlreadyBoundSkipsAdd(t *t
 	t.Parallel()
 	f := newSSOResolverFixture(t)
 	f.inTransaction(t)
-	f.stmts.EXPECT().MarkSSOCallbackCollision(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1", "user-9").Return(nil)
+	f.stmts.EXPECT().MarkSSOCallbackCollision(gomock.Any(), ssoProjectID, ssoAttemptID, "ch-1", domain.SSOCallbackResult{CollisionUserID: "user-9"}).Return(nil)
 	f.expectAttempt(parkedAttempt(parkedResult(), &domain.AuthFactorUser{UserID: "user-9"}))
 	f.stmts.EXPECT().AddAuthAttemptFactor(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Times(0)
