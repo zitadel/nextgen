@@ -1091,7 +1091,7 @@ func TestFlowStateMachine_Render_SSOUnroutableTransitionDoesNotBind(t *testing.T
 // does one the engine did not ask for on a step that cannot route it. An
 // account of a user of another schema is another user's on that trip, and
 // ends the flow on any other.
-func TestFlowStateMachine_Render_SSOUnroutableTransitionBindsOnlyTheReauth(t *testing.T) {
+func TestFlowStateMachine_Render_SSOReauthReturn(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name     string
@@ -1121,6 +1121,7 @@ func TestFlowStateMachine_Render_SSOUnroutableTransitionBindsOnlyTheReauth(t *te
 		{name: "a sign-in the user cancelled", flowUser: "user-1", unlinked: true, errorKey: flowengine.StepErrorSSOCancelled, wantError: flowengine.StepErrorSSOCancelled},
 		{name: "a trip the engine did not ask for", flowUser: "user-1", noReauth: true, wantError: flowengine.StepErrorSSOUnavailable},
 		{name: "a concurrent render bound it first", flowUser: "user-1", wantBind: true, bindErr: domain.ErrSSOStateInvalid(), wantNoError: true},
+		{name: "a concurrent render bound it first, on a step that routes the outcome", flowUser: "user-1", routesTo: "done", wantBind: true, bindErr: domain.ErrSSOStateInvalid(), wantNoError: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1135,7 +1136,7 @@ func TestFlowStateMachine_Render_SSOUnroutableTransitionBindsOnlyTheReauth(t *te
 				def.Steps[0].Transitions[flowengine.ActionPasskeyRegister] = domain.FlowStepTransition{Target: "done"}
 			}
 			state.CollectedData.UserID = tt.flowUser
-			state.SSOProviderID, state.SSOReauth = "google", !tt.noReauth
+			state.SSOProviderID, state.SSOTripProviderID, state.SSOReauth = "google", "google", !tt.noReauth
 			parked := linkedParked()
 			if tt.unlinked {
 				// The engine's trip creates no user, whatever the connection allows.
@@ -1184,6 +1185,7 @@ func TestFlowStateMachine_Render_SSOUnroutableTransitionBindsOnlyTheReauth(t *te
 			}
 			assert.Nil(t, result.Step.Error)
 			assert.Empty(t, result.State.SSOProviderID, "the user is sent to the provider once")
+			assert.Empty(t, result.State.SSOTripProviderID)
 			assert.False(t, result.State.SSOReauth)
 			assert.Equal(t, time.Unix(1700000000, 0).UTC(), result.State.IssuedAt, "the re-sealed cookie starts a fresh window")
 		})
