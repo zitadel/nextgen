@@ -98,6 +98,24 @@ file change (empty commits can be skipped). Every push now runs production
 migrations. Use only migrations that will land unchanged. Restore tracking
 to `main` and remove the override afterward.
 
+### Migrations
+
+`node scripts/check-migrations.mjs --base <commit>` checks a change. CI runs
+it on every pull request and merge group.
+
+- **Never edit a migration that is on `main`.** Production never runs it
+  again. Add a new one, numbered after every one on `main`.
+- **Expand, then contract.** Add tables, indexes and columns that are nullable
+  or have a constant default. Dropping, renaming, retyping or emptying what
+  the server reads, or adding a `NOT NULL` column it doesn't write, is a
+  contract step. Ship it once production runs code that no longer uses the old
+  shape, and name that code's commit on `main` in the file:
+  `-- contract: unused since <commit> <why>`. After it, Instant Rollback to a
+  deployment that still uses the old shape no longer works.
+- **Locks aren't checked.** The tables are small. Once one is big enough that
+  a lock is felt, set a `lock_timeout`, build indexes `CONCURRENTLY` and add
+  constraints `NOT VALID`.
+
 ## Deployment checks
 
 [GitHub Actions](../../.github/workflows/deployment-checks.yml) tests the

@@ -1,7 +1,7 @@
-# The OpenTofu root in deploy/cloud/base (the hosted cloud's basics on
-# Google Cloud). Pull requests only validate, with no credentials. Main
-# plans with a read-only identity. Applying is a manual run on main, in the
-# `infra` environment, of the plan that same run made.
+# Removes what the Google Cloud trial created (deploy/cloud/base/README.md),
+# then goes away itself. Pull requests only validate, with no credentials.
+# Main plans with a read-only identity. Removing is a manual run on main, in
+# the `infra` environment.
 name: infra
 
 on:
@@ -16,8 +16,8 @@ on:
       - .github/workflows/infra.yml
   workflow_dispatch:
     inputs:
-      apply:
-        description: Apply the plan this run makes
+      remove:
+        description: Delete everything the plan lists, databases included
         type: boolean
         default: false
 
@@ -104,17 +104,11 @@ jobs:
             echo '```'
             echo '</details>'
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: tfplan
-          path: ${{ env.WORKDIR }}/tfplan
-          retention-days: 1
 
-  apply:
+  remove:
     needs: plan
-    if: github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.remove && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    # A first apply of an environment creates its Cloud SQL instance.
     timeout-minutes: 60
     environment: infra
     permissions:
@@ -132,12 +126,38 @@ jobs:
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
-      - uses: actions/download-artifact@v8
-        with:
-          name: tfplan
-          path: ${{ env.WORKDIR }}
-      - name: Apply the reviewed plan
+      - name: Delete what OpenTofu cannot
+        run: deploy/cloud/base/remove.sh
+      # Not the plan job's plan: that one still holds what the step above
+      # deleted.
+      - name: Apply
         working-directory: ${{ env.WORKDIR }}
         run: |
           tofu init -input=false
-          tofu apply -input=false tfplan
+          tofu apply -input=false -no-color -auto-approve
+      - name: List what is left
+        if: always()
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          left() {
+            echo "== $*"
+            "$@" 2>&1 || true
+          }
+          {
+            echo "## What is left"
+            echo '```'
+            left tofu state list
+            for project in zitadel-cloud-preview zitadel-cloud-staging zitadel-cloud-infra; do
+              left gcloud run services list --project="$project" --quiet
+              left gcloud run jobs list --project="$project" --quiet
+              left gcloud sql instances list --project="$project" --quiet
+              left gcloud compute instances list --project="$project" --quiet
+              left gcloud compute disks list --project="$project" --quiet
+              left gcloud compute addresses list --project="$project" --quiet
+              left gcloud compute forwarding-rules list --project="$project" --quiet
+              left gcloud storage buckets list --project="$project" --format='value(name)' --quiet
+              left gcloud artifacts repositories list --project="$project" --quiet
+              left gcloud secrets list --project="$project" --quiet
+            done
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
