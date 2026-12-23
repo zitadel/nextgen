@@ -117,10 +117,7 @@ func TestAppSignIn(t *testing.T) {
 		assert.Len(t, app.users(t, email), 1)
 		authenticator.AddCredential(credential)
 
-		res, err := app.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.AppOrigin(app.origin)}, api.CreateSignInParams{ProjectID: api.ProjectID(app.project.ID)})
-		require.NoError(t, err)
-		require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
-		start := res.(*api.SignInResponse)
+		start := app.startSignIn(t)
 		request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, start.Actions[len(start.Actions)-1].Options))
 		require.NoError(t, err)
 		authenticator.Options.UserHandle = []byte(app.users(t, email)[0])
@@ -166,10 +163,7 @@ func TestAppSignIn(t *testing.T) {
 		publishMFAPolicies(t, app.project)
 		deployPrimary(t, app.project.ID)
 
-		res, err := app.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.AppOrigin(app.origin)}, api.CreateSignInParams{ProjectID: api.ProjectID(app.project.ID)})
-		require.NoError(t, err)
-		require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
-		start := res.(*api.SignInResponse)
+		start := app.startSignIn(t)
 		require.Len(t, start.Actions, 2)
 		require.Equal(t, api.SignInActionTypePassword, start.Actions[0].Type)
 		require.Equal(t, api.SignInActionTypePasskey, start.Actions[1].Type)
@@ -212,10 +206,7 @@ func TestAppSignIn(t *testing.T) {
 		authenticator.AddCredential(credential)
 		authenticator.Options.UserHandle = []byte(app.users(t, "bob@example.com")[0])
 		bobSignsIn := func() (api.AttemptID, any) {
-			res, err := app.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.AppOrigin(app.origin)}, api.CreateSignInParams{ProjectID: api.ProjectID(app.project.ID)})
-			require.NoError(t, err)
-			require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
-			start := res.(*api.SignInResponse)
+			start := app.startSignIn(t)
 			require.Len(t, start.Actions, 2, "before a proof, the answer says nothing about whose schema allows what")
 			request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, start.Actions[1].Options))
 			require.NoError(t, err)
@@ -227,13 +218,24 @@ func TestAppSignIn(t *testing.T) {
 		publishUserSchemaOf(t, app.project, "", false, true)
 		deployPrimary(t, app.project.ID)
 		app.refused(t, app.signIn(t, email, password), "sign_in.refused")
-		_, res := bobSignsIn()
+		attempt, res := bobSignsIn()
 		app.done(t, res)
+
+		// A login name alone does not tell whose schema allows what either.
+		guess := app.startSignIn(t)
+		tried, err := app.client.VerifySignIn(t.Context(), &api.VerifySignInRequest{
+			Origin: api.AppOrigin(app.origin), Identifier: api.NewOptString(email), Password: api.NewOptString("a guess"),
+		}, api.VerifySignInParams{ProjectID: api.ProjectID(app.project.ID), AttemptID: guess.AttemptID})
+		require.NoError(t, err)
+		app.refused(t, tried, "sign_in.refused")
+		after := app.verify(t, guess.AttemptID, "")
+		require.IsType(t, &api.SignInResponse{}, after, helpers.MustMarshal(t, after))
+		assert.Len(t, after.(*api.SignInResponse).Actions, 2)
 
 		publishUserSchemaOf(t, app.project, "", true, false)
 		deployPrimary(t, app.project.ID)
 		app.done(t, app.signIn(t, email, password))
-		attempt, res := bobSignsIn()
+		attempt, res = bobSignsIn()
 		app.refused(t, res, "sign_in.refused")
 		app.refused(t, app.verify(t, attempt, ""), "sign_in.refused")
 	})
@@ -310,6 +312,15 @@ func (a *loginApp) createSignUp(t *testing.T, req *api.CreateSignUpRequest) any 
 	res, err := a.client.CreateSignUp(t.Context(), req, api.CreateSignUpParams{ProjectID: api.ProjectID(a.project.ID)})
 	require.NoError(t, err)
 	return res
+}
+
+// startSignIn asks what the sign-in page can offer.
+func (a *loginApp) startSignIn(t *testing.T) *api.SignInResponse {
+	t.Helper()
+	res, err := a.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.AppOrigin(a.origin)}, api.CreateSignInParams{ProjectID: api.ProjectID(a.project.ID)})
+	require.NoError(t, err)
+	require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
+	return res.(*api.SignInResponse)
 }
 
 func (a *loginApp) signIn(t *testing.T, email, password string) any {
