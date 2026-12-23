@@ -17,7 +17,10 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/events"
 )
 
 // signInCookiePrefix is what the name of a sign-in's cookie starts with on an
@@ -133,6 +136,29 @@ func (a *loginApp) signedIn(t *testing.T, answer *api.SignInResponse) (api.Sessi
 	return session.Session, &http.Cookie{Name: "__Host-zitadel_session", Value: session.SessionToken}
 }
 
+// chainOf returns the types of all events in the chain that led to a session.
+func chainOf(t *testing.T, projectID, sessionID string) []domain.EventType {
+	t.Helper()
+	list := func(where database.Filter[domain.EventField]) []*domain.Event {
+		opts := events.ListOptions(projectID, 100)
+		opts.Filter = database.And(opts.Filter, where)
+		page, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), opts)
+		require.NoError(t, err)
+		return page.Items
+	}
+	established := list(database.And[domain.EventField](
+		database.Equal(database.Col(domain.EventFieldEventType), domain.EventTypeSessionEstablished),
+		database.Equal(database.Col(domain.EventFieldEntityID), sessionID),
+	))
+	require.Len(t, established, 1)
+	require.NotNil(t, established[0].CorrelationID)
+	var types []domain.EventType
+	for _, event := range list(database.Equal(database.Col(domain.EventFieldCorrelationID), *established[0].CorrelationID)) {
+		types = append(types, event.EventType)
+	}
+	return types
+}
+
 // TestBrowserSignIn is the sign-in from the page itself, with no server of the
 // application in between until the session is exchanged (ADR 104).
 func TestBrowserSignIn(t *testing.T) {
@@ -167,6 +193,19 @@ func TestBrowserSignIn(t *testing.T) {
 		assert.Equal(t, "127.0.0.1", stored.UserAgent.IP)
 		assert.Equal(t, "Maya's phone", stored.UserAgent.Info["user_agent"])
 		person.refused(t, person.verifyPath(page.AttemptID.Value), proof, http.StatusNotFound, "att.not_found")
+
+		// The browser's three calls and the exchange of the page's server read
+		// as one sign-in.
+		assert.ElementsMatch(t, []domain.EventType{
+			domain.EventTypeAuthAttemptCreated,
+			domain.EventTypeAuthCheckSucceeded, // the address, beside the guess
+			domain.EventTypeAuthCheckFailed,
+			domain.EventTypeAuthCheckSucceeded, // the address again
+			domain.EventTypeAuthCheckSucceeded, // the password
+			domain.EventTypeAuthAttemptHandedOff,
+			domain.EventTypeSessionEstablished,
+			domain.EventTypeAuthTokenIssued,
+		}, chainOf(t, f.project.ID, string(session.SessionID)))
 	})
 
 	t.Run("one call is enough", func(t *testing.T) {

@@ -3,7 +3,7 @@ import { MONO_VALUE } from "@/components/typography";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-import { type FlowOutcome, type Signin, SIGNIN_OUTCOME_LABEL } from "@/features/events/model";
+import { type Signin, SIGNIN_OUTCOME_LABEL, type SummaryOutcome } from "@/features/events/model";
 
 /**
  * A user an event names, as what they are called now when that has been read
@@ -47,7 +47,7 @@ export function ActorName({
   return <span className="text-muted-foreground">—</span>;
 }
 
-const OUTCOME_LABEL: Record<Signin["outcome"] | FlowOutcome, string> = {
+const OUTCOME_LABEL: Record<Signin["outcome"] | SummaryOutcome, string> = {
   ...SIGNIN_OUTCOME_LABEL,
   opened: "Session opened",
   abandoned: "Abandoned",
@@ -58,7 +58,7 @@ const OUTCOME_LABEL: Record<Signin["outcome"] | FlowOutcome, string> = {
  * How a sign-in ended, as a badge: a failure in the destructive tint, the
  * rest quiet. The word says it; the tint only draws the eye to a failure.
  */
-export function OutcomeBadge({ outcome }: { outcome: Signin["outcome"] | FlowOutcome }) {
+export function OutcomeBadge({ outcome }: { outcome: Signin["outcome"] | SummaryOutcome }) {
   return (
     <Badge
       variant={
