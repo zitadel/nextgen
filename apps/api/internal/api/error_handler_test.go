@@ -28,6 +28,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/dpop"
+	"github.com/zitadel/nextgen/internal/dpop/dpoptest"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
@@ -1365,7 +1366,7 @@ func TestErrorResponsePasswordHashingBusyIs429(t *testing.T) {
 }
 
 // A token refused for a scope it lacks is told so in the bearer challenge
-// (RFC 6750 §3.1), beside the body. No other refusal carries that challenge.
+// (RFC 6750 §3.1), or in DPoP's when it came with a proof, beside the body. No other refusal carries that challenge.
 func TestOgenErrorHandlerChallengesForAnInsufficientScope(t *testing.T) {
 	t.Parallel()
 	serve := func(err error) *httptest.ResponseRecorder {
@@ -1378,6 +1379,13 @@ func TestOgenErrorHandlerChallengesForAnInsufficientScope(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, rec.Code)
 	require.Equal(t, `Bearer error="insufficient_scope"`, rec.Header().Get("WWW-Authenticate"))
 	require.Contains(t, rec.Body.String(), `"auth.scope_insufficient"`)
+
+	bound := httptest.NewRecorder()
+	OgenErrorHandler(time.Second)(withProof(t, dpoptest.NewKey(t), "token"), bound, httptest.NewRequest(http.MethodGet, "/", nil),
+		&ogenerrors.SecurityError{Err: domain.ErrAuthScopeInsufficient()})
+	require.Equal(t, http.StatusForbidden, bound.Code)
+	require.Equal(t, []string{`DPoP error="insufficient_scope", error_description="the token lacks a scope the operation needs", algs="ES256 EdDSA"`},
+		bound.Header().Values("WWW-Authenticate"), "in the scheme the token came in")
 
 	for name, err := range map[string]error{
 		"a failed CSRF check": &ogenerrors.SecurityError{Err: domain.ErrAuthCSRFInvalid()},

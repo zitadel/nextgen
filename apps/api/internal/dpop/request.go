@@ -54,8 +54,9 @@ type presented struct {
 // what the proof says in its context. It refuses nothing itself: whoever
 // verifies the token learns from it which key it is bound to, and asks
 // [CheckBinding], which refuses a broken proof too. So every surface answers
-// a refusal its own way, and one that takes no token answers as it always
-// does. Any other request passes unchanged.
+// a refusal its own way. A handler that does not ask would take a bound token
+// from anyone, so this goes only in front of those that do. Any other request
+// passes unchanged.
 //
 // publicBase is the address clients call the server at. The URL of a proof is
 // compared with it, never with a forwarded header.
@@ -97,6 +98,13 @@ func boundToken(header http.Header) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// Sent reports whether the request with ctx sent its token with the DPoP
+// scheme.
+func Sent(ctx context.Context) bool {
+	_, ok := ctx.Value(presentedKey{}).(presented)
+	return ok
 }
 
 // CheckBinding refuses a token sent another way than it was issued to be: one

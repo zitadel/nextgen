@@ -295,6 +295,56 @@ func TestTokenUsesNoProofUpForAnUnknownClient(t *testing.T) {
 	assert.Empty(t, g.proofs.used)
 }
 
+// An identity assertion its issuer bound to a key is good only beside a proof
+// of that key, and one bound in a way this server does not check is refused
+// (draft-ietf-oauth-identity-assertion-authz-grant, "Sender Constraining
+// Tokens"). The assertion stays unused, for the client it was issued to.
+func TestTokenHoldsAnAssertionToItsKey(t *testing.T) {
+	t.Parallel()
+	const certificate = "bwcK0esc3ACC3DB2Y5_lESsXE8o9ltc05O89jdN-dg2"
+	key, other := dpoptest.NewKey(t), dpoptest.NewKey(t)
+	proofOf := func(key dpoptest.Key) func(t *testing.T) []string {
+		return func(t *testing.T) []string {
+			return []string{key.Proof(t, http.MethodPost, "https://api.example.com/oauth/token", "")}
+		}
+	}
+	noProof := func(*testing.T) []string { return nil }
+	tests := []struct {
+		name         string
+		confirmation any
+		proofs       func(t *testing.T) []string
+		wantBound    bool
+	}{
+		{name: "its key", confirmation: map[string]any{"jkt": key.Thumbprint}, proofs: proofOf(key), wantBound: true},
+		{name: "no key", confirmation: map[string]any{"jkt": key.Thumbprint}, proofs: noProof},
+		{name: "another key", confirmation: map[string]any{"jkt": key.Thumbprint}, proofs: proofOf(other)},
+		{name: "a certificate", confirmation: map[string]any{"x5t#S256": certificate}, proofs: proofOf(key)},
+		{name: "a certificate, and no proof", confirmation: map[string]any{"x5t#S256": certificate}, proofs: noProof},
+		{name: "its key and a certificate", confirmation: map[string]any{"jkt": key.Thumbprint, "x5t#S256": certificate}, proofs: proofOf(key)},
+		{name: "an empty thumbprint", confirmation: map[string]any{"jkt": ""}, proofs: noProof},
+		{name: "no method", confirmation: map[string]any{}, proofs: noProof},
+		{name: "no object", confirmation: key.Thumbprint, proofs: proofOf(key)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			g := newBoundGrants(t)
+			assertion := g.assertions.assertion(t, map[string]any{"cnf": tt.confirmation})
+
+			rec := g.send(t, boundGrant{path: "/oauth/token", form: assertionForm(assertion, nil)}, tt.proofs(t)...)
+
+			if tt.wantBound {
+				assert.Equal(t, "DPoP", tokenType(t, rec))
+				assert.Equal(t, []service.KeyBinding{{Thumbprint: key.Thumbprint, RefreshToken: true}}, g.asked())
+				return
+			}
+			require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+			assert.Equal(t, "invalid_grant", decodeTokenError(t, rec).Error)
+			assert.Empty(t, g.asked(), "nothing is granted")
+		})
+	}
+}
+
 // A refresh token bound to a key says what the client must do, instead of
 // that it is invalid.
 func TestTokenAsksForTheKeyOfABoundRefreshToken(t *testing.T) {

@@ -1257,6 +1257,10 @@ beside such a proof.
 - **Every grant issues them:** the code redemption, the refresh and the
   identity assertion. The access token names the key in `cnf.jkt`, its
   SHA-256 thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)).
+- **An identity assertion may be bound to a key itself.** One whose issuer put
+  a `cnf.jkt` in it is taken only with a proof of that key. One bound another
+  way, such as to a client's certificate, is refused as `invalid_grant`,
+  since this server checks no other method.
 - **A public client's refresh token is bound too.** The grant keeps the
   thumbprint, so a refresh needs a proof of the same key, whichever of the
   grant's tokens it presents. One without it is refused, and the grant stays

@@ -75,7 +75,7 @@ func (h *Harness) signAccessToken(t testing.TB, session *domain.Session, audienc
 }
 
 // WithProofs reads the DPoP proof of a request as the server does, in front
-// of every mount.
+// of the API and of the MCP endpoint.
 func WithProofs(t testing.TB, next http.Handler) http.Handler {
 	t.Helper()
 	publicBase, err := url.Parse(PublicBase)

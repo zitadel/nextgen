@@ -36,6 +36,21 @@ type Servers struct {
 	// own paths (/platform/users and the like). Its project paths are
 	// refused.
 	PlatformProjectID string
+	// Proofs reads the DPoP proof beside a token ([dpop.Middleware]), nil
+	// where the server takes no token bound to a key. It passes such a token
+	// on as a bearer token and leaves it to the handler to ask which key it
+	// is bound to, so it goes in front of the handlers that do, and of no
+	// other: see [Servers.WithProofs].
+	Proofs func(http.Handler) http.Handler
+}
+
+// WithProofs puts Proofs in front of next, which asks [dpop.CheckBinding]
+// about every token it takes.
+func (s Servers) WithProofs(next http.Handler) http.Handler {
+	if s.Proofs == nil {
+		return next
+	}
+	return s.Proofs(next)
 }
 
 // RootPathAttribute marks the spans and metrics of an operation a request
@@ -72,7 +87,8 @@ func NewServers(h api.Handler, sec api.SecurityHandler, opts ...api.ServerOption
 	return Servers{API: prefixed, Probes: probes, Root: root}, nil
 }
 
-// MountAPI mounts servers on mux, each behind chain. The API answers under
+// MountAPI mounts servers on mux, each behind chain, and the operations
+// behind servers.Proofs too. The API answers under
 // client.PathPrefix, and at the bare prefix too, so that a request for it
 // gets the API's not-found answer rather than the mux's redirect. The OpenAPI
 // document this binary embeds answers at openapibundled.Path behind observe
@@ -85,14 +101,14 @@ func MountAPI(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler
 	// Exact path ahead of the prefix catch-all; observe only so tools need
 	// no CSRF or session cookie.
 	mux.Handle(openapibundled.Path, observe(openAPIDocumentHandler()))
-	prefixed := chain(withPathProjects(withLegacyPrimaryTargets(servers.API), client.PathPrefix, servers.PlatformProjectID))
+	prefixed := servers.WithProofs(chain(withPathProjects(withLegacyPrimaryTargets(servers.API), client.PathPrefix, servers.PlatformProjectID)))
 	mux.Handle(client.PathPrefix+"/", prefixed)
 	mux.Handle(client.PathPrefix, prefixed)
 	probes := chain(servers.Probes)
 	for _, path := range probePaths {
 		mux.Handle(path, probes)
 	}
-	mux.Handle("/", chain(withRootPathDeprecation(withPathProjects(withLegacyPrimaryTargets(servers.Root), "", servers.PlatformProjectID))))
+	mux.Handle("/", servers.WithProofs(chain(withRootPathDeprecation(withPathProjects(withLegacyPrimaryTargets(servers.Root), "", servers.PlatformProjectID)))))
 }
 
 // rootPathDeprecatedSince is the day the API moved under client.PathPrefix,
