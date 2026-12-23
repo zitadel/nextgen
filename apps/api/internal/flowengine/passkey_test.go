@@ -1627,12 +1627,17 @@ func TestFlowStateMachine_Process_PasskeyRegisterExternalSignInNotRecent(t *test
 		reason       string
 		provider     string
 		ssoReturn    *domain.FlowSSOReturn
+		tripMade     bool
 		issueErr     error
 		wantRedirect bool
 		wantError    string
+		wantErr      error
 	}{
 		{name: "the user is sent to the provider", reason: notRecent, provider: "google", ssoReturn: ssoSubmitReturn, wantRedirect: true},
+		// The refusal after a trip that was not bound is recorded.
+		{name: "the user is sent again after a trip that was not bound", reason: notRecent, provider: "google", ssoReturn: ssoSubmitReturn, tripMade: true, wantRedirect: true},
 		{name: "the provider is unavailable", reason: notRecent, provider: "google", ssoReturn: ssoSubmitReturn, issueErr: domain.ErrFlowSSOUnavailable(nil), wantError: flowengine.StepErrorSSOUnavailable},
+		{name: "the provider has no connection", reason: notRecent, provider: "google", ssoReturn: ssoSubmitReturn, issueErr: domain.ErrIDPConnectionNotFound(), wantErr: domain.ErrFlowInvalidAction()},
 		{name: "the client sent no return page", reason: notRecent, provider: "google"},
 		{name: "the flow recorded no trip to a provider", reason: notRecent, ssoReturn: ssoSubmitReturn},
 		{name: "another refusal", reason: domain.PasskeyEnrollmentRefusedNoCheck, provider: "google", ssoReturn: ssoSubmitReturn},
@@ -1644,8 +1649,19 @@ func TestFlowStateMachine_Process_PasskeyRegisterExternalSignInNotRecent(t *test
 			def := passkeyRegisterDefinition()
 			w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 			w.authAttemptService.EXPECT().
-				IssueChallenge(gomock.Any(), issuesChallenge[flowengine.PasskeyRegistrationChallengeParams](nil)).
+				IssueChallenge(gomock.Any(), issuesChallenge(func(in flowengine.IssueChallengeInput, _ flowengine.PasskeyRegistrationChallengeParams) bool {
+					return in.SSOReauthFollows == (tt.ssoReturn != nil && tt.provider != "" && !tt.tripMade)
+				})).
 				Return(flowengine.IssuedChallenge{}, domain.ErrAuthAttemptUnmetAuthenticationRequirements().WithDetails(map[string]any{"reason": tt.reason}))
+			if tt.issueErr != nil {
+				// The trip does not start, so the refusal is recorded by a
+				// second issue without the trip ahead.
+				w.authAttemptService.EXPECT().
+					IssueChallenge(gomock.Any(), issuesChallenge(func(in flowengine.IssueChallengeInput, _ flowengine.PasskeyRegistrationChallengeParams) bool {
+						return !in.SSOReauthFollows
+					})).
+					Return(flowengine.IssuedChallenge{}, domain.ErrAuthAttemptUnmetAuthenticationRequirements().WithDetails(map[string]any{"reason": tt.reason}))
+			}
 			if tt.wantRedirect || tt.issueErr != nil {
 				w.ssoRedirects.EXPECT().
 					Issue(gomock.Any(), flowengine.IssueSSORedirectInput{
@@ -1667,6 +1683,7 @@ func TestFlowStateMachine_Process_PasskeyRegisterExternalSignInNotRecent(t *test
 			require.NoError(t, err)
 			start.State.CollectedData.UserID = "user_alice"
 			start.State.SSOProviderID = tt.provider
+			start.State.SSOReauth = tt.tripMade
 			if tt.wantError == "" {
 				tt.wantError = flowengine.StepErrorUnmetAuthenticationRequirements
 			}
@@ -1676,6 +1693,10 @@ func TestFlowStateMachine_Process_PasskeyRegisterExternalSignInNotRecent(t *test
 				PasskeyRP: &flowengine.PasskeyRP{RPID: "example.com", Origins: []string{"https://example.com"}},
 				SSOReturn: tt.ssoReturn,
 			})
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
 			require.NoError(t, err)
 			assert.Equal(t, "register", result.State.CurrentStep)
 			assert.Equal(t, tt.provider, result.State.SSOProviderID)

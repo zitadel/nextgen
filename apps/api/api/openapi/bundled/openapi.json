@@ -42035,7 +42035,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "Why the enrollment was refused. `no_check`: the user completed no check\nin the attempt; an unauthenticated visitor who only entered the user's\nidentifier causes it too. `no_user_verified_passkey`: the user has a\npasskey and completed no passkey check with user verification in the\nattempt. `external_sign_in_not_recent`: the user has no passkey and made\nno check in the attempt other than an external sign-in, and the provider\ndid not report that the user authenticated there during the attempt.\n",
+            "description": "Why the enrollment was refused. `no_check`: the user completed no check\nin the attempt; an unauthenticated visitor who only entered the user's\nidentifier causes it too. `no_user_verified_passkey`: the user has a\npasskey and completed no passkey check with user verification in the\nattempt. `external_sign_in_not_recent`: the user has no passkey and made\nno check in the attempt other than an external sign-in, and the provider\ndid not report that the user authenticated there during the attempt.\nA flow does not write this reason for the submission that first sends\nthe user to the provider again.\n",
             "enum": [
               "no_check",
               "no_user_verified_passkey",

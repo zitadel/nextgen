@@ -308,12 +308,13 @@ func (a *FlowAuthAttempts) issuePasskeyRegistrationChallenge(ctx context.Context
 		ProjectID: in.ProjectID,
 		AttemptID: in.AttemptID,
 		Challenge: PasskeyRegistrationChallenge{
-			UserID:        params.UserID,
-			Username:      params.Username,
-			DisplayName:   params.DisplayName,
-			UserSchemaURL: params.UserSchemaURL,
-			RPID:          params.RPID,
-			RPOrigins:     origins,
+			UserID:           params.UserID,
+			Username:         params.Username,
+			DisplayName:      params.DisplayName,
+			UserSchemaURL:    params.UserSchemaURL,
+			RPID:             params.RPID,
+			RPOrigins:        origins,
+			SSOReauthFollows: in.SSOReauthFollows,
 		},
 	})
 	if err != nil {

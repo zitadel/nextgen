@@ -532,6 +532,7 @@ func TestFlowAuthAttempts_IssueChallenge_PasskeyRegistration(t *testing.T) {
 			RPID:        "example.com",
 			RPOrigins:   []string{"https://example.com"},
 		},
+		SSOReauthFollows: true,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "ch-reg", out.ChallengeID)
@@ -543,6 +544,7 @@ func TestFlowAuthAttempts_IssueChallenge_PasskeyRegistration(t *testing.T) {
 	assert.Empty(t, challenge.UserID)
 	assert.Equal(t, "alice@example.com", challenge.Username)
 	assert.Equal(t, "example.com", challenge.RPID)
+	assert.True(t, challenge.SSOReauthFollows)
 }
 
 // A flow enrolls no passkey for the root account: configuration manages its

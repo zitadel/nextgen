@@ -98,6 +98,11 @@ type IssueChallengeInput struct {
 	ProjectID string
 	AttemptID string
 	Params    ChallengeParams
+	// SSOReauthFollows: the engine sends the user to the provider again when
+	// a passkey enrollment is refused for an external sign-in that is not
+	// recent, so that refusal is not recorded as an event. It is false once
+	// such a trip was made and its return was not bound on the step.
+	SSOReauthFollows bool
 }
 
 // ChallengeParams is what one check type's ceremony is issued with.

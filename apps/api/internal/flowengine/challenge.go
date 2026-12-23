@@ -69,11 +69,15 @@ func (r *Runtime) issueChallenge(pc *processCtx, method string, resolved, fields
 	if err != nil {
 		return StepResult{}, err
 	}
-	out, err := r.authAttempts.IssueChallenge(pc.ctx, IssueChallengeInput{
+	reauth := pc.in.SSOReturn != nil && state.SSOProviderID != ""
+	in := IssueChallengeInput{
 		ProjectID: state.ProjectID,
 		AttemptID: state.AuthAttemptID,
 		Params:    params,
-	})
+		// A refusal after a trip that was not bound on the step is recorded.
+		SSOReauthFollows: reauth && !state.SSOReauth,
+	}
+	out, err := r.authAttempts.IssueChallenge(pc.ctx, in)
 	if errors.Is(err, domain.ErrAuthAttemptUnmetAuthenticationRequirements()) {
 		// The user's external sign-in is not recent: they sign in at that
 		// provider again (ADR 097 §4.5, rule 5) and return to this step. A
@@ -82,8 +86,15 @@ func (r *Runtime) issueChallenge(pc *processCtx, method string, resolved, fields
 		// one was bound.
 		refusal, _ := errors.AsType[domain.Error](err)
 		details, _ := refusal.Details.(map[string]any)
-		if details["reason"] == domain.PasskeyEnrollmentRefusedExternalSignInNotRecent && pc.in.SSOReturn != nil && state.SSOProviderID != "" {
-			return r.redirectToSSOProvider(pc, state.SSOProviderID, *pc.in.SSOReturn, true)
+		if details["reason"] == domain.PasskeyEnrollmentRefusedExternalSignInNotRecent && reauth {
+			result, redirectErr := r.redirectToSSOProvider(pc, state.SSOProviderID, *pc.in.SSOReturn, true)
+			if !state.SSOReauth {
+				// The trip did not start, so the refusal stands. The issue is
+				// repeated without the trip ahead, which records it.
+				in.SSOReauthFollows = false
+				_, _ = r.authAttempts.IssueChallenge(pc.ctx, in)
+			}
+			return result, redirectErr
 		}
 		// An enrollment for a user who completed no check that counts for it
 		// in this attempt: the step stays, so the user completes one and asks
