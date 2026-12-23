@@ -8,7 +8,7 @@
 #
 # The context is the repository, because the server's module requires modules
 # under packages/ by path; the root .dockerignore lets in only those. Vercel
-# passes the deployment's variables as build arguments. Declare none that holds
+# passes the project's own variables as build arguments. Declare none that holds
 # a secret: a declared argument stays in the image's history.
 FROM mirror.gcr.io/library/golang:1.27-bookworm AS build
 WORKDIR /src/apps/api
@@ -21,8 +21,10 @@ COPY apps/api/go.mod apps/api/go.sum ./
 RUN go mod download
 COPY apps/server/package.json /src/apps/server/package.json
 COPY apps/api ./
+# The commit, and the branch, which picks a preview's database. Only `vercel
+# deploy --build-env` passes them: a Git deployment's build gets neither, so
+# there the launcher reads both from the container's environment.
 ARG VERCEL_GIT_COMMIT_SHA=unknown
-# The branch picks a preview's database.
 ARG VERCEL_GIT_COMMIT_REF
 RUN version="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' /src/apps/server/package.json)" \
   && [ -n "$version" ] \

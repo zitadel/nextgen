@@ -159,12 +159,13 @@ The Go server moves from Vercel's Go runtime to its container runtime, and an
 always-on Vercel Daemon runs the background jobs from the same image with the
 argument `daemon`. Vercel stays the platform.
 
-- **Why.** The Go runtime pauses an instance once no request is in flight and
-  never tells it that it is about to stop. Background jobs, audit writes and
-  telemetry each needed a workaround. In four preview deployments the container
-  kept working after its responses, got SIGTERM with 30 seconds to finish (275
-  of 275 shut down cleanly) and served 24 slow requests at once in one instance
-  where the Go runtime started 13 to 20.
+- **Why.** The Go runtime pauses an instance once no request is in flight.
+  Work left after a response waits for the instance's next request, so
+  background jobs, audit writes and telemetry each needed a workaround, and 773
+  telemetry flushes still failed in two days of production. Both runtimes signal
+  a stop. In four preview deployments the container kept working after its
+  responses, shut down cleanly 275 of 275 times and served 24 slow requests at
+  once in one instance where the Go runtime started 13 to 20.
 - **What it costs.** A container has one vCPU where the Go function had two,
   so a burst of 24 database requests took about 0.1 s longer. A container is
   billed for memory until it stops, 5 idle minutes after its last request.
