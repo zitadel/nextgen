@@ -479,14 +479,16 @@ instance, as previews do. Vercel then shows them in the request's own trace,
 and `axiom-traces` forwards them to the same dataset. To switch Production,
 remove `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and redeploy; put it back to
 return. Vercel keeps only traces a rule in Settings → Tracing samples, and
-bills per span. The drain forwards the rest too.
+bills per span. The drain has sampling rules of its own. `/docs` is 95% of all
+requests and not worth tracing: keep a 0% rule for it first in both lists.
 
 Filter `zitadel.server` by `deployment.environment.name` and `cloud.region`.
 Spans and logs carry the short commit as version and the full revision in
 OTLP. [Metrics omit both](../../apps/api/internal/instrumentation/zotel/resource.go)
 to avoid new series per build.
 
-- **Sampling.** The server and trace drain sample every request. Vercel can
+- **Sampling.** The server samples every request, and the trace drain every
+  request outside `/docs`, which never reach the server. Vercel can
   continue client-supplied trace IDs and sampling flags. Set
   `NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS=false` before lowering
   the server fraction. Sampling the drain alone orphans server spans
