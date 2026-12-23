@@ -148,6 +148,7 @@ var (
 	userCodes        = gateCodes{domain.ErrUserPermissionDenied().Code, domain.ErrUserNotFound().Code, domain.ErrUserInvalid().Code}
 	variableCodes    = gateCodes{domain.ErrVariablePermissionDenied().Code, domain.ErrVariableNotFound().Code, domain.ErrVariableNotFound().Code}
 	oauthSetCodes    = gateCodes{domain.ErrOAuthSettingsPermissionDenied().Code, domain.ErrOAuthSettingsNotFound().Code, domain.ErrOAuthSettingsNotFound().Code}
+	webhookCodes     = gateCodes{domain.ErrWebhookPermissionDenied().Code, domain.ErrWebhookNotFound().Code, domain.ErrWebhookNotFound().Code}
 )
 
 // Open decisions: relations the catalog (docs/design/api/system-permission-catalog.md)
@@ -163,6 +164,7 @@ const (
 	whyGrantEscalation      = "a role assignment can carry any role up to admin, so an editor minting one could escalate itself (role_assignment.go)"
 	whyInvitationGrant      = "an invitation offers a project role, so it asks what creating a role assignment asks (ADR 086)"
 	whyMembershipEscalation = "a membership in the team that owns the project, or in a team with an admin role assignment, carries admin, so an editor adding one could raise its own role"
+	whyWebhookExport        = "a webhook is a standing export of the project's events to an address outside it, and outlives the member who made it (ADR 103 §7)"
 	whyInvitationRead       = "ADR 086 asks admin for every invitation operation, reads included"
 	whyEvaluate             = "evaluates a policy against the request's input and changes nothing"
 	whyPreviewRemoval       = "ends a preview early and keeps its deployments in the history; the spec scopes it to deployment.write"
@@ -380,6 +382,14 @@ var gateRows = []gateRow{
 	{op: "GetVariable", cookie: true, relation: viewer, target: onProject, denied: variableCodes.denied, miss: variableCodes.readMiss},
 	{op: "SetVariables", relation: editor, target: onProject, denied: variableCodes.denied, miss: variableCodes.writeMiss},
 	{op: "DeleteVariable", relation: editor, why: whyVariableDelete, target: onProject, denied: variableCodes.denied, miss: variableCodes.writeMiss, open: openWriteIsNotDelete},
+
+	// Webhooks.
+	{op: "ListWebhooks", cookie: true, relation: viewer, target: onProject, denied: webhookCodes.denied, miss: webhookCodes.readMiss},
+	{op: "CreateWebhook", cookie: true, relation: admin, why: whyWebhookExport, target: onProject, denied: webhookCodes.denied, miss: webhookCodes.writeMiss},
+	{op: "GetWebhook", cookie: true, relation: viewer, target: onProject, denied: webhookCodes.denied, miss: webhookCodes.readMiss},
+	{op: "UpdateWebhook", cookie: true, relation: admin, why: whyWebhookExport, target: onProject, denied: webhookCodes.denied, miss: webhookCodes.writeMiss},
+	{op: "DeleteWebhook", cookie: true, relation: admin, target: onProject, denied: webhookCodes.denied, miss: webhookCodes.readMiss},
+	{op: "RotateWebhookSecret", cookie: true, relation: admin, why: whyWebhookExport, target: onProject, denied: webhookCodes.denied, miss: webhookCodes.writeMiss},
 }
 
 const (
