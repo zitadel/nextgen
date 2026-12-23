@@ -93,7 +93,7 @@ const mutations: Mutation[] = [
     apply: (dir) =>
       writeFile(
         join(dir, ".zitadel", "policies", "authentication.json"),
-        JSON.stringify({ policy: "authentication", config: { mfa_enabled: true } }, null, 2),
+        JSON.stringify({ policy: "authentication", config: { mfa_enforced: true } }, null, 2),
       ),
   },
   {

@@ -581,7 +581,7 @@ describe("a promise that is not kept says why", () => {
     ]);
     expect(verdict.explanation).toContain("MFA is off in this configuration");
     expect(verdict.suggestedFix).toBe(
-      'Set "mfa_enabled" to true in .zitadel/policies/authentication.json.',
+      'Set "mfa_enforced" to true in .zitadel/policies/authentication.json.',
     );
   });
 

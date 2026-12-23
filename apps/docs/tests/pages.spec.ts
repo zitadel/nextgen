@@ -374,8 +374,7 @@ test("llms-full.txt carries every page but the API operations", async ({ request
   const { origin } = new URL(response.url());
 
   // With the operations and the schemas they reference the file was twenty
-  // times this size (#1685). The limit is there to catch that, so it leaves
-  // the guides room to grow. Absolute docs links use the deployment origin,
+  // times this size (#1685). Absolute docs links use the deployment origin,
   // and a preview's host grows with its branch name, so the size counts the
   // file without it.
   const missing = pages

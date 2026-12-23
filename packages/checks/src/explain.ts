@@ -439,8 +439,8 @@ export function explainRemoval(removal: { id: string; connection?: string }): Ex
     };
   }
   return {
-    explanation: `The change turns MFA off ("mfa_enabled" in ${AUTHENTICATION_POLICY}). From then on one factor gets anyone in.`,
-    suggestedFix: `Keep "mfa_enabled" set to true in ${AUTHENTICATION_POLICY}.`,
+    explanation: `The change turns MFA off ("mfa_enforced" in ${AUTHENTICATION_POLICY}). From then on one factor gets anyone in.`,
+    suggestedFix: `Keep "mfa_enforced" set to true in ${AUTHENTICATION_POLICY}.`,
   };
 }
 
@@ -561,7 +561,7 @@ export function explainPromiseBreak(broken: PromiseBreak, places: Places): Expla
       return {
         explanation:
           "MFA is off in this configuration, so the server holds nobody to two factor types.",
-        suggestedFix: `Set "mfa_enabled" to true in ${AUTHENTICATION_POLICY}.`,
+        suggestedFix: `Set "mfa_enforced" to true in ${AUTHENTICATION_POLICY}.`,
       };
     case "nobody":
       return {
