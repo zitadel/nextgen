@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"slices"
 	"time"
@@ -380,6 +381,9 @@ func (s *signInService) askNewPasskey(ctx context.Context, rawOrigin string, att
 	if err != nil {
 		return nil, domain.ErrOriginInvalid().WithParent(err)
 	}
+	if !passkeysRunOn(origin) {
+		return nil, domain.ErrOriginInvalid().WithMessage(passkeyOriginMessage)
+	}
 	plain, err := json.Marshal(user)
 	if err != nil {
 		return nil, domain.ErrInternal(err)
@@ -616,13 +620,27 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 	for _, method := range methods {
 		action := SignInAction{Type: method}
 		if method == SignInMethodPasskey {
+			if !passkeysRunOn(origin) {
+				continue
+			}
 			if action, err = s.passkeyCeremony(ctx, attempt, ceremony); err != nil {
 				return nil, err
 			}
 		}
 		result.Actions = append(result.Actions, action)
 	}
+	if len(result.Actions) == 0 {
+		return nil, domain.ErrOriginInvalid().WithMessage(passkeyOriginMessage)
+	}
 	return result, nil
+}
+
+const passkeyOriginMessage = "origin: a passkey needs a page on a domain name or localhost, not on an IP address"
+
+// passkeysRunOn reports whether browsers run passkeys on the origin: they bind
+// one to a domain name, and refuse an IP address.
+func passkeysRunOn(origin *url.URL) bool {
+	return net.ParseIP(origin.Hostname()) == nil
 }
 
 // passkeyCeremony issues the challenge and answers the action that runs it.

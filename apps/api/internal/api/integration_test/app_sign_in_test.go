@@ -248,6 +248,27 @@ func TestAppSignIn(t *testing.T) {
 		app.refused(t, res, "sign_in.refused")
 		app.refused(t, app.verify(t, attempt, ""), "sign_in.refused")
 	})
+
+	t.Run("a page on an IP address is not offered a passkey, which no browser runs there", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{})
+		app.moveTo(t, "http://127.0.0.1:3000")
+		page := app.startSignIn(t)
+		require.Len(t, page.Actions, 1)
+		assert.Equal(t, api.SignInActionTypePassword, page.Actions[0].Type)
+
+		app = newLoginApp(t, api.UserCreateConfig{}, publishPasskeyOnly)
+		app.moveTo(t, "http://[::1]:3000")
+		res, err := app.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.AppOrigin(app.origin)}, api.CreateSignInParams{ProjectID: api.ProjectID(app.project.ID)})
+		require.NoError(t, err)
+		app.refused(t, res, "origin.invalid")
+		signUp := app.askSignUp(t)
+		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{
+			AttemptID:  api.NewOptAttemptID(signUp.AttemptID),
+			Attributes: signUpEmail("ip@example.com"),
+			Captcha:    api.NewOptString(solveCaptcha(t, signUp)),
+		}), "origin.invalid")
+	})
 }
 
 // loginApp is the server of an application that draws its own login.
@@ -280,6 +301,15 @@ func newLoginApp(t *testing.T, signUp api.UserCreateConfig, publish ...func(*tes
 	require.Equal(t, signUp, userCreatePolicy(t, published).Config)
 	deployPrimary(t, project.ID)
 	return app
+}
+
+// moveTo opens the application's login on another origin.
+func (a *loginApp) moveTo(t *testing.T, origin string) {
+	t.Helper()
+	_, err := harness.EnsureProjectService(t).AddOrigin(t.Context(), a.project.ID, domain.Origin{Pattern: origin, Kind: domain.OriginKindPrimary})
+	require.NoError(t, err)
+	deployPrimary(t, a.project.ID)
+	a.origin = origin
 }
 
 // setCaptchaSecret also deploys, because a deployment freezes the variables.
