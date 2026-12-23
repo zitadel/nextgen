@@ -118,10 +118,10 @@ We keep one login component for everyone else, rebuilt on the same calls. Its
 options decide how it shows a step, such as one page or two. An option never
 switches a rule off, and the component holds no rule of its own.
 
-This is the direction, not a removal. The stored flows, their editor and the
-flow API stay until the calls also cover sign-in through a provider, a call
-from the browser and the answer to another app's OAuth request. Each removal is
-its own decision then.
+This is the direction, not a removal. The stored flows and the flow API stay
+until the calls also cover sign-in through a provider, a call from the browser
+and the answer to another app's OAuth request. Each removal is its own decision
+then.
 
 ## Consequences
 
