@@ -69,6 +69,9 @@ async function step(name, run) {
 
 await step("instance", () => forBoth(async (r) => (await get(r, "/api/trial/status")).body));
 
+// Whether Vercel takes the instance's own spans and metrics.
+await step("telemetry", () => forBoth(async (r) => (await get(r, "/api/trial/telemetry")).body));
+
 // One request after another, the two runtimes in turn, so both see the same
 // network. /readyz asks the database.
 await step("latency", async () => {
@@ -87,10 +90,14 @@ async function burst(runtime, count, path) {
   await get(runtime, "/api/trial/status");
   const answers = await Promise.all(Array.from({ length: count }, () => get(runtime, path)));
   const failed = answers.filter((a) => a.status !== 200).length;
+  // An instance's first request also waited for the instance to start.
+  const waited = answers.filter((a) => a.number === 1).map((a) => a.ms);
   return {
     instances: new Set(answers.map((a) => a.instance)).size,
     max_in_flight: Math.max(...answers.map((a) => a.body?.max_in_flight ?? 0)),
     failed,
+    waited_for_a_start: waited.length,
+    waited_p50: waited.length ? percentile(waited, 50) : undefined,
     ...summarize(answers.map((a) => a.ms)),
   };
 }

@@ -29,6 +29,7 @@ import (
 //
 //	GET /api/trial/status?hold=<ms>    this instance, after holding the request
 //	GET /api/trial/after?seconds=<n>   answers at once, then works for n seconds
+//	GET /api/trial/telemetry           whether Vercel takes spans and metrics here
 const (
 	trialPrefix   = "/api/trial/"
 	trialMaxHold  = 10 * time.Second
@@ -143,6 +144,8 @@ func (t *trial) wrap(next http.Handler) http.Handler {
 		case trialPrefix + "after":
 			t.workAfter(queryDuration(r, "seconds", time.Second, trialMaxAfter))
 			t.writeStatus(w)
+		case trialPrefix + "telemetry":
+			writeTrialJSON(w, t.probeTelemetry(r.Context()))
 		default:
 			next.ServeHTTP(w, r)
 		}
@@ -212,7 +215,11 @@ func (t *trial) writeStatus(w http.ResponseWriter) {
 		status["after"] = *t.after
 	}
 	t.mu.Unlock()
+	writeTrialJSON(w, status)
+}
+
+func writeTrialJSON(w http.ResponseWriter, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(status)
+	_ = json.NewEncoder(w).Encode(body)
 }

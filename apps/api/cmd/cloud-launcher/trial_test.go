@@ -2,8 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -50,4 +53,40 @@ func TestTrialReportsTheInstanceAndTheWorkItLeft(t *testing.T) {
 		require.NoError(t, json.Unmarshal(get("/api/trial/status").Body.Bytes(), &status))
 		return status.After.Done && status.After.Ticks.Count == 4 && status.Requests > 2
 	}, 5*time.Second, 50*time.Millisecond)
+}
+
+func TestTrialSendsASpanAndAMetricWhereVercelTakesThem(t *testing.T) {
+	dir, err := os.MkdirTemp("", "trial") // t.TempDir() is too long for a socket's path
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket, pipe := filepath.Join(dir, "otel.sock"), filepath.Join(dir, "metrics")
+	require.NoError(t, os.WriteFile(pipe, nil, 0o600))
+	listener, err := net.Listen("unix", socket)
+	require.NoError(t, err)
+	paths := make(chan string, 1)
+	collector := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			paths <- r.Method + " " + r.URL.Path
+			_, _ = w.Write([]byte("{}"))
+		})}}
+	collector.Start()
+	t.Cleanup(collector.Close)
+
+	tr := &trial{instance: "abc", runtime: "container", started: wallNow()}
+	t.Setenv(otelPortEnv, "1")
+	report := tr.probeTelemetry(t.Context())
+	assert.NotContains(t, report, "span_to_socket", "no socket to send to")
+	assert.NotContains(t, report, "metric_to_pipe", "no pipe to write to")
+
+	t.Setenv(otelSocketEnv, socket)
+	t.Setenv(metricsPipeEnv, pipe)
+	report = tr.probeTelemetry(t.Context())
+	assert.Equal(t, []string{metricsPipeEnv, otelPortEnv, otelSocketEnv}, report["variables"], "names, never values")
+	assert.Equal(t, "200 OK {}", report["span_to_socket"])
+	assert.Equal(t, "POST /v1/traces", <-paths)
+	assert.Contains(t, report["span_to_port"], "refused")
+	assert.Equal(t, "written", report["metric_to_pipe"])
+	written, err := os.ReadFile(pipe)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"name":"container_trial.probe","value":1,"tags":{"runtime":"container"}}`, string(written))
 }
