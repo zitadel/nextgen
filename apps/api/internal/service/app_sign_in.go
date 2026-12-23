@@ -554,9 +554,13 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 	if err := s.attempts.CheckRequirements(ctx, attempt, false); err != nil {
 		return nil, err
 	}
-	allowed, err := s.ownMethods(ctx, attempt, allowed)
-	if err != nil {
-		return nil, err
+	// A login name alone proves nothing: narrowing on it would tell a stranger
+	// that somebody has it.
+	if proven := attempt.IsCompleted() || attempt.RequirementsUnmet; proven {
+		var err error
+		if allowed, err = s.ownMethods(ctx, attempt, allowed); err != nil {
+			return nil, err
+		}
 	}
 	// Only a verified passkey says whose it is, so what the person's own
 	// schema turned off is refused here, and again on every later call.
