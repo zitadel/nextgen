@@ -1156,12 +1156,12 @@ type Invoker interface {
 	// your application already knows.
 	//
 	// Call it without `attributes` before you draw the page. It creates no account and answers what the
-	// project asks for: the `allowed` methods and the `captcha`. Then send what the person entered, with
+	// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
 	// the `attempt_id` of that answer.
 	//
-	// With a `password`, this call creates the account. Without one, it answers a `passkey` prompt, and
-	// `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account together with the passkey
-	// the person set up.
+	// With a `password`, this call creates the account. Without one, it answers the action
+	// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+	// together with the passkey the person set up.
 	//
 	// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
 	// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
@@ -5027,9 +5027,9 @@ type Invoker interface {
 	VerifyPlatformAuthAttemptChallenge(ctx context.Context, request *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (VerifyPlatformAuthAttemptChallengeRes, error)
 	// VerifySignIn invokes verifySignIn operation.
 	//
-	// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the `passkey`
-	// options the sign-in returned last. For a sign-up without a password, that answer creates the
-	// account. Without a proof, it answers where the sign-in stands, with fresh `passkey` options.
+	// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
+	// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
+	// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
 	//
 	// POST /projects/{project_id}/sign_ins/{attempt_id}/verify
 	VerifySignIn(ctx context.Context, request *VerifySignInRequest, params VerifySignInParams) (VerifySignInRes, error)
@@ -11516,12 +11516,12 @@ func (c *Client) sendCreateSignIn(ctx context.Context, request *CreateSignInRequ
 // your application already knows.
 //
 // Call it without `attributes` before you draw the page. It creates no account and answers what the
-// project asks for: the `allowed` methods and the `captcha`. Then send what the person entered, with
+// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
 // the `attempt_id` of that answer.
 //
-// With a `password`, this call creates the account. Without one, it answers a `passkey` prompt, and
-// `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account together with the passkey
-// the person set up.
+// With a `password`, this call creates the account. Without one, it answers the action
+// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+// together with the passkey the person set up.
 //
 // The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
 // sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
@@ -47488,9 +47488,9 @@ func (c *Client) sendVerifyPlatformAuthAttemptChallenge(ctx context.Context, req
 
 // VerifySignIn invokes verifySignIn operation.
 //
-// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the `passkey`
-// options the sign-in returned last. For a sign-up without a password, that answer creates the
-// account. Without a proof, it answers where the sign-in stands, with fresh `passkey` options.
+// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
+// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
+// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
 //
 // POST /projects/{project_id}/sign_ins/{attempt_id}/verify
 func (c *Client) VerifySignIn(ctx context.Context, request *VerifySignInRequest, params VerifySignInParams) (VerifySignInRes, error) {

@@ -4061,7 +4061,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Continue a sign-in with the next proof",
-        "description": "Checks the next proof of a sign-in in progress: a password, or the browser's\nanswer to the `passkey` options the sign-in returned last. For a sign-up\nwithout a password, that answer creates the account. Without a proof, it\nanswers where the sign-in stands, with fresh `passkey` options.\n",
+        "description": "Checks the next proof of a sign-in in progress: a password, or the browser's\nanswer to the passkey `options` the sign-in returned last. For a sign-up\nwithout a password, that answer creates the account. Without a proof, it\nanswers where the sign-in stands, with fresh `options`.\n",
         "tags": [
           "Sign In"
         ],
@@ -4148,7 +4148,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Create an account from your own sign-up page",
-        "description": "Creates an account for a stranger and signs them in. Use `createUser`\n(`POST /users`) for people your application already knows.\n\nCall it without `attributes` before you draw the page. It creates no account\nand answers what the project asks for: the `allowed` methods and the\n`captcha`. Then send what the person entered, with the `attempt_id` of that\nanswer.\n\nWith a `password`, this call creates the account. Without one, it answers a\n`passkey` prompt, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`)\ncreates the account together with the passkey the person set up.\n\nThe project's `sign_up` policy decides whether sign-up is open and which\ncaptcha applies. A closed sign-up answers `403` with `sign_up.closed`. A\nsolved captcha is good for one try, also when the sign-up then fails, so ask\nagain before a retry. One that was not solved answers `403` with\n`sign_up.captcha_refused`.\n\nCall it from your server with the project secret.\n",
+        "description": "Creates an account for a stranger and signs them in. Use `createUser`\n(`POST /users`) for people your application already knows.\n\nCall it without `attributes` before you draw the page. It creates no account\nand answers what the project asks for: the `actions` to offer and the\n`captcha`. Then send what the person entered, with the `attempt_id` of that\nanswer.\n\nWith a `password`, this call creates the account. Without one, it answers the\naction `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`)\ncreates the account together with the passkey the person set up.\n\nThe project's `sign_up` policy decides whether sign-up is open and which\ncaptcha applies. A closed sign-up answers `403` with `sign_up.closed`. A\nsolved captcha is good for one try, also when the sign-up then fails, so ask\nagain before a retry. One that was not solved answers `403` with\n`sign_up.captcha_refused`.\n\nCall it from your server with the project secret.\n",
         "tags": [
           "Sign In"
         ],
@@ -34107,24 +34107,38 @@
           }
         }
       },
-      "sign-in-method": {
-        "title": "SignInMethod",
-        "type": "string",
-        "description": "A way to sign in.",
-        "enum": [
-          "password",
-          "passkey"
-        ]
+      "sign-in-action": {
+        "title": "SignInAction",
+        "type": "object",
+        "description": "One thing the person can do next to get further with a sign-in.",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "password",
+              "passkey",
+              "passkey_register"
+            ],
+            "description": "- `password`: ask for the login name and the password.\n- `passkey`: ask for a passkey the person has, with\n  `navigator.credentials.get`.\n- `passkey_register`: set up a new passkey, with\n  `navigator.credentials.create`. You get it for a sign-up without a\n  password, or because the project requires a second factor and the person\n  has none.\n"
+          },
+          "options": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "What the browser needs for a passkey, in the WebAuthn JSON form that\n`PublicKeyCredential.parseRequestOptionsFromJSON` and\n`parseCreationOptionsFromJSON` read. Send the browser's answer to\n`verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).\n\nA sign-up that only asked what to show has no options for\n`passkey_register` yet. Send the person's `attributes` without a password,\nand the answer brings them.\n"
+          }
+        }
       },
       "sign-in-response": {
         "title": "SignIn",
         "type": "object",
-        "description": "Where a sign-in stands. When `state` is `done`, set `session_token` as your\nsession cookie. Otherwise show what `missing` names, or, before the first\nproof, any of the `allowed` methods.\n",
+        "description": "Where a sign-in stands. When `state` is `done`, set `session_token` as your\nsession cookie. Otherwise draw what `actions` lists.\n",
         "required": [
           "attempt_id",
           "state",
-          "allowed",
-          "missing",
+          "actions",
           "expires_at"
         ],
         "properties": {
@@ -34139,43 +34153,12 @@
             ],
             "description": "Whether the person is signed in."
           },
-          "allowed": {
+          "actions": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/sign-in-method"
+              "$ref": "#/components/schemas/sign-in-action"
             },
-            "description": "The methods the project's user schema enables. It is the same for\neveryone, so it says nothing about the person signing in.\n"
-          },
-          "missing": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/sign-in-method"
-            },
-            "description": "The methods that finish this sign-in. It is empty until a first proof\nsucceeded, because it depends on what the person has set up.\n"
-          },
-          "passkey": {
-            "title": "SignInPasskey",
-            "type": "object",
-            "description": "A passkey prompt that takes the sign-in further. Hand `options` to the\nbrowser and send its answer to `verifySignIn`\n(`POST /sign_ins/{attempt_id}/verify`).\n",
-            "required": [
-              "action",
-              "options"
-            ],
-            "properties": {
-              "action": {
-                "type": "string",
-                "enum": [
-                  "get",
-                  "create"
-                ],
-                "description": "`get` asks for a passkey the person has: `navigator.credentials.get`.\n`create` sets one up, for a sign-up without a password or because the\nproject requires a second factor and the person has none:\n`navigator.credentials.create`.\n"
-              },
-              "options": {
-                "type": "object",
-                "additionalProperties": true,
-                "description": "The options in the WebAuthn JSON form that\n`PublicKeyCredential.parseRequestOptionsFromJSON` and\n`parseCreationOptionsFromJSON` read.\n"
-              }
-            }
+            "description": "What the person can do next. Any one of them takes the sign-in further, so\ndraw them all and let the person choose. Until a first proof succeeded\nthey depend on the project only and say nothing about the person signing\nin. Empty once `state` is `done`.\n"
           },
           "captcha": {
             "title": "SignUpCaptcha",

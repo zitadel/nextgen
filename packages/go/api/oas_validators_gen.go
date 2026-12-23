@@ -24630,6 +24630,42 @@ func (s *SetTeamRoleRequest) Validate() error {
 	return nil
 }
 
+func (s *SignInAction) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Type.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "type",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s SignInActionType) Validate() error {
+	switch s {
+	case "password":
+		return nil
+	case "passkey":
+		return nil
+	case "passkey_register":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *SignInClient) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -24702,17 +24738,6 @@ func (s *SignInClient) Validate() error {
 	return nil
 }
 
-func (s SignInMethod) Validate() error {
-	switch s {
-	case "password":
-		return nil
-	case "passkey":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
 func (s *SignInResponse) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -24742,11 +24767,11 @@ func (s *SignInResponse) Validate() error {
 		})
 	}
 	if err := func() error {
-		if s.Allowed == nil {
+		if s.Actions == nil {
 			return errors.New("nil is invalid value")
 		}
 		var failures []validate.FieldError
-		for i, elem := range s.Allowed {
+		for i, elem := range s.Actions {
 			if err := func() error {
 				if err := elem.Validate(); err != nil {
 					return err
@@ -24765,53 +24790,7 @@ func (s *SignInResponse) Validate() error {
 		return nil
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
-			Name:  "allowed",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if s.Missing == nil {
-			return errors.New("nil is invalid value")
-		}
-		var failures []validate.FieldError
-		for i, elem := range s.Missing {
-			if err := func() error {
-				if err := elem.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				failures = append(failures, validate.FieldError{
-					Name:  fmt.Sprintf("[%d]", i),
-					Error: err,
-				})
-			}
-		}
-		if len(failures) > 0 {
-			return &validate.Error{Fields: failures}
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "missing",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if value, ok := s.Passkey.Get(); ok {
-			if err := func() error {
-				if err := value.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "passkey",
+			Name:  "actions",
 			Error: err,
 		})
 	}
@@ -24903,40 +24882,6 @@ func (s SignInResponseCaptchaProvider) Validate() error {
 	case "zitadel_pow":
 		return nil
 	case "turnstile":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s *SignInResponsePasskey) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if err := s.Action.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "action",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
-func (s SignInResponsePasskeyAction) Validate() error {
-	switch s {
-	case "get":
-		return nil
-	case "create":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

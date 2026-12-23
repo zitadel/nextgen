@@ -116,19 +116,18 @@ func (h Handler) signInToAPI(ctx context.Context, projectID string, result *serv
 	out := &api.SignInResponse{
 		AttemptID: api.AttemptID(result.ID),
 		State:     api.SignInResponseStateInProgress,
-		Allowed:   signInMethodsToAPI(result.Allowed),
-		Missing:   signInMethodsToAPI(result.Missing),
+		Actions:   make([]api.SignInAction, len(result.Actions)),
 		ExpiresAt: result.ExpiresAt,
 	}
-	if passkey := result.Passkey; passkey != nil {
-		var options api.SignInResponsePasskeyOptions
-		if err := json.Unmarshal(passkey.Options, &options); err != nil {
+	for i, action := range result.Actions {
+		out.Actions[i].Type = api.SignInActionType(action.Type)
+		if len(action.Options) == 0 {
+			continue
+		}
+		out.Actions[i].Options.Set = true
+		if err := json.Unmarshal(action.Options, &out.Actions[i].Options.Value); err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to read the passkey options")
 		}
-		out.Passkey = api.NewOptSignInResponsePasskey(api.SignInResponsePasskey{
-			Action:  api.SignInResponsePasskeyAction(passkey.Action),
-			Options: options,
-		})
 	}
 	if captcha := result.Captcha; captcha != nil {
 		shown := api.SignInResponseCaptcha{Provider: api.SignInResponseCaptchaProvider(captcha.Provider)}
@@ -152,14 +151,6 @@ func (h Handler) signInToAPI(ctx context.Context, projectID string, result *serv
 	out.Session = api.NewOptSessionResponse(*sessionToAPI(result.Session))
 	out.SessionToken = api.NewOptString(token)
 	return out, nil
-}
-
-func signInMethodsToAPI(methods []string) []api.SignInMethod {
-	out := make([]api.SignInMethod, len(methods))
-	for i, method := range methods {
-		out[i] = api.SignInMethod(method)
-	}
-	return out
 }
 
 func signInErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {

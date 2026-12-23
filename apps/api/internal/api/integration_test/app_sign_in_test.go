@@ -64,8 +64,7 @@ func TestAppSignIn(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
 		page := app.askSignUp(t)
-		assert.Equal(t, []api.SignInMethod{api.SignInMethodPassword, api.SignInMethodPasskey}, page.Allowed)
-		assert.Empty(t, page.Missing)
+		assert.Equal(t, []api.SignInAction{{Type: api.SignInActionTypePassword}, {Type: api.SignInActionTypePasskeyRegister}}, page.Actions)
 		proof := api.NewOptString(solveCaptcha(t, page))
 		signUp := func(attempt api.AttemptID, email string) *api.CreateSignUpRequest {
 			req := &api.CreateSignUpRequest{Attributes: signUpEmail(email), Password: api.NewOptString(password), Captcha: proof}
@@ -95,7 +94,7 @@ func TestAppSignIn(t *testing.T) {
 		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
 		authenticator, credential := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
 		page := app.askSignUp(t)
-		assert.Equal(t, []api.SignInMethod{api.SignInMethodPasskey}, page.Allowed)
+		assert.Equal(t, []api.SignInAction{{Type: api.SignInActionTypePasskeyRegister}}, page.Actions)
 		signUp := &api.CreateSignUpRequest{
 			AttemptID:  api.NewOptAttemptID(page.AttemptID),
 			Attributes: signUpEmail(email),
@@ -104,15 +103,15 @@ func TestAppSignIn(t *testing.T) {
 		}
 		app.refused(t, app.createSignUp(t, signUp), "sign_in.method_not_allowed")
 		signUp.Password = api.OptString{}
-		step := app.missingPasskey(t, app.createSignUp(t, signUp), api.SignInResponsePasskeyActionCreate)
-		assert.Contains(t, helpers.MustMarshal(t, step.Passkey.Value.Options), email, "the browser names the passkey after the account")
+		step := app.asksPasskey(t, app.createSignUp(t, signUp), api.SignInActionTypePasskeyRegister)
+		assert.Contains(t, helpers.MustMarshal(t, step.Actions[0].Options), email, "the browser names the passkey after the account")
 		// Without a passkey there is no account yet.
 		app.refused(t, app.signIn(t, email, password), "sign_in.method_not_allowed")
 		assert.Empty(t, app.users(t, email))
 
 		// The person closed the prompt and tries again.
-		step = app.missingPasskey(t, app.verify(t, step.AttemptID, ""), api.SignInResponsePasskeyActionCreate)
-		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Passkey.Value.Options))
+		step = app.asksPasskey(t, app.verify(t, step.AttemptID, ""), api.SignInActionTypePasskeyRegister)
+		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
 		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
 		assert.Len(t, app.users(t, email), 1)
@@ -122,7 +121,7 @@ func TestAppSignIn(t *testing.T) {
 		require.NoError(t, err)
 		require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
 		start := res.(*api.SignInResponse)
-		request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, start.Passkey.Value.Options))
+		request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, start.Actions[len(start.Actions)-1].Options))
 		require.NoError(t, err)
 		authenticator.Options.UserHandle = []byte(app.users(t, email)[0])
 		app.done(t, app.verify(t, start.AttemptID, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *request)))
@@ -142,14 +141,14 @@ func TestAppSignIn(t *testing.T) {
 		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
 		authenticator, credential := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
 
-		step := app.missingPasskey(t, app.signUp(t, email, password, helpers.TurnstileToken+"3"), api.SignInResponsePasskeyActionCreate)
-		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Passkey.Value.Options))
+		step := app.asksPasskey(t, app.signUp(t, email, password, helpers.TurnstileToken+"3"), api.SignInActionTypePasskeyRegister)
+		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
 		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
 		authenticator.AddCredential(credential)
 
-		step = app.missingPasskey(t, app.signIn(t, email, password), api.SignInResponsePasskeyActionGet)
-		request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, step.Passkey.Value.Options))
+		step = app.asksPasskey(t, app.signIn(t, email, password), api.SignInActionTypePasskey)
+		request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
 		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *request)))
 	})
@@ -171,13 +170,15 @@ func TestAppSignIn(t *testing.T) {
 		require.NoError(t, err)
 		require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
 		start := res.(*api.SignInResponse)
-		require.Equal(t, api.SignInResponsePasskeyActionGet, start.Passkey.Value.Action)
+		require.Len(t, start.Actions, 2)
+		require.Equal(t, api.SignInActionTypePassword, start.Actions[0].Type)
+		require.Equal(t, api.SignInActionTypePasskey, start.Actions[1].Type)
 		res2, err := app.client.VerifySignIn(t.Context(), &api.VerifySignInRequest{
 			Origin: api.AppOrigin(app.origin), Identifier: api.NewOptString(email), Password: api.NewOptString(password),
 		}, api.VerifySignInParams{ProjectID: api.ProjectID(app.project.ID), AttemptID: start.AttemptID})
 		require.NoError(t, err)
-		step := app.missingPasskey(t, res2, api.SignInResponsePasskeyActionCreate)
-		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Passkey.Value.Options))
+		step := app.asksPasskey(t, res2, api.SignInActionTypePasskeyRegister)
+		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
 		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
 		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *creation)))
@@ -284,17 +285,17 @@ func (a *loginApp) done(t *testing.T, res any) {
 	step := res.(*api.SignInResponse)
 	assert.Equal(t, api.SignInResponseStateDone, step.State)
 	assert.NotEmpty(t, step.SessionToken.Value)
-	assert.Empty(t, step.Missing)
+	assert.Empty(t, step.Actions)
 }
 
-func (a *loginApp) missingPasskey(t *testing.T, res any, action api.SignInResponsePasskeyAction) *api.SignInResponse {
+func (a *loginApp) asksPasskey(t *testing.T, res any, action api.SignInActionType) *api.SignInResponse {
 	t.Helper()
 	require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
 	step := res.(*api.SignInResponse)
 	assert.Equal(t, api.SignInResponseStateInProgress, step.State)
 	assert.False(t, step.SessionToken.Set)
-	assert.Equal(t, []api.SignInMethod{api.SignInMethodPasskey}, step.Missing)
-	require.Equal(t, action, step.Passkey.Value.Action)
+	require.Len(t, step.Actions, 1)
+	require.Equal(t, action, step.Actions[0].Type)
 	return step
 }
 

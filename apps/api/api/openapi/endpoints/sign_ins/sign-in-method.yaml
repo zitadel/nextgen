@@ -1,6 +1,0 @@
-title: SignInMethod
-type: string
-description: A way to sign in.
-enum:
-  - password
-  - passkey

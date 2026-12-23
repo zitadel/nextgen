@@ -2,13 +2,11 @@ title: SignIn
 type: object
 description: |
   Where a sign-in stands. When `state` is `done`, set `session_token` as your
-  session cookie. Otherwise show what `missing` names, or, before the first
-  proof, any of the `allowed` methods.
+  session cookie. Otherwise draw what `actions` lists.
 required:
   - attempt_id
   - state
-  - allowed
-  - missing
+  - actions
   - expires_at
 properties:
   attempt_id:
@@ -19,48 +17,15 @@ properties:
       - in_progress
       - done
     description: Whether the person is signed in.
-  allowed:
+  actions:
     type: array
     items:
-      $ref: sign-in-method.yaml
+      $ref: sign-in-action.yaml
     description: |
-      The methods the project's user schema enables. It is the same for
-      everyone, so it says nothing about the person signing in.
-  missing:
-    type: array
-    items:
-      $ref: sign-in-method.yaml
-    description: |
-      The methods that finish this sign-in. It is empty until a first proof
-      succeeded, because it depends on what the person has set up.
-  passkey:
-    title: SignInPasskey
-    type: object
-    description: |
-      A passkey prompt that takes the sign-in further. Hand `options` to the
-      browser and send its answer to `verifySignIn`
-      (`POST /sign_ins/{attempt_id}/verify`).
-    required:
-      - action
-      - options
-    properties:
-      action:
-        type: string
-        enum:
-          - get
-          - create
-        description: |
-          `get` asks for a passkey the person has: `navigator.credentials.get`.
-          `create` sets one up, for a sign-up without a password or because the
-          project requires a second factor and the person has none:
-          `navigator.credentials.create`.
-      options:
-        type: object
-        additionalProperties: true
-        description: |
-          The options in the WebAuthn JSON form that
-          `PublicKeyCredential.parseRequestOptionsFromJSON` and
-          `parseCreationOptionsFromJSON` read.
+      What the person can do next. Any one of them takes the sign-in further, so
+      draw them all and let the person choose. Until a first proof succeeded
+      they depend on the project only and say nothing about the person signing
+      in. Empty once `state` is `done`.
   captcha:
     title: SignUpCaptcha
     type: object

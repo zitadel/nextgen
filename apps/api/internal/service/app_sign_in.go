@@ -20,11 +20,9 @@ const (
 	SignInMethodPasskey  = "passkey"
 )
 
-// What the browser does with [SignInPasskey.Options].
-const (
-	SignInPasskeyGet    = "get"
-	SignInPasskeyCreate = "create"
-)
+// SignInActionPasskeyRegister is the [SignInAction] that sets up a new
+// passkey. The other actions are named after the method they use.
+const SignInActionPasskeyRegister = "passkey_register"
 
 // SignInProof is what the person in front of the application's login
 // submitted. All fields are optional; a password needs its identifier.
@@ -67,9 +65,14 @@ type SignUpInput struct {
 	ClientIP string
 }
 
-// SignInPasskey is a WebAuthn ceremony that can take the sign-in further.
-type SignInPasskey struct {
-	Action  string
+// SignInAction is one thing the person can do next.
+type SignInAction struct {
+	// Type is [SignInMethodPassword], [SignInMethodPasskey] or
+	// [SignInActionPasskeyRegister].
+	Type string
+	// Options is the WebAuthn ceremony the browser runs for a passkey. A
+	// sign-up that only asked what to show has none for a new passkey yet,
+	// because the ceremony names the account.
 	Options json.RawMessage
 }
 
@@ -80,18 +83,14 @@ type SignUpCaptcha struct {
 	Challenge *pow.PublicChallenge
 }
 
-// SignInResult is where a sign-in stands. The application shows what is
-// Missing, or, before the first proof, any of the Allowed methods.
+// SignInResult is where a sign-in stands.
 type SignInResult struct {
 	ID        string
 	ExpiresAt time.Time
-	// Allowed are the methods the project's user schema enables. It is the
-	// same for everyone: nothing here depends on who is signing in.
-	Allowed []string
-	// Missing are the methods that finish the sign-in, set only once a first
-	// check of the person succeeded.
-	Missing []string
-	Passkey *SignInPasskey
+	// Actions are what the person can do next, and any one of them takes the
+	// sign-in further. Until a first check of the person succeeded they are
+	// what the project's user schemas enable, the same for everyone.
+	Actions []SignInAction
 	// Captcha is set for a sign-up that asked what to show.
 	Captcha *SignUpCaptcha
 	// Session is set when the sign-in is done.
@@ -101,7 +100,7 @@ type SignInResult struct {
 // SignInService is the sign-in an application's own server makes: it draws
 // the login itself and sends what the person typed. It adds no rule of its
 // own over [AuthAttemptService]; it runs that service's steps in one call and
-// answers what is still missing. The runtime resolution on ctx names the
+// answers what the person can do next. The runtime resolution on ctx names the
 // release whose rules apply.
 type SignInService interface {
 	// Start begins a sign-in and applies the proof when there is one, so a
@@ -292,8 +291,13 @@ func (s *signInService) describeSignUp(ctx context.Context, projectID string, sc
 	result := &SignInResult{
 		ID:        attempt.ID,
 		ExpiresAt: attempt.ExpiresAt(),
-		Allowed:   schema.methods,
 		Captcha:   &SignUpCaptcha{Provider: captcha},
+	}
+	for _, method := range schema.methods {
+		if method == SignInMethodPasskey {
+			method = SignInActionPasskeyRegister
+		}
+		result.Actions = append(result.Actions, SignInAction{Type: method})
 	}
 	if captcha == domain.SignupGateProvider {
 		// The attempt is new, so its budget of challenges is not used up.
@@ -354,7 +358,7 @@ func (s *signInService) signUpWithPasskey(ctx context.Context, in SignUpInput, a
 		return nil, domain.ErrUserAlreadyExists().WithDetails(domain.UserAttributesDetails{Keys: taken})
 	}
 	ref := domain.ResolveUserRef(&domain.User{Attributes: user.Attributes.Attributes()}, newUser.schemaJSON)
-	return s.askNewPasskey(ctx, in.Origin, attempt, schema.methods, waitingUser{
+	return s.askNewPasskey(ctx, in.Origin, attempt, waitingUser{
 		SchemaURL:   user.SchemaURL,
 		Attributes:  in.Attributes,
 		Username:    ref.Identifier,
@@ -371,7 +375,7 @@ type waitingUser struct {
 }
 
 // askNewPasskey asks the browser to set up the waiting account's passkey.
-func (s *signInService) askNewPasskey(ctx context.Context, rawOrigin string, attempt *domain.AuthAttempt, allowed []string, user waitingUser) (*SignInResult, error) {
+func (s *signInService) askNewPasskey(ctx context.Context, rawOrigin string, attempt *domain.AuthAttempt, user waitingUser) (*SignInResult, error) {
 	origin, err := url.Parse(rawOrigin)
 	if err != nil {
 		return nil, domain.ErrOriginInvalid().WithParent(err)
@@ -388,8 +392,7 @@ func (s *signInService) askNewPasskey(ctx context.Context, rawOrigin string, att
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to encrypt the waiting account")
 	}
-	result := &SignInResult{ID: attempt.ID, ExpiresAt: attempt.ExpiresAt(), Allowed: allowed, Missing: []string{SignInMethodPasskey}}
-	result.Passkey, err = s.passkeyCeremony(ctx, attempt, PasskeyRegistrationChallenge{
+	action, err := s.passkeyCeremony(ctx, attempt, PasskeyRegistrationChallenge{
 		Username:      user.Username,
 		DisplayName:   user.DisplayName,
 		UserSchemaURL: user.SchemaURL,
@@ -397,7 +400,10 @@ func (s *signInService) askNewPasskey(ctx context.Context, rawOrigin string, att
 		RPOrigins:     []url.URL{*origin},
 		WaitingUser:   sealed,
 	})
-	return result, err
+	if err != nil {
+		return nil, err
+	}
+	return &SignInResult{ID: attempt.ID, ExpiresAt: attempt.ExpiresAt(), Actions: []SignInAction{action}}, nil
 }
 
 func (s *signInService) openWaitingUser(ctx context.Context, sealed string) (user waitingUser, err error) {
@@ -536,12 +542,12 @@ func (s *signInService) answer(ctx context.Context, attempt *domain.AuthAttempt,
 }
 
 // advance finishes the sign-in when the project's rules are met, and
-// otherwise answers what is missing with the ceremony that provides it.
+// otherwise answers what the person can do next.
 func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *domain.AuthAttempt, allowed []string) (*SignInResult, error) {
 	if err := s.attempts.CheckRequirements(ctx, attempt, false); err != nil {
 		return nil, err
 	}
-	result := &SignInResult{ID: attempt.ID, ExpiresAt: attempt.ExpiresAt(), Allowed: allowed}
+	result := &SignInResult{ID: attempt.ID, ExpiresAt: attempt.ExpiresAt()}
 	if attempt.IsCompleted() {
 		handedOff, err := s.attempts.Handoff(ctx, HandoffInput{ProjectID: attempt.ProjectID, AttemptID: attempt.ID})
 		if err != nil {
@@ -556,7 +562,7 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 		if err != nil {
 			return nil, err
 		}
-		return s.askNewPasskey(ctx, in.Origin, attempt, allowed, user)
+		return s.askNewPasskey(ctx, in.Origin, attempt, user)
 	}
 
 	origin, err := url.Parse(in.Origin)
@@ -565,54 +571,58 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 	}
 	// Before a first check the person has proven nothing, so the answer is
 	// the same for everyone.
+	methods := allowed
 	var ceremony Challenge = PasskeyChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{*origin}}
 	if attempt.RequirementsUnmet {
-		methods, err := s.attempts.ListCompletingMethods(ctx, attempt)
+		completing, err := s.attempts.ListCompletingMethods(ctx, attempt)
 		if err != nil {
 			return nil, err
 		}
-		for _, method := range methods {
-			result.Missing = append(result.Missing, signInMethod(method))
+		methods = nil
+		for _, method := range completing {
+			methods = append(methods, signInMethod(method))
 		}
-		if len(result.Missing) == 0 {
+		if len(methods) == 0 {
 			// Nothing the person has set up is enough: they set up a passkey
 			// now, which counts for this sign-in.
-			result.Missing = []string{SignInMethodPasskey}
+			methods = []string{SignInMethodPasskey}
 			ceremony = PasskeyRegistrationChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{*origin}}
 		}
-		if !slices.Contains(result.Missing, SignInMethodPasskey) {
-			return result, nil
+	}
+	for _, method := range methods {
+		action := SignInAction{Type: method}
+		if method == SignInMethodPasskey {
+			if action, err = s.passkeyCeremony(ctx, attempt, ceremony); err != nil {
+				return nil, err
+			}
 		}
+		result.Actions = append(result.Actions, action)
 	}
-	if !slices.Contains(allowed, SignInMethodPasskey) {
-		return result, nil
-	}
-	result.Passkey, err = s.passkeyCeremony(ctx, attempt, ceremony)
-	return result, err
+	return result, nil
 }
 
-// passkeyCeremony issues the challenge and answers what the browser does with it.
-func (s *signInService) passkeyCeremony(ctx context.Context, attempt *domain.AuthAttempt, challenge Challenge) (*SignInPasskey, error) {
+// passkeyCeremony issues the challenge and answers the action that runs it.
+func (s *signInService) passkeyCeremony(ctx context.Context, attempt *domain.AuthAttempt, challenge Challenge) (SignInAction, error) {
 	issued, err := s.attempts.IssueChallenge(ctx, IssueChallengeInput{ProjectID: attempt.ProjectID, AttemptID: attempt.ID, Challenge: challenge})
 	if err != nil {
-		return nil, err
+		return SignInAction{}, err
 	}
 	check, _ := issued.ChallengeByType(challenge.ChallengeCheckType())
 	var options []byte
-	action := SignInPasskeyGet
+	action := SignInMethodPasskey
 	switch check := check.(type) {
 	case *domain.AuthChallengePasskey:
 		options, err = domain.BuildPasskeyRequestOptions(check)
 	case *domain.AuthChallengePasskeyRegistration:
-		action = SignInPasskeyCreate
+		action = SignInActionPasskeyRegister
 		options, err = domain.BuildPasskeyCreationOptions(check)
 	default:
 		err = errors.New("passkey challenge missing after issue")
 	}
 	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to build the passkey options")
+		return SignInAction{}, domain.ErrInternal(err).WithMessage("failed to build the passkey options")
 	}
-	return &SignInPasskey{Action: action, Options: options}, nil
+	return SignInAction{Type: action, Options: options}, nil
 }
 
 // signUpChallengeState names the attempt as the one the built-in captcha

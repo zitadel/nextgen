@@ -93343,6 +93343,52 @@ func (o OptSessionResponse) Or(d SessionResponse) SessionResponse {
 	return d
 }
 
+// NewOptSignInActionOptions returns new OptSignInActionOptions with value set to v.
+func NewOptSignInActionOptions(v SignInActionOptions) OptSignInActionOptions {
+	return OptSignInActionOptions{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInActionOptions is optional SignInActionOptions.
+type OptSignInActionOptions struct {
+	Value SignInActionOptions
+	Set   bool
+}
+
+// IsSet returns true if OptSignInActionOptions was set.
+func (o OptSignInActionOptions) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInActionOptions) Reset() {
+	var v SignInActionOptions
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInActionOptions) SetTo(v SignInActionOptions) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInActionOptions) Get() (v SignInActionOptions, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInActionOptions) Or(d SignInActionOptions) SignInActionOptions {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSignInClient returns new OptSignInClient with value set to v.
 func NewOptSignInClient(v SignInClient) OptSignInClient {
 	return OptSignInClient{
@@ -93521,52 +93567,6 @@ func (o OptSignInResponseCaptcha) Get() (v SignInResponseCaptcha, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptSignInResponseCaptcha) Or(d SignInResponseCaptcha) SignInResponseCaptcha {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSignInResponsePasskey returns new OptSignInResponsePasskey with value set to v.
-func NewOptSignInResponsePasskey(v SignInResponsePasskey) OptSignInResponsePasskey {
-	return OptSignInResponsePasskey{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSignInResponsePasskey is optional SignInResponsePasskey.
-type OptSignInResponsePasskey struct {
-	Value SignInResponsePasskey
-	Set   bool
-}
-
-// IsSet returns true if OptSignInResponsePasskey was set.
-func (o OptSignInResponsePasskey) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSignInResponsePasskey) Reset() {
-	var v SignInResponsePasskey
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSignInResponsePasskey) SetTo(v SignInResponsePasskey) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSignInResponsePasskey) Get() (v SignInResponsePasskey, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSignInResponsePasskey) Or(d SignInResponsePasskey) SignInResponsePasskey {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -126134,6 +126134,114 @@ func NewVarNotFoundSetVariablesNotFound(v VarNotFound) SetVariablesNotFound {
 func (*SetVariablesNotFound) setPlatformVariablesRes() {}
 func (*SetVariablesNotFound) setVariablesRes()         {}
 
+// One thing the person can do next to get further with a sign-in.
+// Ref: #
+type SignInAction struct {
+	//  - `password`: ask for the login name and the password.
+	//  - `passkey`: ask for a passkey the person has, with `navigator.credentials.get`.
+	//  - `passkey_register`: set up a new passkey, with `navigator.credentials.create`. You get it for a
+	//    sign-up without a password, or because the project requires a second factor and the person has
+	//    none.
+	Type SignInActionType `json:"type"`
+	// What the browser needs for a passkey, in the WebAuthn JSON form that
+	// `PublicKeyCredential.parseRequestOptionsFromJSON` and `parseCreationOptionsFromJSON` read. Send the
+	// browser's answer to `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+	//
+	// A sign-up that only asked what to show has no options for `passkey_register` yet. Send the person's
+	// `attributes` without a password, and the answer brings them.
+	Options OptSignInActionOptions `json:"options"`
+}
+
+// GetType returns the value of Type.
+func (s *SignInAction) GetType() SignInActionType {
+	return s.Type
+}
+
+// GetOptions returns the value of Options.
+func (s *SignInAction) GetOptions() OptSignInActionOptions {
+	return s.Options
+}
+
+// SetType sets the value of Type.
+func (s *SignInAction) SetType(val SignInActionType) {
+	s.Type = val
+}
+
+// SetOptions sets the value of Options.
+func (s *SignInAction) SetOptions(val OptSignInActionOptions) {
+	s.Options = val
+}
+
+// What the browser needs for a passkey, in the WebAuthn JSON form that
+// `PublicKeyCredential.parseRequestOptionsFromJSON` and `parseCreationOptionsFromJSON` read. Send the
+// browser's answer to `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// A sign-up that only asked what to show has no options for `passkey_register` yet. Send the person's
+// `attributes` without a password, and the answer brings them.
+type SignInActionOptions map[string]jx.Raw
+
+func (s *SignInActionOptions) init() SignInActionOptions {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+//   - `password`: ask for the login name and the password.
+//   - `passkey`: ask for a passkey the person has, with `navigator.credentials.get`.
+//   - `passkey_register`: set up a new passkey, with `navigator.credentials.create`. You get it for a
+//     sign-up without a password, or because the project requires a second factor and the person has
+//     none.
+type SignInActionType string
+
+const (
+	SignInActionTypePassword        SignInActionType = "password"
+	SignInActionTypePasskey         SignInActionType = "passkey"
+	SignInActionTypePasskeyRegister SignInActionType = "passkey_register"
+)
+
+// AllValues returns all SignInActionType values.
+func (SignInActionType) AllValues() []SignInActionType {
+	return []SignInActionType{
+		SignInActionTypePassword,
+		SignInActionTypePasskey,
+		SignInActionTypePasskeyRegister,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignInActionType) MarshalText() ([]byte, error) {
+	switch s {
+	case SignInActionTypePassword:
+		return []byte(s), nil
+	case SignInActionTypePasskey:
+		return []byte(s), nil
+	case SignInActionTypePasskeyRegister:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignInActionType) UnmarshalText(data []byte) error {
+	switch SignInActionType(data) {
+	case SignInActionTypePassword:
+		*s = SignInActionTypePassword
+		return nil
+	case SignInActionTypePasskey:
+		*s = SignInActionTypePasskey
+		return nil
+	case SignInActionTypePasskeyRegister:
+		*s = SignInActionTypePasskeyRegister
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // The visitor your server speaks for. The call comes from your server, so without this the project's
 // events name your server as the client.
 // Ref: #
@@ -126162,49 +126270,6 @@ func (s *SignInClient) SetIP(val OptString) {
 // SetUserAgent sets the value of UserAgent.
 func (s *SignInClient) SetUserAgent(val OptString) {
 	s.UserAgent = val
-}
-
-// A way to sign in.
-// Ref: #
-type SignInMethod string
-
-const (
-	SignInMethodPassword SignInMethod = "password"
-	SignInMethodPasskey  SignInMethod = "passkey"
-)
-
-// AllValues returns all SignInMethod values.
-func (SignInMethod) AllValues() []SignInMethod {
-	return []SignInMethod{
-		SignInMethodPassword,
-		SignInMethodPasskey,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s SignInMethod) MarshalText() ([]byte, error) {
-	switch s {
-	case SignInMethodPassword:
-		return []byte(s), nil
-	case SignInMethodPasskey:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *SignInMethod) UnmarshalText(data []byte) error {
-	switch SignInMethod(data) {
-	case SignInMethodPassword:
-		*s = SignInMethodPassword
-		return nil
-	case SignInMethodPasskey:
-		*s = SignInMethodPasskey
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Merged schema.
@@ -126314,21 +126379,16 @@ func (s *SignInRefusedDetails) init() SignInRefusedDetails {
 }
 
 // Where a sign-in stands. When `state` is `done`, set `session_token` as your session cookie.
-// Otherwise show what `missing` names, or, before the first proof, any of the `allowed` methods.
+// Otherwise draw what `actions` lists.
 // Ref: #
 type SignInResponse struct {
 	AttemptID AttemptID `json:"attempt_id"`
 	// Whether the person is signed in.
 	State SignInResponseState `json:"state"`
-	// The methods the project's user schema enables. It is the same for everyone, so it says nothing about
-	// the person signing in.
-	Allowed []SignInMethod `json:"allowed"`
-	// The methods that finish this sign-in. It is empty until a first proof succeeded, because it depends
-	// on what the person has set up.
-	Missing []SignInMethod `json:"missing"`
-	// A passkey prompt that takes the sign-in further. Hand `options` to the browser and send its answer
-	// to `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
-	Passkey OptSignInResponsePasskey `json:"passkey"`
+	// What the person can do next. Any one of them takes the sign-in further, so draw them all and let the
+	// person choose. Until a first proof succeeded they depend on the project only and say nothing about
+	// the person signing in. Empty once `state` is `done`.
+	Actions []SignInAction `json:"actions"`
 	// What the person has to solve before `createSignUp` creates their account. Set only when you asked
 	// what the sign-up page has to show.
 	Captcha OptSignInResponseCaptcha `json:"captcha"`
@@ -126349,19 +126409,9 @@ func (s *SignInResponse) GetState() SignInResponseState {
 	return s.State
 }
 
-// GetAllowed returns the value of Allowed.
-func (s *SignInResponse) GetAllowed() []SignInMethod {
-	return s.Allowed
-}
-
-// GetMissing returns the value of Missing.
-func (s *SignInResponse) GetMissing() []SignInMethod {
-	return s.Missing
-}
-
-// GetPasskey returns the value of Passkey.
-func (s *SignInResponse) GetPasskey() OptSignInResponsePasskey {
-	return s.Passkey
+// GetActions returns the value of Actions.
+func (s *SignInResponse) GetActions() []SignInAction {
+	return s.Actions
 }
 
 // GetCaptcha returns the value of Captcha.
@@ -126394,19 +126444,9 @@ func (s *SignInResponse) SetState(val SignInResponseState) {
 	s.State = val
 }
 
-// SetAllowed sets the value of Allowed.
-func (s *SignInResponse) SetAllowed(val []SignInMethod) {
-	s.Allowed = val
-}
-
-// SetMissing sets the value of Missing.
-func (s *SignInResponse) SetMissing(val []SignInMethod) {
-	s.Missing = val
-}
-
-// SetPasskey sets the value of Passkey.
-func (s *SignInResponse) SetPasskey(val OptSignInResponsePasskey) {
-	s.Passkey = val
+// SetActions sets the value of Actions.
+func (s *SignInResponse) SetActions(val []SignInAction) {
+	s.Actions = val
 }
 
 // SetCaptcha sets the value of Captcha.
@@ -126505,95 +126545,6 @@ func (s *SignInResponseCaptchaProvider) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
-}
-
-// A passkey prompt that takes the sign-in further. Hand `options` to the browser and send its answer
-// to `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
-type SignInResponsePasskey struct {
-	// `get` asks for a passkey the person has: `navigator.credentials.get`. `create` sets one up, for a
-	// sign-up without a password or because the project requires a second factor and the person has none:
-	// `navigator.credentials.create`.
-	Action SignInResponsePasskeyAction `json:"action"`
-	// The options in the WebAuthn JSON form that `PublicKeyCredential.parseRequestOptionsFromJSON` and
-	// `parseCreationOptionsFromJSON` read.
-	Options SignInResponsePasskeyOptions `json:"options"`
-}
-
-// GetAction returns the value of Action.
-func (s *SignInResponsePasskey) GetAction() SignInResponsePasskeyAction {
-	return s.Action
-}
-
-// GetOptions returns the value of Options.
-func (s *SignInResponsePasskey) GetOptions() SignInResponsePasskeyOptions {
-	return s.Options
-}
-
-// SetAction sets the value of Action.
-func (s *SignInResponsePasskey) SetAction(val SignInResponsePasskeyAction) {
-	s.Action = val
-}
-
-// SetOptions sets the value of Options.
-func (s *SignInResponsePasskey) SetOptions(val SignInResponsePasskeyOptions) {
-	s.Options = val
-}
-
-// `get` asks for a passkey the person has: `navigator.credentials.get`. `create` sets one up, for a
-// sign-up without a password or because the project requires a second factor and the person has none:
-// `navigator.credentials.create`.
-type SignInResponsePasskeyAction string
-
-const (
-	SignInResponsePasskeyActionGet    SignInResponsePasskeyAction = "get"
-	SignInResponsePasskeyActionCreate SignInResponsePasskeyAction = "create"
-)
-
-// AllValues returns all SignInResponsePasskeyAction values.
-func (SignInResponsePasskeyAction) AllValues() []SignInResponsePasskeyAction {
-	return []SignInResponsePasskeyAction{
-		SignInResponsePasskeyActionGet,
-		SignInResponsePasskeyActionCreate,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s SignInResponsePasskeyAction) MarshalText() ([]byte, error) {
-	switch s {
-	case SignInResponsePasskeyActionGet:
-		return []byte(s), nil
-	case SignInResponsePasskeyActionCreate:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *SignInResponsePasskeyAction) UnmarshalText(data []byte) error {
-	switch SignInResponsePasskeyAction(data) {
-	case SignInResponsePasskeyActionGet:
-		*s = SignInResponsePasskeyActionGet
-		return nil
-	case SignInResponsePasskeyActionCreate:
-		*s = SignInResponsePasskeyActionCreate
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The options in the WebAuthn JSON form that `PublicKeyCredential.parseRequestOptionsFromJSON` and
-// `parseCreationOptionsFromJSON` read.
-type SignInResponsePasskeyOptions map[string]jx.Raw
-
-func (s *SignInResponsePasskeyOptions) init() SignInResponsePasskeyOptions {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
 }
 
 // Whether the person is signed in.

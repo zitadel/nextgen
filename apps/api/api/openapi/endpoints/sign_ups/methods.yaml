@@ -9,12 +9,12 @@ post:
     (`POST /users`) for people your application already knows.
 
     Call it without `attributes` before you draw the page. It creates no account
-    and answers what the project asks for: the `allowed` methods and the
+    and answers what the project asks for: the `actions` to offer and the
     `captcha`. Then send what the person entered, with the `attempt_id` of that
     answer.
 
-    With a `password`, this call creates the account. Without one, it answers a
-    `passkey` prompt, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`)
+    With a `password`, this call creates the account. Without one, it answers the
+    action `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`)
     creates the account together with the passkey the person set up.
 
     The project's `sign_up` policy decides whether sign-up is open and which
