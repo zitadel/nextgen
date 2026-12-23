@@ -4,9 +4,10 @@
  *
  * Everything the checks know apart from this holds for any login: who has to
  * get in, what their session has to hold, what a change takes away. How
- * somebody walks one login is behind {@link Login}. There are two: `flow/`
- * walks the flow stored in `.zitadel/flows/` over the Flow API, and `app/`
- * walks the pages of an app that draws its own login, in a browser.
+ * somebody walks one login is behind {@link Login}. There are three: `flow/`
+ * walks the flow stored in `.zitadel/flows/` over the Flow API, `calls/` walks
+ * the sign-in calls an app's server makes, and `app/` walks the pages of an
+ * app that draws its own login, in a browser.
  */
 import { SoftwareAuthenticator } from "./authenticator";
 import type { ConfigFacts } from "./configuration";
@@ -63,7 +64,7 @@ export type Walk = (
 /** What a configuration says about the people who sign in under it. */
 export type UserFacts = Pick<
   ConfigFacts,
-  "properties" | "identifier" | "passwordMinLength" | "connections"
+  "properties" | "required" | "identifier" | "userType" | "passwordMinLength" | "connections"
 >;
 
 /** A credential a person can hold and a step can ask for. */

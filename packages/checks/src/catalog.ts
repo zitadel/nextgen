@@ -65,10 +65,13 @@ export const profileName = (profile: Profile, baseline: boolean): CheckName => (
   title: `Someone who holds ${profile.phrase} can ${baseline ? "still " : ""}sign in`,
 });
 
-export const floorName = (): CheckName => ({
+/** The sign-in calls offer no skip link, so what is tried there is the first factor alone. */
+export const floorName = ({ calls }: { calls?: true }): CheckName => ({
   id: "mfa",
   group: "security",
-  title: "Nobody gets in on one factor when MFA is on (tries the skip link)",
+  title: `Nobody gets in on one factor when MFA is on (tries ${
+    calls ? "the first one again" : "the skip link"
+  })`,
 });
 
 export const revertExistingName = (key: string): CheckName => ({

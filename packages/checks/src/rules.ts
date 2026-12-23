@@ -66,14 +66,17 @@ export interface SkipAttempt {
   factors: SessionFactor[];
   /** The step whose skip link the person took, when one offered it. */
   skippedAt?: string;
+  /** How they tried to get around it, where there is no skip link to take. */
+  skipped?: string;
   /** The step that refused to let the person on, and the server's reason. */
   refusal?: { step: string; error: string };
   failure?: string;
   /** They got in, though not with a session a check accepts. */
   signedIn?: boolean;
   /**
-   * They did not get in, on an app's own pages, where nothing tells one
-   * refusal from another. It counts once they took the skip link.
+   * They did not get in, where nothing tells the refusal for a missing second
+   * factor from another: on an app's own pages, or over the sign-in calls. It
+   * counts once they tried to get around it.
    */
   turnedAway?: boolean;
 }
@@ -106,6 +109,7 @@ export function judgeSkipAttempt(attempt: SkipAttempt): Verdict {
   const methods = attempt.factors
     .map((factor) => factor.method)
     .filter((method) => method !== "identifier");
+  const skipped = attempt.skipped ?? `took the skip link on "${attempt.skippedAt}"`;
   if (attempt.ok) {
     if (factorTypes(attempt.factors) < 2) {
       return {
@@ -116,7 +120,7 @@ export function judgeSkipAttempt(attempt: SkipAttempt): Verdict {
     return {
       status: "passed",
       note: attempt.skippedAt
-        ? `took the skip link on "${attempt.skippedAt}" and still had to show ${methods.join(" + ")}`
+        ? `${skipped} and still had to show ${methods.join(" + ")}`
         : `no step offers a way around the second factor; signed in with ${methods.join(" + ")}`,
     };
   }
@@ -124,7 +128,7 @@ export function judgeSkipAttempt(attempt: SkipAttempt): Verdict {
     return {
       status: "passed",
       note: attempt.skippedAt
-        ? `took the skip link on "${attempt.skippedAt}" and was refused on "${attempt.refusal.step}" (${MFA_REFUSAL}), as it should be`
+        ? `${skipped} and was refused on "${attempt.refusal.step}" (${MFA_REFUSAL}), as it should be`
         : `no step offers a way around the second factor, and the server refused a session on one factor on "${attempt.refusal.step}" (${MFA_REFUSAL})`,
     };
   }
@@ -135,13 +139,13 @@ export function judgeSkipAttempt(attempt: SkipAttempt): Verdict {
   if (attempt.skippedAt && attempt.turnedAway) {
     return {
       status: "passed",
-      note: `took the skip link on "${attempt.skippedAt}" and did not get in (${stopped}), as it should be`,
+      note: `${skipped} and did not get in (${stopped}), as it should be`,
     };
   }
   return {
     status: "unverified",
     reason: attempt.skippedAt
-      ? `took the skip link on "${attempt.skippedAt}", and the sign-in then stopped for a reason that is not the MFA refusal (${stopped}); that does not show MFA held`
+      ? `${skipped}, and the sign-in then stopped for a reason that is not the MFA refusal (${stopped}); that does not show MFA held`
       : `the sign-in stopped before any skip link could be tried (${stopped})`,
   };
 }

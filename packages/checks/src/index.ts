@@ -3,7 +3,8 @@
  * sign up, sign in, use their provider and their second factor, and do the
  * people who signed up before the change still get in. The checks are derived
  * from the configuration and walk the login on a throwaway project: the
- * stored flow over the Flow API, or the pages of an app that draws its own.
+ * stored flow over the Flow API, the sign-in calls an app's server makes, or
+ * the pages of an app that draws its own.
  *
  * The package is the engine alone. Whoever runs it says how a configuration
  * is applied ({@link Apply}): `zitadel check` applies in process, and
@@ -15,7 +16,6 @@ export {
   type CheckOptions,
   type CheckReport,
   type CheckResult,
-  type LoginKind,
 } from "./checks";
 export { AppError } from "./app/server";
 export type { AppSettings } from "./app/settings";
@@ -35,6 +35,7 @@ export {
   type StuckStep,
   type UserFacts,
 } from "./login";
+export type { LoginKind } from "./logins";
 export type { Profile } from "./profiles";
 export type { CheckPromise, Outcome } from "./promises";
 export { formatReport } from "./report";

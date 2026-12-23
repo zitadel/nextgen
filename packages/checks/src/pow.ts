@@ -1,9 +1,18 @@
 import { pbkdf2 } from "node:crypto";
 import { promisify } from "node:util";
 
-import type { PowChallenge } from "./driver";
-
 const derive = promisify(pbkdf2);
+
+/** The built-in sign-up challenge as a step or a sign-up call hands it out. */
+export interface PowChallenge {
+  protocol: string;
+  challenge_id: string;
+  profile_id: string;
+  salt: string;
+  nonce: string;
+  key_prefix: string;
+  expires_at: string;
+}
 
 /**
  * Solve the built-in sign-up challenge (`signup_pow`, provider `zitadel_pow`)

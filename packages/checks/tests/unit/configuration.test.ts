@@ -119,12 +119,12 @@ describe("readConfigFacts", () => {
     await schema(true);
     // Without a flow nobody could create a passkey in the login Zitadel serves.
     expect((await readConfigFacts(dir)).methods).toMatchObject({ password: true, passkey: false });
-    const facts = await readConfigFacts(dir, app);
+    const facts = await readConfigFacts(dir, { kind: "app", app });
     expect(facts.methods).toEqual({ password: true, passkey: true, passkeyAlone: false });
     expect(facts.places.app).toBe(app);
 
     await schema(false);
-    expect((await readConfigFacts(dir, app)).methods).toEqual({
+    expect((await readConfigFacts(dir, { kind: "app", app })).methods).toEqual({
       password: false,
       passkey: true,
       passkeyAlone: true,

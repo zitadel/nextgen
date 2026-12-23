@@ -5,10 +5,11 @@
  * away on purpose, changes that lock out returning users, and changes in a
  * project that promises things about its login.
  *
- *   ZITADEL_SERVER_BINARY=… pnpm exec tsx examples/checks/demo.ts [--app] [id …]
+ *   ZITADEL_SERVER_BINARY=… pnpm exec tsx examples/checks/demo.ts [--calls | --app] [id …]
  *
- * With `--app` the same changes are checked through the pages of `app.mjs`, an
- * app that draws its own login, in a browser.
+ * With `--calls` the same people go through the sign-in calls an app's server
+ * makes, and with `--app` through the pages of `app.mjs`, an app that draws its
+ * own login, in a browser.
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -18,7 +19,8 @@ import { bootLocalServer } from "../../src/lifecycle";
 import { formatReport, runChecks } from "../../src/checks/index";
 import { base, intent, promised, returning, scenarios, traps, type Scenario } from "./scenarios";
 
-const only = process.argv.slice(2).filter((argument) => argument !== "--app");
+const only = process.argv.slice(2).filter((argument) => !argument.startsWith("--"));
+const calls = process.argv.includes("--calls");
 const app = process.argv.includes("--app") && {
   command: `node ${JSON.stringify(join(import.meta.dirname, "app.mjs"))}`,
   sign_in: "/sign-in",
@@ -65,6 +67,7 @@ async function run(scenario: Scenario, baseUrl: string) {
       baseUrl,
       accept: scenario.accept,
       revert: scenario.revert,
+      login: calls ? "calls" : undefined,
     });
   } finally {
     await rm(dir, { recursive: true, force: true });

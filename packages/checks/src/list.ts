@@ -8,7 +8,7 @@
  * say what `judge`, `floorCheck` and `judgePromise` read; change one and the
  * other together.
  */
-import { readApp, type AppSettings } from "./app/settings";
+import type { AppSettings } from "./app/settings";
 import {
   applyName,
   existingName,
@@ -29,6 +29,7 @@ import {
   type ConfigFacts,
   type ConnectionInfo,
 } from "./configuration";
+import { chooseLogin } from "./logins";
 import { deriveProfiles, type Profile } from "./profiles";
 import {
   absent,
@@ -66,6 +67,8 @@ export interface ListOptions {
   baselineDir?: string;
   /** Also list the checks of the way back. Needs `baselineDir`. */
   revert?: boolean;
+  /** The login the run walks instead of the one the configuration has. */
+  login?: "flow" | "calls";
 }
 
 /**
@@ -88,11 +91,12 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
     : undefined;
   const promisedNow = await readPromises(options.configDir);
   const promises = declaredPromises(promisedBefore, promisedNow);
-  const app = await readApp(options.configDir);
+  const login = await chooseLogin(options);
+  const { app } = login;
   const before = options.baselineDir
-    ? await fromBaseline(readConfigFacts(options.baselineDir, app))
+    ? await fromBaseline(readConfigFacts(options.baselineDir, login))
     : undefined;
-  const facts = await readConfigFacts(options.configDir, app);
+  const facts = await readConfigFacts(options.configDir, login);
   const revert = options.revert === true && before !== undefined;
   // Returning users are made before the change where there is one, so the
   // states come from that configuration, as in a run.
@@ -175,11 +179,13 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
 
   if (facts.mfa) {
     listed.push({
-      ...floorName(),
+      ...floorName(facts.places),
       asserts: [
         app
           ? `Someone who takes every skip link, and opens ${app.account} on every page they come to, is not let in on one factor type: they end with two all the same, or they are not let in.`
-          : `Someone who takes every skip link gets no session on one factor type: they end with two all the same, or the server refuses them (${MFA_REFUSAL}).`,
+          : login.kind === "calls"
+            ? "Someone who goes on without a second factor, by proving the first one again, gets no session."
+            : `Someone who takes every skip link gets no session on one factor type: they end with two all the same, or the server refuses them (${MFA_REFUSAL}).`,
       ],
       notes: [
         "Someone new tries it while signing up. Where sign-up does not reach a second factor, someone who holds only a password tries it at sign-in.",

@@ -39,10 +39,7 @@ import {
   type Finding,
   type Places,
 } from "./explain";
-import { appLogin } from "./app/index";
 import { freePort } from "./app/server";
-import { readApp, type AppSettings } from "./app/settings";
-import { storedFlow } from "./flow/index";
 import { IdpDouble } from "./idp";
 import {
   Person,
@@ -52,6 +49,7 @@ import {
   type OpenLogin,
   type Walk,
 } from "./login";
+import { chooseLogin, loginOf, type ChosenLogin, type LoginKind } from "./logins";
 import { comparedWithBefore, deriveProfiles, waysIn, type Profile } from "./profiles";
 import {
   declaredPromises,
@@ -76,7 +74,7 @@ import {
   type CheckStatus,
   type SessionFactor,
 } from "./rules";
-import { generate, type AskedField } from "./values";
+import { fieldFor, generate, type AskedField } from "./values";
 import { ApplyError, CheckProject, type Apply } from "./workspace";
 
 export interface CheckOptions {
@@ -93,6 +91,12 @@ export interface CheckOptions {
   apply: Apply;
   /** Stops the run: every request in flight is given up, and the run throws the signal's reason. */
   signal?: AbortSignal;
+  /**
+   * Walks this login and not the one the configuration has. Settings that let
+   * people in through the stored flow and not through the sign-in calls, or
+   * the other way round, show up when the same change is checked with both.
+   */
+  login?: "flow" | "calls";
   /**
    * The app origin the sign-ins come from. An app the checks start has to
    * listen on its port; without one they pick a free port for it.
@@ -114,9 +118,6 @@ export interface CheckOptions {
 }
 
 export type { CheckGroup };
-
-/** The two logins the checks can walk. */
-export type LoginKind = "flow" | "app";
 
 export interface CheckResult {
   /**
@@ -171,8 +172,8 @@ export interface CheckReport {
    */
   verdict: ReturnType<typeof runVerdict>;
   /**
-   * Which login people were walked through: the stored flow, or the pages of
-   * the app that `checks.json` names.
+   * Which login people were walked through: the stored flow, the sign-in calls
+   * an app's server makes, or the pages of the app that `checks.json` names.
    */
   login: LoginKind;
   /** How many checks came to each status. */
@@ -188,8 +189,9 @@ export interface CheckReport {
  * sign up, sign in, use their provider and their second factor, and can the
  * people who signed up before the change still get in. The checks are derived
  * from the configuration, so nobody writes them; each one walks the login on a
- * throwaway project: the stored flow over the Flow API, or, where
- * `checks.json` names an app that draws its own, the app's pages in a browser.
+ * throwaway project: the stored flow over the Flow API, the sign-in calls
+ * where there is no flow, or, where `checks.json` names an app that draws its
+ * own, the app's pages in a browser.
  */
 export async function runChecks(options: CheckOptions): Promise<CheckReport> {
   const started = Date.now();
@@ -201,16 +203,16 @@ export async function runChecks(options: CheckOptions): Promise<CheckReport> {
   const promisedNow = await readPromises(options.configDir);
   const promises = declaredPromises(promisedBefore, promisedNow);
   const revert = options.revert === true && options.baselineDir !== undefined;
-  // The app as it is now stands for before the change too: what changes is the
-  // configuration it runs against.
-  const app = await readApp(options.configDir);
+  // The login as it is now stands for before the change too: what changes is
+  // the configuration it runs against.
+  const login = await chooseLogin(options);
   const before = options.baselineDir
-    ? await fromBaseline(readConfigFacts(options.baselineDir, app))
+    ? await fromBaseline(readConfigFacts(options.baselineDir, login))
     : undefined;
-  const facts = await readConfigFacts(options.configDir, app);
+  const facts = await readConfigFacts(options.configDir, login);
   const results = await walkAll(
     options,
-    app,
+    login,
     { before, facts },
     revert,
     promisedProfiles(promises.map(({ promise }) => promise)),
@@ -268,7 +270,7 @@ export async function runChecks(options: CheckOptions): Promise<CheckReport> {
       delete result.suggestedFix;
     }
   }
-  return finish(results, app ? "app" : "flow", started);
+  return finish(results, login.kind, started);
 }
 
 /**
@@ -369,12 +371,12 @@ interface ProfileSubject {
  */
 async function walkAll(
   options: CheckOptions,
-  app: AppSettings | undefined,
+  chosen: ChosenLogin,
   { before, facts }: { before: ConfigFacts | undefined; facts: ConfigFacts },
   revert: boolean,
   namedProfiles: string[],
 ): Promise<CheckResult[]> {
-  const origin = options.origin ?? `http://localhost:${app ? await freePort() : 3000}`;
+  const origin = options.origin ?? `http://localhost:${chosen.app ? await freePort() : 3000}`;
   const results: CheckResult[] = [];
   const idp = new IdpDouble();
   await idp.start();
@@ -388,10 +390,7 @@ async function walkAll(
   let login: OpenLogin | undefined;
   try {
     const open = async (): Promise<Walk> => {
-      login ??= await (app ? appLogin(app, options.configDir) : storedFlow).open(
-        project.target,
-        idp,
-      );
+      login ??= await loginOf(chosen, options.configDir).open(project.target, idp);
       return login.walk;
     };
     const existing: Member[] = [];
@@ -611,13 +610,17 @@ async function floorCheck(
   facts: ConfigFacts,
   origin: string,
 ): Promise<CheckResult> {
-  // The server's own refusal comes from the Flow API. An app words it as it
-  // likes, so there it is enough that whoever took the skip link stays out.
+  // Only the Flow API names the refusal. An app words it as it likes, and the
+  // sign-in calls go on asking for the second factor, so there it is enough
+  // that whoever tries to go on without one stays out.
   const judged = (attempt: JourneyResult) =>
     judgeSkipAttempt({
       ...attempt,
+      ...(facts.places.calls ? { skipped: "gave the first factor again" } : {}),
       turnedAway:
-        facts.places.app !== undefined && !attempt.signedIn && attempt.stopped !== "broken",
+        (facts.places.app !== undefined || facts.places.calls === true) &&
+        !attempt.signedIn &&
+        attempt.stopped !== "broken",
     });
   let journey = await walk(
     new Person("skips-mfa", origin),
@@ -652,7 +655,7 @@ async function floorCheck(
     }
   }
   return {
-    ...floorName(),
+    ...floorName(facts.places),
     status: verdict.status,
     trail: journey.trail,
     reason: verdict.reason,
@@ -803,25 +806,7 @@ function attributesFor(person: Person, facts: ConfigFacts): Record<string, unkno
   }
   const attributes: Record<string, unknown> = {};
   for (const name of names) {
-    const definition = facts.properties.get(name) ?? {};
-    attributes[name] = person.valueFor({
-      name,
-      type:
-        definition.format === "email"
-          ? "email"
-          : definition.type === "boolean"
-            ? "checkbox"
-            : definition.type === "number" || definition.type === "integer"
-              ? "number"
-              : "text",
-      validation: {
-        format: definition.format,
-        enum: definition.enum,
-        const: definition.const,
-        min_length: definition.minLength,
-        max_length: definition.maxLength,
-      },
-    });
+    attributes[name] = person.valueFor(fieldFor(name, facts.properties.get(name)));
   }
   return attributes;
 }

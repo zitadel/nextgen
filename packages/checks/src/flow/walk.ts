@@ -10,7 +10,9 @@ import type {
   Person,
   StuckStep,
 } from "../login";
-import type { SessionFactor } from "../rules";
+import { solveSignupPow } from "../pow";
+import { visitProvider } from "../provider";
+import { readSession, type SignedIn, type WireSession } from "../session";
 import { isCredentialField } from "../values";
 import {
   FlowCallError,
@@ -19,7 +21,6 @@ import {
   type FlowStep,
   type SubmitInput,
 } from "./driver";
-import { solveSignupPow } from "./pow";
 
 const MAX_HOPS = 14;
 
@@ -260,30 +261,11 @@ async function providerSignIn(
       `submitting ${slug} returned step "${started.step.name}" without a provider redirect`,
     );
   }
-  const atProvider = await fetch(authorize, { redirect: "manual", signal: target.signal });
-  const callback = new URL(atProvider.headers.get("location") ?? "");
-  // The redirect URI is the app's `/__nextgen/idp/<slug>/callback`; the app
-  // proxies it to the server's own path, which the check calls directly.
-  const upstream = new URL(
-    `${apiBaseUrl(target.baseUrl).replace(/\/api\/v1$/, "")}/idp/${slug}/callback`,
-  );
-  upstream.search = callback.search;
-  const returned = await fetch(upstream, {
-    redirect: "manual",
-    headers: { cookie: driver.cookieHeader(), origin: target.origin },
-    signal: target.signal,
-  });
-  driver.absorb(returned);
-  if (returned.status >= 400) {
-    throw new Error(`the ${slug} callback answered ${returned.status}`);
-  }
+  driver.absorb(await visitProvider(target, slug, authorize, driver.cookieHeader()));
   return driver.current();
 }
 
-async function exchange(
-  target: CheckTarget,
-  handoffToken: string,
-): Promise<{ userId?: string; factors: SessionFactor[] }> {
+async function exchange(target: CheckTarget, handoffToken: string): Promise<SignedIn> {
   const response = await fetch(
     `${apiBaseUrl(target.baseUrl)}/projects/${encodeURIComponent(target.projectId)}/sessions/exchange`,
     {
@@ -298,21 +280,10 @@ async function exchange(
     },
   );
   const body = (await response.json().catch(() => undefined)) as
-    | {
-        session?: {
-          user_id?: string | null;
-          factors?: { method: string; payload?: { user_verified?: boolean } }[];
-        };
-      }
+    | { session?: WireSession }
     | undefined;
   if (!response.ok || !body?.session) {
     throw new Error(`exchanging the handoff answered ${response.status}`);
   }
-  return {
-    userId: body.session.user_id ?? undefined,
-    factors: (body.session.factors ?? []).map((factor) => ({
-      method: factor.method,
-      userVerified: factor.payload?.user_verified,
-    })),
-  };
+  return readSession(body.session);
 }

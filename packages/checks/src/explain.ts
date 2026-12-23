@@ -12,6 +12,7 @@
 
 import type { AppSettings } from "./app/settings";
 import { PAGE_WALKS } from "./app/explain";
+import { CALL_WALKS } from "./calls/explain";
 import { CHECKS_FILE } from "./configuration";
 import type { Credential, StuckStep } from "./login";
 import { MFA_REFUSAL } from "./rules";
@@ -38,6 +39,8 @@ export interface Places {
   schema?: string;
   /** The app whose pages were walked, when it draws the login itself. */
   app?: AppSettings;
+  /** Whether the sign-in calls were walked, which no file of a flow is behind. */
+  calls?: true;
 }
 
 const AUTHENTICATION_POLICY = ".zitadel/policies/authentication.json";
@@ -307,10 +310,12 @@ const WALKS: readonly WalkRow[] = [
 /** The names of the shapes each table of walks knows, in the order it tries them. */
 export const WALK_SHAPES: readonly string[] = WALKS.map((row) => row.shape);
 export const PAGE_SHAPES: readonly string[] = PAGE_WALKS.map((row) => row.shape);
+export const CALL_SHAPES: readonly string[] = CALL_WALKS.map((row) => row.shape);
 
 /** Explain a walk that did not end the way its check needs. */
 export function explainWalk(failure: WalkFailure): Explanation & { shape?: string } {
-  const rows = failure.places.app ? PAGE_WALKS : WALKS;
+  const { app, calls } = failure.places;
+  const rows = app ? PAGE_WALKS : calls ? CALL_WALKS : WALKS;
   const row = rows.find((candidate) => candidate.when(failure));
   return row ? { ...row.say(failure), shape: row.shape } : inItsOwnWords(failure.failure);
 }
@@ -377,7 +382,7 @@ export function explainFinding(finding: Finding, places: Places): Explanation {
         }: ${
           places.app
             ? "the app let the person in before they showed a second factor"
-            : "the flow ended without a second factor and the server let it through"
+            : `${places.calls ? "the sign-in" : "the flow"} ended without a second factor and the server let it through`
         }.`,
         ...(places.app ? { suggestedFix: SECOND_FACTOR_FIRST } : {}),
       };
@@ -389,9 +394,10 @@ export function explainFinding(finding: Finding, places: Places): Explanation {
         } of sign-up asks for it${
           finding.provider ? ` and ${finding.provider} does not supply it` : ""
         }.`,
-        suggestedFix: places.app
-          ? `Ask for "${finding.property}" when people sign up, or take it out of "required" in ${schema}.`
-          : `Add "${finding.property}" to "fields" of a step people pass when they sign up, or take it out of "required" in ${schema}.`,
+        suggestedFix:
+          places.app || places.calls
+            ? `Ask for "${finding.property}" when people sign up, or take it out of "required" in ${schema}.`
+            : `Add "${finding.property}" to "fields" of a step people pass when they sign up, or take it out of "required" in ${schema}.`,
       };
     }
     case "claim":
@@ -512,6 +518,11 @@ export function explainFloor(attempt: {
       suggestedFix: SECOND_FACTOR_FIRST,
     };
   }
+  if (attempt.status === "failed" && places.calls) {
+    return {
+      explanation: `MFA is on, and the server gave someone a session with only ${session}.`,
+    };
+  }
   if (attempt.status === "failed") {
     return skippedAt
       ? {
@@ -580,9 +591,13 @@ export function explainPromiseBreak(broken: PromiseBreak, places: Places): Expla
         } on the way had them create one.`,
         suggestedFix: places.app
           ? `Have the app offer to create a ${broken.credential} to these people when they sign in.`
-          : broken.credential === "passkey"
-            ? `Add an action of kind "passkey_register" to a step these people pass when they sign in, in ${flowFile(places)}.`
-            : `Add a step to ${flowFile(places)} that has these people choose a password when they sign in.`,
+          : places.calls
+            ? broken.credential === "passkey"
+              ? `Require a second factor ("mfa_enabled" in ${AUTHENTICATION_POLICY}): the sign-in then has everyone without one create a passkey.`
+              : "Have the app offer to choose a password to these people."
+            : broken.credential === "passkey"
+              ? `Add an action of kind "passkey_register" to a step these people pass when they sign in, in ${flowFile(places)}.`
+              : `Add a step to ${flowFile(places)} that has these people choose a password when they sign in.`,
       };
     case "not_from_provider": {
       const file = broken.connection ? connectionFile(places, broken.connection) : undefined;

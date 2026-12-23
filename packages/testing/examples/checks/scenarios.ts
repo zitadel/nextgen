@@ -4,8 +4,11 @@
  * `zitadel connection add google` write: a password
  * sign-in with Google. Each scenario edits a copy of it.
  */
-import { cp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { runChecks, type CheckOptions, type CheckReport } from "../../src/checks/index";
 
 const here = import.meta.dirname;
 
@@ -595,6 +598,54 @@ export const promised: Scenario[] = [
     accepted: ["promise:password-holders-can-enroll"],
   },
 ];
+
+/** Every change, in the order the demo shows them. */
+export const all: Scenario[] = [...scenarios, ...traps, ...intent, ...returning, ...promised];
+
+/**
+ * Checks one change the way its scenario says, on a server that runs.
+ *
+ * @param prepare - Edits both configurations after the scenario did.
+ */
+export async function runScenario(
+  scenario: Scenario,
+  baseUrl: string,
+  { prepare, ...options }: Partial<CheckOptions> & { prepare?(dir: string): Promise<void> } = {},
+): Promise<CheckReport> {
+  const dirs = await scenarioDirs(scenario, prepare);
+  try {
+    return await runChecks({
+      configDir: dirs.configDir,
+      baselineDir: dirs.baselineDir,
+      baseUrl,
+      accept: scenario.accept,
+      revert: scenario.revert,
+      ...options,
+    });
+  } finally {
+    await dirs.remove();
+  }
+}
+
+/** Copies of the project for one scenario: after its change, and before it unless it stands alone. */
+export async function scenarioDirs(
+  scenario: Scenario,
+  prepare?: (dir: string) => Promise<void>,
+): Promise<{ configDir: string; baselineDir?: string; remove(): Promise<void> }> {
+  const root = await mkdtemp(join(tmpdir(), `checks-${scenario.id}-`));
+  const copy = async (name: string, edit?: (dir: string) => Promise<void>): Promise<string> => {
+    const dir = join(root, name);
+    await cp(base, dir, { recursive: true });
+    await edit?.(dir);
+    await prepare?.(dir);
+    return dir;
+  };
+  return {
+    configDir: await copy("change", scenario.edit),
+    baselineDir: scenario.alone ? undefined : await copy("before", scenario.before),
+    remove: () => rm(root, { recursive: true, force: true }),
+  };
+}
 
 export async function removeGoogle(dir: string): Promise<void> {
   await rm(join(dir, ".zitadel", "connections", "google.json"));

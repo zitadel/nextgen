@@ -1,8 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import type { AppSettings } from "./app/settings";
 import type { Places } from "./explain";
+import type { ChosenLogin } from "./logins";
 import { signUpWithoutPassword, type CredentialMethods, type FlowShape } from "./profiles";
 
 /**
@@ -157,10 +157,13 @@ async function readConnections(configDir: string): Promise<ConnectionInfo[]> {
  * one place.
  *
  * @param configDir - The folder that holds `.zitadel/`.
- * @param app - The app whose pages are walked, when it draws the login itself.
- *   What the stored flow lets people do says nothing about it then.
+ * @param login - The login that is walked. What the stored flow lets people do
+ *   says nothing about any other.
  */
-export async function readConfigFacts(configDir: string, app?: AppSettings): Promise<ConfigFacts> {
+export async function readConfigFacts(
+  configDir: string,
+  { kind, app }: ChosenLogin = { kind: "flow" },
+): Promise<ConfigFacts> {
   const flowFiles = await readJsonFiles<FlowShape & { user_schema?: string }>(configDir, "flows");
   const flows = flowFiles.map(({ content }) => content);
   const schemaFiles = await readJsonFiles<RawSchema>(configDir, "schemas");
@@ -193,9 +196,9 @@ export async function readConfigFacts(configDir: string, app?: AppSettings): Pro
 
   // A passkey is something a user can come to hold only where a step lets
   // them create one; the default schema enables passkeys for every project.
-  // Pages do not say beforehand, so for an app the schema decides alone.
+  // Without a stored flow nothing says beforehand, so the schema decides alone.
   const createsPasskeys =
-    app !== undefined ||
+    kind !== "flow" ||
     flows.some((flow) =>
       (flow.steps ?? []).some((step) =>
         (step.actions ?? []).some((action) => action.kind === "passkey_register"),
@@ -234,7 +237,12 @@ export async function readConfigFacts(configDir: string, app?: AppSettings): Pro
     methods: {
       password: enabled.password,
       passkey: enabled.passkey && createsPasskeys,
-      passkeyAlone: !enabled.password || (!app && flows.some(signUpWithoutPassword)),
+      // The calls sign up whoever brings a passkey and no password. Whether an
+      // app's pages do is not known.
+      passkeyAlone:
+        !enabled.password ||
+        kind === "calls" ||
+        (kind === "flow" && flows.some(signUpWithoutPassword)),
     },
     userType,
     identifier,
@@ -244,8 +252,15 @@ export async function readConfigFacts(configDir: string, app?: AppSettings): Pro
       connections: new Map(connections.map(({ slug, file }) => [slug, file])),
       ...(schemaFile ? { schema: schemaFile } : {}),
       ...(app ? { app } : {}),
+      ...(kind === "calls" ? { calls: true } : {}),
     },
   };
+}
+
+/** Whether a configuration stores a flow, which the login Zitadel serves needs. */
+export async function hasFlows(configDir: string): Promise<boolean> {
+  const files = await readdir(join(configDir, ".zitadel", "flows")).catch(() => [] as string[]);
+  return files.some((name) => name.endsWith(".json"));
 }
 
 /**
