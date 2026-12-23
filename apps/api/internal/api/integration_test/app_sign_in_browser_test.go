@@ -279,6 +279,9 @@ func TestBrowserSignIn(t *testing.T) {
 	t.Run("the platform's login page has a path of its own", func(t *testing.T) {
 		t.Parallel()
 		person := app.visitor()
+		// The first of the app's origins is what TestClaimHappyPath
+		// deploys the platform project to, which every test shares.
+		person.origin = signInOtherOrigin
 		resp, raw := person.post(t, "/platform/sign_ins", map[string]any{})
 		assert.Equal(t, http.StatusForbidden, resp.StatusCode, string(raw))
 		assert.Equal(t, "proj.origin_not_allowed", errorCode(raw), "it is answered for the platform project, where this origin is a stranger")
