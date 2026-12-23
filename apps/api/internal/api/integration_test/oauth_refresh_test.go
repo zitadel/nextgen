@@ -214,7 +214,7 @@ func TestOAuthRefreshKeepsAGrantAlive(t *testing.T) {
 		require.NoError(t, err)
 		aged := &domain.RefreshGrant{ProjectID: grant.ProjectID, ID: grant.ID, TokenID: grant.PreviousTokenID, ClientID: grant.ClientID, UserID: grant.UserID, SessionID: grant.SessionID, ExpiresAt: grant.ExpiresAt}
 		require.NoError(t, stmts.CreateRefreshGrant(t.Context(), aged))
-		require.NoError(t, stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, grant.ID, grant.PreviousTokenID, grant.TokenID,
+		require.NoError(t, stmts.RotateRefreshGrant(t.Context(), grant.ProjectID, grant.ID, grant.PreviousTokenID, grant.TokenID, "",
 			time.Now().Add(-2*domain.RefreshTokenReuseGrace), grant.ExpiresAt))
 
 		resp, body := keeper.refresh(t, first)

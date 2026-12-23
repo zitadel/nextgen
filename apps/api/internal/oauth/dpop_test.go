@@ -278,8 +278,8 @@ func TestTokenRefusesAProof(t *testing.T) {
 	}
 }
 
-// A proof is used up only by a client that authenticated and asked for
-// something it may have: others cannot fill the store.
+// A proof is used up only by a client the project knows, and an assertion's
+// only once the assertion holds.
 func TestTokenUsesNoProofUpForAnUnknownClient(t *testing.T) {
 	t.Parallel()
 	g := newBoundGrants(t)

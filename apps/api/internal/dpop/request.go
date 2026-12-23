@@ -87,10 +87,12 @@ func Middleware(publicBase *url.URL, window time.Duration) func(http.Handler) ht
 }
 
 // boundToken is the token of an `Authorization: DPoP` header, false when the
-// request has none.
+// request has none. The scheme and the token may be more than one space apart
+// (RFC 9110 §11.4).
 func boundToken(header http.Header) (string, bool) {
 	for _, value := range header.Values("Authorization") {
-		if scheme, token, ok := strings.Cut(value, " "); ok && strings.EqualFold(scheme, Scheme) {
+		scheme, token, _ := strings.Cut(value, " ")
+		if token = strings.TrimSpace(token); token != "" && strings.EqualFold(scheme, Scheme) {
 			return token, true
 		}
 	}
