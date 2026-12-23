@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -71,6 +73,14 @@ func TestTrialSendsASpanAndAMetricWhereVercelTakesThem(t *testing.T) {
 		})}}
 	collector.Start()
 	t.Cleanup(collector.Close)
+	var received atomic.Pointer[[]string]
+	received.Store(&[]string{})
+	port := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen := append(slices.Clone(*received.Load()), r.URL.Path)
+		received.Store(&seen)
+		_, _ = w.Write([]byte("{}"))
+	}))
+	t.Cleanup(port.Close)
 
 	tr := &trial{instance: "abc", runtime: "container", started: wallNow()}
 	t.Setenv(otelPortEnv, "1")
@@ -85,6 +95,12 @@ func TestTrialSendsASpanAndAMetricWhereVercelTakesThem(t *testing.T) {
 	assert.Equal(t, "200 OK {}", report["span_to_socket"])
 	assert.Equal(t, "POST /v1/traces", <-paths)
 	assert.Contains(t, report["span_to_port"], "refused")
+	_, number, err := net.SplitHostPort(port.Listener.Addr().String())
+	require.NoError(t, err)
+	t.Setenv(otelPortEnv, number)
+	tr.reportShutdown()
+	assert.Equal(t, []string{"/v1/traces"}, *received.Load(), "the shutdown sends its span")
+	assert.Equal(t, "200 OK {}", tr.sendGauge(t.Context(), "tcp", collectorAddress()))
 	assert.Equal(t, "written", report["metric_to_pipe"])
 	written, err := os.ReadFile(pipe)
 	require.NoError(t, err)

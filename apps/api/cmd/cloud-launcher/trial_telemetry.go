@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -28,6 +29,15 @@ const (
 	telemetryTimeout = 3 * time.Second
 )
 
+// collectorAddress is the local port a function's spans go to.
+func collectorAddress() string {
+	port := os.Getenv(otelPortEnv)
+	if port == "" {
+		port = otelDefaultPort
+	}
+	return net.JoinHostPort("localhost", port)
+}
+
 // probeTelemetry sends one span and one metric wherever Vercel could take them,
 // and reports the names of the variables it found, never their values.
 func (t *trial) probeTelemetry(ctx context.Context) map[string]any {
@@ -44,46 +54,79 @@ func (t *trial) probeTelemetry(ctx context.Context) map[string]any {
 	}
 	slices.Sort(variables)
 
-	id := make([]byte, 24)
-	_, _ = rand.Read(id)
-	traceID, spanID := hex.EncodeToString(id[:16]), hex.EncodeToString(id[16:])
-	report := map[string]any{"variables": variables, "trace_id": traceID}
+	probe := newTrialSpan("request")
+	report := map[string]any{"variables": variables, "trace_id": probe.traceID}
 	if path := os.Getenv(otelSocketEnv); path != "" {
-		report["span_to_socket"] = t.sendSpan(ctx, "unix", path, traceID, spanID)
+		report["span_to_socket"] = t.sendSpan(ctx, "unix", path, probe)
 	}
-	port := os.Getenv(otelPortEnv)
-	if port == "" {
-		port = otelDefaultPort
-	}
-	report["span_to_port"] = t.sendSpan(ctx, "tcp", net.JoinHostPort("localhost", port), traceID, spanID)
+	report["span_to_port"] = t.sendSpan(ctx, "tcp", collectorAddress(), probe)
+	report["metric_to_port"] = t.sendGauge(ctx, "tcp", collectorAddress())
 	if path := os.Getenv(metricsPipeEnv); path != "" {
 		report["metric_to_pipe"] = t.sendMetric(path)
 	}
 	return report
 }
 
+// trialSpan names one test span, so it can be found where it should arrive.
+type trialSpan struct{ traceID, spanID, moment string }
+
+func newTrialSpan(moment string) trialSpan {
+	id := make([]byte, 24)
+	_, _ = rand.Read(id)
+	return trialSpan{traceID: hex.EncodeToString(id[:16]), spanID: hex.EncodeToString(id[16:]), moment: moment}
+}
+
+func otlpAttribute(key, value string) map[string]any {
+	return map[string]any{"key": key, "value": map[string]any{"stringValue": value}}
+}
+
 // sendSpan posts one OTLP span and returns what the collector answered.
-func (t *trial) sendSpan(ctx context.Context, network, address, traceID, spanID string) string {
+func (t *trial) sendSpan(ctx context.Context, network, address string, span trialSpan) string {
 	now := time.Now()
-	attribute := func(key, value string) map[string]any {
-		return map[string]any{"key": key, "value": map[string]any{"stringValue": value}}
-	}
-	body, err := json.Marshal(map[string]any{"resourceSpans": []any{map[string]any{
-		"resource": map[string]any{"attributes": []any{attribute("service.name", "container-trial")}},
+	return post(ctx, network, address, "/v1/traces", map[string]any{"resourceSpans": []any{map[string]any{
+		"resource": map[string]any{"attributes": []any{otlpAttribute("service.name", "container-trial")}},
 		"scopeSpans": []any{map[string]any{
 			"scope": map[string]any{"name": "container-trial"},
 			"spans": []any{map[string]any{
-				"traceId": traceID, "spanId": spanID, "name": "trial " + t.runtime, "kind": 1, "flags": 1,
+				"traceId": span.traceID, "spanId": span.spanID, "name": "trial " + t.runtime + " " + span.moment,
+				"kind": 1, "flags": 1,
 				"startTimeUnixNano": strconv.FormatInt(now.Add(-time.Millisecond).UnixNano(), 10),
 				"endTimeUnixNano":   strconv.FormatInt(now.UnixNano(), 10),
-				"attributes":        []any{attribute("trial.runtime", t.runtime), attribute("trial.network", network)},
+				"attributes": []any{
+					otlpAttribute("trial.runtime", t.runtime),
+					otlpAttribute("trial.network", network),
+					otlpAttribute("trial.moment", span.moment),
+					otlpAttribute("trial.instance", t.instance),
+				},
 			}},
 		}},
 	}}})
+}
+
+// sendGauge posts one OTLP metric point and returns what the collector answered.
+func (t *trial) sendGauge(ctx context.Context, network, address string) string {
+	return post(ctx, network, address, "/v1/metrics", map[string]any{"resourceMetrics": []any{map[string]any{
+		"resource": map[string]any{"attributes": []any{otlpAttribute("service.name", "container-trial")}},
+		"scopeMetrics": []any{map[string]any{
+			"scope": map[string]any{"name": "container-trial"},
+			"metrics": []any{map[string]any{
+				"name": "container_trial.probe",
+				"gauge": map[string]any{"dataPoints": []any{map[string]any{
+					"timeUnixNano": strconv.FormatInt(time.Now().UnixNano(), 10), "asInt": "1",
+					"attributes": []any{otlpAttribute("trial.runtime", t.runtime)},
+				}}},
+			}},
+		}},
+	}}})
+}
+
+// post sends one OTLP request as JSON to a collector inside this instance.
+func post(ctx context.Context, network, address, path string, payload any) string {
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return err.Error()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://localhost/v1/traces", strings.NewReader(string(body)))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://localhost"+path, bytes.NewReader(body))
 	if err != nil {
 		return err.Error()
 	}

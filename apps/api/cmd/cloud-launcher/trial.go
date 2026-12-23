@@ -10,13 +10,11 @@ import (
 	"math"
 	"net/http"
 	"os"
-	"os/signal"
 	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/zitadel/nextgen/cmd/server"
@@ -77,10 +75,11 @@ type trial struct {
 }
 
 // startTrial mounts the trial's endpoints in front of the server's, on a
-// preview only.
-func startTrial() {
+// preview only. The function it returns reports the instance's end and belongs
+// after the server's own shutdown.
+func startTrial() func() {
 	if os.Getenv("VERCEL_ENV") != "preview" {
-		return
+		return func() {}
 	}
 	id := make([]byte, 6)
 	_, _ = rand.Read(id)
@@ -90,8 +89,8 @@ func startTrial() {
 	}
 	slog.Info("trial: instance started", "trial.instance", t.instance, "trial.runtime", t.runtime)
 	go t.beatForever()
-	go t.logShutdown()
 	server.WrapHandler = t.wrap
+	return t.reportShutdown
 }
 
 // wallNow is the time without its monotonic reading.
@@ -106,17 +105,19 @@ func (t *trial) beatForever() {
 	}
 }
 
-// logShutdown records that Vercel announced the instance's end, beside the
-// server's own handling of the signal.
-func (t *trial) logShutdown() {
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
-	defer stop()
-	<-ctx.Done()
+// reportShutdown runs once the server has shut down cleanly, which on Vercel
+// follows a SIGTERM. The span shows whether telemetry sent that late arrives.
+func (t *trial) reportShutdown() {
+	ctx, cancel := context.WithTimeout(context.Background(), telemetryTimeout)
+	defer cancel()
+	probe := newTrialSpan("shutdown")
+	answer := t.sendSpan(ctx, "tcp", collectorAddress(), probe)
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	slog.Info("trial: SIGTERM", "trial.instance", t.instance, "trial.runtime", t.runtime,
+	slog.Info("trial: instance stopped", "trial.instance", t.instance, "trial.runtime", t.runtime,
 		"trial.uptime_ms", wallNow().Sub(t.started).Milliseconds(), "trial.requests", t.requests,
-		"trial.heartbeats", t.heartbeat.Count, "trial.max_gap_ms", t.heartbeat.MaxGapMS)
+		"trial.heartbeats", t.heartbeat.Count, "trial.max_gap_ms", t.heartbeat.MaxGapMS,
+		"trial.trace_id", probe.traceID, "trial.span", answer)
 }
 
 func (t *trial) wrap(next http.Handler) http.Handler {
