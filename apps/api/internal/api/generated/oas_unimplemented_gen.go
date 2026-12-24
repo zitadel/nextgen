@@ -1075,6 +1075,45 @@ func (UnimplementedHandler) CreatePlatformUserPasskeyRegistration(ctx context.Co
 	return r, ht.ErrNotImplemented
 }
 
+// CreatePlatformWebhook implements createPlatformWebhook operation.
+//
+// Creates a webhook for the project in `project_id` and returns it with its signing secret.
+//
+// The server then POSTs each of the project's events whose type is in `event_types` to `url`, one
+// event per request, signed with the secret. Delivery starts with the events stored after this call: a
+// new webhook gets no history. A project that is not claimed yet delivers nothing until the [claim]
+// succeeds.
+//
+// The server refuses a body that breaks one of these rules:
+//
+//   - `url` is `https`, at most 2048 characters, and carries no user info.
+//   - `event_types` holds at least one entry and no entry twice. Each entry is an event type the server
+//     writes, or `*`, and `*` stands alone.
+//   - A project holds at most 10 webhooks. One more answers `409` `webhook.limit_reached`: delete one
+//     with `deleteWebhook` (`DELETE /projects/{project_id}/webhooks/{webhook_id}`) first. Two webhooks
+//     may name the same `url`.
+//
+// The `secret` appears only in this response. Store it where the endpoint can read it, and verify each
+// request with it.
+//
+// A repeated request creates a second webhook. To recover from a lost response, find the webhook with
+// `listWebhooks` (`GET /projects/{project_id}/webhooks`) and issue a secret for it with
+// `rotateWebhookSecret` (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`), or delete
+// it and create it again.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+//
+// The platform's own `createWebhook`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// [claim]: /docs/concepts/project-team-user#claim
+//
+// POST /platform/webhooks
+func (UnimplementedHandler) CreatePlatformWebhook(ctx context.Context, req *CreateWebhookRequest) (r CreatePlatformWebhookRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateProject implements createProject operation.
 //
 // Creates a project and returns its project secret and preview secret, which no other endpoint
@@ -1330,6 +1369,42 @@ func (UnimplementedHandler) CreateUser(ctx context.Context, req *CreateUserReque
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) CreateUserPasskeyRegistration(ctx context.Context, req *BeginUserPasskeyRegistrationRequest, params CreateUserPasskeyRegistrationParams) (r CreateUserPasskeyRegistrationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateWebhook implements createWebhook operation.
+//
+// Creates a webhook for the project in `project_id` and returns it with its signing secret.
+//
+// The server then POSTs each of the project's events whose type is in `event_types` to `url`, one
+// event per request, signed with the secret. Delivery starts with the events stored after this call: a
+// new webhook gets no history. A project that is not claimed yet delivers nothing until the [claim]
+// succeeds.
+//
+// The server refuses a body that breaks one of these rules:
+//
+//   - `url` is `https`, at most 2048 characters, and carries no user info.
+//   - `event_types` holds at least one entry and no entry twice. Each entry is an event type the server
+//     writes, or `*`, and `*` stands alone.
+//   - A project holds at most 10 webhooks. One more answers `409` `webhook.limit_reached`: delete one
+//     with `deleteWebhook` (`DELETE /projects/{project_id}/webhooks/{webhook_id}`) first. Two webhooks
+//     may name the same `url`.
+//
+// The `secret` appears only in this response. Store it where the endpoint can read it, and verify each
+// request with it.
+//
+// A repeated request creates a second webhook. To recover from a lost response, find the webhook with
+// `listWebhooks` (`GET /projects/{project_id}/webhooks`) and issue a secret for it with
+// `rotateWebhookSecret` (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`), or delete
+// it and create it again.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+//
+// [claim]: /docs/concepts/project-team-user#claim
+//
+// POST /projects/{project_id}/webhooks
+func (UnimplementedHandler) CreateWebhook(ctx context.Context, req *CreateWebhookRequest, params CreateWebhookParams) (r CreateWebhookRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1705,6 +1780,25 @@ func (UnimplementedHandler) DeletePlatformVariable(ctx context.Context, params D
 	return r, ht.ErrNotImplemented
 }
 
+// DeletePlatformWebhook implements deletePlatformWebhook operation.
+//
+// Deletes a webhook. The server stops sending it events, including those it had not yet delivered, and
+// its signing secret stops being valid.
+//
+// This cannot be undone. To stop delivery and keep the webhook, send `enabled: false` to
+// `updateWebhook` (`PATCH /projects/{project_id}/webhooks/{webhook_id}`) instead.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who administers the project. Cookie requests follow that scheme's CSRF rules.
+//
+// The platform's own `deleteWebhook`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// DELETE /platform/webhooks/{webhook_id}
+func (UnimplementedHandler) DeletePlatformWebhook(ctx context.Context, params DeletePlatformWebhookParams) (r DeletePlatformWebhookRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DeleteRoleAssignment implements deleteRoleAssignment operation.
 //
 // Revokes a role assignment this API manages and emits `role_assignment.deleted`.
@@ -1820,6 +1914,22 @@ func (UnimplementedHandler) DeleteUserPasskey(ctx context.Context, params Delete
 //
 // DELETE /projects/{project_id}/variables/{variable_name}
 func (UnimplementedHandler) DeleteVariable(ctx context.Context, params DeleteVariableParams) (r DeleteVariableRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteWebhook implements deleteWebhook operation.
+//
+// Deletes a webhook. The server stops sending it events, including those it had not yet delivered, and
+// its signing secret stops being valid.
+//
+// This cannot be undone. To stop delivery and keep the webhook, send `enabled: false` to
+// `updateWebhook` (`PATCH /projects/{project_id}/webhooks/{webhook_id}`) instead.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who administers the project. Cookie requests follow that scheme's CSRF rules.
+//
+// DELETE /projects/{project_id}/webhooks/{webhook_id}
+func (UnimplementedHandler) DeleteWebhook(ctx context.Context, params DeleteWebhookParams) (r DeleteWebhookRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2754,6 +2864,24 @@ func (UnimplementedHandler) GetPlatformVariable(ctx context.Context, params GetP
 	return r, ht.ErrNotImplemented
 }
 
+// GetPlatformWebhook implements getPlatformWebhook operation.
+//
+// Returns one webhook of the project in `project_id`, with the time of its last delivery and of its
+// last failed attempt.
+//
+// The response never includes the signing secret.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can read the project.
+//
+// The platform's own `getWebhook`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/webhooks/{webhook_id}
+func (UnimplementedHandler) GetPlatformWebhook(ctx context.Context, params GetPlatformWebhookParams) (r GetPlatformWebhookRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetPolicy implements getPolicy operation.
 //
 // Returns a policy as its newest revision. A revision applies once a deployed release pins it.
@@ -2982,6 +3110,21 @@ func (UnimplementedHandler) GetUserPasswordState(ctx context.Context, params Get
 //
 // GET /projects/{project_id}/variables/{variable_name}
 func (UnimplementedHandler) GetVariable(ctx context.Context, params GetVariableParams) (r GetVariableRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetWebhook implements getWebhook operation.
+//
+// Returns one webhook of the project in `project_id`, with the time of its last delivery and of its
+// last failed attempt.
+//
+// The response never includes the signing secret.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can read the project.
+//
+// GET /projects/{project_id}/webhooks/{webhook_id}
+func (UnimplementedHandler) GetWebhook(ctx context.Context, params GetWebhookParams) (r GetWebhookRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3652,6 +3795,26 @@ func (UnimplementedHandler) ListPlatformVariables(ctx context.Context, params Li
 	return r, ht.ErrNotImplemented
 }
 
+// ListPlatformWebhooks implements listPlatformWebhooks operation.
+//
+// Lists the webhooks of the project in `project_id`, newest first by `created_at`, paginated with
+// `limit` and `page_token`.
+//
+// Each webhook carries the time of its last delivery and of its last failed attempt. None carries its
+// signing secret: only `createWebhook` (`POST /projects/{project_id}/webhooks`) and
+// `rotateWebhookSecret` (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`) return it.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can read the project.
+//
+// The platform's own `listWebhooks`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/webhooks
+func (UnimplementedHandler) ListPlatformWebhooks(ctx context.Context, params ListPlatformWebhooksParams) (r ListPlatformWebhooksRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListPolicies implements listPolicies operation.
 //
 // Lists the project's policies, one per policy name, each as its newest revision.
@@ -3816,6 +3979,23 @@ func (UnimplementedHandler) ListUserTeams(ctx context.Context, params ListUserTe
 //
 // GET /projects/{project_id}/variables
 func (UnimplementedHandler) ListVariables(ctx context.Context, params ListVariablesParams) (r ListVariablesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListWebhooks implements listWebhooks operation.
+//
+// Lists the webhooks of the project in `project_id`, newest first by `created_at`, paginated with
+// `limit` and `page_token`.
+//
+// Each webhook carries the time of its last delivery and of its last failed attempt. None carries its
+// signing secret: only `createWebhook` (`POST /projects/{project_id}/webhooks`) and
+// `rotateWebhookSecret` (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`) return it.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can read the project.
+//
+// GET /projects/{project_id}/webhooks
+func (UnimplementedHandler) ListWebhooks(ctx context.Context, params ListWebhooksParams) (r ListWebhooksRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5005,6 +5185,53 @@ func (UnimplementedHandler) RotatePlatformApplicationClientSecret(ctx context.Co
 	return r, ht.ErrNotImplemented
 }
 
+// RotatePlatformWebhookSecret implements rotatePlatformWebhookSecret operation.
+//
+// Issues a new signing secret for a webhook and returns the webhook with it.
+//
+// The `secret` appears only in this response. The previous secret stays valid for 24 hours, until
+// `previous_secret_expires_at`: during that time every delivery carries two signatures, one per
+// secret, so the endpoint can switch to the new secret without refusing a request. A second rotation
+// within those 24 hours drops the older of the two secrets at once.
+//
+// A repeated request rotates again. After a lost response that means the secret nobody received
+// becomes the previous one, and the secret the endpoint still verifies with stops being valid at once.
+// Give the endpoint the secret of the second response right away, since it refuses every delivery
+// until it has it.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+//
+// The platform's own `rotateWebhookSecret`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/webhooks/{webhook_id}/rotate_secret
+func (UnimplementedHandler) RotatePlatformWebhookSecret(ctx context.Context, params RotatePlatformWebhookSecretParams) (r RotatePlatformWebhookSecretRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RotateWebhookSecret implements rotateWebhookSecret operation.
+//
+// Issues a new signing secret for a webhook and returns the webhook with it.
+//
+// The `secret` appears only in this response. The previous secret stays valid for 24 hours, until
+// `previous_secret_expires_at`: during that time every delivery carries two signatures, one per
+// secret, so the endpoint can switch to the new secret without refusing a request. A second rotation
+// within those 24 hours drops the older of the two secrets at once.
+//
+// A repeated request rotates again. After a lost response that means the secret nobody received
+// becomes the previous one, and the secret the endpoint still verifies with stops being valid at once.
+// Give the endpoint the secret of the second response right away, since it refuses every delivery
+// until it has it.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+//
+// POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret
+func (UnimplementedHandler) RotateWebhookSecret(ctx context.Context, params RotateWebhookSecretParams) (r RotateWebhookSecretRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // Search implements search operation.
 //
 // Finds the resources of one project, or of the projects a person can act on, that match a text,
@@ -5577,6 +5804,33 @@ func (UnimplementedHandler) UpdatePlatformUser(ctx context.Context, req *PatchUs
 	return r, ht.ErrNotImplemented
 }
 
+// UpdatePlatformWebhook implements updatePlatformWebhook operation.
+//
+// Changes a webhook's `url`, `description`, `event_types` or `enabled`, and returns the updated
+// webhook.
+//
+// Fields you leave out keep their value. The body names at least one field: an empty body is refused
+// with `400`. `url` and `event_types` follow the rules `createWebhook`
+// (`POST /projects/{project_id}/webhooks`) states.
+//
+// A new `url` gets the events the old one had not yet acknowledged: the webhook keeps its place in the
+// project's events. The signing secret stays the same.
+//
+// `enabled: false` stops delivery. `enabled: true` starts it again from now, also for a webhook the
+// server disabled after 3 days of failures or a `410`: events stored while it was disabled are not
+// sent.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+//
+// The platform's own `updateWebhook`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// PATCH /platform/webhooks/{webhook_id}
+func (UnimplementedHandler) UpdatePlatformWebhook(ctx context.Context, req *UpdateWebhookRequest, params UpdatePlatformWebhookParams) (r UpdatePlatformWebhookRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UpdateProject implements updateProject operation.
 //
 // Updates a project's name or password hashing method.
@@ -5638,6 +5892,30 @@ func (UnimplementedHandler) UpdateTeam(ctx context.Context, req *UpdateTeamReque
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) UpdateUser(ctx context.Context, req *PatchUserRequest, params UpdateUserParams) (r UpdateUserRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateWebhook implements updateWebhook operation.
+//
+// Changes a webhook's `url`, `description`, `event_types` or `enabled`, and returns the updated
+// webhook.
+//
+// Fields you leave out keep their value. The body names at least one field: an empty body is refused
+// with `400`. `url` and `event_types` follow the rules `createWebhook`
+// (`POST /projects/{project_id}/webhooks`) states.
+//
+// A new `url` gets the events the old one had not yet acknowledged: the webhook keeps its place in the
+// project's events. The signing secret stays the same.
+//
+// `enabled: false` stops delivery. `enabled: true` starts it again from now, also for a webhook the
+// server disabled after 3 days of failures or a `410`: events stored while it was disabled are not
+// sent.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+//
+// PATCH /projects/{project_id}/webhooks/{webhook_id}
+func (UnimplementedHandler) UpdateWebhook(ctx context.Context, req *UpdateWebhookRequest, params UpdateWebhookParams) (r UpdateWebhookRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

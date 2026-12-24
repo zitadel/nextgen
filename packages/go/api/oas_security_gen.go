@@ -107,6 +107,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreatePlatformUserPasskeyRegistrationOperation: []string{
 		"user.write",
 	},
+	CreatePlatformWebhookOperation: []string{
+		"webhook.write",
+	},
 	CreateProjectOperation: []string{
 		"project.write",
 	},
@@ -134,6 +137,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateUserPasskeyRegistrationOperation: []string{
 		"user.write",
 	},
+	CreateWebhookOperation: []string{
+		"webhook.write",
+	},
 	DeactivatePlatformTeamOperation: []string{
 		"team.delete",
 	},
@@ -155,6 +161,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	DeletePlatformVariableOperation: []string{
 		"variable.write",
 	},
+	DeletePlatformWebhookOperation: []string{
+		"webhook.delete",
+	},
 	DeleteRoleAssignmentOperation: []string{
 		"role_assignment.delete",
 	},
@@ -169,6 +178,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	DeleteVariableOperation: []string{
 		"variable.write",
+	},
+	DeleteWebhookOperation: []string{
+		"webhook.delete",
 	},
 	EvaluatePlatformPolicyOperation: []string{
 		"policy.read",
@@ -302,6 +314,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetPlatformVariableOperation: []string{
 		"variable.read",
 	},
+	GetPlatformWebhookOperation: []string{
+		"webhook.read",
+	},
 	GetPolicyOperation: []string{
 		"policy.read",
 	},
@@ -337,6 +352,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetVariableOperation: []string{
 		"variable.read",
+	},
+	GetWebhookOperation: []string{
+		"webhook.read",
 	},
 	ListBrandingOperation: []string{
 		"branding.read",
@@ -446,6 +464,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListPlatformVariablesOperation: []string{
 		"variable.read",
 	},
+	ListPlatformWebhooksOperation: []string{
+		"webhook.read",
+	},
 	ListPoliciesOperation: []string{
 		"policy.read",
 	},
@@ -476,6 +497,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListVariablesOperation: []string{
 		"variable.read",
+	},
+	ListWebhooksOperation: []string{
+		"webhook.read",
 	},
 	LookupInvitationOperation: []string{
 		"role_assignment.read",
@@ -612,6 +636,12 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	RotatePlatformApplicationClientSecretOperation: []string{
 		"application.write",
 	},
+	RotatePlatformWebhookSecretOperation: []string{
+		"webhook.write",
+	},
+	RotateWebhookSecretOperation: []string{
+		"webhook.write",
+	},
 	SearchOperation: []string{
 		"project.write",
 	},
@@ -645,6 +675,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	UpdatePlatformUserOperation: []string{
 		"user.write",
 	},
+	UpdatePlatformWebhookOperation: []string{
+		"webhook.write",
+	},
 	UpdateProjectOperation: []string{
 		"project.write",
 	},
@@ -653,6 +686,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	UpdateUserOperation: []string{
 		"user.write",
+	},
+	UpdateWebhookOperation: []string{
+		"webhook.write",
 	},
 	VerifyAuthAttemptChallengeOperation: []string{
 		"auth_attempt.write",
@@ -703,10 +739,12 @@ var operationRolesSessionCookie = map[string][]string{
 	CreatePlatformTeamOperation:                    []string{},
 	CreatePlatformTeamMembershipOperation:          []string{},
 	CreatePlatformUserOperation:                    []string{},
+	CreatePlatformWebhookOperation:                 []string{},
 	CreateRoleAssignmentOperation:                  []string{},
 	CreateTeamOperation:                            []string{},
 	CreateTeamMembershipOperation:                  []string{},
 	CreateUserOperation:                            []string{},
+	CreateWebhookOperation:                         []string{},
 	DeleteMyIdentityLinkOperation:                  []string{},
 	DeleteMyPasskeyOperation:                       []string{},
 	DeleteMyPlatformIdentityLinkOperation:          []string{},
@@ -716,10 +754,12 @@ var operationRolesSessionCookie = map[string][]string{
 	DeletePlatformTeamRoleOperation:                []string{},
 	DeletePlatformUserOperation:                    []string{},
 	DeletePlatformUserPasskeyOperation:             []string{},
+	DeletePlatformWebhookOperation:                 []string{},
 	DeleteRoleAssignmentOperation:                  []string{},
 	DeleteTeamMembershipOperation:                  []string{},
 	DeleteUserOperation:                            []string{},
 	DeleteUserPasskeyOperation:                     []string{},
+	DeleteWebhookOperation:                         []string{},
 	EvaluatePlatformPolicyOperation:                []string{},
 	EvaluatePolicyOperation:                        []string{},
 	GetApplicationOperation:                        []string{},
@@ -761,6 +801,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetPlatformUserOperation:                       []string{},
 	GetPlatformUserPasswordStateOperation:          []string{},
 	GetPlatformVariableOperation:                   []string{},
+	GetPlatformWebhookOperation:                    []string{},
 	GetPolicyOperation:                             []string{},
 	GetPolicyRevisionOperation:                     []string{},
 	GetProjectOperation:                            []string{},
@@ -771,6 +812,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetUserOperation:                               []string{},
 	GetUserPasswordStateOperation:                  []string{},
 	GetVariableOperation:                           []string{},
+	GetWebhookOperation:                            []string{},
 	ListBrandingOperation:                          []string{},
 	ListDeploymentsOperation:                       []string{},
 	ListEventsOperation:                            []string{},
@@ -801,6 +843,7 @@ var operationRolesSessionCookie = map[string][]string{
 	ListPlatformUserPasskeysOperation:              []string{},
 	ListPlatformUserTeamsOperation:                 []string{},
 	ListPlatformVariablesOperation:                 []string{},
+	ListPlatformWebhooksOperation:                  []string{},
 	ListPoliciesOperation:                          []string{},
 	ListPolicyRevisionsOperation:                   []string{},
 	ListProjectMembersOperation:                    []string{},
@@ -810,6 +853,7 @@ var operationRolesSessionCookie = map[string][]string{
 	ListUserPasskeysOperation:                      []string{},
 	ListUserTeamsOperation:                         []string{},
 	ListVariablesOperation:                         []string{},
+	ListWebhooksOperation:                          []string{},
 	LookupInvitationOperation:                      []string{},
 	QueryApplicationsOperation:                     []string{},
 	QueryConnectionsOperation:                      []string{},
@@ -836,6 +880,8 @@ var operationRolesSessionCookie = map[string][]string{
 	RevokeSessionOperation:                         []string{},
 	RollbackDeploymentOperation:                    []string{},
 	RollbackPlatformDeploymentOperation:            []string{},
+	RotatePlatformWebhookSecretOperation:           []string{},
+	RotateWebhookSecretOperation:                   []string{},
 	SearchOperation:                                []string{},
 	SetPlatformTeamRoleOperation:                   []string{},
 	SetPlatformUserPasswordOperation:               []string{},
@@ -847,9 +893,11 @@ var operationRolesSessionCookie = map[string][]string{
 	UpdatePlatformOperation:                        []string{},
 	UpdatePlatformTeamOperation:                    []string{},
 	UpdatePlatformUserOperation:                    []string{},
+	UpdatePlatformWebhookOperation:                 []string{},
 	UpdateProjectOperation:                         []string{},
 	UpdateTeamOperation:                            []string{},
 	UpdateUserOperation:                            []string{},
+	UpdateWebhookOperation:                         []string{},
 }
 
 // GetRolesForSessionCookie returns the required roles for the given operation.

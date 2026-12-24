@@ -995,6 +995,42 @@ type Invoker interface {
 	//
 	// POST /platform/users/{user_id}/passkeys/registrations
 	CreatePlatformUserPasskeyRegistration(ctx context.Context, request *BeginUserPasskeyRegistrationRequest, params CreatePlatformUserPasskeyRegistrationParams) (CreatePlatformUserPasskeyRegistrationRes, error)
+	// CreatePlatformWebhook invokes createPlatformWebhook operation.
+	//
+	// Creates a webhook for the project in `project_id` and returns it with its signing secret.
+	//
+	// The server then POSTs each of the project's events whose type is in `event_types` to `url`, one
+	// event per request, signed with the secret. Delivery starts with the events stored after this call: a
+	// new webhook gets no history. A project that is not claimed yet delivers nothing until the [claim]
+	// succeeds.
+	//
+	// The server refuses a body that breaks one of these rules:
+	//
+	//  - `url` is `https`, at most 2048 characters, and carries no user info.
+	//  - `event_types` holds at least one entry and no entry twice. Each entry is an event type the server
+	//    writes, or `*`, and `*` stands alone.
+	//  - A project holds at most 10 webhooks. One more answers `409` `webhook.limit_reached`: delete one
+	//    with `deleteWebhook` (`DELETE /projects/{project_id}/webhooks/{webhook_id}`) first. Two webhooks
+	//    may name the same `url`.
+	//
+	// The `secret` appears only in this response. Store it where the endpoint can read it, and verify each
+	// request with it.
+	//
+	// A repeated request creates a second webhook. To recover from a lost response, find the webhook with
+	// `listWebhooks` (`GET /projects/{project_id}/webhooks`) and issue a secret for it with
+	// `rotateWebhookSecret` (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`), or delete
+	// it and create it again.
+	//
+	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+	// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+	//
+	// The platform's own `createWebhook`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// [claim]: /docs/concepts/project-team-user#claim
+	//
+	// POST /platform/webhooks
+	CreatePlatformWebhook(ctx context.Context, request *CreateWebhookRequest) (CreatePlatformWebhookRes, error)
 	// CreateProject invokes createProject operation.
 	//
 	// Creates a project and returns its project secret and preview secret, which no other endpoint
@@ -1226,6 +1262,39 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/users/{user_id}/passkeys/registrations
 	CreateUserPasskeyRegistration(ctx context.Context, request *BeginUserPasskeyRegistrationRequest, params CreateUserPasskeyRegistrationParams) (CreateUserPasskeyRegistrationRes, error)
+	// CreateWebhook invokes createWebhook operation.
+	//
+	// Creates a webhook for the project in `project_id` and returns it with its signing secret.
+	//
+	// The server then POSTs each of the project's events whose type is in `event_types` to `url`, one
+	// event per request, signed with the secret. Delivery starts with the events stored after this call: a
+	// new webhook gets no history. A project that is not claimed yet delivers nothing until the [claim]
+	// succeeds.
+	//
+	// The server refuses a body that breaks one of these rules:
+	//
+	//  - `url` is `https`, at most 2048 characters, and carries no user info.
+	//  - `event_types` holds at least one entry and no entry twice. Each entry is an event type the server
+	//    writes, or `*`, and `*` stands alone.
+	//  - A project holds at most 10 webhooks. One more answers `409` `webhook.limit_reached`: delete one
+	//    with `deleteWebhook` (`DELETE /projects/{project_id}/webhooks/{webhook_id}`) first. Two webhooks
+	//    may name the same `url`.
+	//
+	// The `secret` appears only in this response. Store it where the endpoint can read it, and verify each
+	// request with it.
+	//
+	// A repeated request creates a second webhook. To recover from a lost response, find the webhook with
+	// `listWebhooks` (`GET /projects/{project_id}/webhooks`) and issue a secret for it with
+	// `rotateWebhookSecret` (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`), or delete
+	// it and create it again.
+	//
+	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+	// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+	//
+	// [claim]: /docs/concepts/project-team-user#claim
+	//
+	// POST /projects/{project_id}/webhooks
+	CreateWebhook(ctx context.Context, request *CreateWebhookRequest, params CreateWebhookParams) (CreateWebhookRes, error)
 	// DeactivatePlatformTeam invokes deactivatePlatformTeam operation.
 	//
 	// Deactivates a team and removes its memberships.
@@ -1562,6 +1631,22 @@ type Invoker interface {
 	//
 	// DELETE /platform/variables/{variable_name}
 	DeletePlatformVariable(ctx context.Context, params DeletePlatformVariableParams) (DeletePlatformVariableRes, error)
+	// DeletePlatformWebhook invokes deletePlatformWebhook operation.
+	//
+	// Deletes a webhook. The server stops sending it events, including those it had not yet delivered, and
+	// its signing secret stops being valid.
+	//
+	// This cannot be undone. To stop delivery and keep the webhook, send `enabled: false` to
+	// `updateWebhook` (`PATCH /projects/{project_id}/webhooks/{webhook_id}`) instead.
+	//
+	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+	// signed-in person who administers the project. Cookie requests follow that scheme's CSRF rules.
+	//
+	// The platform's own `deleteWebhook`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// DELETE /platform/webhooks/{webhook_id}
+	DeletePlatformWebhook(ctx context.Context, params DeletePlatformWebhookParams) (DeletePlatformWebhookRes, error)
 	// DeleteRoleAssignment invokes deleteRoleAssignment operation.
 	//
 	// Revokes a role assignment this API manages and emits `role_assignment.deleted`.
@@ -1665,6 +1750,19 @@ type Invoker interface {
 	//
 	// DELETE /projects/{project_id}/variables/{variable_name}
 	DeleteVariable(ctx context.Context, params DeleteVariableParams) (DeleteVariableRes, error)
+	// DeleteWebhook invokes deleteWebhook operation.
+	//
+	// Deletes a webhook. The server stops sending it events, including those it had not yet delivered, and
+	// its signing secret stops being valid.
+	//
+	// This cannot be undone. To stop delivery and keep the webhook, send `enabled: false` to
+	// `updateWebhook` (`PATCH /projects/{project_id}/webhooks/{webhook_id}`) instead.
+	//
+	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+	// signed-in person who administers the project. Cookie requests follow that scheme's CSRF rules.
+	//
+	// DELETE /projects/{project_id}/webhooks/{webhook_id}
+	DeleteWebhook(ctx context.Context, params DeleteWebhookParams) (DeleteWebhookRes, error)
 	// EvaluatePlatformPolicy invokes evaluatePlatformPolicy operation.
 	//
 	// Evaluates a policy config against one request, without side effects, and answers the decision the
@@ -2443,6 +2541,21 @@ type Invoker interface {
 	//
 	// GET /platform/variables/{variable_name}
 	GetPlatformVariable(ctx context.Context, params GetPlatformVariableParams) (GetPlatformVariableRes, error)
+	// GetPlatformWebhook invokes getPlatformWebhook operation.
+	//
+	// Returns one webhook of the project in `project_id`, with the time of its last delivery and of its
+	// last failed attempt.
+	//
+	// The response never includes the signing secret.
+	//
+	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+	// signed-in person who can read the project.
+	//
+	// The platform's own `getWebhook`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/webhooks/{webhook_id}
+	GetPlatformWebhook(ctx context.Context, params GetPlatformWebhookParams) (GetPlatformWebhookRes, error)
 	// GetPolicy invokes getPolicy operation.
 	//
 	// Returns a policy as its newest revision. A revision applies once a deployed release pins it.
@@ -2632,6 +2745,18 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/variables/{variable_name}
 	GetVariable(ctx context.Context, params GetVariableParams) (GetVariableRes, error)
+	// GetWebhook invokes getWebhook operation.
+	//
+	// Returns one webhook of the project in `project_id`, with the time of its last delivery and of its
+	// last failed attempt.
+	//
+	// The response never includes the signing secret.
+	//
+	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+	// signed-in person who can read the project.
+	//
+	// GET /projects/{project_id}/webhooks/{webhook_id}
+	GetWebhook(ctx context.Context, params GetWebhookParams) (GetWebhookRes, error)
 	// ListBranding invokes listBranding operation.
 	//
 	// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
@@ -3194,6 +3319,23 @@ type Invoker interface {
 	//
 	// GET /platform/variables
 	ListPlatformVariables(ctx context.Context, params ListPlatformVariablesParams) (ListPlatformVariablesRes, error)
+	// ListPlatformWebhooks invokes listPlatformWebhooks operation.
+	//
+	// Lists the webhooks of the project in `project_id`, newest first by `created_at`, paginated with
+	// `limit` and `page_token`.
+	//
+	// Each webhook carries the time of its last delivery and of its last failed attempt. None carries its
+	// signing secret: only `createWebhook` (`POST /projects/{project_id}/webhooks`) and
+	// `rotateWebhookSecret` (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`) return it.
+	//
+	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+	// signed-in person who can read the project.
+	//
+	// The platform's own `listWebhooks`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/webhooks
+	ListPlatformWebhooks(ctx context.Context, params ListPlatformWebhooksParams) (ListPlatformWebhooksRes, error)
 	// ListPolicies invokes listPolicies operation.
 	//
 	// Lists the project's policies, one per policy name, each as its newest revision.
@@ -3331,6 +3473,20 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/variables
 	ListVariables(ctx context.Context, params ListVariablesParams) (ListVariablesRes, error)
+	// ListWebhooks invokes listWebhooks operation.
+	//
+	// Lists the webhooks of the project in `project_id`, newest first by `created_at`, paginated with
+	// `limit` and `page_token`.
+	//
+	// Each webhook carries the time of its last delivery and of its last failed attempt. None carries its
+	// signing secret: only `createWebhook` (`POST /projects/{project_id}/webhooks`) and
+	// `rotateWebhookSecret` (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`) return it.
+	//
+	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+	// signed-in person who can read the project.
+	//
+	// GET /projects/{project_id}/webhooks
+	ListWebhooks(ctx context.Context, params ListWebhooksParams) (ListWebhooksRes, error)
 	// LookupInvitation invokes lookupInvitation operation.
 	//
 	// Returns a lean view of the invitation for the signed-in accept page: project, role, inviter and
@@ -4364,6 +4520,47 @@ type Invoker interface {
 	//
 	// POST /platform/applications/{application_id}/client_secret/rotate
 	RotatePlatformApplicationClientSecret(ctx context.Context, request *RotateClientSecretRequest, params RotatePlatformApplicationClientSecretParams) (RotatePlatformApplicationClientSecretRes, error)
+	// RotatePlatformWebhookSecret invokes rotatePlatformWebhookSecret operation.
+	//
+	// Issues a new signing secret for a webhook and returns the webhook with it.
+	//
+	// The `secret` appears only in this response. The previous secret stays valid for 24 hours, until
+	// `previous_secret_expires_at`: during that time every delivery carries two signatures, one per
+	// secret, so the endpoint can switch to the new secret without refusing a request. A second rotation
+	// within those 24 hours drops the older of the two secrets at once.
+	//
+	// A repeated request rotates again. After a lost response that means the secret nobody received
+	// becomes the previous one, and the secret the endpoint still verifies with stops being valid at once.
+	// Give the endpoint the secret of the second response right away, since it refuses every delivery
+	// until it has it.
+	//
+	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+	// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+	//
+	// The platform's own `rotateWebhookSecret`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/webhooks/{webhook_id}/rotate_secret
+	RotatePlatformWebhookSecret(ctx context.Context, params RotatePlatformWebhookSecretParams) (RotatePlatformWebhookSecretRes, error)
+	// RotateWebhookSecret invokes rotateWebhookSecret operation.
+	//
+	// Issues a new signing secret for a webhook and returns the webhook with it.
+	//
+	// The `secret` appears only in this response. The previous secret stays valid for 24 hours, until
+	// `previous_secret_expires_at`: during that time every delivery carries two signatures, one per
+	// secret, so the endpoint can switch to the new secret without refusing a request. A second rotation
+	// within those 24 hours drops the older of the two secrets at once.
+	//
+	// A repeated request rotates again. After a lost response that means the secret nobody received
+	// becomes the previous one, and the secret the endpoint still verifies with stops being valid at once.
+	// Give the endpoint the secret of the second response right away, since it refuses every delivery
+	// until it has it.
+	//
+	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+	// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+	//
+	// POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret
+	RotateWebhookSecret(ctx context.Context, params RotateWebhookSecretParams) (RotateWebhookSecretRes, error)
 	// Search invokes search operation.
 	//
 	// Finds the resources of one project, or of the projects a person can act on, that match a text,
@@ -4891,6 +5088,30 @@ type Invoker interface {
 	//
 	// PATCH /platform/users/{user_id}
 	UpdatePlatformUser(ctx context.Context, request *PatchUserRequest, params UpdatePlatformUserParams) (UpdatePlatformUserRes, error)
+	// UpdatePlatformWebhook invokes updatePlatformWebhook operation.
+	//
+	// Changes a webhook's `url`, `description`, `event_types` or `enabled`, and returns the updated
+	// webhook.
+	//
+	// Fields you leave out keep their value. The body names at least one field: an empty body is refused
+	// with `400`. `url` and `event_types` follow the rules `createWebhook`
+	// (`POST /projects/{project_id}/webhooks`) states.
+	//
+	// A new `url` gets the events the old one had not yet acknowledged: the webhook keeps its place in the
+	// project's events. The signing secret stays the same.
+	//
+	// `enabled: false` stops delivery. `enabled: true` starts it again from now, also for a webhook the
+	// server disabled after 3 days of failures or a `410`: events stored while it was disabled are not
+	// sent.
+	//
+	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+	// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+	//
+	// The platform's own `updateWebhook`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// PATCH /platform/webhooks/{webhook_id}
+	UpdatePlatformWebhook(ctx context.Context, request *UpdateWebhookRequest, params UpdatePlatformWebhookParams) (UpdatePlatformWebhookRes, error)
 	// UpdateProject invokes updateProject operation.
 	//
 	// Updates a project's name or password hashing method.
@@ -4946,6 +5167,27 @@ type Invoker interface {
 	//
 	// PATCH /projects/{project_id}/users/{user_id}
 	UpdateUser(ctx context.Context, request *PatchUserRequest, params UpdateUserParams) (UpdateUserRes, error)
+	// UpdateWebhook invokes updateWebhook operation.
+	//
+	// Changes a webhook's `url`, `description`, `event_types` or `enabled`, and returns the updated
+	// webhook.
+	//
+	// Fields you leave out keep their value. The body names at least one field: an empty body is refused
+	// with `400`. `url` and `event_types` follow the rules `createWebhook`
+	// (`POST /projects/{project_id}/webhooks`) states.
+	//
+	// A new `url` gets the events the old one had not yet acknowledged: the webhook keeps its place in the
+	// project's events. The signing secret stays the same.
+	//
+	// `enabled: false` stops delivery. `enabled: true` starts it again from now, also for a webhook the
+	// server disabled after 3 days of failures or a `410`: events stored while it was disabled are not
+	// sent.
+	//
+	// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+	// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+	//
+	// PATCH /projects/{project_id}/webhooks/{webhook_id}
+	UpdateWebhook(ctx context.Context, request *UpdateWebhookRequest, params UpdateWebhookParams) (UpdateWebhookRes, error)
 	// VerifyAuthAttemptChallenge invokes verifyAuthAttemptChallenge operation.
 	//
 	// Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.
@@ -10497,6 +10739,173 @@ func (c *Client) sendCreatePlatformUserPasskeyRegistration(ctx context.Context, 
 	return result, nil
 }
 
+// CreatePlatformWebhook invokes createPlatformWebhook operation.
+//
+// Creates a webhook for the project in `project_id` and returns it with its signing secret.
+//
+// The server then POSTs each of the project's events whose type is in `event_types` to `url`, one
+// event per request, signed with the secret. Delivery starts with the events stored after this call: a
+// new webhook gets no history. A project that is not claimed yet delivers nothing until the [claim]
+// succeeds.
+//
+// The server refuses a body that breaks one of these rules:
+//
+//   - `url` is `https`, at most 2048 characters, and carries no user info.
+//   - `event_types` holds at least one entry and no entry twice. Each entry is an event type the server
+//     writes, or `*`, and `*` stands alone.
+//   - A project holds at most 10 webhooks. One more answers `409` `webhook.limit_reached`: delete one
+//     with `deleteWebhook` (`DELETE /projects/{project_id}/webhooks/{webhook_id}`) first. Two webhooks
+//     may name the same `url`.
+//
+// The `secret` appears only in this response. Store it where the endpoint can read it, and verify each
+// request with it.
+//
+// A repeated request creates a second webhook. To recover from a lost response, find the webhook with
+// `listWebhooks` (`GET /projects/{project_id}/webhooks`) and issue a secret for it with
+// `rotateWebhookSecret` (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`), or delete
+// it and create it again.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+//
+// The platform's own `createWebhook`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// [claim]: /docs/concepts/project-team-user#claim
+//
+// POST /platform/webhooks
+func (c *Client) CreatePlatformWebhook(ctx context.Context, request *CreateWebhookRequest) (CreatePlatformWebhookRes, error) {
+	res, err := c.sendCreatePlatformWebhook(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCreatePlatformWebhook(ctx context.Context, request *CreateWebhookRequest) (res CreatePlatformWebhookRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createPlatformWebhook"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/platform/webhooks"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreatePlatformWebhookOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/webhooks"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreatePlatformWebhookRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CreatePlatformWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, CreatePlatformWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreatePlatformWebhookResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // CreateProject invokes createProject operation.
 //
 // Creates a project and returns its project secret and preview secret, which no other endpoint
@@ -12084,6 +12493,192 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 
 	stage = "DecodeResponse"
 	result, err := decodeCreateUserPasskeyRegistrationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreateWebhook invokes createWebhook operation.
+//
+// Creates a webhook for the project in `project_id` and returns it with its signing secret.
+//
+// The server then POSTs each of the project's events whose type is in `event_types` to `url`, one
+// event per request, signed with the secret. Delivery starts with the events stored after this call: a
+// new webhook gets no history. A project that is not claimed yet delivers nothing until the [claim]
+// succeeds.
+//
+// The server refuses a body that breaks one of these rules:
+//
+//   - `url` is `https`, at most 2048 characters, and carries no user info.
+//   - `event_types` holds at least one entry and no entry twice. Each entry is an event type the server
+//     writes, or `*`, and `*` stands alone.
+//   - A project holds at most 10 webhooks. One more answers `409` `webhook.limit_reached`: delete one
+//     with `deleteWebhook` (`DELETE /projects/{project_id}/webhooks/{webhook_id}`) first. Two webhooks
+//     may name the same `url`.
+//
+// The `secret` appears only in this response. Store it where the endpoint can read it, and verify each
+// request with it.
+//
+// A repeated request creates a second webhook. To recover from a lost response, find the webhook with
+// `listWebhooks` (`GET /projects/{project_id}/webhooks`) and issue a secret for it with
+// `rotateWebhookSecret` (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`), or delete
+// it and create it again.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+//
+// [claim]: /docs/concepts/project-team-user#claim
+//
+// POST /projects/{project_id}/webhooks
+func (c *Client) CreateWebhook(ctx context.Context, request *CreateWebhookRequest, params CreateWebhookParams) (CreateWebhookRes, error) {
+	res, err := c.sendCreateWebhook(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendCreateWebhook(ctx context.Context, request *CreateWebhookRequest, params CreateWebhookParams) (res CreateWebhookRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createWebhook"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/webhooks"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateWebhookOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/webhooks"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateWebhookRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, CreateWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, CreateWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateWebhookResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -14213,6 +14808,162 @@ func (c *Client) sendDeletePlatformVariable(ctx context.Context, params DeletePl
 	return result, nil
 }
 
+// DeletePlatformWebhook invokes deletePlatformWebhook operation.
+//
+// Deletes a webhook. The server stops sending it events, including those it had not yet delivered, and
+// its signing secret stops being valid.
+//
+// This cannot be undone. To stop delivery and keep the webhook, send `enabled: false` to
+// `updateWebhook` (`PATCH /projects/{project_id}/webhooks/{webhook_id}`) instead.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who administers the project. Cookie requests follow that scheme's CSRF rules.
+//
+// The platform's own `deleteWebhook`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// DELETE /platform/webhooks/{webhook_id}
+func (c *Client) DeletePlatformWebhook(ctx context.Context, params DeletePlatformWebhookParams) (DeletePlatformWebhookRes, error) {
+	res, err := c.sendDeletePlatformWebhook(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeletePlatformWebhook(ctx context.Context, params DeletePlatformWebhookParams) (res DeletePlatformWebhookRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deletePlatformWebhook"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/platform/webhooks/{webhook_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeletePlatformWebhookOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/platform/webhooks/"
+	{
+		// Encode "webhook_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "webhook_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.WebhookID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, DeletePlatformWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, DeletePlatformWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeletePlatformWebhookResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // DeleteRoleAssignment invokes deleteRoleAssignment operation.
 //
 // Revokes a role assignment this API manages and emits `role_assignment.deleted`.
@@ -15169,6 +15920,181 @@ func (c *Client) sendDeleteVariable(ctx context.Context, params DeleteVariablePa
 
 	stage = "DecodeResponse"
 	result, err := decodeDeleteVariableResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeleteWebhook invokes deleteWebhook operation.
+//
+// Deletes a webhook. The server stops sending it events, including those it had not yet delivered, and
+// its signing secret stops being valid.
+//
+// This cannot be undone. To stop delivery and keep the webhook, send `enabled: false` to
+// `updateWebhook` (`PATCH /projects/{project_id}/webhooks/{webhook_id}`) instead.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who administers the project. Cookie requests follow that scheme's CSRF rules.
+//
+// DELETE /projects/{project_id}/webhooks/{webhook_id}
+func (c *Client) DeleteWebhook(ctx context.Context, params DeleteWebhookParams) (DeleteWebhookRes, error) {
+	res, err := c.sendDeleteWebhook(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteWebhook(ctx context.Context, params DeleteWebhookParams) (res DeleteWebhookRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteWebhook"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/webhooks/{webhook_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteWebhookOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/webhooks/"
+	{
+		// Encode "webhook_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "webhook_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.WebhookID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, DeleteWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, DeleteWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteWebhookResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -23037,6 +23963,161 @@ func (c *Client) sendGetPlatformVariable(ctx context.Context, params GetPlatform
 	return result, nil
 }
 
+// GetPlatformWebhook invokes getPlatformWebhook operation.
+//
+// Returns one webhook of the project in `project_id`, with the time of its last delivery and of its
+// last failed attempt.
+//
+// The response never includes the signing secret.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can read the project.
+//
+// The platform's own `getWebhook`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/webhooks/{webhook_id}
+func (c *Client) GetPlatformWebhook(ctx context.Context, params GetPlatformWebhookParams) (GetPlatformWebhookRes, error) {
+	res, err := c.sendGetPlatformWebhook(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetPlatformWebhook(ctx context.Context, params GetPlatformWebhookParams) (res GetPlatformWebhookRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getPlatformWebhook"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/webhooks/{webhook_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformWebhookOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/platform/webhooks/"
+	{
+		// Encode "webhook_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "webhook_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.WebhookID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetPlatformWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetPlatformWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetPlatformWebhookResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetPolicy invokes getPolicy operation.
 //
 // Returns a policy as its newest revision. A revision applies once a deployed release pins it.
@@ -25402,6 +26483,180 @@ func (c *Client) sendGetVariable(ctx context.Context, params GetVariableParams) 
 
 	stage = "DecodeResponse"
 	result, err := decodeGetVariableResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetWebhook invokes getWebhook operation.
+//
+// Returns one webhook of the project in `project_id`, with the time of its last delivery and of its
+// last failed attempt.
+//
+// The response never includes the signing secret.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can read the project.
+//
+// GET /projects/{project_id}/webhooks/{webhook_id}
+func (c *Client) GetWebhook(ctx context.Context, params GetWebhookParams) (GetWebhookRes, error) {
+	res, err := c.sendGetWebhook(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetWebhook(ctx context.Context, params GetWebhookParams) (res GetWebhookRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getWebhook"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/webhooks/{webhook_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetWebhookOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/webhooks/"
+	{
+		// Encode "webhook_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "webhook_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.WebhookID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetWebhookResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -33116,6 +34371,186 @@ func (c *Client) sendListPlatformVariables(ctx context.Context, params ListPlatf
 	return result, nil
 }
 
+// ListPlatformWebhooks invokes listPlatformWebhooks operation.
+//
+// Lists the webhooks of the project in `project_id`, newest first by `created_at`, paginated with
+// `limit` and `page_token`.
+//
+// Each webhook carries the time of its last delivery and of its last failed attempt. None carries its
+// signing secret: only `createWebhook` (`POST /projects/{project_id}/webhooks`) and
+// `rotateWebhookSecret` (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`) return it.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can read the project.
+//
+// The platform's own `listWebhooks`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/webhooks
+func (c *Client) ListPlatformWebhooks(ctx context.Context, params ListPlatformWebhooksParams) (ListPlatformWebhooksRes, error) {
+	res, err := c.sendListPlatformWebhooks(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListPlatformWebhooks(ctx context.Context, params ListPlatformWebhooksParams) (res ListPlatformWebhooksRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listPlatformWebhooks"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/webhooks"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformWebhooksOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/webhooks"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListPlatformWebhooksOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListPlatformWebhooksOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListPlatformWebhooksResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListPolicies invokes listPolicies operation.
 //
 // Lists the project's policies, one per policy name, each as its newest revision.
@@ -35280,6 +36715,205 @@ func (c *Client) sendListVariables(ctx context.Context, params ListVariablesPara
 
 	stage = "DecodeResponse"
 	result, err := decodeListVariablesResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListWebhooks invokes listWebhooks operation.
+//
+// Lists the webhooks of the project in `project_id`, newest first by `created_at`, paginated with
+// `limit` and `page_token`.
+//
+// Each webhook carries the time of its last delivery and of its last failed attempt. None carries its
+// signing secret: only `createWebhook` (`POST /projects/{project_id}/webhooks`) and
+// `rotateWebhookSecret` (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`) return it.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can read the project.
+//
+// GET /projects/{project_id}/webhooks
+func (c *Client) ListWebhooks(ctx context.Context, params ListWebhooksParams) (ListWebhooksRes, error) {
+	res, err := c.sendListWebhooks(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListWebhooks(ctx context.Context, params ListWebhooksParams) (res ListWebhooksRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listWebhooks"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/webhooks"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListWebhooksOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/webhooks"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListWebhooksOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListWebhooksOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListWebhooksResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -43374,6 +45008,351 @@ func (c *Client) sendRotatePlatformApplicationClientSecret(ctx context.Context, 
 	return result, nil
 }
 
+// RotatePlatformWebhookSecret invokes rotatePlatformWebhookSecret operation.
+//
+// Issues a new signing secret for a webhook and returns the webhook with it.
+//
+// The `secret` appears only in this response. The previous secret stays valid for 24 hours, until
+// `previous_secret_expires_at`: during that time every delivery carries two signatures, one per
+// secret, so the endpoint can switch to the new secret without refusing a request. A second rotation
+// within those 24 hours drops the older of the two secrets at once.
+//
+// A repeated request rotates again. After a lost response that means the secret nobody received
+// becomes the previous one, and the secret the endpoint still verifies with stops being valid at once.
+// Give the endpoint the secret of the second response right away, since it refuses every delivery
+// until it has it.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+//
+// The platform's own `rotateWebhookSecret`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/webhooks/{webhook_id}/rotate_secret
+func (c *Client) RotatePlatformWebhookSecret(ctx context.Context, params RotatePlatformWebhookSecretParams) (RotatePlatformWebhookSecretRes, error) {
+	res, err := c.sendRotatePlatformWebhookSecret(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendRotatePlatformWebhookSecret(ctx context.Context, params RotatePlatformWebhookSecretParams) (res RotatePlatformWebhookSecretRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("rotatePlatformWebhookSecret"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/platform/webhooks/{webhook_id}/rotate_secret"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RotatePlatformWebhookSecretOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/platform/webhooks/"
+	{
+		// Encode "webhook_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "webhook_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.WebhookID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/rotate_secret"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, RotatePlatformWebhookSecretOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, RotatePlatformWebhookSecretOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeRotatePlatformWebhookSecretResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// RotateWebhookSecret invokes rotateWebhookSecret operation.
+//
+// Issues a new signing secret for a webhook and returns the webhook with it.
+//
+// The `secret` appears only in this response. The previous secret stays valid for 24 hours, until
+// `previous_secret_expires_at`: during that time every delivery carries two signatures, one per
+// secret, so the endpoint can switch to the new secret without refusing a request. A second rotation
+// within those 24 hours drops the older of the two secrets at once.
+//
+// A repeated request rotates again. After a lost response that means the secret nobody received
+// becomes the previous one, and the secret the endpoint still verifies with stops being valid at once.
+// Give the endpoint the secret of the second response right away, since it refuses every delivery
+// until it has it.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+//
+// POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret
+func (c *Client) RotateWebhookSecret(ctx context.Context, params RotateWebhookSecretParams) (RotateWebhookSecretRes, error) {
+	res, err := c.sendRotateWebhookSecret(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendRotateWebhookSecret(ctx context.Context, params RotateWebhookSecretParams) (res RotateWebhookSecretRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("rotateWebhookSecret"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/webhooks/{webhook_id}/rotate_secret"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RotateWebhookSecretOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/webhooks/"
+	{
+		// Encode "webhook_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "webhook_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.WebhookID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/rotate_secret"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, RotateWebhookSecretOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, RotateWebhookSecretOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeRotateWebhookSecretResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // Search invokes search operation.
 //
 // Finds the resources of one project, or of the projects a person can act on, that match a text,
@@ -46164,6 +48143,182 @@ func (c *Client) sendUpdatePlatformUser(ctx context.Context, request *PatchUserR
 	return result, nil
 }
 
+// UpdatePlatformWebhook invokes updatePlatformWebhook operation.
+//
+// Changes a webhook's `url`, `description`, `event_types` or `enabled`, and returns the updated
+// webhook.
+//
+// Fields you leave out keep their value. The body names at least one field: an empty body is refused
+// with `400`. `url` and `event_types` follow the rules `createWebhook`
+// (`POST /projects/{project_id}/webhooks`) states.
+//
+// A new `url` gets the events the old one had not yet acknowledged: the webhook keeps its place in the
+// project's events. The signing secret stays the same.
+//
+// `enabled: false` stops delivery. `enabled: true` starts it again from now, also for a webhook the
+// server disabled after 3 days of failures or a `410`: events stored while it was disabled are not
+// sent.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+//
+// The platform's own `updateWebhook`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// PATCH /platform/webhooks/{webhook_id}
+func (c *Client) UpdatePlatformWebhook(ctx context.Context, request *UpdateWebhookRequest, params UpdatePlatformWebhookParams) (UpdatePlatformWebhookRes, error) {
+	res, err := c.sendUpdatePlatformWebhook(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdatePlatformWebhook(ctx context.Context, request *UpdateWebhookRequest, params UpdatePlatformWebhookParams) (res UpdatePlatformWebhookRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updatePlatformWebhook"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.URLTemplateKey.String("/platform/webhooks/{webhook_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdatePlatformWebhookOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/platform/webhooks/"
+	{
+		// Encode "webhook_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "webhook_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.WebhookID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdatePlatformWebhookRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, UpdatePlatformWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, UpdatePlatformWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdatePlatformWebhookResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // UpdateProject invokes updateProject operation.
 //
 // Updates a project's name or password hashing method.
@@ -46712,6 +48867,201 @@ func (c *Client) sendUpdateUser(ctx context.Context, request *PatchUserRequest, 
 
 	stage = "DecodeResponse"
 	result, err := decodeUpdateUserResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UpdateWebhook invokes updateWebhook operation.
+//
+// Changes a webhook's `url`, `description`, `event_types` or `enabled`, and returns the updated
+// webhook.
+//
+// Fields you leave out keep their value. The body names at least one field: an empty body is refused
+// with `400`. `url` and `event_types` follow the rules `createWebhook`
+// (`POST /projects/{project_id}/webhooks`) states.
+//
+// A new `url` gets the events the old one had not yet acknowledged: the webhook keeps its place in the
+// project's events. The signing secret stays the same.
+//
+// `enabled: false` stops delivery. `enabled: true` starts it again from now, also for a webhook the
+// server disabled after 3 days of failures or a `410`: events stored while it was disabled are not
+// sent.
+//
+// Authenticate with a project secret (`oauth2`), or with the session cookie (`sessionCookie`) of a
+// signed-in person who can change the project. Cookie requests follow that scheme's CSRF rules.
+//
+// PATCH /projects/{project_id}/webhooks/{webhook_id}
+func (c *Client) UpdateWebhook(ctx context.Context, request *UpdateWebhookRequest, params UpdateWebhookParams) (UpdateWebhookRes, error) {
+	res, err := c.sendUpdateWebhook(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateWebhook(ctx context.Context, request *UpdateWebhookRequest, params UpdateWebhookParams) (res UpdateWebhookRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateWebhook"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/webhooks/{webhook_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateWebhookOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/webhooks/"
+	{
+		// Encode "webhook_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "webhook_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.WebhookID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateWebhookRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, UpdateWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, UpdateWebhookOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateWebhookResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
