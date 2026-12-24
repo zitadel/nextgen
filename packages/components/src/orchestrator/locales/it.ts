@@ -171,6 +171,8 @@ export const it: Locale = {
   "sso-conflict.field.password": "Password",
   "sso-conflict.action.submit": "Accedi",
   "sso-conflict.action.passkey": "Usa una passkey",
+  "sso-again.title": "Conferma che sei tu",
+  "sso-again.description": "Accedi di nuovo con il tuo provider per continuare",
   "sso.redirect.title": "Reindirizzamento al provider…",
 
   // --- Cerimonia passkey ---
@@ -190,6 +192,8 @@ export const it: Locale = {
     "Non è stato possibile proseguire l'accesso perché questo browser non ha inviato il cookie di accesso. Ricarica la pagina oppure apri la pagina di accesso in una scheda a parte. Se continua a succedere, consenti i cookie per questo sito.",
   "error.sso_user_schema_mismatch":
     "Questo account non può accedere con questo provider. Prova un altro metodo di accesso o contatta l'amministratore.",
+  "error.sso_account_mismatch":
+    "Hai scelto un account diverso presso il tuo provider di accesso. Accedi di nuovo con l'account che hai usato prima.",
   "error.sso_verified_unique_value_changed":
     "Il tuo provider di accesso ha confermato questo valore, quindi non può essere modificato qui.",
   "error.sso_user_cannot_be_created":

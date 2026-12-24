@@ -197,8 +197,14 @@ type ssoProviderStub struct {
 	subject string
 	// claims are what userinfo says beside the subject, and down makes the
 	// token endpoint fail.
-	claims      map[string]any
-	down        bool
+	claims map[string]any
+	down   bool
+	// signedInAt is the auth_time the provider sends, zero for one that sends
+	// none. A provider that asksAgain takes max_age=0 for a new sign-in there.
+	signedInAt time.Time
+	asksAgain  bool
+
+	maxAge      string
 	nonce       string
 	challenge   string
 	redirectURI string
@@ -234,10 +240,17 @@ func newSSOProviderStub(t *testing.T) *ssoProviderStub {
 				"the verifier must be the one the challenge was derived from")
 
 			now := time.Now()
-			payload, err := json.Marshal(map[string]any{
+			said := map[string]any{
 				"iss": stub.srv.URL, "aud": "client-1", "sub": stub.subject,
 				"exp": now.Add(time.Hour).Unix(), "iat": now.Unix(), "nonce": stub.nonce,
-			})
+			}
+			if stub.asksAgain && stub.maxAge == "0" {
+				stub.signedInAt = now
+			}
+			if !stub.signedInAt.IsZero() {
+				said["auth_time"] = stub.signedInAt.Unix()
+			}
+			payload, err := json.Marshal(said)
 			require.NoError(t, err)
 			signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: key}, (&jose.SignerOptions{}).WithHeader("kid", "k1"))
 			require.NoError(t, err)
@@ -278,6 +291,7 @@ func (s *ssoProviderStub) connection() api.Connection {
 // pin holds the exchange to the values of this redirect.
 func (s *ssoProviderStub) pin(authorize url.URL) {
 	query := authorize.Query()
+	s.maxAge = query.Get("max_age")
 	s.nonce = query.Get("nonce")
 	s.challenge = query.Get("code_challenge")
 	s.redirectURI = query.Get("redirect_uri")

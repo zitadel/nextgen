@@ -226,6 +226,7 @@ func TestAuthAttemptStatements_SSOState(t *testing.T) {
 				Subject:              "sub-1",
 				ConnectionRevisionID: "connrev_1",
 				Claims:               map[string]any{"email": "alice@example.com"},
+				AuthTime:             time.Unix(1767225600, 0),
 			}
 			require.NoError(t, d.stmts.SetSSOCallbackResult(t.Context(), projectID, stateHash, result))
 
@@ -236,6 +237,7 @@ func TestAuthAttemptStatements_SSOState(t *testing.T) {
 			require.NotNil(t, stored.Result)
 			assert.Equal(t, "sub-1", stored.Result.Subject)
 			assert.Equal(t, "alice@example.com", stored.Result.Claims["email"])
+			assert.True(t, stored.Result.AuthTime.Equal(time.Unix(1767225600, 0)))
 			assert.Nil(t, stored.Pending)
 
 			// A stored result is not a verified factor, so the required

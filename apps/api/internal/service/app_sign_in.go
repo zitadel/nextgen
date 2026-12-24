@@ -1034,7 +1034,8 @@ func (s *signInService) askSecondFactor(ctx context.Context, origin url.URL, att
 		}
 	}
 	if !enough && attempt.PasskeyEnrollmentRefusal(false) != "" {
-		// The person is known only from the session this sign-in continues.
+		// The person is known only from the session this sign-in continues, or
+		// from a provider that did not say they signed in there just now.
 		// Whoever holds a signed-in browser must not add a passkey with it.
 		return s.askOwner(ctx, origin, attempt, methods, schemas)
 	}

@@ -31,6 +31,7 @@ import {
   SignInConsentScopesInvalidError,
   SignInNoAccountError,
   SignInProviderCancelledError,
+  SignInProviderAccountMismatchError,
   SignInProviderDataRejectedError,
   SignInProviderFailedError,
   SignInRefusedError,
@@ -642,7 +643,13 @@ export class SignInDriver {
       return this.#newPasskeyStep("passkey-enroll", BACK_TO_SIGN_IN);
     }
     const name =
-      this.#answer.reason === "account_exists" ? "sso-conflict" : password ? "password" : "passkey";
+      this.#answer.reason === "account_exists"
+        ? "sso-conflict"
+        : password
+          ? "password"
+          : hasPasskey
+            ? "passkey"
+            : "sso-again";
     const known = password?.identifier?.value;
     return this.#screenNamed(name, {
       fields: password ? [passwordField(name, "current-password")] : [],
@@ -850,13 +857,17 @@ export class SignInDriver {
 
   /** The provider said no, or said something nobody can sign in with. */
   async #afterProvider(error: string): Promise<LoginView> {
-    if (this.#purpose === "register") return this.#openSignUp({ error });
     try {
       await this.#refresh();
+      // Somebody who is known goes on where they were, whichever page they
+      // came from.
+      if (this.#purpose === "register" && this.#asksAnyone()) return this.#openSignUp({ error });
       return this.#view({ error });
     } catch (gone) {
       if (!isGone(gone)) throw gone;
-      return this.#openSignIn({ error });
+      return this.#purpose === "register"
+        ? this.#openSignUp({ error })
+        : this.#openSignIn({ error });
     }
   }
 
@@ -972,7 +983,12 @@ function providerErrorKey(error: unknown): string | undefined {
   if (error instanceof SignInProviderCancelledError) return "error.sso_cancelled";
   if (error instanceof SignInProviderFailedError) return "error.sso_failed";
   if (error instanceof SignInProviderDataRejectedError) return "error.sso_user_cannot_be_created";
+  if (error instanceof SignInProviderAccountMismatchError) return "error.sso_account_mismatch";
   if (error instanceof SignInNoAccountError) return "error.sso_creation_disabled";
+  // They signed in there again, and the provider does not say that it was now.
+  if (error instanceof AttUnmetAuthenticationRequirementsError) {
+    return "error.unmet_authentication_requirements";
+  }
   // The same answers as for a password, in the words for a provider: the
   // account may not use it, or strangers cannot sign up here.
   if (error instanceof SignInRefusedError) return "error.sso_user_schema_mismatch";

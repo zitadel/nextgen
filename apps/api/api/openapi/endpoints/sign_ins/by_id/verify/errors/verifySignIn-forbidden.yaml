@@ -11,6 +11,7 @@ content:
         - $ref: '../../../../../components/schemas/errors/sign_in-action_not_supported.yaml'
         - $ref: '../../../../../components/schemas/errors/sign_in-method_not_allowed.yaml'
         - $ref: '../../../../../components/schemas/errors/sign_in-no_account.yaml'
+        - $ref: '../../../../../components/schemas/errors/sign_in-provider_account_mismatch.yaml'
         - $ref: '../../../../../components/schemas/errors/sign_in-provider_cancelled.yaml'
         - $ref: '../../../../../components/schemas/errors/sign_in-provider_data_rejected.yaml'
         - $ref: '../../../../../components/schemas/errors/sign_in-provider_failed.yaml'
@@ -27,6 +28,7 @@ content:
           sign_in.action_not_supported: '../../../../../components/schemas/errors/sign_in-action_not_supported.yaml'
           sign_in.method_not_allowed: '../../../../../components/schemas/errors/sign_in-method_not_allowed.yaml'
           sign_in.no_account: '../../../../../components/schemas/errors/sign_in-no_account.yaml'
+          sign_in.provider_account_mismatch: '../../../../../components/schemas/errors/sign_in-provider_account_mismatch.yaml'
           sign_in.provider_cancelled: '../../../../../components/schemas/errors/sign_in-provider_cancelled.yaml'
           sign_in.provider_data_rejected: '../../../../../components/schemas/errors/sign_in-provider_data_rejected.yaml'
           sign_in.provider_failed: '../../../../../components/schemas/errors/sign_in-provider_failed.yaml'
@@ -48,6 +50,8 @@ content:
         $ref: '../../../../../components/examples/errors/sign_in-method_not_allowed.yaml'
       sign_in.no_account:
         $ref: '../../../../../components/examples/errors/sign_in-no_account.yaml'
+      sign_in.provider_account_mismatch:
+        $ref: '../../../../../components/examples/errors/sign_in-provider_account_mismatch.yaml'
       sign_in.provider_cancelled:
         $ref: '../../../../../components/examples/errors/sign_in-provider_cancelled.yaml'
       sign_in.provider_data_rejected:

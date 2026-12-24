@@ -172,7 +172,7 @@ func TestAuthAttemptStatements_SetSSOFactorRoundTrip(t *testing.T) {
 		bindAttemptUser(t, d.stmts, projectID, attempt.ID, "user_1")
 
 		_, err := d.stmts.SetAuthAttemptFactor(t.Context(), projectID, attempt.ID,
-			&domain.AuthFactorSSO{ConnectionID: "idp_1", LinkID: "connlink_1", AttemptID: attempt.ID}, "user_1")
+			&domain.AuthFactorSSO{ConnectionID: "idp_1", LinkID: "connlink_1", AttemptID: attempt.ID, AuthTime: time.Unix(1767225600, 0), UserCreated: true}, "user_1")
 		require.NoError(t, err)
 
 		got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)
@@ -182,6 +182,8 @@ func TestAuthAttemptStatements_SetSSOFactorRoundTrip(t *testing.T) {
 		assert.Equal(t, "idp_1", factor.ConnectionID)
 		assert.Equal(t, "connlink_1", factor.LinkID)
 		assert.Equal(t, attempt.ID, factor.AttemptID)
+		assert.True(t, factor.AuthTime.Equal(time.Unix(1767225600, 0)))
+		assert.True(t, factor.UserCreated)
 		assert.False(t, factor.GetLastVerifiedAt().IsZero())
 	})
 }

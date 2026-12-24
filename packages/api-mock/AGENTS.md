@@ -63,7 +63,9 @@ rules in [ADR 104](../../docs/adrs/104-sign-in-calls-from-a-browser.md).
   server (`internal/api/idp_callback.go`): its query (`state`, `code`, `email`,
   `error`) is what the provider said, and it answers with a `303` to the
   `return_to`. The next `verifySignIn` settles it. `returnFromProvider(...)`
-  leaves a sign-in at that point in process and returns its `attempt_id`.
+  leaves a sign-in at that point in process and returns its `attempt_id`. With
+  `remembered` the provider signed the person in from an older session, which
+  does not count for a new passkey: the answer sends them there again.
 - `applyTerminalResume()` makes every resumed sign-in one that is done, for the
   hosts that render the login before the page listens.
 

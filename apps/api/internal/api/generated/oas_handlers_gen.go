@@ -50520,6 +50520,12 @@ func (s *Server) handleVerifyPlatformAuthAttemptChallengeRequest(args [2]string,
 // that failed, or a person who said no there, is one `403` with `sign_in.provider_failed` or
 // `sign_in.provider_cancelled`, and the call after it lists the actions again.
 //
+// Somebody you ask to prove again who they are (`reason` is `proof_again`) is asked by the provider as
+// well. If they come back with another account, that is a `403` with
+// `sign_in.provider_account_mismatch`. If they need a passkey and the provider does not say that they
+// signed in there just now, it is a `409` with `att.unmet_authentication_requirements`. Both are said
+// once, too.
+//
 // When the provider names somebody who has an account already, nobody is signed in: the actions are
 // then the ways that person proves the account is theirs.
 //
@@ -50749,6 +50755,12 @@ func (s *Server) handleVerifyPlatformSignInRequest(args [1]string, argsEscaped b
 // Without any of them, it answers where the sign-in stands, with fresh passkey `options`. A provider
 // that failed, or a person who said no there, is one `403` with `sign_in.provider_failed` or
 // `sign_in.provider_cancelled`, and the call after it lists the actions again.
+//
+// Somebody you ask to prove again who they are (`reason` is `proof_again`) is asked by the provider as
+// well. If they come back with another account, that is a `403` with
+// `sign_in.provider_account_mismatch`. If they need a passkey and the provider does not say that they
+// signed in there just now, it is a `409` with `att.unmet_authentication_requirements`. Both are said
+// once, too.
 //
 // When the provider names somebody who has an account already, nobody is signed in: the actions are
 // then the ways that person proves the account is theirs.

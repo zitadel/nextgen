@@ -186,6 +186,8 @@ export const en: Record<string, string> = {
   "sso-conflict.field.password": "Password",
   "sso-conflict.action.submit": "Sign in",
   "sso-conflict.action.passkey": "Use a passkey",
+  "sso-again.title": "Confirm that it's you",
+  "sso-again.description": "Sign in with your provider again to continue",
 
   // --- Passkey ceremony ---
   "passkey.pending.status": "Waiting for your passkey…",
@@ -208,6 +210,8 @@ export const en: Record<string, string> = {
     "Your sign-in could not continue because this browser did not send its sign-in cookie. Reload the page, or open the sign-in page in its own tab. If this keeps happening, allow cookies for this site.",
   "error.sso_user_schema_mismatch":
     "This account can't sign in with this provider. Please try another way to sign in, or contact your administrator.",
+  "error.sso_account_mismatch":
+    "You chose a different account at your sign-in provider. Sign in again with the account you used before.",
   "error.sso_verified_unique_value_changed":
     "Your sign-in provider confirmed this value, so it can't be changed here.",
   "error.sso_user_cannot_be_created":

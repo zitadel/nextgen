@@ -55,6 +55,8 @@ export interface ProviderReturn {
   email: string;
   /** What else it knows, by the names of the sign-up fields. */
   attributes?: Record<string, string>;
+  /** The provider knew them from an older session and asked them for nothing. */
+  remembered?: boolean;
   /** The provider's OAuth error code. `access_denied` means the person said no. */
   error?: string;
 }
@@ -84,6 +86,8 @@ interface Attempt {
   left?: { readonly provider: string; readonly returnTo: string };
   /** What that provider said, until a call settles it. */
   returned?: ProviderReturn;
+  /** The provider that sent the person back from an older session. */
+  rememberedBy?: string;
   /** Whose new passkey the open options are for. Without a person, their account waits for it. */
   newPasskeyFor?: string;
   /** Whether the sign-up's captcha can still be used. */
@@ -295,6 +299,14 @@ export function createSignInMock({
     const hasPasskey = people.getByUser(person).length > 0;
     const isEnough = proofs.size > 1 || (proofs.has("passkey") && passkeyIsBothFactors());
     if (signInSettings().secondFactor && !isEnough) {
+      if (attempt.rememberedBy && !hasPasskey) {
+        // That does not count for a new passkey, so they sign in there again.
+        return ask(
+          attempt,
+          providers().filter(({ connection: { slug } }) => slug === attempt.rememberedBy),
+          { reason: "proof_again" },
+        );
+      }
       const missing = proofs.has("passkey")
         ? ({ type: "password" } as const)
         : hasPasskey
@@ -487,12 +499,17 @@ export function createSignInMock({
     }
     if (providerAccounts.isLinked(provider, email) && (!person || person === email)) {
       attempt.returned = undefined;
+      attempt.rememberedBy = returned.remembered ? provider : undefined;
       proven(attempt, email, "provider");
       return undefined;
     }
     if (person) {
       attempt.returned = undefined;
-      throw wrong();
+      throw refusal(
+        403,
+        "sign_in.provider_account_mismatch",
+        "The provider signed in another account than the one this sign-in is for.",
+      );
     }
     if (people.hasAccount(email)) {
       attempt.returned = undefined;

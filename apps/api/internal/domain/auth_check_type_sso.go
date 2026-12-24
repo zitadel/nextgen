@@ -111,6 +111,8 @@ type SSOCallbackResult struct {
 	// the property's mapped claim as verified (for example email_verified). It
 	// is keyed like Claims, the same as idp.ExternalIdentity.Verified.
 	Verified map[string]bool `json:"verified,omitempty"`
+	// AuthTime is the id_token's auth_time, zero when the provider sent none.
+	AuthTime time.Time `json:"auth_time,omitzero"`
 	// Failure is set when the ceremony failed after the state was consumed. The
 	// provider's own error text goes to the server log only, never into the
 	// record. A failed result carries only this: no subject, no claims, no
@@ -199,7 +201,7 @@ var _ AuthCheck = (*SSOCallbackCheck)(nil)
 // AuthFactorSSO records that the attempt was authenticated through an identity
 // provider: which connection, and which identity link resolved the user. It
 // carries no subject, no claims and no provider token, so promoting it into a
-// session copies nothing the provider asserted.
+// session copies nothing the provider asserted about the user.
 type AuthFactorSSO struct {
 	ConnectionID string `json:"connection_id"`
 	LinkID       string `json:"link_id"`
@@ -207,6 +209,12 @@ type AuthFactorSSO struct {
 	// session keeps the original id, so only this attempt's own bind counts as
 	// a retry marker.
 	AttemptID string `json:"attempt_id"`
+	// AuthTime is when the provider says the user authenticated there, zero
+	// when it did not say.
+	AuthTime time.Time `json:"auth_time,omitzero"`
+	// UserCreated is true when the bind that wrote the factor also created the
+	// user.
+	UserCreated bool `json:"user_created,omitempty"`
 	authFactor
 }
 

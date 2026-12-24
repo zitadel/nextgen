@@ -95,6 +95,12 @@ func ErrSignInProviderFailed(parent error) Error {
 	return newError(PrefixSignIn.ErrorCodePrefix("provider_failed"), "The provider could not sign the person in.", nil, parent)
 }
 
+// ErrSignInProviderAccountMismatch reports that somebody who proved who they
+// are came back from a provider with an account that is not theirs here.
+func ErrSignInProviderAccountMismatch() Error {
+	return newError(PrefixSignIn.ErrorCodePrefix("provider_account_mismatch"), "The provider signed in another account than the one this sign-in is for.", nil, nil)
+}
+
 // ErrSignInNoAccount reports a provider account that belongs to nobody here
 // while the project creates no account for it.
 func ErrSignInNoAccount(parent error) Error {

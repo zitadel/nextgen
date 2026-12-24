@@ -108,6 +108,16 @@ function proofs(): Verify["body"][] {
     .map(({ body }) => body);
 }
 
+/** Somebody whose account came from Google and who has nothing else yet. */
+async function comesFromGoogle(): Promise<void> {
+  project({ providers: [GOOGLE], secondFactor: true });
+  await login().resume(mock.returnFromProvider({ provider: "google", email: ALICE }), "login");
+}
+
+/** Google knew them from before and asked them for nothing. */
+const rememberedByGoogle = () =>
+  mock.returnFromProvider({ provider: "google", email: ALICE, remembered: true });
+
 /** What the sign-ups sent, without the calls that only asked what to show. */
 function accounts(): SignUp["body"][] {
   return mock
@@ -293,6 +303,14 @@ const SCREENS: {
       return login().resume(attempt, "login");
     },
     screen: { name: "sso-conflict", fields: "password", actions: "*submit passkey sign_in" },
+  },
+  {
+    when: "a provider that remembered the person where they need a passkey",
+    show: async () => {
+      await comesFromGoogle();
+      return login().resume(rememberedByGoogle(), "login");
+    },
+    screen: { name: "sso-again", fields: "", actions: "sign_in", providers: "google" },
   },
   {
     when: "an application that asks for consent",
@@ -687,6 +705,21 @@ describe("SignInDriver after a provider", () => {
     const { step } = await signUpLogin({ purpose: "login" }).resume(attempt, purpose);
 
     expect(step).toMatchObject({ name, error: "error.sso_cancelled" });
+  });
+
+  it.each([
+    [403, "sign_in.provider_account_mismatch", "error.sso_account_mismatch"],
+    [409, "att.unmet_authentication_requirements", "error.unmet_authentication_requirements"],
+  ])("keeps a person who has to sign in there again: %i %s", async (status, code, error) => {
+    await comesFromGoogle();
+    const attempt = rememberedByGoogle();
+    await login().resume(attempt, "login");
+
+    for (const purpose of ["login", "register"] as const) {
+      mock.refuseNextSignInCall(status, { code, message: "refused" });
+      const { step } = await login().resume(attempt, purpose);
+      expect(step).toMatchObject({ name: "sso-again", error });
+    }
   });
 
   it("lets the owner of the address go on after they proved that it is them", async () => {

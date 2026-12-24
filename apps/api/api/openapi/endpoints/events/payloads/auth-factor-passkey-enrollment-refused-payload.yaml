@@ -17,7 +17,12 @@ properties:
       in the attempt; an unauthenticated visitor who only entered the user's
       identifier causes it too. `no_user_verified_passkey`: the user has a
       passkey and completed no passkey check with user verification in the
-      attempt.
+      attempt. `external_sign_in_not_recent`: the user has no passkey and made
+      no check in the attempt other than an external sign-in, and the provider
+      did not report that the user authenticated there during the attempt.
+      Written when the user was sent to the provider again and the provider
+      still does not report it.
     enum:
       - no_check
       - no_user_verified_passkey
+      - external_sign_in_not_recent

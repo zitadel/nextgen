@@ -7719,7 +7719,10 @@ type AuthFactorPasskeyEnrollmentRefusedPayload struct {
 	// Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
 	// unauthenticated visitor who only entered the user's identifier causes it too.
 	// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
-	// verification in the attempt.
+	// verification in the attempt. `external_sign_in_not_recent`: the user has no passkey and made no
+	// check in the attempt other than an external sign-in, and the provider did not report that the user
+	// authenticated there during the attempt. Written when the user was sent to the provider again and the
+	// provider still does not report it.
 	Reason AuthFactorPasskeyEnrollmentRefusedPayloadReason `json:"reason"`
 }
 
@@ -7746,12 +7749,16 @@ func (s *AuthFactorPasskeyEnrollmentRefusedPayload) SetReason(val AuthFactorPass
 // Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
 // unauthenticated visitor who only entered the user's identifier causes it too.
 // `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
-// verification in the attempt.
+// verification in the attempt. `external_sign_in_not_recent`: the user has no passkey and made no
+// check in the attempt other than an external sign-in, and the provider did not report that the user
+// authenticated there during the attempt. Written when the user was sent to the provider again and the
+// provider still does not report it.
 type AuthFactorPasskeyEnrollmentRefusedPayloadReason string
 
 const (
-	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck               AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_check"
-	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_user_verified_passkey"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck                 AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_check"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey   AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_user_verified_passkey"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent AuthFactorPasskeyEnrollmentRefusedPayloadReason = "external_sign_in_not_recent"
 )
 
 // AllValues returns all AuthFactorPasskeyEnrollmentRefusedPayloadReason values.
@@ -7759,6 +7766,7 @@ func (AuthFactorPasskeyEnrollmentRefusedPayloadReason) AllValues() []AuthFactorP
 	return []AuthFactorPasskeyEnrollmentRefusedPayloadReason{
 		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck,
 		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey,
+		AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent,
 	}
 }
 
@@ -7768,6 +7776,8 @@ func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) MarshalText() ([]byte, 
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck:
 		return []byte(s), nil
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -7782,6 +7792,9 @@ func (s *AuthFactorPasskeyEnrollmentRefusedPayloadReason) UnmarshalText(data []b
 		return nil
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
 		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -24261,7 +24274,9 @@ type ConnectionOidc struct {
 	// Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server
 	// sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override
 	// of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and
-	// `client_assertion` are rejected as they could be appended to the public authorize URL.
+	// `client_assertion` are rejected as they could be appended to the public authorize URL. When the
+	// server sets `max_age` itself, as it does with `0` before a passkey enrollment, the smaller of its
+	// value and a `max_age` here is sent.
 	StaticAuthorizeParameters OptConnectionOidcStaticAuthorizeParameters `json:"static_authorize_parameters"`
 }
 
@@ -24388,7 +24403,9 @@ func (s *ConnectionOidc) SetStaticAuthorizeParameters(val OptConnectionOidcStati
 // Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server
 // sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override
 // of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and
-// `client_assertion` are rejected as they could be appended to the public authorize URL.
+// `client_assertion` are rejected as they could be appended to the public authorize URL. When the
+// server sets `max_age` itself, as it does with `0` before a passkey enrollment, the smaller of its
+// value and a `max_age` here is sent.
 type ConnectionOidcStaticAuthorizeParameters map[string]string
 
 func (s *ConnectionOidcStaticAuthorizeParameters) init() ConnectionOidcStaticAuthorizeParameters {
@@ -85073,6 +85090,52 @@ func (o OptSignInNoAccountDetails) Or(d SignInNoAccountDetails) SignInNoAccountD
 	return d
 }
 
+// NewOptSignInProviderAccountMismatchDetails returns new OptSignInProviderAccountMismatchDetails with value set to v.
+func NewOptSignInProviderAccountMismatchDetails(v SignInProviderAccountMismatchDetails) OptSignInProviderAccountMismatchDetails {
+	return OptSignInProviderAccountMismatchDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInProviderAccountMismatchDetails is optional SignInProviderAccountMismatchDetails.
+type OptSignInProviderAccountMismatchDetails struct {
+	Value SignInProviderAccountMismatchDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignInProviderAccountMismatchDetails was set.
+func (o OptSignInProviderAccountMismatchDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInProviderAccountMismatchDetails) Reset() {
+	var v SignInProviderAccountMismatchDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInProviderAccountMismatchDetails) SetTo(v SignInProviderAccountMismatchDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInProviderAccountMismatchDetails) Get() (v SignInProviderAccountMismatchDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInProviderAccountMismatchDetails) Or(d SignInProviderAccountMismatchDetails) SignInProviderAccountMismatchDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSignInProviderCancelledDetails returns new OptSignInProviderCancelledDetails with value set to v.
 func NewOptSignInProviderCancelledDetails(v SignInProviderCancelledDetails) OptSignInProviderCancelledDetails {
 	return OptSignInProviderCancelledDetails{
@@ -118299,6 +118362,59 @@ func (s *SignInNoAccountDetails) init() SignInNoAccountDetails {
 
 // Merged schema.
 // Ref: #
+type SignInProviderAccountMismatch struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignInProviderAccountMismatchDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignInProviderAccountMismatch) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignInProviderAccountMismatch) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignInProviderAccountMismatch) GetDetails() OptSignInProviderAccountMismatchDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignInProviderAccountMismatch) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignInProviderAccountMismatch) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignInProviderAccountMismatch) SetDetails(val OptSignInProviderAccountMismatchDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignInProviderAccountMismatchDetails map[string]jx.Raw
+
+func (s *SignInProviderAccountMismatchDetails) init() SignInProviderAccountMismatchDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type SignInProviderCancelled struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -118619,7 +118735,8 @@ type SignInResponse struct {
 	//  - `second_factor`: one proof is not enough for this project.
 	//  - `account_exists`: the provider named somebody who has an account here. They sign in to it with
 	//    one of its own methods.
-	//  - `proof_again`: the person is signed in, and has to show that it is still them.
+	//  - `proof_again`: the person is known from a session, here or at their provider, and has to show
+	//    that it is still them.
 	Reason OptSignInResponseReason `json:"reason"`
 	// Whether a stranger can create an account, so whether to link to your sign-up page. In the answer to
 	// `createSignIn`, and to a `verifySignIn` without a proof, until somebody is known.
@@ -118937,7 +119054,8 @@ func (*SignInResponseHeaders) verifySignInRes()         {}
 //   - `second_factor`: one proof is not enough for this project.
 //   - `account_exists`: the provider named somebody who has an account here. They sign in to it with
 //     one of its own methods.
-//   - `proof_again`: the person is signed in, and has to show that it is still them.
+//   - `proof_again`: the person is known from a session, here or at their provider, and has to show
+//     that it is still them.
 type SignInResponseReason string
 
 const (
@@ -134014,20 +134132,21 @@ func (*VerifySignInConflict) verifySignInRes()         {}
 // VerifySignInForbidden represents sum type.
 type VerifySignInForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                       VerifySignInForbiddenType
-	AuthProjectMismatch        AuthProjectMismatch
-	ProjMismatch               ProjMismatch
-	ProjOriginNotAllowed       ProjOriginNotAllowed
-	ProjPreviewNotLive         ProjPreviewNotLive
-	SignInActionNotSupported   SignInActionNotSupported
-	SignInMethodNotAllowed     SignInMethodNotAllowed
-	SignInNoAccount            SignInNoAccount
-	SignInProviderCancelled    SignInProviderCancelled
-	SignInProviderDataRejected SignInProviderDataRejected
-	SignInProviderFailed       SignInProviderFailed
-	SignInRefused              SignInRefused
-	SignUpClosed               SignUpClosed
-	UserRootProtected          UserRootProtected
+	Type                          VerifySignInForbiddenType
+	AuthProjectMismatch           AuthProjectMismatch
+	ProjMismatch                  ProjMismatch
+	ProjOriginNotAllowed          ProjOriginNotAllowed
+	ProjPreviewNotLive            ProjPreviewNotLive
+	SignInActionNotSupported      SignInActionNotSupported
+	SignInMethodNotAllowed        SignInMethodNotAllowed
+	SignInNoAccount               SignInNoAccount
+	SignInProviderAccountMismatch SignInProviderAccountMismatch
+	SignInProviderCancelled       SignInProviderCancelled
+	SignInProviderDataRejected    SignInProviderDataRejected
+	SignInProviderFailed          SignInProviderFailed
+	SignInRefused                 SignInRefused
+	SignUpClosed                  SignUpClosed
+	UserRootProtected             UserRootProtected
 }
 
 // VerifySignInForbiddenType is oneOf type of VerifySignInForbidden.
@@ -134035,19 +134154,20 @@ type VerifySignInForbiddenType string
 
 // Possible values for VerifySignInForbiddenType.
 const (
-	AuthProjectMismatchVerifySignInForbidden        VerifySignInForbiddenType = "auth.project_mismatch"
-	ProjMismatchVerifySignInForbidden               VerifySignInForbiddenType = "proj.mismatch"
-	ProjOriginNotAllowedVerifySignInForbidden       VerifySignInForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveVerifySignInForbidden         VerifySignInForbiddenType = "proj.preview_not_live"
-	SignInActionNotSupportedVerifySignInForbidden   VerifySignInForbiddenType = "sign_in.action_not_supported"
-	SignInMethodNotAllowedVerifySignInForbidden     VerifySignInForbiddenType = "sign_in.method_not_allowed"
-	SignInNoAccountVerifySignInForbidden            VerifySignInForbiddenType = "sign_in.no_account"
-	SignInProviderCancelledVerifySignInForbidden    VerifySignInForbiddenType = "sign_in.provider_cancelled"
-	SignInProviderDataRejectedVerifySignInForbidden VerifySignInForbiddenType = "sign_in.provider_data_rejected"
-	SignInProviderFailedVerifySignInForbidden       VerifySignInForbiddenType = "sign_in.provider_failed"
-	SignInRefusedVerifySignInForbidden              VerifySignInForbiddenType = "sign_in.refused"
-	SignUpClosedVerifySignInForbidden               VerifySignInForbiddenType = "sign_up.closed"
-	UserRootProtectedVerifySignInForbidden          VerifySignInForbiddenType = "user.root_protected"
+	AuthProjectMismatchVerifySignInForbidden           VerifySignInForbiddenType = "auth.project_mismatch"
+	ProjMismatchVerifySignInForbidden                  VerifySignInForbiddenType = "proj.mismatch"
+	ProjOriginNotAllowedVerifySignInForbidden          VerifySignInForbiddenType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveVerifySignInForbidden            VerifySignInForbiddenType = "proj.preview_not_live"
+	SignInActionNotSupportedVerifySignInForbidden      VerifySignInForbiddenType = "sign_in.action_not_supported"
+	SignInMethodNotAllowedVerifySignInForbidden        VerifySignInForbiddenType = "sign_in.method_not_allowed"
+	SignInNoAccountVerifySignInForbidden               VerifySignInForbiddenType = "sign_in.no_account"
+	SignInProviderAccountMismatchVerifySignInForbidden VerifySignInForbiddenType = "sign_in.provider_account_mismatch"
+	SignInProviderCancelledVerifySignInForbidden       VerifySignInForbiddenType = "sign_in.provider_cancelled"
+	SignInProviderDataRejectedVerifySignInForbidden    VerifySignInForbiddenType = "sign_in.provider_data_rejected"
+	SignInProviderFailedVerifySignInForbidden          VerifySignInForbiddenType = "sign_in.provider_failed"
+	SignInRefusedVerifySignInForbidden                 VerifySignInForbiddenType = "sign_in.refused"
+	SignUpClosedVerifySignInForbidden                  VerifySignInForbiddenType = "sign_up.closed"
+	UserRootProtectedVerifySignInForbidden             VerifySignInForbiddenType = "user.root_protected"
 )
 
 // IsAuthProjectMismatch reports whether VerifySignInForbidden is AuthProjectMismatch.
@@ -134083,6 +134203,11 @@ func (s VerifySignInForbidden) IsSignInMethodNotAllowed() bool {
 // IsSignInNoAccount reports whether VerifySignInForbidden is SignInNoAccount.
 func (s VerifySignInForbidden) IsSignInNoAccount() bool {
 	return s.Type == SignInNoAccountVerifySignInForbidden
+}
+
+// IsSignInProviderAccountMismatch reports whether VerifySignInForbidden is SignInProviderAccountMismatch.
+func (s VerifySignInForbidden) IsSignInProviderAccountMismatch() bool {
+	return s.Type == SignInProviderAccountMismatchVerifySignInForbidden
 }
 
 // IsSignInProviderCancelled reports whether VerifySignInForbidden is SignInProviderCancelled.
@@ -134259,6 +134384,27 @@ func (s VerifySignInForbidden) GetSignInNoAccount() (v SignInNoAccount, ok bool)
 func NewSignInNoAccountVerifySignInForbidden(v SignInNoAccount) VerifySignInForbidden {
 	var s VerifySignInForbidden
 	s.SetSignInNoAccount(v)
+	return s
+}
+
+// SetSignInProviderAccountMismatch sets VerifySignInForbidden to SignInProviderAccountMismatch.
+func (s *VerifySignInForbidden) SetSignInProviderAccountMismatch(v SignInProviderAccountMismatch) {
+	s.Type = SignInProviderAccountMismatchVerifySignInForbidden
+	s.SignInProviderAccountMismatch = v
+}
+
+// GetSignInProviderAccountMismatch returns SignInProviderAccountMismatch and true boolean if VerifySignInForbidden is SignInProviderAccountMismatch.
+func (s VerifySignInForbidden) GetSignInProviderAccountMismatch() (v SignInProviderAccountMismatch, ok bool) {
+	if !s.IsSignInProviderAccountMismatch() {
+		return v, false
+	}
+	return s.SignInProviderAccountMismatch, true
+}
+
+// NewSignInProviderAccountMismatchVerifySignInForbidden returns new VerifySignInForbidden from SignInProviderAccountMismatch.
+func NewSignInProviderAccountMismatchVerifySignInForbidden(v SignInProviderAccountMismatch) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetSignInProviderAccountMismatch(v)
 	return s
 }
 

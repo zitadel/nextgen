@@ -39,6 +39,9 @@ type IssueSSORedirectInput struct {
 	ProviderSlug string
 	RedirectURI  string
 	ReturnTarget string
+	// Reauthenticate asks the provider to have the person sign in there again,
+	// whatever session it still knows them from.
+	Reauthenticate bool
 }
 
 // SSORedirect is the authorize URL and the nonce the handler sets as the
@@ -92,9 +95,10 @@ func (i *SSORedirectIssuer) Issue(ctx context.Context, in IssueSSORedirectInput)
 		return SSORedirect{}, err
 	}
 	redirect, err := idp.NewAuthorizeRedirect(client, idp.AuthorizeRequest{
-		State:        state.State,
-		Nonce:        state.OIDCNonce,
-		PKCEVerifier: state.PKCEVerifier,
+		State:          state.State,
+		Nonce:          state.OIDCNonce,
+		PKCEVerifier:   state.PKCEVerifier,
+		Reauthenticate: in.Reauthenticate,
 	})
 	if err != nil {
 		return SSORedirect{}, err

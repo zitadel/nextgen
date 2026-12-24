@@ -3673,7 +3673,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Continue a sign-in with the next step",
-        "description": "Takes the next step of a sign-in in progress, the one the person chose from\nthe last answer's `actions`:\n\n- a password, or the browser's answer to the passkey `options`. For a\n  sign-up without a password, that answer creates the account.\n- `redirect`, to sign in with an identity provider. The answer has the `url`\n  to go to. The provider sends the person back to `return_to`; call this\n  again from there, without a proof.\n- `attributes`, for what the provider did not say.\n\nWithout any of them, it answers where the sign-in stands, with fresh\npasskey `options`. A provider that failed, or a person who said no there, is\none `403` with `sign_in.provider_failed` or `sign_in.provider_cancelled`,\nand the call after it lists the actions again.\n\nWhen the provider names somebody who has an account already, nobody is\nsigned in: the actions are then the ways that person proves the account is\ntheirs.\n\nYour server calls it with the project secret, the login page in the browser\nwithout one, as `createSignIn`. A browser continues only the sign-ins whose\ncookie it holds; any other `attempt_id` is a `404`.\n\nA sign-in keeps the settings it started with. What you deploy meanwhile\napplies to the next one.\n",
+        "description": "Takes the next step of a sign-in in progress, the one the person chose from\nthe last answer's `actions`:\n\n- a password, or the browser's answer to the passkey `options`. For a\n  sign-up without a password, that answer creates the account.\n- `redirect`, to sign in with an identity provider. The answer has the `url`\n  to go to. The provider sends the person back to `return_to`; call this\n  again from there, without a proof.\n- `attributes`, for what the provider did not say.\n\nWithout any of them, it answers where the sign-in stands, with fresh\npasskey `options`. A provider that failed, or a person who said no there, is\none `403` with `sign_in.provider_failed` or `sign_in.provider_cancelled`,\nand the call after it lists the actions again.\n\nSomebody you ask to prove again who they are (`reason` is `proof_again`) is\nasked by the provider as well. If they come back with another account, that\nis a `403` with `sign_in.provider_account_mismatch`. If they need a passkey and\nthe provider does not say that they signed in there just now, it is a `409`\nwith `att.unmet_authentication_requirements`. Both are said once, too.\n\nWhen the provider names somebody who has an account already, nobody is\nsigned in: the actions are then the ways that person proves the account is\ntheirs.\n\nYour server calls it with the project secret, the login page in the browser\nwithout one, as `createSignIn`. A browser continues only the sign-ins whose\ncookie it holds; any other `attempt_id` is a `404`.\n\nA sign-in keeps the settings it started with. What you deploy meanwhile\napplies to the next one.\n",
         "tags": [
           "Sign In"
         ],
@@ -16387,7 +16387,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Continue a sign-in with the next step on the platform",
-        "description": "Takes the next step of a sign-in in progress, the one the person chose from\nthe last answer's `actions`:\n\n- a password, or the browser's answer to the passkey `options`. For a\n  sign-up without a password, that answer creates the account.\n- `redirect`, to sign in with an identity provider. The answer has the `url`\n  to go to. The provider sends the person back to `return_to`; call this\n  again from there, without a proof.\n- `attributes`, for what the provider did not say.\n\nWithout any of them, it answers where the sign-in stands, with fresh\npasskey `options`. A provider that failed, or a person who said no there, is\none `403` with `sign_in.provider_failed` or `sign_in.provider_cancelled`,\nand the call after it lists the actions again.\n\nWhen the provider names somebody who has an account already, nobody is\nsigned in: the actions are then the ways that person proves the account is\ntheirs.\n\nYour server calls it with the project secret, the login page in the browser\nwithout one, as `createSignIn`. A browser continues only the sign-ins whose\ncookie it holds; any other `attempt_id` is a `404`.\n\nA sign-in keeps the settings it started with. What you deploy meanwhile\napplies to the next one.\n\nThe platform's own `verifySignIn`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Takes the next step of a sign-in in progress, the one the person chose from\nthe last answer's `actions`:\n\n- a password, or the browser's answer to the passkey `options`. For a\n  sign-up without a password, that answer creates the account.\n- `redirect`, to sign in with an identity provider. The answer has the `url`\n  to go to. The provider sends the person back to `return_to`; call this\n  again from there, without a proof.\n- `attributes`, for what the provider did not say.\n\nWithout any of them, it answers where the sign-in stands, with fresh\npasskey `options`. A provider that failed, or a person who said no there, is\none `403` with `sign_in.provider_failed` or `sign_in.provider_cancelled`,\nand the call after it lists the actions again.\n\nSomebody you ask to prove again who they are (`reason` is `proof_again`) is\nasked by the provider as well. If they come back with another account, that\nis a `403` with `sign_in.provider_account_mismatch`. If they need a passkey and\nthe provider does not say that they signed in there just now, it is a `409`\nwith `att.unmet_authentication_requirements`. Both are said once, too.\n\nWhen the provider names somebody who has an account already, nobody is\nsigned in: the actions are then the ways that person proves the account is\ntheirs.\n\nYour server calls it with the project secret, the login page in the browser\nwithout one, as `createSignIn`. A browser continues only the sign-ins whose\ncookie it holds; any other `attempt_id` is a `404`.\n\nA sign-in keeps the settings it started with. What you deploy meanwhile\napplies to the next one.\n\nThe platform's own `verifySignIn`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -30786,7 +30786,7 @@
               "account_exists",
               "proof_again"
             ],
-            "description": "Why you still have to ask a person who is known, for the words on your\npage:\n\n- `second_factor`: one proof is not enough for this project.\n- `account_exists`: the provider named somebody who has an account here.\n  They sign in to it with one of its own methods.\n- `proof_again`: the person is signed in, and has to show that it is still\n  them.\n"
+            "description": "Why you still have to ask a person who is known, for the words on your\npage:\n\n- `second_factor`: one proof is not enough for this project.\n- `account_exists`: the provider named somebody who has an account here.\n  They sign in to it with one of its own methods.\n- `proof_again`: the person is known from a session, here or at their\n  provider, and has to show that it is still them.\n"
           },
           "sign_up_open": {
             "type": "boolean",
@@ -31402,6 +31402,26 @@
               "code": {
                 "type": "string",
                 "const": "sign_in.no_account"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sign_in-provider_account_mismatch": {
+        "description": "The provider signed in another account than the one this sign-in is for.\n\nError code: sign_in.provider_account_mismatch\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_in.provider_account_mismatch"
               }
             },
             "required": [
@@ -34380,7 +34400,7 @@
                 "additionalProperties": {
                   "type": "string"
                 },
-                "description": "Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and `client_assertion` are rejected as they could be appended to the public authorize URL."
+                "description": "Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and `client_assertion` are rejected as they could be appended to the public authorize URL. When the server sets `max_age` itself, as it does with `0` before a passkey enrollment, the smaller of its value and a `max_age` here is sent."
               }
             }
           },
@@ -39000,10 +39020,11 @@
           },
           "reason": {
             "type": "string",
-            "description": "Why the enrollment was refused. `no_check`: the user completed no check\nin the attempt; an unauthenticated visitor who only entered the user's\nidentifier causes it too. `no_user_verified_passkey`: the user has a\npasskey and completed no passkey check with user verification in the\nattempt.\n",
+            "description": "Why the enrollment was refused. `no_check`: the user completed no check\nin the attempt; an unauthenticated visitor who only entered the user's\nidentifier causes it too. `no_user_verified_passkey`: the user has a\npasskey and completed no passkey check with user verification in the\nattempt. `external_sign_in_not_recent`: the user has no passkey and made\nno check in the attempt other than an external sign-in, and the provider\ndid not report that the user authenticated there during the attempt.\nWritten when the user was sent to the provider again and the provider\nstill does not report it.\n",
             "enum": [
               "no_check",
-              "no_user_verified_passkey"
+              "no_user_verified_passkey",
+              "external_sign_in_not_recent"
             ]
           }
         }
@@ -43478,6 +43499,13 @@
         "value": {
           "code": "sign_in.no_account",
           "message": "No account belongs to this provider sign-in."
+        }
+      },
+      "sign_in-provider_account_mismatch": {
+        "summary": "sign_in.provider_account_mismatch",
+        "value": {
+          "code": "sign_in.provider_account_mismatch",
+          "message": "The provider signed in another account than the one this sign-in is for."
         }
       },
       "sign_in-provider_cancelled": {
@@ -49035,6 +49063,9 @@
                   "$ref": "#/components/schemas/sign_in-no_account"
                 },
                 {
+                  "$ref": "#/components/schemas/sign_in-provider_account_mismatch"
+                },
+                {
                   "$ref": "#/components/schemas/sign_in-provider_cancelled"
                 },
                 {
@@ -49063,6 +49094,7 @@
                   "sign_in.action_not_supported": "#/components/schemas/sign_in-action_not_supported",
                   "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
                   "sign_in.no_account": "#/components/schemas/sign_in-no_account",
+                  "sign_in.provider_account_mismatch": "#/components/schemas/sign_in-provider_account_mismatch",
                   "sign_in.provider_cancelled": "#/components/schemas/sign_in-provider_cancelled",
                   "sign_in.provider_data_rejected": "#/components/schemas/sign_in-provider_data_rejected",
                   "sign_in.provider_failed": "#/components/schemas/sign_in-provider_failed",
@@ -49093,6 +49125,9 @@
               },
               "sign_in.no_account": {
                 "$ref": "#/components/examples/sign_in-no_account"
+              },
+              "sign_in.provider_account_mismatch": {
+                "$ref": "#/components/examples/sign_in-provider_account_mismatch"
               },
               "sign_in.provider_cancelled": {
                 "$ref": "#/components/examples/sign_in-provider_cancelled"

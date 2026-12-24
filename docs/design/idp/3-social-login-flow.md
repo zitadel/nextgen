@@ -163,6 +163,15 @@ rejects them; validator rule "Reserved Authorize Parameter" in
 [area 1](1-resource-model.md#validator-rules)), and if a reserved key reaches
 the engine anyway it drops the configured value and keeps its own.
 
+`max_age` is not reserved. The server sets it only for somebody it knows
+already and asks for a proof again: `max_age=0`, for example before a passkey is
+added to their account
+([ADR 097](../../adrs/097-authentication-requirements.md)). The smaller of
+the server's value and a static one is sent, and a static value that is not a
+number of seconds is dropped for the server's. The enrollment rule compares
+the provider's `auth_time` with the creation of the auth attempt, so a sign-in
+the provider made during the attempt passes without a second trip.
+
 ## Callback Processing
 
 The callback phase executes seven sequential steps in order; an error at any step

@@ -45,8 +45,8 @@ properties:
       - `second_factor`: one proof is not enough for this project.
       - `account_exists`: the provider named somebody who has an account here.
         They sign in to it with one of its own methods.
-      - `proof_again`: the person is signed in, and has to show that it is still
-        them.
+      - `proof_again`: the person is known from a session, here or at their
+        provider, and has to show that it is still them.
   sign_up_open:
     type: boolean
     description: |

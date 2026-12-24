@@ -420,6 +420,29 @@ describe("a provider", () => {
     expect(types(await verify(start))).toEqual(["password", "passkey", "redirect", "redirect"]);
   });
 
+  it("signs in again before a new passkey when it only remembered the person", async ({ mock }) => {
+    applySignInSettings({ providers: [google, okta], secondFactor: true });
+    const visit = { provider: "google", email: "new@example.com" };
+    // It made their account, which needs no second visit.
+    const first = await verify(mock.returnFromProvider(visit));
+    expect(types(first)).toEqual(["passkey_register"]);
+
+    const attempt = mock.returnFromProvider({ ...visit, remembered: true });
+    const asked = await verify(attempt);
+    expect(asked).toMatchObject({ reason: "proof_again" });
+    expect(asked.actions).toEqual([{ type: "redirect", connection: google }]);
+
+    const again = async (email: string) => {
+      const left = await verify(attempt, { redirect: { connection: "google", return_to: PAGE } });
+      await comeBack(new URL(String(left.actions[0]?.url)), { code: "c", email });
+      return verify(attempt);
+    };
+    await expect(again("other@example.com")).rejects.toMatchObject(
+      refusedWith(403, "sign_in.provider_account_mismatch"),
+    );
+    expect(types(await again("new@example.com"))).toEqual(["passkey_register"]);
+  });
+
   it("asks for what it did not say, and keeps the address it vouches for", async ({ mock }) => {
     applySignInSettings({
       fields: [

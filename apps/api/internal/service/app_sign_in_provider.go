@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -70,6 +71,9 @@ func (s *signInService) redirect(ctx context.Context, in SignInRedirect, attempt
 		ProviderSlug: in.Connection,
 		RedirectURI:  in.RedirectURI,
 		ReturnTarget: in.ReturnTo,
+		// Somebody who is asked for a proof again gives it there. Without
+		// this, a provider may send them back from an older session.
+		Reauthenticate: personProven(attempt),
 	})
 	if err != nil {
 		return nil, err
@@ -130,6 +134,7 @@ func leadsNowhere(err error) bool {
 	return errors.Is(err, domain.ErrSignInProviderCancelled()) ||
 		errors.Is(err, domain.ErrSignInProviderFailed(nil)) ||
 		errors.Is(err, domain.ErrSignInProviderDataRejected()) ||
+		errors.Is(err, domain.ErrSignInProviderAccountMismatch()) ||
 		errors.Is(err, domain.ErrSignInNoAccount(nil)) ||
 		errors.Is(err, domain.ErrSignInRefused(nil))
 }
@@ -163,9 +168,8 @@ func (s *signInService) settleAnswer(ctx context.Context, in SignInInput, attemp
 	if err != nil {
 		return nil, err
 	}
-	if proven := attempt.IsCompleted() || attempt.RequirementsUnmet; proven && (link == nil || link.UserID != attempt.ResolvedUserID()) {
-		// The person who proved who they are has another provider account.
-		return nil, domain.ErrSignInRefused(nil)
+	if personProven(attempt) && (link == nil || link.UserID != attempt.ResolvedUserID()) {
+		return nil, domain.ErrSignInProviderAccountMismatch()
 	}
 	if link == nil {
 		return s.settleStranger(ctx, in, attempt, schemas, answer)
@@ -191,7 +195,7 @@ func (s *signInService) linkOf(ctx context.Context, projectID string, answer pro
 
 // settleLinked signs in the person the provider account belongs to.
 func (s *signInService) settleLinked(ctx context.Context, in SignInInput, attempt *domain.AuthAttempt, schemas []signInSchema, answer providerAnswer, link *domain.IDPIdentityLink) (*SignInResult, error) {
-	err := s.bind(ctx, &bindProviderAction{attempt: attempt, checkID: answer.checkID, userID: link.UserID, link: link})
+	err := s.bind(ctx, &bindProviderAction{attempt: attempt, checkID: answer.checkID, userID: link.UserID, link: link, authTime: answer.AuthTime})
 	return s.advanceBound(ctx, in.SignInPage, attempt, schemas, err)
 }
 
@@ -433,7 +437,7 @@ func (s *signInService) createFromProvider(ctx context.Context, attempt *domain.
 		return domain.ErrInternal(err).WithMessage("failed to mint a user id")
 	}
 	newUser := NewCreateUserAction(CreateUserInput{ProjectID: attempt.ProjectID, SchemaURL: schema.id, Attributes: attributes, ID: userID}, s.schemas)
-	bind := &bindProviderAction{attempt: attempt, checkID: answer.checkID, userID: userID, link: &domain.IDPIdentityLink{
+	bind := &bindProviderAction{attempt: attempt, checkID: answer.checkID, userID: userID, userCreated: true, authTime: answer.AuthTime, link: &domain.IDPIdentityLink{
 		ProjectID:    attempt.ProjectID,
 		ConnectionID: answer.connection.ID,
 		Subject:      answer.Subject,
@@ -458,7 +462,9 @@ func (s *signInService) bind(ctx context.Context, action *bindProviderAction) er
 }
 
 // advanceBound goes on with the person a provider named, unless tying them to
-// the attempt failed.
+// the attempt failed. A person who was sent there to prove themselves again,
+// and of whom the provider still does not say that they signed in just now, is
+// refused once: the same question again would send them in circles.
 func (s *signInService) advanceBound(ctx context.Context, page SignInPage, attempt *domain.AuthAttempt, schemas []signInSchema, err error) (*SignInResult, error) {
 	switch {
 	case errors.Is(err, domain.ErrSSOStateInvalid()), errors.Is(err, &database.GuardError{Guard: database.GuardAuthAttemptUser}):
@@ -467,11 +473,24 @@ func (s *signInService) advanceBound(ctx context.Context, page SignInPage, attem
 	case err != nil:
 		return nil, err
 	}
+	askedAgain := personProven(attempt)
 	attempt, err = s.attempts.GetByID(ctx, attempt.ProjectID, attempt.ID)
 	if err != nil {
 		return nil, err
 	}
-	return s.advance(ctx, page, attempt, schemas)
+	result, err := s.advance(ctx, page, attempt, schemas)
+	if err != nil || !askedAgain || result.Reason != domain.SignInReasonProofAgain {
+		return result, err
+	}
+	origin, err := url.Parse(page.Origin)
+	if err != nil {
+		return nil, domain.ErrOriginInvalid().WithParent(err)
+	}
+	// Asking for the passkey is what refuses it, and what records the refusal.
+	if _, err := s.passkeyCeremony(ctx, attempt, PasskeyRegistrationChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{*origin}}); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 // claimProviderAnswer takes the parked answer off the attempt, or leaves only
@@ -498,6 +517,10 @@ type bindProviderAction struct {
 	userID  string
 	// link proves the person. One without an id is created here.
 	link *domain.IDPIdentityLink
+	// authTime is when the provider says the person signed in there, and
+	// userCreated that the account is made with this bind.
+	authTime    time.Time
+	userCreated bool
 	// collision marks an account that only has the same data. It proves
 	// nothing, as a typed login name does.
 	collision *domain.SSOCallbackResult
@@ -521,7 +544,12 @@ func (a *bindProviderAction) Apply(ctx context.Context, stmts AllStatements) err
 	if link == nil {
 		return nil
 	}
-	_, err := recordDirectAuthFactor(ctx, stmts, a.attempt, &domain.AuthFactorSSO{ConnectionID: link.ConnectionID, LinkID: link.ID, AttemptID: a.attempt.ID}, a.userID)
+	factor := &domain.AuthFactorSSO{ConnectionID: link.ConnectionID, LinkID: link.ID, AttemptID: a.attempt.ID, AuthTime: a.authTime, UserCreated: a.userCreated}
+	// It replaces the one of an earlier trip in the same sign-in.
+	if earlier, ok := domain.CheckAs[*domain.AuthFactorSSO](a.attempt, domain.AuthCheckTypeSSO); ok && earlier.AttemptID == a.attempt.ID && earlier.UserCreated {
+		factor.UserCreated = true
+	}
+	_, err := recordDirectAuthFactor(ctx, stmts, a.attempt, factor, a.userID)
 	return err
 }
 

@@ -88,9 +88,10 @@ operation would look up (`self_service`, `history_matches`), and the expected
 decision (`allowed`, optionally `code` and exactly the `violations`). A case
 of `authentication.test.json` has an `operation` and
 `facts.completed_factors` instead of an `input`. A sign-in that does not
-meet that policy is asked for its second factor. For the other policies the
-decision and rules hold in the login too; `code` is the API's answer, and the
-login shows each rule as `error.password_<rule>` instead.
+meet that policy is asked for its second factor. Creating a passkey after a
+provider-only sign-in can first send the browser to the provider again. For the
+other policies the decision and rules hold in the login too; `code` is the API's
+answer, and the login shows each rule as `error.password_<rule>` instead.
 `policy test [policy]` evaluates every case on the server against the
 sibling policy file, or with `--release <id>` against the revision that
 release pins; a missing policy is tested as none. It fails with `E_VALIDATION`

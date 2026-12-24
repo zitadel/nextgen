@@ -562,6 +562,7 @@ func signInErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrSignInActionNotSupported(nil).Code,
 		domain.ErrSignInProviderCancelled().Code,
 		domain.ErrSignInProviderFailed(nil).Code,
+		domain.ErrSignInProviderAccountMismatch().Code,
 		domain.ErrSignInNoAccount(nil).Code,
 		domain.ErrSignInProviderDataRejected().Code,
 		domain.ErrSignUpClosed().Code,

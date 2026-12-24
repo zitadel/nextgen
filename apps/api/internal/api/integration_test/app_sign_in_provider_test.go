@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/descope/virtualwebauthn"
 	"github.com/go-faster/jx"
@@ -271,6 +272,78 @@ func TestAppSignInWithProvider(t *testing.T) {
 	})
 }
 
+// TestAppSignInSetsUpAPasskeyAfterAProvider is ADR 097 §4.5, rule 5: a provider
+// may send somebody back from an older session of its own without asking them
+// for anything, and that is no reason to add a passkey to their account.
+func TestAppSignInSetsUpAPasskeyAfterAProvider(t *testing.T) {
+	t.Parallel()
+	verified := map[string]any{"email": "ada@example.com", "email_verified": true}
+	// returning is an app that wants a second factor now, and the attempt of
+	// somebody who has an account from their provider and nothing else.
+	returning := func(t *testing.T, signedInAt time.Time) (*providerApp, api.AttemptID) {
+		t.Helper()
+		app := newProviderApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)}, nil)
+		app.provider.claims = verified
+		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value))
+		publishMFAPolicies(t, app.project)
+		deployPrimary(t, app.project.ID)
+
+		app.provider.signedInAt = signedInAt
+		attempt := app.start(t, everyAction).AttemptID.Value
+		res := app.throughProvider(t, attempt)
+		assert.Empty(t, app.provider.maxAge, "nobody is asked for more before it is needed")
+		if signedInAt.IsZero() || time.Since(signedInAt) > time.Minute {
+			step := app.asks(t, res, api.SignInActionTypeRedirect)
+			assert.Equal(t, api.SignInResponseReasonProofAgain, step.Reason.Value)
+			assert.Equal(t, "google", step.Actions[0].Connection.Value.Slug)
+		} else {
+			app.asks(t, res, api.SignInActionTypePasskeyRegister)
+		}
+		return app, attempt
+	}
+
+	t.Run("who signed in there just now sets one up", func(t *testing.T) {
+		t.Parallel()
+		app, _ := returning(t, time.Now())
+		assert.Empty(t, enrollmentRefusals(t, app.project.ID))
+	})
+
+	t.Run("who was remembered there signs in there again", func(t *testing.T) {
+		t.Parallel()
+		app, attempt := returning(t, time.Now().Add(-time.Hour))
+		app.provider.asksAgain = true
+
+		app.provider.subject = "sub-of-a-friend"
+		app.refused(t, app.throughProvider(t, attempt), "sign_in.provider_account_mismatch")
+		assert.Equal(t, "0", app.provider.maxAge)
+		app.asks(t, app.verify(t, attempt, ""), api.SignInActionTypeRedirect)
+
+		app.provider.subject = "sub-1"
+		app.asks(t, app.throughProvider(t, attempt), api.SignInActionTypePasskeyRegister)
+		assert.Empty(t, enrollmentRefusals(t, app.project.ID))
+	})
+
+	t.Run("a provider that does not say when they signed in", func(t *testing.T) {
+		t.Parallel()
+		app, attempt := returning(t, time.Time{})
+		assert.Empty(t, enrollmentRefusals(t, app.project.ID))
+		app.refused(t, app.throughProvider(t, attempt), "att.unmet_authentication_requirements")
+		refusals := enrollmentRefusals(t, app.project.ID)
+		require.Len(t, refusals, 1)
+		assert.Contains(t, string(refusals[0].Payload), domain.PasskeyEnrollmentRefusedExternalSignInNotRecent)
+		app.asks(t, app.verify(t, attempt, ""), api.SignInActionTypeRedirect)
+	})
+
+	t.Run("whose account the provider just made needs no second trip", func(t *testing.T) {
+		t.Parallel()
+		app := newProviderApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)}, nil, publishMFAPolicies)
+		app.provider.claims = verified
+		attempt := app.start(t, everyAction).AttemptID.Value
+		app.asks(t, app.throughProvider(t, attempt), api.SignInActionTypePasskeyRegister)
+		app.asks(t, app.throughProvider(t, attempt), api.SignInActionTypePasskeyRegister)
+	})
+}
+
 // TestAppSignInKnowsAProviderAccount is whom a provider account belongs to:
 // one person, for as long as they have it, whatever the project publishes.
 func TestAppSignInKnowsAProviderAccount(t *testing.T) {
@@ -354,7 +427,7 @@ func TestAppSignInKnowsAProviderAccount(t *testing.T) {
 			trip := app.leave(t, attempt)
 			app.asks(t, app.prove(t, attempt, "eve@example.com", password), api.SignInActionTypePasskeyRegister)
 			app.comeBack(t, trip, "code=the-code")
-			app.refused(t, app.verify(t, attempt, ""), "sign_in.refused")
+			app.refused(t, app.verify(t, attempt, ""), "sign_in.provider_account_mismatch")
 		}
 		assert.Empty(t, app.users(t, "friend@example.com"))
 	})

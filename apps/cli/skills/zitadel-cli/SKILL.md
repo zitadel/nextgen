@@ -1300,6 +1300,13 @@ passkey without user verification, the next passkey challenge asks for it as
 `required`. The list is empty until a password, a passkey or an external
 sign-in is verified, or taken over from the session of a step-up attempt. It is
 empty for a user who has to enroll a passkey first.
+In every project, with or without the policy, somebody without a passkey who
+signed in only at a provider can set one up only when the provider's
+`auth_time` is in that sign-in. Otherwise the answer offers `redirect` to that
+provider once more, with the `reason` `proof_again`, and the server sends
+`max_age=0`. Another provider account is refused with
+`sign_in.provider_account_mismatch`, and a sign-in that is still not recent with
+`att.unmet_authentication_requirements`. `<zitadel-login>` shows all of this.
 A sign-in follows the policy of the release it started under. A session answers an
 authorization request without a sign-in only when its checks meet the policy of the
 release that serves the request; otherwise the user gets the sign-in step, a

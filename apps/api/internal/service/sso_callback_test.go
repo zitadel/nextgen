@@ -401,6 +401,7 @@ func ssoCallbackProvider(t *testing.T) (doc []byte, issuer string) {
 			payload, err := json.Marshal(map[string]any{
 				"iss": srv.URL, "aud": "client-1", "sub": "user-1",
 				"exp": now.Add(time.Hour).Unix(), "iat": now.Unix(), "nonce": "the-nonce",
+				"auth_time": 1767225600,
 			})
 			require.NoError(t, err)
 			signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: key}, (&jose.SignerOptions{}).WithHeader("kid", "k1"))
@@ -517,6 +518,7 @@ func TestSSOCallback_Process_StoresTheIdentity(t *testing.T) {
 			if tt.wantFailure == "" {
 				assert.Equal(t, "user-1", attempts.setResult.Subject)
 				assert.Equal(t, "connrev_1", attempts.setResult.ConnectionRevisionID)
+				assert.Equal(t, time.Unix(1767225600, 0).UTC(), attempts.setResult.AuthTime)
 			}
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)

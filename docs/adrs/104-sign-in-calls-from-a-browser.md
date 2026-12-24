@@ -164,6 +164,19 @@ is refused.
 Whoever holds a signed-in browser has proven nothing yet. Before such a sign-in
 adds a passkey, the person proves a credential again (ADR 097 §4.3).
 
+The same holds for a session at a provider, which may send a person back
+without asking them for anything. A provider sign-in counts for a new passkey
+only when the provider's `auth_time` is in this sign-in, or when it created the
+account (ADR 097 §4.5). Otherwise the answer offers that provider again, with
+the reason `proof_again`, and the server sends `max_age=0`, as it does whenever a
+known person proves themselves at a provider. Another provider account is
+refused with `sign_in.provider_account_mismatch`. When the provider still does
+not say that the person signed in just now, the call refuses with
+`att.unmet_authentication_requirements`, once, and records it. For the page's own
+`max_age` a provider sign-in counts from the return, as sessions count it today.
+ADR 097 §4.5, rule 4, wants the provider's `auth_time` there too, which is not
+built for either.
+
 ### 7. What a sign-up asks for comes from the user schema
 
 `createSignUp` without `attributes` answers `fields` as well. The user schema

@@ -172,6 +172,8 @@ export const de: Locale = {
   "sso-conflict.field.password": "Passwort",
   "sso-conflict.action.submit": "Anmelden",
   "sso-conflict.action.passkey": "Passkey verwenden",
+  "sso-again.title": "Bestätigen Sie, dass Sie es sind",
+  "sso-again.description": "Melden Sie sich erneut bei Ihrem Anbieter an, um fortzufahren",
   "sso.redirect.title": "Weiterleitung zum Anbieter…",
 
   // --- Passkey-Vorgang ---
@@ -194,6 +196,8 @@ export const de: Locale = {
     "Ihre Anmeldung konnte nicht fortgesetzt werden, weil dieser Browser das Anmelde-Cookie nicht gesendet hat. Laden Sie die Seite neu oder öffnen Sie die Anmeldeseite in einem eigenen Tab. Wenn das weiterhin passiert, erlauben Sie Cookies für diese Website.",
   "error.sso_user_schema_mismatch":
     "Dieses Konto kann sich nicht mit diesem Anbieter anmelden. Bitte versuche eine andere Anmeldeart oder wende dich an deine Administration.",
+  "error.sso_account_mismatch":
+    "Du hast bei deinem Anmeldeanbieter ein anderes Konto gewählt. Melde dich erneut mit dem Konto an, das du zuvor verwendet hast.",
   "error.sso_verified_unique_value_changed":
     "Dein Anmeldeanbieter hat diesen Wert bestätigt, daher kann er hier nicht geändert werden.",
   "error.sso_user_cannot_be_created":

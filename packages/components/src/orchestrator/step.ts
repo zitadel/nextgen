@@ -59,7 +59,7 @@ export type LoginStep = {
   /**
    * Which screen it is: `identifier`, `password`, `passkey-first`, `passkey`,
    * `passkey-enroll`, `register`, `register-password`, `register-passkey`,
-   * `register-sso`, `sso-conflict`, `consent` or `done`.
+   * `register-sso`, `sso-conflict`, `sso-again`, `consent` or `done`.
    */
   name: string;
   purpose: LoginPurpose;
