@@ -17,9 +17,8 @@ import (
 // credential the security handler lets through here, makes it theirs: their
 // personal team owns it from the start (ADR 094 §5). With no credential it is
 // the cloud sign-up's project, unowned until it is claimed. In a deployment
-// with cells a cell creates it, and claims a person's on the platform
-// (createOnCell, ADR 103 §11), or sends the client to the cell of the team's
-// default residency.
+// with cells the cell its residency names creates it, and claims a person's
+// on the platform (createOnCell, ADR 103 §11).
 func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectRequest, params api.CreateProjectParams) (api.CreateProjectRes, error) {
 	var (
 		project *domain.Project
@@ -31,9 +30,6 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		project, claimed, err = h.createOnCell(ctx, req, params)
 	} else {
 		project, claimed, err = h.createHere(ctx, req, params)
-	}
-	if elsewhere, ok := errors.AsType[createElsewhere](err); ok {
-		return createElsewhereResponse(ctx, elsewhere.cell), nil
 	}
 	if err != nil {
 		return nil, err
@@ -460,7 +456,7 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code,
 		domain.ErrProjectPasswordHashInvalid().Code,
 		domain.ErrProjectResidencyUnknown().Code, domain.ErrProjectResidencyUnsupported().Code,
-		domain.ErrProjectResidencyAnonymous().Code, domain.ErrProjectTeamAnonymous().Code:
+		domain.ErrProjectResidencyRequired().Code, domain.ErrProjectTeamAnonymous().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
 		domain.ErrProjectLastOwner(nil).Code:

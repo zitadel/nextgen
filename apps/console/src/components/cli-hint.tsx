@@ -32,17 +32,13 @@ export const EXAMPLE_ORIGIN = "http://localhost:3000";
  * `zitadel.json` and otherwise the hosted default, and never finds a running
  * local server by itself. A local server is recognised by its URL, so the
  * project is attached to the local admin's team as with `--server local`.
- * With a residency, the project is created in that cell, as the person
- * signed in to the CLI (root ADR 103 §11).
+ * With a residency, the project is created in that cell (root ADR 103 §11).
  */
 export function cliProjectCreate(server: string, residency?: string): string {
   const command = `${CLI} project create --origin ${EXAMPLE_ORIGIN}`;
   const named = server === DEFAULT_SERVER ? command : `${command} --server ${server}`;
   return residency ? `${named} --residency ${residency}` : named;
 }
-
-/** `login`: signs the person in to the CLI, which a command that acts as them needs. */
-export const CLI_LOGIN = `${CLI} login`;
 
 /**
  * How to change what a panel shows from the CLI: one sentence, and under it

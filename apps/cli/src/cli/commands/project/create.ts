@@ -46,6 +46,7 @@ import { givenPersonToken, type PersonToken, personTokenAt } from "@/cli/core/cr
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { reads, type Refused } from "@/cli/core/flags";
 import { Previewable } from "@/cli/core/previewable";
+import { Promptable } from "@/cli/core/promptable";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
@@ -180,13 +181,12 @@ const RESIDENCY = {
 /** What `--team` holds when it names a team by its id rather than its name. */
 const TEAM_ID = /^team_[A-Za-z0-9_-]+$/;
 
-/** How a residency is refused to a run that creates the project without a person. */
-const RESIDENCY_SIGNED_OUT_REFUSAL = {
-  code: "E_CREDENTIAL_MISSING",
-  message:
-    "Only a person who is signed in chooses a residency, and this run creates the project without a person on {server}",
-  hint: "Run `zitadel login` in a terminal first, or set ZITADEL_TOKEN to a personal access token, and leave out --anonymous. Without --residency, the project is created in the cell nearest to you.",
-  next: [{ id: "login" }],
+/** How a create is refused that names no cell on a server that has some, and cannot ask. */
+const RESIDENCY_REQUIRED_REFUSAL = {
+  code: "E_VALIDATION",
+  message: "Name the cell {server} keeps the project's data in",
+  hint: "The data stays in that cell for good, so none is chosen for you. Run the command again with --residency and one of its cells: {cells}.",
+  details: { server: "{server}", cells: "{cells}" },
 } as const satisfies Refusal;
 
 /** How a residency is refused by a server without cells. */
@@ -314,9 +314,11 @@ const PUBLIC_PREFIXES = ["NEXT_PUBLIC_", "NUXT_PUBLIC_", "VITE_", "PUBLIC_"] as 
  * the default one under `.zitadel/`, and the first `deploy` publishes it, so
  * what the server serves is always what the files say.
  */
-export default class ProjectCreate extends Telemetered(Previewable(ServerCommand(BaseCommand))) {
+export default class ProjectCreate extends Telemetered(
+  Promptable(Previewable(ServerCommand(BaseCommand))),
+) {
   static override description =
-    "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. Your personal team owns it at once, or the team --team names, one of the platform's you are an admin of; the credential needs the project.write scope. With neither credential, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.";
+    "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. Your personal team owns it at once, or the team --team names, one of the platform's you are an admin of; the credential needs the project.write scope. With neither credential, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.\n\nOn a server with cells, --residency names the one that keeps the project's data: a terminal is asked for it, and any other run without it is refused.";
   static override group = CommandGroups.projectSettings;
   static override groupOrder = 1;
 
@@ -325,7 +327,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     "<%= config.bin %> project create --name shop --origin http://localhost:5173 --preset passkey-first --server local",
     "<%= config.bin %> project create --origin http://localhost:3000 --residency us1",
     {
-      description: "Have a shared team you are an admin of own the project, in its default cell:",
+      description: "Have a shared team you are an admin of own the project:",
       command: '<%= config.bin %> project create --origin http://localhost:3000 --team "Acme Corp"',
     },
     {
@@ -368,11 +370,11 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       }),
       residency: Flags.custom<string>({ parse: reads(RESIDENCY) })({
         description:
-          "The cell the project's data is kept in, such as eu1 or us1: one the server lists. The project is created as you, so it cannot go with --anonymous. Without it, the project goes to the default cell of the team that owns it, else the one nearest to you.",
+          "The cell the project's data is kept in for good, such as eu1 or us1: one the server lists. Required on a server with cells, where a terminal is asked for it; a server without cells takes none.",
       }),
       team: nonBlankString({
         description:
-          "The team of the platform that owns the project, by its name or its id: one you are an admin of, such as your company's, in place of your personal team. The project is created as you, so it cannot go with --anonymous. Without --residency, the project goes to this team's default cell.",
+          "The team of the platform that owns the project, by its name or its id: one you are an admin of, such as your company's, in place of your personal team. The project is created as you, so it cannot go with --anonymous.",
       }),
     },
     { origin: { required: true }, team: { exclusive: ["anonymous"] } },
@@ -410,13 +412,13 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     refusePlainHttp(baseUrl);
     const owner = await this.ownerToken(flags.anonymous, baseUrl);
     this.refuseTeamWithoutPerson(flags.team, owner);
-    const placement = await this.placement(flags.residency, owner, baseUrl);
+    const { residency } = await this.placement(flags.residency, baseUrl);
     await this.preflight(await this.planned(project, flags), flags);
     return dryRunResult({
       verb: "create",
       topic: "project",
       id: this.nameOf(flags),
-      clause: `on ${this.meta.source ?? ""}${placement === undefined ? "" : ` in the cell ${placement.residency}`}${flags.team === undefined ? "" : ` for the team ${flags.team}`} ${
+      clause: `on ${this.meta.source ?? ""}${residency === undefined ? "" : ` in the cell ${residency}`}${flags.team === undefined ? "" : ` for the team ${flags.team}`} ${
         owner === undefined
           ? "without your credential"
           : owner.via === "ZITADEL_TOKEN"
@@ -468,7 +470,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     });
     this.ownedWith = owner?.via;
     this.refuseTeamWithoutPerson(flags.team, owner);
-    const placement = await this.placement(flags.residency, owner, baseUrl);
+    const { residency, residencies } = await this.placement(flags.residency, baseUrl);
     const teamId = await this.teamOf(flags.team, owner, baseUrl);
     await this.preflight(await this.planned(project, flags), flags);
     const ignored = await project.ignoreSecrets();
@@ -483,7 +485,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
           seed_defaults: false,
           ...(teamId === undefined ? {} : { team_id: teamId }),
         },
-        placement?.residency,
+        residency,
       )
       .catch(async (error: unknown) => {
         const misdirected = this.misdirected(error, server);
@@ -519,7 +521,6 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       created.team_id === undefined
         ? await this.attachToLocalAdmin(project, created, server)
         : { teamId: created.team_id };
-    const residencies = placement?.residencies ?? (await this.cellsOf(baseUrl));
     const region = this.regionOf(created.id, residencies);
     const deadline = ownership.teamId === undefined ? this.claimDeadline(created) : undefined;
 
@@ -627,58 +628,68 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   }
 
   /**
-   * Where `--residency` puts the project, checked before anything is made, as
-   * the server checks it: only a person names a residency, so the run must
-   * create the project as them, and the residency must be one of the cells
-   * the server lists. A dry run checks the same.
+   * The cell the project is created in, settled before anything is made. A
+   * server with cells creates no project without one, and nothing chooses it
+   * for the person: a run that names none asks at a terminal, and is refused
+   * anywhere else, a dry run included. When the cells cannot be read and none
+   * is named, the server's own answer to the create says so.
    *
-   * @param residency - The cell `--residency` names, if any.
-   * @param owner - The person's token the project is created with, if any.
+   * @param named - The cell `--residency` names, if any.
    * @param baseUrl - The address the CLI reaches the server at.
-   * @returns The residency and the server's cells, or undefined without
-   *   `--residency`.
-   * @throws {@link ZitadelError} When the run creates the project without a
-   *   person, the server has no cells, or none of them is the residency.
+   * @returns The cell, undefined on a server without cells, and the server's cells.
+   * @throws {@link ZitadelError} When the server has no cells and one is
+   *   named, or has cells and none of them is.
    */
   private async placement(
-    residency: string | undefined,
-    owner: PersonToken | undefined,
+    named: string | undefined,
     baseUrl: string,
-  ): Promise<{ residency: string; residencies: readonly Residency[] } | undefined> {
-    if (residency === undefined) {
-      return undefined;
-    }
+  ): Promise<{ residency: string | undefined; residencies: readonly Residency[] }> {
     const server = this.meta.source ?? "";
-    if (owner === undefined) {
-      throw refusalError(RESIDENCY_SIGNED_OUT_REFUSAL, { server });
-    }
-    const residencies = await this.projects(baseUrl).residencies();
+    const residencies =
+      named === undefined
+        ? await this.cellsOf(baseUrl)
+        : await this.projects(baseUrl).residencies();
     if (residencies.length === 0) {
-      throw refusalError(RESIDENCY_UNSUPPORTED_REFUSAL, { server });
+      if (named !== undefined) {
+        throw refusalError(RESIDENCY_UNSUPPORTED_REFUSAL, { server });
+      }
+      return { residency: undefined, residencies };
     }
-    if (
-      !residencies.some((cell) => {
-        return cell.id === residency;
-      })
-    ) {
-      const cells = residencies.map((cell) => {
-        return cell.id;
-      });
-      throw refusalError(RESIDENCY_UNKNOWN_REFUSAL, {
-        server,
-        residency,
-        cells: cells.join(", "),
-      });
+    const ids = residencies.map((cell) => {
+      return cell.id;
+    });
+    const cells = ids.join(", ");
+    if (named === undefined && (this.nonInteractive || this.meta.dryRun)) {
+      throw refusalError(RESIDENCY_REQUIRED_REFUSAL, { server, cells });
     }
-    return { residency, residencies };
+    if (named !== undefined && !ids.includes(named)) {
+      throw refusalError(RESIDENCY_UNKNOWN_REFUSAL, { server, residency: named, cells });
+    }
+    return { residency: named ?? (await this.askResidency(residencies)), residencies };
+  }
+
+  /**
+   * Asks which cell keeps the project's data, none preferred: it cannot be
+   * changed later.
+   *
+   * @param residencies - The server's cells.
+   * @returns The cell's id.
+   */
+  private async askResidency(residencies: readonly Residency[]): Promise<string> {
+    return this.ask.select({
+      name: "residency",
+      message: "Which region should keep the project's data? It cannot be changed later.",
+      flag: "--residency",
+      options: residencies.map((cell) => {
+        return { value: cell.id, label: escapeControlCharacters(cellLabel(cell)) };
+      }),
+    });
   }
 
   /**
    * A create the server answered `421 cell.misdirected`, as the refusal that
    * names the cell the project belongs in: one the run's address does not
-   * route to. Without `--residency` the server redirects the create to the
-   * cell of the team's default instead, and the request follows it. Any
-   * other failure as it is.
+   * route to. Any other failure as it is.
    *
    * @param error - What the create failed with.
    * @param server - The server it was sent to.
@@ -697,9 +708,9 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   }
 
   /**
-   * The cells of the server, for the project's region and whether an
-   * unclaimed project is deleted: none on a server without cells, and none
-   * when the list cannot be read, since the project exists either way.
+   * The cells of the server when the run names none: none on a server
+   * without cells, and none when the list cannot be read, since a server that
+   * has cells refuses the create itself then.
    *
    * @param baseUrl - The address the CLI reaches the server at.
    * @returns The cells.
@@ -733,10 +744,10 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     if (cell === undefined || residencies.length === 0) {
       return undefined;
     }
-    const jurisdiction = residencies.find((residency) => {
+    const listed = residencies.find((residency) => {
       return residency.id === cell;
-    })?.jurisdiction;
-    return { cell, label: jurisdiction ? `${cell} (${jurisdiction.toUpperCase()})` : cell };
+    });
+    return { cell, label: listed === undefined ? cell : cellLabel(listed) };
   }
 
   /**
@@ -1031,7 +1042,8 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   /**
    * Names the project's MCP endpoint in `.mcp.json`. The project and its files
    * are there already, and an agent can be connected by hand, so a failure,
-   * or a file that names another endpoint, is a warning.
+   * a file that cannot be read as JSON, or one that names another endpoint,
+   * is a warning.
    *
    * @param project - The folder's project.
    * @param server - The server it is on.
@@ -1045,15 +1057,18 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   ): Promise<{ written: boolean; warning?: string }> {
     try {
       const written = await project.connectMcpClient(server, projectId);
-      const other = await project.otherMcpEndpoint(server, projectId);
-      return other === undefined
-        ? { written }
-        : {
-            written,
-            warning: escapeControlCharacters(
-              `.mcp.json already points its "zitadel" server at ${other.configured}, so an agent started here talks to that endpoint rather than this project's. Change its url to ${other.own} if that is not meant.`,
-            ),
-          };
+      const left = await project.unconnectedMcpClient(server, projectId);
+      if (left === undefined) {
+        return { written };
+      }
+      return {
+        written,
+        warning: escapeControlCharacters(
+          left.configured === undefined
+            ? `.mcp.json is not a JSON object of MCP servers, so it was left as it is and no agent is connected to the project's MCP endpoint. Fix the file, then add a server "zitadel" with the url ${left.own}.`
+            : `.mcp.json already points its "zitadel" server at ${left.configured}, so an agent started here talks to that endpoint rather than this project's. Change its url to ${left.own} if that is not meant.`,
+        ),
+      };
     } catch (error) {
       if (isCancellation(error) || this.signal.aborted) {
         throw error;
@@ -1317,6 +1332,16 @@ function refusePlainHttp(baseUrl: string): void {
   if (sendsInClear(baseUrl)) {
     throw refusalError(PLAIN_HTTP_REFUSAL, { server: serverOf(baseUrl) });
   }
+}
+
+/**
+ * A cell as a person reads it: its id with its jurisdiction, as `us1 (US)`.
+ *
+ * @param cell - The cell, as the server lists it.
+ * @returns The label.
+ */
+function cellLabel(cell: Residency): string {
+  return cell.jurisdiction ? `${cell.id} (${cell.jurisdiction.toUpperCase()})` : cell.id;
 }
 
 /**

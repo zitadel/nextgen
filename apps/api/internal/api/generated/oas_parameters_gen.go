@@ -2513,8 +2513,8 @@ func decodeCreatePlatformUserPasskeyRegistrationParams(args [1]string, argsEscap
 // CreateProjectParams is parameters of createProject operation.
 type CreateProjectParams struct {
 	// The cell to create the project in, one that `listResidencies` (`GET /platform/residencies`) lists.
-	// Only a person who is signed in names one; without it their team's default residency is used. A
-	// project keeps its residency: it never moves to another cell.
+	// Required in a deployment with cells, with a credential and without one; a server without cells,
+	// which lists none, takes no residency. A project keeps its residency: it never moves to another cell.
 	Residency OptResidencyID `json:",omitempty,omitzero"`
 }
 

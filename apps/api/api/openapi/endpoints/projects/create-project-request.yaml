@@ -25,5 +25,4 @@ properties:
       The team of the platform that owns the project from the start: one the
       person whose token creates it is an active admin of, such as a company
       team, in place of their personal team. Only a person's token chooses
-      one. Without a `residency`, the project goes to this team's default
-      residency.
+      one.

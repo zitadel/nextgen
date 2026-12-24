@@ -7,9 +7,8 @@
 //                                            the document the platform imports
 //   node deploy/cells/bootstrap.mjs enroll   add the cell us1 and hand its join
 //                                            token to us1 in the state directory
-//   node deploy/cells/bootstrap.mjs setup    once us1 has joined: give the root's
-//                                            team the default residency us1, mint
-//                                            a personal access token, say what next
+//   node deploy/cells/bootstrap.mjs setup    once us1 has joined: mint the root a
+//                                            personal access token, say what next
 //
 // enroll and setup sign the root in as the console does: the platform's login
 // flow with the publishable key from /console/runtime.json, then the handoff
@@ -131,7 +130,7 @@ async function enroll() {
   );
 }
 
-/** Once us1 has joined: the root's team creates in us1, a PAT, and the next steps. */
+/** Once us1 has joined: a PAT for the root, and the next steps. */
 async function setup() {
   const session = await signIn();
   const residencies = await waitForResidency(CELL.id);
@@ -140,12 +139,6 @@ async function setup() {
   const personal = teams.find((t) => t.personal) ?? teams[0];
   if (!personal) {
     throw new Error("the root has no team: the platform's seed should have made its personal team");
-  }
-  const team = await session.call("GET", `/api/v1/platform/teams/${personal.id}`);
-  if (team.default_residency !== CELL.id) {
-    await session.call("PATCH", `/api/v1/platform/teams/${personal.id}`, {
-      default_residency: CELL.id,
-    });
   }
 
   let pat = existsSync(files.pat) ? readFileSync(files.pat, "utf8").trim() : "";
@@ -165,14 +158,14 @@ async function setup() {
 
   const login = readLogin();
   const cells = residencies
-    .map((r) => `${r.id} (${r.jurisdiction}${r.default ? ", the default" : ""})`)
+    .map((r) => `${r.id} (${r.jurisdiction}${r.platform ? ", the platform's" : ""})`)
     .join(", ");
   console.log(`
 The cells prototype serves at ${origin}: the platform with eu1, and us1.
 
   Cells:     ${cells}
   Console:   ${origin}/console/   ${login.email} / ${login.password}
-  Root team: ${personal.id}, default residency ${CELL.id}
+  Root team: ${personal.id}
   Root PAT:  ${pat}
 
 With the CLI (pnpm run cli -- … from this checkout), each in a folder of its own:
@@ -183,8 +176,8 @@ With the CLI (pnpm run cli -- … from this checkout), each in a folder of its o
 
 With curl, through the router:
   curl -s ${origin}/api/v1/platform/residencies
-  curl -s -X POST ${origin}/api/v1/projects -H 'X-Client-Region: us' -H 'content-type: application/json' -d '{"name":"in us1"}'
-  curl -s -X POST ${origin}/api/v1/projects -H 'content-type: application/json' -d '{"name":"in eu1"}'
+  curl -s -X POST '${origin}/api/v1/projects?residency=${CELL.id}' -H 'content-type: application/json' -d '{"name":"in us1"}'
+  curl -s -X POST '${origin}/api/v1/projects?residency=eu1' -H 'content-type: application/json' -d '{"name":"in eu1"}'
 
 Print this again: docker compose -f deploy/cells/docker-compose.yaml run --rm bootstrap`);
 }

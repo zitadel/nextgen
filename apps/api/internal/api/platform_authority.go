@@ -10,7 +10,6 @@ import (
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
-	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // platformAnswerFor bounds how long a cell may keep an answer (ADR 103 §6).
@@ -28,19 +27,17 @@ type LocalPlatformAuthority struct {
 	// question, one configured the same way.
 	security *SecurityHandler
 	pool     service.Statementer[service.AllStatements]
-	// builtinCell is the platform's built-in cell, where a person's project
-	// goes when their team names no residency. Set, a question about a
-	// person that names no project is answered with where they create
-	// (Principal.DefaultResidency, Answer.Residencies): the platform
-	// answering its cells.
-	builtinCell string
+	// answersPlacement has a question about a person that names no project
+	// answered with what a create may name (Principal.Teams,
+	// Answer.Residencies): the platform answering its cells.
+	answersPlacement bool
 }
 
 // WithPlacement has the authority answer a cell's question about a person
-// that names no project with where the person creates a project (ADR 103
-// §11): builtinCell is the platform's built-in cell.
-func (a *LocalPlatformAuthority) WithPlacement(builtinCell string) *LocalPlatformAuthority {
-	a.builtinCell = builtinCell
+// that names no project with the teams and the residencies the person may
+// name when they create one (ADR 103 §11).
+func (a *LocalPlatformAuthority) WithPlacement() *LocalPlatformAuthority {
+	a.answersPlacement = true
 	return a
 }
 
@@ -170,7 +167,7 @@ func (a *LocalPlatformAuthority) answer(ctx context.Context, credential *platfor
 		return nil, domain.ErrInternal(err).WithMessage("the platform could not read the person's roles")
 	}
 	answer.Principal.Active = set.Active
-	if projectID == "" && a.builtinCell != "" {
+	if projectID == "" && a.answersPlacement {
 		if err := a.placement(ctx, answer); err != nil {
 			return nil, err
 		}
@@ -187,9 +184,8 @@ func (a *LocalPlatformAuthority) answer(ctx context.Context, credential *platfor
 	return answer, nil
 }
 
-// placement adds to answer where its person creates a project: their
-// personal team's default residency, or the built-in cell; the teams a
-// create may name instead, with theirs; and the cells a create may name.
+// placement adds to answer what its person may name when they create a
+// project: the teams that could hold it, and the cells it could be kept in.
 func (a *LocalPlatformAuthority) placement(ctx context.Context, answer *cell.Answer) error {
 	stmts := a.pool.Statements()
 	teams, err := service.NewPlatformAccess(a.security.platformProjectID).HoldableTeams(ctx, stmts, answer.Principal.UserID)
@@ -197,23 +193,7 @@ func (a *LocalPlatformAuthority) placement(ctx context.Context, answer *cell.Ans
 		return domain.ErrInternal(err).WithMessage("the platform could not read the person's teams")
 	}
 	for _, team := range teams {
-		residency := team.DefaultResidency
-		if residency == "" {
-			residency = a.builtinCell
-		}
-		answer.Principal.Teams = append(answer.Principal.Teams, cell.Team{ID: team.ID, Admin: team.Admin, DefaultResidency: residency})
-	}
-	answer.Principal.DefaultResidency = a.builtinCell
-	team, err := stmts.GetPersonalTeamForUser(ctx, a.security.platformProjectID, answer.Principal.UserID)
-	switch {
-	case err == nil && team.DefaultResidency != "":
-		answer.Principal.DefaultResidency = team.DefaultResidency
-	case err != nil:
-		// No personal team: the create goes to the built-in cell, whose claim
-		// then refuses it as a claim does.
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
-			return domain.ErrInternal(err).WithMessage("the platform could not read the person's team")
-		}
+		answer.Principal.Teams = append(answer.Principal.Teams, cell.Team{ID: team.ID, Admin: team.Admin})
 	}
 	cells, err := stmts.ListCells(ctx)
 	if err != nil {

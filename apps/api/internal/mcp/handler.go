@@ -904,8 +904,6 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 		// result says so with its status.
 		if fields != nil && recorded.succeeded() && len(body) > 0 {
 			result = cut(op, body, fields)
-		} else if cell, ok := recorded.createsIn(); ok {
-			result = createdElsewhere(cell, recorded.header.Get("Location"))
 		} else {
 			result = recorded.result()
 		}
@@ -913,7 +911,7 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 			readDefaultProject(op, result, body, from.credential.ProjectID)
 		}
 		if recorded.status == http.StatusMisdirectedRequest {
-			s.pointToProjectEndpoint(result, inner)
+			s.pointToCell(result, inner)
 		}
 		refused := result.IsError
 		foldNotes(result)
@@ -922,11 +920,19 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 	}
 }
 
-// pointToProjectEndpoint tells the agent where the tools of a project this
-// endpoint's server does not hold are: another cell holds it, and serves them
-// at the project's own endpoint (ADR 103 §8). The platform relays no
-// project's data, so the person connects a client there.
-func (s *server) pointToProjectEndpoint(result *sdk.CallToolResult, inner *http.Request) {
+// pointToCell tells the agent how to go on after a call another cell serves
+// (ADR 103 §8, §11). A create in another residency is made at the
+// deployment's address, which this endpoint, calling the API in its own
+// process, does not go through. A project another cell holds has its tools at
+// its own endpoint: the platform relays no project's data, so the person
+// connects a client there.
+func (s *server) pointToCell(result *sdk.CallToolResult, inner *http.Request) {
+	if residency := inner.URL.Query().Get("residency"); residency != "" && inner.Method == http.MethodPost && inner.URL.Path == s.cfg.PathPrefix+"/projects" {
+		result.Content = append(result.Content, &sdk.TextContent{Text: fmt.Sprintf(
+			"Nothing was created, and calling createProject here with residency %s again is refused too: this endpoint creates projects only in its own cell. Have the person run zitadel project create --residency %s, signed in to this deployment.",
+			residency, residency)})
+		return
+	}
 	if s.cfg.ProjectEndpoint == "" {
 		return
 	}
@@ -1442,35 +1448,6 @@ func (r *recorder) Write(p []byte) (int, error) {
 // succeeded reports a 2xx answer, which an unwritten status is.
 func (r *recorder) succeeded() bool {
 	return r.status == 0 || (r.status >= 200 && r.status < 300)
-}
-
-// createsIn is the cell the API sends a createProject on to: the default
-// residency of the team that would own the project, another than the one that
-// answered (ADR 103 §11). It is the only redirect the API answers.
-func (r *recorder) createsIn() (cell string, ok bool) {
-	if r.status != http.StatusTemporaryRedirect {
-		return "", false
-	}
-	location, err := url.Parse(r.header.Get("Location"))
-	if err != nil {
-		return "", false
-	}
-	cell = location.Query().Get("residency")
-	return cell, cell != ""
-}
-
-// createdElsewhere is the answer to a createProject another cell serves. The
-// redirect is not followed: the request is made in this process, whose cell
-// the residency does not name, so the same call with residency would be
-// refused as misdirected. Only the deployment's address reaches that cell.
-func createdElsewhere(cell, location string) *sdk.CallToolResult {
-	return failure(map[string]any{
-		"status":    http.StatusTemporaryRedirect,
-		"message":   "Nothing was created: the team that would own the project keeps its projects in the cell " + cell + ", which this endpoint does not reach. Calling createProject again here with residency " + cell + " is refused too.",
-		"hint":      "Have the person run zitadel project create, signed in to this deployment: it creates the project in " + cell + ". Or have them send this request as POST to location on the deployment's address, with their token.",
-		"residency": cell,
-		"location":  location,
-	})
 }
 
 // result is the answer as a tool result: the response body as it came, or,

@@ -13,7 +13,7 @@
  *
  * A configuration someone wrote stays as it is: `project create` adds its server to a
  * file that names no server of that name, and leaves alone a file it cannot
- * read as JSON.
+ * read as JSON, which it warns about.
  */
 import { apiBaseUrl } from "@/lib/backend/transport";
 import { isObject, parseJsonOrUndefined, setJsonValue } from "@/lib/json";
@@ -121,18 +121,11 @@ export function mcpServerEntry(url: string): McpServerEntry {
  */
 export function upsertMcpServer(source: string | undefined, url: string): string {
   const entry = mcpServerEntry(url);
-  if (source === undefined || source.trim() === "") {
+  if (isBlank(source)) {
     return `${JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: entry } }, null, 2)}\n`;
   }
-  const parsed = parseJsonOrUndefined(source);
-  if (!isObject(parsed)) {
-    return source;
-  }
-  const servers = parsed.mcpServers;
-  if (servers !== undefined && !isObject(servers)) {
-    return source;
-  }
-  if (servers !== undefined && MCP_SERVER_NAME in servers) {
+  const servers = mcpServersOf(source);
+  if (servers === undefined || MCP_SERVER_NAME in servers) {
     return source;
   }
   return setJsonValue(source, MCP_CONFIG_FILE, ["mcpServers", MCP_SERVER_NAME], entry);
@@ -147,13 +140,42 @@ export function upsertMcpServer(source: string | undefined, url: string): string
  *   none, names one without a URL, or cannot be read as JSON.
  */
 export function configuredMcpUrl(source: string | undefined): string | undefined {
-  if (source === undefined) {
-    return undefined;
-  }
-  const parsed = parseJsonOrUndefined(source);
-  if (!isObject(parsed) || !isObject(parsed.mcpServers)) {
-    return undefined;
-  }
-  const entry = parsed.mcpServers[MCP_SERVER_NAME];
+  const entry = isBlank(source) ? undefined : mcpServersOf(source)?.[MCP_SERVER_NAME];
   return isObject(entry) && typeof entry.url === "string" ? entry.url : undefined;
+}
+
+/**
+ * Whether a client's configuration is one {@link upsertMcpServer} can add a
+ * server to: absent, empty, or a JSON object whose `mcpServers`, when it has
+ * them, are an object.
+ *
+ * @param source - The file's text, or `undefined` when there is none.
+ * @returns Whether it can be read.
+ */
+export function isMcpConfig(source: string | undefined): boolean {
+  return isBlank(source) || mcpServersOf(source) !== undefined;
+}
+
+/**
+ * @param source - The file's text, or `undefined` when there is none.
+ * @returns Whether there is nothing in it.
+ */
+function isBlank(source: string | undefined): source is undefined | "" {
+  return source === undefined || source.trim() === "";
+}
+
+/**
+ * The servers a client's configuration names.
+ *
+ * @param source - The file's text.
+ * @returns Its `mcpServers`, empty when it has none, or `undefined` when the
+ *   file cannot be read as a JSON object of servers.
+ */
+function mcpServersOf(source: string): Record<string, unknown> | undefined {
+  const parsed = parseJsonOrUndefined(source);
+  if (!isObject(parsed)) {
+    return undefined;
+  }
+  const { mcpServers = {} } = parsed;
+  return isObject(mcpServers) ? mcpServers : undefined;
 }

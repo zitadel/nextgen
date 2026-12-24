@@ -5,7 +5,7 @@ description: Connect a coding agent to your project through the server's MCP end
 
 The Zitadel server answers the Model Context Protocol (MCP) at `/api/v1/mcp`. MCP is how an AI agent, such as Claude Code or the Copilot agent in VS Code, finds and calls tools. Each operation of the [Zitadel API](/docs/reference/api) is one tool there, named by its operation ID. A tool call is the operation's own request, so it is authorized, validated and recorded like the same request over HTTP.
 
-The endpoint takes the credential the API takes: your project secret, or a person's token. The credential's scopes decide which tools an agent is shown. A project secret covers every scope, so its agent is shown every tool.
+The endpoint takes the credential the API takes: your project secret, or a person's token. The credential's scopes decide which tools an agent is shown. A project secret covers every scope, so at `/api/v1/mcp` its agent is shown every tool.
 
 A project in a region, whose id names it as `proj_us1_…` does, has an endpoint of its own: `/api/v1/projects/<project id>/mcp`. Connect with its project secret there. The shared `/api/v1/mcp` refuses the secret of a project outside the platform's region. The tools of a project's own endpoint act on that project alone, and leave out its members, role assignments and invitations; for those, [connect as yourself](#connect-as-yourself). A local or self-hosted server without regions (`proj_local_…`) takes every project secret at `/api/v1/mcp`.
 

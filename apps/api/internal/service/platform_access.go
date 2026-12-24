@@ -225,11 +225,9 @@ func (a PlatformAccess) TeamToHold(ctx context.Context, stmts AllStatements, use
 
 // HoldableTeams are the active teams of the platform userID sees, as
 // TeamToHold sees them (an active membership or a role on the team), with
-// whether they admin each and its default residency: the teams a create of
-// theirs may name to hold its project (ADR 054 §7). The platform answers a
-// cell with them, so the cell creates the project in the named team's
-// residency, or refuses the team as TeamToHold would, before anything exists
-// (ADR 103 §11).
+// whether they admin each: the teams a create of theirs may name to hold its
+// project (ADR 054 §7). The platform answers a cell with them, so the cell
+// refuses the team as TeamToHold would, before anything exists (ADR 103 §11).
 func (a PlatformAccess) HoldableTeams(ctx context.Context, stmts AllStatements, userID string) ([]domain.HoldableTeam, error) {
 	memberships, err := stmts.ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
 		Filter: database.And(
@@ -276,9 +274,8 @@ func (a PlatformAccess) HoldableTeams(ctx context.Context, stmts AllStatements, 
 			continue
 		}
 		teams = append(teams, domain.HoldableTeam{
-			ID:               team.ID,
-			Admin:            heldTeamRole(held, team.ID, now) == domain.ProjectRoleAdmin,
-			DefaultResidency: team.DefaultResidency,
+			ID:    team.ID,
+			Admin: heldTeamRole(held, team.ID, now) == domain.ProjectRoleAdmin,
 		})
 	}
 	return teams, nil

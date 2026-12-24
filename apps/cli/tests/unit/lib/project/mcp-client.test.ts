@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { describe, expect } from "vitest";
 
 import {
+  isMcpConfig,
   MCP_HEADERS_HELPER,
   mcpEndpointOf,
   mcpServerEntry,
@@ -108,6 +109,26 @@ describe("upsertMcpServer", () => {
     const first = upsertMcpServer(undefined, ENDPOINT);
 
     expect(upsertMcpServer(first, ENDPOINT)).toBe(first);
+  });
+});
+
+describe("isMcpConfig", () => {
+  it.each([
+    ["is absent", undefined],
+    ["is empty", "\n"],
+    ["names no servers", "{}"],
+    ["names other servers", ANOTHER_SERVER],
+  ])("reads a configuration that %s", (_, source) => {
+    expect(isMcpConfig(source)).toBe(true);
+  });
+
+  it.each([
+    ["is not JSON", "{ // a comment\n}"],
+    ["is cut short", "[1,2"],
+    ["is an array", "[]"],
+    ["holds mcpServers that are no object", '{"mcpServers":[]}'],
+  ])("does not read one that %s", (_, source) => {
+    expect(isMcpConfig(source)).toBe(false);
   });
 });
 

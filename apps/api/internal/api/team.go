@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -84,13 +83,6 @@ func (h *Handler) UpdateTeam(ctx context.Context, req *api.UpdateTeamRequest, pa
 	}
 	if name, ok := req.Name.Get(); ok {
 		input.Name = &name
-	}
-	if req.DefaultResidency.IsSet() {
-		residency, err := h.teamDefaultResidency(ctx, projectID, req.DefaultResidency)
-		if err != nil {
-			return nil, err
-		}
-		input.DefaultResidency = &residency
 	}
 	team, err := h.teamService.Update(ctx, input)
 	if err != nil {
@@ -204,39 +196,13 @@ func mapQueryTeamsToService(projectID string, req *api.QueryTeamsRequest) servic
 // teamResponse is the shared team body: createTeam, getTeam, updateTeam, and
 // every item in queryTeams answer with it.
 func teamResponse(team *domain.Team) *api.TeamResponse {
-	resp := &api.TeamResponse{
+	return &api.TeamResponse{
 		ID:        team.ID,
 		Name:      team.Name,
 		Status:    teamStatus(team.Status),
 		CreatedAt: team.CreatedAt,
 		UpdatedAt: team.UpdatedAt,
 	}
-	if team.DefaultResidency != "" {
-		resp.DefaultResidency = api.NewOptResidencyID(api.ResidencyID(team.DefaultResidency))
-	}
-	return resp
-}
-
-// teamDefaultResidency is the default residency an update sets on a team of
-// projectID, "" for null (ADR 103 §11): only a team of the platform project
-// has one, and it names an active cell of the platform.
-func (h *Handler) teamDefaultResidency(ctx context.Context, projectID string, field api.OptNilResidencyID) (string, error) {
-	if !h.platformHomed(projectID) || h.pool == nil {
-		return "", domain.ErrProjectResidencyUnsupported().WithMessage("Only a team of the platform keeps a default residency.")
-	}
-	residency, ok := field.Get()
-	if !ok {
-		return "", nil
-	}
-	residencies, err := service.NewCellService(h.pool, h.platformProjectID).Residencies(ctx, h.placement.Builtin)
-	if err != nil {
-		return "", err
-	}
-	known := service.ResidencyIDs(residencies)
-	if !slices.Contains(known, string(residency)) {
-		return "", domain.ErrProjectResidencyNotOneOf(known)
-	}
-	return string(residency), nil
 }
 
 func teamStatus(status domain.TeamStatus) api.TeamStatus {

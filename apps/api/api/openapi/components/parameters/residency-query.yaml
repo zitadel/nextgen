@@ -3,9 +3,10 @@ in: query
 required: false
 description: |
   The cell to create the project in, one that `listResidencies`
-  (`GET /platform/residencies`) lists. Only a person who is signed in names
-  one; without it their team's default residency is used. A project keeps
-  its residency: it never moves to another cell.
+  (`GET /platform/residencies`) lists. Required in a deployment with cells,
+  with a credential and without one; a server without cells, which lists
+  none, takes no residency. A project keeps its residency: it never moves to
+  another cell.
 schema:
   $ref: '../schemas/residency-id.yaml'
 example: eu1

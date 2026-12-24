@@ -1,14 +1,13 @@
 import { mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { json } from "node:stream/consumers";
 import { parseEnv } from "node:util";
 
 import { HttpResponse, http } from "msw";
 import type { SetupServer } from "msw/node";
 import { PROJECT_FILE_SCHEMA_REF } from "@zitadel/config/meta-schemas";
 import ignore from "ignore";
-import { describe, expect } from "vitest";
+import { describe, expect, vi } from "vitest";
 import { z } from "zod";
 
 import ProjectCreate from "@/cli/commands/project/create";
@@ -21,10 +20,13 @@ import type { StoredSignIn } from "@/lib/sign-in";
 import { SignInStore, signInsPath } from "@/lib/sign-in/store";
 import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { it } from "@tests/fixtures";
+import { asTerminal } from "@tests/fixtures/terminal";
 import { write } from "@tests/helpers/git-repo";
+import { answering } from "@tests/helpers/keyboard";
 import { aServerOf } from "@tests/helpers/local-server";
 import { aBinaryRecord } from "@tests/helpers/runtime-record";
 import { aSignIn } from "@tests/helpers/sign-in";
+import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { parseFlag } from "@tests/helpers/inputs";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpers/run-cli";
@@ -396,8 +398,8 @@ function signingInTheAdmin(server: SetupServer, { failing = false } = {}): void 
 
 /** The cells of a deployment with two, eu1 the platform's built-in one. */
 const CELLS = [
-  { id: "eu1", jurisdiction: "eu", default: true },
-  { id: "us1", jurisdiction: "us", default: false },
+  { id: "eu1", jurisdiction: "eu", platform: true },
+  { id: "us1", jurisdiction: "us", platform: false },
 ];
 
 /** What a create on a deployment with cells was sent. */
@@ -561,6 +563,24 @@ function signedOut(dir: string): NodeJS.ProcessEnv {
  */
 function signedIn(dir: string): NodeJS.ProcessEnv {
   return { XDG_CONFIG_HOME: join(dir, ".config"), ZITADEL_TOKEN: PERSON_TOKEN };
+}
+
+/**
+ * Creates the project as a person at a terminal, signed in by the shell. The
+ * built CLI bundles its own prompts, so a prompt can only be answered by
+ * running the command from source.
+ *
+ * @param dir - The test's directory.
+ */
+async function createAtTerminal(dir: string): Promise<void> {
+  vi.stubEnv("XDG_CONFIG_HOME", join(dir, ".config"));
+  vi.stubEnv("ZITADEL_TOKEN", PERSON_TOKEN);
+  await asTerminal(() => {
+    return ProjectCreate.run(
+      ["--cwd", dir, "--server", SERVER, "--origin", "http://localhost:3000"],
+      cliPackageRoot,
+    );
+  });
 }
 
 describe("project create", () => {
@@ -1005,6 +1025,39 @@ describe("project create", () => {
       expect(envelope.data.files).not.toContain(".mcp.json");
     });
 
+    it.for([
+      ["is not JSON", "{ // a comment\n}"],
+      ["holds no object", "[]"],
+      ["holds mcpServers that are no object", '{"mcpServers":[]}'],
+    ] as const)(
+      "warns when .mcp.json %s, leaves it and succeeds",
+      async ([, source], { dir, server }) => {
+        aServerCreatingProjects(server);
+        await writeFile(join(dir, ".mcp.json"), source);
+
+        const { envelope } = await create(dir);
+
+        expect(envelope.status).toBe("ok");
+        expect(envelope.warnings).toEqual([
+          expect.stringMatching(
+            /^\.mcp\.json is not a JSON object of MCP servers, so it was left as it is .+ add a server "zitadel" with the url .+\/api\/v1\/mcp\.$/,
+          ),
+        ]);
+        expect(envelope.data.files).not.toContain(".mcp.json");
+        expect(await readFile(join(dir, ".mcp.json"), "utf8")).toBe(source);
+      },
+    );
+
+    it("says nothing about an .mcp.json that is empty", async ({ dir, server }) => {
+      aServerCreatingProjects(server);
+      await writeFile(join(dir, ".mcp.json"), "\n");
+
+      const { envelope } = await create(dir);
+
+      expect(envelope.warnings).toEqual([]);
+      expect(envelope.data.files).toContain(".mcp.json");
+    });
+
     it("warns when .mcp.json connects to another endpoint", async ({ dir, server }) => {
       aServerCreatingProjects(server);
       await writeFile(
@@ -1293,13 +1346,23 @@ describe("project create", () => {
         { ZITADEL_TOKEN: PERSON_TOKEN },
         "without your credential",
       ],
-    ] as const)("says it would create the project %s %s", async ([, flags, env, how], { dir }) => {
-      const { envelope } = await createOn(SERVER, dir, ["--dry-run", ...flags], env);
+    ] as const)(
+      "says it would create the project %s %s",
+      async ([, flags, env, how], { dir, server }) => {
+        aServerCreatingProjects(server);
 
-      expect(envelope.data).toMatchObject({ title: expect.stringContaining(how) });
-    });
+        const { envelope } = await createOn(SERVER, dir, ["--dry-run", ...flags], env);
 
-    it("warns that the server was not asked whether it takes the credential", async ({ dir }) => {
+        expect(envelope.data).toMatchObject({ title: expect.stringContaining(how) });
+      },
+    );
+
+    it("warns that the server was not asked whether it takes the credential", async ({
+      dir,
+      server,
+    }) => {
+      aServerCreatingProjects(server);
+
       const { envelope } = await createOn(SERVER, dir, ["--dry-run"], {
         ZITADEL_TOKEN: PERSON_TOKEN,
       });
@@ -1626,92 +1689,95 @@ describe("project create", () => {
       },
     );
 
-    it("is refused to a run nobody signed in for", async ({ dir, server }) => {
-      aDeploymentWithCells(server);
-
-      const { envelope } = await createOn(SERVER, dir, ["--residency", "us1"], signedOut(dir));
-
-      expect(envelope).toMatchObject({
-        status: "error",
-        code: "E_CREDENTIAL_MISSING",
-        message: `Only a person who is signed in chooses a residency, and this run creates the project without a person on ${SERVER}`,
-      });
-    });
-
-    it("is refused with --anonymous, which creates the project without a person", async ({
+    it("creates an unclaimed project in the cell for a run nobody signed in for", async ({
       dir,
       server,
     }) => {
       const sent = aDeploymentWithCells(server);
 
-      const { envelope } = await createOn(
-        SERVER,
-        dir,
-        ["--residency", "us1", "--anonymous"],
-        signedIn(dir),
-      );
+      const { envelope } = await createOn(SERVER, dir, ["--residency", "us1"], signedOut(dir));
 
-      expect(envelope).toMatchObject({ status: "error", code: "E_CREDENTIAL_MISSING" });
-      expect(sent).toEqual([]);
+      expect(sent).toEqual([{ residency: "us1", authorization: null }]);
+      expect(envelope).toMatchObject({ status: "ok", data: { region: "us1" } });
     });
 
-    // On a real socket: msw repeats a redirected request without its body.
-    it("follows the server to the cell of the team's default without --residency", async ({
-      dir,
-      serve,
-    }) => {
-      const creates: Array<Record<string, unknown>> = [];
-      const url = await serve(async (req, res) => {
-        const answer = (status: number, body: unknown) => {
-          res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
-        };
-        if (!req.url?.startsWith("/api/v1/projects") || req.url.endsWith("/evaluate")) {
-          answer(200, { residencies: CELLS });
-          return;
-        }
-        const body = (await json(req)) as Record<string, unknown>;
-        creates.push({ path: req.url, authorization: req.headers.authorization, body });
-        if (!req.url.includes("residency=")) {
-          res.writeHead(307, { location: "/api/v1/projects?residency=us1" }).end();
-          return;
-        }
-        answer(201, {
-          id: "proj_us1_01JZCELLPROJECT0000000000",
-          name: body.name,
-          project_secret: PROJECT_SECRET,
-          preview_secret: PREVIEW_SECRET,
-          origins: body.origins,
-          created_at: "2026-01-01T00:00:00.000Z",
-          claimed: true,
-          team_id: "team_mine",
-        });
-      });
-
-      const { envelope } = await createOn(url, dir, [], signedIn(dir));
-
-      const sent = {
-        authorization: `Bearer ${PERSON_TOKEN}`,
-        body: expect.objectContaining({
-          origins: [{ pattern: "http://localhost:3000", kind: "primary" }],
-        }),
-      };
-      expect(creates).toEqual([
-        { ...sent, path: "/api/v1/projects" },
-        { ...sent, path: "/api/v1/projects?residency=us1" },
-      ]);
-      expect(creates[1]?.body).toEqual(creates[0]?.body);
-      expect(envelope).toMatchObject({
-        status: "ok",
-        data: { region: "us1", team_id: "team_mine" },
-      });
-    });
-
-    it("creates nothing for a run nobody signed in for", async ({ dir, server }) => {
+    it("goes with --anonymous", async ({ dir, server }) => {
       const sent = aDeploymentWithCells(server);
 
-      await createOn(SERVER, dir, ["--residency", "us1"], signedOut(dir));
+      await createOn(SERVER, dir, ["--residency", "us1", "--anonymous"], signedIn(dir));
 
-      expect(sent).toEqual([]);
+      expect(sent).toEqual([{ residency: "us1", authorization: null }]);
+    });
+
+    it.for([
+      ["as the person", [], signedIn],
+      ["with nobody signed in", [], signedOut],
+      ["with --anonymous", ["--anonymous"], signedIn],
+      ["on a dry run", ["--dry-run"], signedIn],
+      ["for a team", ["--team", COMPANY_TEAM.id], signedIn],
+    ] as const)(
+      "is required on a server with cells %s, and nothing is created without it",
+      async ([, flags, env], { dir, server }) => {
+        const sent = aDeploymentWithCells(server);
+
+        const { envelope } = await createOn(SERVER, dir, [...flags], env(dir));
+
+        expect(envelope).toMatchObject({
+          status: "error",
+          code: "E_VALIDATION",
+          message: `Name the cell ${SERVER} keeps the project's data in`,
+          hint: expect.stringContaining("one of its cells: eu1, us1."),
+        });
+        expect(sent).toEqual([]);
+        await expect(stat(join(dir, "zitadel.json"))).rejects.toThrow();
+      },
+    );
+
+    it("asks a person at a terminal, with no cell chosen for them", async ({ dir, server }) => {
+      const sent = aDeploymentWithCells(server);
+      const person = answering("us1");
+
+      await createAtTerminal(dir);
+
+      expect(person.asked()).toEqual([
+        "Which region should keep the project's data? It cannot be changed later.",
+      ]);
+      expect(person.options()).toEqual([["eu1", "us1"]]);
+      expect(sent).toEqual([{ residency: "us1", authorization: `Bearer ${PERSON_TOKEN}` }]);
+    });
+
+    it("asks nothing on a server without cells", async ({ dir, server }) => {
+      const sent = aDeploymentWithCells(server, { cells: [] });
+      const person = answering();
+
+      await createAtTerminal(dir);
+
+      expect(person.asked()).toEqual([]);
+      expect(sent).toEqual([{ residency: null, authorization: `Bearer ${PERSON_TOKEN}` }]);
+    });
+
+    it("leaves the refusal to the server when its cells cannot be read", async ({
+      dir,
+      server,
+    }) => {
+      aDeploymentWithCells(server, {
+        refusal: {
+          status: 400,
+          body: { code: "proj.residency_required", message: "Send it with one of: eu1, us1." },
+        },
+      });
+      server.use(
+        http.get("*/api/v1/platform/residencies", () => {
+          return HttpResponse.json({ code: "x", message: "no" }, { status: 404 });
+        }),
+      );
+
+      const { envelope } = await createOn(SERVER, dir, [], signedIn(dir));
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        message: expect.stringContaining("one of: eu1, us1."),
+      });
     });
 
     it("is refused by a server without cells", async ({ dir, server }) => {
@@ -2000,7 +2066,7 @@ describe("project create", () => {
     it("reports the claim deadline the server answers", async ({ dir, server }) => {
       aDeploymentWithCells(server, { answer: { claim_deadline: "2026-01-15T00:00:00Z" } });
 
-      const { envelope } = await createOn(SERVER, dir, [], signedOut(dir));
+      const { envelope } = await createOn(SERVER, dir, ["--residency", "us1"], signedOut(dir));
 
       expect(envelope.data).toMatchObject({ claim_deadline: "2026-01-15T00:00:00.000Z" });
     });
@@ -2019,7 +2085,7 @@ describe("project create", () => {
     it("names its region on a deployment with cells", async ({ dir, server }) => {
       aDeploymentWithCells(server, { answer: { claim_deadline: "2026-01-15T00:00:00Z" } });
 
-      const { envelope } = await createOn(SERVER, dir, [], signedOut(dir));
+      const { envelope } = await createOn(SERVER, dir, ["--residency", "us1"], signedOut(dir));
 
       expect(envelope.data).toMatchObject({ region: "us1" });
     });
@@ -2045,6 +2111,8 @@ describe("project create", () => {
           SERVER,
           "--origin",
           "http://localhost:3000",
+          "--residency",
+          "us1",
         ],
         signedOut(dir),
       );

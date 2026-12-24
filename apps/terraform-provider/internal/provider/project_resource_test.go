@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -16,64 +15,56 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
-// TestProjectIsCreatedInItsTeamsCell creates a project whose team keeps its
-// projects in another cell. The API redirects the create there, and the
-// provider sends it again as it was: with the token, the user agent and the
-// body, and once more only.
-func TestProjectIsCreatedInItsTeamsCell(t *testing.T) {
-	const project = `"id":"proj_us1_1","name":"Acme","origins":[],"created_at":"2026-12-22T08:00:00Z"`
-	type request struct{ target, credential, userAgent, body string }
-	var creates []request
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		answer := func(status int, body string) {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(status)
-			_, _ = w.Write([]byte(body))
-		}
-		if r.Method == http.MethodPatch && strings.HasSuffix(r.URL.Path, "/projects/proj_us1_1") {
-			answer(http.StatusOK, `{`+project+`,"updated_at":"2026-12-22T08:00:00Z"}`)
-			return
-		}
-		if r.Method != http.MethodPost {
-			// Whose the token is: a person's, that may not read who.
-			answer(http.StatusForbidden, `{"code":"auth.scope_insufficient","message":"the token lacks user.read"}`)
-			return
-		}
-		body, _ := io.ReadAll(r.Body)
-		creates = append(creates, request{r.URL.RequestURI(), r.Header.Get("Authorization"), r.UserAgent(), string(body)})
-		if !r.URL.Query().Has("residency") {
-			w.Header().Set("Location", "/api/v1/projects?residency=us1")
-			w.WriteHeader(http.StatusTemporaryRedirect)
-			return
-		}
-		answer(http.StatusCreated, `{`+project+`,"project_secret":"secret","preview_secret":"preview","claimed":true}`)
-	}))
-	t.Cleanup(server.Close)
+// TestProjectIsCreatedInItsResidency creates a project in the cell its
+// configuration names, and one on a server without cells, which is asked for
+// none.
+func TestProjectIsCreatedInItsResidency(t *testing.T) {
+	for _, tt := range []struct{ name, residency, id, target string }{
+		{name: "in a cell", residency: "us1", id: "proj_us1_01M9A4M28BGASK74HRPCH1KEW2", target: "/api/v1/projects?residency=us1"},
+		{name: "without cells", id: "proj_local_01M9A4M28BGASK74HRPCH1KEW2", target: "/api/v1/projects"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			project := `"id":"` + tt.id + `","name":"Acme","origins":[],"created_at":"2026-12-22T08:00:00Z"`
+			var creates []string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				answer := func(status int, body string) {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(status)
+					_, _ = w.Write([]byte(body))
+				}
+				switch {
+				case r.Method == http.MethodPatch && strings.HasSuffix(r.URL.Path, "/projects/"+tt.id):
+					answer(http.StatusOK, `{`+project+`,"updated_at":"2026-12-22T08:00:00Z"}`)
+				case r.Method == http.MethodPost:
+					creates = append(creates, r.URL.RequestURI())
+					answer(http.StatusCreated, `{`+project+`,"project_secret":"secret","preview_secret":"preview","claimed":true}`)
+				default:
+					// Whose the token is: a person's, that may not read who.
+					answer(http.StatusForbidden, `{"code":"auth.scope_insufficient","message":"the token lacks user.read"}`)
+				}
+			}))
+			t.Cleanup(server.Close)
+			config := map[string]any{"name": "Acme"}
+			if tt.residency != "" {
+				config["residency"] = tt.residency
+			}
 
-	created := applyProject(t, server.URL, "header.payload.signature", "Acme")
+			created := applyProject(t, server.URL, "header.payload.signature", config)
 
-	if created["id"] != "proj_us1_1" || created["project_secret"] != "secret" {
-		t.Errorf("the state holds %v, want the project the other cell created", created)
-	}
-	if len(creates) != 2 {
-		t.Fatalf("the project was asked for %d times, want 2: %v", len(creates), creates)
-	}
-	if want := []string{"/api/v1/projects", "/api/v1/projects?residency=us1"}; !slices.Equal([]string{creates[0].target, creates[1].target}, want) {
-		t.Errorf("created at %q then %q, want %q", creates[0].target, creates[1].target, want)
-	}
-	creates[1].target = creates[0].target
-	if creates[0] != creates[1] {
-		t.Errorf("the redirected create is %+v, want it as it was: %+v", creates[1], creates[0])
-	}
-	if creates[0].credential != "Bearer header.payload.signature" || !strings.HasPrefix(creates[0].userAgent, "terraform-provider-zitadel/") || !strings.Contains(creates[0].body, `"Acme"`) {
-		t.Errorf("the create was sent as %+v", creates[0])
+			if created["id"] != tt.id || created["residency"] != tt.residency {
+				t.Errorf("the state holds %v, want %s in %q", created, tt.id, tt.residency)
+			}
+			if !slices.Equal(creates, []string{tt.target}) {
+				t.Errorf("created at %q, want once at %q", creates, tt.target)
+			}
+		})
 	}
 }
 
-// applyProject creates a zitadel_project named name as Terraform's apply does,
+// applyProject creates a zitadel_project of attributes as Terraform's apply does,
 // through the provider's own server configured with url and token, and returns
 // the text attributes of the state it leaves.
-func applyProject(t *testing.T, url, token, name string) map[string]string {
+func applyProject(t *testing.T, url, token string, attributes map[string]any) map[string]string {
 	t.Helper()
 	ctx := context.Background()
 	server, err := providerserver.NewProtocol6WithError(New("test")())()
@@ -121,7 +112,7 @@ func applyProject(t *testing.T, url, token, name string) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	config := object(schema, map[string]any{"name": name})
+	config := object(schema, attributes)
 	planned, err := server.PlanResourceChange(ctx, &tfprotov6.PlanResourceChangeRequest{
 		TypeName: "zitadel_project", PriorState: &none, ProposedNewState: config, Config: config,
 	})

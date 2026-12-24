@@ -7,7 +7,7 @@ additionalProperties: false
 required:
   - id
   - jurisdiction
-  - default
+  - platform
 properties:
   id:
     $ref: ../../components/schemas/residency-id.yaml
@@ -15,8 +15,9 @@ properties:
     type: string
     description: Where the cell keeps its projects' data, such as `eu` or `us`.
     example: eu
-  default:
+  platform:
     type: boolean
     description: |
-      Whether this is the platform's built-in cell: where a person's project
-      goes when their team names no default residency.
+      Whether this is the platform's built-in cell: the platform's own data,
+      such as the people and teams that manage projects, is kept in its
+      jurisdiction, whichever cell a project is in.

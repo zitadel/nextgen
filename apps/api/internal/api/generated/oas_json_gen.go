@@ -54927,11 +54927,27 @@ func (s CreateProjectBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ProjResidencyAnonymousCreateProjectBadRequest:
+	case ProjResidencyRequiredCreateProjectBadRequest:
 		e.FieldStart("code")
-		e.Str("proj.residency_anonymous")
+		e.Str("proj.residency_required")
 		{
-			s := s.ProjResidencyAnonymous
+			s := s.ProjResidencyRequired
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjResidencyUnknownCreateProjectBadRequest:
+		e.FieldStart("code")
+		e.Str("proj.residency_unknown")
+		{
+			s := s.ProjResidencyUnknown
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -55032,8 +55048,11 @@ func (s *CreateProjectBadRequest) Decode(d *jx.Decoder) error {
 				case "proj.name_invalid":
 					s.Type = ProjNameInvalidCreateProjectBadRequest
 					found = true
-				case "proj.residency_anonymous":
-					s.Type = ProjResidencyAnonymousCreateProjectBadRequest
+				case "proj.residency_required":
+					s.Type = ProjResidencyRequiredCreateProjectBadRequest
+					found = true
+				case "proj.residency_unknown":
+					s.Type = ProjResidencyUnknownCreateProjectBadRequest
 					found = true
 				case "proj.residency_unsupported":
 					s.Type = ProjResidencyUnsupportedCreateProjectBadRequest
@@ -55078,8 +55097,12 @@ func (s *CreateProjectBadRequest) Decode(d *jx.Decoder) error {
 		if err := s.ProjNameInvalid.Decode(d); err != nil {
 			return err
 		}
-	case ProjResidencyAnonymousCreateProjectBadRequest:
-		if err := s.ProjResidencyAnonymous.Decode(d); err != nil {
+	case ProjResidencyRequiredCreateProjectBadRequest:
+		if err := s.ProjResidencyRequired.Decode(d); err != nil {
+			return err
+		}
+	case ProjResidencyUnknownCreateProjectBadRequest:
+		if err := s.ProjResidencyUnknown.Decode(d); err != nil {
 			return err
 		}
 	case ProjResidencyUnsupportedCreateProjectBadRequest:
@@ -136011,55 +136034,6 @@ func (s *OptNilRequestAPIEventActorType) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes ResidencyID as json.
-func (o OptNilResidencyID) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	if o.Null {
-		e.Null()
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes ResidencyID from json.
-func (o *OptNilResidencyID) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptNilResidencyID to nil")
-	}
-	if d.Next() == jx.Null {
-		if err := d.Null(); err != nil {
-			return err
-		}
-
-		var v ResidencyID
-		o.Value = v
-		o.Set = true
-		o.Null = true
-		return nil
-	}
-	o.Set = true
-	o.Null = false
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptNilResidencyID) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptNilResidencyID) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes RoleAssignmentCreatedEventActorType as json.
 func (o OptNilRoleAssignmentCreatedEventActorType) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -138987,21 +138961,21 @@ func (s *OptProjPreviewNotLiveDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes ProjResidencyAnonymousDetails as json.
-func (o OptProjResidencyAnonymousDetails) Encode(e *jx.Encoder) {
+// Encode encodes ProjResidencyRequiredDetails as json.
+func (o OptProjResidencyRequiredDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
 		return
 	}
 	o.Value.Encode(e)
 }
 
-// Decode decodes ProjResidencyAnonymousDetails from json.
-func (o *OptProjResidencyAnonymousDetails) Decode(d *jx.Decoder) error {
+// Decode decodes ProjResidencyRequiredDetails from json.
+func (o *OptProjResidencyRequiredDetails) Decode(d *jx.Decoder) error {
 	if o == nil {
-		return errors.New("invalid: unable to decode OptProjResidencyAnonymousDetails to nil")
+		return errors.New("invalid: unable to decode OptProjResidencyRequiredDetails to nil")
 	}
 	o.Set = true
-	o.Value = make(ProjResidencyAnonymousDetails)
+	o.Value = make(ProjResidencyRequiredDetails)
 	if err := o.Value.Decode(d); err != nil {
 		return err
 	}
@@ -139009,14 +138983,48 @@ func (o *OptProjResidencyAnonymousDetails) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s OptProjResidencyAnonymousDetails) MarshalJSON() ([]byte, error) {
+func (s OptProjResidencyRequiredDetails) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptProjResidencyAnonymousDetails) UnmarshalJSON(data []byte) error {
+func (s *OptProjResidencyRequiredDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProjResidencyUnknownDetails as json.
+func (o OptProjResidencyUnknownDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ProjResidencyUnknownDetails from json.
+func (o *OptProjResidencyUnknownDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptProjResidencyUnknownDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(ProjResidencyUnknownDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptProjResidencyUnknownDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptProjResidencyUnknownDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -158076,17 +158084,17 @@ func (s *ProjPreviewNotLiveDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *ProjResidencyAnonymous) Encode(e *jx.Encoder) {
+func (s *ProjResidencyRequired) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
 // encodeFields encodes fields.
-func (s *ProjResidencyAnonymous) encodeFields(e *jx.Encoder) {
+func (s *ProjResidencyRequired) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("code")
-		e.Str("proj.residency_anonymous")
+		e.Str("proj.residency_required")
 	}
 	{
 		e.FieldStart("message")
@@ -158100,16 +158108,16 @@ func (s *ProjResidencyAnonymous) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfProjResidencyAnonymous = [3]string{
+var jsonFieldsNameOfProjResidencyRequired = [3]string{
 	0: "code",
 	1: "message",
 	2: "details",
 }
 
-// Decode decodes ProjResidencyAnonymous from json.
-func (s *ProjResidencyAnonymous) Decode(d *jx.Decoder) error {
+// Decode decodes ProjResidencyRequired from json.
+func (s *ProjResidencyRequired) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode ProjResidencyAnonymous to nil")
+		return errors.New("invalid: unable to decode ProjResidencyRequired to nil")
 	}
 	var requiredBitSet [1]uint8
 
@@ -158154,7 +158162,7 @@ func (s *ProjResidencyAnonymous) Decode(d *jx.Decoder) error {
 		}
 		return nil
 	}); err != nil {
-		return errors.Wrap(err, "decode ProjResidencyAnonymous")
+		return errors.Wrap(err, "decode ProjResidencyRequired")
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
@@ -158171,8 +158179,8 @@ func (s *ProjResidencyAnonymous) Decode(d *jx.Decoder) error {
 				bitIdx := bits.TrailingZeros8(result)
 				fieldIdx := i*8 + bitIdx
 				var name string
-				if fieldIdx < len(jsonFieldsNameOfProjResidencyAnonymous) {
-					name = jsonFieldsNameOfProjResidencyAnonymous[fieldIdx]
+				if fieldIdx < len(jsonFieldsNameOfProjResidencyRequired) {
+					name = jsonFieldsNameOfProjResidencyRequired[fieldIdx]
 				} else {
 					name = strconv.Itoa(fieldIdx)
 				}
@@ -158193,27 +158201,27 @@ func (s *ProjResidencyAnonymous) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s *ProjResidencyAnonymous) MarshalJSON() ([]byte, error) {
+func (s *ProjResidencyRequired) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ProjResidencyAnonymous) UnmarshalJSON(data []byte) error {
+func (s *ProjResidencyRequired) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
 // Encode implements json.Marshaler.
-func (s ProjResidencyAnonymousDetails) Encode(e *jx.Encoder) {
+func (s ProjResidencyRequiredDetails) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
 // encodeFields implements json.Marshaler.
-func (s ProjResidencyAnonymousDetails) encodeFields(e *jx.Encoder) {
+func (s ProjResidencyRequiredDetails) encodeFields(e *jx.Encoder) {
 	for k, elem := range s {
 		e.FieldStart(k)
 
@@ -158223,10 +158231,10 @@ func (s ProjResidencyAnonymousDetails) encodeFields(e *jx.Encoder) {
 	}
 }
 
-// Decode decodes ProjResidencyAnonymousDetails from json.
-func (s *ProjResidencyAnonymousDetails) Decode(d *jx.Decoder) error {
+// Decode decodes ProjResidencyRequiredDetails from json.
+func (s *ProjResidencyRequiredDetails) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode ProjResidencyAnonymousDetails to nil")
+		return errors.New("invalid: unable to decode ProjResidencyRequiredDetails to nil")
 	}
 	m := s.init()
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
@@ -158244,21 +158252,209 @@ func (s *ProjResidencyAnonymousDetails) Decode(d *jx.Decoder) error {
 		m[string(k)] = elem
 		return nil
 	}); err != nil {
-		return errors.Wrap(err, "decode ProjResidencyAnonymousDetails")
+		return errors.Wrap(err, "decode ProjResidencyRequiredDetails")
 	}
 
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s ProjResidencyAnonymousDetails) MarshalJSON() ([]byte, error) {
+func (s ProjResidencyRequiredDetails) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ProjResidencyAnonymousDetails) UnmarshalJSON(data []byte) error {
+func (s *ProjResidencyRequiredDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ProjResidencyUnknown) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProjResidencyUnknown) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("proj.residency_unknown")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfProjResidencyUnknown = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes ProjResidencyUnknown from json.
+func (s *ProjResidencyUnknown) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProjResidencyUnknown to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProjResidencyUnknown")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfProjResidencyUnknown) {
+					name = jsonFieldsNameOfProjResidencyUnknown[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProjResidencyUnknown) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProjResidencyUnknown) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s ProjResidencyUnknownDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s ProjResidencyUnknownDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes ProjResidencyUnknownDetails from json.
+func (s *ProjResidencyUnknownDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProjResidencyUnknownDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProjResidencyUnknownDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProjResidencyUnknownDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProjResidencyUnknownDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -179466,15 +179662,15 @@ func (s *Residency) encodeFields(e *jx.Encoder) {
 		e.Str(s.Jurisdiction)
 	}
 	{
-		e.FieldStart("default")
-		e.Bool(s.Default)
+		e.FieldStart("platform")
+		e.Bool(s.Platform)
 	}
 }
 
 var jsonFieldsNameOfResidency = [3]string{
 	0: "id",
 	1: "jurisdiction",
-	2: "default",
+	2: "platform",
 }
 
 // Decode decodes Residency from json.
@@ -179508,17 +179704,17 @@ func (s *Residency) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"jurisdiction\"")
 			}
-		case "default":
+		case "platform":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
-				s.Default = bool(v)
+				s.Platform = bool(v)
 				if err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"default\"")
+				return errors.Wrap(err, "decode field \"platform\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -205152,17 +205348,10 @@ func (s *TeamPayload) encodeFields(e *jx.Encoder) {
 			s.Name.Encode(e)
 		}
 	}
-	{
-		if s.DefaultResidency.Set {
-			e.FieldStart("default_residency")
-			s.DefaultResidency.Encode(e)
-		}
-	}
 }
 
-var jsonFieldsNameOfTeamPayload = [2]string{
+var jsonFieldsNameOfTeamPayload = [1]string{
 	0: "name",
-	1: "default_residency",
 }
 
 // Decode decodes TeamPayload from json.
@@ -205182,16 +205371,6 @@ func (s *TeamPayload) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
-			}
-		case "default_residency":
-			if err := func() error {
-				s.DefaultResidency.Reset()
-				if err := s.DefaultResidency.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"default_residency\"")
 			}
 		default:
 			return d.Skip()
@@ -205735,21 +205914,14 @@ func (s *TeamResponse) encodeFields(e *jx.Encoder) {
 		e.FieldStart("updated_at")
 		json.EncodeDateTime(e, s.UpdatedAt)
 	}
-	{
-		if s.DefaultResidency.Set {
-			e.FieldStart("default_residency")
-			s.DefaultResidency.Encode(e)
-		}
-	}
 }
 
-var jsonFieldsNameOfTeamResponse = [6]string{
+var jsonFieldsNameOfTeamResponse = [5]string{
 	0: "id",
 	1: "name",
 	2: "status",
 	3: "created_at",
 	4: "updated_at",
-	5: "default_residency",
 }
 
 // Decode decodes TeamResponse from json.
@@ -205818,16 +205990,6 @@ func (s *TeamResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"updated_at\"")
-			}
-		case "default_residency":
-			if err := func() error {
-				s.DefaultResidency.Reset()
-				if err := s.DefaultResidency.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"default_residency\"")
 			}
 		default:
 			return d.Skip()
@@ -210145,22 +210307,6 @@ func (s UpdateTeamBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case ProjResidencyUnsupportedUpdateTeamBadRequest:
-		e.FieldStart("code")
-		e.Str("proj.residency_unsupported")
-		{
-			s := s.ProjResidencyUnsupported
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case ReqInvalidUpdateTeamBadRequest:
 		e.FieldStart("code")
 		e.Str("req.invalid")
@@ -210222,9 +210368,6 @@ func (s *UpdateTeamBadRequest) Decode(d *jx.Decoder) error {
 				case "evt.invalid":
 					s.Type = EvtInvalidUpdateTeamBadRequest
 					found = true
-				case "proj.residency_unsupported":
-					s.Type = ProjResidencyUnsupportedUpdateTeamBadRequest
-					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidUpdateTeamBadRequest
 					found = true
@@ -210247,10 +210390,6 @@ func (s *UpdateTeamBadRequest) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case EvtInvalidUpdateTeamBadRequest:
 		if err := s.EvtInvalid.Decode(d); err != nil {
-			return err
-		}
-	case ProjResidencyUnsupportedUpdateTeamBadRequest:
-		if err := s.ProjResidencyUnsupported.Decode(d); err != nil {
 			return err
 		}
 	case ReqInvalidUpdateTeamBadRequest:
@@ -210660,17 +210799,10 @@ func (s *UpdateTeamRequest) encodeFields(e *jx.Encoder) {
 			s.Name.Encode(e)
 		}
 	}
-	{
-		if s.DefaultResidency.Set {
-			e.FieldStart("default_residency")
-			s.DefaultResidency.Encode(e)
-		}
-	}
 }
 
-var jsonFieldsNameOfUpdateTeamRequest = [2]string{
+var jsonFieldsNameOfUpdateTeamRequest = [1]string{
 	0: "name",
-	1: "default_residency",
 }
 
 // Decode decodes UpdateTeamRequest from json.
@@ -210690,16 +210822,6 @@ func (s *UpdateTeamRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
-			}
-		case "default_residency":
-			if err := func() error {
-				s.DefaultResidency.Reset()
-				if err := s.DefaultResidency.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"default_residency\"")
 			}
 		default:
 			return d.Skip()

@@ -36,6 +36,7 @@ type projectResource struct {
 type projectResourceModel struct {
 	ID            types.String       `tfsdk:"id"`
 	Name          types.String       `tfsdk:"name"`
+	Residency     types.String       `tfsdk:"residency"`
 	SeedDefaults  types.Bool         `tfsdk:"seed_defaults"`
 	PasswordHash  *passwordHashModel `tfsdk:"password_hash"`
 	ProjectSecret types.String       `tfsdk:"project_secret"`
@@ -77,6 +78,18 @@ func (r *projectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				MarkdownDescription: "The name of the project.",
 				Required:            true,
 				Validators:          []validator.String{noSurroundingSpace()},
+			},
+			"residency": schema.StringAttribute{
+				MarkdownDescription: "The cell the project's data is kept in, such as `eu1` or `us1`: one that " +
+					"`GET /platform/residencies` lists. Required to create a project in a deployment with cells; a " +
+					"server without cells lists none and takes none. A project never moves to another cell, so a " +
+					"change creates another project.",
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.RequiresReplaceIfConfigured(),
+				},
 			},
 			"seed_defaults": schema.BoolAttribute{
 				MarkdownDescription: "Whether the project starts with a default user schema and login flow. " +
@@ -208,16 +221,21 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 		resp.Diagnostics.AddError("Cannot create the project", err.Error())
 		return
 	}
+	params := api.CreateProjectParams{}
+	if residency := plan.Residency.ValueString(); residency != "" {
+		params.Residency = api.NewOptResidencyID(api.ResidencyID(residency))
+	}
 	created, err := successResponse[*api.CreateProjectResponse](r.data.client.CreateProject(ctx, &api.CreateProjectRequest{
 		Name:         plan.Name.ValueString(),
 		Origins:      []api.ProjectOrigin{},
 		SeedDefaults: api.NewOptBool(plan.SeedDefaults.ValueBool()),
-	}, api.CreateProjectParams{}))
+	}, params))
 	if err != nil {
 		resp.Diagnostics.AddError("Cannot create the project", err.Error())
 		return
 	}
 	plan.ID = types.StringValue(created.ID)
+	plan.Residency = residencyOf(created.ID)
 	plan.ProjectSecret = types.StringValue(created.ProjectSecret)
 	plan.PreviewSecret = types.StringValue(created.PreviewSecret)
 	plan.CreatedAt = rfc3339Value(created.CreatedAt)
@@ -323,6 +341,7 @@ func (r *projectResource) ImportState(ctx context.Context, req resource.ImportSt
 
 func (m *projectResourceModel) setFromAPI(p *api.ProjectResponse) {
 	m.ID = types.StringValue(p.ID)
+	m.Residency = residencyOf(p.ID)
 	m.Name = types.StringValue(p.Name)
 	m.CreatedAt = rfc3339Value(p.CreatedAt)
 	if policy, ok := p.PasswordHash.Get(); ok {
@@ -330,6 +349,17 @@ func (m *projectResourceModel) setFromAPI(p *api.ProjectResponse) {
 	} else {
 		m.PasswordHash = nil
 	}
+}
+
+// residencyOf is the cell the id of a project names, proj_<cell>_<ulid>:
+// null for a server without cells, whose ids name the cell local, and for a
+// project from before ids named one.
+func residencyOf(projectID string) types.String {
+	parts := strings.Split(projectID, "_")
+	if len(parts) != 3 || parts[1] == "local" {
+		return types.StringNull()
+	}
+	return types.StringValue(parts[1])
 }
 
 func (m *passwordHashModel) toAPI() api.PasswordHashPolicy {

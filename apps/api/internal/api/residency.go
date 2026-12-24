@@ -4,13 +4,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/http"
-	"net/url"
 	"slices"
+	"strings"
 
 	slogctx "github.com/veqryn/slog-context"
 
-	"github.com/zitadel/nextgen/api/client"
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/cell"
@@ -26,12 +24,12 @@ type CellPlacement struct {
 	// cell's side: it creates a project only when the project's residency is
 	// Self, and completes a person's claim on the platform.
 	Self string
-	// Builtin is the platform's built-in cell, the residency of a team that
-	// names none, for the residencies the platform lists.
+	// Builtin is the platform's built-in cell, marked among the residencies
+	// the platform lists.
 	Builtin string
-	// Gate says whether Self still takes new projects, which an anonymous
-	// create asks: no credential brings the platform's list of the cells it
-	// creates in. Nil takes every one.
+	// Gate says whether Self still takes new projects and which cells do,
+	// which an anonymous create asks: no credential brings the platform's
+	// list of them. Nil takes every one.
 	Gate CellGate
 }
 
@@ -51,8 +49,8 @@ func (h *Handler) WithCellPlacement(placement CellPlacement) *Handler {
 }
 
 // ListResidencies lists the cells a project can be created in: the
-// platform's active cells, the built-in one marked as the default. A server
-// without a platform project has none.
+// platform's active cells, the built-in one marked. A server without a
+// platform project has none.
 func (h *Handler) ListResidencies(ctx context.Context) (api.ListResidenciesRes, error) {
 	out := make([]api.Residency, 0)
 	if h.platformProjectID == "" || h.pool == nil {
@@ -63,42 +61,36 @@ func (h *Handler) ListResidencies(ctx context.Context) (api.ListResidenciesRes, 
 		return nil, err
 	}
 	for _, r := range residencies {
-		out = append(out, api.Residency{ID: api.ResidencyID(r.CellID), Jurisdiction: r.Jurisdiction, Default: r.Default})
+		out = append(out, api.Residency{ID: api.ResidencyID(r.CellID), Jurisdiction: r.Jurisdiction, Platform: r.Platform})
 	}
 	return &api.ListResidenciesResponse{Residencies: out}, nil
 }
 
-// createOnCell is CreateProject on a cell (ADR 103 §11). An anonymous
-// project is created here, the cell the client reached, and stays unclaimed.
-// A person's project is created in the cell its residency names, or the
-// default residency of the team that will hold it: the team the create names
-// (ADR 054 §7), else their personal team. Another cell creates nothing: it
-// answers a residency the request names 421 naming its cell, and a default
-// with [createElsewhere], which CreateProject sends the client on to. This
-// cell creates it, then completes the claim on the platform: a credential the
-// platform refuses drops the project and answers 401. A create that names a
-// team drops it on any failed claim, answering the failure, since only this
-// claim attaches the named team; without one, any other failure keeps it
-// unclaimed, to be claimed later with its secret.
+// createOnCell is CreateProject on a cell (ADR 103 §11). The request names
+// the project's residency, signed in or not, and only that cell creates it:
+// refuseResidency answers every other request. An anonymous project stays
+// unclaimed. A person's is held by the team the create names (ADR 054 §7),
+// else their personal team: this cell creates it, then completes the claim
+// on the platform. A credential the platform refuses drops the project and
+// answers 401. A create that names a team drops it on any failed claim,
+// answering the failure, since only this claim attaches the named team;
+// without one, any other failure keeps it unclaimed, to be claimed later
+// with its secret.
 func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectRequest, params api.CreateProjectParams) (*domain.Project, bool, error) {
 	origins, seedDefaults := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true)
-	residency, named := params.Residency.Get()
-	teamID := string(req.TeamID.Or(""))
+	residency, teamID := string(params.Residency.Or("")), string(req.TeamID.Or(""))
 	if _, signedIn := projectCreator(ctx); !signedIn {
-		if named {
-			return nil, false, domain.ErrProjectResidencyAnonymous()
-		}
 		if teamID != "" {
 			return nil, false, domain.ErrProjectTeamAnonymous()
 		}
-		if err := h.placement.refuseClosed(ctx); err != nil {
+		if err := h.placement.refuseAnonymous(ctx, residency); err != nil {
 			return nil, false, err
 		}
 		project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults)
 		return project, false, err
 	}
 	credential, answer := platformBearerOf(ctx)
-	if err := h.placement.refuseElsewhere(answer, string(residency), named, teamID); err != nil {
+	if err := h.placement.refusePerson(answer, residency, teamID); err != nil {
 		return nil, false, err
 	}
 	project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults)
@@ -142,100 +134,74 @@ func (h *Handler) dropUnheld(ctx context.Context, projectID, failure string) {
 	}
 }
 
-// refuseClosed refuses an anonymous create while this cell takes no new
-// projects (a draining or retired cell). A person's create is held to the
-// platform's list of residencies by refuseElsewhere instead.
-func (p CellPlacement) refuseClosed(ctx context.Context) error {
-	if p.Gate == nil {
-		return nil
-	}
-	takes, residencies, err := p.Gate.TakesNewProjects(ctx)
-	if err != nil {
-		slog.WarnContext(ctx, "the platform could not say whether this cell takes new projects; creating the project", slogctx.Err(err))
-	}
-	if takes {
-		return nil
-	}
-	return domain.ErrProjectCellClosed(p.Self, residencies)
-}
-
-// refuseElsewhere refuses a person's create this cell does not serve: a
-// residency, named, or the default of the team that will hold the project
-// (teamID's, from answer.Principal.Teams, else the personal team's,
-// answer.Principal.DefaultResidency), that is not one of the cells the
-// platform takes new projects in (answer.Residencies: its active cells, so
-// not a draining one), or one of another cell. A named one is 421 naming its
-// cell: the request said where it goes and still came here, so sending it
-// again changes nothing. The team's default is [createElsewhere]: neither the
-// client nor the edge could know it. A teamID the person may not have hold a
-// project is refused as the platform would refuse it
-// (domain.ChooseTeamToHold), whatever the residency.
-func (p CellPlacement) refuseElsewhere(answer *cell.Answer, residency string, named bool, teamID string) error {
-	target := residency
-	if answer != nil {
-		defaultResidency := answer.Principal.DefaultResidency
-		if teamID != "" {
-			team, err := domain.ChooseTeamToHold(holdableTeams(answer.Principal.Teams), teamID)
-			if err != nil {
-				return err
-			}
-			defaultResidency = team.DefaultResidency
-		}
-		if !named {
-			target = defaultResidency
-		}
-		if target != "" && len(answer.Residencies) > 0 && !slices.Contains(answer.Residencies, target) {
-			if named {
-				return domain.ErrProjectResidencyNotOneOf(answer.Residencies)
-			}
-			return domain.ErrProjectDefaultResidencyClosed(target, answer.Residencies)
+// refuseAnonymous refuses a create without a person this cell does not
+// serve: a residency refuseResidency refuses, or this cell's own while it
+// takes no new projects (a draining or retired cell).
+func (p CellPlacement) refuseAnonymous(ctx context.Context, residency string) error {
+	takes, residencies := true, []string(nil)
+	if p.Gate != nil {
+		var err error
+		if takes, residencies, err = p.Gate.TakesNewProjects(ctx); err != nil {
+			slog.WarnContext(ctx, "the platform could not say which cells take new projects", slogctx.Err(err))
 		}
 	}
-	if target == "" || target == p.Self {
-		return nil
+	if err := p.refuseResidency(residency, residencies); err != nil {
+		return err
 	}
-	if !named {
-		return createElsewhere{cell: target}
+	if !takes {
+		return residencyUnknown(residencies)
 	}
-	return domain.ErrResidencyOfAnotherCell(target)
+	return nil
 }
 
-// createElsewhere is a create that names no residency and belongs in cell, the
-// default of the team that will hold the project. CreateProject answers it
-// with a redirect, so it never reaches a client as an error.
-type createElsewhere struct{ cell string }
-
-func (e createElsewhere) Error() string {
-	return "the project is created in the cell " + e.cell + ", its team's default residency"
-}
-
-// createQueryKey is the context key of the query a create was sent with.
-type createQueryKey struct{}
-
-// withCreateQuery keeps the query of a request for createElsewhereResponse:
-// the generated server hands the handler only the parameters the spec names.
-func withCreateQuery(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && r.URL.RawQuery != "" {
-			r = r.WithContext(context.WithValue(r.Context(), createQueryKey{}, r.URL.Query()))
+// refusePerson refuses a person's create this cell does not serve: a teamID
+// the person may not have hold a project, as the platform would refuse it
+// (domain.ChooseTeamToHold), whatever the residency, or a residency
+// refuseResidency refuses.
+func (p CellPlacement) refusePerson(answer *cell.Answer, residency, teamID string) error {
+	if answer == nil {
+		return p.refuseResidency(residency, nil)
+	}
+	if teamID != "" {
+		if _, err := domain.ChooseTeamToHold(holdableTeams(answer.Principal.Teams), teamID); err != nil {
+			return err
 		}
-		next.ServeHTTP(w, r)
-	})
+	}
+	return p.refuseResidency(residency, answer.Residencies)
 }
 
-// createElsewhereResponse sends the client to the same create with its
-// residency named, which the edge routes to that cell (ADR 103 §11). 307 has
-// it repeat the POST with its body, and is not kept, since a team's default
-// can change. The Location names no host, so the client returns to the
-// address it used, with its credential. The request it repeats names a
-// residency, so a cell that cannot serve it answers 421 and never redirects.
-func createElsewhereResponse(ctx context.Context, cell string) *api.CreateProjectTemporaryRedirect {
-	query := url.Values{}
-	if sent, ok := ctx.Value(createQueryKey{}).(url.Values); ok {
-		query = sent
+// refuseResidency refuses a create that names no residency, one the platform
+// takes no new projects in, or another cell's, which is 421 naming that cell.
+// known are the platform's active cells, so not a draining one; empty when
+// the platform did not say.
+func (p CellPlacement) refuseResidency(residency string, known []string) error {
+	switch {
+	case residency == "":
+		return residencyRequired(known)
+	case len(known) > 0 && !slices.Contains(known, residency):
+		return residencyUnknown(known)
+	case residency != p.Self:
+		return domain.ErrResidencyOfAnotherCell(residency)
 	}
-	query.Set("residency", cell)
-	return &api.CreateProjectTemporaryRedirect{Location: client.PathPrefix + "/projects?" + query.Encode()}
+	return nil
+}
+
+// residencyRequired is [domain.ErrProjectResidencyRequired] naming known, the
+// residencies the platform offers.
+func residencyRequired(known []string) error {
+	if len(known) == 0 {
+		return domain.ErrProjectResidencyRequired()
+	}
+	return domain.ErrProjectResidencyRequired().WithMessage("A project is created in the cell its residency names. Send the request again with ?residency= and one of: " + strings.Join(known, ", ") + ".")
+}
+
+// residencyUnknown is [domain.ErrProjectResidencyUnknown] naming known, the
+// residencies the platform offers.
+func residencyUnknown(known []string) error {
+	if len(known) == 0 {
+		return domain.ErrProjectResidencyUnknown()
+	}
+	return domain.ErrProjectResidencyUnknown().WithMessage("The residency names no cell a project can be created in. Choose one of: " + strings.Join(known, ", ") + ".")
 }
 
 // holdableTeams are the teams of the platform's answer as
@@ -243,7 +209,7 @@ func createElsewhereResponse(ctx context.Context, cell string) *api.CreateProjec
 func holdableTeams(teams []cell.Team) []domain.HoldableTeam {
 	out := make([]domain.HoldableTeam, 0, len(teams))
 	for _, team := range teams {
-		out = append(out, domain.HoldableTeam{ID: team.ID, Admin: team.Admin, DefaultResidency: team.DefaultResidency})
+		out = append(out, domain.HoldableTeam{ID: team.ID, Admin: team.Admin})
 	}
 	return out
 }

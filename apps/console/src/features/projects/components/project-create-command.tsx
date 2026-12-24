@@ -1,17 +1,16 @@
 import { useId, useState } from "react";
 
-import { CLI_LOGIN, cliProjectCreate } from "@/components/cli-hint";
+import { cliProjectCreate } from "@/components/cli-hint";
 import { MONO_VALUE } from "@/components/typography";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { InlineCode } from "@/components/ui/inline-code";
 import { trackEvent } from "@/addon/analytics";
 import { serverOrigin } from "@/api/server-origin";
 import { useAsync } from "@/hooks/use-async";
-import { fetchResidencyChoice, type ResidencyChoice } from "@/features/residencies/api";
+import { fetchResidencies } from "@/features/residencies/api";
 import { DataLocation } from "@/features/residencies/components/data-location";
 import { ResidencySelect } from "@/features/residencies/components/residency-select";
-import { cellLabel } from "@/features/residencies/model";
+import { cellLabel, hasCells, type Residency } from "@/features/residencies/model";
 
 /**
  * The CLI's `project create` command, naming this console's server, with its
@@ -20,12 +19,11 @@ import { cellLabel } from "@/features/residencies/model";
  * On a deployment with cells (`features/residencies/model.ts`) a region picker
  * comes first, and the command carries the cell chosen as `--residency`. The
  * console holds no credential that could create the project itself (Console
- * ADR 0002), so the choice travels in the command: the CLI checks it against
- * the cells the platform lists and creates the project as the person signed
- * in to it, which is why the picker says to sign in there first. It starts
- * from the personal team's default region, else the platform's default cell.
- * The console's screens are behind sign-in, so the picker is only ever shown
- * to a person who is signed in. Without cells there is no picker and no flag.
+ * ADR 0002), so the choice travels in the command, and the CLI checks it
+ * against the cells the platform lists. The picker starts empty: a region is
+ * required and never changes, so nothing is chosen for the person. Until they
+ * choose, the command names none, and the CLI asks for it. Without cells
+ * there is no picker and no flag.
  *
  * Wraps rather than scrolls: a `--server` origin can outrun its box, and the
  * button copies the command whole either way. `wrap-anywhere` breaks at a
@@ -35,14 +33,15 @@ import { cellLabel } from "@/features/residencies/model";
 export function ProjectCreateCommand() {
   // Decoration, never a gate: the command shows at once, and a failed read
   // leaves it without a region (`fetchResidencies`).
-  const choice = useAsync(fetchResidencyChoice, null, []);
-  const [picked, setPicked] = useState<string>();
-  const residency = choice ? (picked ?? choice.initial) : undefined;
+  const residencies = useAsync(fetchResidencies, [], []) ?? [];
+  const [residency, setResidency] = useState<string>();
   const command = cliProjectCreate(serverOrigin(), residency);
 
   return (
     <div className="flex flex-col gap-4">
-      {choice && <RegionField choice={choice} value={residency} onValueChange={setPicked} />}
+      {hasCells(residencies) && (
+        <RegionField residencies={residencies} value={residency} onValueChange={setResidency} />
+      )}
       <div className="flex items-start gap-2 rounded-md border border-border bg-muted pr-1 pl-3">
         <span aria-hidden className={`py-1.5 ${MONO_VALUE} text-muted-foreground`}>
           $
@@ -70,11 +69,11 @@ export function ProjectCreateCommand() {
  * kept there and what the platform keeps wherever the project is.
  */
 function RegionField({
-  choice,
+  residencies,
   value,
   onValueChange,
 }: {
-  choice: ResidencyChoice;
+  residencies: readonly Residency[];
   value: string | undefined;
   onValueChange: (residency: string) => void;
 }) {
@@ -84,20 +83,15 @@ function RegionField({
       <FieldLabel htmlFor={id}>Region</FieldLabel>
       <ResidencySelect
         id={id}
-        residencies={choice.residencies}
+        residencies={residencies}
         value={value}
         onValueChange={onValueChange}
         className="w-full"
       />
-      {value && (
-        <DataLocation
-          region={cellLabel(value, choice.residencies)}
-          residencies={choice.residencies}
-        />
-      )}
+      {value && <DataLocation region={cellLabel(value, residencies)} residencies={residencies} />}
       <p className="text-xs leading-4 text-muted-foreground">
-        The region can’t be changed later. The CLI creates the project as you, so sign in with{" "}
-        <InlineCode>{CLI_LOGIN}</InlineCode> first.
+        Every project needs a region, and it can’t be changed later.
+        {!value && " The command asks for it if you don’t choose one here."}
       </p>
     </Field>
   );

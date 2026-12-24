@@ -1020,9 +1020,11 @@ its `headersHelper` reads the project secret from `.zitadel/secret` for Claude
 Code, and its `headers` name `${ZITADEL_PROJECT_SECRET}` for a client that
 fills it from its environment. `project create` adds its server to a
 `.mcp.json` that names others, keeping their entries, and leaves alone one
-that already names `zitadel` or is not a JSON object. A session the developer
-starts in the app later sees the endpoint's tools once they approve the
-server. You have a shell, so keep using the CLI: `api <operationId>` calls the
+that already names `zitadel` or is not a JSON object. It warns when an entry
+`zitadel` points elsewhere, and when the file cannot be read as a JSON object
+of servers: no agent is connected then, so fix the file and add a server
+`zitadel` with the url the warning names. A session the developer starts in
+the app later sees the endpoint's tools once they approve the server. You have a shell, so keep using the CLI: `api <operationId>` calls the
 same operations and its output costs your context less.
 
 `start` reuses a server already running in the directory only when it is the
@@ -1436,8 +1438,8 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
   with `E_AUTH` and asks for the id). A name that matches no team is
   `E_NOT_FOUND`; a team you do not belong to, or that is deactivated, is
   `E_NOT_FOUND` too, and one you belong to without being its admin `E_AUTH`;
-  nothing is created in each case. Without `--residency` the project goes to
-  that team's default cell; `--residency` wins over it. `--team` with
+  nothing is created in each case. A team has no region of its own, so the
+  project still needs `--residency` on a server with cells. `--team` with
   `--anonymous` is refused by the flag parser, and `--team` on a run nobody
   signed in for fails with `E_CREDENTIAL_MISSING`, before anything is
   created. The credential needs `project.write`: the sign-in's consent page
@@ -1519,16 +1521,14 @@ project's console, and records the owning team in the project's own
 project. On a deployment with cells the cell deletes a project nobody claimed
 at that deadline, and `data.region` names the cell the project's data is kept
 in; a server without cells deletes nothing and has no region.
-`project create --residency <cell>` creates the project in that cell: only a
-person who is signed in chooses one (`login`, or `ZITADEL_TOKEN`), so it fails
-with `E_CREDENTIAL_MISSING` and `next_commands` holding `login` when nobody is.
-The cell must be one the server lists, and a server without cells takes none
-(`E_VALIDATION`, nothing created). The project is created as that person and
-their team holds it at once, so `data.team_id` is set and there is nothing to
-claim. Without `--residency`, a signed-in create goes to the default cell of
-the team that will own it (`--team`'s, else the personal team's), wherever the
-address leads, and needs no second run: read `data.region` for the cell it
-landed in.
+`project create --residency <cell>` creates the project in that cell, signed in
+or not (`--anonymous` too). On a server with cells the residency is required,
+and nothing chooses it for you: a terminal is asked for it, and any other run without it, a dry run included, fails with
+`E_VALIDATION`, creates nothing and names the cells in `details.cells`. The
+project's data stays in that cell for good, so ask the developer which region
+they want rather than pick one, then run the command again with it. The cell
+must be one the server lists, and a server without cells, such as a local one,
+takes none (`E_VALIDATION`, nothing created).
 For a project on the hosted cloud, `status` and `doctor` read the owning team
 from `.zitadel/secret` alone and ask the server nothing: the server does not
 name a project's team to its secret. A project claimed from another machine

@@ -121,7 +121,7 @@ its password and skips the restart scenarios; that is part of the try-out.
 
 This is the experiment: count the steps and the files.
 
-1. Add `{ "id": "au1", "jurisdiction": "au", "region": "australia-southeast1", "nearest": false }`
+1. Add `{ "id": "au1", "jurisdiction": "au", "region": "australia-southeast1" }`
    to `deploy/cells/cells.json`, regenerate the URL map and give `au1` its
    service in `apps/api/cmd/cloud-router/cellsrouter_test.go`
    ([Add a cell](../../cells/README.md#add-a-cell), which also says why it is
@@ -130,7 +130,6 @@ This is the experiment: count the steps and the files.
    `set-secrets.sh au1`.
 3. Add `au1` on the platform, store its join token and deploy it: step 5
    above, with `au1` and `au` for `us1` and `us`.
-4. Once it serves, set `"nearest": true`, regenerate and `tofu apply`.
 
 ## Tear it down
 
