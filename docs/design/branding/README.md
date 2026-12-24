@@ -2,15 +2,15 @@
 
 Notes for how the login UI is themed and laid out relative to the step payload.
 
-**Product strategy (where a customization lives):** [`customization-strategy.md`](customization-strategy.md) and [ADR 057](../../adrs/057-login-customization-categories.md). Read that first when the question is *page wrapper vs widget knob vs Liquid vs flow*.
+**Product strategy (where a customization lives):** [`customization-strategy.md`](customization-strategy.md) and [ADR 057](../../adrs/057-login-customization-categories.md). Read that first when the question is *page wrapper vs widget knob vs Liquid vs settings*.
 
-**Contract (source of truth):** [`../flowengine/flow-engine-nodes.md`](../flowengine/flow-engine-nodes.md), the shipped Branding spec under [`api/openapi/endpoints/branding/`](../../../apps/api/api/openapi/endpoints/branding/), [`../flowengine/template-security.md`](../flowengine/template-security.md).
+**Contract (source of truth):** the step the component builds from a sign-in's answer ([`packages/components/src/orchestrator/step.ts`](../../../packages/components/src/orchestrator/step.ts)), the shipped Branding spec under [`api/openapi/endpoints/branding/`](../../../apps/api/api/openapi/endpoints/branding/), [`../flowengine/template-security.md`](../flowengine/template-security.md).
 
 **This folder:** notes on how the component applies that contract (the branding object, `--zl-*` tokens, Liquid layout checks). Details live in the files linked below.
 
 ```mermaid
 graph LR
-    S[Step JSON] --> L[Liquid]
+    S[Step] --> L[Liquid]
     B[Branding] --> L
     L --> X[Markup]
     B --> O[Orchestrator]
@@ -21,7 +21,7 @@ graph LR
 
 ## Responsibility split
 
-1. **Step JSON** (`fields`, `actions`, `gates`, `sso_providers`, `challenge`, `error`): capability data, stable keys, labels via `text_key`. No UI chrome in this layer.
+1. **Step** (`fields`, `actions`, `sso_providers`, `challenge`, `error`): capability data, stable keys, labels via `text_key`. No UI chrome in this layer.
 
 2. **`branding.liquid_template`:** which `<zl-*>` elements appear and in what order. Pure structure — no `<style>` blocks or `:host` rules.
 
@@ -33,7 +33,7 @@ graph LR
 
 ## Invariants
 
-Liquid output uses `<zl-*>` tags, not raw form controls. User-facing strings use `text_key` and `| t`. Templates must not emit `<style>` blocks — theming is orchestrator-owned. Liquid safety: [`../flowengine/template-security.md`](../flowengine/template-security.md). Required fields/gates: [`validator.md`](validator.md) plus `{% mandatory_gates %}`.
+Liquid output uses `<zl-*>` tags, not raw form controls. User-facing strings use `text_key` and `| t`. Templates must not emit `<style>` blocks — theming is orchestrator-owned. Liquid safety: [`../flowengine/template-security.md`](../flowengine/template-security.md). Required fields: [`validator.md`](validator.md) plus `{% mandatory_gates %}`.
 
 ## Rollout sketch
 

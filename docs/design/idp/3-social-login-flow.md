@@ -4,6 +4,8 @@
 > **Area:** 3 of 4 (see [`README.md`](README.md))
 >
 > **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 102](../../adrs/102-team-connections.md) holds the decisions, and [Team connections](5-team-connections.md) explains the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
+>
+> **Amended 2026-12-24:** stored login flows are retired ([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)). A login offers a provider as soon as its user schema lists the slug, and [ADR 104 §4](../../adrs/104-sign-in-calls-from-a-browser.md#4-the-actions-that-are-missing) says how a sign-in goes there and back. Read a "flow" below as one sign-in or sign-up, and its "step" as what the sign-in calls answer next. The outcomes `sso_authenticated`, `sso_user_not_found` and `user_already_exists` are now an answer that is done, one that asks for what is missing (`collect`), and one with the reason `account_exists`. The callback, the `state` record, the claims and the identity rules are unchanged.
 
 This document defines how a user signs up and signs in using external identity
 providers like Google or a company's own OIDC provider, detailing the OIDC redirect ceremony,
@@ -337,7 +339,7 @@ property in the schema.
   attempt to collection, and the value is treated as user-typed.
   * This is parity with typed sign-up, not verification. Typed sign-up does not
     verify identifiers today
-    ([`capabilities.md`, Missing](../flowengine/capabilities.md#missing)), so
+    ([`capabilities.md`, Missing](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/capabilities.md#missing)), so
     until email verification exists the gate only removes the provider's
     shortcut past collection.
   * The catalog default passes (`email_verified` for Google); a Google account with
@@ -656,7 +658,7 @@ and recovery route without exposing internal technical details to the end user.
 * **`sso-redirect` Step Shape:** Settled. The submission returns a
   non-terminal step `{name: "sso-redirect", texts.title_key, redirect_url}`
   with no fields or actions (example 4 in
-  [`flow-engine.md`](../flowengine/flow-engine.md#example-4-sso-login-google)),
+  [`flow-engine.md`](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/flow-engine.md#example-4-sso-login-google)),
   and the flow state stays on the step the provider was picked from. The
   return leg is settled in [The `state` Record](#the-state-record): the
   record carries the return target and the callback route consumes it, never
@@ -668,11 +670,11 @@ and recovery route without exposing internal technical details to the end user.
   dependencies)
 - [`2-auth-method-selection.md`](2-auth-method-selection.md) (area 2:
   capability/usage split)
-- [`../flowengine/flow-engine.md`](../flowengine/flow-engine.md) (example 4, the
+- [`../flowengine/flow-engine.md`](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/flow-engine.md) (example 4, the
   SSO sketch)
-- [`../flowengine/flow-engine-nodes.md`](../flowengine/flow-engine-nodes.md)
+- [`../flowengine/flow-engine-nodes.md`](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/flow-engine-nodes.md)
   (step response shape)
-- [`../flowengine/capabilities.md`](../flowengine/capabilities.md) (what is
+- [`../flowengine/capabilities.md`](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/capabilities.md) (what is
   implemented)
 - `internal/domain/flow_state_machine.go` (the sso branch), `flow_on_success.go`
   (the `on_success` handler interface `create_user_with_sso` joins)

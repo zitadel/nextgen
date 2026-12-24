@@ -114,7 +114,14 @@ The invariants:
 
 ## Relationship to the flow engine
 
-The [flow engine](../flowengine/README.md) runs the state machine that drives login, registration, and recovery. It decides which step to render next, which factors to require, when a session has met the required assurance level. It knows nothing about whether the project hosting those sessions is claimed, which tier it sits on, or where its configuration came from.
+> **Amended 2026-12-24:** the flow engine and its stored flow definitions are
+> retired ([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)).
+> A login now asks the [sign-in calls](../../adrs/103-sign-in-calls-for-an-app-drawn-login.md)
+> what to show next, and the project's settings (user schemas, policies,
+> connections, branding) decide it. Read "flow engine" below as those calls, and
+> leave "flow definitions" out of the list of configuration.
+
+The flow engine runs the state machine that drives login, registration, and recovery. It decides which step to render next, which factors to require, when a session has met the required assurance level. It knows nothing about whether the project hosting those sessions is claimed, which tier it sits on, or where its configuration came from.
 
 This folder owns the outer scope. It describes how the project came to exist, how it is configured, how it transitions from anonymous capability to owned-by-a-team, and how the customer's app talks to Zitadel's backend. The two meet at three seams:
 
@@ -207,6 +214,6 @@ Each deferred integration level gets its own spec when a concrete customer need 
 - [Project Secret](secret.md) — the bearer token that authenticates API calls
 - [Configuration Surface](configuration-surface.md) — the `zitadel.json` specification
 - [Claim Flow](claim-flow.md) — what changes at claim
-- [Flow Engine](../flowengine/README.md) — session-level state machine
+- [ADR 103](../../adrs/103-sign-in-calls-for-an-app-drawn-login.md) — the calls a login is built on
 - [API Design Guide](../api/README.md) — protocol surface (hierarchy, credentials, auth_attempts)
 - [Glossary](../glossary.md) — canonical vocabulary

@@ -214,7 +214,7 @@ What a flow decided, and where it is decided now:
 | Which providers it offers | the user schema, `x-auth-methods.sso.providers` |
 | Which fields a sign-up asks for | the user schema (§7) |
 | Whether strangers may sign up | the `sign_up` policy, `open` |
-| Whether a captcha is asked | the `sign_up` policy, `captcha` |
+| Which captcha a sign-up asks | the `sign_up` policy, `challenge` |
 | Whether a second factor is asked | the `authentication` policy |
 | The order of the screens, one page or two | an option of `<zitadel-login>`; it changes the look, never a rule |
 | Where the person lands afterwards | an attribute of `<zitadel-login>`, or the app |

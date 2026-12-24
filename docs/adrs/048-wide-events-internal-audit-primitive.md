@@ -528,7 +528,7 @@ payloads use a **deny-by-default** model:
    API/flow payload redaction (non-audit) — OpenAPI `user-property`, console
    input masking, and config normalize still use it. These mechanisms are
    complementary, not replacements. See
-   [user-schema.md](../design/flowengine/user-schema.md).
+   [user-schema.md](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/user-schema.md).
 5. **Not log redaction:** [ADR 030](030-error-model-mapping-and-reporting.md)
    keeps secrets out of operational logs by type (`domain.Hashed`); that does
    **not** define audit allowlists.

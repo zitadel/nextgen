@@ -3,7 +3,7 @@
 > **Status:** Draft — concept doc, not an implementation spec. None of the
 > `zitadel idp` / `zitadel app` commands or `.zitadel/{idps,apps}/` directories
 > described here are built; they land only once the server exposes the
-> resources. Shipped CLI resources today: schemas, flows, branding.
+> resources. Shipped CLI resources today: schemas, branding.
 > 
 > **Superseded in part:** the IdP resource half is superseded by
 > [`../idp/`](../idp/README.md); the connection shape below predates area 1
@@ -11,8 +11,14 @@
 > `audience`, `default_schema` are dropped there, secrets, claim mapping, and
 > the provisioning flags reshaped). Still current here: the App resource and the
 > external-MFA placeholder.
+>
+> **Amended 2026-12-24:** flow definitions are retired
+> ([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)).
+> A user schema lists the connections its users sign in with, and nothing scopes
+> a login to an app. Read the passages about flow definitions, their `audience`
+> and their gates as history.
 > **Date:** 2026-04-23 (revised after `frontend-adr-001` folded the external-factor research doc; status note updated 2026-08-11)
-> **See also:** [CLI Plan](PLAN.md) · [Flow Engine](../flowengine/flow-engine.md) · [Flow Engine — Step Response Shape](../flowengine/flow-engine-nodes.md) · [User Schema](../flowengine/user-schema.md)
+> **See also:** [CLI Plan](PLAN.md) · [Auth-method selection](../idp/2-auth-method-selection.md)
 
 ## Problem
 
@@ -143,9 +149,9 @@ zitadel app metadata web-frontend   # emits metadata for the counterparty (SAML)
 
 …but this stretches what "app" means. Alternative is a separate `.zitadel/providers/` directory. The ownership lens resolves this: if the dev owns the SAML-server config (one for their whole platform), it's a `.zitadel/apps/<slug>.json` with `role: "server"` — a small, deliberate, dev-owned resource. If the customer owns it (one per customer-org, configured via a B2B admin UI), it doesn't belong in `.zitadel/` at all and goes through the runtime API. Current leaning: keep `role: "server"` on `app` for the dev-owned case to avoid two near-identical resource types; per-customer SAML servers don't get a CLI surface.
 
-## How they plug into flow definitions
+## How they plugged into flow definitions
 
-[Flow definitions](../flowengine/flow-engine.md) are `.zitadel/flows/<slug>.json` files shaped like `FlowDefinition` (canonical spec: [`api/openapi/components/flows/`](../../../apps/api/api/openapi/components/flows/)). `fields` and `actions` are ordered arrays whose entries carry a `name` ([ADR 021](../../adrs/021-ordered-arrays-for-step-fields-actions-gates.md)); `gates` is keyed by gate type; every user-visible label is a `text_key` resolved client-side via LiquidJS's `| t` filter (see [flow-engine-nodes.md](../flowengine/flow-engine-nodes.md)). Steps reference identity resources:
+Flow definitions were `.zitadel/flows/<slug>.json` files shaped like `FlowDefinition`. `fields` and `actions` are ordered arrays whose entries carry a `name` ([ADR 021](../../adrs/021-ordered-arrays-for-step-fields-actions-gates.md)); `gates` is keyed by gate type; every user-visible label is a `text_key` resolved client-side via LiquidJS's `| t` filter. Steps reference identity resources:
 
 - An `identifier` step's `sso_providers` list resolves against `.zitadel/connections/`.
 - An `app`'s `audience` (via the flow's `audience.app_ids`) scopes which flow runs for which token consumer.

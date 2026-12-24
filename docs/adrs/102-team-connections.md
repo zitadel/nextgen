@@ -370,3 +370,19 @@ explains each one.
 | Email unique per Team | One person would get two accounts (ADR 058). |
 | Linking after the person proves the existing account | Postponed as "Existing-account linking". |
 | A membership without a link for an existing email | It would give access to the Team because of an email that a provider run by a customer sent. |
+
+## Amendment (2026-12-24): no stored flows
+
+Stored login flows are retired
+([ADR 104 §10](104-sign-in-calls-from-a-browser.md#10-stored-flows-end)). Two
+decisions above lose their place, and the epic has to give them a new one:
+
+- **§3:** only the switch in the user schema is left. A login offers what the
+  schema allows, so `sso_team_connection` on a step has nothing to be on.
+- **§4:** `hint.team_id` went with `POST /flows`. The Team context stays as
+  decided: the app names the Team when it starts the sign-in, and the server
+  keeps it on the attempt. The field on `createSignIn` and `createSignUp` that
+  carries it does not exist yet. It comes with the first story that reads it.
+
+A Team can no longer get a flow definition of its own. To show a Team its
+provider only, the app draws that page, or our login gets an option for it.

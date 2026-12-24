@@ -4,6 +4,8 @@
 > **Area:** 1 of 4 (see [`README.md`](README.md))
 >
 > **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 102](../../adrs/102-team-connections.md) holds the decisions, and [Team connections](5-team-connections.md) explains the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
+>
+> **Amended 2026-12-24:** stored login flows are retired ([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)). A login offers a provider as soon as its user schema lists the slug, and [ADR 104 §4](../../adrs/104-sign-in-calls-from-a-browser.md#4-the-actions-that-are-missing) says how a sign-in goes there and back. Read a "flow" below as one sign-in or sign-up, and its "step" as what the sign-in calls answer next. The outcomes `sso_authenticated`, `sso_user_not_found` and `user_already_exists` are now an answer that is done, one that asks for what is missing (`collect`), and one with the reason `account_exists`.
 
 An Identity Provider (IdP) connection is a tenant-owned configuration file that
 defines how Zitadel interacts with external authentication providers (such as
@@ -18,7 +20,7 @@ Read "at plan" as "at validation" and "at apply" as "at deployment".
 
 ## IdP Connection Shape
 
-A connection operates similarly to a flow definition within the Zitadel GitOps
+A connection operates similarly to a user schema within the Zitadel GitOps
 surface.
 `zitadel setup` scaffolds a prefilled file, and the tenant can edit it to
 customize the behavior.

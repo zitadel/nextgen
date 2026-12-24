@@ -23,7 +23,7 @@ Keep Shadow DOM for styling, fix form behaviour with web platform features. Spec
 | --- | --- | --- |
 | Form value participation | [Form-associated custom elements](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements#form-associated_custom_elements) (`static formAssociated = true` + `attachInternals().setFormValue()`) | `zl-field`, `zl-select`, `zl-checkbox`, `zl-button` |
 | Real `<form>` element | Rendered inside `<zitadel-login>`'s shadow root, wraps the Liquid output | `<zitadel-login>` |
-| Submit interception | Native `submit` event listener on the shadow root; `preventDefault()` then call the flow API | `<zitadel-login>` |
+| Submit interception | Native `submit` event listener on the shadow root; `preventDefault()` then call the sign-in API | `<zitadel-login>` |
 | Credential pairing on a password-only step | A plain `<input>` rendered into the same `<form>`, carrying `step.identifier`'s value and `autocomplete="username"`, with no `name` so it is never submitted | `<zitadel-login>` |
 | Enter-to-submit | Each field forwards `keydown[Enter]` to `internals.form.requestSubmit()` | `<zl-field>` |
 | Validity state | `internals.setValidity()` mirrors `required` / step-level errors | each input atom |
@@ -45,7 +45,7 @@ Why these specifically:
 
 - **Cross-root `aria-labelledby`.** A label in the orchestrator's shadow DOM cannot reference an input in a child atom's shadow DOM. The `reference-target` proposal isn't shipped yet. We instead label the input *inside* the same shadow root as the input — `<zl-field>` owns its own `<label for=...>`, and the host element only hosts that whole field.
 - **Composed `change` events bubbling.** `change` does not bubble across shadow boundaries by default. Atoms re-fire `change` from the host with `composed: true` so light-DOM listeners (and password managers that key on `change`) see it.
-- **Native form submission posting to a URL.** The orchestrator intercepts `submit`, calls the Flow API via fetch, and applies the next step. The browser's "save password" prompt fires on form submission and successful login navigation; for SPA logins we accept that some browsers won't prompt until the navigation following completion. This is the same trade-off every modern SPA makes.
+- **Native form submission posting to a URL.** The orchestrator intercepts `submit`, calls the sign-in API via fetch, and shows the next step. The browser's "save password" prompt fires on form submission and successful login navigation; for SPA logins we accept that some browsers won't prompt until the navigation following completion. This is the same trade-off every modern SPA makes.
 
 ## Cross-framework story
 

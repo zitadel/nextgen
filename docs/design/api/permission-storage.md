@@ -652,8 +652,7 @@ Management `compileList` with a non-empty table name and resource-id column **re
 | `ListEvents` | Events have no RSI resource kind. A naive EXISTS would dump the audit stream. Do **not** migrate. |
 | `ListUsers` | Uses `maybeWriteAuthzListPredicate` by hand, not `compileList`. Still fail-closed via `RequireManagementListFilter`. |
 | `ListUserPasskeys` / `ListUserTeams` | Nested under a user already gated by `requireResourceAccess`. |
-| Nested `ListFlowDefinitions` (create uniqueness, update conflict, pivoting, login `Resolve`) | Not a management HTTP list; `WithAuthzListUnrestricted` sees the whole project and ignores an inherited list filter. |
-| `GetLatest` branding | Runtime/flow resolution, not the management list endpoint; same unrestricted wrap. |
+| `GetLatest` branding | Resolved for a login, not the management list endpoint; `WithAuthzListUnrestricted` sees the whole project and ignores an inherited list filter. |
 
 Do not wire `QuerySessions` here; keep this table accurate until `sessionService.List` exists.
 
