@@ -289,7 +289,8 @@ Rotation is driven entirely by configuration; there is no API call or CLI comman
    INFO  master key migration done rewrapped=<n>
    ```
 
-   Failures are logged as `error during master key migration` with per-key details and are **not fatal** — the server
+   Each key that fails is logged as `failed to re-wrap key` with its `key_id` and the `master_key_id` that wraps it,
+   followed by one `error during master key migration`. Failures are **not fatal** — the server
    keeps serving, and the migration is retried on the next start.
 5. **Remove** the old key from configuration only after a clean migration run.
 
@@ -301,8 +302,8 @@ A cell's own Ed25519 signing key, the one it signs its calls to the platform wit
 is wrapped by the master key too, in `cell_signing_keys`. The re-wrap covers it and counts it in `rewrapped`. A cell
 that cannot unwrap its key cannot ask the platform anything, so a key in use whose `kid` names no configured master key
 is reported as an error, as a project KEK is; a retired one, which is never read again, is left as it is. If it is the
-key the cell signs with, the cell does not start, and the error names the key and the master key to configure again. The
-signing key itself does not change, so the platform keeps accepting it.
+key the cell signs with, the cell does not start and logs `failed to decrypt the cell's signing key` with `key_id` and
+`master_key_id`. The signing key itself does not change, so the platform keeps accepting it.
 
 ### Rotating from an RSA master key
 
