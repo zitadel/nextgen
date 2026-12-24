@@ -294,11 +294,16 @@ export class Project {
    *
    * @param server - The server the project is on.
    * @param projectId - The project's id.
+   * @param residency - The residency the project was created in, if any.
    * @returns Whether the file was written; `false` for a server with no
    *   endpoint, or a file that stays as it is.
    */
-  async connectMcpClient(server: string, projectId: string): Promise<boolean> {
-    const url = mcpEndpointOf(server, projectId);
+  async connectMcpClient(
+    server: string,
+    projectId: string,
+    residency: string | undefined,
+  ): Promise<boolean> {
+    const url = mcpEndpointOf(server, projectId, residency);
     if (url === undefined) {
       return false;
     }
@@ -318,6 +323,7 @@ export class Project {
    *
    * @param server - The server the project is on.
    * @param projectId - The project's id.
+   * @param residency - The residency the project was created in, if any.
    * @returns The project's own endpoint, with the other one the file names, or
    *   without one when the file is no JSON object of MCP servers; `undefined`
    *   when it names the project's, or the server has no endpoint.
@@ -325,8 +331,9 @@ export class Project {
   async unconnectedMcpClient(
     server: string,
     projectId: string,
+    residency: string | undefined,
   ): Promise<{ configured: string | undefined; own: string } | undefined> {
-    const own = mcpEndpointOf(server, projectId);
+    const own = mcpEndpointOf(server, projectId, residency);
     if (own === undefined) {
       return undefined;
     }

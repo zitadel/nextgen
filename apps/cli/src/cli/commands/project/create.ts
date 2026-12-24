@@ -512,7 +512,7 @@ export default class ProjectCreate extends Telemetered(
       }
       throw this.namingTheProject(error, created.id);
     });
-    const mcp = await this.connectMcpClient(project, server, created.id);
+    const mcp = await this.connectMcpClient(project, server, created.id, residency);
     const ownership =
       created.team_id === undefined
         ? await this.attachToLocalAdmin(project, created, server)
@@ -1094,16 +1094,18 @@ export default class ProjectCreate extends Telemetered(
    * @param project - The folder's project.
    * @param server - The server it is on.
    * @param projectId - The project's id.
+   * @param residency - The residency the project was created in, if any.
    * @returns Whether the file was written, and the warning, if any.
    */
   private async connectMcpClient(
     project: Project,
     server: string,
     projectId: string,
+    residency: string | undefined,
   ): Promise<{ written: boolean; warning?: string }> {
     try {
-      const written = await project.connectMcpClient(server, projectId);
-      const left = await project.unconnectedMcpClient(server, projectId);
+      const written = await project.connectMcpClient(server, projectId, residency);
+      const left = await project.unconnectedMcpClient(server, projectId, residency);
       if (left === undefined) {
         return { written };
       }

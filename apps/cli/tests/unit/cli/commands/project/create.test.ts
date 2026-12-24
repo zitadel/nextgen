@@ -1753,6 +1753,19 @@ describe("project create", () => {
       expect(sent).toEqual([{ residency: "us1", authorization: `Bearer ${PERSON_TOKEN}` }]);
     });
 
+    it("connects an agent to the shared MCP endpoint of a server without cells, whatever cell its ids name", async ({
+      dir,
+      server,
+    }) => {
+      aDeploymentWithCells(server, { cells: [] });
+
+      await createOn(SERVER, dir, [], signedIn(dir));
+
+      expect(JSON.parse(await readFile(join(dir, ".mcp.json"), "utf8"))).toEqual({
+        mcpServers: { zitadel: mcpServerEntry(`${SERVER}/api/v1/mcp`) },
+      });
+    });
+
     it("asks nothing on a server without cells", async ({ dir, server }) => {
       const sent = aDeploymentWithCells(server, { cells: [] });
       const person = answering();

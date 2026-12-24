@@ -144,6 +144,16 @@ type Discovery struct {
 	// ProjectOf reads the project of a request for the metadata of a
 	// project's own endpoint. Nil for the platform's.
 	ProjectOf func(r *http.Request) string
+	// Issued reports whether the issuer signs tokens for project's own
+	// endpoint. The endpoint of one it does not has no metadata, and its
+	// challenge names none, so no client is sent to a sign-in the issuer
+	// refuses. Nil is every project.
+	Issued func(project string) bool
+}
+
+// issued reports whether a client can sign in for project's own endpoint.
+func (d Discovery) issued(project string) bool {
+	return d.Issued == nil || d.Issued(project)
 }
 
 // forProject is d for project's own endpoint: its project in its URLs.
@@ -179,7 +189,7 @@ func MetadataHandler(d Discovery) http.Handler {
 		d := d
 		if d.ProjectOf != nil {
 			project := d.ProjectOf(r)
-			if !validProject(project) {
+			if !validProject(project) || !d.issued(project) {
 				http.NotFound(w, r)
 				return
 			}
@@ -369,6 +379,9 @@ func New(cfg Config) (http.Handler, error) {
 		if cfg.Discovery != nil && project != "" {
 			scoped := cfg.Discovery.forProject(project)
 			cfg.Discovery = &scoped
+			if !scoped.issued(project) {
+				cfg.Discovery = nil
+			}
 		}
 		below, ok := strings.CutPrefix(r.URL.Path, mount)
 		if !ok {

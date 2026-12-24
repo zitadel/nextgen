@@ -1026,6 +1026,14 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 			AuthorizationServers: []string{oauth.PlatformIssuer(publicBase)},
 			Scopes:               api.PersonScopes,
 			Sets:                 projectMCPToolSets,
+			// The issuer reads the project of a resource from an id that
+			// names a cell (oauth.ProtectedAPI). A project from before cells
+			// has none: its endpoint takes its secret, and a person signs in
+			// to the shared endpoint of the same server.
+			Issued: func(project string) bool {
+				_, named := domain.ProjectCell(project)
+				return named
+			},
 		}
 	}
 

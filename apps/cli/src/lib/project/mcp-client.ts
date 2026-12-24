@@ -42,12 +42,6 @@ export const MCP_HEADERS_HELPER =
  */
 const STATIC_AUTHORIZATION = "Bearer ${ZITADEL_PROJECT_SECRET:-}";
 
-/**
- * The cell of a server that is configured with none (`domain.DefaultCellID`):
- * one server that holds every project, as a local or self-hosted one does.
- */
-const DEFAULT_CELL = "local";
-
 /** The server entry `project create` writes, in the order a person reads it. */
 type McpServerEntry = Readonly<{
   type: "http";
@@ -63,8 +57,10 @@ type McpServerEntry = Readonly<{
  * A project in a cell has an endpoint of its own, which the cell serves (ADR
  * 103 §12). The server's shared endpoint is the platform's there, which holds
  * no key of another cell's project and refuses its secret with a `401`. The
- * id alone decides, so a list of cells that cannot be read never leaves an
- * agent with an endpoint that refuses it.
+ * create says which it is: a deployment with cells creates a project only in
+ * the residency a create names, and a server without cells refuses one. The
+ * id does not say it, since a server without cells mints ids of whatever cell
+ * it is configured with.
  *
  * A server without cells keeps the shared endpoint: it takes every project's
  * secret, and has the tools for a project's members, roles and invitations,
@@ -72,10 +68,16 @@ type McpServerEntry = Readonly<{
  *
  * @param server - The server `project create` created the project on.
  * @param projectId - The project's id.
+ * @param residency - The residency the project was created in, or `undefined`
+ *   for a create that named none.
  * @returns The endpoint's URL, or `undefined` for a server that is not
  * one (`mock`), which has no endpoint to connect to.
  */
-export function mcpEndpointOf(server: string, projectId: string): string | undefined {
+export function mcpEndpointOf(
+  server: string,
+  projectId: string,
+  residency: string | undefined,
+): string | undefined {
   if (!URL.canParse(server)) {
     return undefined;
   }
@@ -83,9 +85,8 @@ export function mcpEndpointOf(server: string, projectId: string): string | undef
   if (protocol !== "http:" && protocol !== "https:") {
     return undefined;
   }
-  const cell = cellOfProject(projectId);
   const base = apiBaseUrl(server);
-  return cell === undefined || cell === DEFAULT_CELL
+  return residency === undefined || cellOfProject(projectId) !== residency
     ? `${base}/mcp`
     : `${base}/projects/${encodeURIComponent(projectId)}/mcp`;
 }
