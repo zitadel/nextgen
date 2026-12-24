@@ -173,7 +173,7 @@ argument `daemon`. Vercel stays the platform.
   runs inside it, so one trace in Vercel reaches from the edge to the database,
   and the Trace Drain still brings it to Axiom. Vercel documents the collector
   for daemons only; in a container we found it on `localhost:4318`. Previews
-  use it. Production follows when its own traces endpoint is removed.
+  use it, and so does production since 2026-12-24.
 - **What stays.** Vercel Cron still calls `/cron/jobs` every minute, as the
   fallback for the daemon.
 - **Look again** when containers or daemons leave beta, or if Vercel drops
