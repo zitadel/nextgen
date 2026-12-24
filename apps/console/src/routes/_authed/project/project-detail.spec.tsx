@@ -169,8 +169,8 @@ describe("project detail on a deployment with cells", () => {
 
   it("names the project's region in its header", async () => {
     inACell([
-      { id: "eu1", jurisdiction: "eu", default: true },
-      { id: "us1", jurisdiction: "us", default: false },
+      { id: "eu1", jurisdiction: "eu", platform: true },
+      { id: "us1", jurisdiction: "us", platform: false },
     ]);
     await renderDetail(scopedPath("/project", CELL_PROJECT_ID));
 
@@ -180,8 +180,8 @@ describe("project detail on a deployment with cells", () => {
 
   it("says what is kept in the project's region and what in the platform's", async () => {
     inACell([
-      { id: "eu1", jurisdiction: "eu", default: true },
-      { id: "us1", jurisdiction: "us", default: false },
+      { id: "eu1", jurisdiction: "eu", platform: true },
+      { id: "us1", jurisdiction: "us", platform: false },
     ]);
     await renderDetail(scopedPath("/project", CELL_PROJECT_ID));
 

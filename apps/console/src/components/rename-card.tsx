@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 
-import { FieldCard } from "@/components/field-card";
+import { CARD_ACTION_BUTTON, DetailSection, FIELD_LABEL_RAIL } from "@/components/detail-page";
+import { FormError } from "@/components/form-error";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useSubmit } from "@/hooks/use-submit";
 
@@ -8,7 +11,9 @@ import { useSubmit } from "@/hooks/use-submit";
  * The details card of a resource whose one editable field is its name.
  *
  * The field follows `value`: a save re-runs the loader, and the draft resets
- * when the saved name changes. The card's layout is `FieldCard`'s.
+ * when the saved name changes. The label sits on the detail cards' rail beside
+ * the input, so the input starts where a read-only value does, and stacks
+ * above it below `sm`, where the rail would leave the input no room.
  */
 export function RenameCard({
   id,
@@ -42,24 +47,41 @@ export function RenameCard({
   }, [value, clearError]);
 
   return (
-    <FieldCard
-      id={id}
-      title={title}
-      label={label}
-      error={save.error}
-      canSave={dirty && trimmed !== ""}
-      pending={save.pending}
-      onSave={() => void save.run()}
-      className={className}
-    >
-      <Input
-        id={id}
-        name={id}
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        maxLength={200}
-        className="min-w-0 flex-1"
-      />
-    </FieldCard>
+    <DetailSection title={title} className={className}>
+      <div className="flex flex-col gap-4.5">
+        <Field
+          orientation="horizontal"
+          className="flex-col items-stretch sm:flex-row sm:items-center"
+        >
+          <FieldLabel htmlFor={id} className={`flex-none! ${FIELD_LABEL_RAIL}`}>
+            {label}
+          </FieldLabel>
+          <Input
+            id={id}
+            name={id}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={200}
+            className="min-w-0 flex-1"
+          />
+        </Field>
+        <FormError message={save.error} />
+        <div className="flex justify-end">
+          {/* Secondary, small: the resting Save is the secondary fill, which
+              `disabled:opacity-50` dims. Primary stays a bright call to action
+              even greyed out. */}
+          <Button
+            variant="secondary"
+            size="sm"
+            className={CARD_ACTION_BUTTON}
+            onClick={() => void save.run()}
+            disabled={!dirty || trimmed === ""}
+            loading={save.pending}
+          >
+            Save
+          </Button>
+        </div>
+      </div>
+    </DetailSection>
   );
 }

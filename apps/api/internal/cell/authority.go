@@ -74,16 +74,10 @@ type Principal struct {
 	// session, which has none, and for a secret, whose scopes are its own.
 	Scopes  []string `json:"scopes,omitempty"`
 	Ceiling string   `json:"ceiling,omitempty"`
-	// DefaultResidency is the residency of the principal's team, used when a
-	// signed-in create names none: the cell its personal team's default
-	// residency names, or the platform's built-in cell. Answered only for a
-	// question that names no project (ADR 103 §11).
-	DefaultResidency string `json:"default_residency,omitempty"`
 	// Teams are the active teams of the platform the principal is an active
 	// member of, which a signed-in create may name to hold its project (ADR
-	// 054 §7). Answered with DefaultResidency, so a cell creates the project
-	// in the named team's residency, or refuses the team as the platform
-	// would, before it creates anything.
+	// 054 §7). Answered only for a question that names no project, so a cell
+	// refuses the team as the platform would, before it creates anything.
 	Teams []Team `json:"teams,omitempty"`
 }
 
@@ -94,9 +88,6 @@ type Team struct {
 	// Admin says whether the principal admins the team: only an admin may
 	// have it hold a project.
 	Admin bool `json:"admin"`
-	// DefaultResidency is the cell the team's new projects go to: its default
-	// residency, or the platform's built-in cell when it names none.
-	DefaultResidency string `json:"default_residency"`
 }
 
 // CeilingScopes is Principal.Ceiling of a token issued for a person: its

@@ -11631,44 +11631,6 @@ func (c *MockAllStatementsSetSSOCallbackResultCall) DoAndReturn(f func(context.C
 	return c
 }
 
-// SetTeamDefaultResidency mocks base method.
-func (m *MockAllStatements) SetTeamDefaultResidency(ctx context.Context, entity *domain.Team) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetTeamDefaultResidency", ctx, entity)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// SetTeamDefaultResidency indicates an expected call of SetTeamDefaultResidency.
-func (mr *MockAllStatementsMockRecorder) SetTeamDefaultResidency(ctx, entity any) *MockAllStatementsSetTeamDefaultResidencyCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetTeamDefaultResidency", reflect.TypeOf((*MockAllStatements)(nil).SetTeamDefaultResidency), ctx, entity)
-	return &MockAllStatementsSetTeamDefaultResidencyCall{Call: call}
-}
-
-// MockAllStatementsSetTeamDefaultResidencyCall wrap *gomock.Call
-type MockAllStatementsSetTeamDefaultResidencyCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsSetTeamDefaultResidencyCall) Return(arg0 error) *MockAllStatementsSetTeamDefaultResidencyCall {
-	c.Call = c.Call.Return(arg0)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsSetTeamDefaultResidencyCall) Do(f func(context.Context, *domain.Team) error) *MockAllStatementsSetTeamDefaultResidencyCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsSetTeamDefaultResidencyCall) DoAndReturn(f func(context.Context, *domain.Team) error) *MockAllStatementsSetTeamDefaultResidencyCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // SetUserPassword mocks base method.
 func (m *MockAllStatements) SetUserPassword(ctx context.Context, pw *domain.SetUserPassword) error {
 	m.ctrl.T.Helper()
@@ -14394,44 +14356,6 @@ func (c *MockTeamStatementsLockActiveTeamCall) Do(f func(context.Context, string
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockTeamStatementsLockActiveTeamCall) DoAndReturn(f func(context.Context, string, string) error) *MockTeamStatementsLockActiveTeamCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
-// SetTeamDefaultResidency mocks base method.
-func (m *MockTeamStatements) SetTeamDefaultResidency(ctx context.Context, entity *domain.Team) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetTeamDefaultResidency", ctx, entity)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// SetTeamDefaultResidency indicates an expected call of SetTeamDefaultResidency.
-func (mr *MockTeamStatementsMockRecorder) SetTeamDefaultResidency(ctx, entity any) *MockTeamStatementsSetTeamDefaultResidencyCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetTeamDefaultResidency", reflect.TypeOf((*MockTeamStatements)(nil).SetTeamDefaultResidency), ctx, entity)
-	return &MockTeamStatementsSetTeamDefaultResidencyCall{Call: call}
-}
-
-// MockTeamStatementsSetTeamDefaultResidencyCall wrap *gomock.Call
-type MockTeamStatementsSetTeamDefaultResidencyCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockTeamStatementsSetTeamDefaultResidencyCall) Return(arg0 error) *MockTeamStatementsSetTeamDefaultResidencyCall {
-	c.Call = c.Call.Return(arg0)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockTeamStatementsSetTeamDefaultResidencyCall) Do(f func(context.Context, *domain.Team) error) *MockTeamStatementsSetTeamDefaultResidencyCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockTeamStatementsSetTeamDefaultResidencyCall) DoAndReturn(f func(context.Context, *domain.Team) error) *MockTeamStatementsSetTeamDefaultResidencyCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

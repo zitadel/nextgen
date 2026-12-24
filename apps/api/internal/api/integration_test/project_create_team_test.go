@@ -152,22 +152,19 @@ func TestCreateProjectForANamedTeam(t *testing.T) {
 	})
 }
 
-// TestThePlatformAnswersWhereANamedTeamsProjectsGo pins ADR 103 §11 for ADR
+// TestThePlatformAnswersWhichTeamsACreateMayName pins ADR 103 §11 for ADR
 // 054 §7: asked about a person with no project, as a cell asks before a
 // create, the platform names the teams the person sees with whether they
-// admin each and the cell its projects go to (its default residency, else
-// the built-in cell), so a cell creates a named team's project in that
-// team's residency. A team they do not see is not named.
-func TestThePlatformAnswersWhereANamedTeamsProjectsGo(t *testing.T) {
+// admin each, so a cell refuses a team as the platform would before it
+// creates the project. A team they do not see is not named.
+func TestThePlatformAnswersWhichTeamsACreateMayName(t *testing.T) {
 	t.Parallel()
 	userID, cookie := platformSessionUser(t)
-	inUS := sharedTeam(t, userID, domain.ProjectRoleAdmin)
-	inUS.DefaultResidency = "us1"
-	require.NoError(t, harness.EnsureServiceDB(t).Statements().SetTeamDefaultResidency(t.Context(), inUS))
-	plain := sharedTeam(t, userID, domain.ProjectRoleViewer)
+	admined := sharedTeam(t, userID, domain.ProjectRoleAdmin)
+	viewed := sharedTeam(t, userID, domain.ProjectRoleViewer)
 	unseen := sharedTeam(t, "", "")
 	authority := internalapi.NewLocalPlatformAuthority(
-		harness.NewSecurityHandler(t, helpers.PlatformAuthorityLegacy), harness.EnsureServiceDB(t)).WithPlacement("eu1")
+		harness.NewSecurityHandler(t, helpers.PlatformAuthorityLegacy), harness.EnsureServiceDB(t)).WithPlacement()
 
 	answer, err := authority.Authorize(t.Context(), cell.AuthorizeRequest{Credential: cookie.Value, Endpoint: cell.EndpointAPI})
 	require.NoError(t, err)
@@ -176,7 +173,7 @@ func TestThePlatformAnswersWhereANamedTeamsProjectsGo(t *testing.T) {
 	for _, team := range answer.Principal.Teams {
 		teams[team.ID] = team
 	}
-	assert.Equal(t, cell.Team{ID: inUS.ID, Admin: true, DefaultResidency: "us1"}, teams[inUS.ID])
-	assert.Equal(t, cell.Team{ID: plain.ID, Admin: false, DefaultResidency: "eu1"}, teams[plain.ID])
+	assert.Equal(t, cell.Team{ID: admined.ID, Admin: true}, teams[admined.ID])
+	assert.Equal(t, cell.Team{ID: viewed.ID, Admin: false}, teams[viewed.ID])
 	assert.NotContains(t, teams, unseen.ID, "a team the person does not see is not named")
 }

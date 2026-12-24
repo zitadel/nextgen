@@ -1,4 +1,3 @@
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -12,8 +11,7 @@ import { cellLabel, type Residency } from "@/features/residencies/model";
 
 /**
  * A choice of the deployment's cells, each by its id and jurisdiction
- * (`us1 (US)`), the platform's built-in one marked `Default`. Shared by the
- * new project's residency and a team's default residency.
+ * (`us1 (US)`), none preferred.
  */
 export function ResidencySelect({
   id,
@@ -30,7 +28,7 @@ export function ResidencySelect({
   className?: string;
 }) {
   return (
-    <Select value={value} onValueChange={onValueChange}>
+    <Select value={value ?? ""} onValueChange={onValueChange}>
       <SelectTrigger id={id} className={cn("min-w-0", className)}>
         <SelectValue placeholder="Select a region" />
       </SelectTrigger>
@@ -38,11 +36,6 @@ export function ResidencySelect({
         {residencies.map((residency) => (
           <SelectItem key={residency.id} value={residency.id} textValue={residency.id}>
             {cellLabel(residency.id, residencies)}
-            {residency.default && (
-              <Badge variant="secondary" className="bg-foreground/25">
-                Default
-              </Badge>
-            )}
           </SelectItem>
         ))}
       </SelectContent>

@@ -5,5 +5,5 @@
     "jurisdiction": "eu",
     "region": "europe-west3"
   },
-  "cells": [{ "id": "us1", "jurisdiction": "us", "region": "us-east4", "nearest": true }]
+  "cells": [{ "id": "us1", "jurisdiction": "us", "region": "us-east4" }]
 }

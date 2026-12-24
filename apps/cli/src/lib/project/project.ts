@@ -11,7 +11,13 @@ import { stableStringify } from "@/lib/json";
 import { EnvFile } from "./env-file";
 import { ProjectError } from "./errors";
 import { Gitignore, type GitignoreRule } from "./gitignore";
-import { configuredMcpUrl, MCP_CONFIG_FILE, mcpEndpointOf, upsertMcpServer } from "./mcp-client";
+import {
+  configuredMcpUrl,
+  isMcpConfig,
+  MCP_CONFIG_FILE,
+  mcpEndpointOf,
+  upsertMcpServer,
+} from "./mcp-client";
 import { ProjectConfig } from "./project-config";
 import { ProjectSecret, type ProjectSecretData } from "./project-secret";
 import { SecretFile } from "./secret-file";
@@ -306,25 +312,30 @@ export class Project {
   }
 
   /**
-   * The other endpoint the root `.mcp.json` connects an agent to, when its
-   * `zitadel` server names one that is not this project's, which
-   * {@link connectMcpClient} leaves as it is.
+   * Why the root `.mcp.json` connects no agent to this project, when
+   * {@link connectMcpClient} left the file as it is: its `zitadel` server
+   * names another endpoint, or the file cannot be read.
    *
    * @param server - The server the project is on.
    * @param projectId - The project's id.
-   * @returns The URL the file names and the project's own, or `undefined` when
-   *   it names the project's, none, or the server has no endpoint.
+   * @returns The project's own endpoint, with the other one the file names, or
+   *   without one when the file is no JSON object of MCP servers; `undefined`
+   *   when it names the project's, or the server has no endpoint.
    */
-  async otherMcpEndpoint(
+  async unconnectedMcpClient(
     server: string,
     projectId: string,
-  ): Promise<{ configured: string; own: string } | undefined> {
-    const url = mcpEndpointOf(server, projectId);
-    if (url === undefined) {
+  ): Promise<{ configured: string | undefined; own: string } | undefined> {
+    const own = mcpEndpointOf(server, projectId);
+    if (own === undefined) {
       return undefined;
     }
-    const configured = configuredMcpUrl(await this.folder.readIfExists(MCP_CONFIG_FILE));
-    return configured === undefined || configured === url ? undefined : { configured, own: url };
+    const source = await this.folder.readIfExists(MCP_CONFIG_FILE);
+    if (!isMcpConfig(source)) {
+      return { configured: undefined, own };
+    }
+    const configured = configuredMcpUrl(source);
+    return configured === undefined || configured === own ? undefined : { configured, own };
   }
 
   /**

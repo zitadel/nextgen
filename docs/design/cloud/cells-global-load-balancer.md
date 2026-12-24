@@ -15,10 +15,10 @@ Where the implementation differs from the steps below:
   backends with their cells, so OpenTofu and the router read only it.
   Priorities come in blocks per kind of rule, so a new cell adds rules
   without moving any.
-- Step 4: the router picks a `cells-nearest` cell by `X-Client-Region`
-  against each cell's jurisdiction, else the platform's cell, so the e2e
-  lane's anonymous creates stay as they are. `bearer_project` is removed
-  with `router.json`.
+- Steps 3 and 4: there is no `cells-nearest` and no `nearest`. Every create
+  names its residency (ADR 103 §11, amended 2026-12-24), so nothing is
+  routed by where the client is. `bearer_project` is removed with
+  `router.json`.
 - Step 5: the ID token transport sits under the cell's assertion, as its
   base, and the join uses it too. The service templates are in
   `cells-trial/services/`, not `release/services/`, and the trial's
@@ -72,7 +72,7 @@ How each `router.json` rule maps:
 | `/oauth/…proj_us1_…`, `/.well-known/…proj_us1_…` → us1 | one prefix per known shape (`/oauth/proj_us1_`, `/.well-known/oauth-authorization-server/oauth/proj_us1_`, …) |
 | `POST /projects?residency=us1` → us1 | full path + `:method` exact `POST` + query exact |
 | `POST /projects?residency=<other>` → platform | full path + `:method` + query present |
-| `POST /projects` with `X-Client-Region` matching `us` → us1 | **dropped**: a create without a residency goes to the `cells-nearest` backend service, which holds every active cell's NEG, and the load balancer picks the nearest healthy one |
+| `POST /projects` with `X-Client-Region` matching `us` → us1 | **dropped**: a create names its residency, and one that names none goes to the platform, which refuses it |
 | everything else → platform | default service |
 
 Each cell needs three route rules (secret on access paths, project paths,
@@ -95,8 +95,7 @@ Two behaviours change from the router:
   Cloud SQL, service account and secrets. Ingress is
   `internal-and-cloud-load-balancing`.
 - **One global load balancer.** Each cell has a serverless NEG in its region
-  and a backend service of its own. `cells-nearest` holds every active
-  cell's NEG, eu1's included. The URL map is generated from the cells list.
+  and a backend service of its own. The URL map is generated from the cells list.
 - **Cells reach the platform's `/_cp/v1` directly**, never through the load
   balancer, which aborts `/_cp` with 404:
   - the platform's `run.app` URL;
@@ -182,9 +181,7 @@ which the URL map cannot do.
 
 - `deploy/cells/cells.json`, read by both Go and OpenTofu (`jsondecode`):
   - `platform`: `{ "region": "europe-west3", "builtin_cell": "eu1" }`
-  - `cells`: `[{ "id", "jurisdiction", "region", "nearest": true|false }]`
-  - `nearest` puts the cell in `cells-nearest`. A new cell stays `false`
-    until it is verified and `active` on the platform.
+  - `cells`: `[{ "id", "jurisdiction", "region" }]`
 - `cmd/cloud-router`:
   - `urlmap` gains a `cells` mode. It writes the route rules above from
     `cells.json` plus a fixed table of platform paths (moved out of
@@ -215,15 +212,12 @@ which the URL map cannot do.
 - The router refuses to start when the URL map names a backend that
   `ROUTER_SERVICES` lacks. That silent skip is the friction this plan
   removes.
-- `cells-nearest` locally is the first cell in the list, since there is
-  no geography in Compose.
 - The router removes the exact header names the URL map's
   `requestHeadersToRemove` lists: `X-Zitadel-Cell-Assertion` and
   `X-Zitadel-Cell-Vouch`. The servers already verify both (the assertion's
   signature, and `vouch_sha256` in it) and never take `X-Zitadel-Invoked-By`
   from a header, so this is defence in depth, not the boundary.
-- Compose mounts `urlmap.json`. `pnpm e2e:cells` passes unchanged except for
-  `X-Client-Region` creates, which now go to the first cell.
+- Compose mounts `urlmap.json`. `pnpm e2e:cells` passes unchanged.
 - `router.json` is deleted.
 
 ### 5. Google wiring, in a sandbox root

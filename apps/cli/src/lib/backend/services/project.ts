@@ -47,8 +47,8 @@ export class ProjectService extends ApiService {
    * Create a project.
    *
    * @param input - The name, the origins it admits and whether to seed defaults.
-   * @param residency - The cell to create it in, which only a person who is
-   *   signed in names; left out, the server decides.
+   * @param residency - The cell to create it in, which a server with cells
+   *   requires and one without cells refuses.
    * @returns The project with its id and the secrets, which are never shown again.
    */
   async create(input: ProjectInput, residency?: string): Promise<CreatedProject> {

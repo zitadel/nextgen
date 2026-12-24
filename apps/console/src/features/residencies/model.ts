@@ -16,8 +16,8 @@ export interface Residency {
   id: string;
   /** Where the cell keeps its projects' data, such as `eu` or `us`. */
   jurisdiction: string;
-  /** The platform's built-in cell: where a project goes when its team names no default. */
-  default: boolean;
+  /** Whether it is the platform's built-in cell, which shares the platform's database. */
+  platform: boolean;
 }
 
 /** Whether the deployment has cells: the platform lists at least one. */
@@ -66,27 +66,12 @@ export function projectRegion(
 
 /**
  * The region the platform itself runs in, labelled: that of its built-in
- * cell, which is the default one and shares the platform's database. A
+ * cell, which shares the platform's database. A
  * project's name, access and administrators are kept there whatever the
  * project's own region is (root ADR 103 §4). `undefined` when the platform
  * lists no built-in cell.
  */
 export function platformRegion(residencies: readonly Residency[]): string | undefined {
-  const builtIn = residencies.find((residency) => residency.default);
+  const builtIn = residencies.find((residency) => residency.platform);
   return builtIn && cellLabel(builtIn.id, residencies);
-}
-
-/**
- * The residency a new project starts with: the team's default when the
- * platform still lists it, else the cell marked as the default, else the
- * first. `undefined` without cells.
- */
-export function initialResidency(
-  residencies: readonly Residency[],
-  teamDefault?: string,
-): string | undefined {
-  if (teamDefault && residencies.some((residency) => residency.id === teamDefault)) {
-    return teamDefault;
-  }
-  return (residencies.find((residency) => residency.default) ?? residencies[0])?.id;
 }

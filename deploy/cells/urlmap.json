@@ -25,13 +25,6 @@
       "cells": [
         "us1"
       ]
-    },
-    {
-      "name": "cells-nearest",
-      "cells": [
-        "eu1",
-        "us1"
-      ]
     }
   ],
   "default_service": "platform",
@@ -259,68 +252,6 @@
         }
       ],
       "service": "us1"
-    },
-    {
-      "priority": 7000,
-      "description": "a create in the platform's cell, or in a residency no cell here serves, which the platform refuses",
-      "match_rules": [
-        {
-          "full": "/api/v1/projects",
-          "headers": [
-            {
-              "name": ":method",
-              "exact": "POST"
-            }
-          ],
-          "query": [
-            {
-              "name": "residency",
-              "present": true
-            }
-          ]
-        },
-        {
-          "full": "/projects",
-          "headers": [
-            {
-              "name": ":method",
-              "exact": "POST"
-            }
-          ],
-          "query": [
-            {
-              "name": "residency",
-              "present": true
-            }
-          ]
-        }
-      ],
-      "service": "platform"
-    },
-    {
-      "priority": 7001,
-      "description": "a create naming no residency: the nearest cell",
-      "match_rules": [
-        {
-          "full": "/api/v1/projects",
-          "headers": [
-            {
-              "name": ":method",
-              "exact": "POST"
-            }
-          ]
-        },
-        {
-          "full": "/projects",
-          "headers": [
-            {
-              "name": ":method",
-              "exact": "POST"
-            }
-          ]
-        }
-      ],
-      "service": "cells-nearest"
     }
   ]
 }

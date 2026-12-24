@@ -157,10 +157,14 @@ runs with `ZITADEL_TOKEN`, else the user's `zitadel login` sign-in, and the
 user's personal team owns the project from the start; the envelope names it
 in `data.team_id` and suggests no `claim`. To hand the project to a shared
 team the user is an admin of, such as their company's, add
-`--team <name or id>`: that team owns it, and without `--residency` the
-project goes to that team's default region. When it is unclear whether the
+`--team <name or id>`: that team owns it. When it is unclear whether the
 project is the user's own or a shared team's, or which team, ask the user
 before you run `project create`; never pick a team for them.
+
+A server with regions keeps a project's data in one
+of them for good, and refuses a create that names none: the error lists them
+in `details.cells`. Ask the user which one they want, never pick it for them,
+and run `project create` again with `--residency <region>`.
 
 A project on a local server that `zitadel start` started in this folder or a
 parent of it gets the local admin's team only when it is created without the

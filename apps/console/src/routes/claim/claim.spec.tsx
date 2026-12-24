@@ -555,8 +555,8 @@ describe("claim on a deployment with cells", () => {
   }
 
   const CELLS = [
-    { id: "eu1", jurisdiction: "eu", default: true },
-    { id: "us1", jurisdiction: "us", default: false },
+    { id: "eu1", jurisdiction: "eu", platform: true },
+    { id: "us1", jurisdiction: "us", platform: false },
   ];
 
   it("names the project's region, and the platform's for what the claim keeps there", async () => {
@@ -574,7 +574,7 @@ describe("claim on a deployment with cells", () => {
 
   it("names one region when the platform's is the project's own", async () => {
     fetchSession.mockResolvedValue(null);
-    withCells(9, [{ id: "us1", jurisdiction: "us", default: true }]);
+    withCells(9, [{ id: "us1", jurisdiction: "us", platform: true }]);
 
     await renderAt(CELL_CLAIM_PATH);
 

@@ -9,10 +9,8 @@ resource "google_compute_global_address" "cells" {
   depends_on = [google_project_service.cells]
 }
 
-# One backend service per backend of the URL map: one per cell, the
-# platform's, and cells-nearest, which holds the platform's cell and every
-# cell marked nearest. With several regions' NEGs the load balancer sends a
-# request to the nearest healthy one.
+# One backend service per backend of the URL map: the platform's, which holds
+# its built-in cell, and one per other cell.
 resource "google_compute_backend_service" "cells" {
   for_each = local.backends
 

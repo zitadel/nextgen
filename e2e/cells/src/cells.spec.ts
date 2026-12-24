@@ -19,8 +19,8 @@ import { rootCredentials, stack, startService, stopService } from "../support/st
  * The cells prototype end to end (ADR 103): the platform with its built-in
  * eu1 and the remote cell us1 behind the router, as deploy/cells's Compose
  * stack runs them. Each test is one scenario and makes its own projects; the
- * root of the stack's bootstrap (its personal team's default residency us1,
- * its PAT) is the signed-in person unless a test says otherwise.
+ * root of the stack's bootstrap (its PAT) is the signed-in person unless a
+ * test says otherwise.
  */
 
 const projectPath = (id: string) => `/api/v1/projects/${id}`;
@@ -63,19 +63,18 @@ async function createHeld(residency: "eu1" | "us1"): Promise<{ id: string; secre
   return { id: created.body.id, secret: created.body.project_secret };
 }
 
-/** Creates a project anonymously through the router, in us1 by the client's region or in eu1. */
+/** Creates a project anonymously through the router in the cell `residency` names. */
 async function createAnonymous(
-  region?: "us",
+  residency: "eu1" | "us1",
   extra: Record<string, unknown> = {},
 ): Promise<{ id: string; secret: string; preview: string; body: Record<string, unknown> }> {
   const created = expectStatus(
-    await call(stack.router, "POST", "/api/v1/projects", {
+    await call(stack.router, "POST", `/api/v1/projects?residency=${residency}`, {
       body: { name: unique("e2e anonymous"), ...extra },
-      headers: region ? { "x-client-region": region } : {},
     }),
     201,
   );
-  expect(created.body.id, created.describe).toMatch(region ? /^proj_us1_/ : /^proj_eu1_/);
+  expect(created.body.id, created.describe).toMatch(new RegExp(`^proj_${residency}_`));
   return {
     id: created.body.id,
     secret: created.body.project_secret,
@@ -111,20 +110,13 @@ async function createPerson(): Promise<{ id: string; session: Person }> {
   return { id, session: await signInPerson(login) };
 }
 
-/** A team of the platform whose projects go to `residency` by default, with no members. */
-async function createTeam(residency: "eu1" | "us1"): Promise<{ id: string; name: string }> {
-  const name = unique(`${residency} Admins`);
+/** A team of the platform with no members. */
+async function createTeam(): Promise<{ id: string; name: string }> {
+  const name = unique("Admins");
   const { id } = expectStatus(
     await call(stack.router, "POST", "/api/v1/platform/teams", { session: root, body: { name } }),
     201,
   ).body;
-  expectStatus(
-    await call(stack.router, "PATCH", `/api/v1/platform/teams/${id}`, {
-      session: root,
-      body: { default_residency: residency },
-    }),
-    200,
-  );
   return { id, name };
 }
 
@@ -161,7 +153,7 @@ async function mintToken(session: Person, scopes: string[]): Promise<string> {
 }
 
 test("an anonymous create lands in us1, a signed-in person claims it, and the platform lists it as theirs", async () => {
-  const project = await createAnonymous("us");
+  const project = await createAnonymous("us1");
   expect(project.body.claimed).toBe(false);
   expect(project.body.claim_deadline, "an unclaimed project answers its deadline").toEqual(
     expect.any(String),
@@ -203,41 +195,33 @@ test("an anonymous create lands in us1, a signed-in person claims it, and the pl
   expect(held.team_id).toBe(rootTeam);
 });
 
-// The router cannot know a person's team default (it routes a create by its
-// query and the client's region alone, deploy/cells/README.md rule 6), so a
-// signed-in create that names no residency reaches eu1, which redirects it
-// (307) to the same path with the team's default as `?residency=`; the router
-// sends that to us1.
-test.describe("a signed-in create without a residency ends in the team's default cell, us1", () => {
-  test.beforeAll(async () => {
-    const team = expectStatus(
-      await call(stack.router, "GET", `/api/v1/platform/teams/${rootTeam}`, { session: root }),
-      200,
-    );
-    expect(team.body.default_residency, `the bootstrap's default: ${team.describe}`).toBe("us1");
-  });
+// Nothing chooses a region for the person: no team default, no nearest cell
+// and no redirect (ADR 103 §11).
+test.describe("a create on a deployment with cells", () => {
+  /** What a refused create says: the cells to choose from. */
+  const cellsNamed = expect.stringContaining("one of: eu1, us1.");
 
-  test("an API client is redirected to the cell", async () => {
-    const body = { name: unique("e2e default") };
-    const first = await call(stack.router, "POST", "/api/v1/projects", { bearer: pat, body });
-    expect(first.status, first.describe).toBe(307);
-    const location = first.headers.get("location") ?? "";
-    expect(location, first.describe).toBe("/api/v1/projects?residency=us1");
-
-    const followed = expectStatus(
-      await call(stack.router, "POST", location, { bearer: pat, body }),
-      201,
-    );
-    expect(followed.body.id, followed.describe).toMatch(/^proj_us1_/);
-    expect(followed.body.claimed, followed.describe).toBe(true);
-    expect(followed.body.team_id, followed.describe).toBe(rootTeam);
-  });
+  for (const [who, credential] of [
+    ["signed in", () => ({ bearer: pat })],
+    ["anonymous", () => ({})],
+  ] as const) {
+    test(`is refused without a residency, ${who}`, async () => {
+      const refused = await call(stack.router, "POST", "/api/v1/projects", {
+        ...credential(),
+        body: { name: unique("e2e no residency") },
+      });
+      expect(refused.status, refused.describe).toBe(400);
+      expect(refused.body, refused.describe).toMatchObject({
+        code: "proj.residency_required",
+        message: cellsNamed,
+      });
+    });
+  }
 
   // The endpoint calls the API in its own process, on the platform, so a tool
-  // follows no redirect and reaches no other cell.
-  test("createProject over MCP creates nothing and says where the project belongs", async () => {
-    const name = unique("e2e mcp default");
-    const createProject = async (args: Record<string, unknown>) => {
+  // reaches no other cell.
+  test("over MCP asks for a residency, creates in eu1, and says a us1 project belongs elsewhere", async () => {
+    const createProject = async (name: string, args: Record<string, unknown>) => {
       const answer = expectStatus(
         await call(stack.router, "POST", "/api/v1/mcp", {
           bearer: pat,
@@ -253,30 +237,40 @@ test.describe("a signed-in create without a residency ends in the team's default
       );
       return answer.body.result;
     };
+    const [unnamed, inUs1, inEu1] = [
+      unique("e2e mcp"),
+      unique("e2e mcp us1"),
+      unique("e2e mcp eu1"),
+    ];
 
-    const answered = await createProject({});
-    expect(answered).toMatchObject({
+    expect(await createProject(unnamed, {})).toMatchObject({
       isError: true,
       structuredContent: {
-        status: 307,
-        residency: "us1",
-        location: "/api/v1/projects?residency=us1",
-        message: expect.stringContaining("Nothing was created"),
+        status: 400,
+        error: { code: "proj.residency_required", message: cellsNamed },
       },
     });
-    // What the answer says of a second call here holds.
-    const named = await createProject({ residency: "us1" });
-    expect(named).toMatchObject({ isError: true, structuredContent: { status: 421 } });
+    expect(await createProject(inUs1, { residency: "us1" })).toMatchObject({
+      isError: true,
+      structuredContent: {
+        status: 421,
+        _notes: [expect.stringContaining("Nothing was created")],
+      },
+    });
+    const created = await createProject(inEu1, { residency: "eu1" });
+    expect(created.isError, JSON.stringify(created)).toBeFalsy();
 
     const mine = expectStatus(
       await call(stack.router, "GET", "/api/v1/platform/users/me/projects", { session: root }),
       200,
     );
     const names = mine.body.projects.map((project: { name: string }) => project.name);
-    expect(names, "neither call created it").not.toContain(name);
+    expect(names, "only the eu1 project was created").toContain(inEu1);
+    expect(names).not.toContain(unnamed);
+    expect(names).not.toContain(inUs1);
   });
 
-  test("the CLI follows the redirect without --residency", async () => {
+  test("is refused by the CLI without --residency, which names the cells", async () => {
     const envelope = await zitadel(
       [
         "project",
@@ -284,16 +278,14 @@ test.describe("a signed-in create without a residency ends in the team's default
         "--server",
         stack.router,
         "--name",
-        unique("e2e cli default"),
+        unique("e2e cli no residency"),
         "--origin",
         APP_ORIGIN,
       ],
       { ZITADEL_TOKEN: pat },
     );
-    expect(envelope.status, envelope.transcript).toBe("ok");
-    expect(envelope.data.project_id, envelope.transcript).toMatch(/^proj_us1_/);
-    expect(envelope.data.region, envelope.transcript).toBe("us1");
-    expect(envelope.data.team_id, envelope.transcript).toBe(rootTeam);
+    expect(envelope.status, envelope.transcript).toBe("error");
+    expect(envelope.transcript).toContain("eu1, us1");
   });
 
   test("the CLI creates in the residency the console's command names", async () => {
@@ -319,8 +311,8 @@ test.describe("a signed-in create without a residency ends in the team's default
   });
 });
 
-test("the CLI creates a team's project in that team's default cell, us1, without --residency", async () => {
-  const team = await createTeam("us1");
+test("the CLI creates a team's project in the cell --residency names", async () => {
+  const team = await createTeam();
   // The root is a platform admin, whom creating a team does not make a member.
   const { id: rootUser } = expectStatus(
     await call(stack.router, "GET", "/api/v1/platform/users/me", { session: root }),
@@ -337,6 +329,8 @@ test("the CLI creates a team's project in that team's default cell, us1, without
       "create",
       "--server",
       stack.router,
+      "--residency",
+      "us1",
       "--team",
       team.name,
       "--name",
@@ -352,11 +346,11 @@ test("the CLI creates a team's project in that team's default cell, us1, without
   expect(envelope.data.team_id, envelope.transcript).toBe(team.id);
 });
 
-test("an admin of a team, who does not run the platform, creates in the team's cell and lists only their own", async () => {
+test("an admin of a team, who does not run the platform, creates in either cell and lists only their own", async () => {
   const created: { id: string; token: string }[] = [];
   for (const residency of ["us1", "eu1"] as const) {
     const person = await createPerson();
-    const team = await createTeam(residency);
+    const team = await createTeam();
     await joinTeam(team.id, person.id, "admin");
     const cells = await call(stack.router, "GET", "/api/v1/platform/cells", {
       session: person.session,
@@ -370,6 +364,8 @@ test("an admin of a team, who does not run the platform, creates in the team's c
         "create",
         "--server",
         stack.router,
+        "--residency",
+        residency,
         "--team",
         team.name,
         "--name",
@@ -403,7 +399,7 @@ test("an admin of a team, who does not run the platform, creates in the team's c
 
 test("us1 refuses a create for a team the person does not admin", async () => {
   // us1 has only the platform's answer to go by: the team and its roles are there.
-  const team = await createTeam("us1");
+  const team = await createTeam();
   const viewer = await createPerson();
   await joinTeam(team.id, viewer.id, "viewer");
   const stranger = await createPerson();
@@ -584,9 +580,9 @@ test("a server answers 421 naming the right one for the other side's paths", asy
 });
 
 test("a project's sealed credential is refused on another project, in either cell", async () => {
-  const sealedFor = await createAnonymous("us");
-  const otherInUs1 = await createAnonymous("us");
-  const inEu1 = await createAnonymous();
+  const sealedFor = await createAnonymous("us1");
+  const otherInUs1 = await createAnonymous("us1");
+  const inEu1 = await createAnonymous("eu1");
 
   const own = await call(stack.router, "GET", projectPath(sealedFor.id), {
     bearer: sealedFor.secret,

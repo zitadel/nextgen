@@ -75,8 +75,8 @@ const shellHandlers = [
   // the title row, and a spec about it serves its own list.
   http.get("*/api/v1/projects/:project_id/schemas", () => HttpResponse.json({ schemas: [] })),
   // The deployment's cells (`listResidencies`), which the claim page, a
-  // project's header, the new project command and a platform team read: none,
-  // a deployment without cells. A spec about cells serves its own.
+  // project's header and the new project command read: none, a deployment
+  // without cells. A spec about cells serves its own.
   http.get("*/api/v1/platform/residencies", () => HttpResponse.json({ residencies: [] })),
 ];
 

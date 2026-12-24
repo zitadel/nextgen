@@ -41,13 +41,10 @@ func TestCellsRouterForwardsAndRefuses(t *testing.T) {
 		{"GET", "http://localhost/api/v1/projects/proj_us1_01J/users", nil, "us1 /api/v1/projects/proj_us1_01J/users localhost http"},
 		{"GET", "http://localhost/api/v1/projects/proj_us1_01J/members", nil, "platform /api/v1/projects/proj_us1_01J/members localhost http"},
 		{"GET", "http://localhost/api/v1/projects/proj_us1_01J/members", map[string]string{"Authorization": "Bearer " + secret("proj_us1_01J")}, "us1 /api/v1/projects/proj_us1_01J/members localhost http"},
-		// A create naming no residency: the cell of the client's region,
-		// else the platform's own.
-		{"POST", "http://localhost/api/v1/projects", map[string]string{"X-Client-Region": "us"}, "us1 /api/v1/projects localhost http"},
-		{"POST", "http://localhost/api/v1/projects", map[string]string{"X-Client-Region": "US"}, "us1 /api/v1/projects localhost http"},
-		{"POST", "http://localhost/api/v1/projects", map[string]string{"X-Client-Region": "de"}, "platform /api/v1/projects localhost http"},
+		// A create naming no residency is the platform's to refuse, wherever
+		// the client is.
 		{"POST", "http://localhost/api/v1/projects", nil, "platform /api/v1/projects localhost http"},
-		{"POST", "http://localhost/api/v1/projects?residency=eu1", map[string]string{"X-Client-Region": "us"}, "platform /api/v1/projects?residency=eu1 localhost http"},
+		{"POST", "http://localhost/api/v1/projects?residency=eu1", nil, "platform /api/v1/projects?residency=eu1 localhost http"},
 		{"GET", "http://localhost/", nil, "platform / localhost http"},
 	} {
 		req := httptest.NewRequest(tc.method, tc.target, nil)
@@ -76,7 +73,7 @@ func TestCellsRouterRemovesTheHeadersServersTrust(t *testing.T) {
 	u, _ := url.Parse(srv.URL)
 	router := committedCellsRouter(t, u, u)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_us1_01J/users", nil)
-	for _, h := range []string{"X-Zitadel-Cell-Assertion", "x-zitadel-cell-vouch", "X-Zitadel-Invoked-By", "X-Zitadel-CSRF", "X-Zitadel-Login-Path", "X-Client-Region", "Authorization"} {
+	for _, h := range []string{"X-Zitadel-Cell-Assertion", "x-zitadel-cell-vouch", "X-Zitadel-Invoked-By", "X-Zitadel-CSRF", "X-Zitadel-Login-Path", "Authorization"} {
 		req.Header.Add(h, "client")
 	}
 	req.Header.Add("X-Zitadel-Cell-Assertion", "again")
@@ -88,7 +85,7 @@ func TestCellsRouterRemovesTheHeadersServersTrust(t *testing.T) {
 	}
 	// The API's own client headers pass: the CSRF token of a cookie
 	// session's writes and the SDK proxy's login path.
-	for _, h := range []string{"X-Zitadel-CSRF", "X-Zitadel-Login-Path", "X-Client-Region", "Authorization"} {
+	for _, h := range []string{"X-Zitadel-CSRF", "X-Zitadel-Login-Path", "Authorization"} {
 		if got.Get(h) != "client" {
 			t.Errorf("%s did not reach the cell", h)
 		}

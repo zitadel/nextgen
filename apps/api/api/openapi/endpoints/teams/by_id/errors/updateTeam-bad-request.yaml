@@ -5,21 +5,17 @@ content:
     schema:
       oneOf:
         - $ref: '../../../../components/schemas/errors/evt-invalid.yaml'
-        - $ref: '../../../../components/schemas/errors/proj-residency_unsupported.yaml'
         - $ref: '../../../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../../../components/schemas/errors/team-name_invalid.yaml'
       discriminator:
         propertyName: code
         mapping:
           evt.invalid: '../../../../components/schemas/errors/evt-invalid.yaml'
-          proj.residency_unsupported: '../../../../components/schemas/errors/proj-residency_unsupported.yaml'
           req.invalid: '../../../../components/schemas/errors/req-invalid.yaml'
           team.name_invalid: '../../../../components/schemas/errors/team-name_invalid.yaml'
     examples:
       evt.invalid:
         $ref: '../../../../components/examples/errors/evt-invalid.yaml'
-      proj.residency_unsupported:
-        $ref: '../../../../components/examples/errors/proj-residency_unsupported.yaml'
       req.invalid:
         $ref: '../../../../components/examples/errors/req-invalid.yaml'
       team.name_invalid:

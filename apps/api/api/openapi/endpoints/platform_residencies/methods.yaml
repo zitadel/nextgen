@@ -7,10 +7,10 @@ get:
     active cells, each with its id and jurisdiction, ordered by id
     ([ADR 103](https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md) §11).
 
-    A person who is signed in names one as `residency` on `createProject`
-    (`POST /projects`), or keeps one as their team's `default_residency`.
-    The residency marked `default` is the platform's built-in cell, where a
-    project goes when neither names one. A server without cells lists none.
+    Every `createProject` (`POST /projects`) names one as `residency`;
+    nothing chooses one for it. The residency marked `platform` is the
+    platform's built-in cell. A server without cells lists none, and its
+    `createProject` takes no `residency`.
 
     The request needs no credential, so the console and the CLI can offer
     the choice before anyone has signed in.

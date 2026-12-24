@@ -2878,8 +2878,7 @@ Update a platform team by id.
 ```
 USAGE
   $ zitadel platform team update ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [-f] [--telemetry] [--name <value>] [--default-residency <value>] [--data <value> | --file <value>]
-    [--set <value>...]
+    [--dry-run] [-f] [--telemetry] [--name <value>] [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  platform team id
@@ -2904,13 +2903,11 @@ RAW BODY FLAGS
                     field flags, in order. A key that contains a dot is set through its parent: --set
                     'parent:={"a.b":"x"}'.
 
-OPTIONAL FIELD FLAGS
-  --default-residency=<value>  The team's new default residency: a cell `listResidencies` lists, or `null` for the
-                               platform's built-in cell.
-  --name=<value>               The new name of the team.
-
 GLOBAL FLAGS
   --json  Format output as json.
+
+OPTIONAL FIELD FLAGS
+  --name=<value>  The new name of the team.
 
 DESCRIPTION
   Update a platform team by id.
@@ -3489,13 +3486,12 @@ FLAGS
                                 .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js,
                                 NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik Router, Astro and Remix.
                                 <options: NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_>
-      --residency=<value>       The cell the project's data is kept in, such as eu1 or us1: one the server lists. The
-                                project is created as you, so it cannot go with --anonymous. Without it, the project
-                                goes to the default cell of the team that owns it, else the one nearest to you.
+      --residency=<value>       The cell the project's data is kept in for good, such as eu1 or us1: one the server
+                                lists. Required on a server with cells, where a terminal is asked for it; a server
+                                without cells takes none.
       --team=<value>            The team of the platform that owns the project, by its name or its id: one you are an
                                 admin of, such as your company's, in place of your personal team. The project is created
-                                as you, so it cannot go with --anonymous. Without --residency, the project goes to this
-                                team's default cell.
+                                as you, so it cannot go with --anonymous.
       --[no-]telemetry          Send anonymous usage analytics. Disable with --no-telemetry.
       --use-case=<option>       [default: minimal] Which fields the default user schema asks for: who signs in to the
                                 app.
@@ -3515,6 +3511,9 @@ DESCRIPTION
   credential needs the project.write scope. With neither credential, or with --anonymous, the project is created with no
   owner, and is claimed later or, on a local server, attached to the local admin's team.
 
+  On a server with cells, --residency names the one that keeps the project's data: a terminal is asked for it, and any
+  other run without it is refused.
+
 EXAMPLES
   $ zitadel project create --origin http://localhost:3000
 
@@ -3522,7 +3521,7 @@ EXAMPLES
 
   $ zitadel project create --origin http://localhost:3000 --residency us1
 
-  Have a shared team you are an admin of own the project, in its default cell:
+  Have a shared team you are an admin of own the project:
 
     $ zitadel project create --origin http://localhost:3000 --team "Acme Corp"
 
@@ -5086,8 +5085,8 @@ Update a team by id.
 ```
 USAGE
   $ zitadel team update ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry] [--name <value>]
-    [--default-residency <value>] [--data <value> | --file <value>] [--set <value>...]
+    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry] [--name <value>] [--data
+    <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  team id
@@ -5120,13 +5119,11 @@ RAW BODY FLAGS
                     field flags, in order. A key that contains a dot is set through its parent: --set
                     'parent:={"a.b":"x"}'.
 
-OPTIONAL FIELD FLAGS
-  --default-residency=<value>  The team's new default residency: a cell `listResidencies` lists, or `null` for the
-                               platform's built-in cell.
-  --name=<value>               The new name of the team.
-
 GLOBAL FLAGS
   --json  Format output as json.
+
+OPTIONAL FIELD FLAGS
+  --name=<value>  The new name of the team.
 
 DESCRIPTION
   Update a team by id.

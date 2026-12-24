@@ -1014,15 +1014,13 @@ type Handler interface {
 	// `claim.no_personal_team` or `claim.personal_team_not_active`. Nothing is created when the team is
 	// refused.
 	//
-	// In a deployment with cells, the project is created in a cell and claimed on the platform. A person
-	// names the cell with `residency`; without it the project goes to the default residency of the team
-	// that owns it, the one `team_id` names or else their personal team, or to the platform's built-in
-	// cell when that team names none. When a request without `residency` reaches another cell than that
-	// default, nothing is created and the answer is a `307` whose `Location` is this request with
-	// `residency` set: send it again there with the same method, body and credential, as an HTTP client
-	// that follows redirects does. When `residency` names another cell than the one the request reached,
-	// the answer is `421 cell.misdirected` naming the right cell. A residency that names no cell a project
-	// can be created in is `400 proj.residency_unknown`, and one on a server without cells is
+	// In a deployment with cells, the project is created in a cell and claimed on the platform. Every
+	// create names that cell with `residency`, with a credential and without one:
+	// `400 proj.residency_required` names the residencies to choose from, and `listResidencies`
+	// (`GET /platform/residencies`) lists them. A residency that names no cell a project can be created in
+	// is `400 proj.residency_unknown`. When `residency` names another cell than the one the request
+	// reached, nothing is created and the answer is `421 cell.misdirected` naming the right cell. A server
+	// without cells keeps every project where it runs and refuses a residency with
 	// `400 proj.residency_unsupported`. When the platform refuses the person's credential, the project is
 	// not kept and the answer is `401`. When the platform refuses the claim for another reason, or cannot
 	// be reached, a create that names `team_id` is not kept either, and the answer is that failure, since
@@ -1032,8 +1030,7 @@ type Handler interface {
 	// Without a credential, the project has no owning team until someone claims it; see
 	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
 	// credential here: a secret names no person whose team could own the project. Such a create names no
-	// residency (`400 proj.residency_anonymous`) and no team (`400 proj.team_anonymous`): it is created in
-	// the cell it reaches, the nearest one.
+	// team (`400 proj.team_anonymous`).
 	//
 	// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 	// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
@@ -3337,9 +3334,9 @@ type Handler interface {
 	// Lists the residencies a project can be created in: the deployment's active cells, each with its id
 	// and jurisdiction, ordered by id ([ADR 103] §11).
 	//
-	// A person who is signed in names one as `residency` on `createProject` (`POST /projects`), or keeps
-	// one as their team's `default_residency`. The residency marked `default` is the platform's built-in
-	// cell, where a project goes when neither names one. A server without cells lists none.
+	// Every `createProject` (`POST /projects`) names one as `residency`; nothing chooses one for it. The
+	// residency marked `platform` is the platform's built-in cell. A server without cells lists none, and
+	// its `createProject` takes no `residency`.
 	//
 	// The request needs no credential, so the console and the CLI can offer the choice before anyone has
 	// signed in.

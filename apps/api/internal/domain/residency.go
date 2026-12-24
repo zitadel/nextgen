@@ -1,11 +1,9 @@
 package domain
 
-import "strings"
-
-// A residency is the cell a person's project is created in (ADR 103 §11):
-// `?residency=` on createProject names one by its cell id, a team of the
-// platform keeps a default one, and the platform lists the active cells
-// as the residencies a person chooses from.
+// A residency is the cell a project is created in (ADR 103 §11):
+// `?residency=` on createProject names one by its cell id, and the platform
+// lists the active cells as the residencies to choose from. Nothing chooses
+// one for whoever creates the project.
 
 // Residency is a cell a project can be created in, as the platform lists it.
 type Residency struct {
@@ -13,9 +11,15 @@ type Residency struct {
 	CellID string
 	// Jurisdiction is the legal area the cell keeps its data in.
 	Jurisdiction string
-	// Default is the platform's built-in cell: where a person's project goes
-	// when their team names no residency.
-	Default bool
+	// Platform is the platform's built-in cell: the platform's own data, such
+	// as the people who manage projects, is kept where this cell's is.
+	Platform bool
+}
+
+// ErrProjectResidencyRequired refuses a create that names no residency in a
+// deployment with cells.
+func ErrProjectResidencyRequired() Error {
+	return newError(PrefixProject.ErrorCodePrefix("residency_required"), "A project is created in the cell its residency names. Send the request again with ?residency= and the id of a cell that GET /platform/residencies lists.", nil, nil)
 }
 
 // ErrProjectResidencyUnknown refuses a residency that names no active cell
@@ -24,52 +28,10 @@ func ErrProjectResidencyUnknown() Error {
 	return newError(PrefixProject.ErrorCodePrefix("residency_unknown"), "The residency names no cell a project can be created in.", nil, nil)
 }
 
-// ErrProjectResidencyNotOneOf is [ErrProjectResidencyUnknown] naming known,
-// the residencies the platform offers.
-func ErrProjectResidencyNotOneOf(known []string) Error {
-	if len(known) == 0 {
-		return ErrProjectResidencyUnknown()
-	}
-	return ErrProjectResidencyUnknown().WithMessage("The residency names no cell a project can be created in. Choose one of: " + strings.Join(known, ", ") + ".")
-}
-
-// ErrProjectDefaultResidencyClosed is [ErrProjectResidencyUnknown] for a
-// create that names no residency while the team's default, residency, takes
-// no new projects (a draining or retired cell): the project is not put in
-// another cell, whose jurisdiction the person did not choose. known are the
-// residencies the platform offers.
-func ErrProjectDefaultResidencyClosed(residency string, known []string) Error {
-	return ErrProjectResidencyUnknown().WithMessage("Your team's default residency, " + residency + ", takes no new projects. Name one of " + strings.Join(known, ", ") + " as the residency, or change the team's default.")
-}
-
-// ErrProjectCellClosed is [ErrProjectResidencyUnknown] for an anonymous
-// create that reached cellID while the cell takes no new projects (draining
-// or retired): an anonymous create names no residency, so only a person who
-// signs in can choose another. known are the residencies the platform
-// offers.
-func ErrProjectCellClosed(cellID string, known []string) Error {
-	msg := "The cell this request reached, " + cellID + ", takes no new projects. Send the request to the deployment's address, which creates it in a cell that does"
-	if len(known) > 0 {
-		msg += ", or sign in and name one of " + strings.Join(known, ", ") + " as the residency"
-	}
-	msg += "."
-	return ErrProjectResidencyUnknown().WithMessage(msg)
-}
-
 // ErrProjectResidencyUnsupported refuses a residency where none can be
-// chosen: on a server that keeps every project where it runs (`all`), or on
-// a team of a project other than the platform's.
+// chosen: on a server that keeps every project where it runs (`all`).
 func ErrProjectResidencyUnsupported() Error {
 	return newError(PrefixProject.ErrorCodePrefix("residency_unsupported"), "This server keeps every project where it runs and takes no residency.", nil, nil)
-}
-
-// ErrProjectResidencyAnonymous refuses a residency on a create without a
-// person's token: only a person who is signed in chooses one, and an
-// anonymous project is created in the cell nearest the client. A console
-// session does not authenticate a create (console ADR 0002), so it is
-// anonymous here too, and the message says so.
-func ErrProjectResidencyAnonymous() Error {
-	return newError(PrefixProject.ErrorCodePrefix("residency_anonymous"), "A residency is chosen only by a create that carries a person's token, a personal access token or an OAuth access token; a console session does not count. Leave it out to create the project in the nearest cell, or send a token.", nil, nil)
 }
 
 // ErrProjectTeamAnonymous refuses a team on a create without a person's

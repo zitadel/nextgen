@@ -144,7 +144,7 @@ func TestTheCellsCalls(t *testing.T) {
 				require.NoError(t, err, "a question naming no project gets the principal")
 				assert.Equal(t, "user_1", answer.Principal.UserID)
 				assert.Empty(t, answer.Grants)
-				assert.Empty(t, answer.Principal.DefaultResidency)
+				assert.Empty(t, answer.Principal.Teams)
 
 				status, body = home.post(t, p.server.URL, cell.PathAuthorize, map[string]any{"credential": "zpat_x", "endpoint": "api", "user_id": "user_2"})
 				assert.Equal(t, http.StatusBadRequest, status, "nothing about the caller is taken from the cell: %s", body)

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { cellOfProject, hasCells, initialResidency, platformRegion, projectRegion } from "./model";
+import { cellOfProject, hasCells, platformRegion, projectRegion } from "./model";
 
 const CELLS = [
-  { id: "eu1", jurisdiction: "eu", default: true },
-  { id: "us1", jurisdiction: "us", default: false },
+  { id: "eu1", jurisdiction: "eu", platform: true },
+  { id: "us1", jurisdiction: "us", platform: false },
 ];
 
 describe("hasCells", () => {
@@ -53,24 +53,6 @@ describe("platformRegion", () => {
   });
 
   it("is unknown when no built-in cell is listed", () => {
-    expect(platformRegion([{ id: "us1", jurisdiction: "us", default: false }])).toBeUndefined();
-  });
-});
-
-describe("initialResidency", () => {
-  it("starts from the team's default", () => {
-    expect(initialResidency(CELLS, "us1")).toBe("us1");
-  });
-
-  it("starts from the platform's default cell when the team names none", () => {
-    expect(initialResidency(CELLS)).toBe("eu1");
-  });
-
-  it("starts from the platform's default cell when the team names one no longer listed", () => {
-    expect(initialResidency(CELLS, "ap1")).toBe("eu1");
-  });
-
-  it("has none without cells", () => {
-    expect(initialResidency([])).toBeUndefined();
+    expect(platformRegion([{ id: "us1", jurisdiction: "us", platform: false }])).toBeUndefined();
   });
 });

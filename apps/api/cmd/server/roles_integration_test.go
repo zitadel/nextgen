@@ -73,8 +73,6 @@ func startRoleWith(t *testing.T, env map[string]string, wrap func(http.Handler) 
 type answer struct {
 	status int
 	body   map[string]any
-	// location is the Location header, for a client that follows none.
-	location string
 }
 
 func (a answer) misdirectedTo() map[string]any {
@@ -98,7 +96,7 @@ func call(t *testing.T, server *httptest.Server, method, path, bearer, body stri
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
-	got := answer{status: resp.StatusCode, location: resp.Header.Get("Location")}
+	got := answer{status: resp.StatusCode}
 	_ = json.Unmarshal(raw, &got.body)
 	return got
 }
@@ -108,9 +106,9 @@ type createdProject struct {
 	ProjectSecret string `json:"project_secret"`
 }
 
-func createProject(t *testing.T, server *httptest.Server) createdProject {
+func createProject(t *testing.T, server *httptest.Server, residency string) createdProject {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/api/v1/projects",
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/api/v1/projects?residency="+residency,
 		strings.NewReader(`{"name":"a project","seed_defaults":false}`))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
@@ -158,8 +156,8 @@ func TestAPlatformWithItsBuiltInCellAndARemoteCell(t *testing.T) {
 	require.Len(t, enrolled, 2)
 	assert.Equal(t, cell.CellActive, enrolled[1].State, "us1 joined with its token")
 
-	eu1Project := createProject(t, platformServer)
-	us1Project := createProject(t, us1Server)
+	eu1Project := createProject(t, platformServer, "eu1")
+	us1Project := createProject(t, us1Server, "us1")
 	require.True(t, strings.HasPrefix(eu1Project.ID, "proj_eu1_"), eu1Project.ID)
 	require.True(t, strings.HasPrefix(us1Project.ID, "proj_us1_"), us1Project.ID)
 

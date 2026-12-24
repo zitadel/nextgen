@@ -108,9 +108,6 @@ type UserDeletedPayload struct{}
 // TeamPayload is shared by team.created and team.updated (delta on update).
 type TeamPayload struct {
 	Name string `json:"name,omitempty"`
-	// DefaultResidency is the team's new default residency, on team.updated
-	// when it changed; empty when it was cleared (ADR 103 §11).
-	DefaultResidency *string `json:"default_residency,omitempty"`
 }
 
 type TeamCreatedPayload = TeamPayload

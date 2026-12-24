@@ -238,7 +238,7 @@ tracked below.
 | `DeleteUserByID` | `user.deleted` | `entity` | `user` | _(empty)_ |
 | `DeactivateTeam` deactivated a user whose lifecycle the team owns (one event per user it deactivated) | `user.deactivated` | `entity` | `user` | `reason` (`team_deactivated`) |
 | `CreateTeam` | `team.created` | `admin` | `team` | `name` |
-| `UpdateTeam` | `team.updated` | `admin` | `team` | delta: `name`, `default_residency` (when changed; empty when cleared) |
+| `UpdateTeam` | `team.updated` | `admin` | `team` | `name` |
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
 | jwt-bearer grant on the platform issuer with an identity assertion (ID-JAG) of the issuer of an identity provider connection with an `id_jag` block | `authz.delegation.created` | `authz` | `delegation` | `type` (`id_jag`), `client_id`, `grantor`, `resource`, `scopes`, `issuer`, `connection_id`, `expires_at`; envelope `user_id` is the user acted for, `client_id` the client; an `auth.token.issued` follows |
 | `revokeDelegation` (when the delegation was not revoked yet, an expired one included) | `authz.delegation.revoked` | `authz` | `delegation` | `reason` (`admin_revoked`), `client_id`, `grantor`, `issuer`, `connection_id`; envelope `user_id` is the user acted for, actor and `client_id` the request's |

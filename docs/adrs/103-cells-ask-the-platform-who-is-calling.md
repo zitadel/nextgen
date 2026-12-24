@@ -13,6 +13,10 @@
 > callback and a project's MCP endpoint name their project, data the
 > platform keeps is sealed with the platform's key, and two tests hold
 > every route to its side.
+>
+> **Amendment (2026-12-24):** every create names its residency, recorded in
+> [§11](#11-amendment-2026-12-16-what-the-prototype-builds): no team
+> default, no nearest cell and no redirect choose one.
 > **Context:** The hosted cloud needs customer projects stored in more than
 > one region. Each region runs a cell: a server with a database of its own.
 > The people who manage those projects are the platform's. A cell has to
@@ -304,7 +308,7 @@ brings no credential, so nothing the platform answers about it says where
 projects go: before one, the cell asks the platform about itself
 (`POST /_cp/v1/cells/state`, signed) and keeps the answer 10 s. A cell
 that is not `active` refuses it with `400 proj.residency_unknown`, naming
-the residencies a signed-in person can choose. When the platform cannot
+the residencies to choose from. When the platform cannot
 answer, the cell's last answer stands; a cell that never got one creates
 the project, which stays unclaimed until the platform is back.
 
@@ -418,9 +422,8 @@ These decisions replace the parts of §1 to §10 they contradict.
   comes, keeps the id: the registry records the new cell and the edge
   checks a map of moved projects before its static rule.
 - **Projects are created in a cell and claimed on the platform.** This
-  replaces §8's create. `POST /api/v1/projects` goes to a cell: the one
-  `?residency=` names, else the one the team's default residency names
-  for a person who is signed in, else the cell nearest the client. The
+  replaces §8's create. `POST /api/v1/projects` goes to the cell its
+  `?residency=` names. The
   cell mints the id, writes the project and answers with its secret,
   which never leaves the cell. An anonymous project stays unclaimed and is
   deleted when ADR 046's 14-day window closes. Before it deletes, the cell
@@ -434,25 +437,22 @@ These decisions replace the parts of §1 to §10 they contradict.
   unclaimed, and the answer says so. The platform learns of a project at
   its claim, records it in the registry with its holding team, and checks
   the team's limits there.
-- **A create without a residency is redirected to its cell; a wrong cell
-  stays `421`** (amended 2026-12-22). A cell that receives a signed-in
-  create without a residency while the team's default names another cell
-  creates nothing and answers `307 Temporary Redirect`, with the same
-  request and `?residency=` naming that cell as its `Location`. Neither the
-  client nor the edge can know a team's default, only the cell learns it,
-  so the first request is no mistake and every client would have to build
-  the same second one. It is `307` because `301` and `302` may turn the
-  `POST` into a `GET`, and `308` is permanent while a team's default can
-  change. The `Location` names no host, so the client returns to the
-  address it used and keeps its credential. A request that does say where
+- **Every create names its residency; a wrong cell is `421`** (amended
+  2026-12-24). A create without `?residency=` is refused with
+  `400 proj.residency_required`, which lists the active cells, whether or not
+  a person is signed in. Until then a team had a default residency, a create
+  without one was redirected there (`307`), and an anonymous one went to the
+  cell nearest the client. A project never moves, so a person who did not
+  notice where it went could only create it again: the choice is theirs to
+  make, and nothing makes it for them. The CLI asks for it at a terminal and
+  refuses a run that cannot be asked; the console preselects none. A residency
+  no active cell has is `400 proj.residency_unknown`. A request that says where
   it goes, by its residency or by the cell in a project id, and still
   reaches another cell is `421 cell.misdirected`: the edge has a wrong rule
-  or the client used one cell's own address, a redirect would come back to
-  the same cell, and `421` lets it fail loudly. The redirected create names
-  its residency, so it can never be redirected twice. The MCP endpoint
-  calls the API in its own process and cannot reach another cell, so
-  `createProject` there answers that nothing was created and where the
-  project belongs.
+  or the client used one cell's own address. The MCP endpoint calls the API
+  in its own process and cannot reach another cell, so `createProject` there
+  answers that nothing was created and where the project belongs. A server
+  without cells takes no residency.
 - **Every server-to-server call runs from a cell to the platform.** With
   create on the cell, the platform calls no cell (§7's `/_cell/v1` is not
   built); only cells sign, and only the platform verifies.

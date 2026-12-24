@@ -345,44 +345,25 @@ type UpdateTeamInput struct {
 	ProjectID string
 	TeamID    string
 	Name      *string
-	// DefaultResidency, when set, is the team's new default residency, ""
-	// to clear it (ADR 103 §11). The caller has checked it names an active
-	// cell, and that the team is one of the platform's.
-	DefaultResidency *string
 }
 
 func (s *TeamService) Update(ctx context.Context, input UpdateTeamInput) (_ *domain.Team, err error) {
 	ctx, end := startSpan(ctx, "TeamService.Update")
 	defer end(&err)
 
-	// A nil field means no change; an update that changes nothing is
-	// refused as a missing name always was.
-	if input.Name == nil && input.DefaultResidency == nil {
+	// Currently, only the name field can be updated.
+	// In case there are more fields, a nil value would mean no change.
+	if input.Name == nil {
 		return nil, domain.ErrTeamNameInvalid()
 	}
-	team := &domain.Team{ProjectID: input.ProjectID, ID: input.TeamID}
-	payload := domain.TeamPayload{}
-	if input.Name != nil {
-		name, err := domain.ValidateTeamName(*input.Name)
-		if err != nil {
-			return nil, err
-		}
-		team.Name = name
-		payload.Name = name
+	name, err := domain.ValidateTeamName(*input.Name)
+	if err != nil {
+		return nil, err
 	}
+	team := &domain.Team{ProjectID: input.ProjectID, ID: input.TeamID, Name: name}
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		if input.Name != nil {
-			if err := tx.Statements().UpdateTeam(ctx, team); err != nil {
-				return err
-			}
-		}
-		if input.DefaultResidency != nil {
-			team.DefaultResidency = *input.DefaultResidency
-			if err := tx.Statements().SetTeamDefaultResidency(ctx, team); err != nil {
-				return err
-			}
-			residency := team.DefaultResidency
-			payload.DefaultResidency = &residency
+		if err := tx.Statements().UpdateTeam(ctx, team); err != nil {
+			return err
 		}
 		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeTeamUpdated,
@@ -390,7 +371,7 @@ func (s *TeamService) Update(ctx context.Context, input UpdateTeamInput) (_ *dom
 			ProjectID:  team.ProjectID,
 			EntityType: "team",
 			EntityID:   team.ID,
-			Payload:    payload,
+			Payload:    domain.TeamPayload{Name: team.Name},
 		})
 	})
 	if err != nil {

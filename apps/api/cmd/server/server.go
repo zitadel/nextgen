@@ -842,9 +842,9 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		securityHandler.WithLocalPlatformAuthority(serviceDBPool)
 	}
 	if cfg.Role == RolePlatform {
-		// The platform also says where a person creates a project, to its
+		// The platform also says what a person's create may name, to its
 		// cells and to this side's own createProject, the MCP endpoint's.
-		platformAuthority = api.NewLocalPlatformAuthority(securityHandler, serviceDBPool).WithPlacement(cfg.Cell.ID)
+		platformAuthority = api.NewLocalPlatformAuthority(securityHandler, serviceDBPool).WithPlacement()
 		securityHandler.WithPlatformAuthority(platformAuthority)
 		cellSecurity = api.NewSecurityHandler(tokenService).WithPlatformProject(platformProjectID)
 	}

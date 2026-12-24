@@ -11,46 +11,14 @@ vi.mock("@/addon/analytics", () => ({ trackEvent: vi.fn() }));
 
 /** The cells of a deployment with two, eu1 the platform's built-in one. */
 const CELLS = [
-  { id: "eu1", jurisdiction: "eu", default: true },
-  { id: "us1", jurisdiction: "us", default: false },
+  { id: "eu1", jurisdiction: "eu", platform: true },
+  { id: "us1", jurisdiction: "us", platform: false },
 ];
 
-/** Serves the deployment's cells, and the person's personal team with `teamDefault`. */
-function withCells(teamDefault?: string) {
+/** Serves the deployment's cells. */
+function withCells() {
   server.use(
     http.get("*/api/v1/platform/residencies", () => HttpResponse.json({ residencies: CELLS })),
-    http.get("*/api/v1/platform/users/me/teams", () =>
-      HttpResponse.json({
-        teams: [
-          {
-            id: "team_shared",
-            name: "Shared",
-            membership_status: "active",
-            personal: false,
-            created_at: "2026-01-01T00:00:00Z",
-            updated_at: "2026-01-01T00:00:00Z",
-          },
-          {
-            id: "team_mine",
-            name: "Mine",
-            membership_status: "active",
-            personal: true,
-            created_at: "2026-01-01T00:00:00Z",
-            updated_at: "2026-01-01T00:00:00Z",
-          },
-        ],
-      }),
-    ),
-    http.get("*/api/v1/platform/teams/team_mine", () =>
-      HttpResponse.json({
-        id: "team_mine",
-        name: "Mine",
-        status: "active",
-        created_at: "2026-01-01T00:00:00Z",
-        updated_at: "2026-01-01T00:00:00Z",
-        ...(teamDefault ? { default_residency: teamDefault } : {}),
-      }),
-    ),
   );
 }
 
@@ -77,27 +45,23 @@ describe("ProjectCreateCommand", () => {
   });
 
   describe("on a deployment with cells", () => {
-    it("starts from the personal team's default region", async () => {
-      withCells("us1");
-      render(<ProjectCreateCommand />);
-
-      await waitFor(() => expect(screen.getByRole("combobox", { name: "Region" })).toBeVisible());
-      expect(await shownCommand()).toMatch(/ --residency us1$/);
-    });
-
-    it("starts from the platform's default cell when the team names none", async () => {
+    it("chooses no region for the person", async () => {
       withCells();
       render(<ProjectCreateCommand />);
 
-      await waitFor(() =>
-        expect(screen.getByRole("combobox", { name: "Region" })).toHaveTextContent("eu1 (EU)"),
+      expect(await screen.findByRole("combobox", { name: "Region" })).toHaveTextContent(
+        "Select a region",
       );
-      expect(await shownCommand()).toMatch(/ --residency eu1$/);
+      expect(await shownCommand()).not.toContain("--residency");
     });
 
     it("says what the chosen region keeps and what the platform's does", async () => {
-      withCells("us1");
+      withCells();
+      const user = userEvent.setup();
       render(<ProjectCreateCommand />);
+      await user.click(await screen.findByRole("combobox", { name: "Region" }));
+
+      await user.click(await screen.findByRole("option", { name: "us1 (US)" }));
 
       expect(await screen.findByText("Project region, us1 (US)")).toBeInTheDocument();
       expect(screen.getByText("Platform region, eu1 (EU)")).toBeInTheDocument();

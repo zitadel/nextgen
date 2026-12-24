@@ -23,9 +23,3 @@ properties:
     type: string
     format: date-time
     description: The time when the team was last updated.
-  default_residency:
-    $ref: ../../components/schemas/residency-id.yaml
-    description: |
-      The cell a project the team comes to hold on create goes to when the
-      create names no residency. Absent for the platform's built-in cell,
-      and on every team of a project other than the platform's.

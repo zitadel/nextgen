@@ -119,8 +119,8 @@ func (s *CellService) List(ctx context.Context) (_ []*domain.Cell, err error) {
 }
 
 // Residencies are the cells a project can be created in (ADR 103 §11): the
-// active ones, ordered by id. builtin is the platform's built-in cell, the
-// residency of a team that names none.
+// active ones, ordered by id. builtin is the platform's built-in cell, which
+// is marked.
 func (s *CellService) Residencies(ctx context.Context, builtin string) (_ []domain.Residency, err error) {
 	ctx, end := startSpan(ctx, "CellService.Residencies")
 	defer end(&err)
@@ -133,26 +133,17 @@ func (s *CellService) Residencies(ctx context.Context, builtin string) (_ []doma
 }
 
 // activeResidencies are the active cells of cells as residencies, ordered by
-// id, builtin marked as the default.
+// id, builtin marked as the platform's own.
 func activeResidencies(cells []*domain.Cell, builtin string) []domain.Residency {
 	out := make([]domain.Residency, 0, len(cells))
 	for _, c := range cells {
 		if c.State != cell.CellActive {
 			continue
 		}
-		out = append(out, domain.Residency{CellID: c.ID, Jurisdiction: c.Jurisdiction, Default: c.ID == builtin})
+		out = append(out, domain.Residency{CellID: c.ID, Jurisdiction: c.Jurisdiction, Platform: c.ID == builtin})
 	}
 	slices.SortFunc(out, func(a, b domain.Residency) int { return strings.Compare(a.CellID, b.CellID) })
 	return out
-}
-
-// ResidencyIDs are the cell ids of residencies, in their order.
-func ResidencyIDs(residencies []domain.Residency) []string {
-	ids := make([]string, len(residencies))
-	for i, r := range residencies {
-		ids[i] = r.CellID
-	}
-	return ids
 }
 
 // Join enrolls a pending cell: its join token matches, is unused and

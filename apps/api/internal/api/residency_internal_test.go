@@ -1,8 +1,8 @@
 package api
 
 import (
-	"net/http"
-	"net/http/httptest"
+	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -15,155 +15,139 @@ import (
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 )
 
-// ADR 103 §11: a cell creates a person's project only when its residency,
-// named or their team's default, is the cell's own. Another cell's is 421
-// naming it when named, and a redirect there when it is the default; one the
-// platform does not offer (a draining cell included) is 400.
-func TestCellPlacementRefusesWhatAnotherCellCreates(t *testing.T) {
+// refusal is what a create a cell does not serve is refused with: the code,
+// the residencies the message names, and the cell a 421 names.
+type refusal struct {
+	code   string
+	offers string
+	cell   string
+}
+
+func assertRefused(t *testing.T, want refusal, err error) {
+	t.Helper()
+	if want == (refusal{}) {
+		assert.NoError(t, err)
+		return
+	}
+	de, ok := errors.AsType[domain.Error](err)
+	require.True(t, ok, "%v", err)
+	assert.Equal(t, want.code, de.Code)
+	if want.offers != "" {
+		assert.Contains(t, de.Message, "one of: "+want.offers+".")
+	}
+	if want.cell != "" {
+		assert.Equal(t, domain.MisdirectedDetails{ServedBy: domain.ServedByCell, CellID: want.cell}, de.Details)
+	}
+}
+
+// ADR 103 §11: a cell creates a project only when the request names the cell
+// as its residency. Nothing chooses one: a request naming none is 400 with
+// the residencies to choose from, as is one the platform takes no new
+// projects in (a draining cell included). Another cell's is 421 naming it.
+func TestCellPlacementTakesOnlyItsOwnResidency(t *testing.T) {
 	t.Parallel()
 	us1 := CellPlacement{Self: "us1"}
-	answer := func(defaultResidency string) *cell.Answer {
-		return &cell.Answer{Principal: cell.Principal{DefaultResidency: defaultResidency}, Residencies: []string{"eu1", "us1"}}
-	}
-	tests := []struct {
+	both := []string{"eu1", "us1"}
+	required, unknown := domain.ErrProjectResidencyRequired().Code, domain.ErrProjectResidencyUnknown().Code
+	misdirected := domain.ErrCellMisdirected().Code
+	for _, tt := range []struct {
 		name      string
-		answer    *cell.Answer
 		residency string
-		named     bool
-		wantCell  string
-		// wantElsewhere is the cell the create is redirected to.
-		wantElsewhere string
-		wantCode      string
-		// wantNamed is what the refusal names, "eu1, us1" when empty.
-		wantNamed string
+		known     []string
+		want      refusal
 	}{
-		{name: "named, this cell", answer: answer("eu1"), residency: "us1", named: true},
-		{name: "named, another cell", answer: answer("us1"), residency: "eu1", named: true, wantCell: "eu1"},
-		{name: "named, no cell the platform offers", answer: answer("us1"), residency: "ap1", named: true, wantCode: domain.ErrProjectResidencyUnknown().Code},
-		{name: "the team's default, this cell", answer: answer("us1")},
-		{name: "the team's default, another cell", answer: answer("eu1"), wantElsewhere: "eu1"},
-		{
-			name:      "the team's default, a cell that takes no new projects",
-			answer:    &cell.Answer{Principal: cell.Principal{DefaultResidency: "us1"}, Residencies: []string{"eu1"}},
-			wantCode:  domain.ErrProjectResidencyUnknown().Code,
-			wantNamed: "us1, takes no new projects. Name one of eu1",
-		},
-		{
-			name:      "named, a cell that takes no new projects",
-			answer:    &cell.Answer{Principal: cell.Principal{DefaultResidency: "eu1"}, Residencies: []string{"eu1"}},
-			residency: "us1", named: true,
-			wantCode:  domain.ErrProjectResidencyUnknown().Code,
-			wantNamed: "Choose one of: eu1.",
-		},
-		{name: "no answer about where the person creates", answer: nil},
-		{name: "no answer, named another cell", answer: nil, residency: "eu1", named: true, wantCell: "eu1"},
-	}
-	for _, tt := range tests {
+		{name: "this cell", residency: "us1", known: both},
+		{name: "another cell", residency: "eu1", known: both, want: refusal{code: misdirected, cell: "eu1"}},
+		{name: "none", known: both, want: refusal{code: required, offers: "eu1, us1"}},
+		{name: "no cell the platform offers", residency: "ap1", known: both, want: refusal{code: unknown, offers: "eu1, us1"}},
+		{name: "this cell, which takes no new projects", residency: "us1", known: []string{"eu1"}, want: refusal{code: unknown, offers: "eu1"}},
+		{name: "this cell, and the platform did not say", residency: "us1"},
+		{name: "another cell, and the platform did not say", residency: "eu1", want: refusal{code: misdirected, cell: "eu1"}},
+		{name: "none, and the platform did not say", want: refusal{code: required}},
+	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := us1.refuseElsewhere(tt.answer, tt.residency, tt.named, "")
-			switch {
-			case tt.wantCell != "":
-				require.ErrorIs(t, err, domain.ErrCellMisdirected())
-				de, ok := err.(domain.Error)
-				require.True(t, ok)
-				assert.Equal(t, domain.MisdirectedDetails{ServedBy: domain.ServedByCell, CellID: tt.wantCell}, de.Details)
-			case tt.wantElsewhere != "":
-				assert.Equal(t, createElsewhere{cell: tt.wantElsewhere}, err)
-			case tt.wantCode != "":
-				de, ok := err.(domain.Error)
-				require.True(t, ok, "%v", err)
-				assert.Equal(t, tt.wantCode, de.Code)
-				named := tt.wantNamed
-				if named == "" {
-					named = "eu1, us1"
-				}
-				assert.Contains(t, de.Message, named, "the refusal names the residencies offered")
-			default:
-				assert.NoError(t, err)
-			}
+			assertRefused(t, tt.want, us1.refuseResidency(tt.residency, tt.known))
+			assertRefused(t, tt.want, us1.refusePerson(&cell.Answer{Residencies: tt.known}, tt.residency, ""))
+			assertRefused(t, tt.want, CellPlacement{Self: "us1", Gate: stubGate{takes: true, residencies: tt.known}}.refuseAnonymous(t.Context(), tt.residency))
 		})
 	}
 }
 
-// ADR 054 §7 on a cell: a create that names a team goes to that team's
-// default residency (the platform answers it already resolved, the built-in
-// cell for a team that names none), a named residency wins over it, and a
-// team the person may not have hold the project is refused as the platform
-// would refuse it, before the cell creates anything or redirects.
-func TestCellPlacementFollowsTheNamedTeam(t *testing.T) {
+// stubGate is what the platform says about the cell.
+type stubGate struct {
+	takes       bool
+	residencies []string
+	err         error
+}
+
+func (g stubGate) TakesNewProjects(context.Context) (bool, []string, error) {
+	return g.takes, g.residencies, g.err
+}
+
+// An anonymous create brings no answer of the platform's, so the cell asks
+// about itself: a cell the platform retired is told nothing but no, and one
+// that cannot reach the platform goes on creating in its own residency.
+func TestCellPlacementAsksWhetherItTakesAnonymousProjects(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name string
+		gate CellGate
+		want refusal
+	}{
+		{name: "no gate"},
+		{name: "a retired cell", gate: stubGate{}, want: refusal{code: domain.ErrProjectResidencyUnknown().Code}},
+		{name: "the platform cannot be reached", gate: stubGate{takes: true, err: domain.ErrPlatformUnavailable()}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assertRefused(t, tt.want, CellPlacement{Self: "us1", Gate: tt.gate}.refuseAnonymous(t.Context(), "us1"))
+		})
+	}
+}
+
+// ADR 054 §7 on a cell: a team the person may not have hold the project is
+// refused as the platform would refuse it, before the cell creates anything
+// and whatever the residency.
+func TestCellPlacementRefusesATeamThePersonDoesNotAdmin(t *testing.T) {
 	t.Parallel()
 	us1 := CellPlacement{Self: "us1"}
 	answer := &cell.Answer{
-		Principal: cell.Principal{
-			DefaultResidency: "eu1",
-			Teams: []cell.Team{
-				{ID: "team_us_admins", Admin: true, DefaultResidency: "us1"},
-				{ID: "team_eu", Admin: true, DefaultResidency: "eu1"},
-				{ID: "team_member", DefaultResidency: "us1"},
-			},
-		},
+		Principal: cell.Principal{Teams: []cell.Team{
+			{ID: "team_admin", Admin: true},
+			{ID: "team_member"},
+		}},
 		Residencies: []string{"eu1", "us1"},
 	}
-	tests := []struct {
+	for _, tt := range []struct {
 		name      string
 		teamID    string
 		residency string
-		// wantElsewhere is the cell the create is redirected to.
-		wantElsewhere string
-		wantErr       error
+		want      refusal
 	}{
-		{name: "the team's default, this cell, though the personal team's is another", teamID: "team_us_admins"},
-		{name: "the team's default, another cell", teamID: "team_eu", wantElsewhere: "eu1"},
-		{name: "a named residency wins over the team's default", teamID: "team_eu", residency: "us1"},
-		{name: "a team the person belongs to without admin", teamID: "team_member", wantErr: domain.ErrTeamAdminRequired()},
-		{name: "a team the person cannot see", teamID: "team_other", wantErr: domain.ErrTeamNotFound()},
-		{name: "a team the person cannot see, with a residency", teamID: "team_other", residency: "us1", wantErr: domain.ErrTeamNotFound()},
-	}
-	for _, tt := range tests {
+		{name: "a team the person admins", teamID: "team_admin", residency: "us1"},
+		{name: "a team the person admins, without a residency", teamID: "team_admin", want: refusal{code: domain.ErrProjectResidencyRequired().Code, offers: "eu1, us1"}},
+		{name: "a team the person belongs to without admin", teamID: "team_member", residency: "us1", want: refusal{code: domain.ErrTeamAdminRequired().Code}},
+		{name: "a team the person cannot see", teamID: "team_other", residency: "us1", want: refusal{code: domain.ErrTeamNotFound().Code}},
+		{name: "a team the person cannot see, without a residency", teamID: "team_other", want: refusal{code: domain.ErrTeamNotFound().Code}},
+	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := us1.refuseElsewhere(answer, tt.residency, tt.residency != "", tt.teamID)
-			switch {
-			case tt.wantErr != nil:
-				assert.ErrorIs(t, err, tt.wantErr)
-			case tt.wantElsewhere != "":
-				assert.Equal(t, createElsewhere{cell: tt.wantElsewhere}, err)
-			default:
-				assert.NoError(t, err)
-			}
+			assertRefused(t, tt.want, us1.refusePerson(answer, tt.residency, tt.teamID))
 		})
 	}
 }
 
-// The redirect of a create repeats its request, with the residency named: its
-// path under the API's prefix, no host, and the rest of its query.
-func TestARedirectedCreateKeepsItsQuery(t *testing.T) {
-	t.Parallel()
-	for query, want := range map[string]string{
-		"":                        "/api/v1/projects?residency=us1",
-		"?trace=a%26b&trace=c%20": "/api/v1/projects?residency=us1&trace=a%26b&trace=c+",
-	} {
-		var location string
-		withCreateQuery(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-			location = createElsewhereResponse(r.Context(), "us1").Location
-		})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/projects"+query, nil))
-		assert.Equal(t, want, location)
-	}
-}
-
-// A residency is a person's choice in a deployment with cells: an anonymous
-// create names none, and a server without cells takes none.
+// A deployment with cells creates no project without a residency, and a
+// server without cells takes none.
 func TestCreateProjectRefusesAResidencyItCannotTake(t *testing.T) {
 	t.Parallel()
-	params := api.CreateProjectParams{Residency: api.NewOptResidencyID("eu1")}
-
 	h := &Handler{placement: CellPlacement{Self: "eu1"}}
-	_, err := h.CreateProject(t.Context(), &api.CreateProjectRequest{Name: "Acme"}, params)
-	assert.ErrorIs(t, err, domain.ErrProjectResidencyAnonymous())
+	_, err := h.CreateProject(t.Context(), &api.CreateProjectRequest{Name: "Acme"}, api.CreateProjectParams{})
+	assert.ErrorIs(t, err, domain.ErrProjectResidencyRequired())
 
 	h = &Handler{}
-	_, err = h.CreateProject(t.Context(), &api.CreateProjectRequest{Name: "Acme"}, params)
+	_, err = h.CreateProject(t.Context(), &api.CreateProjectRequest{Name: "Acme"}, api.CreateProjectParams{Residency: api.NewOptResidencyID("eu1")})
 	assert.ErrorIs(t, err, domain.ErrProjectResidencyUnsupported())
 }
 
@@ -218,10 +202,7 @@ func TestCreateOnCellWhenTheClaimFails(t *testing.T) {
 			}
 			h := &Handler{placement: CellPlacement{Self: "us1"}, projectService: projects, claimService: claims}
 			answer := &cell.Answer{
-				Principal: cell.Principal{
-					DefaultResidency: "us1",
-					Teams:            []cell.Team{{ID: "team_us_admins", Admin: true, DefaultResidency: "us1"}},
-				},
+				Principal:   cell.Principal{Teams: []cell.Team{{ID: "team_us_admins", Admin: true}}},
 				Residencies: []string{"us1"},
 			}
 			ctx := WithScopeContext(t.Context(), ScopeContext{PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_1"})
@@ -231,7 +212,7 @@ func TestCreateOnCellWhenTheClaimFails(t *testing.T) {
 				req.TeamID = api.NewOptTeamID(api.TeamID(tt.teamID))
 			}
 
-			created, claimed, err := h.createOnCell(ctx, req, api.CreateProjectParams{})
+			created, claimed, err := h.createOnCell(ctx, req, api.CreateProjectParams{Residency: api.NewOptResidencyID("us1")})
 
 			assert.False(t, claimed)
 			if tt.dropped {

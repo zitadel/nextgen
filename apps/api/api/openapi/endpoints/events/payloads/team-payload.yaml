@@ -6,9 +6,3 @@ description: |
 properties:
   name:
     type: string
-  default_residency:
-    type: string
-    description: |
-      On `team.updated`, the team's new default residency, when it changed:
-      the cell a project the team comes to hold on create goes to. Empty when
-      it was cleared.

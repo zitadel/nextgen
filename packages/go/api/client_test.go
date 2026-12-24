@@ -2,7 +2,6 @@ package api_test
 
 import (
 	"context"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -72,42 +71,6 @@ func TestNewCallsTheAPIUnderThePrefix(t *testing.T) {
 	_, err = c.GetLive(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, "/api/v1/livez", path)
-}
-
-// A create that belongs in another cell is answered 307, and the client sends
-// it there itself: the same method, body and token, at the address it was
-// given. No caller builds the second request.
-func TestCreateProjectFollowsTheRedirectToAnotherCell(t *testing.T) {
-	t.Parallel()
-	var targets, credentials, bodies []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		targets = append(targets, r.Method+" "+r.URL.RequestURI())
-		credentials = append(credentials, r.Header.Get("Authorization"))
-		bodies = append(bodies, string(body))
-		if !r.URL.Query().Has("residency") {
-			w.Header().Set("Location", "/api/v1/projects?residency=us1")
-			w.WriteHeader(http.StatusTemporaryRedirect)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{"id":"proj_us1_01M9A4M28BGASK74HRPCH1KEW2","name":"Acme","project_secret":"zs_us1_a","preview_secret":"zs_us1_b","origins":[],"created_at":"2026-12-22T08:00:00Z","claimed":true}`))
-	}))
-	t.Cleanup(srv.Close)
-
-	c, err := api.New(srv.URL, bearer("a person's token"))
-	require.NoError(t, err)
-	res, err := c.CreateProject(t.Context(), &api.CreateProjectRequest{Name: "Acme", Origins: []api.ProjectOrigin{}}, api.CreateProjectParams{})
-	require.NoError(t, err)
-	created, ok := res.(*api.CreateProjectResponse)
-	require.True(t, ok, "the redirect is followed, not returned: %T", res)
-	assert.Equal(t, "proj_us1_01M9A4M28BGASK74HRPCH1KEW2", created.ID)
-	assert.Equal(t, []string{"POST /api/v1/projects", "POST /api/v1/projects?residency=us1"}, targets)
-	assert.Equal(t, []string{"Bearer a person's token", "Bearer a person's token"}, credentials)
-	require.Len(t, bodies, 2)
-	assert.Contains(t, bodies[0], `"Acme"`)
-	assert.Equal(t, bodies[0], bodies[1])
 }
 
 // A person's token without user.read is answered 403 auth.scope_insufficient

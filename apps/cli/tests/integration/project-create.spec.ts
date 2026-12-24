@@ -83,14 +83,6 @@ describe("project create", () => {
         expect(result).toFailWith("E_CONFLICT");
       });
 
-      it("refuses a residency to a person who is not signed in", async () => {
-        const app = await anApp();
-
-        const result = await app.run([...CREATE, "--residency", "us1"]);
-
-        expect(result).toFailWith("E_CREDENTIAL_MISSING");
-      });
-
       it("refuses a residency on a server without cells", async () => {
         const app = await anApp();
         await app.signedIn();

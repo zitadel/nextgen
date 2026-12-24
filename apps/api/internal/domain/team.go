@@ -91,14 +91,10 @@ func ErrTeamOwnsProject() Error {
 
 // HoldableTeam is a team of the platform a person is an active member of,
 // as a create or a claim that names a team to hold its project weighs it
-// (ADR 054 §7): only an active team is one, whether the person admins it,
-// and the cell its projects go to when the create names none.
+// (ADR 054 §7): only an active team is one, and whether the person admins it.
 type HoldableTeam struct {
 	ID    string
 	Admin bool
-	// DefaultResidency is the team's default residency, empty for the
-	// platform's built-in cell.
-	DefaultResidency string
 }
 
 // ChooseTeamToHold is teamID among teams, the holdable teams of the person
@@ -107,7 +103,7 @@ type HoldableTeam struct {
 // deactivated, or not theirs), so the answer reveals no team the person
 // cannot see; one they belong to without admin is [ErrTeamAdminRequired].
 // The platform (when it records the team as holding the project) and a cell
-// (before it creates the project in the team's residency) decide with it,
+// (before it creates the project) decide with it,
 // so both answer alike.
 func ChooseTeamToHold(teams []HoldableTeam, teamID string) (HoldableTeam, error) {
 	for _, team := range teams {
@@ -140,11 +136,6 @@ type Team struct {
 	// made for its user, whatever roles anyone holds on it. Team reads carry
 	// it.
 	PersonalOwnerUserID string
-	// DefaultResidency is the cell a project the team comes to hold on
-	// create goes to when the create names no residency (ADR 103 §11):
-	// empty for the platform's built-in cell. Only a team of the platform
-	// project has one.
-	DefaultResidency string
 }
 
 func NewTeam(projectID, name string) (*Team, error) {

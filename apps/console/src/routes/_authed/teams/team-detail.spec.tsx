@@ -5,7 +5,6 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scopedPath, TEST_PROJECT_ID } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
-import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { createAppRouter } from "@/router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
@@ -560,102 +559,4 @@ describe("team detail", () => {
     );
     expect(screen.queryByRole("button", { name: /^Actions for/ })).not.toBeInTheDocument();
   });
-});
-
-describe("a platform team's default region", () => {
-  const CELLS = [
-    { id: "eu1", jurisdiction: "eu", default: true },
-    { id: "us1", jurisdiction: "us", default: false },
-  ];
-  const PLATFORM_TEAM_URL = `*/api/v1/platform/teams/${TEAM_ID}`;
-
-  /**
-   * Opens the team as one of the platform's: the selected project is the
-   * platform project, whose requests the console sends to `/platform`.
-   */
-  function onThePlatform(residencies: unknown[], teamOverrides: Record<string, unknown> = {}) {
-    _setRuntimeForTesting({
-      mode: "standalone",
-      console_project_id: "proj_test",
-      platform_project_id: "proj_test",
-    });
-    const patched: unknown[] = [];
-    server.use(
-      http.get("*/api/v1/projects/proj_test", () =>
-        HttpResponse.json({
-          id: "proj_test",
-          name: "Platform",
-          origins: [],
-          created_at: "2026-07-08T09:00:00Z",
-          updated_at: "2026-07-08T09:00:00Z",
-        }),
-      ),
-      http.post("*/api/v1/projects/:project_id/teams/query", () =>
-        HttpResponse.json({ teams: [team()] }),
-      ),
-      http.get(TEAM_URL, () => HttpResponse.json(team(teamOverrides))),
-      http.get("*/api/v1/platform/residencies", () => HttpResponse.json({ residencies })),
-      http.patch(PLATFORM_TEAM_URL, async ({ request }) => {
-        patched.push(await request.json());
-        return HttpResponse.json(team({ default_residency: "us1" }));
-      }),
-    );
-    return patched;
-  }
-
-  it("starts from the platform's default cell when the team names none", async () => {
-    onThePlatform(CELLS);
-    await renderDetail(SETTINGS_PATH);
-
-    expect(await screen.findByRole("combobox", { name: "Region" })).toHaveTextContent("eu1 (EU)");
-  });
-
-  it("shows the region the team names", async () => {
-    onThePlatform(CELLS, { default_residency: "us1" });
-    await renderDetail(SETTINGS_PATH);
-
-    expect(await screen.findByRole("combobox", { name: "Region" })).toHaveTextContent("us1 (US)");
-  });
-
-  it("saves the chosen region through updatePlatformTeam", async () => {
-    const patched = onThePlatform(CELLS);
-    const user = userEvent.setup();
-    await renderDetail(SETTINGS_PATH);
-    await user.click(await screen.findByRole("combobox", { name: "Region" }));
-    await user.click(await screen.findByRole("option", { name: "us1 (US)" }));
-
-    await user.click(within(regionCard()).getByRole("button", { name: "Save" }));
-
-    await waitFor(() => expect(patched).toEqual([{ default_residency: "us1" }]));
-  });
-
-  it("is not offered without cells", async () => {
-    onThePlatform([]);
-    await renderDetail(SETTINGS_PATH);
-    await screen.findByRole("heading", { name: "Team details" });
-
-    expect(screen.queryByRole("heading", { name: "Default region" })).not.toBeInTheDocument();
-  });
-
-  it("is not offered on a project's team", async () => {
-    server.use(
-      http.get(TEAM_URL, () => HttpResponse.json(team())),
-      http.post("*/api/v1/projects/:project_id/teams/query", () =>
-        HttpResponse.json({ teams: [team()] }),
-      ),
-      http.get("*/api/v1/platform/residencies", () => HttpResponse.json({ residencies: CELLS })),
-    );
-    await renderDetail(SETTINGS_PATH);
-    await screen.findByRole("heading", { name: "Team details" });
-
-    expect(screen.queryByRole("heading", { name: "Default region" })).not.toBeInTheDocument();
-  });
-
-  /** The card the region is chosen in. */
-  function regionCard(): HTMLElement {
-    const heading = screen.getByRole("heading", { name: "Default region" });
-    const card = heading.closest<HTMLElement>('[data-slot="card"]');
-    if (!card) throw new Error("the region card has no card");
-    return card;
-  }
 });

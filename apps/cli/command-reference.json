@@ -1207,12 +1207,6 @@
           "helpGroup": "OPTIONAL FIELD"
         },
         {
-          "name": "default-residency",
-          "description": "The team's new default residency: a cell `listResidencies` lists, or `null` for the platform's built-in cell.",
-          "type": "option",
-          "helpGroup": "OPTIONAL FIELD"
-        },
-        {
           "name": "data",
           "description": "Whole body as a JSON object. Field flags and --set apply over it.",
           "type": "option",
@@ -3781,7 +3775,7 @@
     {
       "id": "project create",
       "group": "Project settings",
-      "description": "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. Your personal team owns it at once, or the team --team names, one of the platform's you are an admin of; the credential needs the project.write scope. With neither credential, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.",
+      "description": "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.\n\nThe project is created as you, as every command that acts as you is: with ZITADEL_TOKEN, else with the sign-in login kept. Your personal team owns it at once, or the team --team names, one of the platform's you are an admin of; the credential needs the project.write scope. With neither credential, or with --anonymous, the project is created with no owner, and is claimed later or, on a local server, attached to the local admin's team.\n\nOn a server with cells, --residency names the one that keeps the project's data: a terminal is asked for it, and any other run without it is refused.",
       "args": [],
       "flags": [
         {
@@ -3841,12 +3835,12 @@
         },
         {
           "name": "residency",
-          "description": "The cell the project's data is kept in, such as eu1 or us1: one the server lists. The project is created as you, so it cannot go with --anonymous. Without it, the project goes to the default cell of the team that owns it, else the one nearest to you.",
+          "description": "The cell the project's data is kept in for good, such as eu1 or us1: one the server lists. Required on a server with cells, where a terminal is asked for it; a server without cells takes none.",
           "type": "option"
         },
         {
           "name": "team",
-          "description": "The team of the platform that owns the project, by its name or its id: one you are an admin of, such as your company's, in place of your personal team. The project is created as you, so it cannot go with --anonymous. Without --residency, the project goes to this team's default cell.",
+          "description": "The team of the platform that owns the project, by its name or its id: one you are an admin of, such as your company's, in place of your personal team. The project is created as you, so it cannot go with --anonymous.",
           "type": "option",
           "exclusive": [
             "anonymous"
@@ -3876,7 +3870,7 @@
         },
         {
           "command": "project create --origin http://localhost:3000 --team \"Acme Corp\"",
-          "description": "Have a shared team you are an admin of own the project, in its default cell:"
+          "description": "Have a shared team you are an admin of own the project:"
         },
         {
           "command": "project create --origin http://localhost:3000 --anonymous",
@@ -6422,12 +6416,6 @@
         {
           "name": "name",
           "description": "The new name of the team.",
-          "type": "option",
-          "helpGroup": "OPTIONAL FIELD"
-        },
-        {
-          "name": "default-residency",
-          "description": "The team's new default residency: a cell `listResidencies` lists, or `null` for the platform's built-in cell.",
           "type": "option",
           "helpGroup": "OPTIONAL FIELD"
         },

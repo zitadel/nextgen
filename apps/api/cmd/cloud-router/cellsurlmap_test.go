@@ -175,15 +175,16 @@ func TestCellsURLMapSendsEachPathWhereTheRulesSay(t *testing.T) {
 		{"GET", "/api/v1/projects/proj_us1x_01J/users", nil, "platform"},
 		{"GET", "/api/v1/projects/proj_platform/users", nil, "platform"},
 		{"GET", "/oauth/" + xx + "/authorize", nil, "platform"},
-		// 3. Create: by residency, else the nearest cell.
+		// 3. Create: by residency; the platform refuses one naming none or an
+		// unknown one.
 		{"POST", "/api/v1/projects?residency=us1", nil, "us1"},
 		{"POST", "/projects?residency=ap1", nil, "ap1"},
 		{"POST", "/api/v1/projects?residency=eu1", nil, "platform"},
 		{"POST", "/api/v1/projects?residency=xx1", nil, "platform"},
 		{"POST", "/api/v1/projects?residency=", nil, "platform"},
 		{"POST", "/api/v1/projects?residency=eu1&residency=us1", nil, "platform"},
-		{"POST", "/api/v1/projects", nil, "cells-nearest"},
-		{"POST", "/projects", map[string]string{"X-Client-Region": "us"}, "cells-nearest"},
+		{"POST", "/api/v1/projects", nil, "platform"},
+		{"POST", "/projects", nil, "platform"},
 		{"GET", "/api/v1/projects?residency=us1", nil, "platform"},
 		{"PUT", "/api/v1/projects", nil, "platform"},
 		// A remote project's secret takes its access and its own list and
@@ -289,7 +290,7 @@ func TestCellsURLMapAgreesWithTheServers(t *testing.T) {
 // SideOfPath: a cell's path goes to the remote cell its project id names
 // (the platform, with its built-in eu1, for any other), every other path to
 // the platform. POST /projects is routed by its query, so the plain request
-// goes to the nearest cell.
+// goes to the platform, which refuses it.
 func checkMapSide(t *testing.T, m *CellsURLMap, remote map[string]bool, method, path string) {
 	t.Helper()
 	side := api.SideOfPath(path)
@@ -298,9 +299,6 @@ func checkMapSide(t *testing.T, m *CellsURLMap, remote map[string]bool, method, 
 		if cell, ok := domain.ProjectCell(projectOf(path)); ok && remote[cell] {
 			want = cell
 		}
-	}
-	if side == api.SideCell && method == http.MethodPost && strings.TrimPrefix(path, client.PathPrefix) == "/projects" {
-		want = nearestBackend
 	}
 	got := mapDecides(m, httptest.NewRequest(method, path, nil))
 	if got != want && !bothRefuse(remote, path, got) {
@@ -329,9 +327,6 @@ func checkMapSecretSide(t *testing.T, m *CellsURLMap, remote map[string]bool, me
 		if cell, ok := domain.ProjectCell(named); ok && remote[cell] {
 			want = cell
 		}
-	}
-	if side == api.SideCell && method == http.MethodPost && strings.TrimPrefix(path, client.PathPrefix) == "/projects" {
-		want = nearestBackend
 	}
 	got := mapDecides(m, req)
 	if got != want && !bothRefuse(remote, path, got) {
@@ -381,7 +376,6 @@ func TestCellsConfigRefusesAListItCannotRoute(t *testing.T) {
 		`{` + platform + `, "cells": [{"id": "us_1", "jurisdiction": "us", "region": "us-east4"}]}`,
 		`{` + platform + `, "cells": [{"id": "eu1", "jurisdiction": "eu", "region": "europe-west1"}]}`,
 		`{` + platform + `, "cells": [{"id": "platform", "jurisdiction": "us", "region": "us-east4"}]}`,
-		`{` + platform + `, "cells": [{"id": "cells-nearest", "jurisdiction": "us", "region": "us-east4"}]}`,
 		`{` + platform + `, "cells": [{"id": "us1", "jurisdiction": "us", "region": "us-east4"}, {"id": "us1", "jurisdiction": "us", "region": "us-west1"}]}`,
 		`{` + platform + `, "cells": [{"id": "us1", "region": "us-east4"}]}`,
 		`{` + platform + `, "cells": [{"id": "us1", "jurisdiction": "us", "region": "us-east4", "active": true}]}`,
@@ -406,6 +400,7 @@ func TestCellsURLMapRefusesWhatTheLoadBalancerCannotRun(t *testing.T) {
 		"two query matches":      func(m *CellsURLMap) { m.RouteRules[1].MatchRules[0].Query[0].Exact = "x" },
 		"a cell twice":           func(m *CellsURLMap) { m.Cells = append(m.Cells, m.Cells[0]) },
 		"a backend of no cell":   func(m *CellsURLMap) { m.Backends[0].Cells = []string{"ap1"} },
+		"a backend of two cells": func(m *CellsURLMap) { m.Backends[0].Cells = []string{"eu1", "us1"} },
 		"no default":             func(m *CellsURLMap) { m.DefaultService = "ap1" },
 	} {
 		m := cellsURLMap(t, committedCells(t))

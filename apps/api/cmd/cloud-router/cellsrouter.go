@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"os"
 	"slices"
-	"strings"
 
 	"go.opentelemetry.io/otel/trace"
 )
@@ -15,15 +14,9 @@ import (
 // balancer runs it, for a deployment without one: Docker Compose and the
 // cells e2e lane. Each backend's cells are reached at the service URL
 // ROUTER_SERVICES names for them.
-//
-// The load balancer sends a create naming no residency to the nearest
-// healthy cell of cells-nearest. Compose has no geography, so the router
-// takes the client's X-Client-Region as the region: the first of the
-// backend's cells whose jurisdiction it names, else the first cell, the
-// platform's own.
 type CellsRouter struct {
 	m        *CellsURLMap
-	backends map[string][]URLMapCell
+	backends map[string]URLMapCell
 	proxies  map[string]http.Handler
 }
 
@@ -50,7 +43,7 @@ func newCellsRouter(m *CellsURLMap, upstreams map[string]*url.URL) (*CellsRouter
 		return nil, err
 	}
 	cells := map[string]URLMapCell{}
-	r := &CellsRouter{m: m, backends: map[string][]URLMapCell{}, proxies: map[string]http.Handler{}}
+	r := &CellsRouter{m: m, backends: map[string]URLMapCell{}, proxies: map[string]http.Handler{}}
 	remove := func(h http.Header) {
 		for _, name := range m.RequestHeadersToRemove {
 			h.Del(name)
@@ -67,22 +60,9 @@ func newCellsRouter(m *CellsURLMap, upstreams map[string]*url.URL) (*CellsRouter
 		}
 	}
 	for _, b := range m.Backends {
-		for _, id := range b.Cells {
-			r.backends[b.Name] = append(r.backends[b.Name], cells[id])
-		}
+		r.backends[b.Name] = cells[b.Cells[0]]
 	}
 	return r, nil
-}
-
-// cell is the cell of backend that takes req.
-func (r *CellsRouter) cell(backend string, req *http.Request) URLMapCell {
-	cells := r.backends[backend]
-	if region := req.Header.Get("X-Client-Region"); region != "" && len(cells) > 1 {
-		if i := slices.IndexFunc(cells, func(c URLMapCell) bool { return strings.EqualFold(c.Jurisdiction, region) }); i >= 0 {
-			return cells[i]
-		}
-	}
-	return cells[0]
 }
 
 func (r *CellsRouter) serviceNames() []string {
@@ -106,7 +86,7 @@ func (r *CellsRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, http.StatusText(status), status)
 		return
 	}
-	cell := r.cell(backend, req)
+	cell := r.backends[backend]
 	name(span, req, route, cell.Service)
 	r.proxies[cell.Service].ServeHTTP(w, req)
 }

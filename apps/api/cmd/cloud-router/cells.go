@@ -46,24 +46,17 @@ type PlatformConfig struct {
 }
 
 // CellConfig is a remote cell (NEXTGEN_ROLE=cell). Its service and backend
-// are named after its id. Nearest puts it among the cells a create without
-// a residency may land in; a new cell stays out until it is verified and
-// active on the platform.
+// are named after its id. A new cell gets its first projects once it is
+// active on the platform, which only then offers it as a residency.
 type CellConfig struct {
 	ID           string `json:"id"`
 	Jurisdiction string `json:"jurisdiction"`
 	Region       string `json:"region"`
-	Nearest      bool   `json:"nearest"`
 }
 
-// The backends every URL map has besides one per remote cell.
-const (
-	// platformBackend is the platform's server, its built-in cell included.
-	platformBackend = "platform"
-	// nearestBackend holds the platform's built-in cell and every remote
-	// cell marked nearest; the load balancer picks the nearest healthy one.
-	nearestBackend = "cells-nearest"
-)
+// platformBackend is the platform's server, its built-in cell included: the
+// one backend every URL map has besides one per remote cell.
+const platformBackend = "platform"
 
 // cellsRequestHeadersToRemove are the headers a server takes only from
 // another server, never from a client (ADR 103 §7, §8). The servers verify
@@ -99,7 +92,7 @@ type URLMapCell struct {
 	Jurisdiction string `json:"jurisdiction"`
 }
 
-// URLMapBackend is one backend service: the cells' services it holds.
+// URLMapBackend is one backend service: the one cell it holds.
 type URLMapBackend struct {
 	Name  string   `json:"name"`
 	Cells []string `json:"cells"`
@@ -149,12 +142,11 @@ const (
 	priorityAccess        = 4000
 	priorityProject       = 5000
 	priorityResidency     = 6000
-	priorityCreate        = 7000
 	maxCells              = 999
 )
 
 // reservedBackends are names no cell can take.
-var reservedBackends = []string{platformBackend, nearestBackend, domain.DefaultCellID}
+var reservedBackends = []string{platformBackend, domain.DefaultCellID}
 
 // parseCellsConfig reads and checks cells.json.
 func parseCellsConfig(data []byte) (*CellsConfig, error) {
@@ -204,10 +196,10 @@ func parseCellsConfig(data []byte) (*CellsConfig, error) {
 //     the platform's;
 //  5. a remote cell's project paths, issuer, metadata and IdP callbacks go
 //     to the cell;
-//  6. a create names its cell in ?residency=, the platform's own and any
-//     unknown one going to the platform; without one it goes to the
-//     nearest cell;
-//  7. everything else goes to the platform.
+//  6. a create naming a remote cell in ?residency= goes to it;
+//  7. everything else goes to the platform, a create in its own cell
+//     included, and one naming no residency or an unknown one, which the
+//     platform refuses.
 //
 // api.SideOfPath and api.SideOfRequest are the servers' side of the same
 // split; cells_test.go checks the two agree.
@@ -218,15 +210,10 @@ func buildCellsURLMap(c *CellsConfig) *CellsURLMap {
 	}
 	m.Cells = append(m.Cells, URLMapCell{ID: c.Platform.BuiltinCell, Service: c.Platform.Service, Region: c.Platform.Region, Jurisdiction: c.Platform.Jurisdiction})
 	m.Backends = append(m.Backends, URLMapBackend{Name: platformBackend, Cells: []string{c.Platform.BuiltinCell}})
-	nearest := URLMapBackend{Name: nearestBackend, Cells: []string{c.Platform.BuiltinCell}}
 	for _, cell := range c.Cells {
 		m.Cells = append(m.Cells, URLMapCell{ID: cell.ID, Service: cell.ID, Region: cell.Region, Jurisdiction: cell.Jurisdiction})
 		m.Backends = append(m.Backends, URLMapBackend{Name: cell.ID, Cells: []string{cell.ID}})
-		if cell.Nearest {
-			nearest.Cells = append(nearest.Cells, cell.ID)
-		}
 	}
-	m.Backends = append(m.Backends, nearest)
 
 	var refused []MatchRule
 	for _, p := range []string{"/_cp", "/_cell"} {
@@ -310,21 +297,6 @@ func buildCellsURLMap(c *CellsConfig) *CellsURLMap {
 			MatchRules: matches, Service: cell.ID,
 		})
 	}
-	var named, unnamed []MatchRule
-	for _, api := range apiPrefixes {
-		named = append(named, MatchRule{Full: api + "/projects", Headers: []HeaderMatch{post}, Query: []QueryMatch{{Name: "residency", Present: true}}})
-		unnamed = append(unnamed, MatchRule{Full: api + "/projects", Headers: []HeaderMatch{post}})
-	}
-	m.RouteRules = append(m.RouteRules,
-		RouteRule{
-			Priority: priorityCreate, Description: "a create in the platform's cell, or in a residency no cell here serves, which the platform refuses",
-			MatchRules: named, Service: platformBackend,
-		},
-		RouteRule{
-			Priority: priorityCreate + 1, Description: "a create naming no residency: the nearest cell",
-			MatchRules: unnamed, Service: nearestBackend,
-		},
-	)
 	return m
 }
 
@@ -459,8 +431,8 @@ func (m *CellsURLMap) check() error {
 	}
 	backends := map[string]bool{}
 	for _, b := range m.Backends {
-		if b.Name == "" || backends[b.Name] || len(b.Cells) == 0 {
-			return fmt.Errorf("urlmap: backend %q is unnamed, listed twice or empty", b.Name)
+		if b.Name == "" || backends[b.Name] || len(b.Cells) != 1 {
+			return fmt.Errorf("urlmap: backend %q is unnamed, listed twice or does not hold exactly one cell", b.Name)
 		}
 		for _, c := range b.Cells {
 			if !cells[c] {

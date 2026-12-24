@@ -11,11 +11,9 @@ fails loudly instead of serving.
 
 ## Add a cell
 
-1. Add it to `cells.json`: `{"id", "jurisdiction", "region", "nearest"}`.
+1. Add it to `cells.json`: `{"id", "jurisdiction", "region"}`.
    An id is a lowercase letter and 1 to 15 more lowercase letters or digits,
-   a jurisdiction 2 to 8 lowercase letters. Keep `nearest` `false` until the
-   cell is verified and active, so that no create without a residency lands
-   in it yet.
+   a jurisdiction 2 to 8 lowercase letters.
 2. Regenerate the URL map:
    `cd apps/api && go test ./cmd/cloud-router -run TestCellsURLMapMatchesTheCommittedFile -update`
    (or `go run ./cmd/cloud-router cells-urlmap ../../deploy/cells/cells.json`).
@@ -70,7 +68,7 @@ Print them again with
 | `router`      | `cmd/cloud-router` running `urlmap.json`: the one public origin                                                                | `8080`            |
 | `enroll`      | one-shot: signs the root in, adds `us1` (`POST /api/v1/platform/cells`) and leaves its join token in `.data/state/`            | —                 |
 | `us1`         | `NEXTGEN_ROLE=cell`, Postgres in `us1-db`; joins the platform with that token at its first start                               | `127.0.0.1:8082`  |
-| `bootstrap`   | one-shot: gives the root's personal team the default residency `us1`, mints the root a personal access token, prints what next | —                 |
+| `bootstrap`   | one-shot: once `us1` has joined, mints the root a personal access token, prints what next                                     | —                 |
 
 Every server's public base is `http://localhost:8080`, the router's origin:
 the router forwards the Host unchanged. Use only that origin from a browser,
@@ -82,7 +80,7 @@ Once it is up, through the router:
 
 ```sh
 curl -s http://localhost:8080/api/v1/platform/residencies   # eu1 and us1
-curl -s -X POST http://localhost:8080/api/v1/projects -H 'X-Client-Region: us' \
+curl -s -X POST 'http://localhost:8080/api/v1/projects?residency=us1' \
   -H 'content-type: application/json' -d '{"name":"demo"}'   # proj_us1_…, unclaimed
 pnpm run cli -- login --server http://localhost:8080
 pnpm run cli -- project create --server http://localhost:8080 --residency us1 \
@@ -91,8 +89,8 @@ pnpm run cli -- project create --server http://localhost:8080 --residency us1 \
 
 `--server` goes after the command. `project create` creates the project as
 you: `--team` names a team you administer to own it in place of your personal
-one, and `--anonymous` leaves it unclaimed, which cannot go with
-`--residency`. A script signs in without a browser
+one, and `--anonymous` leaves it unclaimed. Without `--residency` it asks for
+the cell at a terminal, and is refused anywhere else. A script signs in without a browser
 with the root's personal access token, as `ZITADEL_TOKEN` for the CLI or
 `Authorization: Bearer` for the API, or as `bootstrap.mjs` does: the
 platform's login flow with the publishable key from `/console/runtime.json`,
@@ -133,7 +131,7 @@ migrations, after a pull that renumbered them.
 The Compose file and `bootstrap.mjs` know `us1` only. To try another cell,
 here `au1`, beside a stack that is already up:
 
-1. Add `{ "id": "au1", "jurisdiction": "au", "region": "australia-southeast1", "nearest": false }`
+1. Add `{ "id": "au1", "jurisdiction": "au", "region": "australia-southeast1" }`
    to `cells.json` and regenerate the URL map ([Add a cell](#add-a-cell),
    steps 1 and 2; this needs Go).
 2. Save this as `deploy/cells/docker-compose.au1.yaml`:
@@ -190,9 +188,7 @@ here `au1`, beside a stack that is already up:
    ```
 
 Name both files in every later command, `down -v` included. `pnpm cells:up`
-names only the first, so its router refuses the map that lists `au1`. With
-`"nearest": true` and a regenerated map, a create with `X-Client-Region: au`
-and no residency goes to `au1` too, once the router is restarted. Keep the
+names only the first, so its router refuses the map that lists `au1`. Keep the
 Compose file and the changes to `cells.json` and `urlmap.json` out of your
 commits.
 
@@ -249,16 +245,11 @@ regular expressions. So a project's cell is read from its id's prefix
    `/oauth/proj_us1_…`, its metadata under `/.well-known/…` and its IdP
    callbacks `/idp/proj_us1_…`, also under the SDK proxy's `/__nextgen`.
 6. **Create**, `POST /api/v1/projects`: `?residency=us1` goes to us1; any
-   other `residency` to the platform (eu1, or the platform's
-   `400 proj.residency_unknown`); none to `cells-nearest`, the platform and
-   every cell marked `nearest`. The load balancer picks the nearest
-   healthy one; the router picks the cell whose `jurisdiction` the
-   client's `X-Client-Region` names (`us`), else the platform. A signed-in
-   person whose team's default names another cell gets a `307` to the same
-   path with `?residency=` naming it, which this rule then sends there. A
-   named residency that still reaches another cell is
-   `421 cell.misdirected`: the rule is wrong, and a redirect would only
-   repeat it.
+   other create to the platform, which creates it in eu1 when `residency`
+   names eu1, and answers `400 proj.residency_unknown` to one that names no
+   active cell and `400 proj.residency_required` to one that names none,
+   listing the cells. A named residency that reaches another cell is
+   `421 cell.misdirected`: the rule is wrong.
 7. **Everything else** goes to the platform: `/platform/…`, `/mcp`,
    `/console/…`, probes, the OpenAPI document, `eu1` projects and their
    IdP callbacks, and ids that name an unknown cell or none, which the platform
