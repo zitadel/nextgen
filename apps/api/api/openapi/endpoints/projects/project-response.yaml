@@ -37,9 +37,9 @@ properties:
       - type: 'null'
   link_target:
     description: |
-      The login page that a link opens when the server creates the link
-      outside a browser request. Null when no link target was set. A project
-      has no default link target.
+      The URL of the login page that a link opens when the server creates
+      the link outside a browser request. Null when no link target was set.
+      A project has no default link target.
 
       The platform project has no link target.
     oneOf:

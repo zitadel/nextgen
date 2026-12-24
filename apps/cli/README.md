@@ -3565,7 +3565,7 @@ USAGE
     argon2i|argon2id|bcrypt|scrypt|pbkdf2|sha2] [--password-hash-params-time <value>] [--password-hash-params-memory
     <value>] [--password-hash-params-threads <value>] [--password-hash-params-cost <value>]
     [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512]
-    [--link-target-origin <value>] [--link-target-path <value>] [--data <value> | --file <value>] [--set <value>...]
+    [--link-target <value>] [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  project id
@@ -3593,12 +3593,10 @@ RAW BODY FLAGS
 GLOBAL FLAGS
   --json  Format output as json.
 
-LINK TARGET FIELD FLAGS
-  --link-target-origin=<value>  (required with link_target.*) One of the project's `primary` origins.
-  --link-target-path=<value>    (required with link_target.*) The path of the login page.
-
 OPTIONAL FIELD FLAGS
-  --name=<value>  The name of the project.
+  --link-target=<value>  The URL of the login page that a link opens when the server creates the link outside a browser
+                         request.
+  --name=<value>         The name of the project.
 
 PASSWORD HASH FIELD FLAGS
   --password-hash-algorithm=<option>      (required with password_hash.*) The hashing algorithm.

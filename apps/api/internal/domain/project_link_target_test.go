@@ -15,32 +15,44 @@ func TestNewLinkTarget(t *testing.T) {
 		{Pattern: "https://app.acme.com", Kind: domain.OriginKindPrimary},
 		{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview},
 	}
+	const (
+		badOrigin = "the link target must start with a primary origin of the project"
+		badPath   = "the link target must have a path after the origin, and no query or fragment"
+		badParse  = "the link target path is not a valid path"
+	)
 	tests := []struct {
-		name      string
-		origin    string
-		path      string
-		want      *domain.LinkTarget
-		wantField string
+		name        string
+		url         string
+		want        *domain.LinkTarget
+		wantMessage string
 	}{
-		{name: "primary origin", origin: "https://app.acme.com", path: "/sign-in", want: &domain.LinkTarget{Origin: "https://app.acme.com", Path: "/sign-in"}},
-		{name: "origin is normalized", origin: " HTTPS://App.Acme.com ", path: "/login", want: &domain.LinkTarget{Origin: "https://app.acme.com", Path: "/login"}},
-		{name: "preview origin", origin: "https://pr-1-acme.vercel.app", path: "/login", wantField: "link_target.origin"},
-		{name: "preview pattern", origin: "https://*-acme.vercel.app", path: "/login", wantField: "link_target.origin"},
-		{name: "not an origin of the project", origin: "https://evil.example", path: "/login", wantField: "link_target.origin"},
-		{name: "origin with a path", origin: "https://app.acme.com/x", path: "/login", wantField: "link_target.origin"},
-		{name: "path without a leading slash", origin: "https://app.acme.com", path: "login", wantField: "link_target.path"},
-		{name: "empty path", origin: "https://app.acme.com", path: "", wantField: "link_target.path"},
-		{name: "path with two leading slashes", origin: "https://app.acme.com", path: "//evil.example", wantField: "link_target.path"},
-		{name: "path with a query", origin: "https://app.acme.com", path: "/login?x=1", wantField: "link_target.path"},
-		{name: "path with a fragment", origin: "https://app.acme.com", path: "/login#x", wantField: "link_target.path"},
-		{name: "path the parser would rewrite", origin: "https://app.acme.com", path: "/100%", wantField: "link_target.path"},
+		{name: "primary origin", url: "https://app.acme.com/sign-in", want: &domain.LinkTarget{Origin: "https://app.acme.com", Path: "/sign-in"}},
+		{name: "origin is normalized, the path keeps its case", url: "HTTPS://App.Acme.com/Sign-In", want: &domain.LinkTarget{Origin: "https://app.acme.com", Path: "/Sign-In"}},
+		{name: "path with two segments", url: "https://app.acme.com/auth/sign-in", want: &domain.LinkTarget{Origin: "https://app.acme.com", Path: "/auth/sign-in"}},
+		{name: "root path", url: "https://app.acme.com/", want: &domain.LinkTarget{Origin: "https://app.acme.com", Path: "/"}},
+		{name: "preview origin", url: "https://pr-1-acme.vercel.app/login", wantMessage: badOrigin},
+		{name: "preview pattern", url: "https://*-acme.vercel.app/login", wantMessage: badOrigin},
+		{name: "not an origin of the project", url: "https://evil.example/login", wantMessage: badOrigin},
+		{name: "host that only starts with the origin", url: "https://app.acme.com.evil.example/login", wantMessage: badOrigin},
+		{name: "space before the origin", url: " https://app.acme.com/login", wantMessage: badOrigin},
+		{name: "space between the origin and the path", url: "https://app.acme.com /login", wantMessage: badOrigin},
+		{name: "userinfo", url: "https://app.acme.com@evil.example/login", wantMessage: badOrigin},
+		{name: "no scheme", url: "app.acme.com/login", wantMessage: badOrigin},
+		{name: "empty", url: "", wantMessage: badOrigin},
+		{name: "no path", url: "https://app.acme.com", wantMessage: badPath},
+		{name: "query right after the origin", url: "https://app.acme.com?x=1", wantMessage: badPath},
+		{name: "fragment right after the origin", url: "https://app.acme.com#x", wantMessage: badPath},
+		{name: "path with a query", url: "https://app.acme.com/login?x=1", wantMessage: badPath},
+		{name: "path with a fragment", url: "https://app.acme.com/login#x", wantMessage: badPath},
+		{name: "path with two leading slashes", url: "https://app.acme.com//evil.example", wantMessage: badParse},
+		{name: "path the parser would rewrite", url: "https://app.acme.com/100%", wantMessage: badParse},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := domain.NewLinkTarget(tt.origin, tt.path, origins)
-			if tt.wantField == "" {
+			got, err := domain.NewLinkTarget(tt.url, origins)
+			if tt.wantMessage == "" {
 				require.NoError(t, err)
 				assert.Equal(t, tt.want, got)
 				return
@@ -48,7 +60,8 @@ func TestNewLinkTarget(t *testing.T) {
 			require.ErrorIs(t, err, domain.ErrProjectLinkTargetInvalid())
 			var derr domain.Error
 			require.ErrorAs(t, err, &derr)
-			assert.Equal(t, domain.RequestInvalidFieldDetails{Field: tt.wantField}, derr.Details)
+			assert.Equal(t, tt.wantMessage, derr.Message)
+			assert.Equal(t, domain.RequestInvalidFieldDetails{Field: "link_target"}, derr.Details)
 		})
 	}
 }

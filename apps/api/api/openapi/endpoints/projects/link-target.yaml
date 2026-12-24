@@ -1,20 +1,10 @@
-type: object
+type: string
 description: |
-  The login page that a link opens when the server creates the link outside
-  a browser request. It is one primary origin of the project and a path.
-required:
-  - origin
-  - path
-properties:
-  origin:
-    type: string
-    description: One of the project's `primary` origins.
-    example: https://app.acme.com
-  path:
-    type: string
-    description: |
-      The path of the login page. It starts with a single `/` and has no
-      query and no fragment. A character that a URL path does not allow,
-      such as a space, `"`, `<` or a `%` outside an escape, is
-      percent-encoded.
-    example: /login
+  The URL of the login page that a link opens when the server creates the
+  link outside a browser request. It is one `primary` origin of the project
+  followed by a path.
+
+  The path starts with a single `/` and has no query and no fragment. A
+  character that a URL path does not allow, such as a space, `"`, `<` or a
+  `%` outside an escape, must be percent-encoded in the request.
+example: https://app.acme.com/login

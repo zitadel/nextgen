@@ -4857,9 +4857,9 @@ type Handler interface {
 	// new method when its owner next signs in or sets a new password.
 	//
 	// Sending `link_target: null` removes the project's link target. A link target is rejected with
-	// `proj.link_target_invalid` when its origin is not a `primary` origin of the project. Add the origin
-	// with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform project cannot
-	// have a link target, and a request that sets one is rejected with the same code.
+	// `proj.link_target_invalid` when it is not a `primary` origin of the project followed by a path. Add
+	// the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform
+	// project cannot have a link target, and a request that sets one is rejected with the same code.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who can act on the
 	// project.
@@ -4926,9 +4926,9 @@ type Handler interface {
 	// new method when its owner next signs in or sets a new password.
 	//
 	// Sending `link_target: null` removes the project's link target. A link target is rejected with
-	// `proj.link_target_invalid` when its origin is not a `primary` origin of the project. Add the origin
-	// with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform project cannot
-	// have a link target, and a request that sets one is rejected with the same code.
+	// `proj.link_target_invalid` when it is not a `primary` origin of the project followed by a path. Add
+	// the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform
+	// project cannot have a link target, and a request that sets one is rejected with the same code.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who can act on the
 	// project.

@@ -1852,11 +1852,11 @@ describe("nested bodies", () => {
     },
     {
       field: "link target",
-      flags: ["--link-target-origin", "https://app.acme.com", "--link-target-path", "/sign-in"],
-      body: { link_target: { origin: "https://app.acme.com", path: "/sign-in" } },
+      flags: ["--link-target", "https://app.acme.com/sign-in"],
+      body: { link_target: "https://app.acme.com/sign-in" },
     },
   ])(
-    "sets a project's $field through its nested fields",
+    "sets a project's $field through its field flags",
     async ({ flags, body }, { server, dir: cwd }) => {
       const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: join(cwd, ".config") }) ?? "";
       await new SignInStore(signInsPath(configDir)).write(SERVER, aSignIn());

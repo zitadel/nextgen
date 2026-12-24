@@ -602,10 +602,11 @@ func TestPatchProjectLinkTarget(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	params := api.UpdateProjectParams{ProjectID: api.ProjectID(project.ID)}
-	target := api.LinkTarget{Origin: "https://admin.example.com", Path: "/sign-in"}
+	const adminOrigin = "https://admin.example.com"
+	target := api.LinkTarget(adminOrigin + "/sign-in")
 	removeAdminOrigin := func(t *testing.T) api.RemoveProjectOriginRes {
 		t.Helper()
-		got, err := client.RemoveProjectOrigin(t.Context(), &api.RemoveProjectOriginReq{Pattern: target.Origin},
+		got, err := client.RemoveProjectOrigin(t.Context(), &api.RemoveProjectOriginReq{Pattern: adminOrigin},
 			api.RemoveProjectOriginParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		return got
@@ -629,7 +630,7 @@ func TestPatchProjectLinkTarget(t *testing.T) {
 
 	t.Run("refuses an origin the project does not have", func(t *testing.T) {
 		got, err := client.UpdateProject(t.Context(), &api.PatchProjectRequest{
-			LinkTarget: api.NewOptNilLinkTarget(api.LinkTarget{Origin: "https://other.example.com", Path: "/sign-in"}),
+			LinkTarget: api.NewOptNilLinkTarget("https://other.example.com/sign-in"),
 		}, params)
 		require.NoError(t, err)
 		status, code, _, ok := errorResponseParts(t, got)

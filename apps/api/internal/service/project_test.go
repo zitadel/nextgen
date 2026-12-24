@@ -416,7 +416,7 @@ func TestProjectService_UpdateLinkTarget(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		linkTarget *domain.LinkTarget
+		linkTarget *string
 		setupStmt  func(*servicemocks.MockAllStatements)
 		wantErr    error
 		// wantEvent is the link_target of the project.updated payload.
@@ -424,7 +424,7 @@ func TestProjectService_UpdateLinkTarget(t *testing.T) {
 	}{
 		{
 			name:       "stores the checked link target, not the input",
-			linkTarget: &domain.LinkTarget{Origin: "HTTPS://App.Acme.com", Path: "/sign-in"},
+			linkTarget: new("HTTPS://App.Acme.com/sign-in"),
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				gomock.InOrder(
 					s.EXPECT().LockAndGetProject(gomock.Any(), "proj_aaa").Return(locked, nil),
@@ -446,7 +446,7 @@ func TestProjectService_UpdateLinkTarget(t *testing.T) {
 		},
 		{
 			name:       "an origin that is not a primary origin is refused",
-			linkTarget: &domain.LinkTarget{Origin: "https://preview.acme.com", Path: "/sign-in"},
+			linkTarget: new("https://preview.acme.com/sign-in"),
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().LockAndGetProject(gomock.Any(), "proj_aaa").Return(locked, nil)
 			},
@@ -454,7 +454,7 @@ func TestProjectService_UpdateLinkTarget(t *testing.T) {
 		},
 		{
 			name:       "unknown project",
-			linkTarget: stored,
+			linkTarget: new("https://app.acme.com/sign-in"),
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				s.EXPECT().LockAndGetProject(gomock.Any(), "proj_aaa").Return(nil, database.NewNoRowFoundError(nil))
 			},
@@ -515,7 +515,7 @@ func TestProjectService_UpdateLinkTarget(t *testing.T) {
 
 		svc, _, _, _, _, _, _, _, _, _ := createMockedProjectService(t)
 
-		_, err := svc.Update(t.Context(), service.UpdateProjectRequest{ID: domain.PlatformProjectID, LinkTarget: &stored})
+		_, err := svc.Update(t.Context(), service.UpdateProjectRequest{ID: domain.PlatformProjectID, LinkTarget: new(new("https://app.acme.com/sign-in"))})
 		require.ErrorIs(t, err, domain.ErrProjectLinkTargetInvalid())
 	})
 }

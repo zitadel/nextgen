@@ -15,10 +15,9 @@ properties:
       - type: 'null'
   link_target:
     description: |
-      The login page that a link opens when the server creates the link
-      outside a browser request. Send both `origin` and `path`. Send `null`
-      to remove the link target. Leave the field out to keep the current
-      link target.
+      The URL of the login page that a link opens when the server creates
+      the link outside a browser request. Send `null` to remove the link
+      target. Leave the field out to keep the current link target.
     oneOf:
       - $ref: ../link-target.yaml
       - type: 'null'

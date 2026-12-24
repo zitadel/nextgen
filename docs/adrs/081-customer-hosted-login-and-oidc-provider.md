@@ -730,12 +730,13 @@ its user schema, and `acr_values`.
 
 ## Amendment (2026-12-24): §4, the project's link target
 
-The link target is the `link_target` field of a project: one primary origin
-of the project and a path. Only `updateProject` sets the link target, and
-`null` removes it. The `createProject` request has no `link_target` field.
-The server accepts an origin only when it is a primary origin of the
-project, and a path only when it starts with a single `/` and has no query
-and no fragment.
+The link target is the `link_target` field of a project: one URL, which is
+a primary origin of the project followed by a path. The request, the
+project read and `project.updated` all have the link target as this one
+URL. Only `updateProject` sets the link target, and `null` removes it. The
+`createProject` request has no `link_target` field. The server accepts a
+URL only when its origin is a primary origin of the project, and its path
+starts with a single `/` and has no query and no fragment.
 
 A project has no default link target, which replaces the default of §4. The
 server cannot check that the app serves the path of a link target. A

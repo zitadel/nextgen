@@ -61905,37 +61905,7 @@ func (s *IssueChallengeRequestPasskeyOptionsUserVerification) UnmarshalText(data
 
 type Limit int
 
-// The login page that a link opens when the server creates the link outside a browser request. It is
-// one primary origin of the project and a path.
-// Ref: #
-type LinkTarget struct {
-	// One of the project's `primary` origins.
-	Origin string `json:"origin"`
-	// The path of the login page. It starts with a single `/` and has no query and no fragment. A
-	// character that a URL path does not allow, such as a space, `"`, `<` or a `%` outside an escape, is
-	// percent-encoded.
-	Path string `json:"path"`
-}
-
-// GetOrigin returns the value of Origin.
-func (s *LinkTarget) GetOrigin() string {
-	return s.Origin
-}
-
-// GetPath returns the value of Path.
-func (s *LinkTarget) GetPath() string {
-	return s.Path
-}
-
-// SetOrigin sets the value of Origin.
-func (s *LinkTarget) SetOrigin(val string) {
-	s.Origin = val
-}
-
-// SetPath sets the value of Path.
-func (s *LinkTarget) SetPath(val string) {
-	s.Path = val
-}
+type LinkTarget string
 
 // ListBrandingForbidden represents sum type.
 type ListBrandingForbidden struct {
@@ -96563,9 +96533,8 @@ type PatchProjectRequest struct {
 	// The method this project's passwords are hashed with. Send `null` to drop the project's own method
 	// and go back to the server default. Leave the field out to keep whatever the project has.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
-	// The login page that a link opens when the server creates the link outside a browser request. Send
-	// both `origin` and `path`. Send `null` to remove the link target. Leave the field out to keep the
-	// current link target.
+	// The URL of the login page that a link opens when the server creates the link outside a browser
+	// request. Send `null` to remove the link target. Leave the field out to keep the current link target.
 	LinkTarget OptNilLinkTarget `json:"link_target"`
 }
 
@@ -101954,8 +101923,8 @@ type ProjectDetailResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
-	// The login page that a link opens when the server creates the link outside a browser request. Null
-	// when no link target was set. A project has no default link target.
+	// The URL of the login page that a link opens when the server creates the link outside a browser
+	// request. Null when no link target was set. A project has no default link target.
 	//
 	// The platform project has no link target.
 	LinkTarget OptNilLinkTarget `json:"link_target"`
@@ -102515,8 +102484,8 @@ type ProjectResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
-	// The login page that a link opens when the server creates the link outside a browser request. Null
-	// when no link target was set. A project has no default link target.
+	// The URL of the login page that a link opens when the server creates the link outside a browser
+	// request. Null when no link target was set. A project has no default link target.
 	//
 	// The platform project has no link target.
 	LinkTarget OptNilLinkTarget `json:"link_target"`

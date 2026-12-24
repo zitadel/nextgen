@@ -457,9 +457,9 @@ type UpdateProjectRequest struct {
 	PasswordHashPolicy **domain.PasswordHashPolicy
 	// LinkTarget has the same three states as PasswordHashPolicy: absent,
 	// present, and present-but-nil, which removes the link target. A present
-	// value is the caller's input: Update checks it against the project's
+	// value is the URL the caller sent: Update checks it against the project's
 	// origins before it is stored.
-	LinkTarget **domain.LinkTarget
+	LinkTarget **string
 }
 
 func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
@@ -513,15 +513,15 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 	project := &domain.Project{ID: req.ID}
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		if req.LinkTarget != nil {
-			target := *req.LinkTarget
-			if target != nil {
+			var target *domain.LinkTarget
+			if url := *req.LinkTarget; url != nil {
 				// RemoveOrigin takes the same lock, so the origin cannot be
 				// removed between this check and the write.
 				locked, err := tx.Statements().LockAndGetProject(ctx, req.ID)
 				if err != nil {
 					return err
 				}
-				if target, err = domain.NewLinkTarget(target.Origin, target.Path, locked.Origins); err != nil {
+				if target, err = domain.NewLinkTarget(*url, locked.Origins); err != nil {
 					return err
 				}
 			}

@@ -112,9 +112,9 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 		update.PasswordHashPolicy = &policy
 	}
 	if req.LinkTarget.IsSet() {
-		var target *domain.LinkTarget
-		if body, ok := req.LinkTarget.Get(); ok {
-			target = &domain.LinkTarget{Origin: body.Origin, Path: body.Path}
+		var target *string
+		if url, ok := req.LinkTarget.Get(); ok {
+			target = new(string(url))
 		}
 		update.LinkTarget = &target
 	}
@@ -392,7 +392,7 @@ func linkTargetResponse(project *domain.Project) api.OptNilLinkTarget {
 		none.SetToNull()
 		return none
 	}
-	return api.NewOptNilLinkTarget(api.LinkTarget{Origin: target.Origin, Path: target.Path})
+	return api.NewOptNilLinkTarget(api.LinkTarget(target.Origin + target.Path))
 }
 
 // projectResponse is the project body every item in queryProjects and

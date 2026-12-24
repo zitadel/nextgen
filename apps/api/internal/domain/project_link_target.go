@@ -3,6 +3,7 @@ package domain
 import (
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/zitadel/nextgen/internal/httputil"
 )
@@ -18,25 +19,34 @@ type LinkTarget struct {
 	Path   string
 }
 
-// NewLinkTarget validates a link target against the origins of its project.
-func NewLinkTarget(origin, path string, projectOrigins []Origin) (*LinkTarget, error) {
+// NewLinkTarget splits the URL of a link target into its origin and path, and
+// validates both against the origins of its project.
+func NewLinkTarget(rawURL string, projectOrigins []Origin) (*LinkTarget, error) {
+	// The origin ends where the path, a query or a fragment starts.
+	scheme, rest, _ := strings.Cut(rawURL, "://")
+	host, path := rest, ""
+	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
+		host, path = rest[:i], rest[i:]
+	}
+	origin := scheme + "://" + host
 	normalized, err := NormalizeOrigin(origin)
-	if err != nil || !slices.ContainsFunc(projectOrigins, func(o Origin) bool {
+	// NormalizeOrigin trims, and a URL with a space in it is not a URL.
+	if err != nil || strings.ContainsFunc(origin, unicode.IsSpace) || !slices.ContainsFunc(projectOrigins, func(o Origin) bool {
 		return o.Kind == OriginKindPrimary && o.Pattern == normalized
 	}) {
-		return nil, linkTargetInvalid("origin", "the link target origin must be a primary origin of the project")
+		return nil, linkTargetInvalid("the link target must start with a primary origin of the project")
 	}
 	if !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "?#") {
-		return nil, linkTargetInvalid("path", "the link target path must start with / and have no query or fragment")
+		return nil, linkTargetInvalid("the link target must have a path after the origin, and no query or fragment")
 	}
 	// A path the parser would rewrite is refused, so the stored path is the checked one.
 	if u, err := httputil.ParseRedirectTarget(normalized + path); err != nil || u.String() != normalized+path {
-		return nil, linkTargetInvalid("path", "the link target path is not a valid path")
+		return nil, linkTargetInvalid("the link target path is not a valid path")
 	}
 	return &LinkTarget{Origin: normalized, Path: path}, nil
 }
 
-func linkTargetInvalid(field, message string) Error {
+func linkTargetInvalid(message string) Error {
 	return ErrProjectLinkTargetInvalid().WithMessage(message).
-		WithDetails(RequestInvalidFieldDetails{Field: "link_target." + field})
+		WithDetails(RequestInvalidFieldDetails{Field: "link_target"})
 }

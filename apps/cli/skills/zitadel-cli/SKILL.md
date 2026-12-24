@@ -262,12 +262,14 @@ connected to it always reads the ones that match the server.
   otherwise `warnings` says to `deploy`.
 - **Link target.** The link target is the login page a link opens when the
   server creates the link outside a browser request. `project get <project_id>`
-  returns it as `link_target` (`origin` and `path`), or `null` when the project
-  has none. A project has no default link target. Set a link target with
-  `project update <project_id> --link-target-origin <url> --link-target-path <path>`:
-  the origin must be a `primary` origin of the project, or the command fails
-  with `E_VALIDATION` (`details.body.code` is `proj.link_target_invalid`, and
-  `details.body.details.details.field` says which part was refused).
+  returns it as `link_target`, a URL, or `null` when the project has none. A
+  project has no default link target. Set a link target with
+  `project update <project_id> --link-target <url>`: the URL is a `primary`
+  origin of the project followed by a path, such as
+  `https://app.acme.com/login`, with no query and no fragment. Otherwise the
+  command fails with `E_VALIDATION` (`details.body.code` is
+  `proj.link_target_invalid`, and `details.body.message` says which part was
+  refused).
   Remove it with `project update <project_id> --set link_target:=null`, which
   asks first and needs `--force` when non-interactive. `project update` acts
   as the signed-in person.
