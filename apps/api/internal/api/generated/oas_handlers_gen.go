@@ -7442,8 +7442,9 @@ func (s *Server) handleCreatePlatformUserPasskeyRegistrationRequest(args [1]stri
 // A project is the top-level boundary that holds users, sessions and configuration.
 //
 // With a person's token, an access token issued for them or one of their personal access tokens, the
-// project is owned from the start by a team of the platform project, as a claim would attach it, and
-// the answer's `team_id` names that team. The token needs the `project.write` scope.
+// project is claimed for a team of the platform project, and the answer's `team_id` names that team.
+// The token needs the `project.write` scope. Check `claimed` in the answer: in a deployment with cells
+// the project can be created and the claim fail, as described below.
 //
 // The request's `team_id` names that team: it must be an active team of the platform project that the
 // person is an active admin of. A team that does not exist, lives in another project, is deactivated
@@ -7451,9 +7452,9 @@ func (s *Server) handleCreatePlatformUserPasskeyRegistrationRequest(args [1]stri
 // nobody learns of a team they cannot see; list yours with `listMyPlatformTeams`
 // (`GET /platform/users/me/teams`). A team the person belongs to without being its admin is
 // `403 team.admin_required`. Without `team_id`, the person's personal team owns the project, which
-// each person has exactly one of; a person without an active one is refused, with
-// `claim.no_personal_team` or `claim.personal_team_not_active`. Nothing is created when the team is
-// refused.
+// each person has exactly one of. No project is kept when a team the request names is refused. On a
+// server without cells the same holds for the personal team: a person without an active one is
+// refused, with `claim.no_personal_team` or `claim.personal_team_not_active`.
 //
 // In a deployment with cells, the project is created in a cell and claimed on the platform. Every
 // create names that cell with `residency`, with a credential and without one:
@@ -7465,8 +7466,10 @@ func (s *Server) handleCreatePlatformUserPasskeyRegistrationRequest(args [1]stri
 // `400 proj.residency_unsupported`. When the platform refuses the person's credential, the project is
 // not kept and the answer is `401`. When the platform refuses the claim for another reason, or cannot
 // be reached, a create that names `team_id` is not kept either, and the answer is that failure, since
-// a later claim could not attach the named team; without `team_id` the project is kept unclaimed and
-// `claimed` is `false`: claim it later with its project secret.
+// a later claim could not attach the named team. Without `team_id`, a person who has no active
+// personal team included, the project is kept unclaimed: the answer is `201` with `claimed` `false`,
+// no `team_id`, and a `claim_deadline` after which the project is deleted. Keep the project secret,
+// which is returned only here: a later claim (`createProjectClaim`) needs it.
 //
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no

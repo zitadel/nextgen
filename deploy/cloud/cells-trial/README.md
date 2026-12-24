@@ -173,6 +173,9 @@ Then remove the domain's A record.
   [`logging.tf`](logging.tf) keeps Cloud Run's entries for `/idp/` out of the
   project's `_Default` log sink. A sink of the project's own needs the same
   exclusion.
+- **No regional failover.** Each cell runs in one region with one zonal
+  database. While its region is down its projects are unavailable; see
+  [When a region is down](../../../docs/design/cloud/cells-global-load-balancer.md#when-a-region-is-down).
 - One project for every cell. ADR 103 §9 wants a project per production
   cell; see the plan's open decisions.
 
