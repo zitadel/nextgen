@@ -28,7 +28,7 @@ import { rejectionOf } from "@tests/helpers/thrown-value";
  * A bundle already built and checked, as `prepare` hands one over.
  */
 const PREPARED: PreparedRelease = {
-  bundle: { schemas: [], flow_definitions: [], connections: [] },
+  bundle: { schemas: [], connections: [] },
   resourceCount: 0,
   report: {},
   warnings: [],

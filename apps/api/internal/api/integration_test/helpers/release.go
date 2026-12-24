@@ -19,7 +19,6 @@ func (h *Harness) EnsureReleaseService(t testing.TB) service.ReleaseService {
 		h.releaseService.value = service.NewReleaseService(
 			db,
 			h.EnsureSchemaService(t),
-			service.NewFlowDefinitionService(db, h.EnsureSchemaValidator(t), nil, BuiltinSchemaBases()),
 			h.EnsureBrandingService(t),
 			service.NewIDPConnectionService(db, h.EnsureSchemaValidator(t)),
 			service.NewApplicationService(db, h.EnsureSchemaValidator(t), secrets.NewRandomSecretGenerator(), h.EnsureVariableService(t), h.EnsureKeyService(t)),

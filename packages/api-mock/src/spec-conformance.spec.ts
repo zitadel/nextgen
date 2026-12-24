@@ -94,35 +94,7 @@ async function sessionCookie(project: string): Promise<string> {
   return setCookie?.split(";")[0] ?? "";
 }
 
-/**
- * Helper: a valid flow-definition body that satisfies the spec's
- * `flow-definition.yaml` required fields. Used by the flow_definitions
- * tests so the response (which inlines this body) passes zod validation.
- */
-function validFlowDefinitionBody(): Record<string, unknown> {
-  return {
-    name: "login-flow",
-    user_schema:
-      "https://raw.githubusercontent.com/zitadel/nextgen/refs/heads/main/apps/api/api/openapi/endpoints/schemas/user-schema.yaml",
-    // Per `flow-definition.yaml`, `purposes` is an object mapping each
-    // purpose name to its entry-point step (must match a `name` in `steps`).
-    // The shape must satisfy the definition-time validator the mock now
-    // mirrors: every action wires a transition, every non-terminal step can
-    // reach a terminal step.
-    purposes: { login: "identifier" },
-    steps: [
-      {
-        name: "identifier",
-        fields: ["email"],
-        actions: [{ name: "submit", kind: "submit", text_key: "submit", primary: true }],
-        transitions: { submit: { target: "done" } },
-      },
-      { name: "done", complete: "show" },
-    ],
-  };
-}
-
-describe("api-mock spec conformance — sessions, projects, schemas and flow definitions", () => {
+describe("api-mock spec conformance — sessions, projects and schemas", () => {
   test("POST /sessions/exchange exchanges a handoff token", async () => {
     const handoff = await signHandoffToken({ sub: "proj_test", iss: BASE });
     const res = await fetch(`${API}/projects/proj_test/sessions/exchange`, {
@@ -819,230 +791,6 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.code).toBe("sch.invalid_request");
   });
-
-  test("POST /flow_definitions answers 201 with the flow-definition envelope", async () => {
-    const res = await fetch(`${API}/projects/proj_conformance/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        flow_definition: validFlowDefinitionBody(),
-      }),
-    });
-    expect(res.status).toBe(201);
-  });
-
-  test("POST /flow_definitions stores a schema id as the objectType it names", async () => {
-    const schema = await fetch(`${API}/projects/proj_conformance_handle/schemas`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        kind: "user-schema",
-        metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
-        objectType: "conformance-handle",
-        "x-auth-methods": { passkey: { enabled: true } },
-        properties: { email: { type: "string", format: "email", "x-unique": "project" } },
-      }),
-    });
-    const { id } = (await schema.json()) as { id: string };
-
-    const res = await fetch(`${API}/projects/proj_conformance_handle/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        flow_definition: { ...validFlowDefinitionBody(), user_schema: id },
-      }),
-    });
-    expect(res.status).toBe(201);
-    const body = (await res.json()) as { flow_definition: { user_schema: string } };
-    expect(body.flow_definition.user_schema).toBe("conformance-handle");
-  });
-
-  test("POST /flow_definitions rejects an invalid definition with the server's flowdef.invalid envelope", async () => {
-    const flowDefinition = validFlowDefinitionBody();
-    // A transition to a step the definition does not have — the exact class
-    // of definition the real server rejects at apply time.
-    flowDefinition.steps = [
-      {
-        name: "identifier",
-        fields: ["email"],
-        actions: [{ name: "submit", kind: "submit", text_key: "submit", primary: true }],
-        transitions: { submit: { target: "missing" } },
-      },
-      { name: "done", complete: "show" },
-    ];
-    const res = await fetch(`${API}/projects/proj_conformance/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ flow_definition: flowDefinition }),
-    });
-    expect(res.status).toBe(400);
-    const body = (await res.json()) as {
-      code: string;
-      message: string;
-      details: { details: string };
-    };
-    expect(body.code).toBe("flowdef.invalid");
-    expect(body.message).toBe("flow definition: invalid");
-    expect(body.details.details).toContain('targets unknown step "missing"');
-  });
-
-  test("POST /flow_definitions refuses sso_providers on a schema that does not enable sso, as the server does", async () => {
-    const schema = await fetch(`${API}/projects/proj_conformance_sso/schemas`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        kind: "user-schema",
-        metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
-        objectType: "conformance-sso",
-        "x-auth-methods": { passkey: { enabled: true } },
-        properties: { email: { type: "string", format: "email", "x-unique": "project" } },
-      }),
-    });
-    const { id } = (await schema.json()) as { id: string };
-    const flowDefinition = validFlowDefinitionBody();
-    flowDefinition.user_schema = id;
-    flowDefinition.steps = [
-      {
-        name: "identifier",
-        fields: ["email"],
-        sso_providers: ["google"],
-        actions: [{ name: "submit", kind: "submit", text_key: "submit", primary: true }],
-        transitions: { submit: { target: "done" }, sso_authenticated: { target: "done" } },
-      },
-      { name: "done", complete: "show" },
-    ];
-
-    const res = await fetch(`${API}/projects/proj_conformance_sso/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ flow_definition: flowDefinition }),
-    });
-
-    expect(res.status).toBe(400);
-    const body = (await res.json()) as { code: string; details: { details: string } };
-    expect(body.code).toBe("flowdef.invalid");
-    expect(body.details.details).toBe(
-      'step "identifier": offers sso_providers but "sso" is not an enabled authentication method',
-    );
-  });
-
-  test("POST /flow_definitions refuses a key the definition does not have, as the server does", async () => {
-    const res = await fetch(`${API}/projects/proj_conformance/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        flow_definition: { ...validFlowDefinitionBody(), status: "active" },
-      }),
-    });
-    expect(res.status).toBe(400);
-    expect(((await res.json()) as { code: string }).code).toBe("req.invalid");
-  });
-
-  test("POST /flow_definitions with a repeated name publishes a new revision", async () => {
-    const publish = async () => {
-      const res = await fetch(`${API}/projects/proj_conformance_revisions/flow_definitions`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          flow_definition: validFlowDefinitionBody(),
-        }),
-      });
-      expect(res.status).toBe(201);
-      return ((await res.json()) as { id: string }).id;
-    };
-    const first = await publish();
-    const second = await publish();
-    expect(second).not.toBe(first);
-    // The server mints flow definition ids under the `flowdef` prefix (ADR 047).
-    expect([first, second].every((id) => id.startsWith("flowdef_"))).toBe(true);
-
-    // The name filter lists that flow's revisions, newest first.
-    const res = await fetch(
-      `${API}/projects/proj_conformance_revisions/flow_definitions?name=login-flow`,
-    );
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { flow_definitions: { id: string }[] };
-    expect(body.flow_definitions.map((entry) => entry.id)).toEqual([second, first]);
-
-    const none = await fetch(
-      `${API}/projects/proj_conformance_revisions/flow_definitions?name=no-such-flow`,
-    );
-    expect(((await none.json()) as { flow_definitions: unknown[] }).flow_definitions).toEqual([]);
-  });
-
-  test("GET /flow_definitions?revisions=latest keeps one revision per name and honours purpose", async () => {
-    const publish = async (overrides: Record<string, unknown>) => {
-      const res = await fetch(`${API}/projects/proj_conformance_latest/flow_definitions`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          flow_definition: { ...validFlowDefinitionBody(), ...overrides },
-        }),
-      });
-      expect(res.status).toBe(201);
-      return ((await res.json()) as { id: string }).id;
-    };
-    const loginV1 = await publish({ name: "latest-login" });
-    const loginV2 = await publish({ name: "latest-login" });
-    const registerV1 = await publish({
-      name: "latest-register",
-      purposes: { register: "identifier" },
-    });
-
-    const list = async (params: string) => {
-      const res = await fetch(`${API}/projects/proj_conformance_latest/flow_definitions${params}`);
-      expect(res.status).toBe(200);
-      const body = (await res.json()) as { flow_definitions: { id: string }[] };
-      return body.flow_definitions.map((entry) => entry.id);
-    };
-
-    // `all` stays the default and keeps every revision, newest first.
-    expect(await list("")).toEqual([registerV1, loginV2, loginV1]);
-    // `latest` keeps the newest revision of each name.
-    expect(await list("?revisions=latest")).toEqual([registerV1, loginV2]);
-    // The purpose filter applies to the surviving revisions.
-    expect(await list("?revisions=latest&purpose=register")).toEqual([registerV1]);
-    expect(await list("?revisions=latest&purpose=login")).toEqual([loginV2]);
-  });
-
-  test("GET /flow_definitions lists the project's definitions", async () => {
-    // Ensure at least one entry exists so the list is non-trivial.
-    const create = await fetch(`${API}/projects/proj_conformance_list/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        flow_definition: validFlowDefinitionBody(),
-      }),
-    });
-    const { id } = (await create.json()) as { id: string };
-    // Spec: `ListFlowDefinitionsQueryParams` requires `project_id`.
-    const res = await fetch(`${API}/projects/proj_conformance_list/flow_definitions`);
-    expect(res.status).toBe(200);
-    const body = await res.json();
-
-    // Both read endpoints describe a flow definition the same way (#939), so
-    // the row and the by-id document must be the same object.
-    const row = (body as { flow_definitions: { id: string }[] }).flow_definitions.find(
-      (entry) => entry.id === id,
-    );
-    const detail = await (
-      await fetch(`${API}/projects/proj_conformance_list/flow_definitions/${id}`)
-    ).json();
-    expect(row).toEqual(detail);
-  });
-
-  test("GET /flow_definitions/:flow_definition_id reads a definition back", async () => {
-    const create = await fetch(`${API}/projects/proj_conformance_get/flow_definitions`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        flow_definition: validFlowDefinitionBody(),
-      }),
-    });
-    const { id } = (await create.json()) as { id: string };
-    const res = await fetch(`${API}/projects/proj_conformance_get/flow_definitions/${id}`);
-    expect(res.status).toBe(200);
-  });
 });
 
 describe("api-mock claim lifecycle — init / status / complete conformance", () => {
@@ -1493,8 +1241,8 @@ describe("api-mock idp connections and variables", () => {
   });
 
   test("a second write of the same slug revises it under one id", async () => {
-    // This is what keeps `apply` idempotent: the schema and every flow step
-    // reference the slug, so a second connection for it would orphan them.
+    // This is what keeps `apply` idempotent: the schema
+    // references the slug, so a second connection for it would orphan it.
     const projectId = await newProject("idp-revise");
     const first = (await (await putIdp(projectId, connection())).json()) as Record<string, unknown>;
 
@@ -2092,19 +1840,6 @@ describe("api-mock releases and deployments", () => {
     expect(await res.json()).toEqual({ HOST: "first.acme.com" });
   });
 
-  test("refuses a bundled flow definition with a key the definition does not have", async () => {
-    const project = await newProject("release-build-flow-key");
-    const res = await fetch(`${API}/projects/${project.id}/releases/build`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
-      body: JSON.stringify({
-        bundle: { flow_definitions: [{ ...validFlowDefinitionBody(), status: "active" }] },
-      }),
-    });
-    expect(res.status).toBe(400);
-    expect(((await res.json()) as { code: string }).code).toBe("req.invalid");
-  });
-
   test("builds a release whose bundle carries a connection, resolving it by slug", async () => {
     const project = await newProject("release-build-idps");
     const connection = (secret: string) => ({
@@ -2127,7 +1862,7 @@ describe("api-mock releases and deployments", () => {
       });
 
     const first = await build({
-      bundle: { schemas: [], flow_definitions: [], connections: [connection("${{ A }}")] },
+      bundle: { schemas: [], connections: [connection("${{ A }}")] },
     });
 
     expect(first.status).toBe(201);
@@ -2149,7 +1884,7 @@ describe("api-mock releases and deployments", () => {
     // A changed document revises the same connection, so the slug keeps
     // pointing at it rather than a second one appearing.
     await build({
-      bundle: { schemas: [], flow_definitions: [], connections: [connection("${{ B }}")] },
+      bundle: { schemas: [], connections: [connection("${{ B }}")] },
     });
     const again = (await (
       await fetch(`${API}/projects/${project.id}/connections/query`, {
@@ -2237,7 +1972,7 @@ describe("api-mock releases and deployments", () => {
     await build({
       bundle: {
         schemas: [],
-        flow_definitions: [],
+
         connections: [connection("https://accounts.google.com")],
       },
     });
@@ -2245,7 +1980,7 @@ describe("api-mock releases and deployments", () => {
     const res = await build({
       bundle: {
         schemas: [],
-        flow_definitions: [],
+
         connections: [connection("https://login.microsoftonline.com")],
       },
     });
@@ -3931,14 +3666,6 @@ describe("api-mock error paths — each refusal a handler names", () => {
     );
   });
 
-  test("an unknown flow definition is flowdef.not_found", async () => {
-    await expectRefusal(
-      await send("GET", "/projects/proj_error_paths/flow_definitions/flowdef_missing"),
-      404,
-      "flowdef.not_found",
-    );
-  });
-
   test("a policy publishes, reads back by id and revision, and refuses what it does not hold", async () => {
     const { id } = await newProject("error-paths-policy");
     const name = "password";
@@ -4102,7 +3829,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
           consent: { decision: "accept", scopes: ["user.read", "user.delete"] },
         }),
         400,
-        "flow.consent_scopes_invalid",
+        "sign_in.consent_scopes_invalid",
       );
 
       const answered = await call("POST", verify, {
@@ -4116,7 +3843,7 @@ describe("api-mock error paths — each refusal a handler names", () => {
       await expectRefusal(
         await call("POST", SIGN_INS, { auth_request_id: "authreq_of_nobody" }),
         400,
-        "flow.auth_request_invalid",
+        "sign_in.auth_request_invalid",
       );
     });
 

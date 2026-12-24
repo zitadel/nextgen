@@ -18,7 +18,6 @@ import (
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/domain/domaintest"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics/metricstest"
 	"github.com/zitadel/nextgen/internal/service"
@@ -184,7 +183,7 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 				metrics.ResultKey, metrics.AuthSuccess, metrics.AuthRejected, metrics.AuthError, metrics.AuthBusy)
 			passwords := passwordVerifications(t, metrics.PasswordLogin)
 
-			svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, nil, hashers, nil)
+			svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, hashers, nil)
 			_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 				ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
 				Proof: service.PasswordProof{Password: "pw"},
@@ -246,85 +245,25 @@ func TestAuthAttemptService_VerifyProof_user_metrics(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
-			users := mocks.NewMockUserLookup(ctrl)
 			stmts := mocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.AuthAttempt{
 				ProjectID: "proj",
 				ID:        "att-1",
 				Checks:    []domain.AuthCheck{domain.SetAuthChallengeUser("ch-1", time.Now(), time.Time{}, 0)},
 			}, nil)
-			stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj", "sch_v2").Return([]string{"sch_v2"}, nil)
-			users.EXPECT().GetByAttributes(gomock.Any(), "proj", gomock.Any(), gomock.Any()).Return(nil, tc.lookupErr)
+			expectLoginNameLookup(stmts, nil, tc.lookupErr)
 			stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 			outcomes := metricstest.GrewOnly(t, service.MetricsReader, metrics.AuthAttemptOutcomes, check,
 				metrics.ResultKey, metrics.AuthSuccess, metrics.AuthRejected, metrics.AuthError, metrics.AuthBusy)
 
-			svc := newAuthAttemptSvc(ctrl, stmts, nil, users)
+			svc := newAuthAttemptSvc(ctrl, stmts, nil)
 			_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 				ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-1",
-				Proof: service.UserProof{AttributeName: "email", LoginName: "u@example.com", UserSchemaURL: "sch_v2"},
+				Proof: service.UserProof{LoginName: "u@example.com"},
 			})
 			require.Error(t, err)
 
 			outcomes(tc.want)
-		})
-	}
-}
-
-func TestFlowService_metrics(t *testing.T) {
-	def := newDef("login", "1.0.0", domain.FlowDefinitionAudience{}, domain.FlowDefinitionPurposeLogin)
-	state := &flowengine.State{ProjectID: def.ProjectID, AuthAttemptID: "att-1", DefinitionID: def.ID}
-	completeStep := &flowengine.Step{Name: "done", Complete: new(domain.FlowStepCompleteRedirect)}
-
-	for _, tc := range []struct {
-		name    string
-		call    func(t *testing.T) error
-		wantOp  metrics.FlowOperation
-		wantRes metrics.FlowResult
-	}{
-		{"start at a step", func(t *testing.T) error {
-			sm := &fakeStateMachine{startResult: flowengine.StepResult{State: &flowengine.State{ProjectID: def.ProjectID}, Step: &flowengine.Step{Name: "start"}}}
-			_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeLogin})
-			return err
-		}, metrics.FlowStart, metrics.FlowStep},
-		{"start completes", func(t *testing.T) error {
-			sm := &fakeStateMachine{startResult: flowengine.StepResult{State: &flowengine.State{ProjectID: def.ProjectID}, Step: completeStep}}
-			_, err := service.NewFlowService(stubDB(t), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(withPinnedSchema(t, t.Context(), "human-user", testUserSchema.URL), service.StartFlowRequest{Definition: def, Purpose: domain.FlowDefinitionPurposeLogin})
-			return err
-		}, metrics.FlowStart, metrics.FlowComplete},
-		{"start fails", func(t *testing.T) error {
-			_, err := service.NewFlowService(stubDB(t), &fakeStateMachine{}, domain.BuiltinSchemaBases{}, nil, nil, nil).Start(t.Context(), service.StartFlowRequest{})
-			return err
-		}, metrics.FlowStart, metrics.FlowFailed},
-		{"submit completes", func(t *testing.T) error {
-			sm := &fakeStateMachine{processResult: flowengine.StepResult{State: state, Step: completeStep}}
-			_, err := service.NewFlowService(stubSubmitDB(t, def), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Submit(t.Context(), service.SubmitFlowRequest{State: state})
-			return err
-		}, metrics.FlowSubmit, metrics.FlowComplete},
-		{"submit fails", func(t *testing.T) error {
-			sm := &fakeStateMachine{processErr: domain.ErrFlowIntegrity()}
-			_, err := service.NewFlowService(stubSubmitDB(t, def), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).Submit(t.Context(), service.SubmitFlowRequest{State: state})
-			return err
-		}, metrics.FlowSubmit, metrics.FlowFailed},
-		{"render a step", func(t *testing.T) error {
-			sm := &fakeStateMachine{renderResult: flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "password"}}}
-			_, err := service.NewFlowService(stubGetFlowDefinition(t, def), sm, domain.BuiltinSchemaBases{}, nil, nil, nil).GetStep(t.Context(), service.GetFlowStepRequest{State: state})
-			return err
-		}, metrics.FlowRender, metrics.FlowStep},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			transitions := metricstest.GrewOnly(t, service.MetricsReader, metrics.FlowStepTransitions,
-				[]attribute.KeyValue{metrics.OperationKey.String(string(tc.wantOp))}, metrics.ResultKey,
-				metrics.FlowStep, metrics.FlowComplete, metrics.FlowFailed)
-
-			err := tc.call(t)
-			if tc.wantRes == metrics.FlowFailed {
-				require.Error(t, err)
-			} else {
-				require.NoError(t, err)
-			}
-
-			transitions(tc.wantRes)
 		})
 	}
 }

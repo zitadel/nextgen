@@ -34,7 +34,7 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 	if project.OwningTeamID == "" {
 		// The anonymous create; Path A needs the new project_id on the actor
 		// slot so request.api is tenant-scoped after create.
-		audit.BindPublicRequest(ctx, project.ID, "", "")
+		audit.BindPublicRequest(ctx, project.ID, "")
 	}
 
 	projectSecret, err := h.tokenService.GenerateJWE(ctx, project.Token())

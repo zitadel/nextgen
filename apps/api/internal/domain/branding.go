@@ -25,7 +25,7 @@ func ErrBrandingPermissionDenied() Error {
 }
 
 // Branding layout presets a revision may declare. The wire enum is defined in
-// api/openapi/components/flows/branding.yaml; designs are delivered as Liquid
+// api/openapi/components/branding/branding.yaml; designs are delivered as Liquid
 // templates, not new enum values (ADR 040).
 const (
 	BrandingLayoutCentered = "centered"
@@ -105,8 +105,8 @@ const (
 )
 
 // Branding is one immutable branding revision for a project. Revisions are
-// never updated or deleted; every edit publishes a new revision and flow
-// responses resolve the newest one per project (ADR 040).
+// never updated or deleted; every edit publishes a new revision, and a
+// release pins the one its logins show (ADR 040).
 type Branding struct {
 	ProjectID      string
 	ID             string

@@ -38,7 +38,7 @@ func TestAuthAttemptService_VerifyProof_PasswordBusyIsNotAFailure(t *testing.T) 
 	hasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "secret").Return("", crypto.ErrHashingBusy)
 	// No AuthAttemptChallengeFailed: recording one here fails the test.
 
-	svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, nil, service.FixedProjectHasherResolver{Hasher: hasher}, nil)
+	svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, service.FixedProjectHasherResolver{Hasher: hasher}, nil)
 	got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 		ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
 		Proof: service.PasswordProof{Password: "secret"},

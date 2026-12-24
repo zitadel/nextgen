@@ -144,8 +144,6 @@ which ships in this package.
 * [`zitadel env list`](#zitadel-env-list)
 * [`zitadel event get ID`](#zitadel-event-get-id)
 * [`zitadel event list`](#zitadel-event-list)
-* [`zitadel flow-definition get FLOW`](#zitadel-flow-definition-get-flow)
-* [`zitadel flow-definition list`](#zitadel-flow-definition-list)
 * [`zitadel help`](#zitadel-help)
 * [`zitadel invitation cancel [INVITATION_ID]`](#zitadel-invitation-cancel-invitation_id)
 * [`zitadel invitation create`](#zitadel-invitation-create)
@@ -1609,9 +1607,9 @@ FLAGS
   --filter=<value>...
       Filter as field=operation:value (operation defaults to equals). Fields: category (equals; values
       request|auth|session|admin|entity|signal|policy|authz; repeats widen), event_type (equals; repeats widen), actor_id
-      (equals), user_id (equals), session_id (equals), flow_id (equals), correlation_id (equals), request_id (equals),
-      entity_type (equals), entity_id (equals), team_id (equals), operation_id (equals; repeats widen), status_class
-      (equals; values 1xx|2xx|3xx|4xx|5xx; repeats widen), created_at (greater_than_or_equal|less_than).
+      (equals), user_id (equals), session_id (equals), correlation_id (equals), request_id (equals), entity_type (equals),
+      entity_id (equals), team_id (equals), operation_id (equals; repeats widen), status_class (equals; values
+      1xx|2xx|3xx|4xx|5xx; repeats widen), created_at (greater_than_or_equal|less_than).
 
   --input=<value>
       The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names; positional arguments go
@@ -1648,100 +1646,6 @@ EXAMPLES
   $ zitadel event list --all --json
 
   $ zitadel event list --filter category=equals:<value> --sort occurred_at:desc
-```
-
-## `zitadel flow-definition get FLOW`
-
-Get one flow definition by flow name (newest revision) or revision id.
-
-```
-USAGE
-  $ zitadel flow-definition get FLOW [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [-e <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
-
-ARGUMENTS
-  FLOW  flow name (newest revision) or revision id
-
-FLAGS
-  -c, --cwd=<value>           Project directory to operate on.
-  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>        Override the resolved server URL.
-  -v, --verbose               Verbose logging.
-      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug                 Debug logging.
-      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                              read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                              id,attributes.email). Defaults to the command's own columns.
-      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                              positional arguments go under "args". Only the global flags may stand beside it.
-      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
-                              secret is sent only to its own project; any other is acted on as you, with the sign-in
-                              from login.
-      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Get one flow definition by flow name (newest revision) or revision id.
-
-EXAMPLES
-  $ zitadel flow-definition get <flow>
-
-  $ zitadel flow-definition get <flow> --json
-```
-
-## `zitadel flow-definition list`
-
-List flow definitions.
-
-```
-USAGE
-  $ zitadel flow-definition list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
-    [--fields <value>] [--filter <value>...] [--plain]
-
-FLAGS
-  -a, --all                   Fetch every page instead of one.
-  -c, --cwd=<value>           Project directory to operate on.
-  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
-                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
-  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>        Override the resolved server URL.
-  -v, --verbose               Verbose logging.
-      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug                 Debug logging.
-      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
-                              read from the current directory, not from --cwd. Cannot be combined with --env.
-      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
-                              id,attributes.email). Defaults to the command's own columns.
-      --filter=<value>...     Filter as field=operation:value (operation defaults to equals). Fields: name (equals),
-                              purpose (equals), revisions (equals; values all|latest).
-      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                              positional arguments go under "args". Only the global flags may stand beside it.
-      --limit=<value>         Page size (server default 20, max 100).
-      --page-token=<value>    Continue from a previous page's next_page_token.
-      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
-      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
-                              secret is sent only to its own project; any other is acted on as you, with the sign-in
-                              from login.
-      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  List flow definitions.
-
-EXAMPLES
-  $ zitadel flow-definition list --json
-
-  $ zitadel flow-definition list --all --json
-
-  $ zitadel flow-definition list --filter name=equals:<value>
 ```
 
 ## `zitadel help`

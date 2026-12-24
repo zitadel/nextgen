@@ -79,7 +79,7 @@ func TestAuthAttemptService_VerifyProof_Password_wrongPasswordSpan(t *testing.T)
 	verifier.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "wrong").Return("", errors.New("mismatch"))
 	stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 
-	svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, nil, service.FixedProjectHasherResolver{Hasher: verifier}, nil)
+	svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, service.FixedProjectHasherResolver{Hasher: verifier}, nil)
 	_, err := svc.VerifyProof(sampledRequest(t), service.VerifyProofInput{
 		ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
 		Proof: service.PasswordProof{Password: "wrong"},

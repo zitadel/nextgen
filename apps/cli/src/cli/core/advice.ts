@@ -80,9 +80,6 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "The server and this CLI are different versions; a server from before the API moved under /api/v1 answers every call so. Run the CLI release that matches the server, or upgrade the server.",
   },
   "backend-failed": {},
-  "backend-flow-unnamed": {
-    hint: "Run `flow-definition list` to see the flows this project has.",
-  },
   "backend-method-not-offered": {
     hint: "Pass -X with one of {offered}.",
     next: [{ id: "api:ls", flags: { json: true } }],

@@ -6,7 +6,7 @@ describe("regularPlural", () => {
   it.each([
     ["user", "users"],
     ["idp", "idps"],
-    ["flow-definition", "flow-definitions"],
+    ["role-assignment", "role-assignments"],
     ["identity provider connection", "identity provider connections"],
     ["policy", "policies"],
     ["key", "keys"],

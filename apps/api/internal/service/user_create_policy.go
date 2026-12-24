@@ -9,7 +9,7 @@ import (
 
 // UserCreatePolicy is the gate for [domain.OperationUserCreate] on the public plane:
 // which challenge a sign-up must solve, and whether the one it solved is that
-// challenge. The guard, the signup proof of work and its per-flow limits,
+// challenge. The guard, the signup proof of work and its per-attempt limits,
 // applies with or without a policy: a policy chooses among challenges and
 // never switches the guard off (ADR 078 §4, ADR 088 §5). Credentialed callers
 // are never challenged (ADR 088 §3), so creating a user through the API does
@@ -83,7 +83,7 @@ func (p *UserCreatePolicy) rules(ctx context.Context, projectID string) (map[str
 func challengeOf(rules map[string]any) (string, error) {
 	raw, set := rules["challenge"]
 	if !set {
-		return domain.SignupGateProvider, nil
+		return domain.SignupChallengeProofOfWork, nil
 	}
 	// The template admits only strings from its enum; anything else read as
 	// "unset" would serve a challenge the policy does not name.
@@ -111,7 +111,7 @@ func (p *UserCreatePolicy) CheckSolved(ctx context.Context, projectID, solved st
 		return domain.ErrSignUpClosed()
 	}
 	if !decision.Allow {
-		return domain.ErrFlowProofInvalid()
+		return domain.ErrSignUpProofInvalid()
 	}
 	return nil
 }

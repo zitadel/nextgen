@@ -80,7 +80,7 @@ describe("PublishedConfiguration.placeRevision", () => {
     expect(document).toEqual({ objectType: "human-user" });
   });
 
-  it.for(["branding", "idp", "policy", "flow_definition"] as const)(
+  it.for(["branding", "idp", "policy"] as const)(
     "answers nothing for a %s, which has no file on disk",
     async (kind, { client }) => {
       const document = await new PublishedConfiguration(client, PROJECT_ID).fetchRevision(

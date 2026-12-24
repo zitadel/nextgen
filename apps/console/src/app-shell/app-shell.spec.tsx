@@ -56,7 +56,6 @@ const NAV_ORDER = [
   "Applications",
   "User schemas",
   "Authentication",
-  "Login flows",
   "Branding",
   "Deployments",
   "Events",
@@ -76,7 +75,6 @@ const PLATFORM_ROOT_ORDER = [
   "Applications",
   "User schemas",
   "Authentication",
-  "Login flows",
   "Branding",
   "Deployments",
   "Events",
@@ -1977,7 +1975,7 @@ describe("search", () => {
     expect(asked).toContainEqual({ query: "sup", types: ["user"], limit_per_type: 5 });
     expect(asked).toContainEqual({
       query: "sup",
-      types: ["team", "application", "schema", "flow_definition", "connection"],
+      types: ["team", "application", "schema", "connection"],
       limit_per_type: 5,
     });
     await waitFor(() =>
@@ -2103,13 +2101,6 @@ describe("search", () => {
               subtitle: "partner-user",
             },
             {
-              type: "flow_definition",
-              id: "flowdef_1",
-              project_id: "proj_1",
-              title: "partner-sign-in",
-              subtitle: "login",
-            },
-            {
               type: "connection",
               id: "idp_1",
               project_id: "proj_1",
@@ -2134,9 +2125,6 @@ describe("search", () => {
     );
     expect(dialog.getByRole("option", { name: /Partner Checkout/ })).toHaveTextContent(
       "partner-shop · console-dev",
-    );
-    expect(dialog.getByRole("option", { name: /partner-sign-in/ })).toHaveTextContent(
-      "login · console-dev",
     );
     expect(dialog.getByRole("option", { name: /Partner Portal/ })).toHaveTextContent(
       "partner-sso · console-dev",
@@ -2371,8 +2359,8 @@ describe("search", () => {
             ? [
                 {
                   id: "proj_7",
-                  name: "Logbook",
-                  origins: [{ pattern: "https://logbook.example.com", kind: "primary" }],
+                  name: "Bravo",
+                  origins: [{ pattern: "https://bravo.example.com", kind: "primary" }],
                 },
               ]
             : [{ id: "proj_1", name: "console-dev" }],
@@ -2387,11 +2375,11 @@ describe("search", () => {
                   type: "user",
                   id: "user_1",
                   project_id: "proj_1",
-                  title: "Jo Logan",
+                  title: "Jo Brandt",
                   subtitle: "jo@example.com",
                 },
               ]
-            : [{ type: "team", id: "team_l", project_id: "proj_1", title: "Logistics" }],
+            : [{ type: "team", id: "team_b", project_id: "proj_1", title: "Brakes" }],
           incomplete_types: [],
         });
       }),
@@ -2401,17 +2389,17 @@ describe("search", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     await userEvent.type(
       dialog.getByPlaceholderText("Go to a page, user, team or project, or run an action"),
-      "log",
+      "bra",
     );
 
     // Names that start with the text before a word inside one; among those,
     // the project's pages, then its team, then the project of that name.
     await waitFor(() =>
       expect(rows(dialog.getByRole("listbox"))).toEqual([
-        "Login flows · console-dev",
-        "Logistics · console-dev",
-        "Logbook · logbook.example.com",
-        "Jo Logan · jo@example.com · console-dev",
+        "Branding · console-dev",
+        "Brakes · console-dev",
+        "Bravo · bravo.example.com",
+        "Jo Brandt · jo@example.com · console-dev",
       ]),
     );
     // One list, not a group per kind.
@@ -2537,7 +2525,7 @@ describe("search", () => {
       http.get(MY_PROJECTS, ({ request }) =>
         HttpResponse.json({
           projects: new URL(request.url).searchParams.has("name_contains")
-            ? [{ id: "proj_7", name: "Logbook" }]
+            ? [{ id: "proj_7", name: "Bravo" }]
             : [
                 { id: "proj_1", name: "River" },
                 { id: "proj_2", name: "Delta" },
@@ -2554,11 +2542,11 @@ describe("search", () => {
     );
 
     // A project opens at once; its pages ask for one first.
-    await userEvent.type(field, "log");
+    await userEvent.type(field, "bra");
     await waitFor(() =>
       expect(rows(dialog.getByRole("listbox"))).toEqual([
-        "Logbook · proj_7",
-        "Login flows · Choose a project",
+        "Bravo · proj_7",
+        "Branding · Choose a project",
       ]),
     );
 
@@ -2811,24 +2799,11 @@ describe("search", () => {
     // Too short for users: one request without them.
     await userEvent.type(field, "su");
     await waitFor(() => expect(asked).toHaveLength(1));
-    expect(asked[0]?.types).toEqual([
-      "team",
-      "application",
-      "schema",
-      "flow_definition",
-      "connection",
-    ]);
+    expect(asked[0]?.types).toEqual(["team", "application", "schema", "connection"]);
 
     await userEvent.type(field, "pp");
     await waitFor(() => expect(asked).toHaveLength(2));
-    expect(asked[1]?.types).toEqual([
-      "user",
-      "team",
-      "application",
-      "schema",
-      "flow_definition",
-      "connection",
-    ]);
+    expect(asked[1]?.types).toEqual(["user", "team", "application", "schema", "connection"]);
   });
 
   it("says more may match when a kind has more than the server read", async () => {

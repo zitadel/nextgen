@@ -8,11 +8,11 @@ import (
 	"strings"
 )
 
-const _ReleasePointerKindName = "schemaflow_definitionbrandingidppolicyoauthapplication"
+const _ReleasePointerKindName = "schemabrandingidppolicyoauthapplication"
 
-var _ReleasePointerKindIndex = [...]uint8{0, 6, 21, 29, 32, 38, 43, 54}
+var _ReleasePointerKindIndex = [...]uint8{0, 6, 14, 17, 23, 28, 39}
 
-const _ReleasePointerKindLowerName = "schemaflow_definitionbrandingidppolicyoauthapplication"
+const _ReleasePointerKindLowerName = "schemabrandingidppolicyoauthapplication"
 
 func (i ReleasePointerKind) String() string {
 	if i >= ReleasePointerKind(len(_ReleasePointerKindIndex)-1) {
@@ -26,41 +26,37 @@ func (i ReleasePointerKind) String() string {
 func _ReleasePointerKindNoOp() {
 	var x [1]struct{}
 	_ = x[ReleasePointerKindSchema-(0)]
-	_ = x[ReleasePointerKindFlowDefinition-(1)]
-	_ = x[ReleasePointerKindBranding-(2)]
-	_ = x[ReleasePointerKindIDP-(3)]
-	_ = x[ReleasePointerKindPolicy-(4)]
-	_ = x[ReleasePointerKindOauth-(5)]
-	_ = x[ReleasePointerKindApplication-(6)]
+	_ = x[ReleasePointerKindBranding-(1)]
+	_ = x[ReleasePointerKindIDP-(2)]
+	_ = x[ReleasePointerKindPolicy-(3)]
+	_ = x[ReleasePointerKindOauth-(4)]
+	_ = x[ReleasePointerKindApplication-(5)]
 }
 
-var _ReleasePointerKindValues = []ReleasePointerKind{ReleasePointerKindSchema, ReleasePointerKindFlowDefinition, ReleasePointerKindBranding, ReleasePointerKindIDP, ReleasePointerKindPolicy, ReleasePointerKindOauth, ReleasePointerKindApplication}
+var _ReleasePointerKindValues = []ReleasePointerKind{ReleasePointerKindSchema, ReleasePointerKindBranding, ReleasePointerKindIDP, ReleasePointerKindPolicy, ReleasePointerKindOauth, ReleasePointerKindApplication}
 
 var _ReleasePointerKindNameToValueMap = map[string]ReleasePointerKind{
 	_ReleasePointerKindName[0:6]:        ReleasePointerKindSchema,
 	_ReleasePointerKindLowerName[0:6]:   ReleasePointerKindSchema,
-	_ReleasePointerKindName[6:21]:       ReleasePointerKindFlowDefinition,
-	_ReleasePointerKindLowerName[6:21]:  ReleasePointerKindFlowDefinition,
-	_ReleasePointerKindName[21:29]:      ReleasePointerKindBranding,
-	_ReleasePointerKindLowerName[21:29]: ReleasePointerKindBranding,
-	_ReleasePointerKindName[29:32]:      ReleasePointerKindIDP,
-	_ReleasePointerKindLowerName[29:32]: ReleasePointerKindIDP,
-	_ReleasePointerKindName[32:38]:      ReleasePointerKindPolicy,
-	_ReleasePointerKindLowerName[32:38]: ReleasePointerKindPolicy,
-	_ReleasePointerKindName[38:43]:      ReleasePointerKindOauth,
-	_ReleasePointerKindLowerName[38:43]: ReleasePointerKindOauth,
-	_ReleasePointerKindName[43:54]:      ReleasePointerKindApplication,
-	_ReleasePointerKindLowerName[43:54]: ReleasePointerKindApplication,
+	_ReleasePointerKindName[6:14]:       ReleasePointerKindBranding,
+	_ReleasePointerKindLowerName[6:14]:  ReleasePointerKindBranding,
+	_ReleasePointerKindName[14:17]:      ReleasePointerKindIDP,
+	_ReleasePointerKindLowerName[14:17]: ReleasePointerKindIDP,
+	_ReleasePointerKindName[17:23]:      ReleasePointerKindPolicy,
+	_ReleasePointerKindLowerName[17:23]: ReleasePointerKindPolicy,
+	_ReleasePointerKindName[23:28]:      ReleasePointerKindOauth,
+	_ReleasePointerKindLowerName[23:28]: ReleasePointerKindOauth,
+	_ReleasePointerKindName[28:39]:      ReleasePointerKindApplication,
+	_ReleasePointerKindLowerName[28:39]: ReleasePointerKindApplication,
 }
 
 var _ReleasePointerKindNames = []string{
 	_ReleasePointerKindName[0:6],
-	_ReleasePointerKindName[6:21],
-	_ReleasePointerKindName[21:29],
-	_ReleasePointerKindName[29:32],
-	_ReleasePointerKindName[32:38],
-	_ReleasePointerKindName[38:43],
-	_ReleasePointerKindName[43:54],
+	_ReleasePointerKindName[6:14],
+	_ReleasePointerKindName[14:17],
+	_ReleasePointerKindName[17:23],
+	_ReleasePointerKindName[23:28],
+	_ReleasePointerKindName[28:39],
 }
 
 // ReleasePointerKindString retrieves an enum value from the enum constants string name.

@@ -20,7 +20,7 @@ func TestBrandingColorExamplesAreValid(t *testing.T) {
 	var schema struct {
 		Examples []string `yaml:"examples"`
 	}
-	raw, err := os.ReadFile(filepath.Join("..", "..", "api", "openapi", "components", "flows", "branding-color.yaml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "api", "openapi", "components", "branding", "branding-color.yaml"))
 	require.NoError(t, err)
 	require.NoError(t, yaml.Unmarshal(raw, &schema))
 	require.NotEmpty(t, schema.Examples, "branding-color.yaml should carry examples")

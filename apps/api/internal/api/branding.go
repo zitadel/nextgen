@@ -69,14 +69,14 @@ func (h *Handler) ListBranding(ctx context.Context, params api.ListBrandingParam
 	return &resp, nil
 }
 
-// resolveBranding resolves the branding a flow response should carry.
+// resolveBranding resolves the branding the answer to a login page carries.
 // Resolution failures degrade to the built-in default on purpose — a broken
 // branding lookup must never take the login down (ADR 040).
 func (h *Handler) resolveBranding(ctx context.Context, projectID string) api.Branding {
 	if h.brandingService == nil || projectID == "" {
 		return defaultBranding()
 	}
-	branding, err := service.ResolveFlowBranding(ctx, h.brandingService, projectID)
+	branding, err := service.PinnedBranding(ctx, h.brandingService, projectID)
 	if err != nil {
 		warnBrandingDegraded(ctx, projectID, err)
 		return defaultBranding()

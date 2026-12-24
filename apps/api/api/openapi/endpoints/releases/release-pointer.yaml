@@ -21,8 +21,6 @@ properties:
 
       - `schema` — the document's `objectType`, so `human-user` and
         `machine-user` are separate resources a release pins separately
-      - `flow_definition` — the definition's `name`, likewise for
-        `default-login` and `b2b-login`
       - `branding` — always `default`. A project has one branding, so there is
         nothing to distinguish. It is revisioned like everything else, and
         `revision_id` is what varies between releases.

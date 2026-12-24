@@ -1567,7 +1567,7 @@ describe("<zitadel-login>", () => {
     it.each([
       ["att.not_found", 404, false, "error.restart_required"],
       ["internal", 500, true, "error.sign_in_server.body"],
-      ["flow.rate_limited", 429, true, "error.signup_rate_limited"],
+      ["sign_up.rate_limited", 429, true, "error.signup_rate_limited"],
     ])("words the refused sign-up %s", async (code, status, keepsForm, key) => {
       silenceConsole();
       const element = await mount(host);
@@ -1604,7 +1604,7 @@ describe("<zitadel-login>", () => {
       element.lang = "de";
       type(element, PASSWORD_FIELD, "hunter2secure");
       mock.refuseNextSignInCall(429, {
-        code: "flow.rate_limited",
+        code: "sign_up.rate_limited",
         message: "signup request limit reached",
       });
 
@@ -1769,7 +1769,7 @@ describe("<zitadel-login>", () => {
       );
       type(element, "email", "passkey@acme.com");
       mock.refuseNextSignInCall(429, {
-        code: "flow.rate_limited",
+        code: "sign_up.rate_limited",
         message: "signup request limit reached",
       });
 

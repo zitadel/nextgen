@@ -239,8 +239,8 @@ test("an unsent rating stays on its page when the reader moves on", async ({ pag
  */
 test.describe("a page's title starts where every page's does", () => {
   const withHeadings = "/docs/get-started/quickstart";
-  const withoutHeadings = ["/docs/concepts/flows-and-schemas", "/docs/reference/api/flows"];
-  const operation = "/docs/reference/api/flows/createFlow";
+  const withoutHeadings = ["/docs/concepts/flows-and-schemas", "/docs/reference/api/sessions"];
+  const operation = "/docs/reference/api/sign-in/createSignIn";
 
   const box = async (page: import("@playwright/test").Page, path: string) => {
     await page.goto(path);

@@ -112,7 +112,7 @@ func TestProviderClaims_Complete(t *testing.T) {
 
 func TestProviderClaims_Prefill(t *testing.T) {
 	t.Parallel()
-	fields := []domain.FlowField{
+	fields := []domain.SignInField{
 		{Name: "email", Unique: domain.AttributeUniquenessProject},
 		{Name: "username", Unique: domain.AttributeUniquenessProject},
 		{Name: "given_name"},
@@ -144,18 +144,18 @@ func TestProviderClaims_Prefill(t *testing.T) {
 
 func TestProviderClaims_Merge(t *testing.T) {
 	t.Parallel()
-	field := func(name string, unique bool) domain.FlowField {
-		f := domain.FlowField{Name: name}
+	field := func(name string, unique bool) domain.SignInField {
+		f := domain.SignInField{Name: name}
 		if unique {
 			f.Unique = domain.AttributeUniquenessProject
 		}
 		return f
 	}
-	shown := []domain.FlowField{field("email", true), field("given_name", false)}
+	shown := []domain.SignInField{field("email", true), field("given_name", false)}
 	for name, tt := range map[string]struct {
 		claims      map[string]any
 		verified    []string
-		fields      []domain.FlowField
+		fields      []domain.SignInField
 		entered     map[string]any
 		want        map[string]any
 		wantChanged string

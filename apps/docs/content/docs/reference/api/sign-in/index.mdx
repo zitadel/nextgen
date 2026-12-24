@@ -1,41 +1,68 @@
 ---
 title: Sign in
-description: Sign people in and up from a login your app draws itself, with calls from your server.
+description: Sign people in and up from a login your app draws itself, with calls from your server or from the page.
 ---
 
-Your app draws the login, in any language. Your server sends what the person
-typed. Zitadel applies the project's rules and answers with a session or with
-what the person can do next. You need no stored login flow for this.
+Your app draws the login, in any language, and sends what the person typed.
+Zitadel applies the project's rules and answers with a session or with what the
+person can do next. The [login component](/docs/sdks/components) makes these
+calls for you; use them yourself to draw your own pages.
 
-These calls need the project's secret key, so make them from your server, never
-from the browser.
+## Choose who calls
+
+The same rules apply to both callers. They differ in what they send and in what
+a finished sign-in returns:
+
+| | Your server | The page in the browser |
+| --- | --- | --- |
+| Credential | The project secret | None |
+| Where the login page runs | `origin` in the body | The `Origin` header, which must be one of the project's [origins](/docs/concepts/origins-and-previews) |
+| What continues a sign-in | Its `attempt_id` | Its `attempt_id` and the cookie the first answer sets |
+| What a finished sign-in returns | `session` and `session_token` | `handoff_token` |
+
+A page never gets the session token. It sends the `handoff_token` to your
+server, which exchanges it with
+[`exchangeHandoff`](/docs/reference/api/sessions/exchangeHandoff). The SDKs do
+that for you. The project secret stays on your server.
+
+A browser keeps at most three unfinished sign-ins. Starting a fourth ends the
+oldest.
 
 ## Sign someone in
 
 1. Call `createSignIn` with the identifier and the password. With the right
-   password and no second factor, the answer holds the session.
+   password and no second factor, the answer finishes the sign-in.
 2. If `state` is `in_progress`, `actions` lists what this person can do next.
    Any one of them takes the sign-in further.
 3. Send the answer to `verifySignIn`. Repeat until `state` is `done`.
 
-To know what to draw before the person types anything, call `createSignIn` with
-only the `origin`. Then `actions` lists what your project offers, the same for
-everyone:
+To know what to draw before the person types anything, call `createSignIn`
+without an identifier. Then `actions` lists what your project offers, the same
+for everyone:
 
 | `type` | What your page does |
 | --- | --- |
 | `password` | Asks for the login name and the password |
 | `passkey` | Asks for a passkey the person has |
 | `passkey_register` | Sets up a new passkey |
+| `redirect` | Sends the person to a provider such as Google |
+| `collect` | Asks for a field the provider did not return |
+| `consent` | Asks whether another app may use the account |
+| `skip` | Lets the person pass on an offer, such as setting up a passkey |
 
-Draw what the list says, and don't keep a list of your own. When the project
-requires a second factor or turns passwords off, the list changes and your page
-follows.
+List the actions your page can draw in `can`. Without it, the answer holds only
+`password`, `passkey` and `passkey_register`. When a sign-in needs an action
+that is not in the list, the call returns `400` with
+`sign_in.action_not_supported` and names it.
+
+Draw what the answer says, and don't keep a list of your own. When the project
+requires a second factor or turns passwords off, the answer changes and your
+page follows.
 
 ## Run the passkey prompt
 
 Both passkey actions carry `options` for the browser. Pass them to the function
-that fits the `type`, and send the result to your server as JSON:
+that fits the `type`, and send the result back as JSON:
 
 ```js
 const { type, options } = action;
@@ -55,9 +82,9 @@ person does not have yet, or during a sign-up without a password.
 
 ## Sign someone up
 
-1. Call `createSignUp` with only the `origin`. The answer says what your page
-   has to show: the `actions` to offer, and the `captcha` to solve. If sign-up is
-   closed, the call returns `403` with `sign_up.closed`.
+1. Call `createSignUp` without `attributes`. The answer says what your page has
+   to show: the `fields` to ask for, the `actions` to offer, and the `captcha` to
+   solve. If sign-up is closed, the call returns `403` with `sign_up.closed`.
 2. Solve the captcha in the browser. For `zitadel_pow`, the built-in proof of
    work, pass `captcha.challenge` to `solveSignupPow` from
    `@zitadel/components`. For `turnstile`, show your Cloudflare Turnstile

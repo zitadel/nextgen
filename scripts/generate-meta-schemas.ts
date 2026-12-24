@@ -17,7 +17,7 @@
  * do not see the draft, would refuse every keyword. Its consumers
  * are the Go server, which compiles the user meta-schemas at runtime to
  * validate the JSON Schema documents customers upload, and the CLI, which
- * ships the flow and branding schemas into a project's `.zitadel/meta/` so
+ * ships the policy and branding schemas into a project's `.zitadel/meta/` so
  * editors validate the files a developer edits.
  *
  * A file on disk has the same shape as the API, with one generic exception: a
@@ -85,7 +85,7 @@ const isSchema = (value: unknown): value is Schema =>
 
 const loadYaml = (path: string): Schema => parse(readFileSync(path, "utf8")) as Schema;
 
-/** `flow-definition-step.yaml` → `FlowDefinitionStep`; also the default `title`. */
+/** `user-schema-step.yaml` → `UserSchemaStep`; also the default `title`. */
 export const defName = (file: string): string =>
   basename(file, ".yaml")
     .split("-")

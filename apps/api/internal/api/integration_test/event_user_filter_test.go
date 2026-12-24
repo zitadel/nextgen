@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	api "go.zitadel.com/zitadel/v5/api"
@@ -58,69 +57,21 @@ func TestListEventsByUser(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
-	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 	deployPrimary(t, project.ID)
 
-	// signIn runs the login flow for email, submitting each password in turn,
-	// and exchanges the handoff for the session it returns. Every password
-	// but the last is rejected.
-	signIn := func(t *testing.T, email string, passwords ...string) (sessionID api.SessionID) {
+	// signIn signs email in, trying each password in turn. Every password but
+	// the last is rejected.
+	app := &loginApp{client: client, project: project, origin: primaryOriginForTests}
+	signIn := func(t *testing.T, email string, passwords ...string) api.SessionID {
 		t.Helper()
-		createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-			Purpose: api.CreateFlowRequestPurposeLogin,
-		}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
-		flow := createResp.(*api.FlowResponseHeaders)
-		flowID := flow.Response.ID
-		zflow := mustExtractZflow(t, flow.SetCookie)
-
-		// submit answers with the step the flow is on now: the next one, or
-		// the same one with its error when the server refused the value.
-		submit := func(field, value string) api.FlowResponseHeaders {
-			t.Helper()
-			resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
-				Action: "submit",
-				Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{field: jx.Raw(`"` + value + `"`)}),
-			}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID})
-			require.NoError(t, err)
-			var answer api.FlowResponseHeaders
-			switch r := resp.(type) {
-			case *api.FlowResponseHeaders:
-				answer = *r
-			case *api.SubmitFlowStepBadRequestHeaders:
-				step, ok := r.Response.GetFlowResponse()
-				require.True(t, ok, "a refusal, not a step: %s", helpers.MustMarshal(t, resp))
-				answer = api.FlowResponseHeaders{CacheControl: r.CacheControl, SetCookie: r.SetCookie, Response: step}
-			default:
-				require.Failf(t, "the step answered neither a step nor a refusal", "%s", helpers.MustMarshal(t, resp))
-			}
-			zflow = mustExtractZflow(t, answer.SetCookie)
-			return answer
+		attempt := app.startSignIn(t).AttemptID.Value
+		last := len(passwords) - 1
+		for _, rejected := range passwords[:last] {
+			app.refused(t, app.prove(t, attempt, email, rejected), "sign_in.refused")
 		}
-
-		require.Equal(t, "password", submit("email", email).Response.Step.Name)
-		for i, candidate := range passwords {
-			step := submit("x-auth-methods#password", candidate)
-			if i < len(passwords)-1 {
-				require.Equal(t, "password", step.Response.Step.Name, "a rejected password stays on its step")
-				require.True(t, step.Response.Step.Error.Set, "a rejected password is reported: %s", helpers.MustMarshal(t, step))
-				continue
-			}
-			require.Equal(t, "done", step.Response.Step.Name, helpers.MustMarshal(t, step))
-			handoff, ok := step.Response.HandoffToken.Get()
-			require.True(t, ok, "expected a handoff token")
-			exchanged, err := client.ExchangeHandoff(t.Context(), &api.ExchangeRequest{HandoffToken: handoff},
-				api.ExchangeHandoffParams{ProjectID: api.ProjectID(project.ID)})
-			require.NoError(t, err)
-			require.IsType(t, &api.SessionWithTokenResponseHeaders{}, exchanged, "the exchange was refused")
-			sessionID = exchanged.(*api.SessionWithTokenResponseHeaders).Response.Session.SessionID
-		}
-		return sessionID
+		res := app.prove(t, attempt, email, passwords[last])
+		app.done(t, res)
+		return res.(*api.SignInResponse).Session.Value.SessionID
 	}
 	signIn(t, adaEmail, "not-the-password", password)
 	bobSession := signIn(t, bobEmail, password)
@@ -170,7 +121,8 @@ func TestListEventsByUser(t *testing.T) {
 		assert.ElementsMatch(t, []string{
 			"auth.check.succeeded", // the identifier resolved to the user
 			"auth.check.failed",    // the rejected password
-			"auth.check.succeeded", // the accepted one
+			"auth.check.succeeded", // the identifier again
+			"auth.check.succeeded", // the accepted password
 			"auth.attempt.handed_off",
 			"session.established",
 			"auth.token.issued",

@@ -181,10 +181,6 @@ type CreateDeploymentRes interface {
 	createDeploymentRes()
 }
 
-type CreateFlowRes interface {
-	createFlowRes()
-}
-
 type CreateInvitationRes interface {
 	createInvitationRes()
 }
@@ -219,10 +215,6 @@ type CreatePlatformAuthAttemptRes interface {
 
 type CreatePlatformDeploymentRes interface {
 	createPlatformDeploymentRes()
-}
-
-type CreatePlatformFlowRes interface {
-	createPlatformFlowRes()
 }
 
 type CreatePlatformReleaseRes interface {
@@ -445,14 +437,6 @@ type GetEventRes interface {
 	getEventRes()
 }
 
-type GetFlowDefinitionRes interface {
-	getFlowDefinitionRes()
-}
-
-type GetFlowStepRes interface {
-	getFlowStepRes()
-}
-
 type GetInvitationRes interface {
 	getInvitationRes()
 }
@@ -539,14 +523,6 @@ type GetPlatformDeploymentRes interface {
 
 type GetPlatformEventRes interface {
 	getPlatformEventRes()
-}
-
-type GetPlatformFlowDefinitionRes interface {
-	getPlatformFlowDefinitionRes()
-}
-
-type GetPlatformFlowStepRes interface {
-	getPlatformFlowStepRes()
 }
 
 type GetPlatformOAuthSettingsRes interface {
@@ -689,10 +665,6 @@ type ListEventsRes interface {
 	listEventsRes()
 }
 
-type ListFlowDefinitionsRes interface {
-	listFlowDefinitionsRes()
-}
-
 type ListInvitationsRes interface {
 	listInvitationsRes()
 }
@@ -767,10 +739,6 @@ type ListPlatformDeploymentsRes interface {
 
 type ListPlatformEventsRes interface {
 	listPlatformEventsRes()
-}
-
-type ListPlatformFlowDefinitionsRes interface {
-	listPlatformFlowDefinitionsRes()
 }
 
 type ListPlatformPoliciesRes interface {
@@ -909,10 +877,6 @@ type PublishConnectionRes interface {
 	publishConnectionRes()
 }
 
-type PublishFlowDefinitionRes interface {
-	publishFlowDefinitionRes()
-}
-
 type PublishPlatformApplicationRes interface {
 	publishPlatformApplicationRes()
 }
@@ -923,10 +887,6 @@ type PublishPlatformBrandingRes interface {
 
 type PublishPlatformConnectionRes interface {
 	publishPlatformConnectionRes()
-}
-
-type PublishPlatformFlowDefinitionRes interface {
-	publishPlatformFlowDefinitionRes()
 }
 
 type PublishPlatformPolicyRes interface {
@@ -1157,12 +1117,12 @@ type SetVariablesRes interface {
 	setVariablesRes()
 }
 
-type SubmitFlowStepRes interface {
-	submitFlowStepRes()
+type SignUpChallengeConsumedRes interface {
+	signUpChallengeConsumedRes()
 }
 
-type SubmitPlatformFlowStepRes interface {
-	submitPlatformFlowStepRes()
+type SignUpChallengeIssuedRes interface {
+	signUpChallengeIssuedRes()
 }
 
 type TeamCreatedRes interface {

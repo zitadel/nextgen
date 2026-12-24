@@ -127,9 +127,6 @@ type reasonOnly struct{ class, reason string }
 var reasonOnlyOperations = map[string]reasonOnly{
 	"GetLive":               {classPublic, "health probe"},
 	"GetReady":              {classPublic, "health probe"},
-	"CreateFlow":            {classPublic, "the login flow engine a browser drives before anyone signs in"},
-	"GetFlowStep":           {classPublic, "the login flow engine a browser drives before anyone signs in"},
-	"SubmitFlowStep":        {classPublic, "the login flow engine a browser drives before anyone signs in"},
 	"CreateProject":         {classPublicOrPerson, "anonymous bootstrap, which the claim flow gives an owner; a person's token makes their personal team the owner at once (ADR 094 §5)"},
 	"GetProjectClaimWindow": {classPublic, "tells a claim link's holder whether it expired"},
 

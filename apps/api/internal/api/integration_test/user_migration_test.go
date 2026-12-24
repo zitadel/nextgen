@@ -343,11 +343,11 @@ const migrationObjectType = "migration-identity-user"
 // and nothing else. The id, created_at, the credentials, the team membership
 // and the identity link all hang off the user id, which PATCH never touches,
 // so the user signs in exactly as before.
-//
-// It builds on the SSO resolution fixture, so like those tests it runs
-// sequentially for the Spanner emulator.
 func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
-	f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
+	t.Parallel()
+	f := newProviderApp(t, api.UserCreateConfig{}, nil)
+	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: f.project.ID, Name: helpers.TeamName()})
+	require.NoError(t, err)
 
 	// The second revision requires a property the first does not have, so the
 	// migration has to change attributes to pass.
@@ -374,34 +374,18 @@ func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
 		"color": {"type": "string"},
 		"givenName": {"type": "string"}`)
 
-	// One definition offers every method. It names the schema by objectType,
-	// so flows run against the revision the release pins.
-	definition := ssoLoginFlowDefinition(migrationObjectType)
-	definition.Name = "migration-login"
-	definition.Steps[0].Fields = []string{"email", "givenName"}
-	definition.Steps[0].Actions = append(definition.Steps[0].Actions,
-		api.StepAction{Name: "passkey", Kind: api.StepActionKindPasskey})
-	definition.Steps[0].Transitions.Value["passkey"] = api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")}
-	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		FlowDefinition: definition,
-	}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
-	f.definitionName = definition.Name
-
 	// --- The user, with every kind of identity ---------------------------------
 	const password = "correct-horse-battery-staple"
 	userID := "user_" + helpers.RandString(8)
 	email := helpers.RandString(8) + "@example.com"
-	createAttemptUser(t, f.project, f.team, initialSchema, userID, map[string]string{
+	createAttemptUser(t, f.project, team, initialSchema, userID, map[string]string{
 		"email":    email,
 		"nickname": "Ada",
 		"color":    "green",
 	})
 	setAttemptPassword(t, f.project, userID, password)
 
-	rpOrigin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
-	rp := virtualwebauthn.RelyingParty{ID: rpOrigin.Hostname(), Name: "Test", Origin: rpOrigin.String()}
+	rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: f.origin}
 	authenticator := virtualwebauthn.NewAuthenticatorWithOptions(virtualwebauthn.AuthenticatorOptions{
 		UserHandle: []byte(userID),
 	})
@@ -420,15 +404,29 @@ func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
 		SignCount:    1,
 	}))
 
-	f.link(t, f.connection.ID, "sub-migrant", userID)
-
 	stmts := harness.EnsureServiceDB(t).Statements()
+	connections, err := harness.EnsureIDPConnectionService(t).List(service.WithAuthzListUnrestricted(t.Context()), service.ListIDPConnectionsInput{ProjectID: f.project.ID, Limit: 1})
+	require.NoError(t, err)
+	require.Len(t, connections.Items, 1)
+	require.NoError(t, stmts.CreateIDPIdentityLink(t.Context(), &domain.IDPIdentityLink{
+		ProjectID: f.project.ID, ConnectionID: connections.Items[0].ID, Subject: "sub-migrant", UserID: userID,
+	}))
+	link := func(t *testing.T) *domain.IDPIdentityLink {
+		t.Helper()
+		found, err := stmts.GetIDPIdentityLink(t.Context(), database.And(
+			database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), f.project.ID),
+			database.Equal(database.Col(domain.IDPIdentityLinkFieldConnectionID), connections.Items[0].ID),
+			database.Equal(database.Col(domain.IDPIdentityLinkFieldSubject), "sub-migrant"),
+		))
+		require.NoError(t, err)
+		return found
+	}
+
 	before, err := harness.EnsureUserFixture(t).GetByID(t.Context(), f.project.ID, userID)
 	require.NoError(t, err)
-	membershipBefore, err := stmts.GetTeamMembership(t.Context(), f.project.ID, f.team.ID, userID)
+	membershipBefore, err := stmts.GetTeamMembership(t.Context(), f.project.ID, team.ID, userID)
 	require.NoError(t, err)
-	linkBefore, err := f.linkFor(t, "sub-migrant")
-	require.NoError(t, err)
+	linkBefore := link(t)
 
 	// --- The migration --------------------------------------------------------
 	targetSchema := revision(t, []string{"email", "givenName"}, `
@@ -459,74 +457,28 @@ func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
 	assert.True(t, before.Metadata.CreatedAt.Equal(after.Metadata.CreatedAt),
 		"created_at moved from %s to %s", before.Metadata.CreatedAt, after.Metadata.CreatedAt)
 
-	membershipAfter, err := stmts.GetTeamMembership(t.Context(), f.project.ID, f.team.ID, userID)
+	membershipAfter, err := stmts.GetTeamMembership(t.Context(), f.project.ID, team.ID, userID)
 	require.NoError(t, err, "the team membership is still there")
 	assert.Equal(t, membershipBefore, membershipAfter)
 
-	linkAfter, err := f.linkFor(t, "sub-migrant")
-	require.NoError(t, err, "the identity link is still there")
-	assert.Equal(t, linkBefore, linkAfter)
+	assert.Equal(t, linkBefore, link(t))
 
 	deployPrimary(t, f.project.ID)
-	t.Run("signs in with the password", func(t *testing.T) {
-		attemptID := newAttempt(t, f.client, f.project)
-		identified := verifyAttemptProof(t, f.client, attemptID, api.ChallengeMethodIdentifier, identifierProof(email))
-		require.Equal(t, userID, identifiedUser(t, identified))
-		passworded := verifyAttemptProof(t, f.client, attemptID, api.ChallengeMethodPassword, &api.VerifyChallengeRequest{
-			OneOf: api.NewPasswordProofVerifyChallengeRequestSum(api.PasswordProof{Password: password}),
-		})
-		require.Contains(t, completedMethods(passworded), api.FactorMethodPassword)
+	signedIn := func(t *testing.T, res any) {
+		t.Helper()
+		f.done(t, res)
+		assert.Equal(t, api.UserID(userID), res.(*api.SignInResponse).Session.Value.UserID.Value)
+	}
+	signedIn(t, f.signIn(t, email, password))
 
-		handoff, err := f.client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{ProjectID: api.ProjectID(f.project.ID), AttemptID: attemptID})
-		require.NoError(t, err)
-		require.IsType(t, &api.HandoffResponse{}, handoff, helpers.MustMarshal(t, handoff))
-	})
+	start := f.start(t, everyAction)
+	require.Equal(t, []api.SignInActionType{api.SignInActionTypePassword, api.SignInActionTypePasskey, api.SignInActionTypeRedirect}, actionTypes(start))
+	options, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, start.Actions[1].Options))
+	require.NoError(t, err)
+	signedIn(t, f.verify(t, start.AttemptID.Value, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *options)))
 
-	t.Run("signs in with the passkey", func(t *testing.T) {
-		flow := f.startFlow(t, nil)
-		issued, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), &api.FlowSubmitRequest{Action: "passkey"},
-			api.SubmitFlowStepParams{ProjectID: api.ProjectID(f.project.ID), FlowID: flow.id, Origin: api.NewOptURI(*rpOrigin)})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowResponseHeaders{}, issued, helpers.MustMarshal(t, issued))
-		issuedOK := issued.(*api.FlowResponseHeaders)
-		challenge, ok := issuedOK.Response.Step.Challenge.Get()
-		require.True(t, ok, "the passkey action issues a challenge")
-		challengeID, ok := challenge.ChallengeID.Get()
-		require.True(t, ok, "the challenge carries its id")
-
-		optionsJSON, err := json.Marshal(challenge.Options.Value)
-		require.NoError(t, err)
-		options, err := virtualwebauthn.ParseAssertionOptions(string(optionsJSON))
-		require.NoError(t, err)
-		var proof api.FlowSubmitRequestChallengeResponseProof
-		require.NoError(t, json.Unmarshal([]byte(virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *options)), &proof))
-
-		verified, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, issuedOK.SetCookie)), &api.FlowSubmitRequest{
-			Action: "passkey",
-			ChallengeResponse: api.NewOptFlowSubmitRequestChallengeResponse(api.FlowSubmitRequestChallengeResponse{
-				ChallengeID: api.NewOptString(challengeID),
-				Method:      api.NewOptString("passkey"),
-				Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(proof),
-			}),
-		}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(f.project.ID), FlowID: flow.id})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowResponseHeaders{}, verified, helpers.MustMarshal(t, verified))
-		assert.True(t, verified.(*api.FlowResponseHeaders).Response.HandoffToken.Set, "a passkey sign-in hands off")
-		userFactor, ok := domain.CheckAs[*domain.AuthFactorUser](f.attempt(t, flow), domain.AuthCheckTypeUser)
-		require.True(t, ok)
-		assert.Equal(t, userID, userFactor.UserID)
-	})
-
-	t.Run("signs in with SSO", func(t *testing.T) {
-		flow := f.startFlow(t, nil)
-		parkSSOResult(t, f.project.ID, flow.attemptID, f.connection.RevisionID, "sub-migrant",
-			map[string]any{"email": email}, map[string]bool{"email": true})
-
-		requireAuthenticated(t, f.getStep(t, flow))
-		userFactor, ok := domain.CheckAs[*domain.AuthFactorUser](f.attempt(t, flow), domain.AuthCheckTypeUser)
-		require.True(t, ok)
-		assert.Equal(t, userID, userFactor.UserID, "the link resolves to the migrated user")
-	})
+	f.provider.subject, f.provider.claims = "sub-migrant", map[string]any{"email": email, "email_verified": true}
+	signedIn(t, f.throughProvider(t, f.start(t, everyAction).AttemptID.Value))
 }
 
 // TestPatchUserDryRun proves dry_run answers what the real request answers and

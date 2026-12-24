@@ -152,7 +152,7 @@ func TestEventStatements_Insert_OccurredAtWait(t *testing.T) {
 }
 
 // Event times keep their sub-second part through storage on every dialect:
-// the console's Events timeline measures a login flow's steps by them, and
+// the console's Events timeline measures the steps of a sign-in by them, and
 // the API writes them to the millisecond.
 func TestEventStatements_TimesKeepMilliseconds(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
@@ -242,13 +242,13 @@ func TestEventStatements_ListKeyset_Desc(t *testing.T) {
 // events_value_indexes, events_request_indexes, events_user_id and
 // events_correlation_id): by category, type, actor, user, resource and
 // resource type, by operation and status class, and the events of one
-// request, session, login flow or chain. Each returns exactly its rows.
+// request, session or chain. Each returns exactly its rows.
 func TestEventStatements_ListByIndexedFilters(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID, _ := uniqueEventIDs(t)
 		ensureEventProject(t, d.stmts, projectID)
 
-		request, session, flow, chain := "req_1", "sess_1", "flow_1", "chain_1"
+		request, session, chain := "req_1", "sess_1", "chain_1"
 		alice, service, resource := "user_alice", "svc_backend", "user_bob"
 		createUser, getMyUser := "createUser", "getMyUser"
 		ok, failed := domain.HTTPStatusClassSuccessful, domain.HTTPStatusClassClientError
@@ -261,14 +261,13 @@ func TestEventStatements_ListByIndexedFilters(t *testing.T) {
 			user        *string
 			request     *string
 			session     *string
-			flow        *string
 			chain       *string
 			operation   *string
 			statusClass *domain.HTTPStatusClass
 		}{
 			{id: "evt-001", eventType: domain.EventTypeRequestAPI, category: domain.EventCategoryRequest, actor: &alice, request: &request, session: &session, operation: &createUser, statusClass: &ok},
 			{id: "evt-002", eventType: domain.EventTypeUserCreated, category: domain.EventCategoryEntity, actor: &alice, entity: &resource, user: &resource, request: &request, chain: &chain},
-			{id: "evt-003", eventType: domain.EventTypeAuthCheckSucceeded, category: domain.EventCategoryAuth, user: &resource, session: &session, flow: &flow, chain: &chain},
+			{id: "evt-003", eventType: domain.EventTypeAuthCheckSucceeded, category: domain.EventCategoryAuth, user: &resource, session: &session, chain: &chain},
 			{id: "evt-004", eventType: domain.EventTypeAuthCheckSucceeded, category: domain.EventCategoryAuth, actor: &service},
 			{id: "evt-005", eventType: domain.EventTypeUserDeleted, category: domain.EventCategoryEntity, actor: &service, entity: &resource, user: &resource},
 			{id: "evt-006", eventType: domain.EventTypeRequestAPI, category: domain.EventCategoryRequest, actor: &service, operation: &createUser, statusClass: &failed},
@@ -281,7 +280,7 @@ func TestEventStatements_ListByIndexedFilters(t *testing.T) {
 			if seed.category == domain.EventCategoryRequest {
 				event.EntityType = nil
 			}
-			event.RequestID, event.SessionID, event.FlowID = seed.request, seed.session, seed.flow
+			event.RequestID, event.SessionID = seed.request, seed.session
 			event.CorrelationID = seed.chain
 			event.OperationID, event.StatusClass = seed.operation, seed.statusClass
 			require.NoError(t, d.stmts.InsertEvent(t.Context(), event))
@@ -297,7 +296,6 @@ func TestEventStatements_ListByIndexedFilters(t *testing.T) {
 			"category": {filter: equal(domain.EventFieldCategory, string(domain.EventCategoryAuth)), want: []string{"evt-004", "evt-003"}},
 			"request":  {filter: equal(domain.EventFieldRequestID, request), want: []string{"evt-002", "evt-001"}},
 			"session":  {filter: equal(domain.EventFieldSessionID, session), want: []string{"evt-003", "evt-001"}},
-			"flow":     {filter: equal(domain.EventFieldFlowID, flow), want: []string{"evt-003"}},
 			// Two requests of one piece of work: the chain joins them.
 			"chain":    {filter: equal(domain.EventFieldCorrelationID, chain), want: []string{"evt-003", "evt-002"}},
 			"type":     {filter: equal(domain.EventFieldEventType, string(domain.EventTypeAuthCheckSucceeded)), want: []string{"evt-004", "evt-003"}},

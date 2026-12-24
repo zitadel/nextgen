@@ -60,9 +60,10 @@ func (h *Harness) newSignInService(t testing.TB) service.SignInService {
 		IDPConnections: h.EnsureIDPConnectionService(t),
 		HTTPClient:     h.EnsureHttpClient(t),
 
-		AuthRequests: service.NewFlowAuthRequests(
+		AuthRequests: service.NewSignInAuthRequests(
 			service.NewAuthRequestService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
 			h.EnsureClientDirectory(t), h.EnsureServiceDB(t), nil),
 		Requirements: h.newAuthenticationPolicy(t),
+		Root:         h.RootAccount(t),
 	})
 }

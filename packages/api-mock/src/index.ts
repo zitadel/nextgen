@@ -82,7 +82,6 @@ export {
   setupMockHandlers,
 };
 export type { MockProvider, MockSignInSettings } from "./sign-in-settings.js";
-export { serverCanonicalFlow } from "./server-canonical-flow.js";
 export { MOCK_AUTHORIZATION_CODE } from "./auth-request.js";
 export type { MockAuthRequest } from "./auth-request.js";
 export type { ProviderReturn } from "./sign-in.js";

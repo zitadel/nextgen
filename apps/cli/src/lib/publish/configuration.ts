@@ -97,7 +97,6 @@ export class PublishedConfiguration {
         return response.schema;
       }
       // A kind the server pins but `.zitadel/` has no file for.
-      case "flow_definition":
       case "branding":
       case "idp":
       case "policy":

@@ -38,7 +38,7 @@ same TX (shared `request_id`).
 ## Payload rules
 
 1. **Envelope owns identity** — `entity_type` / `entity_id` / `user_id` /
-   `session_id` / `token_id` / `client_id` / `flow_id` / `request_id` / actor
+   `session_id` / `token_id` / `client_id` / `request_id` / actor
    identify the subject. Do **not** put the primary entity id in `payload` again.
    Exceptions: join events (membership) or a **secondary** id (e.g. `user_id`
    on a factor event; `auth_attempt_id` on a check event).
@@ -66,7 +66,6 @@ same TX (shared `request_id`).
 | **Project** | `name`, `origins` (full array as stored) | Secrets, key material |
 | **Origin** | `pattern`, `kind` | — |
 | **Team** | `name` | — |
-| **Flow definition** | `name`, `user_schema`, `purposes`, `audience` | Full `steps` graph |
 | **Branding** | `layout`, `logo_url`, `font_url`, `hero_url` | `liquid_template` |
 | **OAuth settings** | `enabled` | — |
 | **Policy** | `policy`, `revision_id`, `config` (the instance's settings) | — |
@@ -88,8 +87,8 @@ same TX (shared `request_id`).
 
 ### SIEM join path
 
-Event **columns** carry correlation: `request_id`, `session_id`, `flow_id`,
-`correlation_id`, `client_id`, `token_id`, `actor_id`, `entity_id`, `user_id`.
+Event **columns** carry correlation: `request_id`, `session_id`, `correlation_id`,
+`client_id`, `token_id`, `actor_id`, `entity_id`, `user_id`.
 
 Path A `request.api` may also carry observed requestor context on metadata
 (`ip`, `user_agent`, `origin` under `client`), and `invoked_by: "mcp"` when
@@ -140,7 +139,7 @@ included.
 
 | Chain | Starts with | Ends with |
 |-------|-------------|-----------|
-| A sign-in | `auth.request.created` at the OAuth authorization endpoint, else the first `auth.attempt.created` of the login flow | `session.established` and `auth.token.issued` of the handoff exchange, or the `auth.token.issued` of the code's redemption |
+| A sign-in | `auth.request.created` at the OAuth authorization endpoint, else the `auth.attempt.created` of the first sign-in or sign-up call | `session.established` and `auth.token.issued` of the handoff exchange, or the `auth.token.issued` of the code's redemption |
 | An invitation | `invitation.created` | `invitation.accepted` with its `role_assignment.created`, `invitation.rejected`, or `invitation.cancelled`; a replacement stays in the chain |
 | A project claim | `claim.challenge_created` at `claim/init` | `claim.completed` with its `role_assignment.created` |
 
@@ -161,7 +160,7 @@ event's payload equals its `correlation_id`.
   `session.deleted`, `session.expired`, `auth.token.issued`, `auth.token.revoked`, and a code
   refused at redemption: `auth.request.exchange.failed`.
 - An authorization request a person answered: `auth.consent.granted`, and
-  `auth.request.refused` once the flow has resolved a user.
+  `auth.request.refused` once the sign-in has resolved a user.
 - A sign-in, once its attempt has resolved a user: `auth.attempt.created`,
   `auth.attempt.handed_off`, `auth.check.succeeded`, `auth.check.failed`,
   `auth.sso.authorization.failed`, `auth.sso.exchange.failed`,
@@ -192,20 +191,16 @@ a policy decision at sign-up.
 
 `occurred_at` is request **start** so a `request_id` group sorts
 `request.api` first, then in-TX Path B mutations. `created_at` is flush time.
-Login/flow HTTP and `POST /projects` emit when the handler stamps `project_id`
-(actor/token empty). Path B copies `request_id` from the HTTP request even
-without AuthGate. `createFlow` mints `flow_id` before `CreateAuthAttempt` so
-Path B `auth.attempt.created` shares `flow_id` / `session_id` columns with
-Path A `request.api`. The attempt stores that `flow_id`: the handoff exchange
-is a service call that names no flow, so its `session.established`,
-`auth.token.issued` and `request.api` take `flow_id` from the attempt it
-consumed. The SSO callback arrives without the flow's cookie, so its
-`auth.sso.*` event and `request.api` take it from the attempt too. The OAuth
-endpoints under `/oauth` emit once a project admitted the request's issuer,
-or, for a back-channel request that derives none, once the token or
-revocation endpoint authenticated the client; their `route_template` is the
-endpoint's pattern (`/oauth/{tenant}/token`). Probes
-(`livez` / `readyz`) do not.
+A sign-in or sign-up call from a browser and `POST /projects` emit when the
+handler stamps `project_id` (actor/token empty). Path B copies `request_id`
+from the HTTP request even without AuthGate. The attempt stores the
+`correlation_id` of the call that created it, so the handoff exchange and the
+SSO callback, which name no sign-in call, write their events and their
+`request.api` in the same chain. The OAuth endpoints under `/oauth` emit once a
+project admitted the request's issuer, or, for a back-channel request that
+derives none, once the token or revocation endpoint authenticated the client;
+their `route_template` is the endpoint's pattern (`/oauth/{tenant}/token`).
+Probes (`livez` / `readyz`) do not.
 
 The class of the payload's `status` (`2xx`, `4xx`, …) is also written to the
 `status_class` column, and its `operation_id` with that class to
@@ -245,7 +240,7 @@ tracked below.
 | `createTeamMembership` / `deleteTeamMembership` (when the membership changed) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` |
 | `createUser` with a team, and the personal team a person's first sign-in to the platform creates (`EnsurePersonalTeam`) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` (`active`) |
 | `DeactivateTeam` and `DeleteUserByID` ending memberships (one event per membership that was not removed already: the team's own and those of the users it deactivates; the deleted user's) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` (`removed`) |
-| `CreateToken` / session mint (`CreateSession` / `ExchangeSession`; not a login-flow building shell) / `GenerateJWE` / authorization code redemption (`RedeemCode`) / a refresh (`RefreshService.Refresh`) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (code redemption and refresh only) |
+| `CreateToken` / session mint (`CreateSession` / `ExchangeSession`) / `GenerateJWE` / authorization code redemption (`RedeemCode`) / a refresh (`RefreshService.Refresh`) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (code redemption and refresh only) |
 | `PersonalAccessTokenService.Create`: a person created a personal access token (ADR 095) | `auth.token.issued` | `auth` | `token` | `scopes[]`, `client_id` (the client of the access token that created it; none from a Console session), `type` (`personal_access_token`), `expires_at`; the owner is the actor and the `user_id` |
 | `RedeemCode` started a refresh grant, for a request that was granted `offline_access` (`CreateRefreshGrant`) | `auth.token.issued` | `auth` | `refresh_grant` | `scopes[]` (`offline_access` among them), `client_id`; `user_id` and `session_id` columns set. A rotation (`RotateRefreshGrant`) writes no event of its own: the refresh writes the access token's |
 | `DeleteTokenByID` / `RevokeToken` / `PersonalAccessTokenService.Revoke` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
@@ -258,19 +253,19 @@ tracked below.
 | A client revoked one of its grant's refresh tokens at the revocation endpoint (`RefreshService.Revoke`, RFC 7009) | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`client_revoked`); `user_id` and `session_id` columns set |
 | Session delete token peers (`DeleteTokensBySessionID`; ids unavailable). A session delete leaves the session's refresh grants (ADR 082, amendment 2026-12-03) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
 | A refresh ended its grant (`DeleteRefreshGrant`): a refresh token replaced longer ago than a minute was presented, the grant expired (30 days idle or 90 days since it was given), or its user is no longer active | `auth.token.revoked` | `auth` | `refresh_grant` | _(empty; `user_id` and `session_id` columns set)_ |
-| `CreateSession` / `ExchangeSession` (a login-flow building shell from `resolveFlowSession` via `InsertSession` writes none: it has no client-held token; the exchange records the session that matters) | `session.established` | `session` | `session` | `user_id` (secondary; empty for an anonymous `CreateSession`) |
+| `CreateSession` / `ExchangeSession` | `session.established` | `session` | `session` | `user_id` (secondary; empty for an anonymous `CreateSession`) |
 | Bootstrap user import (`bootstrap/users`) that created a project, team, schema, user, membership or password | `project.created` / `team.created` / `schema.created` / `user.created` / `team.membership.updated` / `auth.factor.password.set` | as each type | as each type | same payloads as the live APIs; actor type `system` |
 | `DeleteSessionByID` (operator/API revoke) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
 | `DeleteUserByID` deleted the user's sessions (one event per session) | `session.deleted` | `session` | `session` | `reason` (`user_deleted`) |
 | A passkey removal or an identity unlink ended the person's sessions, all but the session of a person's own removal (`deleteMyPasskey`, `deleteUserPasskey`, `deleteMyIdentityLink`, `endOtherSessionsAction`; one event per session) | `auth.token.revoked` | `auth` | `token` | `reason` (`passkey_removed` or `identity_unlinked`); `user_id` and `session_id` columns set, `entity_id` empty |
 | A passkey removal or an identity unlink ended the person's sessions, all but the session of a person's own removal (`deleteMyPasskey`, `deleteUserPasskey`, `deleteMyIdentityLink`, `endOtherSessionsAction`; one event per session) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
 | sessions.gc reaper (SessionsGC.Perform); also deletes the expired sessions' tokens without a separate `auth.token.revoked` | `session.expired` | `session` | `session` | _(empty; actor type system) |
-| Signup challenge issued | `flow.signup_challenge.issued` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
-| Signup proof consumed | `flow.signup_challenge.consumed` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
-| `CreateAuthAttempt` | `auth.attempt.created` | `auth` | `auth_attempt` | _(empty; `flow_id` / `session_id` columns)_ |
+| Sign-up challenge issued | `sign_up.challenge.issued` | `auth` | `challenge` | _(empty; the challenge ID is `entity_id`)_ |
+| Sign-up proof consumed | `sign_up.challenge.consumed` | `auth` | `challenge` | _(empty; the challenge ID is `entity_id`)_ |
+| `CreateAuthAttempt` | `auth.attempt.created` | `auth` | `auth_attempt` | _(empty; `session_id` column)_ |
 | `CreateAuthRequest` (OAuth authorization endpoint) | `auth.request.created` | `auth` | `auth_request` | `client_id` |
 | `RedeemCode` refused a code it consumed (an unknown code consumes nothing and writes no event) | `auth.request.exchange.failed` | `auth` | `auth_request` | `client_id` (the client that presented the code), `reason` (`client_mismatch`, `code_expired`, `redirect_uri_mismatch`, `code_verifier_missing`, `code_verifier_invalid`, `code_verifier_unexpected`, `resource_mismatch`, `release_revoked`, `session_not_active`, `user_not_active`); `user_id` and `session_id` columns set |
-| The login flow answered an authorization request with an error: the person declined on the consent step (`Deny`, `access_denied`), or the request could not be answered (`Refuse`); either expires the request (`ExpireAuthRequest`) in the same TX | `auth.request.refused` | `auth` | `auth_request` | `error` (the OAuth error the client was sent); `client_id` column set, `user_id` and `session_id` when the flow has them |
+| The login answered an authorization request with an error: the person declined the consent (`Deny`, `access_denied`), or the request could not be answered (`Refuse`); either expires the request (`ExpireAuthRequest`) in the same TX | `auth.request.refused` | `auth` | `auth_request` | `error` (the OAuth error the client was sent); `client_id` column set, `user_id` and `session_id` when the sign-in has them |
 | The person answered a third-party client's consent step and the answer is remembered (`PutConsent`; none for a first-party client or a client that changed while the step showed) | `auth.consent.granted` | `auth` | `auth_request` | `scopes[]`, `declined[]`; `client_id`, `user_id` and `session_id` columns set |
 | `HandoffAuthAttempt` | `auth.attempt.handed_off` | `auth` | `auth_attempt` | _(empty; `session_id` column set)_ |
 | Challenge failed (not a sign-up's identifier that matches no account: that lookup asks whether the identifier is free, and counts only toward the challenge's failures) | `auth.check.failed` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
@@ -279,7 +274,6 @@ tracked below.
 | SSO exchange failed (token exchange, `id_token` or userinfo validation, configuration, or a server-side failure after a code arrived, including a callback refused before the exchange because its path names another connection than the state pins or its `iss` is not the connection's issuer) | `auth.sso.exchange.failed` | `auth` | `check` | `check_id`, `check_type` (`SSOCallback`), `auth_attempt_id` |
 | SSO exchange succeeded (`SetSSOCallbackResult`; not a sign-in: the identity may still match no account) | `auth.sso.exchange.succeeded` | `auth` | `check` | `check_id`, `check_type` (`SSOCallback`), `auth_attempt_id` |
 | Direct factor recorded (no challenge/proof cycle: sign-up establishing user+password/user factors, discoverable assertion pinning the resolved user, SSO bind recording the user and SSO factors) | `auth.check.succeeded` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
-| Flow definition create | `flowdef.created` | `admin` | `flow_definition` | `name`, `user_schema`, `purposes`, `audience` |
 | JSON schema create, and each schema a create by URL fetches with it (one event per schema stored, the referenced ones included) | `schema.created` | `admin` | `json_schema` | `kind`, `object_type` |
 | `claim/init` (`CreateChallenge`) | `claim.challenge_created` | `admin` | `claim_challenge` | `expires_at`; `entity_id` is the challenge's stored hash, never the token |
 | `claim/complete` (marks the challenge completed and writes the owning-team grant; also emits `role_assignment.created`) | `claim.completed` | `admin` | `claim_challenge` | `team_id`; `entity_id` is the challenge's stored hash, never the token |
@@ -314,7 +308,7 @@ tracked below.
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
-| An auth attempt refuses to enroll a passkey for an existing user, at issue or at verification (best-effort, outside any transaction; ADR 097 §4.3, rule 1) | `auth.factor.passkey.enrollment_refused` | `auth` | `user` | `auth_attempt_id`, `reason` (`no_check`, `no_user_verified_passkey`); `no_check` can come from an unauthenticated visitor who only entered the user's identifier; `session_id` column set for an attempt on a session; a flow's attempt writes each reason once |
+| An auth attempt refuses to enroll a passkey for an existing user, at issue or at verification (best-effort, outside any transaction; ADR 097 §4.3, rule 1) | `auth.factor.passkey.enrollment_refused` | `auth` | `user` | `auth_attempt_id`, `reason` (`no_check`, `no_user_verified_passkey`); `no_check` can come from an unauthenticated visitor who only entered the user's identifier; `session_id` column set for an attempt on a session |
 | A user removes their own passkey, or an administrator removes a passkey of a user (`DeletePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.removed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 | A user renames their own passkey (`RenamePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID; the name is not recorded) | `auth.factor.passkey.renamed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 
@@ -336,8 +330,10 @@ every supported deployment; that removal is its own breaking change.
 
 | `event_type` | Retired by | Return |
 |--------------|------------|--------|
+| `flow.signup_challenge.issued`, `flow.signup_challenge.consumed` | the login flows went ([ADR 104](../../adrs/104-sign-in-calls-from-a-browser.md)); the calls write the `sign_up.challenge` types | none planned |
+| `flowdef.created` | the login flows went ([ADR 104](../../adrs/104-sign-in-calls-from-a-browser.md)) | none planned |
 | `flowdef.updated` | [#530](https://github.com/zitadel/nextgen/issues/530): a flow definition is an immutable revision, a change publishes a new one | none planned |
-| `flowdef.deleted` | [#530](https://github.com/zitadel/nextgen/issues/530): no delete endpoint | with retirement under releases ([#536](https://github.com/zitadel/nextgen/issues/536)) |
+| `flowdef.deleted` | [#530](https://github.com/zitadel/nextgen/issues/530): no delete endpoint | none planned |
 
 ## Contracted
 

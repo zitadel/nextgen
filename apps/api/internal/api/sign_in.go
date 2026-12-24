@@ -8,11 +8,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-faster/jx"
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/crypto/pow"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -154,7 +155,7 @@ func (h Handler) signInSession(ctx context.Context, projectID, raw string, requi
 		}
 		return nil, nil
 	}
-	audit.BindPublicRequest(ctx, projectID, "", *token.SessionID)
+	audit.BindPublicRequest(ctx, projectID, *token.SessionID)
 	return &service.BrowserSession{ID: *token.SessionID, UserID: token.UserID}, nil
 }
 
@@ -269,7 +270,7 @@ func (h Handler) signInPage(ctx context.Context, projectID api.ProjectID, attemp
 	if !page.InBrowser {
 		return ctx, page, nil
 	}
-	audit.BindPublicRequest(ctx, string(projectID), "", "")
+	audit.BindPublicRequest(ctx, string(projectID), "")
 	if attemptID != "" {
 		return ctx, page, h.holdBrowserToSignIn(ctx, string(projectID), string(attemptID), cookieSecure(page.Origin))
 	}
@@ -449,7 +450,7 @@ func signInActionToAPI(origin string, action service.SignInAction) (api.SignInAc
 		out.PasswordLength = api.NewOptSignInActionPasswordLength(api.SignInActionPasswordLength{Min: length.Min, Max: length.Max})
 	}
 	if action.Connection != nil {
-		connection := api.SignInConnection{Slug: action.Connection.ID, Name: action.Connection.Name}
+		connection := api.SignInConnection{Slug: action.Connection.Slug, Name: action.Connection.Name}
 		if action.Connection.Template != "" {
 			connection.Template = api.NewOptString(action.Connection.Template)
 		}
@@ -476,7 +477,7 @@ func signInActionToAPI(origin string, action service.SignInAction) (api.SignInAc
 	return out, nil
 }
 
-func signInRequesterToAPI(client flowengine.RequestingClient) api.SignInRequester {
+func signInRequesterToAPI(client service.RequestingClient) api.SignInRequester {
 	out := api.SignInRequester{
 		ClientID:     client.ID,
 		Name:         client.Name,
@@ -495,7 +496,7 @@ func signInRequesterToAPI(client flowengine.RequestingClient) api.SignInRequeste
 	return out
 }
 
-func signInFieldToAPI(field domain.FlowField) api.SignInField {
+func signInFieldToAPI(field domain.SignInField) api.SignInField {
 	out := api.SignInField{Name: field.Name, Type: api.SignInFieldType(field.Type), Required: field.Required}
 	if field.Autocomplete != "" {
 		out.Autocomplete = api.NewOptString(field.Autocomplete)
@@ -506,15 +507,52 @@ func signInFieldToAPI(field domain.FlowField) api.SignInField {
 	if field.ReadOnly {
 		out.ReadOnly = api.NewOptBool(true)
 	}
-	// The same rules as on a flow's field, under the names of this answer.
-	if rules := toFlowFieldValidation(field.Validation); rules != nil {
-		validation := api.SignInFieldValidation{MinLength: rules.MinLength, MaxLength: rules.MaxLength, Enum: rules.Enum, Const: rules.Const}
-		if rules.Format.Set {
-			validation.Format = api.NewOptSignInFieldValidationFormat(api.SignInFieldValidationFormat(rules.Format.Value))
-		}
-		out.Validation = api.NewOptSignInFieldValidation(validation)
+	if rules := signInFieldValidationToAPI(field.Validation); rules != nil {
+		out.Validation = api.NewOptSignInFieldValidation(*rules)
 	}
 	return out
+}
+
+// signInFieldFormats are the formats the answer can name. A user schema can
+// hold one that is not among them, which the page then does not check.
+var signInFieldFormats = map[string]api.SignInFieldValidationFormat{
+	"email":     api.SignInFieldValidationFormatEmail,
+	"date-time": api.SignInFieldValidationFormatDateTime,
+	"uuid":      api.SignInFieldValidationFormatUUID,
+	"uri":       api.SignInFieldValidationFormatURI,
+}
+
+// signInFieldValidationToAPI is nil when no rule is left to say.
+func signInFieldValidationToAPI(v *domain.SignInFieldValidation) *api.SignInFieldValidation {
+	if v == nil {
+		return nil
+	}
+	out := api.SignInFieldValidation{}
+	if format, ok := signInFieldFormats[v.Format]; ok {
+		out.Format = api.NewOptSignInFieldValidationFormat(format)
+	}
+	if v.MinLength > 0 {
+		out.MinLength = api.NewOptInt(v.MinLength)
+	}
+	if v.MaxLength > 0 {
+		out.MaxLength = api.NewOptInt(v.MaxLength)
+	}
+	if len(v.Enum) > 0 {
+		out.Enum = v.Enum
+	}
+	if v.Const != nil {
+		if raw, err := json.Marshal(v.Const); err == nil {
+			out.Const = jx.Raw(raw)
+		}
+	}
+	if !out.Format.Set && !out.MinLength.Set && !out.MaxLength.Set && len(out.Enum) == 0 && len(out.Const) == 0 {
+		return nil
+	}
+	return &out
+}
+
+func powChallengeToAPI(c *pow.PublicChallenge) api.PowChallenge {
+	return api.PowChallenge{Protocol: c.Protocol, ChallengeID: c.ChallengeID, ProfileID: c.ProfileID, Salt: c.Salt, Nonce: c.Nonce, KeyPrefix: c.KeyPrefix, ExpiresAt: c.ExpiresAt}
 }
 
 func signInErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
@@ -527,11 +565,14 @@ func signInErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrSignInNoAccount(nil).Code,
 		domain.ErrSignInProviderDataRejected().Code,
 		domain.ErrSignUpClosed().Code,
-		domain.ErrSignUpCaptchaRefused(nil).Code:
+		domain.ErrSignUpCaptchaRefused(nil).Code,
+		domain.ErrSignUpProofInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
-	case domain.ErrFlowAuthRequestInvalid().Code,
-		domain.ErrFlowConsentScopesInvalid().Code:
+	case domain.ErrSignInRequestInvalid().Code,
+		domain.ErrSignInConsentScopesInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
+	case domain.ErrSignUpRateLimited().Code:
+		return errorResponseWithStatusCode(http.StatusTooManyRequests, err)
 	case domain.ErrSignUpCaptchaNotConfigured().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:

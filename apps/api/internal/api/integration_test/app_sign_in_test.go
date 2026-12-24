@@ -94,6 +94,9 @@ func TestAppSignIn(t *testing.T) {
 		again := signUp(next.AttemptID.Value, email)
 		again.Captcha = api.NewOptString(solveCaptcha(t, next))
 		app.refused(t, app.createSignUp(t, again), "user.already_exists")
+		// The account that could not be stored has used up the captcha.
+		again.Attributes = signUpEmail("eve@example.com")
+		app.refused(t, app.createSignUp(t, again), "sign_up.captcha_refused")
 	})
 
 	t.Run("a passkey alone makes an account", func(t *testing.T) {
@@ -137,7 +140,7 @@ func TestAppSignIn(t *testing.T) {
 		app.refused(t, app.createSignUp(t, signUp), "user.already_exists")
 	})
 
-	t.Run("a second factor needs no stored flow", func(t *testing.T) {
+	t.Run("a second factor comes from the settings alone", func(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{
 			Challenge: api.NewOptUserCreateConfigChallenge(api.UserCreateConfigChallengeTurnstile),
@@ -399,7 +402,7 @@ type loginApp struct {
 
 func newLoginApp(t *testing.T, signUp api.UserCreateConfig, publish ...func(*testing.T, *domain.Project)) *loginApp {
 	t.Helper()
-	// Without the default content, so the project has no stored flow.
+	// Without the default content: each test deploys what it needs.
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
 	require.NoError(t, err)
 	app := &loginApp{project: project, origin: "https://shop.example.com"}

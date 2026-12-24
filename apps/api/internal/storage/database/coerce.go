@@ -158,40 +158,6 @@ func CoerceJSON[T any](v any) (any, error) {
 	return CoerceJSONValue[T](v)
 }
 
-// CoerceEnumKeyMap coerces JSON-decoded map shapes into map[K]V with parsed enum keys.
-func CoerceEnumKeyMap[K ~uint8, V any](v any, parseKey func(string) (K, error)) (map[K]V, error) {
-	if typed, ok := v.(map[K]V); ok {
-		return typed, nil
-	}
-
-	data, err := json.Marshal(v)
-	if err != nil {
-		return nil, ErrCoerceParse("The cursor enum key map could not be marshaled.", err)
-	}
-
-	var stringMap map[string]V
-	if err := json.Unmarshal(data, &stringMap); err != nil {
-		return nil, ErrCoerceParse("The cursor enum key map could not be unmarshaled.", err)
-	}
-
-	out := make(map[K]V, len(stringMap))
-	for key, value := range stringMap {
-		parsed, err := parseKey(key)
-		if err != nil {
-			return nil, ErrCoerceEnumMapKey(key, err)
-		}
-		out[parsed] = value
-	}
-	return out, nil
-}
-
-// CoerceEnumKeyMapAsAny adapts CoerceEnumKeyMap for FieldBinding.Coerce.
-func CoerceEnumKeyMapAsAny[K ~uint8, V any](parseKey func(string) (K, error)) func(any) (any, error) {
-	return func(v any) (any, error) {
-		return CoerceEnumKeyMap[K, V](v, parseKey)
-	}
-}
-
 // CoerceSlice converts JSON-decoded slice shapes into []T.
 // It accepts []T (identity) or []any (coerce each element).
 func CoerceSlice[T any](v any, coerceElem func(any) (T, error)) ([]T, error) {

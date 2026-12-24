@@ -6,8 +6,6 @@ description: |
   - `team`: a team, matched on its name
   - `schema`: a user schema at its newest revision, matched on its `title`
     and its `objectType`
-  - `flow_definition`: a flow definition at its newest revision, matched on
-    its name
   - `connection`: a connection, matched on its `slug` and its
     `display_name`
   - `application`: an application, matched on its `slug` and its `name`
@@ -15,6 +13,5 @@ enum:
   - user
   - team
   - schema
-  - flow_definition
   - connection
   - application

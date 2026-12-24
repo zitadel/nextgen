@@ -16,13 +16,11 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.uber.org/mock/gomock"
 
-	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/domain/domaintest"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/service/mocks"
@@ -145,16 +143,14 @@ func newAuthAttemptSvc(
 	ctrl *gomock.Controller,
 	stmts *mocks.MockAllStatements,
 	sessions service.SessionResolver,
-	users service.UserLookup,
 ) service.AuthAttemptService {
-	return newAuthAttemptSvcWithHashers(ctrl, stmts, sessions, users, nil, nil)
+	return newAuthAttemptSvcWithHashers(ctrl, stmts, sessions, nil, nil)
 }
 
 func newAuthAttemptSvcWithHashers(
 	ctrl *gomock.Controller,
 	stmts *mocks.MockAllStatements,
 	sessions service.SessionResolver,
-	users service.UserLookup,
 	hashers service.ProjectHasherResolver,
 	defaultVerifier crypto.HashVerifier,
 ) service.AuthAttemptService {
@@ -180,7 +176,7 @@ func newAuthAttemptSvcWithHashers(
 	if err != nil {
 		ctrl.T.Fatalf("authentication policy: %v", err)
 	}
-	return service.NewAuthAttemptService(db, sessions, users, service.StatementsUserRefResolver{Pool: db}, hashers, defaultVerifier, requirements)
+	return service.NewAuthAttemptService(db, sessions, service.StatementsUserRefResolver{Pool: db}, hashers, defaultVerifier, requirements)
 }
 
 func TestAuthAttemptService_Create(t *testing.T) {
@@ -199,7 +195,7 @@ func TestAuthAttemptService_Create(t *testing.T) {
 			return nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, sessions, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, sessions)
 		got, err := svc.Create(t.Context(), service.CreateAuthAttemptInput{
 			ProjectID:      "proj",
 			RequiredChecks: []domain.AuthCheckType{domain.AuthCheckTypeUser},
@@ -219,7 +215,7 @@ func TestAuthAttemptService_Create(t *testing.T) {
 			return nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, mocks.NewMockSessionResolver(ctrl), nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, mocks.NewMockSessionResolver(ctrl))
 		got, err := svc.Create(t.Context(), service.CreateAuthAttemptInput{
 			ProjectID:      "proj",
 			RequiredChecks: []domain.AuthCheckType{domain.AuthCheckTypeUser},
@@ -242,7 +238,7 @@ func TestAuthAttemptService_Create(t *testing.T) {
 			return nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, mocks.NewMockSessionResolver(ctrl), nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, mocks.NewMockSessionResolver(ctrl))
 		ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
 			Deployment: &domain.Deployment{ID: "dep_ctx"},
 			Release:    &domain.Release{ID: "rel_ctx"},
@@ -250,17 +246,15 @@ func TestAuthAttemptService_Create(t *testing.T) {
 		got, err := svc.Create(ctx, service.CreateAuthAttemptInput{
 			ProjectID:      "proj",
 			RequiredChecks: []domain.AuthCheckType{domain.AuthCheckTypeUser},
-			FlowID:         "flow_ctx",
 		})
 		require.NoError(t, err)
-		require.Equal(t, "flow_ctx", created.FlowID, "the stored attempt names its flow")
 		require.Equal(t, "dep_ctx", got.DeploymentID)
 		require.Equal(t, "rel_ctx", got.ReleaseID)
 		require.Equal(t, "dep_ctx", created.DeploymentID)
 		require.Equal(t, "rel_ctx", created.ReleaseID)
 	})
 
-	t.Run("copies flow_id from actor slot onto the event", func(t *testing.T) {
+	t.Run("copies the session from the actor slot onto the event", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().CreateAuthAttempt(gomock.Any(), gomock.Any()).Return(nil)
@@ -278,18 +272,16 @@ func TestAuthAttemptService_Create(t *testing.T) {
 			},
 		)
 		statementer.EXPECT().Statements().Return(stmts).AnyTimes()
-		svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil, nil)
+		svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil)
 
 		ctx := audit.WithActorSlot(t.Context())
-		audit.BindPublicRequest(ctx, "proj", "flow_1", "sess_1")
+		audit.BindPublicRequest(ctx, "proj", "sess_1")
 		_, err := svc.Create(ctx, service.CreateAuthAttemptInput{
 			ProjectID:      "proj",
 			RequiredChecks: []domain.AuthCheckType{domain.AuthCheckTypeUser},
 		})
 		require.NoError(t, err)
 		require.NotNil(t, gotEvent)
-		require.NotNil(t, gotEvent.FlowID)
-		assert.Equal(t, "flow_1", *gotEvent.FlowID)
 		require.NotNil(t, gotEvent.SessionID)
 		assert.Equal(t, "sess_1", *gotEvent.SessionID)
 		assert.Equal(t, domain.EventTypeAuthAttemptCreated, gotEvent.EventType)
@@ -304,7 +296,7 @@ func TestAuthAttemptService_Create(t *testing.T) {
 		stmts := mocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().CreateAuthAttempt(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, *domain.AuthAttempt) error { return nil })
 
-		svc := newAuthAttemptSvc(ctrl, stmts, sessions, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, sessions)
 		got, err := svc.Create(t.Context(), service.CreateAuthAttemptInput{
 			ProjectID:      "proj",
 			SessionID:      &sessionID,
@@ -325,7 +317,7 @@ func TestAuthAttemptService_Create(t *testing.T) {
 		sessions.EXPECT().Get(gomock.Any(), "proj", sessionID).
 			Return(nil, domain.ErrSessionNotFound())
 
-		svc := newAuthAttemptSvc(ctrl, mocks.NewMockAllStatements(ctrl), sessions, nil)
+		svc := newAuthAttemptSvc(ctrl, mocks.NewMockAllStatements(ctrl), sessions)
 		got, err := svc.Create(t.Context(), service.CreateAuthAttemptInput{
 			ProjectID:      "proj",
 			SessionID:      &sessionID,
@@ -341,7 +333,7 @@ func TestAuthAttemptService_Create(t *testing.T) {
 		stmts := mocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().CreateAuthAttempt(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, *domain.AuthAttempt) error { return createErr })
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.Create(t.Context(), service.CreateAuthAttemptInput{
 			ProjectID:      "proj",
 			RequiredChecks: []domain.AuthCheckType{domain.AuthCheckTypeUser},
@@ -358,7 +350,7 @@ func TestAuthAttemptService_Create(t *testing.T) {
 		sessions.EXPECT().Get(gomock.Any(), "proj", sessionID).
 			Return(nil, unexpectedSessionErr)
 
-		svc := newAuthAttemptSvc(ctrl, mocks.NewMockAllStatements(ctrl), sessions, nil)
+		svc := newAuthAttemptSvc(ctrl, mocks.NewMockAllStatements(ctrl), sessions)
 		got, err := svc.Create(t.Context(), service.CreateAuthAttemptInput{
 			ProjectID:      "proj",
 			SessionID:      &sessionID,
@@ -383,7 +375,7 @@ func TestAuthAttemptService_GetByID(t *testing.T) {
 			return attempt, nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.GetByID(t.Context(), "proj", "att-1")
 
 		require.NoError(t, err)
@@ -397,7 +389,7 @@ func TestAuthAttemptService_GetByID(t *testing.T) {
 			return nil, domain.ErrAuthAttemptNotFound()
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.GetByID(t.Context(), "proj", "att-1")
 
 		assert.Nil(t, got)
@@ -411,7 +403,7 @@ func TestAuthAttemptService_GetByID(t *testing.T) {
 			return nil, repoErr
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.GetByID(t.Context(), "proj", "att-1")
 
 		assert.Nil(t, got)
@@ -441,7 +433,7 @@ func TestAuthAttemptService_IssueChallenge(t *testing.T) {
 			return nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj", AttemptID: "att-1", Challenge: service.UserChallenge{},
 		})
@@ -468,7 +460,7 @@ func TestAuthAttemptService_IssueChallenge(t *testing.T) {
 			return nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj", AttemptID: "att-1", Challenge: service.PasswordChallenge{},
 		})
@@ -486,7 +478,7 @@ func TestAuthAttemptService_IssueChallenge(t *testing.T) {
 			return attempt, nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj", AttemptID: "att-1", Challenge: unsupportedChallenge{},
 		})
@@ -506,7 +498,7 @@ func TestAuthAttemptService_IssueChallenge(t *testing.T) {
 			return repoErr
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj", AttemptID: "att-1", Challenge: service.UserChallenge{},
 		})
@@ -540,7 +532,7 @@ func TestAuthAttemptService_IssueSSOState(t *testing.T) {
 
 		withPKCE := input
 		withPKCE.PKCEEncrypter = encrypter
-		state, err := newAuthAttemptSvc(ctrl, stmts, nil, nil).IssueSSOState(t.Context(), withPKCE)
+		state, err := newAuthAttemptSvc(ctrl, stmts, nil).IssueSSOState(t.Context(), withPKCE)
 
 		require.NoError(t, err)
 		require.NotNil(t, issued)
@@ -569,7 +561,7 @@ func TestAuthAttemptService_IssueSSOState(t *testing.T) {
 			return nil
 		})
 
-		state, err := newAuthAttemptSvc(ctrl, stmts, nil, nil).IssueSSOState(t.Context(), input)
+		state, err := newAuthAttemptSvc(ctrl, stmts, nil).IssueSSOState(t.Context(), input)
 
 		require.NoError(t, err)
 		assert.Empty(t, state.PKCEVerifier)
@@ -585,7 +577,7 @@ func TestAuthAttemptService_IssueSSOState(t *testing.T) {
 			ProjectID: "proj", ID: "att-1", HandoffToken: &domain.HandoffToken{},
 		}, nil)
 
-		_, err := newAuthAttemptSvc(ctrl, stmts, nil, nil).IssueSSOState(t.Context(), input)
+		_, err := newAuthAttemptSvc(ctrl, stmts, nil).IssueSSOState(t.Context(), input)
 
 		require.ErrorIs(t, err, domain.ErrAuthAttemptAlreadyHandedOff())
 	})
@@ -597,14 +589,14 @@ func TestAuthAttemptService_IssueSSOState(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1"}, nil)
 		stmts.EXPECT().IssueSSOState(gomock.Any(), "proj", "att-1", gomock.Any()).Return(issueErr)
 
-		_, err := newAuthAttemptSvc(ctrl, stmts, nil, nil).IssueSSOState(t.Context(), input)
+		_, err := newAuthAttemptSvc(ctrl, stmts, nil).IssueSSOState(t.Context(), input)
 
 		require.ErrorIs(t, err, issueErr)
 	})
 }
 
 // The ceremony's outcome is audited with its result, under the SSO check and
-// in the attempt's login flow: the provider's redirect carries no flow cookie.
+// with the attempt's session: the provider's redirect names neither.
 func TestAuthAttemptService_SetSSOCallbackResult(t *testing.T) {
 	sessionID := "sess-1"
 	check := &domain.SSOCallbackCheck{ID: "chk-1", StateHash: "state-hash", AuthAttemptID: "att-1"}
@@ -618,7 +610,7 @@ func TestAuthAttemptService_SetSSOCallbackResult(t *testing.T) {
 	}{
 		{
 			name:      "a failed result emits the given event",
-			result:    &domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOCancelled},
+			result:    &domain.SSOCallbackResult{Failure: domain.SSOCallbackCancelled},
 			eventType: domain.EventTypeAuthSSOAuthorizationFailed,
 		},
 		{
@@ -628,7 +620,7 @@ func TestAuthAttemptService_SetSSOCallbackResult(t *testing.T) {
 		},
 		{
 			name:      "a refused write emits nothing",
-			result:    &domain.SSOCallbackResult{ErrorKey: flowengine.StepErrorSSOFailed},
+			result:    &domain.SSOCallbackResult{Failure: domain.SSOCallbackFailed},
 			writeErr:  domain.ErrSSOStateInvalid(),
 			wantErr:   domain.ErrSSOStateInvalid(),
 			eventType: domain.EventTypeAuthSSOExchangeFailed,
@@ -641,7 +633,7 @@ func TestAuthAttemptService_SetSSOCallbackResult(t *testing.T) {
 			stmts.EXPECT().SetSSOCallbackResult(gomock.Any(), "proj", "state-hash", tt.result).Return(tt.writeErr)
 			var gotEvent *domain.Event
 			if tt.writeErr == nil {
-				stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", SessionID: &sessionID, FlowID: "flow_1"}, nil)
+				stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", SessionID: &sessionID}, nil)
 				stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
 					gotEvent = ev
 					return nil
@@ -655,22 +647,16 @@ func TestAuthAttemptService_SetSSOCallbackResult(t *testing.T) {
 				},
 			)
 			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
-			svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil, nil)
+			svc := service.NewAuthAttemptService(service.NewPool(pool), nil, nil, nil, nil, nil)
 
-			ctx := audit.WithActorSlot(t.Context())
-			err := svc.SetSSOCallbackResult(ctx, "proj", check, tt.result, tt.eventType)
+			err := svc.SetSSOCallbackResult(t.Context(), "proj", check, tt.result, tt.eventType)
 
-			correlation := middleware.CorrelationFromContext(ctx)
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
-				assert.Empty(t, correlation.Flow(), "a refused callback joins no flow")
 				return
 			}
 			require.NoError(t, err)
 			require.NotNil(t, gotEvent)
-			require.NotNil(t, gotEvent.FlowID, "the event joins the attempt's flow")
-			assert.Equal(t, "flow_1", *gotEvent.FlowID)
-			assert.Equal(t, "flow_1", correlation.Flow(), "the callback's request event joins it too")
 			assert.Equal(t, tt.eventType, gotEvent.EventType)
 			assert.Equal(t, "proj", gotEvent.ProjectID)
 			require.NotNil(t, gotEvent.EntityID)
@@ -682,8 +668,26 @@ func TestAuthAttemptService_SetSSOCallbackResult(t *testing.T) {
 	}
 }
 
+// expectLoginNameSchemas answers the user schemas a login name is looked up
+// in: two revisions that designate email, and a schema that designates nothing.
+func expectLoginNameSchemas(stmts *mocks.MockAllStatements) {
+	designating := []byte(`{"type": "object", "x-identifier": "email", "properties": {"email": {"type": "string", "x-unique": "project"}}}`)
+	stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.JSONSchema]{
+		Items: []*domain.JSONSchema{
+			{URL: "sch_v1", Schema: designating},
+			{URL: "sch_v2", Schema: designating},
+			{URL: "sch_other", Schema: []byte(`{"type": "object", "properties": {"email": {"type": "string"}}}`)},
+		},
+	}, nil)
+}
+
+// expectLoginNameLookup answers the lookup of a login name with user or err.
+func expectLoginNameLookup(stmts *mocks.MockAllStatements, user *domain.User, err error) {
+	expectLoginNameSchemas(stmts)
+	stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(user, err)
+}
+
 func TestAuthAttemptService_VerifyProof(t *testing.T) {
-	rejectErr := database.NewNoRowFoundError(nil)
 	succeedErr := errors.New("persist succeeded check failed")
 
 	newUserChallengeAttempt := func() *domain.AuthAttempt {
@@ -695,17 +699,10 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 		}
 	}
 
-	userProof := service.UserProof{AttributeName: "email", LoginName: "u@example.com", UserSchemaURL: "sch_v2"}
-	// lineage is every revision of the bound schema: users keep the revision
-	// they were created under while the flow runs on the newest one.
-	lineage := []string{"sch_v1", "sch_v2"}
-	expectLineage := func(stmts *mocks.MockAllStatements) {
-		stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj", "sch_v2").Return(lineage, nil)
-	}
+	userProof := service.UserProof{LoginName: "u@example.com"}
 
 	t.Run("verifies user proof and persists success", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
-		users := mocks.NewMockUserLookup(ctrl)
 
 		var succeededFactor domain.AuthFactor
 		stmts := mocks.NewMockAllStatements(ctrl)
@@ -716,10 +713,9 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 			succeededFactor = factor
 			return nil
 		})
-		expectLineage(stmts)
-		users.EXPECT().GetByAttributes(gomock.Any(), "proj", gomock.Any(), gomock.Any()).Return(&domain.User{ID: "user-1"}, nil)
+		expectLoginNameLookup(stmts, &domain.User{ID: "user-1"}, nil)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, users)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-1", Proof: userProof,
 		})
@@ -731,18 +727,28 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 		assert.Equal(t, "user-1", userFactor.UserID)
 	})
 
-	t.Run("flow path scopes the lookup to the lineage of the bound schema", func(t *testing.T) {
+	t.Run("looks the login name up in what each schema designates", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
-		users := mocks.NewMockUserLookup(ctrl)
 		stmts := mocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
 			return newUserChallengeAttempt(), nil
 		})
 		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-		expectLineage(stmts)
-		users.EXPECT().GetByAttributes(gomock.Any(), "proj", lineage, []domain.Attribute{{Key: "email", Value: "u@example.com"}}).Return(&domain.User{ID: "user-1"}, nil)
+		expectLoginNameSchemas(stmts)
+		// Users keep the revision they were created under, so every revision is
+		// read; the schema that designates nothing is not.
+		stmts.EXPECT().GetUser(gomock.Any(), database.And(
+			database.Equal(database.Col(domain.UserFieldProjectID), "proj"),
+			database.Or(
+				database.Equal(database.Col(domain.UserFieldSchemaURL), "sch_v1"),
+				database.Equal(database.Col(domain.UserFieldSchemaURL), "sch_v2"),
+			),
+		), service.UserQueryOptions{
+			Attributes:           []domain.Attribute{{Key: "email", Value: "u@example.com"}},
+			UniqueAttributesOnly: true,
+		}).Return(&domain.User{ID: "user-1"}, nil)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, users)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-1", Proof: userProof,
 		})
@@ -750,38 +756,16 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	t.Run("unknown bound schema is an internal error, not a rejected proof", func(t *testing.T) {
-		ctrl := gomock.NewController(t)
-		users := mocks.NewMockUserLookup(ctrl)
-		stmts := mocks.NewMockAllStatements(ctrl)
-		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
-			return newUserChallengeAttempt(), nil
-		})
-		// No AuthAttemptChallengeFailed: a server-side inconsistency is not a failed check.
-		stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj", "sch_v2").Return(nil, new(database.NoRowFoundError))
-
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, users)
-		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
-			ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-1", Proof: userProof,
-		})
-
-		assert.Nil(t, got)
-		assert.ErrorIs(t, err, domain.ErrInternal(nil))
-		assert.NotErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
-	})
-
 	t.Run("storage fault on the users read is an internal error, not a rejected proof", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
-		users := mocks.NewMockUserLookup(ctrl)
 		stmts := mocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
 			return newUserChallengeAttempt(), nil
 		})
 		// No AuthAttemptChallengeFailed: a fault on the server's side is not a failed check.
-		expectLineage(stmts)
-		users.EXPECT().GetByAttributes(gomock.Any(), "proj", gomock.Any(), gomock.Any()).Return(nil, errors.New("connection reset"))
+		expectLoginNameLookup(stmts, nil, errors.New("connection reset"))
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, users)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-1", Proof: userProof,
 		})
@@ -793,13 +777,12 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 
 	t.Run("stale challenge returns error without recording failure", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
-		users := mocks.NewMockUserLookup(ctrl)
 		stmts := mocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
 			return newUserChallengeAttempt(), nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, users)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID: "proj", AttemptID: "att-1", ChallengeID: "different", Proof: userProof,
 		})
@@ -809,56 +792,37 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 	})
 
 	t.Run("user lookup rejection returns proof rejected and records failure", func(t *testing.T) {
-		for _, tt := range []struct {
-			name       string
-			register   bool
-			wantEvents []domain.EventType
-		}{
-			// A sign-in with an unknown login name is a failed sign-in.
-			{name: "sign-in", wantEvents: []domain.EventType{domain.EventTypeAuthCheckFailed}},
-			// A sign-up asks whether the login name is free: no match is its
-			// answer, so the failure counts for rate limiting and writes no event.
-			{name: "sign-up", register: true},
-		} {
-			t.Run(tt.name, func(t *testing.T) {
-				ctrl := gomock.NewController(t)
-				users := mocks.NewMockUserLookup(ctrl)
+		ctrl := gomock.NewController(t)
 
-				var failedChallenge domain.AuthChallenge
-				stmts := mocks.NewMockAllStatements(ctrl)
-				stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
-					return newUserChallengeAttempt(), nil
-				})
-				stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, c domain.AuthChallenge) error {
-					failedChallenge = c
-					return nil
-				})
-				var events []domain.EventType
-				stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
-					events = append(events, ev.EventType)
-					return nil
-				}).AnyTimes()
-				expectLineage(stmts)
-				users.EXPECT().GetByAttributes(gomock.Any(), "proj", gomock.Any(), gomock.Any()).Return(nil, rejectErr)
+		var failedChallenge domain.AuthChallenge
+		stmts := mocks.NewMockAllStatements(ctrl)
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
+			return newUserChallengeAttempt(), nil
+		})
+		stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, c domain.AuthChallenge) error {
+			failedChallenge = c
+			return nil
+		})
+		var events []domain.EventType
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			events = append(events, ev.EventType)
+			return nil
+		}).AnyTimes()
+		expectLoginNameLookup(stmts, nil, database.NewNoRowFoundError(nil))
 
-				proof := userProof
-				proof.Register = tt.register
-				svc := newAuthAttemptSvc(ctrl, stmts, nil, users)
-				got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
-					ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-1", Proof: proof,
-				})
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
+		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
+			ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-1", Proof: userProof,
+		})
 
-				assert.Nil(t, got)
-				assert.ErrorIs(t, err, domain.ErrAuthAttemptProofRejected(rejectErr))
-				assert.IsType(t, &domain.AuthChallengeUser{}, failedChallenge)
-				assert.Equal(t, tt.wantEvents, events)
-			})
-		}
+		assert.Nil(t, got)
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
+		assert.IsType(t, &domain.AuthChallengeUser{}, failedChallenge)
+		assert.Equal(t, []domain.EventType{domain.EventTypeAuthCheckFailed}, events)
 	})
 
 	t.Run("propagates challenge succeeded persistence error", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
-		users := mocks.NewMockUserLookup(ctrl)
 		stmts := mocks.NewMockAllStatements(ctrl)
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
 			return newUserChallengeAttempt(), nil
@@ -867,10 +831,9 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string, domain.AuthFactor, string, string) error {
 			return succeedErr
 		})
-		expectLineage(stmts)
-		users.EXPECT().GetByAttributes(gomock.Any(), "proj", gomock.Any(), gomock.Any()).Return(&domain.User{ID: "user-1"}, nil)
+		expectLoginNameLookup(stmts, &domain.User{ID: "user-1"}, nil)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, users)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-1", Proof: userProof,
 		})
@@ -935,7 +898,7 @@ func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
 				return nil
 			})
 
-			svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, nil, hashers, nil)
+			svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, hashers, nil)
 			got, err := svc.VerifyProof(sampledRequest(t), service.VerifyProofInput{
 				ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
 				Proof: service.PasswordProof{Password: "secret"},
@@ -969,7 +932,7 @@ func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
 			return nil
 		})
 
-		svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, nil, hashers, defaultVerifier)
+		svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, hashers, defaultVerifier)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
 			Proof: service.PasswordProof{Password: "secret"},
@@ -993,7 +956,7 @@ func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
 			return nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
 			Proof: service.PasswordProof{Password: "secret"},
@@ -1029,7 +992,7 @@ func TestAuthAttemptService_Handoff(t *testing.T) {
 			return nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
 
 		require.NoError(t, err)
@@ -1049,7 +1012,7 @@ func TestAuthAttemptService_Handoff(t *testing.T) {
 			}, nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
 
 		assert.Nil(t, got)
@@ -1066,7 +1029,7 @@ func TestAuthAttemptService_Handoff(t *testing.T) {
 			return repoErr
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
 
 		assert.Nil(t, got)
@@ -1136,7 +1099,7 @@ func TestAuthAttemptService_Handoff(t *testing.T) {
 				stmts.EXPECT().HandoffAuthAttempt(gomock.Any(), gomock.Any()).Return(nil)
 			}
 
-			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			svc := newAuthAttemptSvc(ctrl, stmts, nil)
 			got, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
 
 			if tc.wantErr != nil {
@@ -1173,7 +1136,7 @@ func TestAuthAttemptService_Handoff(t *testing.T) {
 				stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(password, nil)
 				expect(stmts)
 
-				svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+				svc := newAuthAttemptSvc(ctrl, stmts, nil)
 				got, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
 
 				assert.Nil(t, got)
@@ -1190,7 +1153,7 @@ func TestAuthAttemptService_Handoff(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, HandoffToken: &domain.HandoffToken{}, Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}, nil)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
 
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptAlreadyHandedOff())
@@ -1204,7 +1167,7 @@ func TestAuthAttemptService_Handoff(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).
 			Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}}}, nil)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.Handoff(t.Context(), service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
 
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptNotCompleted())
@@ -1331,7 +1294,7 @@ func TestAuthAttemptService_ListCompletingMethods(t *testing.T) {
 			}
 
 			attempt := &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, Checks: slices.Clone(tc.checks)}
-			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			svc := newAuthAttemptSvc(ctrl, stmts, nil)
 			require.NoError(t, svc.CheckRequirements(t.Context(), attempt, false))
 			methods, err := svc.ListCompletingMethods(t.Context(), attempt)
 			require.NoError(t, err)
@@ -1354,7 +1317,7 @@ func TestAuthAttemptService_ListCompletingMethods(t *testing.T) {
 			ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, RequirementsUnmet: true,
 			Checks: []domain.AuthCheck{user, &domain.AuthFactorPasskey{UserID: userID}},
 		}
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 
 		_, err := svc.ListCompletingMethods(t.Context(), attempt)
 		assert.ErrorIs(t, err, domain.ErrInternal(nil))
@@ -1373,7 +1336,7 @@ func TestAuthAttemptService_IssuePasskeyChallenge(t *testing.T) {
 			return nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj",
 			AttemptID: "att-1",
@@ -1470,12 +1433,13 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 		releaseID string
 		withUser  bool
 		// earlier are checks the attempt holds already, besides the user.
-		earlier       []domain.AuthCheck
-		userSchemaURL string
-		requested     string
-		expect        []func(*mocks.MockAllStatements)
-		want          string
-		wantErr       error
+		earlier   []domain.AuthCheck
+		requested string
+		// noPasswords is the caller's word that nobody has a password.
+		noPasswords bool
+		expect      []func(*mocks.MockAllStatements)
+		want        string
+		wantErr     error
 	}{
 		{
 			name:      "no release keeps the caller's value",
@@ -1509,6 +1473,34 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			want:      "preferred",
 		},
 		{
+			name:        "mfa_enforced without a user requires it where nobody has a password",
+			releaseID:   releaseID,
+			requested:   "discouraged",
+			noPasswords: true,
+			expect:      []func(*mocks.MockAllStatements){release(policyPin, schemaPin), policy(mfaEnforced)},
+			want:        "required",
+		},
+		{
+			name:        "mfa_enforced false keeps the caller's value where nobody has a password",
+			releaseID:   releaseID,
+			requested:   "discouraged",
+			noPasswords: true,
+			expect:      []func(*mocks.MockAllStatements){release(policyPin, schemaPin), policy(mfaNotEnforced)},
+			want:        "discouraged",
+		},
+		{
+			name:        "mfa_enforced lets the schema of a known user decide, whatever the caller says of passwords",
+			releaseID:   releaseID,
+			withUser:    true,
+			requested:   "discouraged",
+			noPasswords: true,
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaEnforced), user,
+				schema(userSchemaID, withPassword), schema(pinnedSchema, withPassword),
+			},
+			want: "preferred",
+		},
+		{
 			name:      "mfa_enforced with a schema the release does not pin raises discouraged to preferred",
 			releaseID: releaseID,
 			withUser:  true,
@@ -1526,35 +1518,6 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 				schema(userSchemaID, withPassword), schema(pinnedSchema, passkeyOnly),
 			},
 			want: "required",
-		},
-		{
-			name:          "mfa_enforced reads the flow's schema without a user",
-			releaseID:     releaseID,
-			userSchemaURL: pinnedSchema,
-			requested:     "preferred",
-			expect: []func(*mocks.MockAllStatements){
-				release(policyPin, schemaPin), policy(mfaEnforced),
-				func(stmts *mocks.MockAllStatements) {
-					stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", pinnedSchema).Times(2).
-						Return(&domain.JSONSchema{URL: pinnedSchema, ObjectType: new(schemaHandle), Schema: []byte(passkeyOnly)}, nil)
-				},
-			},
-			want: "required",
-		},
-		{
-			name:          "mfa_enforced reads the flow's schema, not the user's",
-			releaseID:     releaseID,
-			withUser:      true,
-			userSchemaURL: pinnedSchema,
-			requested:     "preferred",
-			expect: []func(*mocks.MockAllStatements){
-				release(policyPin, schemaPin), policy(mfaEnforced),
-				func(stmts *mocks.MockAllStatements) {
-					stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", pinnedSchema).Times(2).
-						Return(&domain.JSONSchema{URL: pinnedSchema, ObjectType: new(schemaHandle), Schema: []byte(withPassword)}, nil)
-				},
-			},
-			want: "preferred",
 		},
 		{
 			name:      "mfa_enforced after a passkey without user verification requires it",
@@ -1693,15 +1656,15 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 				expect(stmts)
 			}
 
-			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			svc := newAuthAttemptSvc(ctrl, stmts, nil)
 			_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 				ProjectID: "proj",
 				AttemptID: "att-1",
 				Challenge: service.PasskeyChallenge{
 					UserVerification: tt.requested,
-					UserSchemaURL:    tt.userSchemaURL,
 					RPID:             passkeyRPID,
 					RPOrigins:        []url.URL{{Scheme: "https", Host: passkeyRPID}},
+					NoPasswords:      tt.noPasswords,
 				},
 			})
 			if tt.wantErr != nil {
@@ -1749,7 +1712,7 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 			return nil
 		})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
 			AttemptID:   "att-1",
@@ -1780,7 +1743,7 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 		})
 		expectListUserPasskeys(stmts, []*domain.UserPasskey{f.passkey})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
 			AttemptID:   "att-1",
@@ -1808,7 +1771,7 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 		expectListUserPasskeys(stmts, []*domain.UserPasskey{f.passkey})
 		stmts.EXPECT().UpdateUserPasskey(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
 			AttemptID:   "att-1",
@@ -1832,7 +1795,7 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(attempt, nil)
 		stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
 			AttemptID:   "att-1",
@@ -1865,7 +1828,7 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 				stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(attempt, nil)
 				stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(nil, errors.New("db down"))
 
-				svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+				svc := newAuthAttemptSvc(ctrl, stmts, nil)
 				_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 					ProjectID:   "proj",
 					AttemptID:   "att-1",
@@ -1881,11 +1844,11 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 	})
 }
 
-// Within one Submit the flow asks whether the attempt completed and then
-// hands it off, both on the request's cached attempt. The report-only check
-// must not decide for the handoff: the handoff evaluates again and records
-// the denial it refuses on, exactly once.
-func TestAuthAttemptService_HandoffAfterCompletedRecordsTheDenialWithTheAttemptCache(t *testing.T) {
+// A sign-in asks whether the attempt meets the policy, to answer what is
+// missing, and then hands it off, both on the request's cached attempt. The
+// report-only check must not decide for the handoff: the handoff evaluates
+// again and records the denial it refuses on, exactly once.
+func TestAuthAttemptService_HandoffAfterAReportRecordsTheDenialWithTheAttemptCache(t *testing.T) {
 	const releaseID, policyRevID = "rel-1", "polrev-1"
 	ctrl := gomock.NewController(t)
 	stmts := mocks.NewMockAllStatements(ctrl)
@@ -1897,7 +1860,7 @@ func TestAuthAttemptService_HandoffAfterCompletedRecordsTheDenialWithTheAttemptC
 		}
 		return nil
 	}).AnyTimes()
-	// One read: Completed and Handoff share the cached attempt.
+	// One read: the check and the handoff share the cached attempt.
 	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
 		Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}, nil).
 		Times(1)
@@ -1915,13 +1878,13 @@ func TestAuthAttemptService_HandoffAfterCompletedRecordsTheDenialWithTheAttemptC
 	recorder := service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: service.PolicyDecisionsDeny}, db)
 	requirements, err := service.NewAuthenticationPolicy(service.NewPolicyGates(engine, service.NewPolicyService(db, engine), recorder), domain.OperationAuthAttemptHandOff)
 	require.NoError(t, err)
-	attempts := service.NewAuthAttemptService(db, nil, nil, nil, nil, nil, requirements)
-	flowAttempts := service.NewFlowAuthAttempts(attempts, db, nil, nil)
+	attempts := service.NewAuthAttemptService(db, nil, nil, nil, nil, requirements)
 
 	ctx := service.WithRequestAttemptCache(t.Context())
-	completed, err := flowAttempts.Completed(ctx, "proj", "att-1")
+	attempt, err := attempts.GetByID(ctx, "proj", "att-1")
 	require.NoError(t, err)
-	assert.False(t, completed, "a password alone does not meet mfa_enforced")
+	require.NoError(t, attempts.CheckRequirements(ctx, attempt, false))
+	assert.True(t, attempt.RequirementsUnmet, "a password alone does not meet mfa_enforced")
 	assert.Zero(t, denials, "a report-only check records nothing")
 
 	got, err := attempts.Handoff(ctx, service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})

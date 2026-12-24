@@ -400,7 +400,7 @@ func TestPasskeyUserVerificationUnderMFA(t *testing.T) {
 		want      string
 	}{
 		{name: "rows 1 and 4: preferred with password stays preferred", requested: "preferred", document: withPassword, want: "preferred"},
-		{name: "row 2: flow, schema without password", requested: "preferred", document: withoutPassword, want: "required"},
+		{name: "row 2: preferred without password becomes required", requested: "preferred", document: withoutPassword, want: "required"},
 		{name: "row 3: discouraged with password becomes preferred", requested: "discouraged", document: withPassword, want: "preferred"},
 		{name: "row 4: no value with password becomes preferred", requested: "", document: withPassword, want: "preferred"},
 		{name: "row 5: required with password stays required", requested: "required", document: withPassword, want: "required"},

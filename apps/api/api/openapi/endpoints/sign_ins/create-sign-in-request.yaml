@@ -23,7 +23,7 @@ properties:
       The `auth_request` query parameter your login page was opened with, when
       an application sent the person here with OAuth. The sign-in then ends
       with `redirect_to`. A request that expired or was answered already gets
-      `400` with `flow.auth_request_invalid`.
+      `400` with `sign_in.auth_request_invalid`.
   auth_request_binding:
     type: string
     maxLength: 200

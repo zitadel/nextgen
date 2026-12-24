@@ -111,17 +111,15 @@ type SSOCallbackResult struct {
 	// the property's mapped claim as verified (for example email_verified). It
 	// is keyed like Claims, the same as idp.ExternalIdentity.Verified.
 	Verified map[string]bool `json:"verified,omitempty"`
-	// ErrorKey is set when the ceremony failed after the state was consumed:
-	// [flowengine.StepErrorSSOCancelled] when the provider reported access_denied,
-	// [flowengine.StepErrorSSOFailed] for every other failure. The provider's own
-	// error text goes to the server log only, never into the record. An error
-	// result carries only this key: no subject, no claims, no verified map.
-	ErrorKey string `json:"error_key,omitempty"`
+	// Failure is set when the ceremony failed after the state was consumed. The
+	// provider's own error text goes to the server log only, never into the
+	// record. A failed result carries only this: no subject, no claims, no
+	// verified map.
+	Failure SSOCallbackFailure `json:"failure,omitempty"`
 	// CollisionUserID is written by a collision bind in the same transaction as
 	// the user factor, and replaces the whole result: after a collision the row
 	// holds only the collision, and the provider's subject and claims are gone.
-	// It is the only signal a later render reconciles a lost collision cookie
-	// from.
+	// It tells every later call whose account the person has to prove.
 	CollisionUserID string `json:"collision_user_id,omitempty"`
 	// IdentifierKnown says, beside a collision, that the visitor brought the
 	// account's own identifier: the provider verified it, or they typed it. Only
@@ -129,8 +127,16 @@ type SSOCallbackResult struct {
 	IdentifierKnown bool `json:"identifier_known,omitempty"`
 }
 
-// IsError reports whether the ceremony failed; see [SSOCallbackResult.ErrorKey].
-func (r SSOCallbackResult) IsError() bool { return r.ErrorKey != "" }
+// SSOCallbackFailure is why a ceremony with a provider signed nobody in.
+type SSOCallbackFailure string
+
+const (
+	// SSOCallbackCancelled is the person saying no: the provider answered
+	// access_denied.
+	SSOCallbackCancelled SSOCallbackFailure = "cancelled"
+	// SSOCallbackFailed is every other failure.
+	SSOCallbackFailed SSOCallbackFailure = "failed"
+)
 
 // LogValue implements [slog.LogValuer]. Claims may hold personal data, so the
 // log carries only the subject and the non-personal routing fields. Value
@@ -139,7 +145,7 @@ func (r SSOCallbackResult) LogValue() slog.Value {
 	return slog.GroupValue(
 		slog.String("subject", r.Subject),
 		slog.String("connection_revision_id", r.ConnectionRevisionID),
-		slog.String("error_key", r.ErrorKey),
+		slog.String("failure", string(r.Failure)),
 	)
 }
 
@@ -260,11 +266,11 @@ func NewSSOState(projectID, providerSlug, connectionRevisionID, redirectURI, ret
 	}
 	// The [SSOCallbackCheck] row is found by (project_id, lookup_hash), and the
 	// provider's redirect is the one request with no other project source: the
-	// flow cookie is SameSite=Strict and is not sent on a cross-site
+	// sign-in's cookie is SameSite=Strict and is not sent on a cross-site
 	// navigation, and there is no project header or body. The state is the only
 	// value the provider echoes back, so the project rides in it, read out
 	// again by [SSOStateProjectID]. The project id is not a secret (the client
-	// sends it in CreateFlow), and the random part keeps its full entropy.
+	// sends it in every sign-in call), and the random part keeps its full entropy.
 	state := projectID + ssoStateSeparator + random
 	bindingNonce, err := randomSecret(16)
 	if err != nil {

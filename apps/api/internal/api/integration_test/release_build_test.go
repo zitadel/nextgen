@@ -4,12 +4,12 @@ package integration_test
 
 import (
 	"fmt"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	api "go.zitadel.com/zitadel/v5/api"
@@ -57,53 +57,6 @@ func TestBuildRelease(t *testing.T) {
 		assert.Equal(t, "branding only", reused.Metadata.Message.Value)
 	})
 
-	t.Run("builds schemas and flows, auto-pinning the project schema", func(t *testing.T) {
-		flow := newFlowDefinitionFixture("build-login", "human-user")
-		resp, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-			Bundle: api.ConfigurationBundle{
-				FlowDefinitions: []api.FlowDefinition{flow},
-			},
-			Message: api.NewOptString("flow with auto-pin"),
-		}, params)
-		require.NoError(t, err)
-		require.IsType(t, &api.BuildReleaseCreated{}, resp, helpers.MustMarshal(t, resp))
-		created := api.Release(*resp.(*api.BuildReleaseCreated))
-
-		kinds := map[api.ReleasePointerKind]string{}
-		for _, pointer := range created.Pointers {
-			kinds[pointer.Kind] = pointer.Handle
-		}
-		assert.Equal(t, "build-login", kinds[api.ReleasePointerKindFlowDefinition])
-		assert.Equal(t, "human-user", kinds[api.ReleasePointerKindSchema])
-		assert.Equal(t, apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-			created.Pointers[indexOfKind(created.Pointers, api.ReleasePointerKindSchema)].RevisionID)
-	})
-
-	t.Run("reuses a flow whose gate declares no config", func(t *testing.T) {
-		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
-		require.NoError(t, err)
-		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
-		require.NoError(t, err)
-		harness.SetProjectSecretOnApiClient(t, ownClient, own)
-		ownParams := api.BuildReleaseParams{ProjectID: api.ProjectID(own.ID)}
-
-		flow := newFlowDefinitionFixture("gated-login", "human-user")
-		flow.Steps[0].Gates = api.NewOptFlowDefinitionStepGates(api.FlowDefinitionStepGates{
-			"bot_check": {Kind: api.GateKindCaptcha, Provider: "example"},
-		})
-		bundle := api.ConfigurationBundle{FlowDefinitions: []api.FlowDefinition{flow}}
-
-		first, err := ownClient.BuildRelease(t.Context(), &api.BuildReleaseRequest{Bundle: bundle}, ownParams)
-		require.NoError(t, err)
-		require.IsType(t, &api.BuildReleaseCreated{}, first, helpers.MustMarshal(t, first))
-		created := api.Release(*first.(*api.BuildReleaseCreated))
-
-		again, err := ownClient.BuildRelease(t.Context(), &api.BuildReleaseRequest{Bundle: bundle}, ownParams)
-		require.NoError(t, err)
-		require.IsType(t, &api.BuildReleaseOK{}, again, helpers.MustMarshal(t, again))
-		assert.Equal(t, created.ID, api.Release(*again.(*api.BuildReleaseOK)).ID)
-	})
-
 	t.Run("reports every failing resource at once", func(t *testing.T) {
 		// Designation fails: x-identifier without x-unique:project.
 		badSchema := fmt.Sprintf(`{
@@ -118,16 +71,8 @@ func TestBuildRelease(t *testing.T) {
 		var userSchema api.UserSchema
 		require.NoError(t, userSchema.UnmarshalJSON([]byte(badSchema)))
 
-		// Wire-valid; entry step for login is missing.
-		badFlow := api.FlowDefinition{
-			Name:       "build-bad-flow",
-			UserSchema: "human-user",
-			Purposes:   map[string]string{"login": "missing-step"},
-			Steps: []api.FlowDefinitionStep{{
-				Name:     "done",
-				Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteRedirect),
-			}},
-		}
+		fontURL, err := url.Parse("https://fonts.example.com/css2?family=Arimo")
+		require.NoError(t, err)
 
 		resp, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
 			Bundle: api.ConfigurationBundle{
@@ -135,7 +80,10 @@ func TestBuildRelease(t *testing.T) {
 					Type:       api.UserSchemaConfigurationBundleSchemasItem,
 					UserSchema: userSchema,
 				}},
-				FlowDefinitions: []api.FlowDefinition{badFlow},
+				// A font to load without the family to use it for.
+				Branding: api.NewOptBranding(api.Branding{
+					Typography: api.NewOptBrandingTypography(api.BrandingTypography{FontURL: api.NewOptURI(*fontURL)}),
+				}),
 			},
 		}, params)
 		require.NoError(t, err)
@@ -149,25 +97,7 @@ func TestBuildRelease(t *testing.T) {
 			codes[resource.Kind] = resource.Code
 		}
 		assert.Equal(t, api.ErrorCode(domain.ErrJSONSchemaInvalid().Code), codes[api.ReleasePointerKindSchema])
-		assert.Equal(t, api.ErrorCode(domain.ErrFlowDefinitionInvalid("", nil).Code), codes[api.ReleasePointerKindFlowDefinition])
-	})
-
-	t.Run("refuses a flow whose user_schema is missing", func(t *testing.T) {
-		resp, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-			Bundle: api.ConfigurationBundle{
-				FlowDefinitions: []api.FlowDefinition{
-					newFlowDefinitionFixture("missing-schema-flow", "does-not-exist"),
-				},
-			},
-		}, params)
-		require.NoError(t, err)
-		require.IsType(t, &api.BuildReleaseBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		body := resp.(*api.BuildReleaseBadRequest)
-		assert.Equal(t, api.ErrorCode(domain.ErrReleaseInvalid(nil, nil).Code), body.Code)
-		require.True(t, body.Details.Set)
-		require.NotEmpty(t, body.Details.Value.Resources)
-		assert.Equal(t, api.ReleasePointerKindFlowDefinition, body.Details.Value.Resources[0].Kind)
-		assert.Equal(t, api.ErrorCode(domain.ErrReleaseUnresolvedReference().Code), body.Details.Value.Resources[0].Code)
+		assert.Equal(t, api.ErrorCode("brnd.invalid"), codes[api.ReleasePointerKindBranding])
 	})
 
 	t.Run("allocates a new branding revision only when content changes", func(t *testing.T) {

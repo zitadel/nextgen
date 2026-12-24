@@ -13,6 +13,7 @@ content:
         - $ref: '../../../components/schemas/errors/sign_in-refused.yaml'
         - $ref: '../../../components/schemas/errors/sign_up-captcha_refused.yaml'
         - $ref: '../../../components/schemas/errors/sign_up-closed.yaml'
+        - $ref: '../../../components/schemas/errors/user-root_protected.yaml'
       discriminator:
         propertyName: code
         mapping:
@@ -25,6 +26,7 @@ content:
           sign_in.refused: '../../../components/schemas/errors/sign_in-refused.yaml'
           sign_up.captcha_refused: '../../../components/schemas/errors/sign_up-captcha_refused.yaml'
           sign_up.closed: '../../../components/schemas/errors/sign_up-closed.yaml'
+          user.root_protected: '../../../components/schemas/errors/user-root_protected.yaml'
     examples:
       auth.project_mismatch:
         $ref: '../../../components/examples/errors/auth-project_mismatch.yaml'
@@ -44,3 +46,5 @@ content:
         $ref: '../../../components/examples/errors/sign_up-captcha_refused.yaml'
       sign_up.closed:
         $ref: '../../../components/examples/errors/sign_up-closed.yaml'
+      user.root_protected:
+        $ref: '../../../components/examples/errors/user-root_protected.yaml'

@@ -157,8 +157,7 @@ live in `src/components/typography.ts`.
 - `SECTION_HEADING`, 16/20 (Figma `zitadel/section-heading`): every primary card
   and section title, the project page's Project details, Origins and Variables
   and Secrets cards included. `DetailSection` renders it as an `h2`; so do
-  Field definitions, a login flow's User schema, Release content and the
-  settings sections.
+  Field definitions, Release content and the settings sections.
 - `SUBSECTION_HEADING`, 14/20 (`zitadel/subsection-heading`): a subordinate heading
   inside a card body, such as an identity provider's Used by.
 - The overline is for meta labels, table heads and drill-down breadcrumbs,
@@ -194,8 +193,7 @@ Every list frame draws the same shell: one page gutter, one cell padding, one
 header label. The shared geometry lives in `src/components/resource-list.tsx` —
 compose it rather than restating the numbers per screen.
 
-Every list screen is a table on this shell, User schemas and Login flows
-included (D17; the earlier card of rows broke on narrow widths). A screen
+Every list screen is a table on this shell, User schemas included (D17; the earlier card of rows broke on narrow widths). A screen
 composes `Page`, `ResourceTitle` (with the Add button as its `action`,
 beside the title at every width, D19, labelled with what it adds as the sheet
 it opens is titled: `Add user`, `New project`, never a bare `Add`, the list's search as its `filter`,
@@ -283,8 +281,8 @@ it.
 
 ## Resource detail layout — one shell for every detail screen
 
-Resources (Users, Teams, Project settings) and configuration (Login flows,
-Identity providers, Releases) draw the same detail screen: a header over body
+Resources (Users, Teams, Project settings) and configuration (Identity
+providers, Releases) draw the same detail screen: a header over body
 cards of labelled rows. Compose `Page` + `DetailHeader` from
 `src/components/detail-page.tsx`, then the body under `DETAIL_BODY`, its tab
 row and cards 16px apart (`DETAIL_STACK`).
@@ -293,8 +291,7 @@ row and cards 16px apart (`DETAIL_STACK`).
   optional `aside` on the label rail (a user's schema and its
   `RevisionLink`) and `action` at the row's end, an optional
   `description` (a muted sentence about the whole section) under them, a
-  rule, then the content. A card whose content is one framed surface (a
-  login flow's diagram) turns the rule off (`rule={false}`). A single name field with its Save button is a
+  rule, then the content. A single name field with its Save button is a
   `RenameCard` (`src/components/rename-card.tsx`).
 - A labelled value is a `DetailRow`, its value in `DETAIL_VALUE`, and a card's
   rows sit in `DetailRows`. Do not lay out a label and value by hand: every
@@ -340,7 +337,7 @@ release's menu) sits at the right, beside the title and the line together.
 
 Only resources (projects, teams, users, releases) carry the icon tile, the
 glyph their sidebar entry carries at stroke 1.5; configuration (user schemas,
-login flows, identity providers) has none. A value with no data behind it is
+identity providers) has none. A value with no data behind it is
 left out of the identity line rather than shown empty. Tabs are the body's
 first element when a resource has more than one section (Users: Overview /
 Authentication); a single-section resource renders its cards directly. A new

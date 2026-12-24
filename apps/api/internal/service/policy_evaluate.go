@@ -174,8 +174,8 @@ func userCreateDecision(err error) (*PolicyDecision, error) {
 	if err == nil {
 		return &PolicyDecision{Allowed: true}, nil
 	}
-	if errors.Is(err, domain.ErrFlowProofInvalid()) {
-		return &PolicyDecision{Code: domain.ErrFlowProofInvalid().Code}, nil
+	if errors.Is(err, domain.ErrSignUpProofInvalid()) {
+		return &PolicyDecision{Code: domain.ErrSignUpProofInvalid().Code}, nil
 	}
 	return nil, domain.ErrInternal(err).WithMessage("failed to evaluate the user create policy")
 }

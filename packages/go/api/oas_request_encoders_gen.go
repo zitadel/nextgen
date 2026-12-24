@@ -192,20 +192,6 @@ func encodeCreateDeploymentRequest(
 	return nil
 }
 
-func encodeCreateFlowRequest(
-	req *CreateFlowRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodeCreateInvitationRequest(
 	req CreateInvitationRequest,
 	r *http.Request,
@@ -306,20 +292,6 @@ func encodeCreatePlatformAuthAttemptChallengeRequest(
 
 func encodeCreatePlatformDeploymentRequest(
 	req *CreateDeploymentRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeCreatePlatformFlowRequest(
-	req *CreateFlowRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -696,20 +668,6 @@ func encodePublishConnectionRequest(
 	return nil
 }
 
-func encodePublishFlowDefinitionRequest(
-	req *CreateFlowDefinitionRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodePublishPlatformApplicationRequest(
 	req *CreateApplicationRequest,
 	r *http.Request,
@@ -740,20 +698,6 @@ func encodePublishPlatformBrandingRequest(
 
 func encodePublishPlatformConnectionRequest(
 	req *PublishConnectionRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodePublishPlatformFlowDefinitionRequest(
-	req *CreateFlowDefinitionRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -1228,34 +1172,6 @@ func encodeSetUserPasswordRequest(
 
 func encodeSetVariablesRequest(
 	req UpdateVariablesRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeSubmitFlowStepRequest(
-	req *FlowSubmitRequest,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeSubmitPlatformFlowStepRequest(
-	req *FlowSubmitRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

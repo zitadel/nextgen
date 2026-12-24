@@ -72,8 +72,8 @@ import { SETTINGS_PATH } from "./user-menu";
  *
  * Once something is typed it is one list, best match first, as Vercel's is
  * (D37): those pages and actions; what `POST /search` finds (root ADR 087),
- * which is users, teams and configuration (user schemas, login flows,
- * identity providers), each matched on the server, an id pasted into the
+ * which is users, teams and configuration (user schemas, identity
+ * providers), each matched on the server, an id pasted into the
  * field included, in the selected project or, above every project (All
  * projects, Projects, Settings), in the projects the person can act on
  * (D39); projects, matched on the server
@@ -177,7 +177,6 @@ const HIT_KIND: Record<SearchResultType, number> = {
   team: KIND.team,
   application: KIND.configuration,
   schema: KIND.configuration,
-  flow_definition: KIND.configuration,
   connection: KIND.configuration,
 };
 
@@ -453,12 +452,6 @@ function SearchPalette({
           });
         case "schema":
           return navigate({ to: "/schemas/$schemaId", params: { schemaId: hit.id }, search });
-        case "flow_definition":
-          return navigate({
-            to: "/flow-definitions/$definitionId",
-            params: { definitionId: hit.id },
-            search,
-          });
         case "connection":
           return navigate({
             to: "/authentication/connections/$connectionId",
@@ -583,7 +576,6 @@ function SearchPalette({
       ...hitResults(others, "team"),
       ...hitResults(others, "application"),
       ...hitResults(others, "schema"),
-      ...hitResults(others, "flow_definition"),
       ...hitResults(others, "connection"),
       ...projectResults,
       ...accountResults,
@@ -758,7 +750,6 @@ const ROOT_PAGE: Record<SearchResultType, string> = {
   team: "Teams",
   application: "Applications",
   schema: "User schemas",
-  flow_definition: "Login flows",
   connection: "Authentication",
 };
 
@@ -768,7 +759,6 @@ const LIST_PATH: Record<SearchResultType, string> = {
   team: "/teams",
   application: "/applications",
   schema: "/schemas",
-  flow_definition: "/flow-definitions",
   connection: "/authentication",
 };
 

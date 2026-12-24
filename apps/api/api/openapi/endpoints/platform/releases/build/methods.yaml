@@ -37,9 +37,9 @@ post:
 
     Building writes revisions, so besides `release.write` it needs the write
     scope of every kind the bundle carries a resource of: `schema.write`,
-    `flow_definition.write`, `branding.write`, `connection.write`,
-    `application.write`, `policy.write` and `oauth_settings.write`, as the
-    per-kind create endpoints do. A missing scope answers `403` with
+    `branding.write`, `connection.write`, `application.write`,
+    `policy.write` and `oauth_settings.write`, as the per-kind create
+    endpoints do. A missing scope answers `403` with
     `rel.permission_denied`, naming the kind. Request a token with that scope.
     An empty kind needs no scope.
 
@@ -64,10 +64,9 @@ post:
           bundle:
             summary: Built from the files on disk
             description: |
-              A whole bundle: the schemas, flow definitions, branding and
-              OAuth settings as authored, the flow naming its schema by
-              `objectType`. The
-              schema's `metaSchema` is the one the server publishes at
+              A whole bundle: the schemas, connections, applications,
+              policies, branding and OAuth settings as authored. The schema's
+              `metaSchema` is the one the server publishes at
               `/user-schema.json`. The server reuses whichever revisions
               already match and allocates the rest.
             value:
@@ -88,30 +87,6 @@ post:
                         x-unique: project
                       phone_number:
                         type: string
-                flow_definitions:
-                  - name: default-login
-                    user_schema: human-user
-                    purposes:
-                      login: identify
-                    steps:
-                      - name: identify
-                        fields: [email]
-                        actions:
-                          - name: submit
-                            kind: submit
-                            primary: true
-                        transitions:
-                          submit: {target: authenticate}
-                      - name: authenticate
-                        fields: ['x-auth-methods#password']
-                        actions:
-                          - name: submit
-                            kind: submit
-                            primary: true
-                        transitions:
-                          submit: {target: done}
-                      - name: done
-                        complete: redirect
                 connections:
                   - slug: google
                     protocol: oidc
@@ -184,9 +159,6 @@ post:
                   - kind: schema
                     handle: human-user
                     revision_id: sch_01KWHF18816ZQE7F0N9WD3P2E4
-                  - kind: flow_definition
-                    handle: default-login
-                    revision_id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
                   - kind: branding
                     handle: default
                     revision_id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
@@ -202,9 +174,9 @@ post:
               description: |
                 Each pointer carries the handle the server read from the
                 resource, and the revision it reused or allocated for it. The
-                handle is `objectType` for a schema, `name` for a flow
-                definition, `default` for branding and for OAuth settings,
-                and `slug` for an IdP connection and an application.
+                handle is `objectType` for a schema, `default` for branding
+                and for OAuth settings, and `slug` for an IdP connection and
+                an application.
               value:
                 id: rel_01KX3RG8A7F0N9WD3P2E4YM5C1
                 project_id: proj_01KWH1P4MYS7F0N9WD3P2E4YM5
@@ -221,9 +193,6 @@ post:
                   - kind: schema
                     handle: human-user
                     revision_id: sch_01KWHF18816ZQE7F0N9WD3P2E4
-                  - kind: flow_definition
-                    handle: default-login
-                    revision_id: flowdef_01KWHG09JXA7F0N9WD3P2E4YM5
                   - kind: branding
                     handle: default
                     revision_id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
@@ -242,7 +211,6 @@ post:
         - app.invalid
         - conn.field_immutable
         - evt.invalid
-        - flowdef.invalid
         - pol.invalid
         - rel.invalid
         - rel.revision_unpinnable
@@ -278,13 +246,13 @@ post:
                       handle: human-user
                       code: sch.invalid_request
                       message: 'schema designation invalid: "x-identifier" property "email" must carry "x-unique" "project", has "none"'
-                    - kind: flow_definition
+                    - kind: idp
                       index: 1
-                      handle: b2b-login
-                      code: flowdef.invalid
-                      message: 'flow definition: invalid'
+                      handle: acme-okta
+                      code: conn.endpoints_partial
+                      message: 'connection: the endpoints are partially set'
                       details:
-                        details: no purposes defined
+                        missing: [token_endpoint]
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
     '403':
@@ -294,7 +262,7 @@ post:
     '409':
       $ref: ../../../releases/build/errors/buildRelease-conflict.yaml
     '500':
-      $ref: ../../../releases/build/errors/buildRelease-internal-server-error.yaml
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
       $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':

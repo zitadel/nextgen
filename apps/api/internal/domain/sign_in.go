@@ -69,6 +69,21 @@ type SignInActionDetails struct {
 	Actions []SignInActionType `json:"actions"`
 }
 
+// ErrSignInRequestInvalid is returned when a sign-in is started for an
+// authorization request the server will not answer from this browser: the
+// request is unknown, expired or already answered, or the browser does not
+// hold the cookie that binds it to the request (ADR 081 §8).
+func ErrSignInRequestInvalid() Error {
+	return newError(PrefixSignIn.ErrorCodePrefix("auth_request_invalid"), "This sign-in request expired or was opened in another browser.", nil, nil)
+}
+
+// ErrSignInConsentScopesInvalid refuses a consent whose scopes the request did
+// not ask for, or that grants no API scope of a request that asked for some:
+// granting nothing is a deny.
+func ErrSignInConsentScopesInvalid() Error {
+	return newError(PrefixSignIn.ErrorCodePrefix("consent_scopes_invalid"), "The granted scopes must be some of the requested ones, with at least one API scope.", nil, nil)
+}
+
 // ErrSignInProviderCancelled reports that the person said no at the provider.
 func ErrSignInProviderCancelled() Error {
 	return newError(PrefixSignIn.ErrorCodePrefix("provider_cancelled"), "The sign-in was cancelled at the provider.", nil, nil)
@@ -110,4 +125,17 @@ func ErrSignUpCaptchaRefused(parent error) Error {
 // missing or wrong.
 func ErrSignUpCaptchaNotConfigured() Error {
 	return newError(PrefixSignUp.ErrorCodePrefix("captcha_not_configured"), "The project's captcha is not set up.", nil, nil)
+}
+
+// ErrSignUpProofInvalid refuses a missing, invalid, expired or spent proof of
+// work. Ask what the sign-up page has to show again to get the current challenge
+// before retrying.
+func ErrSignUpProofInvalid() Error {
+	return newError(PrefixSignUp.ErrorCodePrefix("proof_invalid"), "The proof of work is missing, invalid, expired or already used. Get a new challenge and retry.", nil, nil)
+}
+
+// ErrSignUpRateLimited refuses work after the sign-up's budget is spent. Retry
+// after one minute; this limit is shared across server replicas.
+func ErrSignUpRateLimited() Error {
+	return newError(PrefixSignUp.ErrorCodePrefix("rate_limited"), "This sign-up made too many tries. Retry after one minute.", nil, nil)
 }

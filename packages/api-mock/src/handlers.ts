@@ -119,7 +119,7 @@ export type MockHandle = {
    * before it sends the browser to the login page. A sign-in that names its
    * `id` as `auth_request_id` answers it: the person agrees to it, unless the
    * client is the project's own, and goes back to the client. A handle nobody
-   * opened is refused with `flow.auth_request_invalid`. Open requests last
+   * opened is refused with `sign_in.auth_request_invalid`. Open requests last
    * until `reset()`.
    */
   openAuthRequest: SignInMock["openAuthRequest"];

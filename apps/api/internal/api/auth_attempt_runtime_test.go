@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 
@@ -10,8 +9,6 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
-	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
-	"go.uber.org/mock/gomock"
 )
 
 // runtimeAuthAttemptStub is a minimal AuthAttemptService for handler tests.
@@ -98,82 +95,6 @@ func TestExchangeHandoff_ProjectMismatch(t *testing.T) {
 		api.ExchangeHandoffParams{ProjectID: "proj_other"},
 	)
 	require.ErrorIs(t, err, domain.ErrProjectMismatch())
-}
-
-func TestWithSealedRuntime_Revoked(t *testing.T) {
-	t.Parallel()
-
-	ctrl := gomock.NewController(t)
-	releases := servicemocks.NewMockReleaseService(ctrl)
-	now := time.Now().UTC()
-	releases.EXPECT().Get(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{
-		ProjectID: "proj_1",
-		ID:        "rel_1",
-		RevokedAt: &now,
-	}, nil)
-
-	h := Handler{releaseService: releases}
-	_, err := h.withSealedRuntime(t.Context(), "proj_1", "dep_1", "rel_1")
-	require.ErrorIs(t, err, domain.ErrReleaseRevoked())
-}
-
-func TestWithSealedRuntime_EmptyIsNoop(t *testing.T) {
-	t.Parallel()
-
-	h := Handler{}
-	ctx, err := h.withSealedRuntime(t.Context(), "proj_1", "", "")
-	require.NoError(t, err)
-	require.Nil(t, service.RuntimeResolutionFromContext(ctx))
-}
-
-func TestWithSealedRuntime_PropagatesDeploymentLookupError(t *testing.T) {
-	t.Parallel()
-
-	ctrl := gomock.NewController(t)
-	releases := servicemocks.NewMockReleaseService(ctrl)
-	releases.EXPECT().Get(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{
-		ProjectID: "proj_1",
-		ID:        "rel_1",
-	}, nil)
-
-	pool := servicemocks.NewMockPool(ctrl)
-	stmts := servicemocks.NewMockAllStatements(ctrl)
-	pool.EXPECT().Statements().Return(stmts).AnyTimes()
-	lookupErr := errors.New("deployment lookup failed")
-	stmts.EXPECT().GetDeploymentWithRelease(gomock.Any(), "proj_1", "dep_1").Return(nil, nil, lookupErr)
-	stmts.EXPECT().GetDeploymentByID(gomock.Any(), "proj_1", "dep_1").Return(nil, lookupErr)
-
-	h := Handler{
-		releaseService: releases,
-		pool:           service.NewPool(pool),
-	}
-	_, err := h.withSealedRuntime(t.Context(), "proj_1", "dep_1", "rel_1")
-	require.ErrorIs(t, err, lookupErr)
-}
-
-func TestWithSealedRuntime_AttachesDeployment(t *testing.T) {
-	t.Parallel()
-
-	ctrl := gomock.NewController(t)
-	releases := servicemocks.NewMockReleaseService(ctrl)
-
-	pool := servicemocks.NewMockPool(ctrl)
-	stmts := servicemocks.NewMockAllStatements(ctrl)
-	pool.EXPECT().Statements().Return(stmts).AnyTimes()
-	dep := &domain.Deployment{ProjectID: "proj_1", ID: "dep_1", ReleaseID: "rel_1"}
-	rel := &domain.Release{ProjectID: "proj_1", ID: "rel_1"}
-	stmts.EXPECT().GetDeploymentWithRelease(gomock.Any(), "proj_1", "dep_1").Return(dep, rel, nil)
-
-	h := Handler{
-		releaseService: releases,
-		pool:           service.NewPool(pool),
-	}
-	ctx, err := h.withSealedRuntime(t.Context(), "proj_1", "dep_1", "rel_1")
-	require.NoError(t, err)
-	resolution := service.RuntimeResolutionFromContext(ctx)
-	require.NotNil(t, resolution)
-	require.Equal(t, dep, resolution.Deployment)
-	require.Equal(t, rel, resolution.Release)
 }
 
 func (s *runtimeAuthAttemptStub) BeginMyPasskeyEnrollment(context.Context, service.BeginMyPasskeyEnrollmentInput) (*service.BeginPasskeyEnrollmentOutput, error) {

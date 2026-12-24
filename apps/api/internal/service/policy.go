@@ -440,8 +440,8 @@ func (s *PolicyService) pinnedRevision(ctx context.Context, projectID, revisionI
 // none. A revoked release serves no policy, as it serves no client.
 //
 // The deployment named wins over one the request resolved: the caller names
-// the deployment its authorization request or its code belongs to. A flow
-// only continues a request of its own deployment, so the two differ in no
+// the deployment its authorization request or its code belongs to. A sign-in
+// only answers a request of its own deployment, so the two differ in no
 // request the server serves today.
 func (s *PolicyService) ResolveDeploymentPolicy(ctx context.Context, projectID, deploymentID, name string) (_ *policy.Instance, err error) {
 	ctx, end := startSpan(ctx, "PolicyService.ResolveDeploymentPolicy")

@@ -137,21 +137,6 @@ func TestSearchEntries(t *testing.T) {
 		assert.Equal(t, "shop", entry.Title)
 		assert.Empty(t, entry.Subtitle, "a name that is the slug adds nothing beneath it")
 	})
-
-	t.Run("a flow definition carries the purposes it handles", func(t *testing.T) {
-		t.Parallel()
-		entry := domain.FlowDefinitionSearchEntry(&domain.FlowDefinition{
-			ProjectID: "proj_1",
-			ID:        "flowdef_1",
-			Name:      "partner-sign-in",
-			Purposes: map[domain.FlowDefinitionPurpose]string{
-				domain.FlowDefinitionPurposeRegister: "a",
-				domain.FlowDefinitionPurposeLogin:    "b",
-			},
-		})
-		assert.Equal(t, "partner-sign-in", entry.Key)
-		assert.Equal(t, "login, register", entry.Subtitle)
-	})
 }
 
 func TestSearchEntryMatchRank(t *testing.T) {

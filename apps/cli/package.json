@@ -124,9 +124,6 @@
       "connection": {
         "description": "Connect sign-in providers such as Google or Claude."
       },
-      "flow-definition": {
-        "description": "View login flows."
-      },
       "policy": {
         "description": "View and test policies."
       },

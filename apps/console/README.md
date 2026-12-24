@@ -45,7 +45,6 @@ each route's `staticData.nav` ([`src/nav.ts`](src/nav.ts)).
 - **Applications** (`/applications`).
 - **User schemas** (`/schemas`, `/schemas/$schemaId`).
 - **Authentication** (`/authentication`).
-- **Login flows** (`/flow-definitions`, `/flow-definitions/$definitionId`).
 - **Branding** (`/branding`).
 - **Deployments** (`/deployments`).
 - **Events** (`/events`, `/events/$eventId`): the project's events.
@@ -126,8 +125,8 @@ seed transport ships the reserved platform project end to end.
 
 A deployment can opt out of the fallback today by setting
 `platform.bootstrap_project` (`NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT`), which
-provisions the reserved platform project itself at startup (keys, default
-schema, default login flow) and is what makes `zitadel claim` and
+provisions the reserved platform project itself at startup (keys and default
+schema) and is what makes `zitadel claim` and
 self-registration work. It still lacks §2's server-discovered seed transport
 for membership and owner assignment, but it is no longer only a manual
 opt-in: `zitadel start` sets the flag and hands the server an initial
@@ -174,7 +173,7 @@ turbo run dev:real --filter=@zitadel/console
 
 One command: boots an ephemeral real instance (binary runtime + SQLite by
 default, no Docker) via `@zitadel/testing`, bootstraps a project with the
-default schema and login flow, seeds users, then starts the dev server with the
+default schema, seeds users, then starts the dev server with the
 proxy bound to that instance. It prints the sign-in credentials
 (`dev@zitadel.local` / `Console-dev-1` by default). HMR is the normal Vite loop.
 

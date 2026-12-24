@@ -168,7 +168,7 @@ type analyzer struct {
 	pkgs  []*packages.Package
 	funcs map[*types.Func]*funcInfo
 	// vars indexes package-level variable initializers, so an argument naming a
-	// var (requireProjectAccess(..., flowDefinitionAccess, ...)) can be resolved
+	// var (requireProjectAccess(..., schemaAccess, ...)) can be resolved
 	// to the composite literal that defines its func-typed fields.
 	vars map[*types.Var]varInit
 

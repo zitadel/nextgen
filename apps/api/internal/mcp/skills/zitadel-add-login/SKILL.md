@@ -11,8 +11,8 @@ description: >-
 
 # Add sign-up and sign-in to an app
 
-The sign-in runs inside the app: the SDK's `<zitadel-login>` renders each step
-of the project's login flow and talks to Zitadel through the app's own origin.
+The sign-in runs inside the app: the SDK's `<zitadel-login>` asks for what the
+project's settings require and talks to Zitadel through the app's own origin.
 There is no redirect to another site and no OAuth client to register.
 
 You do this with two tools: the `zitadel` CLI in the user's shell, which

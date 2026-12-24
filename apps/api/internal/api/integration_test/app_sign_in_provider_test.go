@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"sync"
 	"testing"
 
 	"github.com/descope/virtualwebauthn"
@@ -180,6 +181,9 @@ func TestAppSignInWithProvider(t *testing.T) {
 		attempt := app.start(t, everyAction).AttemptID.Value
 		app.refused(t, app.throughProvider(t, attempt), "sign_in.no_account")
 		assert.Empty(t, app.users(t, "eve@example.com"))
+		app.provider.claims = nil
+		app.refused(t, app.throughProvider(t, attempt), "sign_in.no_account")
+		app.provider.claims = map[string]any{"email": "eve@example.com", "email_verified": true}
 
 		app.publishSignUp(t, open)
 		connection := appConnection(app.provider)
@@ -247,8 +251,7 @@ func TestAppSignInWithProvider(t *testing.T) {
 		assert.Equal(t, "__Host-_zsso", trip.cookie.Name)
 		assert.True(t, trip.cookie.Secure && trip.cookie.HttpOnly)
 
-		query := "state=" + url.QueryEscape(trip.state) + "&code=the-code"
-		assert.Equal(t, http.StatusBadRequest, ssoCallback(t, trip.path, query).StatusCode)
+		assert.Equal(t, http.StatusBadRequest, ssoCallback(t, trip.path, trip.query("code=the-code")).StatusCode)
 		assert.Zero(t, app.provider.tokenCalls)
 		res := app.verify(t, attempt, "")
 		require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
@@ -265,6 +268,121 @@ func TestAppSignInWithProvider(t *testing.T) {
 			app.refused(t, app.redirect(t, attempt, "google", elsewhere), "req.invalid")
 		}
 		app.refused(t, app.redirect(t, attempt, "github", app.origin+"/login"), "sign_in.method_not_allowed")
+	})
+}
+
+// TestAppSignInKnowsAProviderAccount is whom a provider account belongs to:
+// one person, for as long as they have it, whatever the project publishes.
+func TestAppSignInKnowsAProviderAccount(t *testing.T) {
+	t.Parallel()
+	const (
+		email    = "ada@example.com"
+		password = "correct-horse-battery-staple"
+	)
+	open := api.UserCreateConfig{Open: api.NewOptBool(true)}
+	verified := map[string]any{"email": email, "email_verified": true}
+	// republish is a later revision of the user schema and of the connection.
+	republish := func(t *testing.T, app *providerApp) {
+		t.Helper()
+		publishProviderSchema(t, app.project, func(doc map[string]any) {
+			doc["$id"] = "https://shop.example.com/schemas/revised.json"
+			doc["properties"].(map[string]any)["nickname"] = map[string]any{"type": "string"}
+		})
+		connection := appConnection(app.provider)
+		connection.DisplayName = "Google Workspace"
+		app.publishConnection(t, connection)
+		deployPrimary(t, app.project.ID)
+		assert.Equal(t, "Google Workspace", app.start(t, everyAction).Actions[2].Connection.Value.Name)
+	}
+
+	t.Run("it outlives revisions of the connection and the user schema", func(t *testing.T) {
+		t.Parallel()
+		app := newProviderApp(t, open, nil)
+		app.provider.claims = verified
+		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value))
+		republish(t, app)
+		app.provider.claims = nil
+		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value))
+		assert.Len(t, app.users(t, email), 1)
+	})
+
+	t.Run("an address keeps its owner across revisions of the user schema", func(t *testing.T) {
+		t.Parallel()
+		app := newProviderApp(t, open, nil)
+		app.provider.claims = verified
+		app.done(t, app.signUpWithPassword(t, email, password))
+		republish(t, app)
+		attempt := app.start(t, everyAction).AttemptID.Value
+		assert.Equal(t, api.SignInResponseReasonAccountExists, app.asks(t, app.throughProvider(t, attempt), api.SignInActionTypePassword).Reason.Value)
+		app.done(t, app.prove(t, attempt, "", password))
+		assert.Len(t, app.users(t, email), 1)
+	})
+
+	t.Run("the same subject at another provider is somebody else", func(t *testing.T) {
+		t.Parallel()
+		app := newProviderApp(t, open, nil)
+		corp := appConnection(app.provider)
+		corp.Slug = "corp"
+		app.publishConnection(t, corp)
+		publishProviderSchema(t, app.project, func(doc map[string]any) {
+			doc["$id"] = "https://shop.example.com/schemas/two-providers.json"
+			doc["x-auth-methods"].(map[string]any)["sso"].(map[string]any)["providers"] = []string{"google", "corp"}
+		})
+		deployPrimary(t, app.project.ID)
+		app.provider.claims = verified
+		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value))
+		app.connection, app.provider.claims = "corp", map[string]any{"email": "eve@example.com", "email_verified": true}
+		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value))
+		assert.NotEqual(t, app.users(t, email), app.users(t, "eve@example.com"))
+	})
+
+	t.Run("a person who proved who they are cannot come back as another", func(t *testing.T) {
+		t.Parallel()
+		app := newProviderApp(t, open, nil)
+		app.provider.claims = verified
+		app.done(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value))
+		app.done(t, app.signUpWithPassword(t, "eve@example.com", password))
+		publishMFAPolicies(t, app.project)
+		deployPrimary(t, app.project.ID)
+
+		for subject, claims := range map[string]map[string]any{
+			"sub-1":           verified, // Ada's
+			"sub-of-a-friend": {"email": "friend@example.com", "email_verified": true},
+		} {
+			app.provider.subject, app.provider.claims = subject, claims
+			attempt := app.start(t, everyAction).AttemptID.Value
+			trip := app.leave(t, attempt)
+			app.asks(t, app.prove(t, attempt, "eve@example.com", password), api.SignInActionTypePasskeyRegister)
+			app.comeBack(t, trip, "code=the-code")
+			app.refused(t, app.verify(t, attempt, ""), "sign_in.refused")
+		}
+		assert.Empty(t, app.users(t, "friend@example.com"))
+	})
+
+	t.Run("a stranger in two tabs gets one account", func(t *testing.T) {
+		t.Parallel()
+		app := newProviderApp(t, open, nil)
+		app.provider.claims = verified
+		var attempts []api.AttemptID
+		for range 2 {
+			attempt := app.start(t, everyAction).AttemptID.Value
+			app.comeBack(t, app.leave(t, attempt), "code=the-code")
+			attempts = append(attempts, attempt)
+		}
+		var group sync.WaitGroup
+		results := make([]api.VerifySignInRes, len(attempts))
+		errs := make([]error, len(attempts))
+		for i, attempt := range attempts {
+			group.Go(func() {
+				results[i], errs[i] = app.client.VerifySignIn(t.Context(), &api.VerifySignInRequest{Origin: api.NewOptAppOrigin(api.AppOrigin(app.origin))}, api.VerifySignInParams{ProjectID: api.ProjectID(app.project.ID), AttemptID: attempt})
+			})
+		}
+		group.Wait()
+		for i := range attempts {
+			require.NoError(t, errs[i])
+			app.done(t, answerToServer(t, results[i]))
+		}
+		assert.Len(t, app.users(t, email), 1)
 	})
 }
 
@@ -322,6 +440,8 @@ func TestAppSignInKeepsItsRules(t *testing.T) {
 type providerApp struct {
 	*loginApp
 	provider *ssoProviderStub
+	// connection is the slug of the provider the browser goes to.
+	connection string
 }
 
 // newProviderApp lets edit change the user schema before it is published.
@@ -340,7 +460,7 @@ func newProviderApp(t *testing.T, signUp api.UserCreateConfig, edit func(doc map
 		(&loginApp{client: client, project: project}).publishConnection(t, appConnection(provider))
 		publishProviderSchema(t, project, edit)
 	})
-	return &providerApp{loginApp: newLoginApp(t, signUp, publish...), provider: provider}
+	return &providerApp{loginApp: newLoginApp(t, signUp, publish...), provider: provider, connection: "google"}
 }
 
 // appConnection also takes the address over, and whether it is verified.
@@ -416,11 +536,16 @@ type providerTrip struct {
 	cookie                *http.Cookie
 }
 
+// query is what the provider adds to the callback's path to give an answer.
+func (p providerTrip) query(answer string) string {
+	return "state=" + url.QueryEscape(p.state) + "&" + answer
+}
+
 // leave sends the browser to the provider.
 func (a *providerApp) leave(t *testing.T, attempt api.AttemptID) providerTrip {
 	t.Helper()
 	trip := providerTrip{returnTo: a.origin + "/login?attempt=" + string(attempt)}
-	step := a.asks(t, a.redirect(t, attempt, "google", trip.returnTo), api.SignInActionTypeRedirect)
+	step := a.asks(t, a.redirect(t, attempt, a.connection, trip.returnTo), api.SignInActionTypeRedirect)
 	authorize, err := url.Parse(step.Actions[0].URL.Value)
 	require.NoError(t, err)
 	require.Equal(t, a.provider.srv.URL, authorize.Scheme+"://"+authorize.Host)
@@ -438,7 +563,7 @@ func (a *providerApp) leave(t *testing.T, attempt api.AttemptID) providerTrip {
 // comeBack brings the browser back with the provider's answer.
 func (a *providerApp) comeBack(t *testing.T, trip providerTrip, answer string) {
 	t.Helper()
-	res := ssoCallback(t, trip.path, "state="+url.QueryEscape(trip.state)+"&"+answer, trip.cookie)
+	res := ssoCallback(t, trip.path, trip.query(answer), trip.cookie)
 	require.Equal(t, http.StatusSeeOther, res.StatusCode)
 	require.Equal(t, trip.returnTo, res.Header.Get("Location"))
 }

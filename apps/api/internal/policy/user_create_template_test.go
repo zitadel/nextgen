@@ -22,7 +22,7 @@ func TestUserCreateTemplate_OffersTheGuardsChallenge(t *testing.T) {
 	require.NoError(t, err)
 	tpl, err := e.Template(userCreate)
 	require.NoError(t, err)
-	assert.Contains(t, tpl.Config["challenge"].Enum, domain.SignupGateProvider)
+	assert.Contains(t, tpl.Config["challenge"].Enum, domain.SignupChallengeProofOfWork)
 }
 
 // The default policy writes down the guards and nothing else (ADR 088 §5):
@@ -40,7 +40,7 @@ func TestDefaultUserCreatePolicy_EqualsTheGuard(t *testing.T) {
 	require.NoError(t, dec.Decode(&file))
 
 	assert.Equal(t, userCreate, file.Name)
-	assert.Equal(t, map[string]any{"challenge": domain.SignupGateProvider}, file.Config)
+	assert.Equal(t, map[string]any{"challenge": domain.SignupChallengeProofOfWork}, file.Config)
 
 	e, err := policy.New()
 	require.NoError(t, err)

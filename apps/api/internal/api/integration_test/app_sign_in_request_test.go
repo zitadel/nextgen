@@ -83,7 +83,7 @@ func TestAppSignInForAnotherApplication(t *testing.T) {
 		require.NoError(t, err)
 		f.requireTokenFor(t, request, token)
 
-		app.refused(t, app.createSignIn(t, &api.CreateSignInRequest{AuthRequestID: api.NewOptString(request.ID), AuthRequestBinding: api.NewOptString(cookie.Value)}), "flow.auth_request_invalid")
+		app.refused(t, app.createSignIn(t, &api.CreateSignInRequest{AuthRequestID: api.NewOptString(request.ID), AuthRequestBinding: api.NewOptString(cookie.Value)}), "sign_in.auth_request_invalid")
 	})
 
 	t.Run("a person who mistyped their login name can type another", func(t *testing.T) {
@@ -108,8 +108,8 @@ func TestAppSignInForAnotherApplication(t *testing.T) {
 		}}, step.Actions[0])
 		app.asks(t, app.verify(t, page.AttemptID.Value, ""), api.SignInActionTypeConsent)
 
-		app.refused(t, app.consent(t, page.AttemptID.Value, accept), "flow.consent_scopes_invalid")
-		app.refused(t, app.consent(t, page.AttemptID.Value, accept, "user.delete"), "flow.consent_scopes_invalid")
+		app.refused(t, app.consent(t, page.AttemptID.Value, accept), "sign_in.consent_scopes_invalid")
+		app.refused(t, app.consent(t, page.AttemptID.Value, accept, "user.delete"), "sign_in.consent_scopes_invalid")
 		res := app.consent(t, page.AttemptID.Value, accept, "user.read")
 		app.done(t, res)
 		token, body := f.token(t, signInPartnerClient, sentBack(t, res, signInPartnerClient).Get("code"))
@@ -127,7 +127,7 @@ func TestAppSignInForAnotherApplication(t *testing.T) {
 		res := app.consent(t, page.AttemptID.Value, deny)
 		assert.Equal(t, "access_denied", sentBack(t, res, signInPartnerClient).Get("error"))
 		assert.False(t, res.(*api.SignInResponse).SessionToken.Set)
-		app.refused(t, app.consent(t, page.AttemptID.Value, accept, "user.read"), "flow.auth_request_invalid")
+		app.refused(t, app.consent(t, page.AttemptID.Value, accept, "user.read"), "sign_in.auth_request_invalid")
 	})
 
 	t.Run("a page without a screen for it signs nobody in", func(t *testing.T) {
@@ -148,7 +148,7 @@ func TestAppSignInForAnotherApplication(t *testing.T) {
 			"no such request":  {AuthRequestID: api.NewOptString("authreq_unknown"), AuthRequestBinding: api.NewOptString(other.Value)},
 		} {
 			t.Run(name, func(t *testing.T) {
-				app.refused(t, app.createSignIn(t, req), "flow.auth_request_invalid")
+				app.refused(t, app.createSignIn(t, req), "sign_in.auth_request_invalid")
 			})
 		}
 	})
@@ -291,13 +291,7 @@ func TestAppSignInContinuesASessionUnderMFA(t *testing.T) {
 	res := app.signIn(t, f.email, f.password)
 	app.done(t, res)
 	session := res.(*api.SignInResponse)
-	publishMFAEnforced(t, f.project)
-	// The release check wants a passkey in every stored flow then.
-	flow := passwordPasskeyFlow(t)
-	flow.Name = passwordLoginFlowDefinition(defaultSchemaURL()).Name
-	published, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{FlowDefinition: flow}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(f.project.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, published, helpers.MustMarshal(t, published))
+	publishMFAPolicies(t, f.project)
 	deployWithOAuth(t, f.project.ID)
 
 	handle, cookie := f.authorize(t, signInOwnClient, nil)

@@ -793,8 +793,7 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 // its prefix, the few paths the server answers at the root and, until 1.0.0,
 // the root paths of the API's resources, which clients released before the
 // prefix call (ADR 077 §4). Their names are fixed: a client can only call an
-// operation it knows, so a resource added since needs no root rule, and
-// neither does `/flows`, which no client calls without the prefix. The OAuth
+// operation it knows, so a resource added since needs no root rule. The OAuth
 // server's paths are the server's too, and of `/.well-known/` the two
 // metadata documents an MCP client reads (ADR 092), not the website's
 // `security.txt`. Every other path is the website's, whose 404 answers what
@@ -849,7 +848,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/.well-known/oauth-authorization-server" + oauth.Prefix + "/proj_1",
 	}
 	for _, name := range []string{
-		"auth_attempts", "branding", "deployments", "events", "flow", "flow_definitions",
+		"auth_attempts", "branding", "deployments", "events",
 		"connections", "policies", "projects", "releases", "role_assignments", "schemas", "sessions",
 		"teams", "users", "variables",
 	} {
@@ -865,7 +864,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/robots.txt":                       "website",
 		"/.env":                             "website",
 		"/api":                              "website",
-		"/flows":                            "website",
+		"/flow_definitions":                 "website",
 		"/userss/x":                         "website",
 		"/idp/github":                       "website",
 		"/oauth":                            "website",
@@ -876,7 +875,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/schemas/v1/user-schema.json":      "schemas",
 		"/console/users":                    "console",
 		"/docs/reference/api":               "docs",
-		"/cloud/zitadel/api/v1/flows":       "cloud-functions",
+		"/cloud/zitadel/api/v1/sign_ins":    "cloud-functions",
 		"/telemetry/mixpanel/track":         "cloud-functions",
 	}
 	for path, want := range others {

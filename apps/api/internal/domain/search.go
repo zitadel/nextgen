@@ -13,12 +13,11 @@ import (
 type SearchResultType string
 
 const (
-	SearchResultTypeUser           SearchResultType = "user"
-	SearchResultTypeTeam           SearchResultType = "team"
-	SearchResultTypeSchema         SearchResultType = "schema"
-	SearchResultTypeFlowDefinition SearchResultType = "flow_definition"
-	SearchResultTypeIDP            SearchResultType = "connection"
-	SearchResultTypeApplication    SearchResultType = "application"
+	SearchResultTypeUser        SearchResultType = "user"
+	SearchResultTypeTeam        SearchResultType = "team"
+	SearchResultTypeSchema      SearchResultType = "schema"
+	SearchResultTypeIDP         SearchResultType = "connection"
+	SearchResultTypeApplication SearchResultType = "application"
 )
 
 const (

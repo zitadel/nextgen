@@ -575,7 +575,7 @@ describe("<zitadel-login> with identity providers", () => {
 
     it.each([
       ["att.invalid_state", 409],
-      ["flow.restart_required", 409],
+      ["rel.revoked", 409],
     ])("starts anew and says why when it ran out (%s)", async (code, status) => {
       mock.refuseNextSignInCall(status, { code, message: "The sign-in ended." });
 
@@ -601,7 +601,7 @@ describe("<zitadel-login> with identity providers", () => {
 
     it("starts anew only once when the new sign-in is refused too", async () => {
       const refuse = () =>
-        HttpResponse.json({ code: "flow.restart_required", message: "ended" }, { status: 409 });
+        HttpResponse.json({ code: "rel.revoked", message: "ended" }, { status: 409 });
       server.use(http.post("*/sign_ins/:id/verify", refuse), http.post("*/sign_ins", refuse));
 
       const { element, seen } = await resumeStale();

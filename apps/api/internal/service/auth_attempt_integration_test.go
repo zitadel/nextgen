@@ -21,7 +21,6 @@ func newAuthAttemptServiceForIntegration(v2Pool service.StatementPool) service.A
 	return service.NewAuthAttemptService(
 		v2Pool,
 		service.SessionStatementsResolver{Pool: v2Pool},
-		service.UserStatementsLookup{Pool: v2Pool},
 		service.StatementsUserRefResolver{Pool: v2Pool},
 		nil,
 		nil,
@@ -59,9 +58,7 @@ func TestAuthAttemptService_VerifyProof_integration(t *testing.T) {
 			ProjectID:   projectID,
 			AttemptID:   attemptID,
 			ChallengeID: challengeID,
-			// The direct-API proof: the flow path needs a stored schema to scope
-			// its lookup, and this bare project holds none.
-			Proof: service.UserProof{LoginName: "ghost@example.com"},
+			Proof:       service.UserProof{LoginName: "ghost@example.com"},
 		})
 		require.ErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
 
@@ -82,7 +79,7 @@ func TestAuthAttemptService_VerifyProof_integration(t *testing.T) {
 			ProjectID:   projectID,
 			AttemptID:   attemptID,
 			ChallengeID: "ch_does_not_exist",
-			Proof:       service.UserProof{AttributeName: "email", LoginName: "alice@example.com"},
+			Proof:       service.UserProof{LoginName: "alice@example.com"},
 		})
 		require.ErrorIs(t, err, domain.ErrAuthAttemptStaleChallenge())
 
@@ -95,8 +92,7 @@ func TestAuthAttemptService_VerifyProof_integration(t *testing.T) {
 	})
 }
 
-// createIntegrationUser stores a user the flow's identifier lookup finds by
-// email.
+// createIntegrationUser stores a user the login name lookup finds by email.
 func createIntegrationUser(t *testing.T, projectID, userID, email string) {
 	t.Helper()
 	action := newRegistrationCreateUserAction(t, projectID, userID, email)
@@ -106,7 +102,7 @@ func createIntegrationUser(t *testing.T, projectID, userID, email string) {
 	}))
 }
 
-// A flow submit works from the attempt it read when it started (the request's
+// A call works from the attempt it read when it started (the request's
 // attempt cache). When another request verified a credential for the
 // attempt's user since, that read is stale: the in-memory check that the user
 // cannot change once authenticated passes on it. The write's own guard must
@@ -127,6 +123,7 @@ func TestAuthAttemptService_StaleReadCannotChangeTheUser_integration(t *testing.
 			"$schema": "https://json-schema.org/draft/2020-12/schema",
 			"$id": "` + registrationTestSchemaURL + `",
 			"type": "object",
+			"x-identifier": "email",
 			"properties": {"email": {"type": "string", "format": "email", "x-unique": "project"}}
 		}`),
 	}
@@ -158,11 +155,7 @@ func TestAuthAttemptService_StaleReadCannotChangeTheUser_integration(t *testing.
 		ProjectID:   projectID,
 		AttemptID:   attempt.ID,
 		ChallengeID: challenge.GetID(),
-		Proof: service.UserProof{
-			AttributeName: "email",
-			UserSchemaURL: schema.URL,
-			LoginName:     "other@example.com",
-		},
+		Proof:       service.UserProof{LoginName: "other@example.com"},
 	})
 	require.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
 	assert.Contains(t, err.Error(), "The user must not be changed after it was authenticated.")

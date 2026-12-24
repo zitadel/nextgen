@@ -1,20 +1,13 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 
-import {
-  BRANDING_DESIGNS,
-  getDefaultBrandingConfig,
-  getDefaultLoginFlow,
-  SETUP_PRESETS,
-  SETUP_USE_CASES,
-} from "./defaults.js";
+import { BRANDING_DESIGNS, getDefaultBrandingConfig, SETUP_USE_CASES } from "./defaults.js";
 import {
   BRANDING_FILE_SCHEMA_REF,
-  FLOW_FILE_SCHEMA_REF,
   META_SCHEMA_DIR,
   metaSchemaFiles,
   POLICY_FILE_SCHEMA_REF,
@@ -41,7 +34,6 @@ function collectRefs(node: unknown, refs: string[] = []): string[] {
 describe("meta-schemas", () => {
   it("exposes the dialect files", () => {
     expect(metaSchemaFiles().map((f) => f.name)).toEqual([
-      "flow-definition.json",
       "user-schema.json",
       "user-property.json",
       "property-name.json",
@@ -82,26 +74,6 @@ describe("meta-schemas", () => {
       properties: Record<string, { enum?: unknown[] }>;
     };
     expect(project.properties.useCase?.enum).toEqual([...SETUP_USE_CASES]);
-  });
-
-  it("the flow $schema ref resolves from .zitadel/flows/ into the meta dir", () => {
-    expect(META_SCHEMA_DIR).toBe(".zitadel/meta");
-    expect(join(".zitadel/flows", FLOW_FILE_SCHEMA_REF)).toBe(
-      join(META_SCHEMA_DIR, "flow-definition.json"),
-    );
-  });
-
-  // The whole point of shipping the meta-schema: it must accept the exact
-  // files that carry the `$schema` pointer at it. A dialect drift here means
-  // editors flag every scaffolded flow as invalid.
-  it("validates every scaffolded preset flow", () => {
-    const ajv = new Ajv2020({ strict: false });
-    const flowSchema = metaSchemaFiles().find((f) => f.name === "flow-definition.json");
-    const check = ajv.compile(flowSchema?.body as object);
-    for (const preset of SETUP_PRESETS) {
-      const flow = getDefaultLoginFlow({ preset });
-      expect(check(flow), `${preset}: ${JSON.stringify(check.errors)}`).toBe(true);
-    }
   });
 
   // The branding dialect shares one definition between the light and dark
@@ -217,163 +189,6 @@ describe("meta-schemas", () => {
     }
   });
 
-  it("accepts an explicit `action: null` transition, as the OpenAPI contract does", () => {
-    const ajv = new Ajv2020({ strict: false });
-    const flowSchema = metaSchemaFiles().find((f) => f.name === "flow-definition.json");
-    const check = ajv.compile(flowSchema?.body as object);
-    const flow = getDefaultLoginFlow() as unknown as {
-      steps: Array<{
-        transitions?: Record<string, { target: string; action?: string | null }>;
-      }>;
-    };
-    const step = flow.steps.find((s) => s.transitions && Object.keys(s.transitions).length > 0);
-    const transition = Object.values(step?.transitions ?? {})[0];
-    if (!transition) throw new Error("fixture flow has no transitions");
-    // `action: null` means "current flow" — the wire contract marks the enum
-    // nullable, so the editor-facing dialect must not flag it.
-    transition.action = null;
-    expect(check(flow), JSON.stringify(check.errors)).toBe(true);
-    // The enum still constrains real values.
-    (transition as { action: unknown }).action = "warp";
-    expect(check(flow)).toBe(false);
-  });
-
-  // Step and transition shapes the engine can never run are rejected by the
-  // dialect too, so an editor flags them before plan does.
-  it("rejects step and transition shapes the engine cannot run", () => {
-    const ajv = new Ajv2020({ strict: false });
-    const flowSchema = metaSchemaFiles().find((f) => f.name === "flow-definition.json");
-    const check = ajv.compile(flowSchema?.body as object);
-    const withStep = (step: Record<string, unknown>): object => {
-      const flow = getDefaultLoginFlow() as unknown as {
-        steps: object[];
-      };
-      flow.steps.push({ name: "extra", ...step });
-      return flow;
-    };
-    const provider = "google";
-    const providers = (n: number): string[] => Array.from({ length: n }, (_, i) => `idp-${i}`);
-    const cases: Array<[string, Record<string, unknown>, boolean]> = [
-      ["sso_providers without transitions", { sso_providers: [provider] }, false],
-      [
-        "sso_providers without an sso_authenticated transition",
-        { sso_providers: [provider], transitions: { submit: { target: "extra" } } },
-        false,
-      ],
-      [
-        "sso_providers with an sso_authenticated transition",
-        { sso_providers: [provider], transitions: { sso_authenticated: { target: "extra" } } },
-        true,
-      ],
-      [
-        "twenty sso_providers",
-        { sso_providers: providers(20), transitions: { sso_authenticated: { target: "extra" } } },
-        true,
-      ],
-      [
-        "twenty-one sso_providers",
-        { sso_providers: providers(21), transitions: { sso_authenticated: { target: "extra" } } },
-        false,
-      ],
-      [
-        "terminal step with actions",
-        { complete: "show", actions: [{ name: "submit", kind: "submit" }] },
-        false,
-      ],
-      [
-        "terminal step with transitions",
-        { complete: "show", transitions: { submit: { target: "extra" } } },
-        false,
-      ],
-      ["terminal step with empty lists", { complete: "show", fields: [], actions: [] }, true],
-      ["non-terminal step with nothing", {}, false],
-      ["non-terminal step with only empty lists", { fields: [], actions: [] }, false],
-      [
-        "non-terminal step with only an sso_authenticated transition",
-        { transitions: { sso_authenticated: { target: "extra" } } },
-        true,
-      ],
-      ["non-terminal step with fields", { fields: ["email"] }, true],
-      [
-        "transition with both purpose and action",
-        {
-          fields: ["email"],
-          transitions: { submit: { target: "extra", purpose: "login", action: "switch" } },
-        },
-        false,
-      ],
-      [
-        "transition with purpose and a null action",
-        {
-          fields: ["email"],
-          transitions: { submit: { target: "extra", purpose: "login", action: null } },
-        },
-        true,
-      ],
-      [
-        "sso_authenticated with a purpose",
-        {
-          fields: ["email"],
-          transitions: { sso_authenticated: { target: "extra", purpose: "register" } },
-        },
-        false,
-      ],
-      [
-        "sso_user_not_found with an action",
-        {
-          fields: ["email"],
-          transitions: { sso_user_not_found: { target: "extra", action: "switch" } },
-        },
-        false,
-      ],
-      [
-        "sso outcomes with a null purpose and action",
-        {
-          fields: ["email"],
-          transitions: {
-            sso_authenticated: { target: "extra", purpose: null, action: null },
-            sso_user_not_found: { target: "extra", purpose: null, action: null },
-          },
-        },
-        true,
-      ],
-      [
-        "user_already_exists with a purpose",
-        {
-          fields: ["email"],
-          transitions: { user_already_exists: { target: "extra", purpose: "login" } },
-        },
-        true,
-      ],
-      [
-        "transition with a purpose and no target",
-        { fields: ["email"], transitions: { submit: { purpose: "register" } } },
-        true,
-      ],
-      [
-        "transition with neither a target nor a purpose",
-        { fields: ["email"], transitions: { submit: {} } },
-        false,
-      ],
-      [
-        "transition with an empty target and a purpose",
-        { fields: ["email"], transitions: { submit: { target: "", purpose: "register" } } },
-        false,
-      ],
-      [
-        "transition with a null purpose and no target",
-        { fields: ["email"], transitions: { submit: { purpose: null } } },
-        false,
-      ],
-    ];
-    for (const [name, step, valid] of cases) {
-      expect(check(withStep(step)), `${name}: ${JSON.stringify(check.errors)}`).toBe(valid);
-    }
-  });
-
-  // The dialect is what an editor validates against, so the property-name
-  // rule has to hold in a plain JSON Schema validator, not just in the
-  // server's Go one.
   it("constrains user schema property names at every level", () => {
     const ajv = new Ajv2020({ strict: false, validateFormats: false });
     for (const file of metaSchemaFiles()) {
@@ -427,7 +242,7 @@ describe("meta-schemas", () => {
     expect(check({ liquid_template: { $file: "" } })).toBe(false);
     expect(check({ liquid_template: { $file: "./login.liquid", extra: 1 } })).toBe(false);
     expect(check({ liquid_template_file: "./login.liquid" })).toBe(false);
-    // Unknown keys are dialect errors, like the flow dialect.
+    // Unknown keys are dialect errors, like in the policy dialect.
     expect(check({ not_a_branding_key: true })).toBe(false);
     // Asset URLs are https by default at the dialect level too — editors flag
     // what the server's save gate would reject. Scheme matching is
@@ -487,58 +302,21 @@ describe("meta-schemas", () => {
     );
   });
 
-  it("rejects the pre-array actions dialect and unknown keys", () => {
-    const ajv = new Ajv2020({ strict: false });
-    const flowSchema = metaSchemaFiles().find((f) => f.name === "flow-definition.json");
-    const check = ajv.compile(flowSchema?.body as object);
-    const flow = getDefaultLoginFlow() as unknown as {
-      steps: Array<{ actions?: unknown }>;
-    };
-    // Old dialect: actions keyed by name instead of an ordered array.
-    const [entry] = flow.steps;
-    if (entry) {
-      entry.actions = { submit: { primary: true } };
-    }
-    expect(check(flow)).toBe(false);
-
-    const withUnknown = {
-      ...getDefaultLoginFlow(),
-      not_a_flow_key: true,
-    };
-    expect(check(withUnknown)).toBe(false);
-  });
-
   // The dialect must also accept the raw files this package ships from disk
-  // (placeholders included): editors validate scaffolded flow and schema
-  // files against these specs, so a divergence between the dialect and the
+  // (placeholders included): editors validate scaffolded schema files
+  // against these specs, so a divergence between the dialect and the
   // real config shape lights up every valid file as an error. $ref-registered
   // compilation exercises the cross-file references (user-schema →
   // auth-methods → auth-method) that standalone compiles skip.
-  describe("dialect accepts the shipped defaults and presets", () => {
+  describe("dialect accepts the shipped defaults", () => {
     const defaultsDir = join(packageRoot, "defaults");
-    const presetDirs = readdirSync(join(defaultsDir, "presets"));
-    const flowFiles = [
-      "default-login.json",
-      ...presetDirs.map((p) => join("presets", p, "login.json")),
-    ];
-    const userSchemaFiles = [
-      "default-human-user.json",
-      ...presetDirs.map((p) => join("presets", p, "human-user.json")),
-    ];
 
     const ajv = new Ajv2020({ strict: false, allErrors: true });
     for (const file of metaSchemaFiles()) ajv.addSchema(file.body, file.name);
-    const validateFlow = ajv.compile({ $ref: "flow-definition.json" });
     const validateUserSchema = ajv.compile({ $ref: "user-schema.json" });
 
-    it.each(flowFiles)("flow file %s validates", (file) => {
-      const body = JSON.parse(readFileSync(join(defaultsDir, file), "utf8")) as object;
-      const valid = validateFlow(body);
-      expect(validateFlow.errors ?? [], `${file} violates flow-definition.json`).toEqual([]);
-      expect(valid).toBe(true);
-    });
-
-    it.each(userSchemaFiles)("user schema %s validates", (file) => {
+    it("the default user schema validates", () => {
+      const file = "default-human-user.json";
       const body = JSON.parse(readFileSync(join(defaultsDir, file), "utf8")) as object;
       const valid = validateUserSchema(body);
       expect(validateUserSchema.errors ?? [], `${file} violates user-schema.json`).toEqual([]);

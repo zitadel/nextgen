@@ -239,7 +239,7 @@ export function createSignInMock({
     if (requestId !== undefined && !request) {
       throw refusal(
         400,
-        "flow.auth_request_invalid",
+        "sign_in.auth_request_invalid",
         "this sign-in request expired or was opened in another browser",
       );
     }
@@ -623,7 +623,7 @@ export function createSignInMock({
     if (!consentGrantAccepted(request.scopes ?? [], scopes)) {
       throw refusal(
         400,
-        "flow.consent_scopes_invalid",
+        "sign_in.consent_scopes_invalid",
         "the granted scopes must be some of the requested ones, with at least one API scope",
       );
     }

@@ -18,7 +18,6 @@
     "dist",
     "defaults/*.json",
     "defaults/*.md",
-    "defaults/presets/*/*.json",
     "defaults/branding/*/*.liquid",
     "meta-schemas/*.json",
     "LICENSE"
@@ -75,11 +74,6 @@
       "types": "./dist/normalize.d.mts",
       "import": "./dist/normalize.mjs"
     },
-    "./validate": {
-      "@zitadel/source": "./src/validation/index.ts",
-      "types": "./dist/validate.d.mts",
-      "import": "./dist/validate.mjs"
-    },
     "./meta-schemas": {
       "@zitadel/source": "./src/meta-schemas.ts",
       "types": "./dist/meta-schemas.d.mts",
@@ -96,7 +90,6 @@
       "import": "./dist/template-tags.mjs"
     },
     "./defaults/default-human-user.json": "./defaults/default-human-user.json",
-    "./defaults/default-login.json": "./defaults/default-login.json",
     "./defaults/branding/*": "./defaults/branding/*",
     "./package.json": "./package.json",
     "./bootstrap-user": {

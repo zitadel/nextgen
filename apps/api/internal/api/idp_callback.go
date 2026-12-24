@@ -24,9 +24,9 @@ const (
 )
 
 // ssoCallbackProcessor is the service half of the callback route
-// ([service.FlowSSOCallback]).
+// ([service.SSOCallback]).
 type ssoCallbackProcessor interface {
-	Process(ctx context.Context, in service.FlowSSOCallbackInput) (service.FlowSSOCallbackOutput, error)
+	Process(ctx context.Context, in service.SSOCallbackInput) (service.SSOCallbackOutput, error)
 }
 
 // IDPCallbackHandler answers the provider's redirect on [IDPCallbackPattern]. It
@@ -56,7 +56,7 @@ func (h *IDPCallbackHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	query := r.URL.Query()
-	in := service.FlowSSOCallbackInput{
+	in := service.SSOCallbackInput{
 		ConnectionSlug:   r.PathValue(idpCallbackSlugWildcard),
 		State:            query.Get("state"),
 		Code:             query.Get("code"),
@@ -66,7 +66,7 @@ func (h *IDPCallbackHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Issuer:           query.Get("iss"),
 	}
 	// The cookie name depends on the scheme of this request, the same way the
-	// submit chose it (see ssoBindingCookieName); a missing cookie stays "",
+	// login page's call chose it (see ssoBindingCookieName); a missing cookie stays "",
 	// which never matches the record.
 	if cookie, err := r.Cookie(ssoBindingCookieName(cookieSecureFromContext(ctx))); err == nil {
 		in.BindingNonce = cookie.Value
@@ -75,16 +75,15 @@ func (h *IDPCallbackHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	out, err := h.callback.Process(ctx, in)
 	if out.Failure != nil {
-		// The ceremony failed and the step shows the key; the cause is the
+		// The ceremony failed and the login page says so; the cause is the
 		// operator's, logged whatever the answer below, even when storing
-		// the key failed too. An internal cause is a bug in the process, not
-		// an outcome of the ceremony.
+		// the outcome failed too. An internal cause is a bug in the process,
+		// not an outcome of the ceremony.
 		level := slog.LevelWarn
-		if errors.Is(out.Failure.Cause, domain.ErrInternal(nil)) {
+		if errors.Is(out.Failure, domain.ErrInternal(nil)) {
 			level = slog.LevelError
 		}
-		errlog.LogLevel(ctx, level, out.Failure.Cause,
-			slog.String("step_error", out.Failure.Key),
+		errlog.LogLevel(ctx, level, out.Failure,
 			slog.String("project_id", out.ProjectID),
 			slog.String("slug", out.Slug),
 		)
@@ -95,7 +94,7 @@ func (h *IDPCallbackHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		// A ceremony failure is answered with a step error; what reaches here
+		// A ceremony failure is answered on the login page; what reaches here
 		// is a bug in the process, logged with its cause before the
 		// cause-free page.
 		errlog.LogFault(ctx, err)

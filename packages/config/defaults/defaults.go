@@ -10,14 +10,8 @@ import _ "embed"
 // DEFAULT_BUILTIN_SCHEMA_BASE in packages/config/src/defaults.ts.
 const DefaultBuiltinSchemaBase = "https://zitadel.com/schemas/v1"
 
-// DefaultFlowSchemaURI is the canonical flow definition authoring schema URI.
-const DefaultFlowSchemaURI = DefaultBuiltinSchemaBase + "/flow-definition.json"
-
 //go:embed default-human-user.json
 var defaultHumanUserSchema []byte
-
-//go:embed default-login.json
-var defaultLoginFlowDefinition []byte
 
 //go:embed default-password-policy.json
 var defaultPasswordPolicy []byte
@@ -25,20 +19,9 @@ var defaultPasswordPolicy []byte
 //go:embed default-user-create-policy.json
 var defaultUserCreatePolicy []byte
 
-//go:embed README-schemas.md
-var schemasReadme []byte
-
-//go:embed README-flows.md
-var flowsReadme []byte
-
 // DefaultHumanUserSchema returns a copy of the default human user schema template.
 func DefaultHumanUserSchema() []byte {
 	return append([]byte(nil), defaultHumanUserSchema...)
-}
-
-// DefaultLoginFlowDefinition returns a copy of the default login flow template.
-func DefaultLoginFlowDefinition() []byte {
-	return append([]byte(nil), defaultLoginFlowDefinition...)
 }
 
 // DefaultPasswordPolicy returns a copy of the recommended password policy:
@@ -54,16 +37,4 @@ func DefaultPasswordPolicy() []byte {
 // nothing.
 func DefaultUserCreatePolicy() []byte {
 	return append([]byte(nil), defaultUserCreatePolicy...)
-}
-
-// SchemasReadme returns the README content the CLI copies to
-// `.zitadel/schemas/README.md` when it creates a project.
-func SchemasReadme() []byte {
-	return append([]byte(nil), schemasReadme...)
-}
-
-// FlowsReadme returns the README content the CLI copies to
-// `.zitadel/flows/README.md` when it creates a project.
-func FlowsReadme() []byte {
-	return append([]byte(nil), flowsReadme...)
 }

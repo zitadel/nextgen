@@ -164,9 +164,9 @@ func TestBuildHTTPMuxRoutesThePrefixTheProbesAndTheRootAlias(t *testing.T) {
 		reaches             string // the path the mount receives, when not path
 	}{
 		{method: http.MethodGet, path: "/api/v1/projects/proj_1/users/me", mount: "api"},
-		{method: http.MethodPost, path: "/api/v1/projects/proj_1/flows", mount: "api"},
+		{method: http.MethodPost, path: "/api/v1/projects/proj_1/sign_ins", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1/platform/users/me/projects", mount: "api"},
-		{method: http.MethodGet, path: "/api/v1/projects/proj_1/flow_definitions", mount: "api"},
+		{method: http.MethodGet, path: "/api/v1/projects/proj_1/releases", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1/livez", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1/", mount: "api"},
@@ -178,7 +178,7 @@ func TestBuildHTTPMuxRoutesThePrefixTheProbesAndTheRootAlias(t *testing.T) {
 		{method: http.MethodPost, path: "/livez", mount: "probes"},
 
 		{method: http.MethodGet, path: "/projects/proj_1/users/me", mount: "root", deprecated: true},
-		{method: http.MethodPost, path: "/projects/proj_1/flows", mount: "root", deprecated: true},
+		{method: http.MethodPost, path: "/projects/proj_1/sign_ins", mount: "root", deprecated: true},
 		{method: http.MethodGet, path: "/projects/proj_1/sessions/me", mount: "root", deprecated: true},
 		{method: http.MethodOptions, path: "/projects/proj_1/users/me", mount: "root"},
 		{method: http.MethodPost, path: "/projects/proj_1/sessions/me/csrf", mount: "root"},
@@ -395,11 +395,11 @@ func TestBuildHTTPMuxServesNoSharedIDPCallback(t *testing.T) {
 
 // slugRecorder is the callback's service half, recording what the handler
 // read from the request.
-type slugRecorder struct{ in service.FlowSSOCallbackInput }
+type slugRecorder struct{ in service.SSOCallbackInput }
 
-func (s *slugRecorder) Process(_ context.Context, in service.FlowSSOCallbackInput) (service.FlowSSOCallbackOutput, error) {
+func (s *slugRecorder) Process(_ context.Context, in service.SSOCallbackInput) (service.SSOCallbackOutput, error) {
 	s.in = in
-	return service.FlowSSOCallbackOutput{ReturnTarget: "https://app.example.com/login"}, nil
+	return service.SSOCallbackOutput{ReturnTarget: "https://app.example.com/login"}, nil
 }
 
 // The real handler behind the production chain: a middleware that rebuilt the
@@ -594,21 +594,20 @@ func TestBuildHTTPMuxHandsTheAPITheLoopbackSessionCookie(t *testing.T) {
 	}
 }
 
-// The flow and sign-in handlers read the browser's cookies only through
-// api.WithFlowCookies, api.WithSignInCookies and api.WithBrowserSessionCookie:
-// a chain without the first two refuses every flow and sign-in but a new one,
-// and without the last a signed-in browser always gets the login page. The
-// session cookie is read after api.WithLoopbackSessionCookie gave a loopback
+// The sign-in handlers read the browser's cookies only through
+// api.WithSignInCookies and api.WithBrowserSessionCookie: a chain without the
+// first refuses every sign-in but a new one, and without the last a signed-in
+// browser always gets the login page. The session cookie is read after api.WithLoopbackSessionCookie gave a loopback
 // cookie its canonical name. Pinned so none can drop out of the chain or move
 // above it unnoticed.
-func TestBuildHTTPMuxHandsTheFlowsTheBrowsersCookies(t *testing.T) {
+func TestBuildHTTPMuxHandsTheSignInsTheBrowsersCookies(t *testing.T) {
 	t.Parallel()
-	var flow, session string
+	var session string
 	var signIns []*http.Cookie
 	mux, err := buildHTTPMux(uiConfig(false), idgen.NewULID(),
 		doubleServers(t, func(string) http.HandlerFunc {
 			return func(w http.ResponseWriter, r *http.Request) {
-				flow, session = api.FlowCookie(r.Context(), "flow_1"), api.BrowserSessionCookie(r.Context())
+				session = api.BrowserSessionCookie(r.Context())
 				signIns = api.SignInCookies(r.Context())
 				w.WriteHeader(http.StatusTeapot)
 			}
@@ -619,14 +618,13 @@ func TestBuildHTTPMuxHandsTheFlowsTheBrowsersCookies(t *testing.T) {
 	require.NoError(t, err)
 
 	// Under the prefix and at the root alias (ADR 077).
-	for _, path := range []string{"/api/v1/flows", "/flows"} {
-		flow, session, signIns = "", "", nil
+	for _, path := range []string{"/api/v1/projects/proj_1/sign_ins", "/projects/proj_1/sign_ins"} {
+		session, signIns = "", nil
 		req := httptest.NewRequest(http.MethodPost, "http://localhost:8080"+path, nil)
-		req.Header.Set("Cookie", api.FlowCookieName("flow_1")+"=sealed; _zsignin_att_1=signed; zitadel_session=tok")
+		req.Header.Set("Cookie", "_zsignin_att_1=signed; zitadel_session=tok")
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		require.Equal(t, http.StatusTeapot, rec.Code, "%s must reach the API handler", path)
-		assert.Equal(t, "sealed", flow, "the flow's cookie reaches the handler at %s", path)
 		require.Len(t, signIns, 1, "the sign-in's cookie reaches the handler at %s", path)
 		assert.Equal(t, "signed", signIns[0].Value)
 		assert.Equal(t, "tok", session, "the loopback session cookie reaches the handler at %s", path)

@@ -8,9 +8,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/ianlancetaylor/jsonschema"
-
-	"github.com/zitadel/nextgen/api/openapi/endpoints/flow_definitions"
 	"github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
@@ -23,7 +20,7 @@ const projectFieldCreatedAt = "created_at"
 // ProjectService is the project use-case surface.
 type ProjectService interface {
 	// Create generates a new project with server-minted secrets and persists it.
-	// If seedDefaults is true, server fallback schema and flow resources are
+	// If seedDefaults is true, the server's fallback user schema is
 	// created with the project for non-CLI creation paths.
 	// Returns the stored project including timestamps.
 	Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
@@ -204,7 +201,7 @@ func (s *projectService) CreateWithID(ctx context.Context, id, name string, orig
 }
 
 // create stores a new project with its keys, the project secret's assignment
-// and, unless seedDefaults is false, the default schema and flows, in one
+// and, unless seedDefaults is false, the default user schema, in one
 // transaction. own, when set, runs in that transaction after the project
 // exists and attaches it to its owner; its error rolls the project back.
 func (s *projectService) create(ctx context.Context, project *domain.Project, seedDefaults bool, own func(context.Context, AllStatements, *domain.Project) error) (_ *domain.Project, err error) {
@@ -264,15 +261,7 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 			return emitProjectCreated(ctx, tx.Statements(), project)
 		}
 
-		userschema, err := s.createDefaultUserSchemas(ctx, tx.Statements(), project.ID)
-		if err != nil {
-			return err
-		}
-		userSchema, err := userschema.Document()
-		if err != nil {
-			return domain.ErrInternal(err).WithMessage("failed to parse default user schema")
-		}
-		if err := s.createDefaultLoginFlowDefinitions(ctx, tx.Statements(), project.ID, userSchema); err != nil {
+		if err := s.createDefaultUserSchemas(ctx, tx.Statements(), project.ID); err != nil {
 			return err
 		}
 		return emitProjectCreated(ctx, tx.Statements(), project)
@@ -280,7 +269,7 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 
 	if err != nil {
 		err = mapStorageError(err)
-		// Callback failures are already domain errors (create/schema/flow). Only
+		// Callback failures are already domain errors (create/schema). Only
 		// wrap unexpected commit/infrastructure failures as commit errors.
 		if de, ok := errors.AsType[domain.Error](err); ok {
 			return nil, de
@@ -290,44 +279,19 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 	return project, nil
 }
 
-func (s *projectService) createDefaultUserSchemas(ctx context.Context, stmts AllStatements, projectID string) (*domain.JSONSchema, error) {
+func (s *projectService) createDefaultUserSchemas(ctx context.Context, stmts AllStatements, projectID string) error {
 	schemabs := schemas.DefaultHumanUserSchema(s.serverURL)
 	schema, err := domain.NewJSONSchema(projectID, schemabs)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err = s.schemaValidator.ValidateAgainstMetaSchema(schemabs); err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("default human user schema invalid")
+		return domain.ErrInternal(err).WithMessage("default human user schema invalid")
 	}
 	if err := stmts.CreateJSONSchema(ctx, schema); err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to save default human schema to project")
+		return domain.ErrInternal(err).WithMessage("failed to save default human schema to project")
 	}
-	if err := emitSchemaCreated(ctx, stmts, schema); err != nil {
-		return nil, err
-	}
-	return schema, nil
-}
-
-func (s *projectService) createDefaultLoginFlowDefinitions(ctx context.Context, stmts AllStatements, projectID string, userSchema *jsonschema.Schema) error {
-	flowDefs, err := flow_definitions.DefaultLoginFlowDefinitions(s.serverURL, projectID)
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to retrieve default flow definition")
-	}
-	for _, flowDef := range flowDefs {
-		_, err = domain.ValidateFlowDefinition(userSchema, *flowDef)
-		if err != nil {
-			return domain.ErrInternal(err).WithMessage("default login flow definition is invalid")
-		}
-
-		err = stmts.CreateFlowDefinition(ctx, flowDef)
-		if err != nil {
-			return domain.ErrInternal(err).WithMessage("failed to save default login flow definition to project")
-		}
-		if err := emitFlowdefCreated(ctx, stmts, flowDef); err != nil {
-			return err
-		}
-	}
-	return nil
+	return emitSchemaCreated(ctx, stmts, schema)
 }
 
 func emitProjectCreated(ctx context.Context, stmts EventStatements, project *domain.Project) error {
@@ -368,17 +332,6 @@ func emitSchemaCreated(ctx context.Context, stmts EventStatements, schema *domai
 		EntityType: "json_schema",
 		EntityID:   schema.URL,
 		Payload:    domain.SchemaCreatedPayloadSnapshot(schema),
-	})
-}
-
-func emitFlowdefCreated(ctx context.Context, stmts EventStatements, flowDef *domain.FlowDefinition) error {
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
-		Type:       domain.EventTypeFlowdefCreated,
-		Category:   domain.EventCategoryAdmin,
-		ProjectID:  flowDef.ProjectID,
-		EntityType: "flow_definition",
-		EntityID:   flowDef.ID,
-		Payload:    domain.FlowdefPayloadSnapshot(flowDef),
 	})
 }
 

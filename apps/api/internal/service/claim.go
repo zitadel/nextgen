@@ -434,7 +434,7 @@ func (s *claimService) Window(ctx context.Context, projectID, challengeID string
 	}
 	// Bind only after the challenge resolves so a made-up project ID writes
 	// no request.api, and join its chain before the response is observed.
-	audit.BindPublicRequest(ctx, projectID, "", "")
+	audit.BindPublicRequest(ctx, projectID, "")
 	audit.JoinCorrelation(ctx, challenge.CorrelationID)
 	project, err := stmts.GetProjectByID(ctx, projectID)
 	if err != nil {

@@ -25,8 +25,7 @@ properties:
     maxLength: 256
     description: |
       The type of user this schema describes. This is a customer-chosen name.
-      Every revision of a schema shares its `objectType`, and flow
-      definitions name the schema they operate on by it.
+      Every revision of a schema shares its `objectType`.
     example: human-user
   kind:
     type: string
@@ -50,8 +49,7 @@ properties:
       Required when an authentication method that needs identifier-first
       dispatch (password) is enabled. Passkey is exempt: discoverable
       credentials identify the user through the assertion itself, so
-      passkey-only and API-managed schemas may designate nothing. Flows using
-      identifier-first passkey are validated at the flow level instead.
+      passkey-only and API-managed schemas may designate nothing.
     example: email
   x-display:
     type: array

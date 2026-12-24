@@ -79,10 +79,8 @@ type Harness struct {
 
 	schemaService         dependency[*service.SchemaService]
 	sessionService        dependency[service.SessionService]
-	flowService           dependency[service.FlowService]
 	authAttemptService    dependency[service.AuthAttemptService]
 	projectService        dependency[service.ProjectService]
-	flowDefinitionService dependency[service.FlowDefinitionService]
 	userService           dependency[service.UserService]
 	teamService           dependency[*service.TeamService]
 	brandingService       dependency[*service.BrandingService]

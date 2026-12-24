@@ -255,8 +255,6 @@ var dualSchemeRequests = []struct {
 	{"team update", http.MethodPatch, "/projects/proj_1/teams/team_1", `{"name":"x"}`},
 	{"schemas list", http.MethodGet, "/projects/proj_1/schemas", ""},
 	{"schema get", http.MethodGet, "/projects/proj_1/schemas/schema_1", ""},
-	{"flow definitions list", http.MethodGet, "/projects/proj_1/flow_definitions", ""},
-	{"flow definition get", http.MethodGet, "/projects/proj_1/flow_definitions/fdef_1", ""},
 	{"branding list", http.MethodGet, "/projects/proj_1/branding", ""},
 	{"branding get", http.MethodGet, "/projects/proj_1/branding/brand_1", ""},
 	{"connections query", http.MethodPost, "/projects/proj_1/connections/query", `{}`},
@@ -291,8 +289,6 @@ func TestOgenErrorHandlerDualSchemeInvalidCookieStaysCredentialNeutral(t *testin
 		api.UpdateTeamOperation,
 		api.ListSchemasOperation,
 		api.GetSchemaOperation,
-		api.ListFlowDefinitionsOperation,
-		api.GetFlowDefinitionOperation,
 		api.ListBrandingOperation,
 		api.GetBrandingOperation,
 		api.QueryConnectionsOperation,
@@ -710,12 +706,12 @@ func TestErrorResponseUserAttributesInvalidIsRequestInvalid(t *testing.T) {
 	require.NotContains(t, string(body), "secret-value")
 
 	// Outside the /users endpoints no request body carries attributes, so a
-	// flow answers the failure as before.
-	flow := errorResponse(validationErr)
-	require.Equal(t, http.StatusBadRequest, flow.StatusCode)
-	require.Equal(t, api.ErrorCode(domain.ErrUserInvalid().Code), flow.Response.Code)
-	require.Equal(t, "user is not valid according to schema", flow.Response.Message)
-	require.False(t, flow.Response.Details.Set)
+	// sign-up answers the failure as before.
+	signUp := errorResponse(validationErr)
+	require.Equal(t, http.StatusBadRequest, signUp.StatusCode)
+	require.Equal(t, api.ErrorCode(domain.ErrUserInvalid().Code), signUp.Response.Code)
+	require.Equal(t, "user is not valid according to schema", signUp.Response.Message)
+	require.False(t, signUp.Response.Details.Set)
 }
 
 // The domain names attributes by key; the API names them by their path from

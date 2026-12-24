@@ -276,8 +276,8 @@ func challengePayloadToAPI(check domain.AuthChallenge) api.OptChallengeResponseP
 		// A pending enrollment renders in the passkey payload shape with the
 		// fields both ceremonies share (challenge, rp id). The full creation
 		// options are not modeled here: the payload union discriminates by
-		// method and `passkey` is taken by the assertion shape — the flow
-		// step and the management begin endpoint carry the real options.
+		// method and `passkey` is taken by the assertion shape: the sign-in
+		// calls and the management begin endpoint carry the real options.
 		return api.NewOptChallengeResponsePayload(api.ChallengeResponsePayload{
 			Type: api.PasskeyChallengePayloadChallengeResponsePayload,
 			PasskeyChallengePayload: api.PasskeyChallengePayload{

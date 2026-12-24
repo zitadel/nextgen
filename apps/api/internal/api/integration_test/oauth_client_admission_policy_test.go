@@ -63,16 +63,7 @@ func TestOAuthClientAdmissionPolicy(t *testing.T) {
 	}
 	signIn := func(t *testing.T, client documentClient) map[string]any {
 		t.Helper()
-		asked, cookie := client.consent(t)
-		done, _ := client.step(t, "/flows/"+asked.ID+"/submit", map[string]any{"action": "accept"}, cookie)
-		require.Equal(t, "redirect", done.Step.Complete)
-		answer, err := url.Parse(done.RedirectURI)
-		require.NoError(t, err)
-		f.exchange(t, signedIn{flowAnswer: done})
-		resp, tokens := client.token(t, url.Values{
-			"grant_type": {"authorization_code"}, "code": {answer.Query().Get("code")},
-			"redirect_uri": {client.redirectURI}, "code_verifier": {client.verifier},
-		})
+		resp, tokens := client.token(t, client.allowed(t, client.consent(t), nil))
 		require.Equal(t, http.StatusOK, resp.StatusCode, tokens)
 		return tokens
 	}

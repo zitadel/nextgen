@@ -30,7 +30,6 @@ func TestCatalogue_MatchesWhatIsRecorded(t *testing.T) {
 	metrics.RecordPasswordVerification(ctx, metrics.PasswordLogin, metrics.PasswordMatch, time.Millisecond)
 	metrics.RecordAuthOutcome(ctx, metrics.CheckPassword, metrics.AuthSuccess)
 	metrics.RecordKeyChainResolution(ctx, metrics.KeyKindMaster, time.Millisecond)
-	metrics.RecordFlowTransition(ctx, metrics.FlowSubmit, metrics.FlowStep)
 	metrics.RecordAuditInsert(ctx, metrics.AuditEvent, time.Millisecond)
 	metrics.RecordAuditEvents(ctx, "auth.token.revoked", 1)
 	metrics.RecordMCPToolCall(ctx, metrics.MCPCallSucceeded, metrics.MCPRevisionCanAsk)

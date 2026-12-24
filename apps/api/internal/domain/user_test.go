@@ -905,8 +905,8 @@ func TestNewPatchUser_NestedArraysAreCheckedOnce(t *testing.T) {
 	requireInvalidFields(t, err, string(want))
 }
 
-// A failure inside an array item is named, but no flow field can collect it,
-// so it does not read as a field the flow failed to ask for.
+// A failure inside an array item is named, but no login field can collect it,
+// so it does not read as a field the login failed to ask for.
 func TestValidationErrAttributeKey(t *testing.T) {
 	const schema = `{
 		"$schema": "https://json-schema.org/draft/2020-12/schema",

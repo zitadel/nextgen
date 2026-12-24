@@ -87,5 +87,5 @@ properties:
           The `name` of every scope the person ticked. The application gets no
           other. Required to `accept` when any scope reaches an API, and at least
           one of those has to be in it; anything else gets `400` with
-          `flow.consent_scopes_invalid`.
+          `sign_in.consent_scopes_invalid`.
         example: [user.read]

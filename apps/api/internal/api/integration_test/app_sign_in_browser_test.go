@@ -87,7 +87,7 @@ func answered(t *testing.T, resp *http.Response, raw []byte) *api.SignInResponse
 
 func (v *visitor) start(t *testing.T, body map[string]any) *api.SignInResponse {
 	t.Helper()
-	resp, raw := v.post(t, "/projects/"+v.project+"/sign_ins", body)
+	resp, raw := v.post(t, helpers.ProjectPath(v.project, "/sign_ins"), body)
 	return answered(t, resp, raw)
 }
 
@@ -98,7 +98,7 @@ func (v *visitor) verify(t *testing.T, attempt api.AttemptID, body map[string]an
 }
 
 func (v *visitor) verifyPath(attempt api.AttemptID) string {
-	return "/projects/" + v.project + "/sign_ins/" + string(attempt) + "/verify"
+	return helpers.ProjectPath(v.project, "/sign_ins/"+string(attempt)+"/verify")
 }
 
 // refused checks that the server takes the call no further.
@@ -382,40 +382,17 @@ func TestBrowserSignInFromASession(t *testing.T) {
 		token, body := f.token(t, signInOwnClient, sentBack(t, answer, signInOwnClient).Get("code"))
 		assert.Equal(t, http.StatusOK, token.StatusCode, body)
 	})
-}
 
-// TestBrowserSignInForAnotherApplication is the login page an OAuth client sent
-// the browser to.
-func TestBrowserSignInForAnotherApplication(t *testing.T) {
-	t.Parallel()
-	f := newSignInFixture(t)
-	app := f.loginOf()
-	proof := map[string]any{"identifier": f.email, "password": f.password}
-
-	t.Run("the person signs in, agrees, and goes back", func(t *testing.T) {
+	t.Run("it answers only for the person the application means", func(t *testing.T) {
 		t.Parallel()
-		handle, binding := f.authorize(t, signInPartnerClient, url.Values{"scope": {"user.read"}, "prompt": {"consent"}})
-		person := app.visitor(binding)
-		page := person.start(t, map[string]any{"auth_request_id": handle, "can": everyScreen})
-		assert.Equal(t, "Acme Reports", page.RequestedBy.Value.Name)
-		step := person.verify(t, page.AttemptID.Value, proof)
-		require.Equal(t, []api.SignInActionType{api.SignInActionTypeConsent}, actionTypes(step))
-		assert.False(t, step.HandoffToken.Set)
-		done := person.verify(t, page.AttemptID.Value, map[string]any{"consent": map[string]any{"decision": "accept"}})
-		code := sentBack(t, done, signInPartnerClient).Get("code")
-		app.signedIn(t, done)
-		token, body := f.token(t, signInPartnerClient, code)
-		assert.Equal(t, http.StatusOK, token.StatusCode, body)
-	})
-
-	t.Run("a request sent to another browser is not this one's", func(t *testing.T) {
-		t.Parallel()
-		handle, binding := f.authorize(t, signInOwnClient, nil)
-		signIns := "/projects/" + f.project.ID + "/sign_ins"
-		app.visitor().refused(t, signIns, map[string]any{"auth_request_id": handle}, http.StatusBadRequest, "flow.auth_request_invalid")
-		_, other := f.authorize(t, signInOwnClient, nil)
-		other.Name = binding.Name
-		app.visitor(other).refused(t, signIns, map[string]any{"auth_request_id": handle}, http.StatusBadRequest, "flow.auth_request_invalid")
+		_, session := signIn(t)
+		handle, binding := f.authorize(t, signInOwnClient, url.Values{"login_hint": {f.email}})
+		assert.NotEmpty(t, sentBack(t, f.open(t, handle, binding, session).SignInResponse, signInOwnClient).Get("code"))
+		handle, binding = f.authorize(t, signInOwnClient, url.Values{"login_hint": {"someone-else@example.com"}})
+		page := f.open(t, handle, binding, session)
+		require.Equal(t, api.SignInResponseStateInProgress, page.State)
+		assert.Equal(t, "someone-else@example.com", page.Actions[0].Identifier.Value.Value.Value)
+		assert.False(t, page.Actions[0].Identifier.Value.ReadOnly.Value, "the person may sign in as another")
 	})
 }
 

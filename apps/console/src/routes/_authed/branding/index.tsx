@@ -42,8 +42,7 @@ import {
 } from "@/features/branding/preview-options";
 
 export const Route = createFileRoute("/_authed/branding/")({
-  // Right after Login flows, whose screens it styles, as the design's
-  // single-level sidebar places it.
+  // Right after Authentication, whose screens it styles.
   staticData: {
     view: "none",
     scope: "project",

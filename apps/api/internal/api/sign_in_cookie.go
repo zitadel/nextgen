@@ -30,6 +30,30 @@ func signInCookiePrefix(secure bool) string {
 	return signInCookieName
 }
 
+type browserSessionCookieKey struct{}
+
+// WithBrowserSessionCookie lets the sign-in operations read the session cookie
+// the browser holds, which their security does not name: a live session answers
+// an authorization request without a sign-in (ADR 081 §8). It runs after
+// WithLoopbackSessionCookie, which gives a loopback cookie the canonical name.
+// Behind a chain without it every request asks for a sign-in.
+func WithBrowserSessionCookie(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie(sessionCookieName); err == nil && c.Value != "" {
+			r = r.WithContext(context.WithValue(r.Context(), browserSessionCookieKey{}, c.Value))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// BrowserSessionCookie is the session cookie the browser sent, or "". The
+// server's wiring test reads it too, to pin WithBrowserSessionCookie in the
+// API's chain.
+func BrowserSessionCookie(ctx context.Context) string {
+	value, _ := ctx.Value(browserSessionCookieKey{}).(string)
+	return value
+}
+
 type signInCookiesKey struct{}
 
 // WithSignInCookies lets the sign-in operations read the cookies of the

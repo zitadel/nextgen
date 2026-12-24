@@ -96,9 +96,9 @@ func cleanupProject(t testing.TB, stmts service.AllStatements, projectID string)
 
 // EnsurePlatformProject lazily creates the deployment's platform project
 // (ADR 046 §2) whose id is pinned on the handler and claim service. The
-// fixed-id proj_platform bootstrap only writes the project row — no keyset,
-// schemas, or flow definitions — so real logins against it are impossible; a
-// normal fully provisioned project stands in.
+// fixed-id proj_platform bootstrap only writes the project row — no keyset
+// and no schemas — so real logins against it are impossible; a normal fully
+// provisioned project stands in.
 //
 // It creates through the unwrapped service: this project is cached on the
 // harness and pinned on the handler for the whole run, so deleting it when the

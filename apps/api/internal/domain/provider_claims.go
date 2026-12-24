@@ -101,7 +101,7 @@ func (c ProviderClaims) property(path []string) (prop SchemaReader, ok bool) {
 
 // Prefill fills in what the provider said. A unique value it verified is read
 // only: the person is not asked whether they are who the provider says.
-func (c ProviderClaims) Prefill(fields []FlowField) []FlowField {
+func (c ProviderClaims) Prefill(fields []SignInField) []SignInField {
 	filled := slices.Clone(fields)
 	for i, field := range filled {
 		value, ok := maputil.GetNested[string](c.values, AttributeKey(field.Name).Nodes())
@@ -115,7 +115,7 @@ func (c ProviderClaims) Prefill(fields []FlowField) []FlowField {
 }
 
 // fixed reports a value the person may not change.
-func (c ProviderClaims) fixed(field FlowField) bool {
+func (c ProviderClaims) fixed(field SignInField) bool {
 	return field.Unique != AttributeUniquenessUnspecified && c.verified[AttributeKey(field.Name).Nodes()[0]]
 }
 
@@ -124,7 +124,7 @@ func (c ProviderClaims) fixed(field FlowField) bool {
 // the first of those they sent something else for. A claim the page did not
 // show is taken when the schema accepts it, and left out otherwise, because
 // the person could not correct it.
-func (c ProviderClaims) Merge(entered map[string]any, fields []FlowField) (attributes map[string]any, changed string) {
+func (c ProviderClaims) Merge(entered map[string]any, fields []SignInField) (attributes map[string]any, changed string) {
 	attributes = maps.Clone(entered)
 	if attributes == nil {
 		attributes = map[string]any{}
@@ -163,7 +163,7 @@ func (c ProviderClaims) Verified(path string, value any) bool {
 // schema accepts. An object is checked key by key. An object with no shown
 // field below it has to be valid as a whole, so an optional one the provider
 // sent incomplete is left out instead of blocking the account.
-func hiddenClaim(prop SchemaReader, path AttributeKey, value any, fields []FlowField) (any, bool) {
+func hiddenClaim(prop SchemaReader, path AttributeKey, value any, fields []SignInField) (any, bool) {
 	var shown, below bool
 	for _, f := range fields {
 		shown = shown || f.Name == string(path)

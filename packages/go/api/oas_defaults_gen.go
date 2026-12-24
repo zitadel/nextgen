@@ -84,14 +84,6 @@ func (s *ConnectionProvisioning) setDefaults() {
 }
 
 // setDefaults set default value of fields.
-func (s *CreateFlowRequest) setDefaults() {
-	{
-		val := bool(false)
-		s.DryRun.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
 func (s *CreateProjectRequest) setDefaults() {
 	{
 		val := bool(true)
@@ -104,58 +96,6 @@ func (s *CreateReleaseRequest) setDefaults() {
 	{
 		val := bool(false)
 		s.GitDirty.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *Field) setDefaults() {
-	{
-		val := bool(false)
-		s.Required.SetTo(val)
-	}
-	{
-		val := bool(false)
-		s.ReadOnly.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *FlowDefinitionStep) setDefaults() {
-	{
-		var defaultVal0 []string
-		s.Fields = defaultVal0
-	}
-	{
-		var defaultVal0 []StepAction
-		s.Actions = defaultVal0
-	}
-	{
-		var defaultVal0 []string
-		s.SSOProviders = defaultVal0
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *FlowStep) setDefaults() {
-	{
-		var defaultVal0 []Field
-		s.Fields = defaultVal0
-	}
-	{
-		var defaultVal0 []FlowStepAction
-		s.Actions = defaultVal0
-	}
-	{
-		var defaultVal0 []SSOProvider
-		s.SSOProviders = defaultVal0
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *FlowStepAction) setDefaults() {
-	{
-		val := bool(false)
-		s.Primary.SetTo(val)
 	}
 }
 
@@ -256,14 +196,6 @@ func (s *SignInField) setDefaults() {
 	{
 		val := bool(false)
 		s.ReadOnly.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *StepAction) setDefaults() {
-	{
-		val := bool(false)
-		s.Primary.SetTo(val)
 	}
 }
 

@@ -98,7 +98,7 @@ type resourceAccess struct {
 	// write it (requirePlatformConfigurationAdmin).
 	configuration bool
 	// signsIn marks configuration that decides who signs in and how: a
-	// schema, a flow, a branding, a policy, a variable, a release, an
+	// schema, a branding, a policy, a variable, a release, an
 	// identity provider and an application. On the reserved platform project
 	// a person writes it only as a platform admin, since an admin there
 	// who is not one could otherwise publish an identity provider and sign in
@@ -148,15 +148,6 @@ var schemaAccess = resourceAccess{
 	readMiss:      domain.ErrJSONSchemaNotFound,
 	writeMiss:     func() domain.Error { return domain.ErrJSONSchemaInvalid().WithDetails("project does not exist") },
 	denied:        domain.ErrJSONSchemaPermissionDenied,
-	configuration: true,
-	signsIn:       true,
-}
-
-var flowDefinitionAccess = resourceAccess{
-	kind:          domain.ResourceKindFlowDefinition,
-	readMiss:      domain.ErrFlowDefinitionNotFound,
-	writeMiss:     func() domain.Error { return domain.ErrFlowDefinitionInvalid("project does not exist", nil) },
-	denied:        domain.ErrFlowDefinitionPermissionDenied,
 	configuration: true,
 	signsIn:       true,
 }
@@ -852,13 +843,12 @@ func requireExpandScope(ctx context.Context, scope string, denied func() domain.
 // ceiling their grants do not lift (ADR 092 §8). A test holds the keys to the
 // spec's expands, so a new expand names its scope here.
 var expandScopes = map[string]string{
-	"deployment-expand/release":          "release.read",
-	"flow-definition-expand/user_schema": "schema.read",
-	"role-assignment-expand/principal":   "user.read",
-	"invitation-expand/inviter":          "user.read",
-	"schema-expand/in_use":               "user.read",
-	"user-expand/lifecycle_owner_team":   "team.read",
-	"user-expand/teams":                  "team_membership.read",
+	"deployment-expand/release":        "release.read",
+	"role-assignment-expand/principal": "user.read",
+	"invitation-expand/inviter":        "user.read",
+	"schema-expand/in_use":             "user.read",
+	"user-expand/lifecycle_owner_team": "team.read",
+	"user-expand/teams":                "team_membership.read",
 }
 
 // requireExpandCeiling refuses an expand to a token issued for a person

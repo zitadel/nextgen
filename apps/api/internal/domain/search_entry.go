@@ -3,11 +3,10 @@ package domain
 import (
 	"cmp"
 	"slices"
-	"strings"
 	"unicode"
 )
 
-// SearchEntry is what search finds a team, a user schema, a flow definition,
+// SearchEntry is what search finds a team, a user schema,
 // an identity provider connection or an application by (ADR 087 §5): the names a person knows it
 // by, and the reference a search answers with. The storage writes it in the
 // transaction that writes the resource, one row per text of
@@ -17,8 +16,8 @@ type SearchEntry struct {
 	ProjectID string
 	Kind      ResourceKind
 	// Key is what a newer revision replaces the entry by: the id of a team and
-	// of a connection, the object type of a schema, the name of a flow
-	// definition. An entry always answers with the newest revision of its key.
+	// of a connection, the object type of a schema. An entry always answers with
+	// the newest revision of its key.
 	Key string
 	// ResourceID is the id a search result carries.
 	ResourceID string
@@ -93,25 +92,6 @@ func TeamSearchEntry(team *Team) SearchEntry {
 		ResourceID: team.ID,
 		Title:      team.Name,
 		Names:      []string{team.Name},
-	}
-}
-
-// FlowDefinitionSearchEntry is how search finds a flow definition: by its
-// name, at its newest revision, with the purposes it handles beneath.
-func FlowDefinitionSearchEntry(definition *FlowDefinition) SearchEntry {
-	purposes := make([]string, 0, len(definition.Purposes))
-	for purpose := range definition.Purposes {
-		purposes = append(purposes, purpose.String())
-	}
-	slices.Sort(purposes)
-	return SearchEntry{
-		ProjectID:  definition.ProjectID,
-		Kind:       ResourceKindFlowDefinition,
-		Key:        definition.Name,
-		ResourceID: definition.ID,
-		Title:      definition.Name,
-		Subtitle:   strings.Join(purposes, ", "),
-		Names:      []string{definition.Name},
 	}
 }
 

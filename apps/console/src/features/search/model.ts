@@ -1,11 +1,5 @@
 /** A kind of thing `POST /search` finds in a project (root ADR 087). */
-export type SearchResultType =
-  | "user"
-  | "team"
-  | "application"
-  | "schema"
-  | "flow_definition"
-  | "connection";
+export type SearchResultType = "user" | "team" | "application" | "schema" | "connection";
 
 /** One match: a reference to a resource, not the resource. */
 export interface SearchHit {
@@ -45,7 +39,6 @@ export const OTHER_TYPES = [
   "team",
   "application",
   "schema",
-  "flow_definition",
   "connection",
 ] as const satisfies readonly SearchResultType[];
 

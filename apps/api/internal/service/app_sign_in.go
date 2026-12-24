@@ -11,7 +11,6 @@ import (
 
 	"github.com/zitadel/nextgen/internal/crypto/pow"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
 )
 
 // SignInProof is what the person in front of the application's login
@@ -122,18 +121,18 @@ type SignInAction struct {
 	Options json.RawMessage
 	// Identifier is the login name a password belongs to, read only when the
 	// person is known. It is nil when only the password is missing.
-	Identifier *domain.FlowField
+	Identifier *domain.SignInField
 	// PasswordLength bounds a new password; nil for one that exists.
 	PasswordLength *PasswordLength
 	// Connection is the provider of a redirect.
-	Connection *domain.FlowSSOProvider
+	Connection *domain.SignInProvider
 	// URL is the provider's sign-in page and BindingNonce the value of the
 	// cookie that ties its answer to this browser. Both are set once the
 	// redirect started.
 	URL          string
 	BindingNonce string
 	// Consent is what [domain.SignInActionConsent] asks the person to allow.
-	Consent *flowengine.StepConsent
+	Consent *ConsentPrompt
 }
 
 // PasswordLength is how long the project's password policy wants a password.
@@ -161,7 +160,7 @@ type SignInResult struct {
 	// has nothing on the screen yet. It is nil when somebody is known.
 	SignUpOpen *bool
 	// Fields are what a sign-up page or [domain.SignInActionCollect] asks for.
-	Fields []domain.FlowField
+	Fields []domain.SignInField
 	// Captcha is set for a sign-up that asked what to show.
 	Captcha *SignUpCaptcha
 	// Session is set when the person is signed in, and Handoff instead when the
@@ -173,7 +172,7 @@ type SignInResult struct {
 	RedirectTo string
 	// RequestedBy is the application the person signs in to, when it is not the
 	// login page's own, and StartWith what it asked the page to start with.
-	RequestedBy *flowengine.RequestingClient
+	RequestedBy *RequestingClient
 	StartWith   SignInStart
 }
 
@@ -226,11 +225,12 @@ type signInService struct {
 	turnstile *TurnstileVerifier
 	// connections and redirects are for the sign-in with a provider.
 	connections IDPConnectionService
-	redirects   *FlowSSORedirectIssuer
+	redirects   *SSORedirectIssuer
 	// authRequests and requirements are for a sign-in that another application
 	// asked for.
-	authRequests *FlowAuthRequests
+	authRequests *SignInAuthRequests
 	requirements *AuthenticationPolicy
+	root         domain.RootAccount
 }
 
 var _ SignInService = (*signInService)(nil)
@@ -262,8 +262,10 @@ type SignInDeps struct {
 	HTTPClient     *http.Client
 	// AuthRequests answers the applications that send people here to sign in,
 	// and Requirements says whether a session may do that without asking anybody.
-	AuthRequests *FlowAuthRequests
+	AuthRequests *SignInAuthRequests
 	Requirements *AuthenticationPolicy
+	// Root is the account no sign-in sets up a passkey for (ADR 098 §2).
+	Root domain.RootAccount
 }
 
 func NewSignInService(deps SignInDeps) SignInService {
@@ -282,16 +284,18 @@ func NewSignInService(deps SignInDeps) SignInService {
 		turnstile: deps.Turnstile,
 
 		connections: deps.IDPConnections,
-		redirects:   NewFlowSSORedirectIssuer(deps.IDPConnections, deps.Attempts, deps.Keys, deps.Variables, deps.HTTPClient),
+		redirects:   NewSSORedirectIssuer(deps.IDPConnections, deps.Attempts, deps.Keys, deps.Variables, deps.HTTPClient),
 
 		authRequests: deps.AuthRequests,
 		requirements: deps.Requirements,
+		root:         deps.Root,
 	}
 }
 
 func (s *signInService) Start(ctx context.Context, in SignInInput) (_ *SignInResult, err error) {
 	ctx, end := startSpan(ctx, "SignInService.Start")
 	defer end(&err)
+	ctx = withRequestAttemptCache(ctx)
 
 	request, err := s.admit(ctx, in.ProjectID, in.Origin, in.AuthRequest)
 	if err != nil {
@@ -340,6 +344,7 @@ func (s *signInService) saySignUp(ctx context.Context, projectID string, result 
 func (s *signInService) Verify(ctx context.Context, id string, in SignInInput) (_ *SignInResult, err error) {
 	ctx, end := startSpan(ctx, "SignInService.Verify")
 	defer end(&err)
+	ctx = withRequestAttemptCache(ctx)
 
 	attempt, err := s.ownAttempt(ctx, in.ProjectID, id)
 	if err != nil {
@@ -425,6 +430,7 @@ func (s *signInService) sealedRuntime(ctx context.Context, attempt *domain.AuthA
 func (s *signInService) SignUp(ctx context.Context, in SignUpInput) (_ *SignInResult, err error) {
 	ctx, end := startSpan(ctx, "SignInService.SignUp")
 	defer end(&err)
+	ctx = withRequestAttemptCache(ctx)
 
 	if in.AttemptID == "" {
 		request, err := s.admit(ctx, in.ProjectID, in.Origin, in.AuthRequest)
@@ -588,9 +594,9 @@ func (s *signInService) describeSignUp(ctx context.Context, in SignUpInput, sche
 	}
 	result.Fields = fields
 	result.Captcha = &SignUpCaptcha{Provider: captcha}
-	if captcha == domain.SignupGateProvider {
+	if captcha == domain.SignupChallengeProofOfWork {
 		// The attempt is new, so its budget of challenges is not used up.
-		result.Captcha.Challenge, err = s.pow.Challenge(ctx, signUpChallengeState(attempt))
+		result.Captcha.Challenge, err = s.pow.Challenge(ctx, attempt.ProjectID, attempt.ID)
 		if err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to issue the captcha")
 		}
@@ -906,7 +912,7 @@ func (s *signInService) offerPasskey(ctx context.Context, origin url.URL, attemp
 	if !actions.wants(domain.SignInActionSkip) || !actions.wants(domain.SignInActionPasskeyRegister) ||
 		!withPassword || !methods.passkey || attempt.PasskeyEnrollmentRefusal(false) != "" ||
 		// The person was here before: they are asked about the application now.
-		attempt.SignIn.ShownClient != "" {
+		attempt.SignIn.ShownClient != "" || s.root.Is(attempt.ProjectID, attempt.ResolvedUserID()) {
 		return nil, nil
 	}
 	has, err := userHasPasskey(ctx, s.db.Statements(), attempt.ProjectID, attempt.ResolvedUserID())
@@ -944,7 +950,7 @@ func (s *signInService) skip(ctx context.Context, in SignInInput, attempt *domai
 // code buys nothing until then.
 func (s *signInService) finish(ctx context.Context, page SignInPage, attempt *domain.AuthAttempt, consent *SignInConsent) (*SignInResult, error) {
 	session := &domain.AttemptSession{UserAgent: page.UserAgent}
-	var answer *flowengine.AuthRequestInput
+	var answer *AuthRequestInput
 	var err error
 	if attempt.SignIn.AuthRequestID != "" {
 		if session.ID, err = s.db.Statements().NewManagedID(string(domain.PrefixSession)); err != nil {
@@ -986,7 +992,7 @@ func (s *signInService) askAnyone(ctx context.Context, origin url.URL, attempt *
 		actions.add(SignInAction{Type: domain.SignInActionPassword, Identifier: &identifier})
 	}
 	if methods.passkey && actions.wants(domain.SignInActionPasskey) {
-		action, err := s.passkeyCeremony(ctx, attempt, PasskeyChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{origin}})
+		action, err := s.passkeyCeremony(ctx, attempt, PasskeyChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{origin}, NoPasswords: !methods.password})
 		if err != nil {
 			return nil, err
 		}
@@ -1032,6 +1038,11 @@ func (s *signInService) askSecondFactor(ctx context.Context, origin url.URL, att
 		// Whoever holds a signed-in browser must not add a passkey with it.
 		return s.askOwner(ctx, origin, attempt, methods, schemas)
 	}
+	if !enough && s.root.Is(attempt.ProjectID, attempt.ResolvedUserID()) {
+		// Only the deployment's configuration gives this account a way to sign
+		// in. Whoever has its password must not add one.
+		return nil, domain.ErrUserRootProtected()
+	}
 	if !enough && actions.wants(domain.SignInActionPasskeyRegister) {
 		action, err := s.passkeyCeremony(ctx, attempt, PasskeyRegistrationChallenge{RPID: origin.Hostname(), RPOrigins: []url.URL{origin}})
 		if err != nil {
@@ -1066,23 +1077,17 @@ func (s *signInService) passkeyCeremony(ctx context.Context, attempt *domain.Aut
 	return SignInAction{Type: action, Options: options}, nil
 }
 
-// signUpChallengeState names the attempt as the one the built-in captcha
-// belongs to, where a flow names itself.
-func signUpChallengeState(attempt *domain.AuthAttempt) *flowengine.State {
-	return &flowengine.State{ProjectID: attempt.ProjectID, ID: attempt.ID}
-}
-
 // solveCaptcha has the provider the project's sign_up policy names check the
 // captcha, and lets the policy decide on the solved one. The attempt is nil
 // for a sign-up that did not ask what to show first.
 func (s *signInService) solveCaptcha(ctx context.Context, in SignUpInput, attempt *domain.AuthAttempt, captcha string) error {
 	switch captcha {
-	case domain.SignupGateProvider:
+	case domain.SignupChallengeProofOfWork:
 		if attempt == nil {
 			return domain.ErrSignUpCaptchaRefused(errors.New("no attempt_id")).
 				WithMessage("The captcha was not solved. Call createSignUp without attributes first, and send its attempt_id with the solved challenge.")
 		}
-		return signUpProofError(s.pow.Consume(ctx, signUpChallengeState(attempt), in.Captcha))
+		return signUpProofError(s.pow.Consume(ctx, attempt.ProjectID, attempt.ID, in.Captcha))
 	case ChallengeTurnstile:
 		return s.solveTurnstile(ctx, in)
 	default:
@@ -1096,7 +1101,7 @@ func signUpProofError(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, domain.ErrFlowProofInvalid()), errors.Is(err, domain.ErrFlowRateLimited()):
+	case errors.Is(err, domain.ErrSignUpProofInvalid()), errors.Is(err, domain.ErrSignUpRateLimited()):
 		return domain.ErrSignUpCaptchaRefused(err)
 	case errors.Is(err, domain.ErrSignUpClosed()):
 		return domain.ErrSignUpClosed()

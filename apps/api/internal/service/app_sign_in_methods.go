@@ -156,8 +156,8 @@ func provenLately(attempt *domain.AuthAttempt) bool {
 // loginName is the field a password sign-in asks for. A project whose schemas
 // name different identifiers gets one plain field for all of them, because the
 // sign-in looks for the person in every schema.
-func loginName(schemas []signInSchema) (domain.FlowField, error) {
-	var found []domain.FlowField
+func loginName(schemas []signInSchema) (domain.SignInField, error) {
+	var found []domain.SignInField
 	for _, schema := range schemas {
 		if !schema.password {
 			continue
@@ -166,14 +166,14 @@ func loginName(schemas []signInSchema) (domain.FlowField, error) {
 		if err != nil {
 			return field, domain.ErrInternal(err).WithMessage("failed to read the identifier of a user schema")
 		}
-		if ok && !slices.ContainsFunc(found, func(f domain.FlowField) bool { return f.Name == field.Name }) {
+		if ok && !slices.ContainsFunc(found, func(f domain.SignInField) bool { return f.Name == field.Name }) {
 			found = append(found, field)
 		}
 	}
 	if len(found) == 1 {
 		return found[0], nil
 	}
-	return domain.FlowField{Name: "identifier", Type: domain.FlowFieldTypeText, Required: true, Autocomplete: "username"}, nil
+	return domain.SignInField{Name: "identifier", Type: domain.SignInFieldTypeText, Required: true, Autocomplete: domain.AutocompleteUsername}, nil
 }
 
 // actionList collects what the person can do next, without the actions the

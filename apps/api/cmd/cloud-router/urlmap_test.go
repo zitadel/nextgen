@@ -106,7 +106,7 @@ func TestURLMapRoutesAsTheRouterDoes(t *testing.T) {
 		"/oauth/token", "/oauth",
 		"/.well-known/oauth-authorization-server/p/abc", "/.well-known/oauth-protected-resource/",
 		"/.well-known/oauth-authorization-server", "/.well-known/openid-configuration",
-		"/projects", "/projects/", "/projects/prj_1/users", "/projectsx", "/users", "/flow_definitions/x",
+		"/projects", "/projects/", "/projects/prj_1/users", "/projectsx", "/users", "/releases/x",
 		"/schemas/v1/x.json", "/schemas",
 	}
 	for _, p := range paths {

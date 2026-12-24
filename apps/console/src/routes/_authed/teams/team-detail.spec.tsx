@@ -191,7 +191,7 @@ describe("team detail", () => {
       "false",
     );
     // The project's own list is a step back up.
-    expect(screen.queryByRole("link", { name: "Login flows" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Branding" })).not.toBeInTheDocument();
 
     await userEvent.click(nav.getByRole("link", { name: "Team settings" }));
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe(SETTINGS_PATH));

@@ -72,8 +72,7 @@ func TestGetMySession_Identity(t *testing.T) {
 	}))
 
 	// A completed attempt with verified user + password factors, handed off —
-	// the state the flow engine leaves behind when a login flow reaches its
-	// terminal step. A credential-class factor is required: the bare user
+	// the state a sign-in leaves behind when it is done. A credential-class factor is required: the bare user
 	// factor never completes an attempt (see domain.AuthAttempt.IsCompleted).
 	attempt := &domain.AuthAttempt{
 		ProjectID:      project.ID,

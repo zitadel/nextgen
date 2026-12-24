@@ -138,7 +138,7 @@ func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffTok
 	}
 	oldTokenID := target.TokenID
 	// A token the client could already hold is one on a session the attempt
-	// named that already linked a token. A login-flow building shell and a
+	// named that already linked a token. An anonymous session and a
 	// brand-new InsertSession both leave token_id empty until FinalizeExchange
 	// below — neither is a rotation a client observed.
 	hadClientToken := attempt.SessionID != nil && HasRealSessionToken(oldTokenID)
@@ -164,7 +164,6 @@ func RunExchange(ctx context.Context, store ExchangeStore, projectID, handoffTok
 		TokenID:       finalized.TokenID,
 		UserID:        finalized.UserID,
 		UserAgent:     target.UserAgent,
-		FlowID:        attempt.FlowID,
 		CorrelationID: attempt.CorrelationID,
 	}
 	winners := make([]StoredCheck, 0, len(last))

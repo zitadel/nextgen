@@ -394,7 +394,7 @@ type ServerConfig struct {
 	PublicBase string `mapstructure:"public_base"`
 	// ConsoleOrigins are origins the console is also reached at, beside the
 	// origin of PublicBase, such as another hostname in front of the same
-	// deployment. Opening a flow from one is exempt from a project's origins,
+	// deployment. Opening a sign-in from one is exempt from a project's origins,
 	// as from PublicBase's.
 	ConsoleOrigins []string `mapstructure:"console_origins"`
 	// RequestIDHeader names a header that a proxy in front of the server sets

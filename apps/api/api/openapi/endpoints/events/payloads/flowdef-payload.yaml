@@ -1,9 +1,8 @@
 title: FlowdefPayload
 type: object
 description: |
-  Payload for `flowdef.created`: the fields of the created flow definition
-  revision, without its steps. The retired `flowdef.updated` event carries the
-  changed fields in the same shape.
+  Payload of the retired `flowdef.created` and `flowdef.updated` events: the
+  fields of the flow definition that were set or changed, without its steps.
 properties:
   name:
     type: string

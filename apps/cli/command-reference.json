@@ -3282,133 +3282,6 @@
       ]
     },
     {
-      "id": "flow-definition get",
-      "group": "Sign-in",
-      "description": "Get one flow definition by flow name (newest revision) or revision id.",
-      "args": [
-        {
-          "name": "flow",
-          "description": "flow name (newest revision) or revision id",
-          "required": true
-        }
-      ],
-      "flags": [
-        {
-          "name": "fields",
-          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
-          "type": "option"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
-        },
-        {
-          "name": "project",
-          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "flow-definition get <flow>"
-        },
-        {
-          "command": "flow-definition get <flow> --json"
-        }
-      ]
-    },
-    {
-      "id": "flow-definition list",
-      "group": "Sign-in",
-      "description": "List flow definitions.",
-      "args": [],
-      "flags": [
-        {
-          "name": "limit",
-          "description": "Page size (server default 20, max 100).",
-          "type": "option",
-          "min": 1,
-          "max": 100
-        },
-        {
-          "name": "page-token",
-          "description": "Continue from a previous page's next_page_token.",
-          "type": "option"
-        },
-        {
-          "name": "all",
-          "char": "a",
-          "description": "Fetch every page instead of one.",
-          "type": "boolean",
-          "exclusive": [
-            "page-token"
-          ]
-        },
-        {
-          "name": "fields",
-          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
-          "type": "option"
-        },
-        {
-          "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: name (equals), purpose (equals), revisions (equals; values all|latest).",
-          "type": "option",
-          "multiple": true
-        },
-        {
-          "name": "plain",
-          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
-          "type": "boolean"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
-        },
-        {
-          "name": "project",
-          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "flow-definition list --json"
-        },
-        {
-          "command": "flow-definition list --all --json"
-        },
-        {
-          "command": "flow-definition list --filter name=equals:<value>"
-        }
-      ]
-    },
-    {
       "id": "policy get",
       "group": "Sign-in",
       "description": "Get one policy by policy id or name.",
@@ -3532,55 +3405,6 @@
         },
         {
           "command": "policy list --filter policy=equals:<value>"
-        }
-      ]
-    },
-    {
-      "id": "policy test",
-      "group": "Sign-in",
-      "description": "Run the test cases in .zitadel/policies/ against the policies.\n\nA policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a password, and the decision you expect. A case in authentication.test.json holds an operation and the completed checks instead. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.\n\nThe server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and leaves the live policies as they are.",
-      "args": [
-        {
-          "name": "policy",
-          "description": "Test only this policy, such as password."
-        }
-      ],
-      "flags": [
-        {
-          "name": "release",
-          "description": "Test the policies a release pins (rel_…) instead of the files in .zitadel/policies/.",
-          "type": "option"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "env",
-          "char": "e",
-          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
-          "type": "option"
-        },
-        {
-          "name": "env-file",
-          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
-          "type": "option"
-        }
-      ],
-      "examples": [
-        {
-          "command": "policy test"
-        },
-        {
-          "command": "policy test password"
-        },
-        {
-          "command": "policy test --release rel_01KXB7C2M4N7F0N9WD3P2E4YM7"
-        },
-        {
-          "command": "policy test --json"
         }
       ]
     },
@@ -3713,6 +3537,55 @@
         },
         {
           "command": "application list --filter slug=equals:<value> --sort slug:desc"
+        }
+      ]
+    },
+    {
+      "id": "policy test",
+      "group": "Sign-in",
+      "description": "Run the test cases in .zitadel/policies/ against the policies.\n\nA policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a password, and the decision you expect. A case in authentication.test.json holds an operation and the completed checks instead. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.\n\nThe server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and leaves the live policies as they are.",
+      "args": [
+        {
+          "name": "policy",
+          "description": "Test only this policy, such as password."
+        }
+      ],
+      "flags": [
+        {
+          "name": "release",
+          "description": "Test the policies a release pins (rel_…) instead of the files in .zitadel/policies/.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "policy test"
+        },
+        {
+          "command": "policy test password"
+        },
+        {
+          "command": "policy test --release rel_01KXB7C2M4N7F0N9WD3P2E4YM7"
+        },
+        {
+          "command": "policy test --json"
         }
       ]
     },
@@ -5464,7 +5337,7 @@
         },
         {
           "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: category (equals; values request|auth|session|admin|entity|signal|policy|authz; repeats widen), event_type (equals; repeats widen), actor_id (equals), user_id (equals), session_id (equals), flow_id (equals), correlation_id (equals), request_id (equals), entity_type (equals), entity_id (equals), team_id (equals), operation_id (equals; repeats widen), status_class (equals; values 1xx|2xx|3xx|4xx|5xx; repeats widen), created_at (greater_than_or_equal|less_than).",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: category (equals; values request|auth|session|admin|entity|signal|policy|authz; repeats widen), event_type (equals; repeats widen), actor_id (equals), user_id (equals), session_id (equals), correlation_id (equals), request_id (equals), entity_type (equals), entity_id (equals), team_id (equals), operation_id (equals; repeats widen), status_class (equals; values 1xx|2xx|3xx|4xx|5xx; repeats widen), created_at (greater_than_or_equal|less_than).",
           "type": "option",
           "multiple": true
         },

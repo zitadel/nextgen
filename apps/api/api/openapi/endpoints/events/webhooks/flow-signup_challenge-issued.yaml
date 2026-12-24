@@ -3,11 +3,15 @@ post:
   operationId: flowSignupChallengeIssued
   summary: flow.signup_challenge.issued
   description: |
-    A sign-up proof-of-work challenge was issued.
+    A login flow issued a sign-up proof-of-work challenge.
+
+    Retired: nothing sends this event any more. It stays in the API so
+    stored events still decode.
 
     The body is the event as `GET /events` returns it.
   tags:
     - Event Webhooks
+  deprecated: true
   security: []
   requestBody:
     required: true

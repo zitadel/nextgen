@@ -580,7 +580,7 @@ func TestAuthorizeRedirectsRefusalsToTheClient(t *testing.T) {
 	}
 }
 
-// What a request asks of the sign-in is stored for the flow that answers it
+// What a request asks of the sign-in is stored for the one that answers it
 // (ADR 081 §8.5): the prompt values the server knows, max_age, which
 // prompt=login sets to 0, and login_hint. A hint the server does not store
 // is ignored, not refused.
@@ -628,7 +628,7 @@ func TestAuthorizeStoresWhatTheRequestAsksOfTheSignIn(t *testing.T) {
 		{name: "idp_hint_wins_over_target_flow", set: map[string]string{"idp_hint": "openai", "target_flow": "chatgpt_siwc"}, wantIDPHint: "openai"},
 		{name: "an_invalid_idp_hint_leaves_target_flow", set: map[string]string{"idp_hint": "Claude Code", "target_flow": "chatgpt_siwc"}, wantIDPHint: "chatgpt"},
 		// The project's own client is asked no consent unless the request
-		// says so, which the flow reads from the stored prompt.
+		// says so, which the sign-in reads from the stored prompt.
 		{
 			name:       "prompt_consent_of_a_first_party_client",
 			set:        map[string]string{"client_id": "own", "prompt": "login consent"},
@@ -1013,7 +1013,7 @@ func TestAuthorizeSendsThePlatformToTheConsole(t *testing.T) {
 	assert.Equal(t, "https://api.example.com/ui/console/login?auth_request=authreq_1", rec.Header().Get("Location"))
 }
 
-// The flow that answers a request reads the nonce from the cookie the
+// The sign-in that answers a request reads the nonce from the cookie the
 // authorization endpoint set for it, under the name it set it with: only the
 // `__Host-` one on a secure origin, which no other host can plant, and only
 // the bare one on plain-http loopback.
@@ -1039,7 +1039,7 @@ func TestBindingNonce(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			r := httptest.NewRequest(http.MethodPost, "/api/v1/flows", nil)
+			r := httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_1/sign_ins", nil)
 			r.Host = tt.host
 			for k, v := range tt.headers {
 				r.Header.Set(k, v)
@@ -1049,7 +1049,7 @@ func TestBindingNonce(t *testing.T) {
 	}
 }
 
-// What the endpoint sets is what the flow reads back.
+// What the endpoint sets is what the sign-in reads back.
 func TestBindingNonceReadsTheCookieAuthorizeSets(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -1066,7 +1066,7 @@ func TestBindingNonceReadsTheCookieAuthorizeSets(t *testing.T) {
 			rec := send(t, mux, http.MethodGet, authorizePath+authorizeQuery(tc.query), tc.host, tc.headers)
 			require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
 
-			next := httptest.NewRequest(http.MethodPost, "/api/v1/flows", nil)
+			next := httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_1/sign_ins", nil)
 			next.Host = tc.host
 			for k, v := range tc.headers {
 				next.Header.Set(k, v)
@@ -1079,7 +1079,7 @@ func TestBindingNonceReadsTheCookieAuthorizeSets(t *testing.T) {
 	}
 }
 
-// The request keeps its prompt for the flow, which shows the consent step on
+// The request keeps its prompt for the sign-in, which asks for consent on
 // prompt=consent even where a remembered consent would skip it (ADR 082,
 // amendment of 2026-12-02). Only the values OpenID Connect defines are kept.
 func TestAuthorizeStoresThePrompt(t *testing.T) {

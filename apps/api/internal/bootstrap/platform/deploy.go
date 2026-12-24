@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zitadel/nextgen/api/openapi/endpoints/flow_definitions"
 	"github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -37,8 +36,7 @@ type OAuth struct {
 
 // EnsureDeployed deploys the platform project the way the CLI deploys any
 // project: the configuration this server ships (the platform user schema, the
-// default login flows, the recommended password policy and the default sign-up
-// policy, and with oauth.Enabled the platform issuer's OAuth settings and the
+// recommended password policy and the default sign-up policy, and with oauth.Enabled the platform issuer's OAuth settings and the
 // client admission policy the server's settings ask for) is built
 // into one release and deployed to consoleOrigin, the project's one primary origin. It
 // runs on every seeding, so an upgrade's defaults go live. A seeding that changes
@@ -172,15 +170,11 @@ func ownPrimaryOrigin(ctx context.Context, projects service.ProjectService, cons
 // hold, so the build stores them under ids it mints, as for any project. The
 // OAuth settings and the client admission policy come from the server's
 // oauth settings, so a restart keeps the platform issuer as configured and
-// no admin deploy has to drop the login flows.
+// no admin has to deploy them.
 func platformBundle(builtinBase string, oauth OAuth) (service.BuildReleaseInput, error) {
 	schema, err := schemas.PlatformHumanUserSchema(builtinBase)
 	if err != nil {
 		return service.BuildReleaseInput{}, fmt.Errorf("platform user schema: %w", err)
-	}
-	flows, err := flow_definitions.DefaultLoginFlowDefinitions(builtinBase, domain.PlatformProjectID)
-	if err != nil {
-		return service.BuildReleaseInput{}, fmt.Errorf("platform login flows: %w", err)
 	}
 	policies, err := platformPolicies()
 	if err != nil {
@@ -201,23 +195,6 @@ func platformBundle(builtinBase string, oauth OAuth) (service.BuildReleaseInput,
 				Config: service.ClientAdmissionConfig(oauth.ClientDocumentHosts),
 			})
 		}
-	}
-	for i, flow := range flows {
-		purposes := make(map[string]string, len(flow.Purposes))
-		for purpose, entryStep := range flow.Purposes {
-			purposes[purpose.String()] = entryStep
-		}
-		bundle.FlowDefinitions = append(bundle.FlowDefinitions, service.BuildFlowDefinition{
-			Index: i,
-			Request: service.FlowDefinitionRequest{
-				Name:          flow.Name,
-				SchemaVersion: "1.0.0",
-				UserSchema:    flow.UserSchema,
-				Purposes:      purposes,
-				Audience:      flow.Audience,
-				Steps:         flow.Steps,
-			},
-		})
 	}
 	return bundle, nil
 }

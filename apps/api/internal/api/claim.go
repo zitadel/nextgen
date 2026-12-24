@@ -85,7 +85,7 @@ func (h *Handler) CompleteProjectClaim(ctx context.Context, req *api.CompleteCla
 	// The session actor is scoped to the platform project; rebind the request
 	// to the claimed project so request.api lands next to the role_assignment.created
 	// event (same pattern as CreateProject).
-	audit.BindPublicRequest(ctx, res.ProjectID, "", "")
+	audit.BindPublicRequest(ctx, res.ProjectID, "")
 	return &api.CompleteClaimResponse{
 		ProjectID: api.ProjectID(res.ProjectID),
 		TeamID:    api.TeamID(res.TeamID),

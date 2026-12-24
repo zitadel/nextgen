@@ -32,7 +32,6 @@ export { AuthAttemptService } from "./services/auth-attempt";
 export { BrandingService } from "./services/branding";
 export { ClaimService } from "./services/claim";
 export { Deployment, DeploymentService, type DeployToPrimaryResult } from "./services/deployment";
-export { FlowService } from "./services/flow";
 export { IdpService } from "./services/idp";
 export {
   type Invitation,

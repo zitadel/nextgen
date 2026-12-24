@@ -5,7 +5,6 @@ package stmttest
 import (
 	"context"
 	"crypto/rand"
-	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -16,7 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/crypto/pow/powtest"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/oidc/v3/pkg/op"
@@ -53,33 +51,30 @@ func signupService(t *testing.T, d dialect) service.SignupProtection {
 func TestSignupProtection(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		project := ensureProject(t, d.stmts)
-		flow, err := d.stmts.NewManagedID(string(domain.PrefixFlow))
+		attempt, err := d.stmts.NewManagedID(string(domain.PrefixAuthAttempt))
 		require.NoError(t, err)
-		state := &flowengine.State{ProjectID: project, ID: flow}
 		svc := signupService(t, d)
-		challenge, err := svc.Challenge(t.Context(), state)
+		challenge, err := svc.Challenge(t.Context(), project, attempt)
 		require.NoError(t, err)
-		same, err := svc.Challenge(t.Context(), state)
+		same, err := svc.Challenge(t.Context(), project, attempt)
 		require.NoError(t, err)
 		require.Equal(t, challenge, same)
-		limits, err := readSignupLimits(t, d, project, flow)
+		limits, err := readSignupLimits(t, d, project, attempt)
 		require.NoError(t, err)
 		require.EqualValues(t, 1, limits.Issued)
 		proof := powtest.Solve(t, challenge)
-		require.ErrorIs(t, svc.Consume(t.Context(), state, ""), domain.ErrFlowProofInvalid())
-		otherFlow := *state
-		otherFlow.ID += "_other"
-		require.ErrorIs(t, svc.Consume(t.Context(), &otherFlow, proof), domain.ErrFlowProofInvalid())
-		otherProject := *state
-		otherProject.ProjectID = ensureProject(t, d.stmts)
-		require.ErrorIs(t, svc.Consume(t.Context(), &otherProject, proof), domain.ErrFlowProofInvalid())
+		require.ErrorIs(t, svc.Consume(t.Context(), project, attempt, ""), domain.ErrSignUpProofInvalid())
+		otherAttempt := attempt + "_other"
+		require.ErrorIs(t, svc.Consume(t.Context(), project, otherAttempt, proof), domain.ErrSignUpProofInvalid())
+		otherProject := ensureProject(t, d.stmts)
+		require.ErrorIs(t, svc.Consume(t.Context(), otherProject, attempt, proof), domain.ErrSignUpProofInvalid())
 		// The compare/delete must admit exactly one request, including across replicas.
 		var successes atomic.Int32
 		var wg sync.WaitGroup
 		errs := make(chan error, 8)
 		for range 8 {
 			wg.Go(func() {
-				err := svc.Consume(t.Context(), state, proof)
+				err := svc.Consume(t.Context(), project, attempt, proof)
 				if err == nil {
 					successes.Add(1)
 				} else {
@@ -91,30 +86,30 @@ func TestSignupProtection(t *testing.T) {
 		close(errs)
 		require.EqualValues(t, 1, successes.Load())
 		for err := range errs {
-			require.ErrorIs(t, err, domain.ErrFlowProofInvalid())
+			require.ErrorIs(t, err, domain.ErrSignUpProofInvalid())
 		}
-		require.ErrorIs(t, svc.Consume(t.Context(), state, proof), domain.ErrFlowProofInvalid())
-		next, err := svc.Challenge(t.Context(), state)
+		require.ErrorIs(t, svc.Consume(t.Context(), project, attempt, proof), domain.ErrSignUpProofInvalid())
+		next, err := svc.Challenge(t.Context(), project, attempt)
 		require.NoError(t, err)
 		require.NotEqual(t, challenge.ChallengeID, next.ChallengeID)
 		// A new pending challenge does not make an old solved proof usable again.
-		require.ErrorIs(t, svc.Consume(t.Context(), state, proof), domain.ErrFlowProofInvalid())
-		limits, err = readSignupLimits(t, d, project, flow)
+		require.ErrorIs(t, svc.Consume(t.Context(), project, attempt, proof), domain.ErrSignUpProofInvalid())
+		limits, err = readSignupLimits(t, d, project, attempt)
 		require.NoError(t, err)
 		limits.Issued = 10
 		limits.Verified = 20
 		require.NoError(t, d.stmts.UpdateSignupLimits(t.Context(), limits))
-		// Exhausting one flow never prevents another flow from signing up.
-		_, err = svc.Challenge(t.Context(), &otherFlow)
+		// Exhausting one sign-up never prevents another one.
+		_, err = svc.Challenge(t.Context(), project, otherAttempt)
 		require.NoError(t, err)
-		require.ErrorIs(t, svc.Consume(t.Context(), state, proof), domain.ErrFlowRateLimited())
-		reused, err := svc.Challenge(t.Context(), state)
+		require.ErrorIs(t, svc.Consume(t.Context(), project, attempt, proof), domain.ErrSignUpRateLimited())
+		reused, err := svc.Challenge(t.Context(), project, attempt)
 		require.NoError(t, err)
 		require.Equal(t, next, reused)
 		limits.WindowStart = time.Now().Add(-2 * time.Minute).Unix()
 		require.NoError(t, d.stmts.UpdateSignupLimits(t.Context(), limits))
-		require.ErrorIs(t, svc.Consume(t.Context(), state, proof), domain.ErrFlowProofInvalid())
-		limits, err = readSignupLimits(t, d, project, flow)
+		require.ErrorIs(t, svc.Consume(t.Context(), project, attempt, proof), domain.ErrSignUpProofInvalid())
+		limits, err = readSignupLimits(t, d, project, attempt)
 		require.NoError(t, err)
 		require.Zero(t, limits.Issued)
 		require.EqualValues(t, 1, limits.Verified)
@@ -124,31 +119,31 @@ func TestSignupChallengeExpiry(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		project := ensureProject(t, d.stmts)
 		now := time.Now().Unix()
-		record := &domain.SignupChallengeRecord{ProjectID: project, FlowID: "expired_flow", ID: "expired_challenge", ExpiresAt: now, Payload: "must never decrypt"}
+		record := &domain.SignupChallengeRecord{ProjectID: project, AttemptID: "expired_attempt", ID: "expired_challenge", ExpiresAt: now, Payload: "must never decrypt"}
 		require.NoError(t, d.stmts.CreateSignupChallenge(t.Context(), record))
-		consumed, err := d.stmts.ConsumeSignupChallenge(t.Context(), project, record.FlowID, record.ID, now)
+		consumed, err := d.stmts.ConsumeSignupChallenge(t.Context(), project, record.AttemptID, record.ID, now)
 		require.NoError(t, err)
 		require.False(t, consumed)
-		require.NoError(t, d.stmts.InsertSignupLimits(t.Context(), &domain.SignupLimits{ProjectID: project, FlowID: "inactive", WindowStart: now - 3601}))
-		active := &domain.SignupChallengeRecord{ProjectID: project, FlowID: "active", ID: "active_challenge", ExpiresAt: now + 300}
+		require.NoError(t, d.stmts.InsertSignupLimits(t.Context(), &domain.SignupLimits{ProjectID: project, AttemptID: "inactive", WindowStart: now - 3601}))
+		active := &domain.SignupChallengeRecord{ProjectID: project, AttemptID: "active", ID: "active_challenge", ExpiresAt: now + 300}
 		require.NoError(t, d.stmts.CreateSignupChallenge(t.Context(), active))
-		require.NoError(t, d.stmts.InsertSignupLimits(t.Context(), &domain.SignupLimits{ProjectID: project, FlowID: active.FlowID, WindowStart: now}))
+		require.NoError(t, d.stmts.InsertSignupLimits(t.Context(), &domain.SignupLimits{ProjectID: project, AttemptID: active.AttemptID, WindowStart: now}))
 		otherProject := ensureProject(t, d.stmts)
-		other := &domain.SignupChallengeRecord{ProjectID: otherProject, FlowID: "other", ID: "other_challenge", ExpiresAt: now}
+		other := &domain.SignupChallengeRecord{ProjectID: otherProject, AttemptID: "other", ID: "other_challenge", ExpiresAt: now}
 		require.NoError(t, d.stmts.CreateSignupChallenge(t.Context(), other))
-		require.NoError(t, d.stmts.InsertSignupLimits(t.Context(), &domain.SignupLimits{ProjectID: otherProject, FlowID: other.FlowID, WindowStart: now - 3601}))
+		require.NoError(t, d.stmts.InsertSignupLimits(t.Context(), &domain.SignupLimits{ProjectID: otherProject, AttemptID: other.AttemptID, WindowStart: now - 3601}))
 		require.NoError(t, d.stmts.DeleteExpiredSignupProtection(t.Context(), project, now, 1000))
 		limits, err := readSignupLimits(t, d, project, "inactive")
 		require.NoError(t, err)
 		require.Nil(t, limits)
-		missing, err := d.stmts.GetSignupChallenge(t.Context(), project, record.FlowID)
+		missing, err := d.stmts.GetSignupChallenge(t.Context(), project, record.AttemptID)
 		require.NoError(t, err)
 		require.Nil(t, missing)
 		for _, retained := range []*domain.SignupChallengeRecord{active, other} {
-			challenge, err := d.stmts.GetSignupChallenge(t.Context(), retained.ProjectID, retained.FlowID)
+			challenge, err := d.stmts.GetSignupChallenge(t.Context(), retained.ProjectID, retained.AttemptID)
 			require.NoError(t, err)
 			require.Equal(t, retained, challenge)
-			limits, err := readSignupLimits(t, d, retained.ProjectID, retained.FlowID)
+			limits, err := readSignupLimits(t, d, retained.ProjectID, retained.AttemptID)
 			require.NoError(t, err)
 			require.NotNil(t, limits)
 		}
@@ -162,23 +157,23 @@ func TestSignupSweepDeletesABoundedBatch(t *testing.T) {
 		project := ensureProject(t, d.stmts)
 		now := time.Now().Unix()
 		expired := []string{"expired_a", "expired_b", "expired_c"}
-		for _, flow := range expired {
-			require.NoError(t, d.stmts.CreateSignupChallenge(t.Context(), &domain.SignupChallengeRecord{ProjectID: project, FlowID: flow, ID: flow + "_challenge", ExpiresAt: now}))
-			require.NoError(t, d.stmts.InsertSignupLimits(t.Context(), &domain.SignupLimits{ProjectID: project, FlowID: flow, WindowStart: now - 3601}))
+		for _, attempt := range expired {
+			require.NoError(t, d.stmts.CreateSignupChallenge(t.Context(), &domain.SignupChallengeRecord{ProjectID: project, AttemptID: attempt, ID: attempt + "_challenge", ExpiresAt: now}))
+			require.NoError(t, d.stmts.InsertSignupLimits(t.Context(), &domain.SignupLimits{ProjectID: project, AttemptID: attempt, WindowStart: now - 3601}))
 		}
-		active := &domain.SignupChallengeRecord{ProjectID: project, FlowID: "active", ID: "active_challenge", ExpiresAt: now + 300}
+		active := &domain.SignupChallengeRecord{ProjectID: project, AttemptID: "active", ID: "active_challenge", ExpiresAt: now + 300}
 		require.NoError(t, d.stmts.CreateSignupChallenge(t.Context(), active))
-		require.NoError(t, d.stmts.InsertSignupLimits(t.Context(), &domain.SignupLimits{ProjectID: project, FlowID: active.FlowID, WindowStart: now}))
+		require.NoError(t, d.stmts.InsertSignupLimits(t.Context(), &domain.SignupLimits{ProjectID: project, AttemptID: active.AttemptID, WindowStart: now}))
 
 		remaining := func() (challenges, limits int) {
 			t.Helper()
-			for _, flow := range expired {
-				challenge, err := d.stmts.GetSignupChallenge(t.Context(), project, flow)
+			for _, attempt := range expired {
+				challenge, err := d.stmts.GetSignupChallenge(t.Context(), project, attempt)
 				require.NoError(t, err)
 				if challenge != nil {
 					challenges++
 				}
-				counter, err := readSignupLimits(t, d, project, flow)
+				counter, err := readSignupLimits(t, d, project, attempt)
 				require.NoError(t, err)
 				if counter != nil {
 					limits++
@@ -196,10 +191,10 @@ func TestSignupSweepDeletesABoundedBatch(t *testing.T) {
 		challenges, limits = remaining()
 		require.Zero(t, challenges)
 		require.Zero(t, limits)
-		kept, err := d.stmts.GetSignupChallenge(t.Context(), project, active.FlowID)
+		kept, err := d.stmts.GetSignupChallenge(t.Context(), project, active.AttemptID)
 		require.NoError(t, err)
 		require.Equal(t, active, kept)
-		counter, err := readSignupLimits(t, d, project, active.FlowID)
+		counter, err := readSignupLimits(t, d, project, active.AttemptID)
 		require.NoError(t, err)
 		require.NotNil(t, counter)
 	})
@@ -208,15 +203,15 @@ func TestSignupSweepDeletesABoundedBatch(t *testing.T) {
 func TestSignupIssuanceBudgetConcurrent(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		project := ensureProject(t, d.stmts)
-		require.NoError(t, d.stmts.InsertSignupLimits(t.Context(), &domain.SignupLimits{ProjectID: project, FlowID: "shared_flow", WindowStart: time.Now().Unix(), Issued: 9}))
+		require.NoError(t, d.stmts.InsertSignupLimits(t.Context(), &domain.SignupLimits{ProjectID: project, AttemptID: "shared_attempt", WindowStart: time.Now().Unix(), Issued: 9}))
 		svc := signupService(t, d)
 		var wg sync.WaitGroup
 		var issued atomic.Int32
 		errs := make(chan error, 8)
 		for range 8 {
-			flow := "shared_flow"
+			attempt := "shared_attempt"
 			wg.Go(func() {
-				_, err := svc.Challenge(t.Context(), &flowengine.State{ProjectID: project, ID: flow})
+				_, err := svc.Challenge(t.Context(), project, attempt)
 				if err == nil {
 					issued.Add(1)
 				} else {
@@ -227,63 +222,28 @@ func TestSignupIssuanceBudgetConcurrent(t *testing.T) {
 		wg.Wait()
 		close(errs)
 		require.Positive(t, issued.Load())
-		limits, err := readSignupLimits(t, d, project, "shared_flow")
+		limits, err := readSignupLimits(t, d, project, "shared_attempt")
 		require.NoError(t, err)
 		require.EqualValues(t, 10, limits.Issued)
 		for err := range errs {
-			require.ErrorIs(t, err, domain.ErrFlowRateLimited())
+			require.ErrorIs(t, err, domain.ErrSignUpRateLimited())
 		}
 	})
-}
-
-type failedSignupMutation struct {
-	service.UserService
-	err error
-}
-
-func (s failedSignupMutation) ApplyActions(context.Context, ...service.UserAction) error {
-	return s.err
-}
-func TestSignupProofSpentOnMutationFailure(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
-		project := ensureProject(t, d.stmts)
-		flow, err := d.stmts.NewManagedID(string(domain.PrefixFlow))
-		require.NoError(t, err)
-		state := &flowengine.State{ProjectID: project, ID: flow, Progress: flowengine.Progress{CollectedData: flowengine.CollectedData{AuthMethods: map[string]string{domain.AuthMethodPassword: "a password"}}}}
-		protection := signupService(t, d)
-		challenge, err := protection.Challenge(t.Context(), state)
-		require.NoError(t, err)
-		proof := powtest.Solve(t, challenge)
-		failed := errors.New("mutation failed")
-		handler := service.NewFlowCreateUserHandler(nil, signupPasswordGate{}, failedSignupMutation{err: failed}, nil, service.NewPool(d.pool), protection)
-		_, err = handler.Handle(t.Context(), flowengine.OnSuccessInput{ProjectID: project, State: state, GateProofs: map[string]string{domain.SignupGate: proof}})
-		require.ErrorIs(t, err, failed)
-		require.ErrorIs(t, protection.Consume(t.Context(), state, proof), domain.ErrFlowProofInvalid())
-		next, err := protection.Challenge(t.Context(), state)
-		require.NoError(t, err)
-		require.NotEqual(t, challenge.ChallengeID, next.ChallengeID)
-	})
-}
-
-type signupPasswordGate struct{}
-
-func (signupPasswordGate) CheckPassword(context.Context, service.SetPasswordInput) (service.PasswordCheck, error) {
-	return service.PasswordCheck{}, nil
 }
 
 func TestSignupRefreshesNearExpiry(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		project := ensureProject(t, d.stmts)
-		state := &flowengine.State{ProjectID: project, ID: "near_expiry_flow"}
+		attempt := "near_expiry_attempt"
 		svc := signupService(t, d)
-		first, err := svc.Challenge(t.Context(), state)
+		first, err := svc.Challenge(t.Context(), project, attempt)
 		require.NoError(t, err)
-		record, err := d.stmts.GetSignupChallenge(t.Context(), project, state.ID)
+		record, err := d.stmts.GetSignupChallenge(t.Context(), project, attempt)
 		require.NoError(t, err)
 		record.ExpiresAt = time.Now().Add(30 * time.Second).Unix()
 		record.Payload = "must not decrypt while refreshing"
 		require.NoError(t, d.stmts.CreateSignupChallenge(t.Context(), record))
-		fresh, err := svc.Challenge(t.Context(), state)
+		fresh, err := svc.Challenge(t.Context(), project, attempt)
 		require.NoError(t, err)
 		require.NotEqual(t, first.ChallengeID, fresh.ChallengeID)
 		require.Greater(t, fresh.ExpiresAt.Unix(), time.Now().Add(time.Minute).Unix())
@@ -291,11 +251,11 @@ func TestSignupRefreshesNearExpiry(t *testing.T) {
 }
 
 // LockSignupLimits is a read-write transaction operation, including on Spanner.
-func readSignupLimits(t *testing.T, d dialect, project, flow string) (limits *domain.SignupLimits, err error) {
+func readSignupLimits(t *testing.T, d dialect, project, attempt string) (limits *domain.SignupLimits, err error) {
 	t.Helper()
 	err = service.NewPool(d.pool).Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
 		var err error
-		limits, err = tx.Statements().LockSignupLimits(ctx, project, flow)
+		limits, err = tx.Statements().LockSignupLimits(ctx, project, attempt)
 		return err
 	})
 	return limits, err

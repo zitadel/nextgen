@@ -21,7 +21,7 @@ import { DrawnSpinner } from "./spinner";
 export interface Report {
   /** Something was done: `Wrote  .zitadel/connections/google.json`. */
   done(verb: string, subject: string): void;
-  /** Something was left alone on purpose: `– Left  flows/default-login.json`. */
+  /** Something was left alone on purpose: `– Left  schemas/default-human-user.json`. */
   skipped(verb: string, subject: string): void;
   /** Something to look at: `! Check  no claim_mapping`. */
   warning(verb: string, subject: string): void;

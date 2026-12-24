@@ -32,7 +32,6 @@ type AllStatements interface {
 	SignupProtectionStatements
 	ProjectStatements
 	OriginStatements
-	FlowDefinitionStatements
 	CryptoKeyStatements
 	JSONSchemaStatements
 	ReleaseStatements
@@ -182,27 +181,6 @@ type OriginStatements interface {
 	// DeleteOriginByPattern removes one pattern. deleted is false when none
 	// matched. When deleted, removed carries the row that was deleted.
 	DeleteOriginByPattern(ctx context.Context, projectID, pattern string) (deleted bool, removed *domain.Origin, err error)
-}
-
-// TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
-// type FlowDefinitionPool interface {
-// 	Statementer[FlowDefinitionStatements]
-// 	Transactioner[FlowDefinitionStatements]
-// }
-
-// FlowDefinitionQueryOptions carries query modes for ListFlowDefinitions that
-// are not column predicates. Column predicates stay in Filter / ListOptions.
-type FlowDefinitionQueryOptions struct {
-	// LatestRevisionPerName keeps only the newest revision of each name.
-	LatestRevisionPerName bool
-}
-
-type FlowDefinitionStatements interface {
-	Statements
-	CreateFlowDefinition(ctx context.Context, entity *domain.FlowDefinition) error
-	GetFlowDefinitionByID(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error)
-	ListFlowDefinitions(ctx context.Context, filter *database.ListOptions[domain.FlowDefinitionField], opts FlowDefinitionQueryOptions) (*database.ListResult[*domain.FlowDefinition], error)
-	DeleteFlowDefinitionByID(ctx context.Context, projectID, id string) error
 }
 
 type CryptoKeyStatements interface {
@@ -661,8 +639,7 @@ type SessionStatements interface {
 	// CreateSession inserts user_agent (optional), session, and session token.
 	// It wraps the multi-write steps in withTransaction.
 	CreateSession(ctx context.Context, entity *domain.Session) error
-	// InsertSession inserts user_agent (optional) and session with no token.
-	// Used for a login-flow shell whose id only links the attempt;
+	// InsertSession inserts user_agent (optional) and session with no token;
 	// ExchangeSession mints the first token a client can hold. It wraps the
 	// multi-write steps in withTransaction.
 	InsertSession(ctx context.Context, entity *domain.Session) error
@@ -1258,7 +1235,7 @@ type ClaimStatements interface {
 //
 // Use cases:
 //   - UpsertResourceScope: dual-write on project/team/user/schema/branding/
-//     flow_definition/session create (build via domain.New*ResourceScope).
+//     session create (build via domain.New*ResourceScope).
 //   - GetResourceScope: tests/oracle only when resource_id is known globally unique;
 //     must not be used by the HTTP management gate (schema $id URLs are not).
 //   - GetResourceScopeInProject: gate lookup by kind + credential project + path.id.
@@ -1266,11 +1243,11 @@ type ClaimStatements interface {
 //   - ExistsResourceScopeElsewhere: gate delete path — foreign presence without
 //     requiring a unique global resource_id.
 //   - DeleteResourceScope: explicit cleanup where FK cascade does not apply (user /
-//     schema / flow_definition / session delete today; branding relies on project
+//     schema / session delete today; branding relies on project
 //     cascade; project delete cascades RSI via project_id FK).
 //
-// SearchEntryStatements reads what search finds teams, user schemas, flow
-// definitions and identity provider connections by (ADR 087 §5): their
+// SearchEntryStatements reads what search finds teams, user schemas and
+// identity provider connections by (ADR 087 §5): their
 // [domain.SearchEntry] rows. The statements that write those resources write
 // their entries in the same transaction, so nothing else writes them.
 type SearchEntryStatements interface {

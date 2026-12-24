@@ -4,8 +4,8 @@ description: >-
   Work with a Zitadel project through this MCP server's tools alone, without a
   shell: find out which project and which person the connection acts as,
   find out why a user could not sign in by reading the project's events,
-  change and publish what sign-in collects (schemas, login flows, policies,
-  branding, connections, applications) as a release, invite people to
+  change and publish what sign-in collects (schemas, policies, branding,
+  connections, applications) as a release, invite people to
   the project, let a Claude organization's people read Zitadel from Claude,
   and know where the login UI of an app is built. Use it for any
   task about the Zitadel project this server answers for.
@@ -54,7 +54,7 @@ it answers the same request over HTTP.
    when you hold a project secret, which acts on its own project. It answers
    the project's name, its origins (the addresses its apps run at) and the
    team that owns it.
-3. `search` finds a user, team, schema, login flow or connection by
+3. `search` finds a user, team, schema, application or connection by
    the text a person would type. Without `project_id`, a person's token reads
    only their 10 newest projects: `searched_project_ids` names the ones it
    read, and `more_projects` says there are more.
@@ -110,8 +110,9 @@ only, since each token gets its own delegation.
      a password against it with `evaluatePolicy`, which changes nothing.
    - An app at an address the project does not list: compare its origin with
      the origins `getProject` answers. `addProjectOrigin` adds one.
-   - A step the login flow does not offer: read the live flow with
-     `getFlowDefinition`.
+   - A way to sign in that the login does not show: read the live user schema
+     with `getSchema`. Its `x-auth-methods` say whether its users have a
+     password, a passkey or a provider's account.
 6. Failed API calls are `request.api` events: `listEvents` with `event_type:
    ["request.api"]` and `status_class: ["4xx", "5xx"]`. Their
    `metadata.invoked_by` is `"mcp"` for a call made through this server.
@@ -137,15 +138,14 @@ Otherwise:
 1. Read what is live: `listDeployments` with `live: true` and `expand:
    ["release"]`, then the release's `pointers`, one `(kind, revision_id)` per
    resource. Read each one you change with its own tool (`getSchema`,
-   `getFlowDefinition`, `getPolicy`, `getBranding`, `getConnection`,
-   `getApplication`).
+   `getPolicy`, `getBranding`, `getConnection`, `getApplication`).
 2. Publish the new revision with the matching tool: `publishSchema`,
-   `publishFlowDefinition`, `publishPolicy`, `publishBranding`, `publishConnection`
-   or `publishApplication`. Its answer's `id` is the new `revision_id`.
+   `publishPolicy`, `publishBranding`, `publishConnection` or
+   `publishApplication`. Its answer's `id` is the new `revision_id`.
 3. `createRelease` with every pointer of the live release, the new revision
-   in place of the old one. It checks the whole set: a flow is validated
-   against the user schema in the release, and a handle no revision answers
-   is refused with what is missing. Fix what it names and send it again.
+   in place of the old one. It checks the whole set: a provider the user
+   schema signs in with needs its connection in the release, and what is
+   missing is named. Fix that and send it again.
 4. Try it first where you can: `createDeployment` with `targets` set to a
    preview URL serves the release there alone.
 5. `createDeployment` with `release_id` and `targets: "primary"` makes it
@@ -167,8 +167,8 @@ A revision names it as `${{ NAME }}` and never holds its value.
   that went to the wrong place. The project must be claimed first.
 - **To create a user of the app**, read the user schema's ID with
   `listSchemas`, then `createUser` with `schema` and the attributes the schema
-  asks for. Prefer letting the user sign up through the app, which runs the
-  project's own login flow.
+  asks for. Prefer letting the user sign up through the app, which asks for
+  what the project requires.
 
 ## Register an application
 
@@ -180,8 +180,8 @@ secret is in the answer once, and no later read returns it.
 
 The login a user sees is a component in the app, `<zitadel-login>`, which an
 SDK for the app's framework wraps. These tools change what it asks and how it
-looks, through the flow, schema, policies and branding above. They do not
-change the app's code.
+looks, through the schema, policies and branding above. They do not change
+the app's code.
 
 - An agent with a shell in the app's repository reads the `zitadel-add-login`
   skill (`skill://zitadel-add-login/SKILL.md`) and follows it: it links the

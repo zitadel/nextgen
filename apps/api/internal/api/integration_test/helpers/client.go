@@ -6,7 +6,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"strings"
 	"testing"
 
 	"github.com/ogen-go/ogen/ogenerrors"
@@ -120,7 +119,7 @@ func (c *ApiClient) SetOmitCSRF(omit bool) {
 // X-Zitadel-CSRF token on unsafe requests, as the Console does (ADR 053 §5),
 // so session tests exercise the same contract as the browser; only when the
 // request actually carries the session cookie, as a Bearer caller needs no
-// token. And the flow cookie a context of WithFlowCookie carries.
+// token.
 type browserTransport struct {
 	source *FakeSecuritySource
 }
@@ -144,29 +143,8 @@ func (c browserTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			req.Header.Set(internalapi.CSRFHeader, internalapi.CSRFToken(cookie.Value))
 		}
 	}
-	if sealed, ok := req.Context().Value(flowCookieKey{}).(string); ok {
-		req = req.Clone(req.Context())
-		req.AddCookie(&http.Cookie{Name: internalapi.FlowCookieName(flowIDInPath(req.URL.Path)), Value: sealed})
-	}
 	//egress:allow integration-test client talking to the server under test
 	return http.DefaultTransport.RoundTrip(req)
-}
-
-type flowCookieKey struct{}
-
-// WithFlowCookie makes the generated client send sealed as the cookie of the
-// flow its request names in the path, as a browser sends the cookie the
-// server set for that flow. The cookie is named after the flow, so no
-// parameter of the client carries it.
-func WithFlowCookie(ctx context.Context, sealed string) context.Context {
-	return context.WithValue(ctx, flowCookieKey{}, sealed)
-}
-
-// flowIDInPath is the {flow_id} of a path under /flows/{flow_id}.
-func flowIDInPath(path string) string {
-	_, rest, _ := strings.Cut(path, "/flows/")
-	flowID, _, _ := strings.Cut(rest, "/")
-	return flowID
 }
 
 // ProjectSecret mints the project's bearer, for tests that send a raw request

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
 )
 
 // The sign-in that another application asked for. Its authorization request
@@ -50,8 +49,8 @@ func (s *signInService) admit(ctx context.Context, projectID, origin string, req
 // already, or refuses one that forbids a page. It answers nil when the person
 // has to do something.
 func (s *signInService) answerWithoutSignIn(ctx context.Context, request *AdmittedAuthRequest, session *BrowserSession, schemas []signInSchema) (*SignInResult, error) {
-	in := flowengine.AuthRequestInput{ProjectID: request.ProjectID, RequestID: request.ID}
-	refusal := flowengine.RefusalLoginRequired
+	in := AuthRequestInput{ProjectID: request.ProjectID, RequestID: request.ID}
+	refusal := RefusalLoginRequired
 	if session != nil {
 		ids := make([]string, len(schemas))
 		for i, schema := range schemas {
@@ -75,7 +74,7 @@ func (s *signInService) answerWithoutSignIn(ctx context.Context, request *Admitt
 				}
 				return &SignInResult{RedirectTo: redirectTo, RequestedBy: &request.Client}, nil
 			}
-			refusal = flowengine.RefusalConsentRequired
+			refusal = RefusalConsentRequired
 		}
 	}
 	if !slices.Contains(request.Prompt, domain.AuthRequestPromptNone) {
@@ -90,7 +89,7 @@ func (s *signInService) answerWithoutSignIn(ctx context.Context, request *Admitt
 
 // rememberedScopes are the scopes a person granted earlier. Nil, without a
 // consent, grants the ones the request names, so an empty grant is not nil.
-func rememberedScopes(consent *flowengine.Consent) []string {
+func rememberedScopes(consent *RequestedConsent) []string {
 	if consent == nil {
 		return nil
 	}
@@ -105,7 +104,7 @@ func (r *SignInResult) asRequested(request *AdmittedAuthRequest) *SignInResult {
 	}
 	r.RequestedBy = &request.Client
 	r.StartWith.SignUp = slices.Contains(request.Prompt, domain.AuthRequestPromptCreate)
-	var providers []domain.FlowSSOProvider
+	var providers []domain.SignInProvider
 	for i, action := range r.Actions {
 		if action.Connection != nil {
 			providers = append(providers, *action.Connection)
@@ -116,7 +115,7 @@ func (r *SignInResult) asRequested(request *AdmittedAuthRequest) *SignInResult {
 			r.Actions[i].Identifier = &hinted
 		}
 	}
-	r.StartWith.Connection = domain.HintedSSOProvider(request.IDPHint, providers)
+	r.StartWith.Connection = domain.HintedProvider(request.IDPHint, providers)
 	return r
 }
 
@@ -152,8 +151,8 @@ func (s *signInService) answerConsent(ctx context.Context, in SignInInput, attem
 // agree is what the request is answered with, once the person agreed to what
 // its application asks for or has nothing to agree to. Until then, and when
 // they refuse, it returns the sign-in's own answer instead.
-func (s *signInService) agree(ctx context.Context, attempt *domain.AuthAttempt, sessionID string, answer *SignInConsent) (*flowengine.AuthRequestInput, *SignInResult, error) {
-	in := flowengine.AuthRequestInput{
+func (s *signInService) agree(ctx context.Context, attempt *domain.AuthAttempt, sessionID string, answer *SignInConsent) (*AuthRequestInput, *SignInResult, error) {
+	in := AuthRequestInput{
 		ProjectID: attempt.ProjectID,
 		RequestID: attempt.SignIn.AuthRequestID,
 		UserID:    attempt.ResolvedUserID(),
@@ -202,7 +201,7 @@ func (s *signInService) agree(ctx context.Context, attempt *domain.AuthAttempt, 
 
 // askConsent asks the person for what the application wants to do, and
 // remembers which application they saw.
-func (s *signInService) askConsent(ctx context.Context, attempt *domain.AuthAttempt, consent *flowengine.Consent) (*SignInResult, error) {
+func (s *signInService) askConsent(ctx context.Context, attempt *domain.AuthAttempt, consent *RequestedConsent) (*SignInResult, error) {
 	actions := newActionList(attempt)
 	if !actions.wants(domain.SignInActionConsent) {
 		return actions.result(attempt)
@@ -213,10 +212,6 @@ func (s *signInService) askConsent(ctx context.Context, attempt *domain.AuthAtte
 			return nil, domain.ErrInternal(err).WithMessage("failed to remember what the person was asked")
 		}
 	}
-	actions.add(SignInAction{Type: domain.SignInActionConsent, Consent: &flowengine.StepConsent{
-		Client:   consent.Client,
-		Resource: consent.Resource,
-		Scopes:   consent.Choices(),
-	}})
+	actions.add(SignInAction{Type: domain.SignInActionConsent, Consent: consent.Prompt()})
 	return actions.result(attempt)
 }

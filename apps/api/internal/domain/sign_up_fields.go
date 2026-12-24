@@ -16,7 +16,7 @@ import (
 //
 // A required attribute that is a list or an object has no input to draw, so it
 // is no field; a sign-up that sends it still creates the account.
-func SignUpFields(schema *jsonschema.Schema) ([]FlowField, error) {
+func SignUpFields(schema *jsonschema.Schema) ([]SignInField, error) {
 	root := NewSchemaReader(schema)
 	identifier := root.String(SchemaAnnotationIdentifier)
 	paths := root.signUpPaths()
@@ -47,37 +47,19 @@ func SignUpFields(schema *jsonschema.Schema) ([]FlowField, error) {
 		return cmp.Compare(a, b)
 	})
 
-	var fields []FlowField
+	var fields []SignInField
 	for _, path := range append(paths, missing...) {
-		field, err := resolveUserPropertyField(root, Field(path), "sign_up", identifier)
-		if errors.Is(err, ErrFlowFieldNotScalar) {
+		field, err := newSignInField(root, path, identifier)
+		if errors.Is(err, errFieldNotScalar) {
 			continue
 		}
 		if err != nil {
-			return nil, fmt.Errorf("sign-up field %q: %w", path, err)
+			return nil, fmt.Errorf("sign-up field: %w", err)
 		}
 		field.Required = field.Required || slices.Contains(missing, path)
-		field.Autocomplete = AutocompleteForField(field, FlowDefinitionPurposeRegister)
 		fields = append(fields, field)
 	}
 	return fields, nil
-}
-
-// IdentifierField is the attribute a person of this schema signs in with. ok is
-// false when the schema designates none.
-func IdentifierField(schema *jsonschema.Schema) (field FlowField, ok bool, err error) {
-	root := NewSchemaReader(schema)
-	identifier := root.String(SchemaAnnotationIdentifier)
-	if identifier == "" {
-		return FlowField{}, false, nil
-	}
-	field, err = resolveUserPropertyField(root, Field(identifier), "sign_in", identifier)
-	if err != nil {
-		return FlowField{}, false, fmt.Errorf("identifier field %q: %w", identifier, err)
-	}
-	field.Required = true
-	field.Autocomplete = AutocompleteForField(field, FlowDefinitionPurposeLogin)
-	return field, true, nil
 }
 
 // signUpPaths reads [SchemaAnnotationSignUp].

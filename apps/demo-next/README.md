@@ -52,7 +52,7 @@ Open [http://localhost:3002/login](http://localhost:3002/login). Any email/passw
 
 Instead of the mock, you can run against the real Go server with its default
 SQLite database. This gives you persistent state, real user creation, and the
-full flow engine.
+real sign-in rules.
 
 #### 1. Start the server
 

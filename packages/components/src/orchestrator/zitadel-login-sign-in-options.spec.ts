@@ -144,9 +144,9 @@ describe("the sign-in options in the page's query", () => {
 
   it.each([
     ["proj.not_found", 404],
-    ["flow.auth_request_invalid", 400],
+    ["sign_in.auth_request_invalid", 400],
     ["proj.origin_not_allowed", 403],
-    ["flow.rate_limited", 429],
+    ["sign_up.rate_limited", 429],
     ["internal", 500],
   ])("show the error without a second try on %s", async (code, status) => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});

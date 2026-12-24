@@ -72,7 +72,7 @@ rules in [ADR 104](../../docs/adrs/104-sign-in-calls-from-a-browser.md).
 - Open a request with the handle's `openAuthRequest(...)`, then sign in with its `id` as
   `auth_request_id`: the mock serves no authorization endpoint, so nothing else opens one.
 - The request's binding cookie is not checked: a handle nobody opened is the one refusal
-  (`flow.auth_request_invalid`).
+  (`sign_in.auth_request_invalid`).
 
 ## Sessions
 

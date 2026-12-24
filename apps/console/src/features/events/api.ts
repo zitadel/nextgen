@@ -62,7 +62,7 @@ export async function listNewerEvents(
   return { items: answer.events, nextPageToken: answer.next_page_token ?? undefined };
 }
 
-/** How many events of one request or login flow the panel lists. */
+/** How many events of one request or sign-in the panel lists. */
 const TIMELINE_EVENTS_LIMIT = 50;
 
 /** The events an event belongs with, in the order they happened; `more` says there are others. */

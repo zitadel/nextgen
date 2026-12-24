@@ -117,10 +117,6 @@ type AuthAttempt struct {
 	// evaluate relies on the handoff, which always does.
 	RequirementsUnmet bool
 
-	// FlowID is the login flow that created the attempt, so the handoff
-	// exchange can stamp it on the events it writes; empty outside a flow.
-	FlowID string
-
 	// CorrelationID is the chain of requests the attempt belongs to: the one
 	// of the request that created it. A request that acts on the attempt
 	// joins it, the provider's callback and the handoff exchange included
@@ -249,7 +245,7 @@ func (a *AuthAttempt) ExpiresAt() time.Time {
 // Identifier resolution alone (the user factor) proves only who the caller
 // claims to be, never that they are that user, so it never completes an
 // attempt. This holds even when RequiredChecks is empty, which it is on every
-// attempt the REST and flow paths create today: the project
+// attempt the REST paths create today: the project
 // default-required-checks policy is not wired yet (see the [NewAuthAttempt]
 // callers), and an empty list must not let the identifier alone complete an
 // attempt and mint a session through handoff/exchange.

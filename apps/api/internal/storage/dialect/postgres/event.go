@@ -44,7 +44,7 @@ INSERT INTO zitadel_nextgen.events (
     team_id, actor_id, actor_type,
     entity_type, entity_id, user_id,
     client_id, token_id, delegation_type, delegation_id, grantor, fingerprint,
-    request_id, session_id, flow_id, correlation_id,
+    request_id, session_id, correlation_id,
     operation_status, status_class,
     payload, metadata
 )
@@ -54,9 +54,9 @@ SELECT
     $6, $7, $8,
     $9, $10, $11,
     $12, $13, $14, $15, $16, $17,
-    $18, $19, $20, $21,
-    $22, $23,
-    $24, $25
+    $18, $19, $20,
+    $21, $22,
+    $23, $24
 FROM stamp
 RETURNING occurred_at, created_at`
 
@@ -85,7 +85,7 @@ INSERT INTO zitadel_nextgen.events (
     team_id, actor_id, actor_type,
     entity_type, entity_id, user_id,
     client_id, token_id, delegation_type, delegation_id, grantor, fingerprint,
-    request_id, session_id, flow_id, correlation_id,
+    request_id, session_id, correlation_id,
     operation_status, status_class,
     payload, metadata
 )
@@ -96,7 +96,7 @@ SELECT
     v.team_id, v.actor_id, v.actor_type,
     v.entity_type, v.entity_id, v.user_id,
     v.client_id, v.token_id, v.delegation_type, v.delegation_id, v.grantor, v.fingerprint,
-    v.request_id, v.session_id, v.flow_id, v.correlation_id,
+    v.request_id, v.session_id, v.correlation_id,
     v.operation_status, v.status_class,
     v.payload, v.metadata
 FROM unnest(
@@ -105,16 +105,16 @@ FROM unnest(
     $6::text[], $7::text[], $8::text[],
     $9::text[], $10::text[], $11::text[],
     $12::text[], $13::text[], $14::text[], $15::text[], $16::text[], $17::text[],
-    $18::text[], $19::text[], $20::text[], $21::text[],
-    $22::text[], $23::text[],
-    $24::jsonb[], $25::jsonb[]
+    $18::text[], $19::text[], $20::text[],
+    $21::text[], $22::text[],
+    $23::jsonb[], $24::jsonb[]
 ) WITH ORDINALITY AS v(
     project_id, id, event_type, category,
     wait_secs,
     team_id, actor_id, actor_type,
     entity_type, entity_id, user_id,
     client_id, token_id, delegation_type, delegation_id, grantor, fingerprint,
-    request_id, session_id, flow_id, correlation_id,
+    request_id, session_id, correlation_id,
     operation_status, status_class,
     payload, metadata,
     ord
@@ -142,7 +142,7 @@ WHERE locktype = 'advisory'
     team_id, actor_id, actor_type,
     entity_type, entity_id, user_id,
     client_id, token_id, delegation_type, delegation_id, grantor, fingerprint,
-    request_id, session_id, flow_id, correlation_id,
+    request_id, session_id, correlation_id,
     operation_status, status_class,
     payload, metadata
 FROM zitadel_nextgen.events`
@@ -212,7 +212,7 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 		nullString(event.TeamID), nullString(event.ActorID), nullActorType(event.ActorType),
 		nullString(event.EntityType), nullString(event.EntityID), nullString(event.UserID),
 		event.ClientID, event.TokenID, event.DelegationType, event.DelegationID, event.Grantor, event.Fingerprint,
-		nullString(event.RequestID), nullString(event.SessionID), nullString(event.FlowID), nullString(event.CorrelationID),
+		nullString(event.RequestID), nullString(event.SessionID), nullString(event.CorrelationID),
 		nullString(events.OperationStatusOf(event)), nullStatusClass(event.StatusClass),
 		payload, metadata,
 	).Scan(&event.OccurredAt, &event.CreatedAt)
@@ -253,7 +253,6 @@ func (e eventStatements) InsertEvents(ctx context.Context, list []*domain.Event)
 	fingerprints := make([]string, n)
 	requestIDs := make([]*string, n)
 	sessionIDs := make([]*string, n)
-	flowIDs := make([]*string, n)
 	correlationIDs := make([]*string, n)
 	operationStatuses := make([]*string, n)
 	statusClasses := make([]*string, n)
@@ -300,7 +299,6 @@ func (e eventStatements) InsertEvents(ctx context.Context, list []*domain.Event)
 		fingerprints[i] = event.Fingerprint
 		requestIDs[i] = event.RequestID
 		sessionIDs[i] = event.SessionID
-		flowIDs[i] = event.FlowID
 		correlationIDs[i] = event.CorrelationID
 		operationStatuses[i] = events.OperationStatusOf(event)
 		if event.StatusClass != nil {
@@ -318,7 +316,7 @@ func (e eventStatements) InsertEvents(ctx context.Context, list []*domain.Event)
 		teamIDs, actorIDs, actorTypes,
 		entityTypes, entityIDs, userIDs,
 		clientIDs, tokenIDs, delegationTypes, delegationIDs, grantors, fingerprints,
-		requestIDs, sessionIDs, flowIDs, correlationIDs,
+		requestIDs, sessionIDs, correlationIDs,
 		operationStatuses, statusClasses,
 		payloads, metadatas,
 	)
@@ -608,7 +606,7 @@ func (e eventStatements) scanEvent(row pgx.CollectableRow) (*domain.Event, error
 		eventType, category                              string
 		teamID, actorID, actorType, entityType, entityID sql.NullString
 		userID                                           sql.NullString
-		requestID, sessionID, flowID, correlationID      sql.NullString
+		requestID, sessionID, correlationID              sql.NullString
 		operationStatus, statusClass                     sql.NullString
 		payload, metadata                                []byte
 	)
@@ -618,7 +616,7 @@ func (e eventStatements) scanEvent(row pgx.CollectableRow) (*domain.Event, error
 		&teamID, &actorID, &actorType,
 		&entityType, &entityID, &userID,
 		&ev.ClientID, &ev.TokenID, &ev.DelegationType, &ev.DelegationID, &ev.Grantor, &ev.Fingerprint,
-		&requestID, &sessionID, &flowID, &correlationID,
+		&requestID, &sessionID, &correlationID,
 		&operationStatus, &statusClass,
 		&payload, &metadata,
 	); err != nil {
@@ -637,7 +635,6 @@ func (e eventStatements) scanEvent(row pgx.CollectableRow) (*domain.Event, error
 	ev.UserID = nullStringPtr(userID)
 	ev.RequestID = nullStringPtr(requestID)
 	ev.SessionID = nullStringPtr(sessionID)
-	ev.FlowID = nullStringPtr(flowID)
 	ev.CorrelationID = nullStringPtr(correlationID)
 	if statusClass.Valid {
 		c := domain.HTTPStatusClass(statusClass.String)

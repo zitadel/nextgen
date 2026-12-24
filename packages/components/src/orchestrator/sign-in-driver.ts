@@ -26,11 +26,9 @@ import {
   AttSsoStateInvalidError,
   AttStaleChallengeError,
   AttUnmetAuthenticationRequirementsError,
-  FlowConsentScopesInvalidError,
-  FlowRateLimitedError,
-  FlowRestartRequiredError,
   RelRevokedError,
   ReqInvalidError,
+  SignInConsentScopesInvalidError,
   SignInNoAccountError,
   SignInProviderCancelledError,
   SignInProviderDataRejectedError,
@@ -38,6 +36,7 @@ import {
   SignInRefusedError,
   SignUpCaptchaRefusedError,
   SignUpClosedError,
+  SignUpRateLimitedError,
   UserAlreadyExistsError,
   UserConflictError,
   UserPasswordEmptyError,
@@ -789,7 +788,7 @@ export class SignInDriver {
     }
     const provider = providerErrorKey(error);
     if (provider) return this.#view({ error: provider });
-    if (error instanceof FlowConsentScopesInvalidError) {
+    if (error instanceof SignInConsentScopesInvalidError) {
       return this.#view({ error: "error.consent_scopes_invalid", cause: error });
     }
     if (error instanceof SignUpCaptchaRefusedError || error instanceof CaptchaFailure) {
@@ -798,7 +797,7 @@ export class SignInDriver {
       const key = insecure ? "error.signup_secure_connection" : "error.signup_check_failed";
       return this.#view({ error: key, cause: error });
     }
-    if (error instanceof FlowRateLimitedError) {
+    if (error instanceof SignUpRateLimitedError) {
       return this.#view({ error: "error.signup_rate_limited", cause: error });
     }
     const typed = typedValueErrors(error);
@@ -964,7 +963,6 @@ function isGone(error: unknown): boolean {
     error instanceof AttInvalidStateError ||
     error instanceof AttAlreadyHandedOffError ||
     error instanceof AttSsoStateInvalidError ||
-    error instanceof FlowRestartRequiredError ||
     error instanceof RelRevokedError
   );
 }

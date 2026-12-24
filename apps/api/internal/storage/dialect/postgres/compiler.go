@@ -152,8 +152,6 @@ func compileFilter[F ~uint8, T any](c *statementCompiler, filter database.Filter
 		compileCompareFilter(c, f, schema)
 	case *database.StringFilter[F]:
 		compileStringFilter(c, f, schema)
-	case *database.ArrayContainsFilter[F]:
-		compileArrayContainsFilter(c, f, schema)
 	case *database.CorrelatedFilter[F]:
 		compileCorrelatedFilter(c, f, schema)
 	default:
@@ -207,8 +205,8 @@ func compileOrFilter[F ~uint8, T any](c *statementCompiler, filter database.OrFi
 
 func compileCompareFilter[F ~uint8, T any](c *statementCompiler, filter *database.CompareFilter[F], schema database.Schema[F, T]) {
 	if compare.NeedsNullAware(filter, schema) {
-		compare.CompileNullAware(c, filter, schema, func(_ compare.Writer, arg any, col database.Column[F]) {
-			writeArgWithParamCast(c, arg, schema, col)
+		compare.CompileNullAware(c, filter, schema, func(_ compare.Writer, arg any, _ database.Column[F]) {
+			writeArg(c, arg)
 		})
 		return
 	}
@@ -220,7 +218,7 @@ func compileCompareFilter[F ~uint8, T any](c *statementCompiler, filter *databas
 	if len(filter.Terms) == 1 {
 		c.WriteString(schema.SQLName(filter.Terms[0].Column))
 		c.WriteString(op)
-		writeArgWithParamCast(c, filter.Terms[0].Value, schema, filter.Terms[0].Column)
+		writeArg(c, filter.Terms[0].Value)
 		return
 	}
 
@@ -238,29 +236,15 @@ func compileCompareFilter[F ~uint8, T any](c *statementCompiler, filter *databas
 		if i > 0 {
 			c.WriteString(", ")
 		}
-		writeArgWithParamCast(c, term.Value, schema, term.Column)
+		writeArg(c, term.Value)
 	}
-	c.WriteString(")")
-}
-
-func compileArrayContainsFilter[F ~uint8, T any](c *statementCompiler, filter *database.ArrayContainsFilter[F], schema database.Schema[F, T]) {
-	writeArgWithParamCast(c, filter.Value, schema, filter.Column)
-	c.WriteString(" = ANY(")
-	c.WriteString(schema.SQLName(filter.Column))
 	c.WriteString(")")
 }
 
 func compileCorrelatedFilter[F ~uint8, T any](c *statementCompiler, filter *database.CorrelatedFilter[F], schema database.Schema[F, T]) {
-	compare.CompileCorrelated(c, filter, schema, func(_ compare.Writer, arg any, col database.Column[F]) {
-		writeArgWithParamCast(c, arg, schema, col)
+	compare.CompileCorrelated(c, filter, schema, func(_ compare.Writer, arg any, _ database.Column[F]) {
+		writeArg(c, arg)
 	})
-}
-
-func writeArgWithParamCast[F ~uint8, T any](c *statementCompiler, arg any, schema database.Schema[F, T], col database.Column[F]) {
-	writeArg(c, arg)
-	if cast := schema.ParamCast(col); cast != "" {
-		c.WriteString(cast)
-	}
 }
 
 func compareOpSQL(op database.CompareOp) string {

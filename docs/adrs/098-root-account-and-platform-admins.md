@@ -110,8 +110,8 @@ and the resolver's path are unchanged.
   attributes, status or identifiers, or sets its password, passkeys or
   consents through the API, a platform admin and the root account itself
   included: the cover check, `deleteUser` and `updateMyUser` refuse with
-  `user.root_protected`, and one contract test covers them. A sign-in flow
-  enrolls no passkey for it either. The API offers no way to revoke its
+  `user.root_protected`, and one contract test covers them. No sign-in
+  sets up a passkey for it either. The API offers no way to revoke its
   platform admin row (§3).
 - **Otherwise it is an ordinary platform admin.** It signs in, uses the CLI
   and MCP, holds tokens, and can join teams and hold grants like any platform
@@ -146,7 +146,7 @@ and the resolver's path are unchanged.
   class covers the platform admin writes and every operation that leads to them in
   one hop: credential and identifier writes to another platform-project
   user, and writes to the platform project's sign-in configuration
-  (identity providers, flows, policies, schemas). Otherwise a leaked
+  (identity providers, policies, schemas). Otherwise a leaked
   platform admin token sets another platform admin's password and signs in as them.
   `platform.write` is never issued to those tokens, and `platform.read` is
   left out of the scopes an assertion gets.
@@ -159,7 +159,7 @@ and the resolver's path are unchanged.
   the application plane, which the platform project does not reach.
   `revokeUserConsents` only takes access away and stays open to tokens.
   **Deferred (decided 2026-12-12):** the platform project's sign-in
-  configuration (identity providers, flows, policies, schemas, branding,
+  configuration (identity providers, policies, schemas, branding,
   variables, releases, applications) stays open to a platform admin's token
   until the Console writes it, so the Claude connection's setup keeps
   working; ADR 097's step-up revisits it. A sign-in older than the person's

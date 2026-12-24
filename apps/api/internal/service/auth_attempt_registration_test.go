@@ -78,7 +78,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration(t *testing.T) {
 				return nil
 			})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		attempt, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj",
 			AttemptID: "att-1",
@@ -125,7 +125,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration(t *testing.T) {
 				return nil
 			})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		attempt, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj",
 			AttemptID: "att-1",
@@ -157,7 +157,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration(t *testing.T) {
 				return nil
 			})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		attempt, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj",
 			AttemptID: "att-1",
@@ -190,7 +190,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration(t *testing.T) {
 				return nil
 			})
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		attempt, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj",
 			AttemptID: "att-1",
@@ -219,7 +219,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration(t *testing.T) {
 			}, nil)
 		expectListUserPasskeys(stmts, nil)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj",
 			AttemptID: "att-1",
@@ -251,7 +251,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_CreationOptions(t
 			return nil
 		})
 
-	svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+	svc := newAuthAttemptSvc(ctrl, stmts, nil)
 	attempt, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 		ProjectID: "proj",
 		AttemptID: "att-1",
@@ -389,7 +389,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels(t *testing
 					return nil
 				})
 
-			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			svc := newAuthAttemptSvc(ctrl, stmts, nil)
 			attempt, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 				ProjectID: "proj",
 				AttemptID: "att-1",
@@ -424,7 +424,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels(t *testing
 		expectListUserPasskeys(stmts, nil)
 		stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, errors.New("database down"))
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj",
 			AttemptID: "att-1",
@@ -449,7 +449,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels(t *testing
 		expectListUserPasskeys(stmts, nil)
 		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj",
 			AttemptID: "att-1",
@@ -463,7 +463,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels(t *testing
 }
 
 // Under a release whose authentication policy sets mfa_enforced, a
-// registration asks for user verification when the flow's user schema does
+// registration asks for user verification when the sign-in's user schema does
 // not enable password, and prefers it otherwise. Verification then holds the
 // attestation to it.
 func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_UserVerification(t *testing.T) {
@@ -509,7 +509,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_UserVerification(
 			}
 			stmts.EXPECT().SetAuthAttemptChallenge(gomock.Any(), "proj", "att-1", gomock.Any()).Return(nil)
 
-			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			svc := newAuthAttemptSvc(ctrl, stmts, nil)
 			attempt, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 				ProjectID: "proj",
 				AttemptID: "att-1",
@@ -560,7 +560,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration_RequiredUserVerifica
 	attestationOptions, err := virtualwebauthn.ParseAttestationOptions(string(options))
 	require.NoError(t, err)
 
-	svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+	svc := newAuthAttemptSvc(ctrl, stmts, nil)
 	_, err = svc.VerifyProof(t.Context(), service.VerifyProofInput{
 		ProjectID:   "proj",
 		AttemptID:   "att-1",
@@ -575,7 +575,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration_RequiredUserVerifica
 
 // A refused enrollment writes auth.factor.passkey.enrollment_refused with the
 // user, the attempt and the reason, at issue and at verification, and stores
-// nothing. A flow's attempt writes each reason once.
+// nothing.
 func TestAuthAttemptService_PasskeyEnrollmentRefused(t *testing.T) {
 	expectRefusedEvent := func(t *testing.T, stmts *mocks.MockAllStatements) {
 		t.Helper()
@@ -612,7 +612,7 @@ func TestAuthAttemptService_PasskeyEnrollmentRefused(t *testing.T) {
 		expectListUserPasskeys(stmts, existing)
 		expectRefusedEvent(t, stmts)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj",
 			AttemptID: "att-1",
@@ -631,7 +631,7 @@ func TestAuthAttemptService_PasskeyEnrollmentRefused(t *testing.T) {
 		expectListUserPasskeys(stmts, existing)
 		expectRefusedEvent(t, stmts)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
 			AttemptID:   "att-1",
@@ -640,50 +640,6 @@ func TestAuthAttemptService_PasskeyEnrollmentRefused(t *testing.T) {
 		})
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 	})
-
-	for name, tc := range map[string]struct {
-		recordedAttempt, recordedReason string
-		writes                          bool
-	}{
-		"a flow's attempt writes a reason once": {
-			recordedAttempt: "att-1", recordedReason: domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
-		},
-		"a flow's attempt writes another reason": {
-			recordedAttempt: "att-1", recordedReason: domain.PasskeyEnrollmentRefusedNoCheck, writes: true,
-		},
-		"another attempt of the flow does not count": {
-			recordedAttempt: "att-0", recordedReason: domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey, writes: true,
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			ctrl := gomock.NewController(t)
-			stmts := mocks.NewMockAllStatements(ctrl)
-			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
-				Return(&domain.AuthAttempt{
-					ProjectID: "proj", ID: "att-1", FlowID: "flow-1",
-					Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}, &domain.AuthFactorPassword{}},
-				}, nil)
-			expectListUserPasskeys(stmts, existing)
-			recorded, err := json.Marshal(domain.AuthFactorPasskeyEnrollmentRefusedPayload{AuthAttemptID: tc.recordedAttempt, Reason: tc.recordedReason})
-			require.NoError(t, err)
-			stmts.EXPECT().ListEvents(gomock.Any(), gomock.Any()).
-				Return(&database.ListResult[*domain.Event]{Items: []*domain.Event{{
-					EventType: domain.EventTypeAuthFactorPasskeyEnrollmentRefused,
-					Payload:   recorded,
-				}}}, nil)
-			if tc.writes {
-				expectRefusedEvent(t, stmts)
-			}
-
-			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
-			_, err = svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
-				ProjectID: "proj",
-				AttemptID: "att-1",
-				Challenge: service.PasskeyRegistrationChallenge{RPID: passkeyRPID, RPOrigins: passkeyTestOrigins(t)},
-			})
-			assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
-		})
-	}
 
 	// A mismatching user is a bad request, not a refusal: no event.
 	t.Run("another error writes nothing", func(t *testing.T) {
@@ -696,7 +652,7 @@ func TestAuthAttemptService_PasskeyEnrollmentRefused(t *testing.T) {
 			}, nil)
 		expectListUserPasskeys(stmts, existing)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
 			ProjectID: "proj",
 			AttemptID: "att-1",
@@ -745,7 +701,7 @@ func TestAuthAttemptService_VerifyProof_DiscoverableLoginPersistsUserFactor(t *t
 		RelyingPartyID: challenge.RPID,
 	})
 
-	svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+	svc := newAuthAttemptSvc(ctrl, stmts, nil)
 	got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 		ProjectID:   "proj",
 		AttemptID:   "att-1",
@@ -799,7 +755,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 				}),
 		)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
 			AttemptID:   "att-1",
@@ -881,7 +837,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 		// No Prepare/Apply expectations: applying it would fail the test.
 		createUser := mocks.NewMockUserAction(ctrl)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
 			AttemptID:   "att-1",
@@ -904,7 +860,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(attempt, nil)
 		stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), "proj", "att-1", gomock.Any()).Return(nil)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
 			AttemptID:   "att-1",
@@ -923,7 +879,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 			time.Now().Add(-domain.PasskeyRegistrationChallengeTTL-time.Minute))
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(attempt, nil)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
 			AttemptID:   "att-1",
@@ -943,7 +899,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 
 		// No Prepare, no transaction and no AuthAttemptChallengeFailed: the
 		// attestation verified, so the refusal is not a failed passkey check.
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
 			AttemptID:   "att-1",
@@ -951,11 +907,11 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 			Proof: service.PasskeyRegistrationProof{
 				AttestationResponse: attestRegistration(t, options),
 				CreateUser: func(context.Context, string) ([]service.UserAction, error) {
-					return nil, domain.ErrFlowProofInvalid()
+					return nil, domain.ErrSignUpProofInvalid()
 				},
 			},
 		})
-		assert.ErrorIs(t, err, domain.ErrFlowProofInvalid())
+		assert.ErrorIs(t, err, domain.ErrSignUpProofInvalid())
 	})
 
 	t.Run("create-user prepare error aborts before any write", func(t *testing.T) {
@@ -967,7 +923,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 		createUser := mocks.NewMockUserAction(ctrl)
 		createUser.EXPECT().Prepare(gomock.Any()).Return(domain.ErrUserInvalid())
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
 			AttemptID:   "att-1",
@@ -990,7 +946,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 		createUser.EXPECT().Prepare(gomock.Any()).Return(nil)
 		createUser.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(domain.ErrUserAlreadyExists())
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvc(ctrl, stmts, nil)
 		_, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID:   "proj",
 			AttemptID:   "att-1",

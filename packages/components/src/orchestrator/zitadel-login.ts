@@ -272,7 +272,7 @@ function forgetOtherAttempt(attemptId: string): void {
 
 /** API error codes the element words itself, by the text key it shows for each. */
 const KNOWN_ERROR_TEXT_KEYS: Readonly<Record<string, string>> = {
-  "flow.auth_request_invalid": "error.auth_request_invalid",
+  "sign_in.auth_request_invalid": "error.auth_request_invalid",
 };
 
 /** Autocomplete tokens that mark a field's value as a credential. */

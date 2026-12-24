@@ -85,7 +85,7 @@ The docs are organised into these sections:
 | ------------- | --------------------------------------------------------------------------- |
 | Get started   | The quickstart, an existing app, and driving the CLI as an agent            |
 | Guides        | Local runtime, `deploy`, testing, social sign-in, login design and copy     |
-| Concepts      | Projects, teams, users, config as code, flows, schemas, sessions, databases |
+| Concepts      | Projects, teams, users, config as code, user schemas, sessions, databases |
 | SDKs          | One page per framework SDK, the SDK proxy, the API client, components       |
 | CLI reference | Every `zitadel` command with its flags and examples, by command group       |
 | API reference | Every REST endpoint, grouped by resource                                    |

@@ -12,7 +12,7 @@ get:
     the attempt.
 
     Use it to poll during long-running factor verifications, for example waiting
-    for a federated identity provider (IdP) callback or a device flow.
+    for a federated identity provider (IdP) callback.
   tags:
     - Authentication Attempts
   security:

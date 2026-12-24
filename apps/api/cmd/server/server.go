@@ -339,9 +339,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// A client span for every fetch, so a trace shows the time another host
 	// took (an identity provider, a schema's host).
 	egressClient.Transport = zotel.ClientSpans(egressClient.Transport)
-	schemaResolverWithHTTP := domain.NewJSONSchemaResolver(schemaCache, 10, cfg.Schema.ResolveTimeout, egressClient, builtinPublicBase)
-	// storageSchemaResolver without an HTTP client to fetch tenant schemas from the cache/storage
-	storageSchemaResolver := domain.NewJSONSchemaResolver(schemaCache, 10, 0, nil, builtinPublicBase)
+	schemaResolver := domain.NewJSONSchemaResolver(schemaCache, 10, cfg.Schema.ResolveTimeout, egressClient, builtinPublicBase)
 	// The config string rather than the parsed URL: an empty base is the
 	// validator's error to report, not a nil dereference here.
 	schemaValidator, err := domain.NewSchemaValidator(cfg.Schema.BuiltinPublicBase)
@@ -349,7 +347,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to build schema validator: %w", err)
 	}
 	// The built-in schema namespace, built once and handed to everything that
-	// reads a schema by URL: users, flows, releases and bootstrap documents
+	// reads a schema by URL: users, releases and bootstrap documents
 	// name the default schema under whichever base was current when they were
 	// written, and must find the row the project stores it at under any other.
 	builtinBases := domain.BuiltinSchemaBasesFor(cfg.Schema.BuiltinPublicBase)
@@ -365,7 +363,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build user schema designations cache: %w", err)
 	}
-	userLookup := service.UserStatementsLookup{Pool: serviceDBPool}
 	userRefs := service.StatementsUserRefResolver{Pool: serviceDBPool, Cache: userSchemaDesignationsCache}
 
 	crypterCache, err := cache.NewMeteredLRU[service.CrypterCacheKey, op.Crypto](cache.NameCrypter, cfg.Keys.CrypterLRUCacheSize, cacheMeter)
@@ -415,13 +412,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		cfg.Origins.SharedHosts,
 	)
 
-	schemaService := service.NewSchemaService(serviceDBPool, schemaResolverWithHTTP, schemaValidator, builtinBases)
-	flowDefinitionSvc := service.NewFlowDefinitionService(
-		serviceDBPool,
-		schemaValidator,
-		nil,
-		builtinBases,
-	)
+	schemaService := service.NewSchemaService(serviceDBPool, schemaResolver, schemaValidator, builtinBases)
 	teamService := service.NewTeamService(serviceDBPool)
 	// The claim and dashboard URLs hang off the console, reached at the
 	// deployment's public base (not at schema.builtin_public_base, which is an
@@ -431,7 +422,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return err
 	}
 	// The console previews a project's login from these origins, so opening a
-	// flow admits them for every project; no later step does.
+	// sign-in admits them for every project; no later step does.
 	consoleHosts, err := consoleOrigins(cfg.Server.PublicBase, cfg.Server.ConsoleOrigins)
 	if err != nil {
 		return err
@@ -478,7 +469,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	releaseService := service.NewReleaseService(
 		serviceDBPool,
 		schemaService,
-		flowDefinitionSvc,
 		brandingService,
 		idpConnectionService,
 		applicationService,
@@ -531,7 +521,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	authAttemptSvc := service.NewAuthAttemptService(
 		serviceDBPool,
 		sessionResolver,
-		userLookup,
 		userRefs,
 		projectHashers,
 		passwordHasher,
@@ -556,8 +545,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		service.WithPersonalAccessTokenProject(tokenProjectID),
 	)
 
-	// The platform project's registration side effect (#527): every flow-created
-	// user on the platform project gets their personal team — the team
+	// The platform project's registration side effect (#527): every user who
+	// signs up on the platform project gets their personal team — the team
 	// claim/complete attaches projects to — ensured idempotently. Gated on the
 	// explicit bootstrap opt-in, never the standalone pin: a pinned deployment's
 	// end-user registrations must not silently mint teams (#605, #736). Note the
@@ -568,7 +557,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		cfg.Platform.ProvisioningProjectID(),
 	)
 
-	// ── Flow engine ──────────────────
+	// ── Sign-in ──────────────────────
 	// The sign-up guard asks the project's sign_up policy which challenge
 	// to issue; without one, it issues its built-in proof of work.
 	userCreatePolicy, err := service.NewUserCreatePolicy(policyGates)
@@ -627,7 +616,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
-	signInRequests := service.NewFlowAuthRequests(authRequestService, clientDirectory, serviceDBPool, secretScopes)
+	signInRequests := service.NewSignInAuthRequests(authRequestService, clientDirectory, serviceDBPool, secretScopes)
 	if !cfg.OAuth.ConsentSkip {
 		signInRequests = signInRequests.WithoutConsentSkip()
 	}
@@ -650,30 +639,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 		AuthRequests: signInRequests,
 		Requirements: authenticationPolicy,
+		Root:         cfg.Platform.RootAccount(),
 	})
-	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
-		SecretScopes:   secretScopes,
-		NoConsentSkip:  !cfg.OAuth.ConsentSkip,
-		DB:             serviceDBPool,
-		Schemas:        storageSchemaResolver,
-		SchemaStore:    schemaStore,
-		AuthAttempts:   authAttemptSvc,
-		AuthRequests:   authRequestService,
-		Clients:        clientDirectory,
-		Users:          userService,
-		IDPConnections: idpConnectionService,
-		Keys:           keyService,
-		Variables:      variableService,
-		Hashers:        projectHashers,
-		Passwords:      passwordPolicy,
-		Protection:     signupProtection,
-		SignUps:        userCreatePolicy,
-		HTTPClient:     egressClient,
-		Root:           cfg.Platform.RootAccount(),
-	})
-	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
-
-	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection, clientDirectory, authenticationPolicy)
+	ssoCallback := service.NewSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 	tokenService := service.NewTokenService(keyService, serviceDBPool)
 
 	// ── Default project resolution ──
@@ -762,13 +730,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	apiServers, err := api.NewServers(
 		api.NewHandler(
-			flowService,
 			authAttemptSvc,
 			sessionService,
 			projectService,
 			userService,
 			schemaService,
-			flowDefinitionSvc,
 			teamService,
 			brandingService,
 			releaseService,
@@ -1587,7 +1553,6 @@ func buildHTTPMux(
 			api.WithSessionStateNoStore,
 			api.WithCSRFRequest,
 			api.WithAuthRequestBinding,
-			api.WithFlowCookies,
 			api.WithSignInCookies,
 			api.WithBrowserSessionCookie,
 			api.WithAuthzResolver,

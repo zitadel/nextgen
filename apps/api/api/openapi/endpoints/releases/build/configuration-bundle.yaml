@@ -4,10 +4,9 @@ description: |
   The resources of a project's `.zitadel/` directory as authored on disk,
   grouped by kind.
 
-  Resources reference each other by handle. A flow definition's
-  `user_schema` names a schema by its `objectType`. A flow step's
-  `sso_providers`, like a schema's `x-auth-methods.sso.providers`, name
-  identity provider (IdP) connections by `slug`. A reference resolves to the
+  Resources reference each other by handle. A schema's
+  `x-auth-methods.sso.providers` name identity provider (IdP) connections by
+  `slug`. A reference resolves to the
   resource with that handle in this bundle. Failing that, it resolves to the
   project's newest revision of it, which the release then pins as well. A
   handle that neither holds refuses the release, naming the pointer and the
@@ -18,7 +17,6 @@ description: |
   release with `rel.invalid`, with an entry for each such resource, when the
   bundle holds:
   - two schemas with the same `objectType`;
-  - two flow definitions with the same `name`;
   - two IdP connections with the same `slug`;
   - two applications with the same `slug`;
   - two policies with the same `policy`;
@@ -59,12 +57,6 @@ properties:
         mapping:
           user-schema: ../../schemas/user-schema.yaml
           schema-url: ../../schemas/schema-url.yaml
-  flow_definitions:
-    type: array
-    maxItems: 50
-    description: Flow definitions, one per `.zitadel/flows/*.json`.
-    items:
-      $ref: ../../../components/flows/flow-definition.yaml
   connections:
     type: array
     maxItems: 50
@@ -125,12 +117,12 @@ properties:
 
       A request served this release reads the policy revision it pins for
       the operation, as it reads the user schema, branding and identity
-      providers. That holds once the release pins a flow. A release that pins
-      a flow and no policy for an operation means no policy for it.
+      providers. A release that pins no policy for an operation means no
+      policy for it.
     items:
       $ref: ../../policies/publish-policy-request.yaml
   branding:
-    $ref: ../../../components/flows/branding.yaml
+    $ref: ../../../components/branding/branding.yaml
     description: |
       The descriptor from `.zitadel/branding/branding.json` with its template
       inlined, exactly as `POST /branding` takes it. A project has one

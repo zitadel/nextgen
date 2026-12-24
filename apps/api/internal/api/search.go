@@ -27,12 +27,11 @@ const searchProjectOrder = "desc"
 // resources its scopes leave out, whatever the person behind it may read
 // (ADR 092 §8).
 var searchReadScopes = map[domain.SearchResultType]string{
-	domain.SearchResultTypeUser:           "user.read",
-	domain.SearchResultTypeTeam:           "team.read",
-	domain.SearchResultTypeSchema:         "schema.read",
-	domain.SearchResultTypeFlowDefinition: "flow_definition.read",
-	domain.SearchResultTypeIDP:            "connection.read",
-	domain.SearchResultTypeApplication:    "application.read",
+	domain.SearchResultTypeUser:        "user.read",
+	domain.SearchResultTypeTeam:        "team.read",
+	domain.SearchResultTypeSchema:      "schema.read",
+	domain.SearchResultTypeIDP:         "connection.read",
+	domain.SearchResultTypeApplication: "application.read",
 }
 
 // requireSearchScopes refuses a token issued for a person that asks for a
@@ -156,11 +155,10 @@ type searchFinds struct {
 // searchEntryKinds are the types found by their search entries, by the kind
 // their entries are written under.
 var searchEntryKinds = map[domain.SearchResultType]domain.ResourceKind{
-	domain.SearchResultTypeTeam:           domain.ResourceKindTeam,
-	domain.SearchResultTypeSchema:         domain.ResourceKindSchema,
-	domain.SearchResultTypeFlowDefinition: domain.ResourceKindFlowDefinition,
-	domain.SearchResultTypeIDP:            domain.ResourceKindIDPConnection,
-	domain.SearchResultTypeApplication:    domain.ResourceKindApplication,
+	domain.SearchResultTypeTeam:        domain.ResourceKindTeam,
+	domain.SearchResultTypeSchema:      domain.ResourceKindSchema,
+	domain.SearchResultTypeIDP:         domain.ResourceKindIDPConnection,
+	domain.SearchResultTypeApplication: domain.ResourceKindApplication,
 }
 
 // searchIDShaped reports whether query is shaped like the id of a resource of
@@ -173,8 +171,6 @@ func searchIDShaped(resultType domain.SearchResultType, query string) bool {
 		return domain.IsSearchID(domain.PrefixTeam, query)
 	case domain.SearchResultTypeSchema:
 		return domain.IsSearchSchemaID(query)
-	case domain.SearchResultTypeFlowDefinition:
-		return domain.IsSearchID(domain.PrefixFlowDefinition, query)
 	case domain.SearchResultTypeIDP:
 		return domain.IsSearchID(domain.PrefixIDPConnection, query)
 	case domain.SearchResultTypeApplication:
@@ -358,8 +354,6 @@ func (h *Handler) searchProjectType(ctx context.Context, gate projectListGate, r
 		return h.searchTeams(ctx, gate, query, limit)
 	case domain.SearchResultTypeSchema:
 		return h.searchSchemas(ctx, gate, query, limit)
-	case domain.SearchResultTypeFlowDefinition:
-		return h.searchFlowDefinitions(ctx, gate, query, limit)
 	case domain.SearchResultTypeIDP:
 		return h.searchIDPs(ctx, gate, query, limit)
 	case domain.SearchResultTypeApplication:
@@ -538,28 +532,6 @@ func (h *Handler) searchSchemas(ctx context.Context, gate projectListGate, query
 		}
 	}
 	return h.searchByEntries(ctx, gate, domain.SearchResultTypeSchema, domain.ResourceKindSchema, query, limit)
-}
-
-// searchFlowDefinitions finds the flow definition whose newest revision's id
-// the text is, else the flow definitions whose name it starts, or a word in
-// it, at their newest revision.
-func (h *Handler) searchFlowDefinitions(ctx context.Context, gate projectListGate, query string, limit int) ([]domain.SearchResult, bool, error) {
-	if domain.IsSearchID(domain.PrefixFlowDefinition, query) {
-		listed, err := h.flowDefinitionService.List(gate.listContext(ctx, domain.ResourceKindFlowDefinition), service.ListFlowDefinitionsRequest{
-			ProjectID:             gate.projectID,
-			ID:                    query,
-			LatestRevisionPerName: true,
-			Limit:                 1,
-		})
-		if err != nil {
-			return nil, false, err
-		}
-		if len(listed.Items) > 0 {
-			entry := domain.FlowDefinitionSearchEntry(listed.Items[0])
-			return []domain.SearchResult{entryResult(domain.SearchResultTypeFlowDefinition, entry)}, false, nil
-		}
-	}
-	return h.searchByEntries(ctx, gate, domain.SearchResultTypeFlowDefinition, domain.ResourceKindFlowDefinition, query, limit)
 }
 
 // searchIDPs finds the connection whose id the text is, else the connections

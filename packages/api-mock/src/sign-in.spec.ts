@@ -588,7 +588,7 @@ describe("another application's request", () => {
     const { start } = await reachConsent();
 
     await expect(verify(start, { consent: { decision: "accept", scopes } })).rejects.toMatchObject(
-      refusedWith(400, "flow.consent_scopes_invalid"),
+      refusedWith(400, "sign_in.consent_scopes_invalid"),
     );
   });
 
@@ -632,7 +632,7 @@ describe("another application's request", () => {
 
   it("that nobody opened starts nothing", async () => {
     await expect(signIn({ auth_request_id: "authreq_of_nobody" })).rejects.toMatchObject(
-      refusedWith(400, "flow.auth_request_invalid"),
+      refusedWith(400, "sign_in.auth_request_invalid"),
     );
   });
 

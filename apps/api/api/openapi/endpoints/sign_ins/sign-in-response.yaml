@@ -81,7 +81,7 @@ properties:
           showing anything, for example with `solveSignupPow` of
           `@zitadel/components`.
       challenge:
-        $ref: ../../components/flows/pow-challenge.yaml
+        $ref: ../../components/schemas/pow-challenge.yaml
   session:
     $ref: ../sessions/session-response.yaml
   session_token:
@@ -99,7 +99,7 @@ properties:
     format: date-time
     description: When `handoff_token` can no longer be exchanged.
   branding:
-    $ref: ../../components/flows/branding.yaml
+    $ref: ../../components/branding/branding.yaml
     description: |
       How the project's login looks. A browser gets it when its page opens: in
       the first answer, and for a `verifySignIn` without a proof.

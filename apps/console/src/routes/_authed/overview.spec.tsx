@@ -83,7 +83,6 @@ function event(id: string, overrides: Record<string, unknown> = {}) {
     client_id: "",
     request_id: "req_1",
     session_id: null,
-    flow_id: null,
     payload: {},
     metadata: {},
     ...overrides,

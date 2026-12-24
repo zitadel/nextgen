@@ -37,17 +37,17 @@ func TestValidateBundleShape(t *testing.T) {
 		assert.Contains(t, failures[2].Err.Details, "appears twice")
 	})
 
-	t.Run("missing flow name and duplicate idp slug", func(t *testing.T) {
+	t.Run("missing objectType and duplicate idp slug", func(t *testing.T) {
 		t.Parallel()
 		failures := domain.ValidateBundleShape(domain.BundleShapeInput{
-			Flows: []domain.BundleShapeFlow{{Index: 0, Name: "  "}},
+			Schemas: []domain.BundleShapeSchema{{Index: 0, Document: []byte(`{"objectType":"  "}`)}},
 			IDPs: []domain.BundleShapeIDP{
 				{Index: 0, Document: []byte(`{"slug":"google"}`)},
 				{Index: 1, Document: []byte(`{"slug":"google"}`)},
 			},
 		})
 		require.Len(t, failures, 3)
-		assert.Equal(t, domain.ReleasePointerKindFlowDefinition, failures[0].Kind)
+		assert.Equal(t, domain.ReleasePointerKindSchema, failures[0].Kind)
 		assert.Equal(t, domain.ReleasePointerKindIDP, failures[1].Kind)
 		assert.Equal(t, "google", failures[1].Handle)
 		assert.Equal(t, 0, failures[1].Index)

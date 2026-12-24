@@ -442,7 +442,7 @@ describe("the consent step", () => {
   it("keeps the step when the server refuses the grant, and says why", async () => {
     const summary = await signIn();
     mock.refuseNextSignInCall(400, {
-      code: "flow.consent_scopes_invalid",
+      code: "sign_in.consent_scopes_invalid",
       message: "The scopes are invalid.",
     });
 

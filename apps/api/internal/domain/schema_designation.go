@@ -76,16 +76,14 @@ func validateUserSchemaDesignations(schema map[string]any) error {
 	identifier, _ := schema[SchemaAnnotationIdentifier].(string)
 	hasIdentifier := identifier != ""
 
-	// Password verification is unreachable without a prior identifier (the
-	// flow state machine dispatches identifier before password), so enabling
-	// it without a designation is a schema error, not a runtime surprise.
+	// Password verification is unreachable without an identifier to find the
+	// user by, so enabling it without a designation is a schema error, not a
+	// runtime surprise.
 	// Passkey is deliberately NOT in this trigger: discoverable credentials
 	// identify the user through the assertion itself, so passkey-only (and
-	// API-managed) schemas legitimately designate nothing. A flow that picks
-	// the identifier-first passkey pattern instead is checked at the flow
-	// level, where the on_success manifest requires the identifier upstream.
+	// API-managed) schemas legitimately designate nothing.
 	// magic_link, otp and sso are enable-able in the meta-schema but not in
-	// this trigger yet: they are not wired in the flow engine, and ADR 058
+	// this trigger yet: no sign-in uses the first two, and ADR 058
 	// defers them ("magic link and OTP join password there when they
 	// arrive") — extend the trigger when those methods land.
 	if enabled, _ := maputil.GetNested[bool](schema, []string{SchemaAnnotationAuthMethods, "password", "enabled"}); enabled && !hasIdentifier {
@@ -186,9 +184,9 @@ func isObjectShaped(prop map[string]any) bool {
 // declaresScalarType reports whether a property schema locally proves its
 // values are non-null scalars via the `type` keyword: one scalar type name,
 // optionally in a union with "null" (the nullable idiom). Exactly one
-// non-null type is required, matching the flow resolver's reduction —
+// non-null type is required, matching how a login field is derived —
 // SchemaReader.JSONType rejects multi-type unions, so accepting one here
-// would designate an identifier no flow could ever render as a field. JSON
+// would designate an identifier no login could ever draw as a field. JSON
 // Schema keywords are conjunctive, so a local scalar type cannot be widened
 // by `$ref`, `allOf`, or any other keyword the property carries; without
 // the local proof the shape is indeterminate — an untyped property (or one

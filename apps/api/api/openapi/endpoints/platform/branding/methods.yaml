@@ -6,7 +6,8 @@ post:
   description: |
     Publishes a new immutable branding revision for the project, and records a
     `branding.created` event. Branding revisions cannot be updated or deleted.
-    Every edit publishes a new revision. Flow responses carry the branding
+    Every edit publishes a new revision. The answers of `createSignIn`
+    (`POST /sign_ins`) and `createSignUp` (`POST /sign_ups`) carry the branding
     revision the request's release pins.
 
     The `id` of the new revision is the revision ID a release pins for
@@ -29,7 +30,7 @@ post:
     content:
       application/json:
         schema:
-          $ref: ../../../components/flows/branding.yaml
+          $ref: ../../../components/branding/branding.yaml
   responses:
     '201':
       description: The created branding revision.

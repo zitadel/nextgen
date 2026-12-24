@@ -2,7 +2,7 @@
  * Standalone HTTP server for the api-mock.
  *
  * The sign-in calls (POST /sign_ins, POST /sign_ins/:attempt_id/verify, POST /sign_ups) and the
- * platform CRUD routes (projects, schemas, flow_definitions) are served by
+ * platform CRUD routes (projects, schemas) are served by
  * reusing the existing MSW handlers via @mswjs/http-middleware — zero
  * duplication of routing logic.
  *
@@ -30,9 +30,6 @@
  *   POST   /schemas                   — create user schema
  *   GET    /schemas                   — list user schemas
  *   GET    /schemas/:schema_id               — fetch user schema
- *   POST   /flow_definitions          — create flow definition
- *   GET    /flow_definitions          — list flow definitions
- *   GET    /flow_definitions/:flow_definition_id      — get flow definition
  */
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import type { Server } from "node:http";

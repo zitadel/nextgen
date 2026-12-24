@@ -171,9 +171,7 @@ func CreateSessionUsingPassword(t testing.TB,
 		ProjectID:   projectID,
 		AttemptID:   attempt.ID,
 		ChallengeID: userChallenge.GetID(),
-		// The direct-API proof: no flow, so no bound schema to scope a
-		// property lookup to.
-		Proof: service.UserProof{LoginName: userEmail},
+		Proof:       service.UserProof{LoginName: userEmail},
 	})
 	if err != nil {
 		return nil, err

@@ -6,7 +6,7 @@ import type { IdpConnection, UserIdentityLink, Passkey } from "./model";
 
 /**
  * Every connection in the project, newest first: the Connections list
- * as shown, and the slugs schemas and flows reference resolved from it. Or
+ * as shown, and the slugs schemas reference resolved from it. Or
  * `null` when the caller may not read them.
  *
  * `null` is the screen's only signal for `connection.read`: the console has no

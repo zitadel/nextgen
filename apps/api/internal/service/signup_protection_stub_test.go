@@ -4,14 +4,13 @@ import (
 	"context"
 
 	"github.com/zitadel/nextgen/internal/crypto/pow"
-	"github.com/zitadel/nextgen/internal/flowengine"
 )
 
 type stubSignupProtection struct{ err error }
 
-func (s stubSignupProtection) Challenge(context.Context, *flowengine.State) (*pow.PublicChallenge, error) {
+func (s stubSignupProtection) Challenge(context.Context, string, string) (*pow.PublicChallenge, error) {
 	return nil, s.err
 }
-func (s stubSignupProtection) Consume(context.Context, *flowengine.State, string) error {
+func (s stubSignupProtection) Consume(context.Context, string, string, string) error {
 	return s.err
 }

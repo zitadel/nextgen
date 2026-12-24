@@ -13,12 +13,6 @@ type BundleShapeSchema struct {
 	URL      string
 }
 
-// BundleShapeFlow is one flow_definitions[] entry for shape validation.
-type BundleShapeFlow struct {
-	Index int
-	Name  string
-}
-
 // BundleShapeIDP is one idps[] entry for shape validation.
 type BundleShapeIDP struct {
 	Index    int
@@ -40,7 +34,6 @@ type BundleShapePolicy struct {
 // BundleShapeInput is the author-facing bundle shape ValidateBundleShape checks.
 type BundleShapeInput struct {
 	Schemas      []BundleShapeSchema
-	Flows        []BundleShapeFlow
 	IDPs         []BundleShapeIDP
 	Applications []BundleShapeApplication
 	Policies     []BundleShapePolicy
@@ -61,7 +54,7 @@ type BundleShapeFailure struct {
 // failure is returned so Build can report them together. An empty bundle is
 // not a resource failure — callers refuse it with ErrReleaseInvalid.
 func ValidateBundleShape(input BundleShapeInput) []BundleShapeFailure {
-	total := len(input.Schemas) + len(input.Flows) + len(input.IDPs) + len(input.Applications) + len(input.Policies)
+	total := len(input.Schemas) + len(input.IDPs) + len(input.Applications) + len(input.Policies)
 	if input.HasBranding {
 		total++
 	}
@@ -115,28 +108,6 @@ func ValidateBundleShape(input BundleShapeInput) []BundleShapeFailure {
 				Err:    ErrReleaseInvalid(fmt.Sprintf("schema %q must not declare $id", handle), nil),
 			})
 		}
-	}
-
-	seenFlow := map[string]int{}
-	for _, flow := range input.Flows {
-		name := strings.TrimSpace(flow.Name)
-		if name == "" {
-			failures = append(failures, BundleShapeFailure{
-				Kind:  ReleasePointerKindFlowDefinition,
-				Index: flow.Index,
-				Err:   ErrReleaseInvalid("every bundled flow definition needs a name", nil),
-			})
-			continue
-		}
-		if prev, ok := seenFlow[name]; ok {
-			msg := fmt.Sprintf("flow_definition %q appears twice (indices %d and %d)", name, prev, flow.Index)
-			failures = append(failures,
-				BundleShapeFailure{Kind: ReleasePointerKindFlowDefinition, Index: prev, Handle: name, Err: ErrReleaseInvalid(msg, nil)},
-				BundleShapeFailure{Kind: ReleasePointerKindFlowDefinition, Index: flow.Index, Handle: name, Err: ErrReleaseInvalid(msg, nil)},
-			)
-			continue
-		}
-		seenFlow[name] = flow.Index
 	}
 
 	seenIDP := map[string]int{}
@@ -246,5 +217,5 @@ func IDPDocumentSlug(document []byte) (string, error) {
 
 // BundleEmpty reports whether the bundle carries no resources.
 func BundleEmpty(input BundleShapeInput) bool {
-	return len(input.Schemas)+len(input.Flows)+len(input.IDPs)+len(input.Applications)+len(input.Policies) == 0 && !input.HasBranding && !input.HasOAuth
+	return len(input.Schemas)+len(input.IDPs)+len(input.Applications)+len(input.Policies) == 0 && !input.HasBranding && !input.HasOAuth
 }

@@ -11,6 +11,13 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
+func mustUnmarshal[T any](t *testing.T, content string) *T {
+	t.Helper()
+	value := new(T)
+	require.NoError(t, json.Unmarshal([]byte(content), value))
+	return value
+}
+
 func TestSignUpFields(t *testing.T) {
 	t.Parallel()
 	const properties = `"properties": {
@@ -33,16 +40,14 @@ func TestSignUpFields(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			var schema jsonschema.Schema
-			require.NoError(t, json.Unmarshal([]byte(tt.schema), &schema))
-			fields, err := domain.SignUpFields(&schema)
+			fields, err := domain.SignUpFields(mustUnmarshal[jsonschema.Schema](t, tt.schema))
 			require.NoError(t, err)
 			var names []string
 			for _, field := range fields {
 				names = append(names, field.Name)
 				switch field.Name {
 				case "email":
-					assert.Equal(t, domain.FlowFieldTypeEmail, field.Type)
+					assert.Equal(t, domain.SignInFieldTypeEmail, field.Type)
 				case "terms":
 					assert.Equal(t, true, field.Validation.Const)
 				case "address.city":

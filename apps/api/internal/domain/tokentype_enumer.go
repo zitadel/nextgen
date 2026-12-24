@@ -8,11 +8,11 @@ import (
 	"strings"
 )
 
-const _TokenTypeName = "unspecifiedsession_tokenoidc_access_tokensaml_assertionpersonal_access_tokenflowjwt_profileproject_tokenproject_preview"
+const _TokenTypeName = "unspecifiedsession_tokenoidc_access_tokensaml_assertionpersonal_access_tokenjwt_profileproject_tokenproject_preview"
 
-var _TokenTypeIndex = [...]uint8{0, 11, 24, 41, 55, 76, 80, 91, 104, 119}
+var _TokenTypeIndex = [...]uint8{0, 11, 24, 41, 55, 76, 87, 100, 115}
 
-const _TokenTypeLowerName = "unspecifiedsession_tokenoidc_access_tokensaml_assertionpersonal_access_tokenflowjwt_profileproject_tokenproject_preview"
+const _TokenTypeLowerName = "unspecifiedsession_tokenoidc_access_tokensaml_assertionpersonal_access_tokenjwt_profileproject_tokenproject_preview"
 
 func (i TokenType) String() string {
 	if i >= TokenType(len(_TokenTypeIndex)-1) {
@@ -30,13 +30,12 @@ func _TokenTypeNoOp() {
 	_ = x[TokenTypeOIDCAccessToken-(2)]
 	_ = x[TokenTypeSAMLAssertion-(3)]
 	_ = x[TokenTypePersonalAccessToken-(4)]
-	_ = x[TokenTypeFlow-(5)]
-	_ = x[TokenTypeJWTProfile-(6)]
-	_ = x[TokenTypeProjectToken-(7)]
-	_ = x[TokenTypeProjectPreview-(8)]
+	_ = x[TokenTypeJWTProfile-(5)]
+	_ = x[TokenTypeProjectToken-(6)]
+	_ = x[TokenTypeProjectPreview-(7)]
 }
 
-var _TokenTypeValues = []TokenType{TokenTypeUnspecified, TokenTypeSessionToken, TokenTypeOIDCAccessToken, TokenTypeSAMLAssertion, TokenTypePersonalAccessToken, TokenTypeFlow, TokenTypeJWTProfile, TokenTypeProjectToken, TokenTypeProjectPreview}
+var _TokenTypeValues = []TokenType{TokenTypeUnspecified, TokenTypeSessionToken, TokenTypeOIDCAccessToken, TokenTypeSAMLAssertion, TokenTypePersonalAccessToken, TokenTypeJWTProfile, TokenTypeProjectToken, TokenTypeProjectPreview}
 
 var _TokenTypeNameToValueMap = map[string]TokenType{
 	_TokenTypeName[0:11]:         TokenTypeUnspecified,
@@ -49,14 +48,12 @@ var _TokenTypeNameToValueMap = map[string]TokenType{
 	_TokenTypeLowerName[41:55]:   TokenTypeSAMLAssertion,
 	_TokenTypeName[55:76]:        TokenTypePersonalAccessToken,
 	_TokenTypeLowerName[55:76]:   TokenTypePersonalAccessToken,
-	_TokenTypeName[76:80]:        TokenTypeFlow,
-	_TokenTypeLowerName[76:80]:   TokenTypeFlow,
-	_TokenTypeName[80:91]:        TokenTypeJWTProfile,
-	_TokenTypeLowerName[80:91]:   TokenTypeJWTProfile,
-	_TokenTypeName[91:104]:       TokenTypeProjectToken,
-	_TokenTypeLowerName[91:104]:  TokenTypeProjectToken,
-	_TokenTypeName[104:119]:      TokenTypeProjectPreview,
-	_TokenTypeLowerName[104:119]: TokenTypeProjectPreview,
+	_TokenTypeName[76:87]:        TokenTypeJWTProfile,
+	_TokenTypeLowerName[76:87]:   TokenTypeJWTProfile,
+	_TokenTypeName[87:100]:       TokenTypeProjectToken,
+	_TokenTypeLowerName[87:100]:  TokenTypeProjectToken,
+	_TokenTypeName[100:115]:      TokenTypeProjectPreview,
+	_TokenTypeLowerName[100:115]: TokenTypeProjectPreview,
 }
 
 var _TokenTypeNames = []string{
@@ -65,10 +62,9 @@ var _TokenTypeNames = []string{
 	_TokenTypeName[24:41],
 	_TokenTypeName[41:55],
 	_TokenTypeName[55:76],
-	_TokenTypeName[76:80],
-	_TokenTypeName[80:91],
-	_TokenTypeName[91:104],
-	_TokenTypeName[104:119],
+	_TokenTypeName[76:87],
+	_TokenTypeName[87:100],
+	_TokenTypeName[100:115],
 }
 
 // TokenTypeString retrieves an enum value from the enum constants string name.

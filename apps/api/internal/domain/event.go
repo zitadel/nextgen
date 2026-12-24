@@ -124,8 +124,8 @@ const (
 	EventTypeSessionDeleted     EventType = "session.deleted"
 	EventTypeSessionExpired     EventType = "session.expired"
 
-	EventTypeSignupChallengeIssued   EventType = "flow.signup_challenge.issued"
-	EventTypeSignupChallengeConsumed EventType = "flow.signup_challenge.consumed"
+	EventTypeSignupChallengeIssued   EventType = "sign_up.challenge.issued"
+	EventTypeSignupChallengeConsumed EventType = "sign_up.challenge.consumed"
 	EventTypeAuthAttemptCreated      EventType = "auth.attempt.created"
 	EventTypeAuthAttemptHandedOff    EventType = "auth.attempt.handed_off"
 	EventTypeAuthCheckFailed         EventType = "auth.check.failed"
@@ -134,11 +134,11 @@ const (
 	// A check refused a code that was redeemed, which consumed it. An unknown
 	// code consumes nothing and writes no event.
 	EventTypeAuthRequestExchangeFailed EventType = "auth.request.exchange.failed"
-	// The login flow answered an authorization request with an error instead
+	// The login answered an authorization request with an error instead
 	// of a code: the person declined, or the request could not be answered
 	// (`prompt=none` with no session, for example).
 	EventTypeAuthRequestRefused EventType = "auth.request.refused"
-	// A person consented to a third-party client in the login flow, and the
+	// A person consented to a third-party client in the login, and the
 	// answer is remembered for the next request (ADR 082 §8).
 	EventTypeAuthConsentGranted EventType = "auth.consent.granted"
 
@@ -152,12 +152,14 @@ const (
 	EventTypeAuthSSOExchangeSucceeded   EventType = "auth.sso.exchange.succeeded"
 	EventTypeAuthSSOExchangeFailed      EventType = "auth.sso.exchange.failed"
 
-	EventTypeFlowdefCreated EventType = "flowdef.created"
-	// Retired, no producer. Kept so stored rows decode.
-	// TODO(grvijayan): remove both, their OpenAPI event types and the
+	// Retired with the login flows, no producer. Kept so stored rows decode.
+	// TODO(grvijayan): remove them, their OpenAPI event types and the
 	// gen_event_schemas entries once the rows have aged out of retention.
-	EventTypeFlowdefUpdated EventType = "flowdef.updated"
-	EventTypeFlowdefDeleted EventType = "flowdef.deleted"
+	EventTypeFlowSignupChallengeIssued   EventType = "flow.signup_challenge.issued"
+	EventTypeFlowSignupChallengeConsumed EventType = "flow.signup_challenge.consumed"
+	EventTypeFlowdefCreated              EventType = "flowdef.created"
+	EventTypeFlowdefUpdated              EventType = "flowdef.updated"
+	EventTypeFlowdefDeleted              EventType = "flowdef.deleted"
 
 	EventTypeSchemaCreated EventType = "schema.created"
 
@@ -249,7 +251,6 @@ type Event struct {
 
 	RequestID *string
 	SessionID *string
-	FlowID    *string
 
 	// CorrelationID is the chain the event belongs to: the requests one piece
 	// of work took, whoever sent them. A request inherits it from the stored
@@ -352,7 +353,6 @@ const (
 	EventFieldFingerprint
 	EventFieldRequestID
 	EventFieldSessionID
-	EventFieldFlowID
 	EventFieldOperationStatus
 	EventFieldStatusClass
 	EventFieldUserID

@@ -29,9 +29,7 @@ post:
     decision of the policy alone, so it can be `true` for such a handoff.
 
     The decision and the names of the failed rules hold wherever the
-    operation runs. `code` and `violations` are what an API call answers. A
-    login flow shows the same rules as field errors on the password field
-    (`error.x-auth-methods#password_<rule>` in `step.error`).
+    operation runs. `code` and `violations` are what an API call answers.
 
     This operation does not choose which policy a project or release applies.
     Read that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.

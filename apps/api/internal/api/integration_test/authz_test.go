@@ -102,40 +102,6 @@ func TestManagementAuthz(t *testing.T) {
 		})
 	})
 
-	t.Run("flow definitions", func(t *testing.T) {
-		t.Parallel()
-
-		fixture := newFlowDefinitionFixture("authz-probe", helpers.BuiltinSchemaBaseURL+"/user-schema.json")
-
-		t.Run("bound to the token's project", func(t *testing.T) {
-			t.Parallel()
-
-			resp, err := foreign.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(fixture), api.PublishFlowDefinitionParams{ProjectID: victimID})
-			require.NoError(t, err)
-			assertProjectMismatch(t, resp)
-
-			getResp, err := foreign.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: victimID, FlowDefinitionID: "flowdef_irrelevant"})
-			require.NoError(t, err)
-			assertProjectMismatch(t, getResp)
-
-			listResp, err := foreign.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: victimID})
-			require.NoError(t, err)
-			assertProjectMismatch(t, listResp)
-		})
-
-		t.Run("preview secret rejected", func(t *testing.T) {
-			t.Parallel()
-
-			resp, err := preview.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(fixture), api.PublishFlowDefinitionParams{ProjectID: victimID})
-			require.NoError(t, err)
-			assertAuthzStatus(t, resp, 403, "flowdef.permission_denied")
-
-			listResp, err := preview.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: victimID})
-			require.NoError(t, err)
-			assertAuthzStatus(t, listResp, 403, "flowdef.permission_denied")
-		})
-	})
-
 	t.Run("users", func(t *testing.T) {
 		t.Parallel()
 
@@ -399,8 +365,7 @@ func TestManagementAuthz(t *testing.T) {
 
 // TestListAuthzTeamScopedOnlyPartialView pins #834: a principal whose only
 // grant is team-scoped project.viewer gets a filtered 200, not 403.
-// QueryTeams / ListBranding / ListFlowDefinitions return the granted row and
-// omit the outsider (RSI.team_id stamped after create). ListSchemas is empty
+// QueryTeams / ListBranding return the granted row and omit the outsider (RSI.team_id stamped after create). ListSchemas is empty
 // because schema RSI rows are project-scoped, and its in_use expansion is 403
 // because it reads past the list predicate. QueryUsers is 200 [] because
 // user RSI rows have NULL team_id; a by-id user read is outside the grant's
@@ -450,19 +415,6 @@ func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
 	brandIn := createBranding(t)
 	brandOut := createBranding(t)
 
-	schemaURI := harness.CreateUserSchema(t, project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
-	createFlow := func(t *testing.T, name, purpose string) string {
-		t.Helper()
-		def := newFlowDefinitionFixture(name, schemaURI)
-		def.Purposes = map[string]string{purpose: "step_1"}
-		resp, err := client.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(def), api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
-		return resp.(*api.FlowDefinitionResponse).ID
-	}
-	flowIn := createFlow(t, "authz-list-in-"+helpers.RandString(6), "login")
-	flowOut := createFlow(t, "authz-list-out-"+helpers.RandString(6), "profiling")
-
 	userIn := "user_" + helpers.RandString(8)
 	emailIn, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
 	require.NoError(t, err)
@@ -494,8 +446,6 @@ func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
 	}
 	stampRSITeam(t, brandIn, team.ID)
 	stampRSITeam(t, brandOut, other.ID)
-	stampRSITeam(t, flowIn, team.ID)
-	stampRSITeam(t, flowOut, other.ID)
 
 	asgns, err := stmts.ListAuthzAssignments(t.Context(), project.ID, domain.AuthzPrincipalTypeSKProj, project.ID, false)
 	require.NoError(t, err)
@@ -543,28 +493,6 @@ func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
 	brands := brandResp.(*api.ListBrandingResponse).Branding
 	require.Len(t, brands, 1)
 	assert.Equal(t, brandIn, brands[0].ID)
-
-	flowResp, err := client.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionListResponse{}, flowResp, helpers.MustMarshal(t, flowResp))
-	flows := flowResp.(*api.FlowDefinitionListResponse).FlowDefinitions
-	require.Len(t, flows, 1)
-	assert.Equal(t, flowIn, flows[0].ID)
-
-	// Expanding the user schema must not widen schema access (ADR 059 rule 8):
-	// ListSchemas answers this caller an empty list above, so the embed
-	// resolves to null rather than leaking the document it points at.
-	flowExpandResp, err := client.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{
-		ProjectID: api.ProjectID(project.ID),
-		Expand:    []api.FlowDefinitionExpand{api.FlowDefinitionExpandUserSchema},
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionListResponse{}, flowExpandResp, helpers.MustMarshal(t, flowExpandResp))
-	expandedFlows := flowExpandResp.(*api.FlowDefinitionListResponse).FlowDefinitions
-	require.Len(t, expandedFlows, 1)
-	assert.Equal(t, flowIn, expandedFlows[0].ID)
-	require.True(t, expandedFlows[0].UserSchema.Set, "expand was requested, so the property must be present")
-	assert.True(t, expandedFlows[0].UserSchema.Null, "the caller cannot read the schema, so it embeds as null")
 
 	usersResp, err := client.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)

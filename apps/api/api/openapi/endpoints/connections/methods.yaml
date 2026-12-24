@@ -32,7 +32,7 @@ post:
     assertions (ID-JAG), such as a company's Okta or a Claude organization:
     its assertions get tokens for the project's existing users with the JWT
     bearer grant. A connection with only an `id_jag` block has no `protocol`
-    and signs nobody in, so a user schema or flow that names it is refused
+    and signs nobody in, so a user schema that names it is refused
     when it is released. On the platform project, the block lets an
     organization's people use Zitadel's MCP endpoint, read-only, as their own
     platform users. A project trusts an issuer on one connection at most: a

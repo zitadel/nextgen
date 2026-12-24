@@ -239,6 +239,8 @@ export const EVENT_TYPES = [
   "session.deleted",
   "session.established",
   "session.expired",
+  "sign_up.challenge.consumed",
+  "sign_up.challenge.issued",
   "team.created",
   "team.deactivated",
   "team.membership.updated",

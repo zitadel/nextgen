@@ -59,6 +59,8 @@ var payloadByEventType = map[string]string{
 	"session.deleted":     "session-deleted-payload.yaml",
 	"session.expired":     "empty-event-payload.yaml",
 
+	"sign_up.challenge.issued":       "empty-event-payload.yaml",
+	"sign_up.challenge.consumed":     "empty-event-payload.yaml",
 	"flow.signup_challenge.issued":   "empty-event-payload.yaml",
 	"flow.signup_challenge.consumed": "empty-event-payload.yaml",
 	"auth.attempt.created":           "empty-event-payload.yaml",
@@ -202,8 +204,10 @@ var webhookByEventType = map[string]webhookDoc{
 	"session.expired": {description: "A session expired and was reaped by the background sweeper. " +
 		"The actor type is system."},
 
-	"flow.signup_challenge.issued":   {description: "A sign-up proof-of-work challenge was issued."},
-	"flow.signup_challenge.consumed": {description: "A signup proof was spent before attempting user creation."},
+	"sign_up.challenge.issued":       {description: "A sign-up proof-of-work challenge was issued."},
+	"sign_up.challenge.consumed":     {description: "A sign-up proof was spent before attempting user creation."},
+	"flow.signup_challenge.issued":   {description: "A login flow issued a sign-up proof-of-work challenge.", status: statusRetired},
+	"flow.signup_challenge.consumed": {description: "A login flow spent a sign-up proof before attempting user creation.", status: statusRetired},
 	"auth.attempt.created": {description: "An authentication attempt started. See " +
 		"[Sessions and auth attempts](/docs/concepts/sessions-auth-attempts)."},
 	"auth.attempt.handed_off": {description: "An authentication attempt was handed off to a session. " +
@@ -220,7 +224,7 @@ var webhookByEventType = map[string]webhookDoc{
 	"auth.request.refused": {description: "A sign-in an app started at the OAuth authorization endpoint ended " +
 		"without a code: the person declined, or the request could not be answered. The app was sent the " +
 		"OAuth error in the payload's `error`; `client_id` names the app."},
-	"auth.consent.granted": {description: "A person consented to an app in the login flow, and the answer is " +
+	"auth.consent.granted": {description: "A person consented to an app in the login, and the answer is " +
 		"remembered for the app's next request. The payload lists the scopes granted and declined; " +
 		"`client_id` names the app."},
 
@@ -231,9 +235,7 @@ var webhookByEventType = map[string]webhookDoc{
 	"auth.sso.exchange.failed": {description: "A sign-in through an identity provider (SSO) failed after its code arrived. " +
 		"The token exchange, the ID token or userinfo validation, or the connection's configuration failed."},
 
-	"flowdef.created": {description: "A flow definition was created. A " +
-		"[flow definition](/docs/concepts/flows-and-schemas) sets which step of a sign-in renders when, " +
-		"and which fields each step collects."},
+	"flowdef.created": {description: "A flow definition was created.", status: statusRetired},
 	"flowdef.updated": {description: "A flow definition was updated.", status: statusRetired},
 	"flowdef.deleted": {description: "A flow definition was deleted.", status: statusRetired},
 

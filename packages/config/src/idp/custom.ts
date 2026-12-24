@@ -11,7 +11,7 @@ export const CUSTOM_PROVIDER = "oidc";
 
 /** The connection's own settings, supplied by the developer. */
 export type CustomOidcInput = {
-  /** Names the connection; schemas and flows reference it by this. */
+  /** Names the connection; schemas reference it by this. */
   readonly slug: ConnectionSlug;
   readonly displayName: DisplayName;
   /** Its endpoints come from OIDC discovery. */

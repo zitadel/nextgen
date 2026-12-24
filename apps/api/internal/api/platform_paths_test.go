@@ -36,8 +36,8 @@ func TestPlatformPathsServeThePlatformProject(t *testing.T) {
 		"/api/v1/platform/me":                                "",
 		"/api/v1/platform/sessions/me/csrf":                  "/api/v1/projects/proj_platform/sessions/me/csrf",
 		"/api/v1/platform/teams/team_1/memberships/u_1":      "/api/v1/projects/proj_platform/teams/team_1/memberships/u_1",
-		"/api/v1/platform/flows":                             "/api/v1/projects/proj_platform/flows",
-		"/api/v1/platform/flows/flow_1/submit":               "/api/v1/projects/proj_platform/flows/flow_1/submit",
+		"/api/v1/platform/sign_ins":                          "/api/v1/projects/proj_platform/sign_ins",
+		"/api/v1/platform/sign_ins/att_1/verify":             "/api/v1/projects/proj_platform/sign_ins/att_1/verify",
 		"/api/v1/platform/auth_attempts/att_1/handoff":       "/api/v1/projects/proj_platform/auth_attempts/att_1/handoff",
 		"/api/v1/platform/branding/brand_1":                  "/api/v1/projects/proj_platform/branding/brand_1",
 		"/api/v1/platform/connections/query":                 "/api/v1/projects/proj_platform/connections/query",
@@ -88,9 +88,9 @@ func TestThePlatformPathOfAPlatformProjectPath(t *testing.T) {
 		"/api/v1/projects/proj_platform/sessions/me/csrf":           "/api/v1/platform/sessions/me/csrf",
 		"/api/v1/projects/proj_platform/sessions/exchange":          "/api/v1/platform/sessions/exchange",
 		"/api/v1/projects/proj_platform/teams/team_1/memberships/u": "/api/v1/platform/teams/team_1/memberships/u",
-		"/api/v1/projects/proj_platform/flows":                      "/api/v1/platform/flows",
+		"/api/v1/projects/proj_platform/sign_ins":                   "/api/v1/platform/sign_ins",
 		"/api/v1/projects/proj_platform/auth_attempts":              "/api/v1/platform/auth_attempts",
-		"/api/v1/projects/proj_platform/flow_definitions":           "/api/v1/platform/flow_definitions",
+		"/api/v1/projects/proj_platform/sign_ups":                   "/api/v1/platform/sign_ups",
 		"/api/v1/projects/proj_platform/deployments/dep_1/rollback": "/api/v1/platform/deployments/dep_1/rollback",
 		"/api/v1/projects/proj_platform/claim/init":                 "",
 		"/api/v1/projects/proj_platformx/users":                     "",
@@ -179,10 +179,10 @@ func TestAnEscapedPlatformProjectPathIsRefused(t *testing.T) {
 
 	var routed []string
 	router := withPathProjects(routeRecorder{Router: servers.API, routed: &routed}, client.PathPrefix, "proj_platform")
-	for _, path := range []string{"/api/v1/platform/flows", "/api/v1/%70latform/flows", "/api/v1/projects/proj%5Fplatform/flows"} {
+	for _, path := range []string{"/api/v1/platform/sign_ins", "/api/v1/%70latform/sign_ins", "/api/v1/projects/proj%5Fplatform/sign_ins"} {
 		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, nil))
 	}
-	assert.Equal(t, []string{"createFlow", "createFlow"}, routed)
+	assert.Equal(t, []string{"createSignIn", "createSignIn"}, routed)
 }
 
 type routeRecorder struct {

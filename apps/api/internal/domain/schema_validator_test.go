@@ -262,7 +262,7 @@ func TestTenantSchemaValidator_ValidateAgainstMetaSchema(t *testing.T) {
 			},
 		},
 		{
-			// Flow definitions name a user schema by its objectType.
+			// A release pins a user schema by its objectType.
 			name: "missing required objectType",
 			input: []byte(`{
 				"metaSchema": "https://raw.githubusercontent.com/zitadel/nextgen/refs/heads/main/api/openapi/endpoints/schemas/user-schema.json",
@@ -505,13 +505,6 @@ func TestSchemaValidator_GetBuiltinSchema(t *testing.T) {
 		require.NotNil(t, schema)
 	})
 
-	t.Run("returns schema for flow-definition kind", func(t *testing.T) {
-		uri := testBuiltinBase + "/flow-definition.json"
-		schema, err := v.GetBuiltinSchema(uri)
-		require.NoError(t, err)
-		require.NotNil(t, schema)
-	})
-
 	t.Run("returns independent clone — mutations do not affect validator", func(t *testing.T) {
 		uri := testBuiltinBase + "/user-schema.json"
 		s1, err := v.GetBuiltinSchema(uri)
@@ -545,14 +538,8 @@ func TestSchemaValidator_LatestSchemaURI(t *testing.T) {
 		assert.Equal(t, testBuiltinBase+"/user-schema.json", uri)
 	})
 
-	t.Run("returns URI for flow-definition kind", func(t *testing.T) {
-		uri, err := v.LatestSchemaURI(domain.SchemaKindFlowDefinition)
-		require.NoError(t, err)
-		assert.Equal(t, testBuiltinBase+"/flow-definition.json", uri)
-	})
-
 	t.Run("returned URI resolves to a valid schema", func(t *testing.T) {
-		uri, err := v.LatestSchemaURI(domain.SchemaKindFlowDefinition)
+		uri, err := v.LatestSchemaURI(domain.SchemaKindIDPConnection)
 		require.NoError(t, err)
 		schema, err := v.GetBuiltinSchema(uri)
 		require.NoError(t, err)
@@ -675,7 +662,7 @@ func TestTenantSchemaValidator_UserSchemaDesignations(t *testing.T) {
 				"properties": {"handle": {"type": ["null", "string"], "x-unique": "project"}}`),
 		},
 		{
-			name: "an all-scalar type union is rejected like the flow resolver rejects it",
+			name: "an all-scalar type union is rejected, because no login field can take it",
 			input: doc(`"x-auth-methods": {"passkey": {"enabled": true}},
 				"x-identifier": "handle",
 				"properties": {"handle": {"type": ["string", "integer"], "x-unique": "project"}}`),
