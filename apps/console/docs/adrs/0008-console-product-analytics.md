@@ -1,6 +1,6 @@
 # Console ADR 0008: Product analytics in the console
 
-> **Status:** Proposed (page views implemented)
+> **Status:** Proposed (page views and project selection implemented)
 > **Date:** 2026-12-02
 > **Implementation state:** §1 to §4 are implemented. The user both the CLI
 > and the console name (§4) is [ADR 096](../../../../docs/adrs/096-shared-analytics-identifier.md)'s.
@@ -30,18 +30,33 @@ it sends has to be small, easy to read, and the operator's to turn off.
 
 ## Decision
 
-### 1. One generic event, read off the router
+### 1. Generic events, read off the router
 
 The console sends `viewed_page` once per resolved navigation that changed the
-path (`src/analytics/page-views.ts`). `page` is the matched route's pattern
+path or the open tab (`src/analytics/page-views.ts`). `page` is the matched route's pattern
 without the deployment prefix (`/users/$userId`), never the address, so it
 holds no id and no search parameter; an address no route matches is
-`not_found`. `view` is derived from the pattern.
+`not_found`. `view` is what the route declares.
+
+A screen that keeps its tabs in its address declares them
+(`staticData.tabs`: the search parameter and every tab it may hold), and its
+page views carry `tab`. Opening another tab is a page view of its own, and a
+link opens the tab it names. Only a declared tab is ever sent: anything else
+under the parameter is reported as the first tab, which is what the screen
+shows. Tabs held in component state go unreported, so a screen whose tabs
+should count moves them into its address.
+
+`selected_project` is sent when the person moves from one signed-in page to
+another that holds a different project (`src/analytics/project-selection.ts`),
+with the page they chose it on and never the project. The selection lives in
+the address (ADR 0004 §5), so the switcher, the Projects list, search and a
+link all count alike. The project a page was opened with, the one the page
+after signing in gets, and going up to the root's own screens send nothing.
 
 No screen has tracking code of its own, so a new screen, an add-on's
-included, is covered when its route exists. The console sends no click,
-form or tab event; one that is added later follows the same rule and is
-sent from a shared component, not from a screen.
+included, is covered when its route exists. The console sends no click or
+form event; one that is added later follows the same rule and is sent from
+a shared component, not from a screen.
 
 ### 2. The server's operator decides
 
