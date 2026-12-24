@@ -35,6 +35,10 @@ func ErrDecryptionFailed(parent error) Error {
 	return newError(PrefixEncryptionKey.ErrorCodePrefix("decrypt_failed"), "failed to decrypt data", nil, parent)
 }
 
+// ErrMasterKeyNotConfigured is why a key cannot be unwrapped whose master key
+// is missing from the configuration. The log line names both in its attributes.
+var ErrMasterKeyNotConfigured = errors.New("the master key that wraps the key is not configured")
+
 type KeyState string
 
 const (
@@ -378,7 +382,7 @@ func (ks MasterKeys) Decrypt(encrypted string) (string, error) {
 
 	kek := ks.GetByKeyID(header.KeyID)
 	if kek == nil {
-		return "", ErrDecryptionFailed(errors.New("no key found to decrypt key")).
+		return "", ErrDecryptionFailed(ErrMasterKeyNotConfigured).
 			WithDetails(map[string]any{"keyID": header.KeyID})
 	}
 

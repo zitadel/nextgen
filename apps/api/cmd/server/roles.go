@@ -180,44 +180,29 @@ func startCell(ctx context.Context, cellCfg CellConfig, platformURL string, keys
 	}, jobs.WorkerOpts{}); err != nil {
 		return nil, err
 	}
+	schedule := func(name string, period time.Duration) func(context.Context) error {
+		return func(ctx context.Context) error {
+			return db.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				_, err := tx.Statements().SetPeriodic(ctx, name, period, domain.PeriodicOpts{})
+				return err
+			})
+		}
+	}
 	for name, period := range map[string]time.Duration{
 		service.JobNameCellOutbox:        cellOutboxPeriod,
 		service.JobNameUnclaimedDeletion: unclaimedCfg.Period,
 	} {
-		schedulePeriodic(ctx, db, name, period)
+		set := schedule(name, period)
+		if err := set(ctx); err != nil {
+			// Soft-fail, as sessions.gc: the work waits, nothing is lost.
+			slog.WarnContext(ctx, "jobs: could not SetPeriodic; retrying in background", slog.String("job", name), slogctx.Err(err))
+			go retrySetPeriodic(ctx, time.Second, 30*time.Second, set)
+		}
 	}
 	if unclaimedCfg.DryRun {
 		slog.InfoContext(ctx, "cell.unclaimed_deletion runs dry: it logs the unclaimed projects it would delete and deletes none")
 	}
 	return client, nil
-}
-
-// startProjectRegistryReconcile registers with engine, and schedules, the
-// worker that keeps the registry of projects of an `all` server of cellID in
-// step with projects a release without a registry still writes.
-func startProjectRegistryReconcile(ctx context.Context, cellID string, db *service.DB, engine *jobs.Engine) error {
-	if err := engine.RegisterWorker("project-registry-reconcile", service.JobNameProjectRegistryReconcile, func(ctx context.Context, _ jobs.Work) error {
-		return service.ReconcileProjectRegistry(ctx, db, cellID)
-	}, jobs.WorkerOpts{}); err != nil {
-		return err
-	}
-	schedulePeriodic(ctx, db, service.JobNameProjectRegistryReconcile, service.ProjectRegistryReconcilePeriod)
-	return nil
-}
-
-// schedulePeriodic has the job name run every period. It soft-fails, as
-// sessions.gc does: the work waits, nothing is lost.
-func schedulePeriodic(ctx context.Context, db *service.DB, name string, period time.Duration) {
-	set := func(ctx context.Context) error {
-		return db.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-			_, err := tx.Statements().SetPeriodic(ctx, name, period, domain.PeriodicOpts{})
-			return err
-		})
-	}
-	if err := set(ctx); err != nil {
-		slog.WarnContext(ctx, "jobs: could not SetPeriodic; retrying in background", slog.String("job", name), slogctx.Err(err))
-		go retrySetPeriodic(ctx, time.Second, 30*time.Second, set)
-	}
 }
 
 // platformClaimer completes claims on the platform through the cell's

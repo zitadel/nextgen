@@ -1,13 +1,17 @@
 package service_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,6 +29,7 @@ import (
 	nextgencrypto "github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
 	zmetrics "github.com/zitadel/nextgen/internal/instrumentation/metrics"
+	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -405,6 +410,35 @@ func newRSAMasterKey(t *testing.T, id string, useForEncryption bool) domain.Mast
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
 	return domain.NewMasterKey(id, *key, useForEncryption)
+}
+
+// rewrapFailure is what the log says of a key a migration left behind.
+type rewrapFailure struct {
+	KeyType     string `json:"key_type"`
+	KeyID       string `json:"key_id"`
+	MasterKeyID string `json:"master_key_id"`
+	Err         string `json:"err"`
+}
+
+// captureRewrapFailures returns a context whose log the returned func reads
+// the failures from.
+func captureRewrapFailures(t *testing.T) (context.Context, func() []rewrapFailure) {
+	t.Helper()
+	var records bytes.Buffer
+	ctx := zlog.WithLoggingContext(t.Context(), slog.New(slog.NewJSONHandler(&records, nil)))
+	return ctx, func() (failures []rewrapFailure) {
+		for line := range strings.Lines(records.String()) {
+			var record struct {
+				Msg string        `json:"msg"`
+				Svc rewrapFailure `json:"svc"`
+			}
+			if strings.Contains(line, `"failed to re-wrap key"`) {
+				require.NoError(t, json.Unmarshal([]byte(line), &record), line)
+				failures = append(failures, record.Svc)
+			}
+		}
+		return failures
+	}
 }
 
 // newMigrationKeyService wires a key service around the given master keys.
@@ -858,14 +892,12 @@ func TestKeyService_MigrateToLatestMasterKey(t *testing.T) {
 			Return(nil)
 
 		// ACT
-		err := svc.MigrateToLatestMasterKey(t.Context())
+		ctx, failures := captureRewrapFailures(t)
+		err := svc.MigrateToLatestMasterKey(ctx)
 
 		// ASSERT
 		require.Error(t, err)
-		var de domain.Error
-		require.ErrorAs(t, err, &de)
-		assert.ErrorContains(t, de.Parent, "kek-stranded")
-		assert.ErrorContains(t, de.Parent, `"gone-master-key"`)
+		assert.Equal(t, []rewrapFailure{{KeyType: "encryption", KeyID: "kek-stranded", MasterKeyID: "gone-master-key", Err: domain.ErrMasterKeyNotConfigured.Error()}}, failures())
 	})
 
 	// A key wrapped by a master key that is not configured cannot be
@@ -1000,10 +1032,9 @@ func TestKeyService_MigrateToLatestMasterKey_CellSigningKeys(t *testing.T) {
 		// The rest of the scan still runs.
 		statements.EXPECT().UpdateCellSigningKey(gomock.Any(), "us1", migratable.KeyID, gomock.Any()).Return(nil)
 
-		var de domain.Error
-		require.ErrorAs(t, svc.MigrateToLatestMasterKey(t.Context()), &de)
-		assert.ErrorContains(t, de.Parent, stranded.KeyID)
-		assert.ErrorContains(t, de.Parent, `"gone-master-key"`)
+		ctx, failures := captureRewrapFailures(t)
+		require.Error(t, svc.MigrateToLatestMasterKey(ctx))
+		assert.Equal(t, []rewrapFailure{{KeyType: "cell_signing", KeyID: stranded.KeyID, MasterKeyID: "gone-master-key", Err: domain.ErrMasterKeyNotConfigured.Error()}}, failures())
 	})
 
 	t.Run("leaves a retired key no configured master key reads", func(t *testing.T) {
