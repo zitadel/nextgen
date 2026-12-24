@@ -1,7 +1,10 @@
 name: changesets-pr-status
 
+# pull_request, not pull_request_target: GitHub refuses pull_request_target on
+# public repositories (see preview-cleanup.yml). A pull request from a fork gets
+# a read-only token, which cannot comment, so it is skipped.
 on:
-  pull_request_target:
+  pull_request:
 
 permissions: {}
 
@@ -11,6 +14,7 @@ concurrency:
 
 jobs:
   pr-status:
+    if: ${{ !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
