@@ -33,19 +33,34 @@ export type MarkdownPageData = {
   structuredData: StructuredData;
 };
 
+/**
+ * A page's data. Its table of contents and search data are parsed when first
+ * read: every function that imports lib/source.ts builds each of these pages
+ * as it starts, and a page's Markdown needs neither.
+ */
 export function markdownPageData(
   title: string,
   description: string,
   markdown: string,
   llmsFullMarkdown = markdown,
+  /** The deepest heading the table of contents lists. */
+  tocDepth = 6,
 ): MarkdownPageData {
+  let toc: TOCItemType[] | undefined;
+  let structuredData: StructuredData | undefined;
   return {
     title,
     description,
     markdown,
     llmsFullMarkdown,
-    toc: getTableOfContents(markdown),
+    get toc() {
+      toc ??= getTableOfContents(markdown).filter((item) => item.depth <= tocDepth);
+      return toc;
+    },
     // Search indexes the tables' cells, which the parser finds with GFM only.
-    structuredData: structure(markdown, [remarkGfm]),
+    get structuredData() {
+      structuredData ??= structure(markdown, [remarkGfm]);
+      return structuredData;
+    },
   };
 }

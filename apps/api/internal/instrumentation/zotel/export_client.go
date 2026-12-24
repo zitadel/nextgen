@@ -53,6 +53,26 @@ func exportTransport() *http.Transport {
 	}
 }
 
+// socketScheme marks an exporter endpoint that is a Unix socket's path.
+const socketScheme = "unix://"
+
+// socketClient is exportClient for a collector that listens on a Unix socket,
+// as the one Vercel runs beside a daemon does. Whatever host a request names,
+// it dials the socket.
+func socketClient(signal, path string) *http.Client {
+	transport := exportTransport()
+	transport.Proxy = nil
+	transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		//egress:allow operator-configured telemetry sink, not user-injectable (ADR 061)
+		return (&net.Dialer{Timeout: 30 * time.Second}).DialContext(ctx, "unix", path)
+	}
+	//egress:allow operator-configured telemetry sink, not user-injectable (ADR 061)
+	return &http.Client{
+		Transport: &freshRetry{next: transport},
+		Timeout:   exportTimeout(signal),
+	}
+}
+
 func exportTimeout(signal string) time.Duration {
 	for _, key := range []string{"OTEL_EXPORTER_OTLP_" + signal + "_TIMEOUT", "OTEL_EXPORTER_OTLP_TIMEOUT"} {
 		if ms, err := strconv.Atoi(os.Getenv(key)); err == nil && ms > 0 {

@@ -1,13 +1,18 @@
 package zotel
 
 import (
+	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
 // TestExportClientSendsAgainOnAFreshConnection drops the connection of the
@@ -83,5 +88,33 @@ func TestExportTimeoutReadsTheSignalsVariableFirst(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_TIMEOUT", "")
 	if got := exportTimeout("TRACES"); got != defaultExportTimeout {
 		t.Errorf("default timeout = %v, want %v", got, defaultExportTimeout)
+	}
+}
+
+// TestTraceExporterSendsToAUnixSocket exports a span to a collector on a Unix
+// socket, as Vercel offers a daemon one.
+func TestTraceExporterSendsToAUnixSocket(t *testing.T) {
+	socket := filepath.Join(t.TempDir(), "otel.sock")
+	listener, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	requests := make(chan string, 1)
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests <- r.Method + " " + r.URL.Path
+		w.WriteHeader(http.StatusOK)
+	})}}
+	server.Start()
+	t.Cleanup(server.Close)
+
+	exporter, err := ExporterConfig{Type: ExporterTypeHTTP, Endpoint: "unix://" + socket}.tracing(context.Background())
+	if err != nil {
+		t.Fatalf("exporter: %v", err)
+	}
+	if err := exporter.ExportSpans(context.Background(), tracetest.SpanStubs{{Name: "span"}}.Snapshots()); err != nil {
+		t.Fatalf("export: %v", err)
+	}
+	if got := <-requests; got != "POST /v1/traces" {
+		t.Errorf("collector got %q, want POST /v1/traces", got)
 	}
 }
