@@ -1,12 +1,12 @@
-import { chmod, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { Config, Errors } from "@oclif/core";
-import { describe, expect, onTestFinished } from "vitest";
+import { describe, expect, onTestFinished, vi } from "vitest";
 
 import ConnectionAdd from "@/cli/commands/connection/add";
 import { ZitadelError } from "@/lib/errors";
-import type { JsonObject } from "@/lib/zitadel";
+import { DiskStore, type JsonObject } from "@/lib/zitadel";
 import { answering } from "@tests/helpers/keyboard";
 import { commandJson, commandText } from "@tests/helpers/sign-in-methods";
 import {
@@ -1017,9 +1017,20 @@ describe("connection add when the schema cannot be written", () => {
     onTestFinished(() => {
       server.events.removeAllListeners();
     });
-    const schemaFile = join(cwd, ".zitadel/schemas/default-human-user.json");
-    await chmod(schemaFile, 0o400);
-    await chmod(join(cwd, ".zitadel/schemas"), 0o500);
+    // Refused here rather than by the file's mode, which does not stop root.
+    const writeText = DiskStore.prototype.writeText;
+    vi.spyOn(DiskStore.prototype, "writeText").mockImplementation(async function (
+      this: DiskStore,
+      path,
+      ...rest
+    ) {
+      if (path === ".zitadel/schemas/default-human-user.json") {
+        throw Object.assign(new Error(`EACCES: permission denied, open '${path}'`), {
+          code: "EACCES",
+        });
+      }
+      return writeText.call(this, path, ...rest);
+    });
 
     const failure = await withStdin(ACME.secret, () => {
       return rejectionOf(() => {

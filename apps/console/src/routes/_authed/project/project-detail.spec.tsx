@@ -178,11 +178,24 @@ describe("project detail on a deployment with cells", () => {
     expect(screen.getByText("Region")).toBeInTheDocument();
   });
 
+  it("says what is kept in the project's region and what in the platform's", async () => {
+    inACell([
+      { id: "eu1", jurisdiction: "eu", default: true },
+      { id: "us1", jurisdiction: "us", default: false },
+    ]);
+    await renderDetail(scopedPath("/project", CELL_PROJECT_ID));
+
+    expect(await screen.findByText("Where data is kept")).toBeInTheDocument();
+    expect(screen.getByText("Project region, us1 (US)")).toBeInTheDocument();
+    expect(screen.getByText("Platform region, eu1 (EU)")).toBeInTheDocument();
+  });
+
   it("names no region without cells", async () => {
     inACell([]);
     await renderDetail(scopedPath("/project", CELL_PROJECT_ID));
     await screen.findByRole("heading", { name: "River" });
 
     expect(screen.queryByText("Region")).not.toBeInTheDocument();
+    expect(screen.queryByText("Where data is kept")).not.toBeInTheDocument();
   });
 });

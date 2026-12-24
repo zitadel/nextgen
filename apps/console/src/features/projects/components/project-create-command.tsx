@@ -9,7 +9,9 @@ import { trackEvent } from "@/addon/analytics";
 import { serverOrigin } from "@/api/server-origin";
 import { useAsync } from "@/hooks/use-async";
 import { fetchResidencyChoice, type ResidencyChoice } from "@/features/residencies/api";
+import { DataLocation } from "@/features/residencies/components/data-location";
 import { ResidencySelect } from "@/features/residencies/components/residency-select";
+import { cellLabel } from "@/features/residencies/model";
 
 /**
  * The CLI's `project create` command, naming this console's server, with its
@@ -63,7 +65,10 @@ export function ProjectCreateCommand() {
   );
 }
 
-/** The new project's region: where its data is kept, which never changes once it is made. */
+/**
+ * The new project's region, which never changes once it is made, with what is
+ * kept there and what the platform keeps wherever the project is.
+ */
 function RegionField({
   choice,
   value,
@@ -84,9 +89,15 @@ function RegionField({
         onValueChange={onValueChange}
         className="w-full"
       />
+      {value && (
+        <DataLocation
+          region={cellLabel(value, choice.residencies)}
+          residencies={choice.residencies}
+        />
+      )}
       <p className="text-xs leading-4 text-muted-foreground">
-        Where the project’s data is kept; it stays there. The CLI creates the project as you, so
-        sign in with <InlineCode>{CLI_LOGIN}</InlineCode> first.
+        The region can’t be changed later. The CLI creates the project as you, so sign in with{" "}
+        <InlineCode>{CLI_LOGIN}</InlineCode> first.
       </p>
     </Field>
   );

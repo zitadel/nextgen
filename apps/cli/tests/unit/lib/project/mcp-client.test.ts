@@ -38,11 +38,24 @@ describe("mcpEndpointOf", () => {
     ["http://localhost:8080/", ENDPOINT],
     ["https://zitadel.example.com", "https://zitadel.example.com/api/v1/mcp"],
   ])("puts the endpoint of %s under the API's prefix", (server, endpoint) => {
-    expect(mcpEndpointOf(server)).toBe(endpoint);
+    expect(mcpEndpointOf(server, "proj_local_01JZLOCALPROJECT000000000")).toBe(endpoint);
+  });
+
+  it.each(["proj_eu1_01JZCELLPROJECT0000000000", "proj_us1_01JZCELLPROJECT0000000000"])(
+    "names the own endpoint of %s, which its cell serves",
+    (projectId) => {
+      expect(mcpEndpointOf("https://zitadel.example.com", projectId)).toBe(
+        `https://zitadel.example.com/api/v1/projects/${projectId}/mcp`,
+      );
+    },
+  );
+
+  it("keeps the shared endpoint for an id that names no cell", () => {
+    expect(mcpEndpointOf("http://localhost:8080", "proj_01JZBEFORECELLS0000000000")).toBe(ENDPOINT);
   });
 
   it.each(["mock", "file:///tmp/server"])("finds no endpoint on %s", (server) => {
-    expect(mcpEndpointOf(server)).toBeUndefined();
+    expect(mcpEndpointOf(server, "proj_us1_01JZCELLPROJECT0000000000")).toBeUndefined();
   });
 });
 

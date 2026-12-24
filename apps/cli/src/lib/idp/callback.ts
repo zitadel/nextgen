@@ -1,12 +1,9 @@
+import { cellOfProject } from "@/lib/project/cell";
+
 /**
  * The path a provider sends the browser back to, on the Project's own origin.
  */
 export type CallbackPath = `/__nextgen/idp/${string}/callback`;
-
-/**
- * A Project id that names its cell, `proj_<cell>_<ulid>`, as the server reads it.
- */
-const CELL_PROJECT_ID = /^proj_[a-z][a-z0-9]{1,15}_[^_]+$/;
 
 /**
  * Where a provider sends the browser back to, for the connection `slug`.
@@ -33,7 +30,7 @@ const CELL_PROJECT_ID = /^proj_[a-z][a-z0-9]{1,15}_[^_]+$/;
  * @returns The path, with the Project and the slug each encoded as one segment.
  */
 function idpCallbackPath(slug: string, projectId: string | undefined): CallbackPath {
-  if (projectId !== undefined && CELL_PROJECT_ID.test(projectId)) {
+  if (projectId !== undefined && cellOfProject(projectId) !== undefined) {
     return `/__nextgen/idp/${encodeURIComponent(projectId)}/${encodeURIComponent(slug)}/callback`;
   }
   return `/__nextgen/idp/${encodeURIComponent(slug)}/callback`;

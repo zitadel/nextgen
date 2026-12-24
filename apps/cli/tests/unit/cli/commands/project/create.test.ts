@@ -1762,6 +1762,39 @@ describe("project create", () => {
       expect(sent).toEqual([{ residency: "us1", authorization: `Bearer ${PERSON_TOKEN}` }]);
     });
 
+    it("connects an agent's MCP client to the project's own endpoint", async ({ dir, server }) => {
+      aDeploymentWithCells(server);
+
+      await createOn(SERVER, dir, ["--residency", "us1"], signedIn(dir));
+
+      expect(JSON.parse(await readFile(join(dir, ".mcp.json"), "utf8"))).toEqual({
+        mcpServers: {
+          zitadel: mcpServerEntry(
+            `${SERVER}/api/v1/projects/proj_us1_01JZCELLPROJECT0000000000/mcp`,
+          ),
+        },
+      });
+    });
+
+    it("names the project's endpoint when .mcp.json connects to the shared one", async ({
+      dir,
+      server,
+    }) => {
+      aDeploymentWithCells(server);
+      await writeFile(
+        join(dir, ".mcp.json"),
+        JSON.stringify({ mcpServers: { zitadel: mcpServerEntry(`${SERVER}/api/v1/mcp`) } }),
+      );
+
+      const { envelope } = await createOn(SERVER, dir, ["--residency", "us1"], signedIn(dir));
+
+      expect(envelope.warnings).toEqual([
+        expect.stringContaining(
+          `Change its url to ${SERVER}/api/v1/projects/proj_us1_01JZCELLPROJECT0000000000/mcp`,
+        ),
+      ]);
+    });
+
     it("records the team that holds the project at once", async ({ dir, server }) => {
       aDeploymentWithCells(server, { answer: { claimed: true, team_id: "team_mine" } });
 

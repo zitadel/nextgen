@@ -4,7 +4,7 @@ import { FieldCard } from "@/components/field-card";
 import { useSubmit } from "@/hooks/use-submit";
 
 import { setTeamDefaultResidency } from "@/features/residencies/api";
-import { initialResidency, type Residency } from "@/features/residencies/model";
+import { initialResidency, platformRegion, type Residency } from "@/features/residencies/model";
 import { ResidencySelect } from "./residency-select";
 
 /**
@@ -30,6 +30,7 @@ export function DefaultResidencyCard({
   onSaved: () => Promise<void>;
 }) {
   const current = initialResidency(residencies, value);
+  const platform = platformRegion(residencies);
   const [chosen, setChosen] = useState(current);
   const save = useSubmit(async () => {
     if (!chosen) return;
@@ -48,7 +49,7 @@ export function DefaultResidencyCard({
       id="team-default-residency"
       title="Default region"
       label="Region"
-      description="Where the team’s new projects keep their data, unless the person creating one chooses another region."
+      description={`Where the team’s new projects keep their users and those users’ data, unless the person creating one chooses another region. The team and its members stay in the platform region${platform ? `, ${platform}` : ""}.`}
       error={save.error}
       canSave={chosen !== undefined && chosen !== current}
       pending={save.pending}

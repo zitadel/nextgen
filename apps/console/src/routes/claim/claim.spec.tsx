@@ -559,13 +559,27 @@ describe("claim on a deployment with cells", () => {
     { id: "us1", jurisdiction: "us", default: false },
   ];
 
-  it("names the region the project's data is kept in", async () => {
+  it("names the project's region, and the platform's for what the claim keeps there", async () => {
     fetchSession.mockResolvedValue(null);
     withCells(9);
 
     await renderAt(CELL_CLAIM_PATH);
 
-    expect(await screen.findByText(/Its data is kept in us1 \(US\)\./)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        /Its users and their data are kept in us1 \(US\)\. Once it is claimed, the platform region, eu1 \(EU\), also keeps its name, origins, members and invitations\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names one region when the platform's is the project's own", async () => {
+    fetchSession.mockResolvedValue(null);
+    withCells(9, [{ id: "us1", jurisdiction: "us", default: true }]);
+
+    await renderAt(CELL_CLAIM_PATH);
+
+    expect(await screen.findByText(/are kept in us1 \(US\)\./)).toBeInTheDocument();
+    expect(screen.queryByText(/platform region/)).not.toBeInTheDocument();
   });
 
   it("says the project is deleted at the deadline unless it is claimed", async () => {

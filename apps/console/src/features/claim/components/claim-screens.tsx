@@ -9,7 +9,12 @@ import { withBasePath } from "@/lib/base-path";
 import { type ClaimOutcome, type ClaimWindow, spendClaim } from "@/features/claim/api";
 import { clearSessionCaches } from "@/lib/session-cache";
 import { formatDateTime } from "@/lib/date";
-import { hasCells, projectRegion, type Residency } from "@/features/residencies/model";
+import {
+  hasCells,
+  platformRegion,
+  projectRegion,
+  type Residency,
+} from "@/features/residencies/model";
 import { useTheme } from "@/theme";
 
 /** The login screen's centred column, reused for every state. */
@@ -61,7 +66,8 @@ function daysUntil(at: Date): number {
 /**
  * What a deployment with cells says about the project being claimed (root
  * ADR 103 §11, ADR 046's 2026-12-16 amendment): its region, the cell its id
- * names, and that the cell deletes it once the claim window closes. Without
+ * names, what the claim has the platform keep when that is another region,
+ * and that the cell deletes it once the claim window closes. Without
  * cells (`features/residencies/model.ts`) nothing is deleted and every
  * project is where the server runs, so it says nothing. The deletion goes
  * once the project is claimed (`settled`), or when the window is unknown or
@@ -80,11 +86,19 @@ function ClaimFacts({
 }) {
   if (!hasCells(residencies)) return null;
   const region = projectRegion(projectId, residencies);
+  const platform = platformRegion(residencies);
   const deletes = window && !window.expired && !settled;
   if (!region && !deletes) return null;
   return (
-    <p className={STANDALONE_BODY}>
-      {region && <>Its data is kept in {region}.</>}
+    <p className={`${STANDALONE_BODY} max-w-md text-center text-pretty`}>
+      {region && <>Its users and their data are kept in {region}.</>}
+      {region && platform && platform !== region && (
+        <>
+          {" "}
+          {settled ? "The" : "Once it is claimed, the"} platform region, {platform}, also keeps its
+          name, origins, members and invitations.
+        </>
+      )}
       {region && deletes && " "}
       {deletes && (
         <>
