@@ -386,7 +386,8 @@ func (a *AuthAttempt) PreparePasskeyChallenge() (string, error) {
 // attribute without a link. Listing a user's passkeys
 // ([AuthAttempt.PreparePasskeyChallenge]) asks this; enrolling one on an
 // existing user ([AuthAttempt.PasskeyEnrollmentRefusal]) asks the same
-// of the checks completed in the attempt itself.
+// of the checks completed in the attempt itself, and counts an external
+// sign-in only when it is recent.
 //
 // The binding of such a collision records only the user factor today, but the
 // link is checked here as well, so a later writer of an unlinked SSO factor
@@ -450,7 +451,16 @@ const (
 	// PasskeyEnrollmentRefusedNoUserVerifiedPasskey: the user has a passkey,
 	// and the attempt has no passkey check with user verification.
 	PasskeyEnrollmentRefusedNoUserVerifiedPasskey = "no_user_verified_passkey"
+	// PasskeyEnrollmentRefusedExternalSignInNotRecent: the user has no
+	// passkey and made no check in the attempt other than an external sign-in,
+	// and the provider did not report that the user authenticated there during
+	// the attempt.
+	PasskeyEnrollmentRefusedExternalSignInNotRecent = "external_sign_in_not_recent"
 )
+
+// externalSignInClockSkew is the clock difference allowed between a provider
+// and the server when an external sign-in's auth_time is compared.
+const externalSignInClockSkew = time.Minute
 
 // PasskeyEnrollmentRefusal is the reason a passkey enrollment for the
 // attempt's existing user is refused, one of the PasskeyEnrollmentRefused*
@@ -463,6 +473,11 @@ const (
 // a credential verified in the attempt (password, passkey, or an external
 // sign-in linked to the user), or an internal attempt, whose management caller
 // vouched for the target user.
+//
+// A provider can return a user from an older session of its own without a
+// prompt, so an external sign-in counts only when the provider's auth_time
+// falls in the attempt, or when the sign-in created the user (ADR 097 §4.5,
+// rule 5). A missing auth_time does not count.
 //
 // A credential the attempt inherited from its session does not count (ADR
 // 097 §4.3, rule 1): whoever holds a signed-in browser would otherwise add a
@@ -477,17 +492,37 @@ func (a *AuthAttempt) PasskeyEnrollmentRefusal(userHasPasskey bool) string {
 	if a.Internal {
 		return ""
 	}
-	proven := false
+	proven, staleExternalSignIn := false, false
 	for _, check := range a.Checks {
 		factor, ok := check.(AuthFactor)
 		if !ok || !factor.Type().IsCredential() || !a.verifiedInAttempt(factor) {
 			continue
 		}
-		if sso, isSSO := factor.(*AuthFactorSSO); isSSO && sso.LinkID == "" {
-			continue
+		if sso, isSSO := factor.(*AuthFactorSSO); isSSO {
+			if sso.LinkID == "" {
+				continue
+			}
+			// An attempt without its creation time cannot tell an old sign-in
+			// from a new one. An auth_time later than the user's return counts
+			// as the return (ADR 097 §4.5, rule 4), which is in the attempt.
+			recent := !a.CreatedAt.IsZero() && !sso.AuthTime.Before(a.CreatedAt.Add(-externalSignInClockSkew))
+			if !sso.UserCreated && !recent {
+				staleExternalSignIn = true
+				continue
+			}
 		}
 		proven = true
 		break
+	}
+	if !proven && staleExternalSignIn {
+		// A new sign-in at the provider would still leave the passkey check
+		// open, so the user is not sent there. The refusal shows no more than
+		// a passkey challenge does after the same sign-in
+		// ([AuthAttempt.hasCompletedCheck]).
+		if userHasPasskey {
+			return PasskeyEnrollmentRefusedNoUserVerifiedPasskey
+		}
+		return PasskeyEnrollmentRefusedExternalSignInNotRecent
 	}
 	if !proven {
 		return PasskeyEnrollmentRefusedNoCheck
@@ -511,6 +546,10 @@ func (a *AuthAttempt) requireProvenUserForEnrollment(userHasPasskey bool) error 
 	case PasskeyEnrollmentRefusedNoCheck:
 		return ErrAuthAttemptUnmetAuthenticationRequirements().
 			WithMessage("A passkey can be added to an existing user only after the user completed a check in the same auth attempt.").
+			WithDetails(map[string]any{"reason": reason})
+	case PasskeyEnrollmentRefusedExternalSignInNotRecent:
+		return ErrAuthAttemptUnmetAuthenticationRequirements().
+			WithMessage("A passkey can be added after an external sign-in only when the provider reports that the user authenticated there during the same auth attempt.").
 			WithDetails(map[string]any{"reason": reason})
 	default:
 		return ErrAuthAttemptUnmetAuthenticationRequirements().

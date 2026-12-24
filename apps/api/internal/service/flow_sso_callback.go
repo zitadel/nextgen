@@ -162,6 +162,7 @@ func (c *FlowSSOCallback) Process(ctx context.Context, in FlowSSOCallbackInput) 
 		ConnectionRevisionID: identity.RevisionID,
 		Claims:               identity.Claims,
 		Verified:             identity.Verified,
+		AuthTime:             identity.AuthTime,
 	}
 	if err := c.attempts.SetSSOCallbackResult(ctx, projectID, check, result, domain.EventTypeAuthSSOExchangeSucceeded); err != nil {
 		// The row was replaced or removed, so storing the error key would

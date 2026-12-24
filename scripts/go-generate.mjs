@@ -61,7 +61,7 @@
  * costs ~0.3s and removes the class.
  */
 import { createHash } from "node:crypto";
-import { availableParallelism, tmpdir } from "node:os";
+import { availableParallelism, homedir } from "node:os";
 import {
   copyFileSync,
   existsSync,
@@ -320,8 +320,11 @@ function applyToWorkingTree(copy, { changed, orphaned }) {
 
 if (isDirectRun(import.meta.url)) {
   const check = process.argv.includes("--check");
+  // Under the user's home, not the OS temp dir: generation runs the copy's code,
+  // and in a shared /tmp another user could put theirs at this known path.
   const copy = join(
-    tmpdir(),
+    homedir(),
+    ".cache",
     "zitadel-generate",
     createHash("sha256").update(REPO_ROOT).digest("hex").slice(0, 12),
     check ? "check" : "generate",

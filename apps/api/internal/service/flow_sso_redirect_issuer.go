@@ -74,9 +74,10 @@ func (i *FlowSSORedirectIssuer) Issue(ctx context.Context, in flowengine.IssueSS
 		return flowengine.SSORedirectOutput{}, err
 	}
 	redirect, err := idp.NewAuthorizeRedirect(client, idp.AuthorizeRequest{
-		State:        state.State,
-		Nonce:        state.OIDCNonce,
-		PKCEVerifier: state.PKCEVerifier,
+		State:          state.State,
+		Nonce:          state.OIDCNonce,
+		PKCEVerifier:   state.PKCEVerifier,
+		Reauthenticate: in.Reauthenticate,
 	})
 	if err != nil {
 		return flowengine.SSORedirectOutput{}, err

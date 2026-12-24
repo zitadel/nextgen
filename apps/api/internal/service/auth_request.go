@@ -52,6 +52,8 @@ type RedeemCodeInput struct {
 	// Resource is the `resource` the token request names, empty when it
 	// names none. It must be the one the authorization request named.
 	Resource string
+	// Key is what the tokens are bound to.
+	Key KeyBinding
 }
 
 type authRequestService struct {
@@ -235,7 +237,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 				Issuer:    request.Issuer,
 				Resource:  request.Resource,
 				Scopes:    request.Scopes,
-			}, now)
+			}, input.Key, now)
 			if err != nil {
 				return err
 			}
@@ -250,6 +252,8 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 			ClientID:  request.ClientID,
 			Resource:  request.Resource,
 			Scopes:    scopes,
+
+			KeyThumbprint: input.Key.Thumbprint,
 		}, session, now)
 		if err != nil {
 			return err
