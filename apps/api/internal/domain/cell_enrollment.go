@@ -14,6 +14,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 
 	"github.com/zitadel/nextgen/internal/cell"
+	nextgencrypto "github.com/zitadel/nextgen/internal/crypto"
 )
 
 // The cells the platform knows (ADR 103 §7): a platform admin adds one, which
@@ -188,6 +189,17 @@ func (k *CellSigningKey) PrivateKey(kek interface{ Decrypt(string) (string, erro
 		return nil, ErrDecryptionFailed(nil).WithDetails(fmt.Sprintf("the cell's signing key seed is not %d bytes", ed25519.SeedSize))
 	}
 	return ed25519.NewKeyFromSeed([]byte(seed)), nil
+}
+
+// MigrateToNewMasterKey re-wraps the seed under newMasterKey; the key itself
+// stays the same.
+func (k *CellSigningKey) MigrateToNewMasterKey(oldMasterKey, newMasterKey nextgencrypto.Crypter) error {
+	rewrapped, err := rewrap(k.Key, oldMasterKey, newMasterKey)
+	if err != nil {
+		return err
+	}
+	k.Key = rewrapped
+	return nil
 }
 
 // ErrCellInvalid refuses a cell whose id, jurisdiction or url has the wrong

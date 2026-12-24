@@ -35,6 +35,10 @@ func ErrDecryptionFailed(parent error) Error {
 	return newError(PrefixEncryptionKey.ErrorCodePrefix("decrypt_failed"), "failed to decrypt data", nil, parent)
 }
 
+// ErrMasterKeyNotConfigured is why a key cannot be unwrapped whose master key
+// is missing from the configuration. The log line names both in its attributes.
+var ErrMasterKeyNotConfigured = errors.New("the master key that wraps the key is not configured")
+
 type KeyState string
 
 const (
@@ -133,18 +137,25 @@ func (k *EncryptionKey) DecryptedKey(kek crypto.Decrypter) ([32]byte, error) {
 // MigrateToNewMasterKey re-wraps the key material under newMasterKey without
 // changing the key itself, so nothing encrypted by this key has to be touched.
 func (k *EncryptionKey) MigrateToNewMasterKey(oldMasterKey crypto.Crypter, newMasterKey crypto.Crypter) error {
-	decrypted, err := oldMasterKey.Decrypt(k.Key)
+	rewrapped, err := rewrap(k.Key, oldMasterKey, newMasterKey)
 	if err != nil {
-		return ErrDecryptionFailed(err)
+		return err
 	}
+	k.Key = rewrapped
+	return nil
+}
 
+// rewrap is key, wrapped by oldMasterKey, wrapped by newMasterKey instead.
+func rewrap(key string, oldMasterKey, newMasterKey crypto.Crypter) (string, error) {
+	decrypted, err := oldMasterKey.Decrypt(key)
+	if err != nil {
+		return "", ErrDecryptionFailed(err)
+	}
 	encrypted, err := newMasterKey.Encrypt(decrypted)
 	if err != nil {
-		return ErrEncryptionFailed(err)
+		return "", ErrEncryptionFailed(err)
 	}
-
-	k.Key = encrypted
-	return nil
+	return encrypted, nil
 }
 
 func (k *EncryptionKey) Crypter(kek crypto.Crypter) (crypto.Crypter, error) {
@@ -371,7 +382,7 @@ func (ks MasterKeys) Decrypt(encrypted string) (string, error) {
 
 	kek := ks.GetByKeyID(header.KeyID)
 	if kek == nil {
-		return "", ErrDecryptionFailed(errors.New("no key found to decrypt key")).
+		return "", ErrDecryptionFailed(ErrMasterKeyNotConfigured).
 			WithDetails(map[string]any{"keyID": header.KeyID})
 	}
 
