@@ -48,6 +48,11 @@ type AuthAttemptService interface {
 	// Handoff mints the single-use token the client exchanges for a
 	// session. Called by the state machine on the terminal step.
 	Handoff(ctx context.Context, in HandoffInput) (HandoffOutput, error)
+	// PasskeyEnrollmentNeedsPasskeyCheck reports whether a passkey enrollment
+	// on the attempt waits for a passkey check with user verification: the
+	// user has a passkey and the attempt holds no such check. The attempt
+	// proved its user or holds an external sign-in of the user, recent or not.
+	PasskeyEnrollmentNeedsPasskeyCheck(ctx context.Context, projectID, attemptID string) (bool, error)
 }
 
 // CreateAttemptInput is the bootstrap input to
@@ -93,6 +98,11 @@ type IssueChallengeInput struct {
 	ProjectID string
 	AttemptID string
 	Params    ChallengeParams
+	// SSOReauthFollows: the engine sends the user to the provider again when
+	// a passkey enrollment is refused for an external sign-in that is not
+	// recent, so that refusal is not recorded as an event. It is false once
+	// such a trip was made and its return was not bound on the step.
+	SSOReauthFollows bool
 }
 
 // ChallengeParams is what one check type's ceremony is issued with.
@@ -105,7 +115,7 @@ type ChallengeParams interface {
 // UserVerification is the requirement (empty defaults to the library
 // default). RP params are needed only at issue time — verification re-reads
 // them from the persisted challenge. UserSchemaURL is the flow's user schema
-// revision, which can raise UserVerification under mfa_enabled.
+// revision, which can raise UserVerification under mfa_enforced.
 type PasskeyChallengeParams struct {
 	RPID             string
 	RPOrigins        []string
@@ -122,12 +132,15 @@ func (PasskeyChallengeParams) CheckType() domain.AuthCheckType {
 // UserID is the stable WebAuthn user handle (empty on a fresh sign-up: the
 // attempt service mints a provisional one); Username and DisplayName are
 // browser-visible labels when the flow has a collected identifier.
+// UserSchemaURL is the flow's user schema revision, which can raise the
+// ceremony's user verification under mfa_enforced.
 type PasskeyRegistrationChallengeParams struct {
-	UserID      string
-	Username    string
-	DisplayName string
-	RPID        string
-	RPOrigins   []string
+	UserID        string
+	Username      string
+	DisplayName   string
+	RPID          string
+	RPOrigins     []string
+	UserSchemaURL string
 }
 
 func (PasskeyRegistrationChallengeParams) CheckType() domain.AuthCheckType {

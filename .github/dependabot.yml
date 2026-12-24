@@ -38,6 +38,7 @@ updates:
       - /packages/config/defaults
       - /packages/design-tokens
       - /packages/go
+      - /packages/helm
       - /tools/bench
       - /tools/oidc-mock
     schedule:
@@ -60,9 +61,7 @@ updates:
   # The actions the workflows use, majors included: they are pinned by major
   # tag, so nothing else proposes a new one.
   - package-ecosystem: github-actions
-    directories:
-      - /
-      - /.github/actions/cloud-images
+    directory: /
     schedule:
       interval: weekly
     cooldown:

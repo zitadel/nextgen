@@ -144,7 +144,8 @@ function sessionOf(service: ZitadelSessionService): ZitadelGuardSession {
  * came from. A sign-in route that is itself behind this guard, directly or through a route's
  * `redirectTo`, does not open: the guard cancels the navigation and reports the mistake to
  * Angular's `ErrorHandler`. It does not throw there, because the router leaves the error of a
- * navigation that follows a redirect as an unhandled promise rejection. When the read
+ * navigation that follows a redirect as an unhandled promise rejection. An option that is not
+ * acceptable is reported the same way, with `E_ZITADEL_NAVIGATION_REFUSED`. When the read
  * fails, the guard reads once more and, if that fails too, the navigation fails with an error: an
  * unknown session is never treated as signed out, and a visitor who was signed in before the reads
  * started to fail keeps the route. Handle it with the router's
@@ -159,7 +160,9 @@ function sessionOf(service: ZitadelSessionService): ZitadelGuardSession {
  * Use path routing; hash routing is not supported. With `withHashLocation()` the page to return to cannot reach the sign-in
  * widget, so the guard throws an error that says so.
  *
- * @param options - Where the sign-in route is.
+ * @param options - Where the sign-in route is, and the account name, screen and team to open it
+ *   with, passed on its URL as `account_name`, `flow_purpose` and `team_id`. An invalid
+ *   `flowPurpose`, `accountName` or `teamId` is refused and nothing is navigated.
  * @returns A guard for `canActivate` or `canActivateChild`.
  * @throws {ZitadelRuntimeError} When the session stays unknown after a second read, on a server, and with hash
  *   routing.
@@ -197,7 +200,8 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     } catch (error) {
       if (
         error instanceof ZitadelRuntimeError &&
-        error.code === "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD"
+        (error.code === "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD" ||
+          error.code === "E_ZITADEL_NAVIGATION_REFUSED")
       ) {
         errors.handleError(error);
         return false;
@@ -212,12 +216,12 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
  *
  * It waits for the session's answer and sends a signed-in visitor to
  * {@link ZitadelSignedOutOptions.redirectTo}. It does not read `next`, which belongs to the sign-in
- * widget. It reads again before it turns
- * a visitor away, so an expired session gets the page. If the redirect leads back to the guarded
- * page, for example through a route's `redirectTo`, the page opens. Everyone else gets the
- * page, including when the read fails twice and during server rendering: a sign-in page must stay
- * reachable when nobody can tell who is signed in. A signed-in visitor also gets the page when its
- * URL carries `auth_request` or `flow`, because the sign-in component has a request to answer.
+ * widget. It reads again before it turns a visitor away, so an expired session gets the page. If
+ * the redirect leads back to the guarded page, for example through a route's `redirectTo`, the page
+ * opens. Everyone else gets the page, including when the read fails twice and during server
+ * rendering: a sign-in page must stay reachable when nobody can tell who is signed in. A signed-in
+ * visitor also gets the page when its URL carries `auth_request`, `flow`, or a `flow_purpose` of
+ * `profiling`, `reauth` or `link_account`, because the sign-in component has a request to answer.
  *
  * @param options - Where a signed-in visitor goes.
  * @returns A guard for `canActivate` or `canActivateChild`.

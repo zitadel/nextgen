@@ -101,7 +101,7 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 // `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 // answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 // the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 // Add the missing resource to the bundle.
@@ -146,7 +146,7 @@ func (UnimplementedHandler) BuildPlatformRelease(ctx context.Context, req *Build
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 // `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// `mfa_enforced` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
 // answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
 // the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
 // Add the missing resource to the bundle.
@@ -371,7 +371,7 @@ func (UnimplementedHandler) CreateAuthAttemptChallenge(ctx context.Context, req 
 // passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 // and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 // in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 // as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -744,7 +744,7 @@ func (UnimplementedHandler) CreatePlatformAuthAttemptChallenge(ctx context.Conte
 // passkey or external sign-in answers `409` with `att.not_completed`: verify one, then call again.
 //
 // The release the attempt was created under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+// `mfa_enforced`. When the verified factors do not meet that policy, the attempt stays `in_progress`
 // and this call returns `409` with `att.unmet_authentication_requirements`: verify one of the methods
 // in `required_factors`, such as a passkey after a password, then call again. The refusal is recorded
 // as a `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
@@ -904,7 +904,7 @@ func (UnimplementedHandler) CreatePlatformFlow(ctx context.Context, req *CreateF
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -1147,7 +1147,7 @@ func (UnimplementedHandler) CreateProjectClaim(ctx context.Context, params Creat
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
@@ -5292,9 +5292,8 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
-//     ten-minute window restarts at this submission; the external sign-in and the return must complete
-//     within it.
+//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
+//     window restarts at this submission; the external sign-in and the return must complete within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
 //     `Path=/`, `SameSite=Lax`.
 //   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
@@ -5306,8 +5305,25 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
 //
+// A submission of another action may carry `return_target` too. The server reads it only after the
+// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
+// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
+// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
+// provider did not report an authentication during the flow.
+//
+//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
+//     authorize request carries `max_age=0`, so the provider authenticates the user again.
+//   - After the return the step is shown again, and the user submits the action again. A return with an
+//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
+//   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
+//     when the sign-in after the return is not recent either, the step is returned with
+//     `error.unmet_authentication_requirements`.
+//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
+//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
+//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
+//
 // The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 // policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 // `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 // repeats a passkey with user verification. A step that asks for the identifier continues on a new
@@ -5377,9 +5393,8 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
-//     ten-minute window restarts at this submission; the external sign-in and the return must complete
-//     within it.
+//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
+//     window restarts at this submission; the external sign-in and the return must complete within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
 //     `Path=/`, `SameSite=Lax`.
 //   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
@@ -5391,8 +5406,25 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
 //
+// A submission of another action may carry `return_target` too. The server reads it only after the
+// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
+// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
+// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
+// provider did not report an authentication during the flow.
+//
+//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
+//     authorize request carries `max_age=0`, so the provider authenticates the user again.
+//   - After the return the step is shown again, and the user submits the action again. A return with an
+//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
+//   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
+//     when the sign-in after the return is not recent either, the step is returned with
+//     `error.unmet_authentication_requirements`.
+//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
+//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
+//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
+//
 // The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
 // policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
 // `handoff_token`. The user then verifies another check, such as a passkey after a password, or
 // repeats a passkey with user verification. A step that asks for the identifier continues on a new

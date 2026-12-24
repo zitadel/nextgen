@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -14,7 +15,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 	t.Run("no user factor is provisional", func(t *testing.T) {
 		attempt := &domain.AuthAttempt{ProjectID: "proj", ID: "att-1"}
 
-		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("")
+		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("", false)
 		require.NoError(t, err)
 		assert.True(t, provisional)
 		assert.Empty(t, userID)
@@ -23,7 +24,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 	t.Run("no user factor honors requested handle on re-issue", func(t *testing.T) {
 		attempt := &domain.AuthAttempt{ProjectID: "proj", ID: "att-1"}
 
-		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("user_minted01")
+		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("user_minted01", false)
 		require.NoError(t, err)
 		assert.True(t, provisional)
 		assert.Equal(t, "user_minted01", userID)
@@ -35,12 +36,12 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, &domain.AuthFactorPassword{}},
 		}
 
-		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("")
+		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("", false)
 		require.NoError(t, err)
 		assert.False(t, provisional)
 		assert.Equal(t, "user-1", userID)
 
-		userID, provisional, err = attempt.PreparePasskeyRegistrationChallenge("user-1")
+		userID, provisional, err = attempt.PreparePasskeyRegistrationChallenge("user-1", false)
 		require.NoError(t, err)
 		assert.False(t, provisional)
 		assert.Equal(t, "user-1", userID)
@@ -52,7 +53,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, &domain.AuthFactorPassword{}},
 		}
 
-		_, _, err := attempt.PreparePasskeyRegistrationChallenge("user-2")
+		_, _, err := attempt.PreparePasskeyRegistrationChallenge("user-2", false)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
 	})
 
@@ -64,9 +65,9 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}},
 		}
 
-		_, _, err := attempt.PreparePasskeyRegistrationChallenge("")
+		_, _, err := attempt.PreparePasskeyRegistrationChallenge("", false)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
-		_, _, err = attempt.PreparePasskeyRegistrationChallenge("user-1")
+		_, _, err = attempt.PreparePasskeyRegistrationChallenge("user-1", false)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 	})
 
@@ -78,7 +79,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 			"password":         &domain.AuthFactorPassword{},
 			"passkey":          &domain.AuthFactorPasskey{UserID: "user-1", UserVerified: true},
 			"passkey enrolled": &domain.AuthFactorPasskeyRegistration{UserID: "user-1", UserVerified: true},
-			"sso":              &domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l"},
+			"sso":              &domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l", AuthTime: createdAt},
 		} {
 			t.Run(name, func(t *testing.T) {
 				credential.SetLastVerifiedAt(createdAt.Add(-time.Hour))
@@ -87,11 +88,11 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 					Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, credential},
 				}
 
-				_, _, err := attempt.PreparePasskeyRegistrationChallenge("")
+				_, _, err := attempt.PreparePasskeyRegistrationChallenge("", false)
 				assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 
 				credential.SetLastVerifiedAt(createdAt.Add(time.Second))
-				userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("")
+				userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("", false)
 				require.NoError(t, err, "a check verified in the attempt proves the user")
 				assert.False(t, provisional)
 				assert.Equal(t, "user-1", userID)
@@ -109,24 +110,26 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, password},
 		}
 
-		_, _, err := attempt.PreparePasskeyRegistrationChallenge("")
+		_, _, err := attempt.PreparePasskeyRegistrationChallenge("", false)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 	})
 
 	t.Run("every credential proves the user", func(t *testing.T) {
+		sso := &domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l", AuthTime: time.Now()}
+		sso.SetLastVerifiedAt(sso.AuthTime)
 		for name, credential := range map[string]domain.AuthCheck{
 			"password":         &domain.AuthFactorPassword{},
 			"passkey":          &domain.AuthFactorPasskey{UserID: "user-1"},
 			"passkey enrolled": &domain.AuthFactorPasskeyRegistration{UserID: "user-1"},
-			"sso":              &domain.AuthFactorSSO{ConnectionID: "c", LinkID: "l"},
+			"sso":              sso,
 		} {
 			t.Run(name, func(t *testing.T) {
 				attempt := &domain.AuthAttempt{
-					ProjectID: "proj", ID: "att-1",
+					ProjectID: "proj", ID: "att-1", CreatedAt: sso.AuthTime,
 					Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, credential},
 				}
 
-				userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("")
+				userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("", false)
 				require.NoError(t, err)
 				assert.False(t, provisional)
 				assert.Equal(t, "user-1", userID)
@@ -140,7 +143,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}},
 		}
 
-		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("user-1")
+		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("user-1", false)
 		require.NoError(t, err)
 		assert.False(t, provisional)
 		assert.Equal(t, "user-1", userID)
@@ -152,7 +155,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 			HandoffToken: &domain.HandoffToken{TokenHash: []byte("hash")},
 		}
 
-		_, _, err := attempt.PreparePasskeyRegistrationChallenge("")
+		_, _, err := attempt.PreparePasskeyRegistrationChallenge("", false)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptAlreadyHandedOff())
 	})
 
@@ -164,8 +167,182 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 			TimeToLive: &ttl,
 		}
 
-		_, _, err := attempt.PreparePasskeyRegistrationChallenge("")
+		_, _, err := attempt.PreparePasskeyRegistrationChallenge("", false)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidState())
+	})
+}
+
+// A user who has a passkey adds another only after a passkey check with user
+// verification in the attempt (ADR 097 §4.3, rule 1; the table of #3479). An
+// external sign-in counts only when it is recent or created the user (ADR 097
+// §4.5, rule 5; the table of #3481). The attempt is created a minute before
+// now.
+func TestAuthAttempt_PreparePasskeyRegistrationChallenge_UserWithPasskey(t *testing.T) {
+	now := time.Now()
+	verified := func(factor domain.AuthFactor, at time.Time) domain.AuthCheck {
+		factor.SetLastVerifiedAt(at)
+		return factor
+	}
+	tests := []struct {
+		name           string
+		userHasPasskey bool
+		sessionCreated bool
+		checks         []domain.AuthCheck
+		wantReason     string
+	}{
+		{
+			name:           "password only is refused",
+			userHasPasskey: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorPassword{}, now)},
+			wantReason:     domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
+		},
+		{
+			name:           "passkey without user verification is refused",
+			userHasPasskey: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorPasskey{UserID: "user-1"}, now)},
+			wantReason:     domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
+		},
+		{
+			name:           "passkey with user verification is allowed",
+			userHasPasskey: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorPasskey{UserID: "user-1", UserVerified: true}, now)},
+		},
+		{
+			name:   "user without a passkey enrols after the password",
+			checks: []domain.AuthCheck{verified(&domain.AuthFactorPassword{}, now)},
+		},
+		{
+			name:           "password and a passkey without user verification are refused",
+			userHasPasskey: true,
+			checks: []domain.AuthCheck{
+				verified(&domain.AuthFactorPassword{}, now),
+				verified(&domain.AuthFactorPasskey{UserID: "user-1"}, now),
+			},
+			wantReason: domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
+		},
+		{
+			name:           "a user verified passkey added in the attempt is no passkey check",
+			userHasPasskey: true,
+			checks: []domain.AuthCheck{
+				verified(&domain.AuthFactorPassword{}, now),
+				verified(&domain.AuthFactorPasskeyRegistration{UserID: "user-1", UserVerified: true}, now),
+			},
+			wantReason: domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
+		},
+		{
+			name:           "a user verified passkey check of the session does not count",
+			userHasPasskey: true,
+			sessionCreated: true,
+			checks: []domain.AuthCheck{
+				verified(&domain.AuthFactorPassword{}, now),
+				verified(&domain.AuthFactorPasskey{UserID: "user-1", UserVerified: true}, now.Add(-time.Hour)),
+			},
+			wantReason: domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
+		},
+		{
+			name:           "no check names no passkey",
+			userHasPasskey: true,
+			wantReason:     domain.PasskeyEnrollmentRefusedNoCheck,
+		},
+		{
+			name:   "external sign-in with an auth_time in the attempt is allowed",
+			checks: []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l", AuthTime: now.Add(-30 * time.Second)}, now)},
+		},
+		{
+			name:           "external sign-in with an auth_time within the clock difference before the attempt is allowed",
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l", AuthTime: now.Add(-119 * time.Second)}, now)},
+		},
+		{
+			name:       "external sign-in with an auth_time before the attempt is refused",
+			checks:     []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l", AuthTime: now.Add(-121 * time.Second)}, now)},
+			wantReason: domain.PasskeyEnrollmentRefusedExternalSignInNotRecent,
+		},
+		{
+			name:           "external sign-in with an auth_time before the attempt is refused on a session",
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l", AuthTime: now.Add(-121 * time.Second)}, now)},
+			wantReason:     domain.PasskeyEnrollmentRefusedExternalSignInNotRecent,
+		},
+		{
+			name:           "external sign-in without an auth_time is refused",
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l"}, now)},
+			wantReason:     domain.PasskeyEnrollmentRefusedExternalSignInNotRecent,
+		},
+		{
+			name:           "external sign-in with an auth_time after the user's return is allowed",
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l", AuthTime: now.Add(time.Hour)}, now)},
+		},
+		{
+			name:           "external sign-in that created the user is allowed without an auth_time",
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l", UserCreated: true}, now)},
+		},
+		{
+			name:           "a password after an external sign-in that is not recent is allowed",
+			sessionCreated: true,
+			checks: []domain.AuthCheck{
+				verified(&domain.AuthFactorSSO{LinkID: "l"}, now),
+				verified(&domain.AuthFactorPassword{}, now),
+			},
+		},
+		{
+			name:           "external sign-in that is not recent, user with a passkey, waits for the passkey check",
+			userHasPasskey: true,
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{LinkID: "l"}, now)},
+			wantReason:     domain.PasskeyEnrollmentRefusedNoUserVerifiedPasskey,
+		},
+		{
+			name:           "external sign-in without a link names no passkey",
+			userHasPasskey: true,
+			sessionCreated: true,
+			checks:         []domain.AuthCheck{verified(&domain.AuthFactorSSO{}, now)},
+			wantReason:     domain.PasskeyEnrollmentRefusedNoCheck,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			attempt := &domain.AuthAttempt{
+				ProjectID: "proj", ID: "att-1", CreatedAt: now.Add(-time.Minute),
+				Checks: append([]domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}}, tt.checks...),
+			}
+			if tt.sessionCreated {
+				attempt.SessionID = new("ses-1")
+			}
+
+			userID, _, err := attempt.PreparePasskeyRegistrationChallenge("", tt.userHasPasskey)
+			if tt.wantReason == "" {
+				require.NoError(t, err)
+				assert.Equal(t, "user-1", userID)
+				return
+			}
+			require.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+			refusal, ok := errors.AsType[domain.Error](err)
+			require.True(t, ok)
+			assert.Equal(t, map[string]any{"reason": tt.wantReason}, refusal.Details)
+		})
+	}
+
+	t.Run("external sign-in in an attempt without its creation time is refused", func(t *testing.T) {
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}, verified(&domain.AuthFactorSSO{LinkID: "l", AuthTime: now}, now)},
+		}
+
+		assert.Equal(t, domain.PasskeyEnrollmentRefusedExternalSignInNotRecent, attempt.PasskeyEnrollmentRefusal(false))
+	})
+
+	t.Run("internal attempt enrols another passkey", func(t *testing.T) {
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1", Internal: true,
+			Checks: []domain.AuthCheck{&domain.AuthFactorUser{UserID: "user-1"}},
+		}
+
+		_, _, err := attempt.PreparePasskeyRegistrationChallenge("user-1", true)
+		require.NoError(t, err)
 	})
 }
 
@@ -212,7 +389,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 	t.Run("returns the current challenge", func(t *testing.T) {
 		attempt, challenge := newRegistrationAttempt(time.Now())
 
-		got, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		got, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1", false)
 		require.NoError(t, err)
 		assert.Same(t, challenge, got)
 	})
@@ -220,14 +397,14 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 	t.Run("challenge older than the ceremony TTL is stale", func(t *testing.T) {
 		attempt, _ := newRegistrationAttempt(time.Now().Add(-domain.PasskeyRegistrationChallengeTTL - time.Minute))
 
-		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1", false)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptStaleChallenge())
 	})
 
 	t.Run("unknown challenge id is stale", func(t *testing.T) {
 		attempt, _ := newRegistrationAttempt(time.Now())
 
-		_, err := attempt.PreparePasskeyRegistrationVerification("ch-other")
+		_, err := attempt.PreparePasskeyRegistrationVerification("ch-other", false)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptStaleChallenge())
 	})
 
@@ -237,7 +414,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 			Checks: []domain.AuthCheck{domain.SetAuthChallengePassword("ch-pw-1", time.Now(), time.Time{}, 0)},
 		}
 
-		_, err := attempt.PreparePasskeyRegistrationVerification("ch-pw-1")
+		_, err := attempt.PreparePasskeyRegistrationVerification("ch-pw-1", false)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
 	})
 
@@ -257,7 +434,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 			},
 		}
 
-		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1", false)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptStaleChallenge())
 	})
 
@@ -273,7 +450,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 			},
 		}
 
-		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1", false)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptStaleChallenge())
 	})
 
@@ -290,7 +467,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 			},
 		}
 
-		got, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		got, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1", false)
 		require.NoError(t, err)
 		assert.Same(t, challenge, got)
 	})
@@ -307,7 +484,7 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 			},
 		}
 
-		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1", false)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 	})
 
@@ -322,7 +499,19 @@ func TestAuthAttempt_PreparePasskeyRegistrationVerification(t *testing.T) {
 			Checks: []domain.AuthCheck{challenge, &domain.AuthFactorUser{UserID: "user-a"}, password},
 		}
 
-		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1")
+		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1", false)
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	})
+
+	t.Run("user with a passkey is refused on the password alone", func(t *testing.T) {
+		challenge := domain.SetAuthChallengePasskeyRegistration("ch-reg-1", time.Now(), time.Time{}, 0)
+		challenge.UserID = "user-a"
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Checks: []domain.AuthCheck{challenge, &domain.AuthFactorUser{UserID: "user-a"}, &domain.AuthFactorPassword{}},
+		}
+
+		_, err := attempt.PreparePasskeyRegistrationVerification("ch-reg-1", true)
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 	})
 }

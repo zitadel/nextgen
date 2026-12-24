@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,6 +18,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/events"
 )
 
 // ---- Service interface -------------------------------------------------------
@@ -290,12 +292,21 @@ func (PasskeyChallenge) ChallengeCheckType() domain.AuthCheckType { return domai
 // exists); empty UserID on an attempt without a user factor makes the ceremony
 // provisional: a user handle is minted and the user row is created when the
 // attestation is verified.
+//
+// UserSchemaURL is the user schema revision of the flow that asks; empty
+// outside a flow.
+//
+// SSOReauthFollows: the caller sends the user to the provider again on a
+// refusal for an external sign-in that is not recent, so that refusal writes
+// no event.
 type PasskeyRegistrationChallenge struct {
-	UserID      string
-	Username    string
-	DisplayName string
-	RPID        string
-	RPOrigins   []url.URL
+	UserID           string
+	Username         string
+	DisplayName      string
+	UserSchemaURL    string
+	RPID             string
+	RPOrigins        []url.URL
+	SSOReauthFollows bool
 }
 
 func (PasskeyRegistrationChallenge) ChallengeCheckType() domain.AuthCheckType {
@@ -540,7 +551,7 @@ func (s *authAttemptService) CheckRequirements(ctx context.Context, attempt *dom
 }
 
 // ListCompletingMethods counts a passkey with user verification, which a
-// passkey challenge under mfa_enabled asks for, so a passkey checked without
+// passkey challenge under mfa_enforced asks for, so a passkey checked without
 // it is listed again. The order is passkey, then password.
 func (s *authAttemptService) ListCompletingMethods(ctx context.Context, attempt *domain.AuthAttempt) (_ []domain.AuthCheckType, err error) {
 	ctx, end := startSpan(ctx, "AuthAttemptService.ListCompletingMethods")
@@ -990,14 +1001,15 @@ func parseOrigins(raw []string) ([]url.URL, error) {
 	return origins, nil
 }
 
-// passkeyUserVerification is the user verification a passkey sign-in
-// challenge asks for: the caller's, unless the release the attempt was created
-// under sets mfa_enabled in its authentication policy. Then the user schema
-// decides, in the revision that release pins. The flow names its schema, and
-// otherwise the attempt's user does. The release is read even when revoked.
-func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attempt *domain.AuthAttempt, userID string, challenge PasskeyChallenge) (string, error) {
+// passkeyUserVerification is the user verification a passkey ceremony, a
+// sign-in or a registration, asks for: the requested one, unless the release
+// the attempt was created under sets mfa_enforced in its authentication policy.
+// Then the user schema decides, in the revision that release pins. The flow
+// names its schema (schemaURL), and otherwise the attempt's user does. The
+// release is read even when revoked.
+func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attempt *domain.AuthAttempt, userID, requested, schemaURL string) (string, error) {
 	if attempt.ReleaseID == "" {
-		return challenge.UserVerification, nil
+		return requested, nil
 	}
 	stmts := s.stmts.Statements()
 	release, err := stmts.GetReleaseByID(ctx, attempt.ProjectID, attempt.ReleaseID)
@@ -1006,18 +1018,18 @@ func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attemp
 	}
 	pin, ok := release.Pins(domain.ReleasePointerKindPolicy)[domain.PolicyAuthentication]
 	if !ok {
-		return challenge.UserVerification, nil
+		return requested, nil
 	}
 	policy, err := stmts.GetPolicyRevision(ctx, attempt.ProjectID, pin.RevisionID)
 	if err != nil {
 		return "", domain.ErrInternal(err).WithMessage("failed to get the authentication policy")
 	}
-	mfaEnabled, err := domain.PolicyMFAEnabled(policy)
+	mfaEnforced, err := domain.PolicyMFAEnforced(policy)
 	if err != nil {
 		return "", err
 	}
-	if !mfaEnabled {
-		return challenge.UserVerification, nil
+	if !mfaEnforced {
+		return requested, nil
 	}
 	// A passkey check, an enrollment included, that leaves the attempt short
 	// of two factor types verified no user: another passkey helps only with
@@ -1028,7 +1040,6 @@ func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attemp
 	if _, ok := attempt.FactorByClass(domain.AuthCheckTypePasskey); ok && domain.FactorTypes(attempt.Checks) < 2 {
 		return string(protocol.VerificationRequired), nil
 	}
-	schemaURL := challenge.UserSchemaURL
 	if schemaURL == "" && userID != "" {
 		user, err := stmts.GetUser(ctx, database.And(
 			database.Equal(database.Col(domain.UserFieldProjectID), attempt.ProjectID),
@@ -1055,7 +1066,7 @@ func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attemp
 		}
 		document = pinned
 	}
-	return domain.PasskeyUserVerificationUnderMFA(challenge.UserVerification, document)
+	return domain.PasskeyUserVerificationUnderMFA(requested, document)
 }
 
 // buildChallenge constructs the challenge for the given check type.
@@ -1088,7 +1099,7 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 				return nil, domain.ErrInternal(err).WithMessage("failed to load user passkeys")
 			}
 		}
-		verification, err := s.passkeyUserVerification(ctx, attempt, attempt.ResolvedUserID(), typ)
+		verification, err := s.passkeyUserVerification(ctx, attempt, attempt.ResolvedUserID(), typ.UserVerification, typ.UserSchemaURL)
 		if err != nil {
 			return nil, err
 		}
@@ -1099,8 +1110,23 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		return attempt.SetPasskeyChallenge(passkeyChallenge), nil
 
 	case PasskeyRegistrationChallenge:
-		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge(typ.UserID)
+		// The passkeys of a pinned user decide which checks the enrollment
+		// takes, and the ceremony excludes them. A provisional ceremony has
+		// no user yet, so it lists none.
+		var passkeys []*domain.UserPasskey
+		pinned, ok := domain.CheckAs[*domain.AuthFactorUser](attempt, domain.AuthCheckTypeUser)
+		if ok {
+			var err error
+			passkeys, err = s.listUserPasskeys(ctx, attempt.ProjectID, pinned.UserID)
+			if err != nil {
+				return nil, domain.ErrInternal(err).WithMessage("failed to load user passkeys")
+			}
+		}
+		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge(typ.UserID, len(passkeys) > 0)
 		if err != nil {
+			if ok {
+				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err, typ.SSOReauthFollows)
+			}
 			return nil, err
 		}
 		// A provisional handle becomes a user id at verification, so it must
@@ -1121,19 +1147,16 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 				return nil, domain.ErrInternal(err).WithMessage("failed to mint user id")
 			}
 		}
-		var passkeys []*domain.UserPasskey
-		if !provisional {
-			passkeys, err = s.listUserPasskeys(ctx, attempt.ProjectID, userID)
-			if err != nil {
-				return nil, domain.ErrInternal(err).WithMessage("failed to load user passkeys")
-			}
+		verification, err := s.passkeyUserVerification(ctx, attempt, userID, "", typ.UserSchemaURL)
+		if err != nil {
+			return nil, err
 		}
 		username, err := s.passkeyRegistrationUsername(ctx, attempt, userID, provisional, typ.Username)
 		if err != nil {
 			return nil, err
 		}
 		username, displayName := passkeyRegistrationLabels(username, typ.DisplayName)
-		registrationChallenge, err := domain.CreatePasskeyRegistrationChallenge(userID, username, displayName, passkeys, typ.RPID, typ.RPOrigins)
+		registrationChallenge, err := domain.CreatePasskeyRegistrationChallenge(userID, username, displayName, passkeys, verification, typ.RPID, typ.RPOrigins)
 		if err != nil {
 			// The WebAuthn library rejects malformed relying-party
 			// configuration (empty rp id, bad origins) — caller input, not a
@@ -1340,8 +1363,26 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		return passkeyChallenge, attempt.SetPasskeyFactor(verification), txExtra, nil
 
 	case PasskeyRegistrationProof:
-		registrationChallenge, err := attempt.PreparePasskeyRegistrationVerification(challengeID)
+		userHasPasskey := false
+		pinned, ok := domain.CheckAs[*domain.AuthFactorUser](attempt, domain.AuthCheckTypeUser)
+		if ok {
+			opts := &database.ListOptions[domain.UserPasskeyField]{
+				Filter: database.And(
+					database.Equal(database.Col(domain.UserPasskeyFieldProjectID), attempt.ProjectID),
+					database.Equal(database.Col(domain.UserPasskeyFieldUserID), pinned.UserID),
+				),
+			}
+			passkeys, err := s.stmts.Statements().ListUserPasskeys(ctx, opts.WithLimit(1))
+			if err != nil {
+				return nil, nil, nil, domain.ErrInternal(err).WithMessage("failed to load user passkeys")
+			}
+			userHasPasskey = len(passkeys.Items) > 0
+		}
+		registrationChallenge, err := attempt.PreparePasskeyRegistrationVerification(challengeID, userHasPasskey)
 		if err != nil {
+			if ok {
+				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err, false)
+			}
 			return nil, nil, nil, err
 		}
 		newPasskey, err := domain.VerifyPasskeyRegistration(registrationChallenge.PasskeyRegistrationChallenge, p.AttestationResponse, p.Name)
@@ -1430,6 +1471,67 @@ func (s *authAttemptService) recordProofFailure(ctx context.Context, attempt *do
 		}
 		return emitAuthCheck(ctx, tx.Statements(), attempt, challenge, nil)
 	})
+}
+
+// recordPasskeyEnrollmentRefusal writes auth.factor.passkey.enrollment_refused
+// when err refuses a passkey enrollment for the user, best effort and outside
+// any transaction: the refusal writes nothing else, and a failed emit never
+// shadows err. Any other error writes nothing.
+//
+// A flow's attempt records each reason once: a visitor who resubmits
+// passkey_register would otherwise write an event, and send a webhook, on
+// every click. The events of one flow are a range of their own index.
+//
+// With ssoReauthFollows the caller sends the user to the provider again when
+// the external sign-in is not recent. That refusal is a step of an enrollment
+// that can still succeed, so it writes no event.
+func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context, attempt *domain.AuthAttempt, userID string, err error, ssoReauthFollows bool) {
+	refusal, ok := errors.AsType[domain.Error](err)
+	if !ok || !errors.Is(err, domain.ErrAuthAttemptUnmetAuthenticationRequirements()) {
+		return
+	}
+	details, _ := refusal.Details.(map[string]any)
+	reason, _ := details["reason"].(string)
+	if reason == "" || ssoReauthFollows && reason == domain.PasskeyEnrollmentRefusedExternalSignInNotRecent {
+		return
+	}
+	stmts := s.stmts.Statements()
+	if attempt.FlowID != "" {
+		audit.BindFlow(ctx, attempt.FlowID)
+		recorded, err := stmts.ListEvents(ctx, &database.ListOptions[domain.EventField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.EventFieldProjectID), attempt.ProjectID),
+				database.Equal(database.Col(domain.EventFieldFlowID), attempt.FlowID),
+				database.Equal(database.Col(domain.EventFieldEventType), domain.EventTypeAuthFactorPasskeyEnrollmentRefused),
+			),
+			Pagination: database.Page[domain.EventField]{Limit: 10, OrderBy: events.CreatedAtDesc()},
+		})
+		if err != nil {
+			getLoggingContext(ctx, "auth_attempt").WarnContext(ctx, "failed to read earlier auth.factor.passkey.enrollment_refused", slog.Any("error", err))
+			return
+		}
+		for _, event := range recorded.Items {
+			var payload domain.AuthFactorPasskeyEnrollmentRefusedPayload
+			if json.Unmarshal(event.Payload, &payload) == nil && payload.AuthAttemptID == attempt.ID && payload.Reason == reason {
+				return
+			}
+		}
+	}
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthFactorPasskeyEnrollmentRefused,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  attempt.ProjectID,
+		EntityType: "user",
+		EntityID:   userID,
+		UserID:     userID,
+		SessionID:  attempt.SessionID,
+		Payload: domain.AuthFactorPasskeyEnrollmentRefusedPayload{
+			AuthAttemptID: attempt.ID,
+			Reason:        reason,
+		},
+	}); err != nil {
+		getLoggingContext(ctx, "auth_attempt").WarnContext(ctx, "failed to emit auth.factor.passkey.enrollment_refused", slog.Any("error", err))
+	}
 }
 
 // BeginPasskeyEnrollment starts a management-plane enrollment ceremony on an

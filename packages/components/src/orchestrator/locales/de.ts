@@ -262,6 +262,8 @@ export const de: Locale = {
     "Der neue Passkey konnte nicht bestätigt werden. Bitte registriere ihn erneut.",
   "error.sso_user_schema_mismatch":
     "Dieses Konto kann sich nicht mit diesem Anbieter anmelden. Bitte versuche eine andere Anmeldeart oder wende dich an deine Administration.",
+  "error.sso_account_mismatch":
+    "Du hast bei deinem Anmeldeanbieter ein anderes Konto gewählt. Melde dich erneut mit dem Konto an, das du zuvor verwendet hast.",
   "error.sso_unavailable":
     "Dieser Anmeldeanbieter ist gerade nicht verfügbar. Bitte wähle eine andere Anmeldemethode.",
   "error.sso_verified_unique_value_changed":

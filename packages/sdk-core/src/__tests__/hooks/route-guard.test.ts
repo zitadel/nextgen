@@ -11,7 +11,30 @@ import {
   signedInVerdict,
   sessionStore,
   signedOutVerdict,
+  type ZitadelSignedInOptions,
 } from "../../session.js";
+
+const DOT_SEGMENT_PATHS: [string, string, string][] = [
+  ["a parent segment that stays a path", "/a/../dashboard", "/dashboard"],
+];
+
+const HOSTILE_PATHS: [string, string][] = [
+  ["a protocol-relative URL", "//evil.example"],
+  ["a backslash after the slash", "/\\evil.example"],
+  ["a tab between the slashes", "/\t/evil.example"],
+  ["a dot segment that collapses to two slashes", "/.//evil.example"],
+  ["an absolute URL on another origin", "https://evil.example/dashboard"],
+];
+
+/**
+ * Sign-in options that are refused, as `[name, options]`. A value that starts with `secret-` must
+ * not reach the error message.
+ */
+const REFUSED_OPTIONS: [string, ZitadelSignedInOptions][] = [
+  ["an account name of 255 characters", { accountName: `secret-${"a".repeat(248)}` }],
+  ["an account name with a control character", { accountName: "secret-ada\n" }],
+  ["a team id of 129 characters", { teamId: `secret-${"t".repeat(122)}` }],
+];
 
 const PROJECT_ID = "core-guards";
 
@@ -37,10 +60,19 @@ describe("hasPendingSignIn()", () => {
   it.each([
     ["auth_request in a query", ["auth_request=1"], true],
     ["flow in a later query", ["a=1", "flow=abc"], true],
+    ["a signed-in purpose in a query", ["flow_purpose=reauth"], true],
+    ["a signed-in purpose in a later query", ["a=1", "flow_purpose=reauth"], true],
+    ["an unknown purpose in a query", ["flow_purpose=foo"], false],
+    ["the login purpose in a query", ["flow_purpose=login"], false],
     ["no pending parameter", ["a=1", "b=2"], false],
     ["no query", [], false],
   ])("answers %s", (_name, queries, expected) => {
     expect(hasPendingSignIn(...queries.map((query) => new URLSearchParams(query)))).toBe(expected);
+  });
+
+  it("skips a missing query", () => {
+    expect(hasPendingSignIn(undefined, new URLSearchParams("flow=abc"))).toBe(true);
+    expect(hasPendingSignIn(undefined)).toBe(false);
   });
 });
 
@@ -160,6 +192,40 @@ describe("guardRoute() for signedIn", () => {
     });
   });
 
+  it("puts the sign-in options on the redirect, the same URL signIn() builds", async () => {
+    await answeredWith(null);
+
+    await expect(
+      guardRoute("signedIn", {
+        options: { accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" },
+        url: "/profile",
+      }),
+    ).resolves.toMatchObject({
+      action: "redirect",
+      to: "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Fprofile",
+    });
+  });
+
+  it.each(REFUSED_OPTIONS)("refuses %s without echoing it", async (_name, options) => {
+    await answeredWith(null);
+
+    await expect(guardRoute("signedIn", { options, url: "/profile" })).rejects.toMatchObject({
+      code: "E_ZITADEL_NAVIGATION_REFUSED",
+      message: expect.not.stringMatching(/secret-/),
+    });
+  });
+
+  it("opens the page for a signed-in visitor even when an option is not acceptable", async () => {
+    await answeredWith(SIGNED_IN);
+
+    await expect(
+      guardRoute("signedIn", {
+        options: { accountName: "ada\n", teamId: "t".repeat(129) },
+        url: "/profile",
+      }),
+    ).resolves.toMatchObject({ action: "open" });
+  });
+
   it("redirects a signed-out visitor to /login with the page in next", async () => {
     await answeredWith(null);
 
@@ -231,6 +297,17 @@ describe("guardRoute() for signedIn", () => {
     },
   );
 
+  it("names the page by its path in the behind-guard message, never by its query", async () => {
+    await answeredWith(null);
+
+    await expect(
+      guardRoute("signedIn", { options: {}, url: "/login?account_name=ada%40example.com#top" }),
+    ).rejects.toMatchObject({
+      code: "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
+      message: expect.not.stringMatching(/ada|account_name/),
+    });
+  });
+
   it("throws for hash routing", async () => {
     await answeredWith(null);
 
@@ -269,7 +346,7 @@ describe("guardRoute() for signedOut", () => {
     ).resolves.toMatchObject({ action: "redirect", to: "/profile" });
   });
 
-  it.each(["auth_request=abc", "flow=abc"])(
+  it.each(["auth_request=abc", "flow=abc", "flow_purpose=reauth"])(
     "opens for a signed-in visitor whose URL carries %s",
     async (query) => {
       await answeredWith(SIGNED_IN);
@@ -329,14 +406,18 @@ describe("guardRoute() after a redirect of the same chain", () => {
 });
 
 describe("guardRoute() with a loginPath or redirectTo that is not a router path", () => {
-  it.each([
-    "https://auth.example/login",
-    "//auth.example/login",
-    "/\\evil.example",
-    "login",
-    "/\t/evil.example",
-    "/.//evil.example",
-  ])("signedIn refuses loginPath %s", async (loginPath) => {
+  it.each(HOSTILE_PATHS)(
+    "signedIn refuses the shared hostile loginPath for %s",
+    async (_name, loginPath) => {
+      await answeredWith(null);
+
+      await expect(
+        guardRoute("signedIn", { options: { loginPath }, url: "/profile" }),
+      ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    },
+  );
+
+  it.each(DOT_SEGMENT_PATHS)("signedIn refuses a loginPath with %s", async (_name, loginPath) => {
     await answeredWith(null);
 
     await expect(
@@ -344,13 +425,16 @@ describe("guardRoute() with a loginPath or redirectTo that is not a router path"
     ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
   });
 
-  it("signedOut refuses a redirectTo that is a full URL", async () => {
-    await answeredWith(SIGNED_IN);
+  it.each(HOSTILE_PATHS)(
+    "signedOut refuses the shared hostile redirectTo for %s",
+    async (_name, redirectTo) => {
+      await answeredWith(SIGNED_IN);
 
-    await expect(
-      guardRoute("signedOut", { options: { redirectTo: "https://evil.example/" }, url: "/login" }),
-    ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
-  });
+      await expect(
+        guardRoute("signedOut", { options: { redirectTo }, url: "/login" }),
+      ).rejects.toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    },
+  );
 });
 
 describe("guardRoute() under hash routing", () => {

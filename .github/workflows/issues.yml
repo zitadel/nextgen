@@ -1,10 +1,13 @@
 name: Add new issues and PRs to kanban project
 
+# pull_request, not pull_request_target: GitHub refuses pull_request_target on
+# public repositories (see preview-cleanup.yml). A pull request from a fork gets
+# no secrets, so it is skipped and goes on the board by hand.
 on:
   issues:
     types:
       - opened
-  pull_request_target:
+  pull_request:
     types:
       - opened
 
@@ -14,11 +17,12 @@ permissions:
 jobs:
   add-to-kanban:
     name: Add issue/PR to kanban
-    if: github.actor != 'dependabot[bot]'
-    uses: zitadel/.github/.github/workflows/kanban.yml@main
+    if: github.actor != 'dependabot[bot]' && !github.event.pull_request.head.repo.fork
+    # Pinned: it receives the project app's private key.
+    uses: zitadel/.github/.github/workflows/kanban.yml@3f0549fd4105c1316c058b4f88bea71f68df611d # main
     secrets:
       PROJECT_APP_ID: ${{ secrets.PROJECT_APP_ID }}
       PROJECT_APP_PRIVATE_KEY: ${{ secrets.PROJECT_APP_PRIVATE_KEY }}
     with:
       issue_url: ${{ github.event_name == 'issues' && github.event.issue.html_url || '' }}
-      pr_url: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.html_url || '' }}
+      pr_url: ${{ github.event_name == 'pull_request' && github.event.pull_request.html_url || '' }}

@@ -102,6 +102,7 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 		// How far the verifier gets: the keys, then the session. A bearer that
 		// is not a token of this issuer's kind reads neither.
 		readsKeys, readsSession bool
+		wantThumbprint          string
 	}{
 		{
 			name:      "a token of the issuer, in an active session of its subject",
@@ -112,6 +113,14 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 			name:      "the application/ form of the type",
 			fixture:   accessTokenFixture{typ: "application/at+jwt", claims: claims(nil), session: activeSession()},
 			readsKeys: true, readsSession: true,
+		},
+		{
+			name: "a token bound to a key",
+			fixture: accessTokenFixture{claims: claims(func(c map[string]any) {
+				c["cnf"] = map[string]any{"jkt": "thumbprint_1"}
+			}), session: activeSession()},
+			readsKeys: true, readsSession: true,
+			wantThumbprint: "thumbprint_1",
 		},
 		{
 			name:    "not a signed token",
@@ -208,6 +217,19 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 			readsKeys: true,
 		},
 		{
+			// The key service answers a domain error of its own.
+			name:      "the signing keys cannot be read for now",
+			fixture:   accessTokenFixture{claims: claims(nil), keysErr: domain.ErrUnavailable().WithParent(database.NewUnavailableError(nil))},
+			wantErr:   domain.ErrUnavailable(),
+			readsKeys: true,
+		},
+		{
+			name:      "reading the signing keys fails",
+			fixture:   accessTokenFixture{claims: claims(nil), keysErr: domain.ErrInternal(errors.New("boom"))},
+			wantErr:   domain.ErrInternal(nil),
+			readsKeys: true,
+		},
+		{
 			name:      "the session store fails",
 			fixture:   accessTokenFixture{claims: claims(nil), sessionErr: errors.New("boom")},
 			wantErr:   domain.ErrInternal(nil),
@@ -265,6 +287,7 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 			assert.Equal(t, "token_1", got.TokenID)
 			assert.Equal(t, []string{"user.read", "team.read"}, got.Scopes)
 			assert.Equal(t, []string{"https://zitadel.example/api/v1"}, got.Audience)
+			assert.Equal(t, tt.wantThumbprint, got.KeyThumbprint)
 
 			session := got.SessionToken()
 			require.NoError(t, domain.ValidateSessionToken(session))

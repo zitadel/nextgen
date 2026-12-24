@@ -55,6 +55,8 @@ type RedeemCodeInput struct {
 	// Confidential is whether the caller authenticated with a secret. A grant
 	// the code starts remembers it ([domain.RefreshToken.Public]).
 	Confidential bool
+	// Key is what the tokens are bound to.
+	Key KeyBinding
 }
 
 type authRequestService struct {
@@ -239,7 +241,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 				Resource:  request.Resource,
 				Scopes:    request.Scopes,
 				Public:    !input.Confidential,
-			}, now)
+			}, input.Key, now)
 			if err != nil {
 				return err
 			}
@@ -254,6 +256,8 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 			ClientID:  request.ClientID,
 			Resource:  request.Resource,
 			Scopes:    scopes,
+
+			KeyThumbprint: input.Key.Thumbprint,
 		}, session, now)
 		if err != nil {
 			return err

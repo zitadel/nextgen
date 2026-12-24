@@ -3,12 +3,15 @@ package zotel
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
 
 	google "github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric"
 	"github.com/ogen-go/ogen/otelogen"
+	prometheusclient "github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.opentelemetry.io/contrib/exporters/autoexport"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel/attribute"
@@ -158,14 +161,33 @@ func allowAttributes(scope instrumentation.Scope, name string, keys []attribute.
 //
 // The readers in extra read the provider beside the exporter's, through the
 // same views.
-func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, resource *resource.Resource) (_ *sdkmetric.MeterProvider, err error) {
+//
+// The returned handler serves the metrics in the Prometheus text format when
+// the exporter is Prometheus, from a registry of its own, and is nil for every
+// other exporter.
+func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, resource *resource.Resource) (_ *sdkmetric.MeterProvider, _ http.Handler, err error) {
 	drop = normalizeDrop(drop)
 	if err := checkDrop(drop); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	readerOption, err := cfg.metrics(ctx)
+	var scrape http.Handler
+	var readerOption sdkmetric.Option
+	if cfg.Type == ExporterTypeAuto && asksForPrometheusOnly() {
+		// The standard variable asks for Prometheus alone: serve it on
+		// /metrics of the main address. A host or port of its own keeps the
+		// OpenTelemetry SDK's listener there, so a scrape target set up
+		// before this endpoint existed keeps working.
+		cfg.Type = ExporterTypePrometheus
+	}
+	if cfg.Type == ExporterTypePrometheus {
+		registry := prometheusclient.NewRegistry()
+		readerOption, err = metricPrometheusOption(registry)
+		scrape = promhttp.HandlerFor(registry, promhttp.HandlerOpts{})
+	} else {
+		readerOption, err = cfg.metrics(ctx)
+	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	opts := []sdkmetric.Option{
@@ -176,7 +198,15 @@ func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, re
 		opts = append(opts, readerOption)
 	}
 	meterProvider := sdkmetric.NewMeterProvider(opts...)
-	return meterProvider, nil
+	return meterProvider, scrape, nil
+}
+
+// asksForPrometheusOnly is whether the standard environment selects the
+// Prometheus exporter alone, with no listener address of its own.
+func asksForPrometheusOnly() bool {
+	return strings.TrimSpace(os.Getenv("OTEL_METRICS_EXPORTER")) == "prometheus" &&
+		os.Getenv("OTEL_EXPORTER_PROMETHEUS_HOST") == "" &&
+		os.Getenv("OTEL_EXPORTER_PROMETHEUS_PORT") == ""
 }
 
 // autoMetricsConfigured is the guard of the auto exporter type: whether the
@@ -224,7 +254,9 @@ func (cfg ExporterConfig) metrics(ctx context.Context) (_ sdkmetric.Option, err 
 	case ExporterTypeGoogle:
 		return metricGoogleOption(cfg)
 	case ExporterTypePrometheus:
-		return metricPrometheusOption()
+		// NewMeterProvider builds this reader itself, with the registry it
+		// serves; a reader built here would have nothing to serve it.
+		return nil, fmt.Errorf("exporter type %q is built by NewMeterProvider, which serves its registry", cfg.Type)
 	default:
 		return nil, errExporterType(cfg.Type, "metrics")
 	}
@@ -306,8 +338,8 @@ func metricGoogleOption(cfg ExporterConfig) (sdkmetric.Option, error) {
 	), nil
 }
 
-func metricPrometheusOption() (sdkmetric.Option, error) {
-	prom, err := prometheus.New(prometheus.WithoutScopeInfo())
+func metricPrometheusOption(registry prometheusclient.Registerer) (sdkmetric.Option, error) {
+	prom, err := prometheus.New(prometheus.WithoutScopeInfo(), prometheus.WithRegisterer(registry))
 	if err != nil {
 		return nil, err
 	}

@@ -76,7 +76,7 @@ export const useAuthLoader = routeLoader$((ev) => {
 });
 ```
 
-`ensureAuthenticated(ev)` returns the signed-in state, so `session` needs no null check. A signed-out visitor goes to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(ev, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `flow` stays. Keep `getAuth(ev)` for reading the state without stopping the request.
+`ensureAuthenticated(ev)` returns the signed-in state, so `session` needs no null check. A signed-out visitor goes to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(ev, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` stays. Keep `getAuth(ev)` for reading the state without stopping the request.
 
 `protectedRoutes` only guards full page loads. To keep a route from rendering at
 all without a session, export a loader like this one from the route itself —
@@ -94,7 +94,7 @@ const project = configureZitadel({
 });
 
 export default component$(() => (
-  <ZitadelLogin project={project} purpose="login" postSignInUrl="/admin" />
+  <ZitadelLogin project={project} postSignInUrl="/admin" />
 ));
 ```
 

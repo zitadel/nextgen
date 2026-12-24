@@ -42,6 +42,8 @@ func startSSOStepFlow(t *testing.T, w *flowTestWorld, def *domain.FlowDefinition
 	return start.State
 }
 
+var ssoAuthTime = time.Unix(1767225600, 0)
+
 var ssoSubmitReturn = &domain.FlowSSOReturn{
 	RedirectURI:  "https://auth.example.com/__nextgen/idp/google/callback",
 	ReturnTarget: "https://auth.example.com/login?flow=flow-1",
@@ -52,6 +54,7 @@ func TestFlowStateMachine_Process_SSO_EmitsRedirectStep(t *testing.T) {
 	w := newFlowTestWorld(t)
 	def := ssoStepDefinition()
 	state := startSSOStepFlow(t, w, def)
+	state.SSOProviderID, state.SSOReauth = "github", true
 	// Picking a provider abandons a ceremony the step had pending.
 	state.PendingChallenge = &flowengine.PendingChallenge{ID: "ch-1", Method: flowengine.ChallengeMethodPasskey}
 
@@ -82,6 +85,9 @@ func TestFlowStateMachine_Process_SSO_EmitsRedirectStep(t *testing.T) {
 	assert.Empty(t, result.Step.Actions)
 	assert.Equal(t, "nonce-1", result.SSOBindingNonce)
 	assert.Equal(t, "credentials", result.State.CurrentStep, "the flow waits on the step the provider was picked from")
+	assert.Equal(t, "google", result.State.SSOTripProviderID)
+	assert.Equal(t, "github", result.State.SSOProviderID, "a trip that binds nothing does not change where the user is sent")
+	assert.False(t, result.State.SSOReauth, "a trip the user chose is not the engine's")
 	assert.Equal(t, time.Unix(1700000000, 0).UTC(), result.State.IssuedAt, "the re-sealed cookie starts a fresh window for the external leg")
 	assert.Nil(t, result.State.PendingChallenge, "the abandoned ceremony is dropped")
 	assert.Nil(t, result.Step.Challenge, "a cleared challenge is not rendered")
@@ -462,6 +468,7 @@ func linkedParked() *flowengine.SSOParkedIdentity {
 		CheckID:      "ch-1",
 		ConnectionID: "idp-1",
 		Subject:      "sub-1",
+		AuthTime:     ssoAuthTime,
 		Link:         &flowengine.SSOLinkedUser{LinkID: "idplink-1", UserID: "user-1"},
 	}
 }
@@ -562,7 +569,7 @@ func TestFlowStateMachine_Render_SSOParkedErrorRendersStepError(t *testing.T) {
 
 // unlinkedParked is an identity with no link under `creation: auto`.
 func unlinkedParked(claims map[string]any, verified map[string]bool) *flowengine.SSOParkedIdentity {
-	return &flowengine.SSOParkedIdentity{CheckID: "ch-1", ConnectionID: "idp-1", Subject: "sub-1", Claims: claims, Verified: verified}
+	return &flowengine.SSOParkedIdentity{CheckID: "ch-1", ConnectionID: "idp-1", Subject: "sub-1", Claims: claims, Verified: verified, AuthTime: ssoAuthTime}
 }
 
 // completeClaims carries every required property of ssoSchemaContent, the
@@ -792,6 +799,7 @@ func TestFlowStateMachine_Render_SSOAutoCreateRoutesAuthenticated(t *testing.T) 
 			ConnectionID:  "idp-1",
 			Subject:       "sub-1",
 			Attributes:    claims,
+			AuthTime:      ssoAuthTime,
 		}).
 		Return("user-new", nil)
 	w.authAttemptService.EXPECT().
@@ -1077,6 +1085,113 @@ func TestFlowStateMachine_Render_SSOUnroutableTransitionDoesNotBind(t *testing.T
 	}
 }
 
+// The return of the trip the engine sent the flow's user on is that user's new
+// sign-in: it is bound and the step shows again, whether or not the step
+// routes the outcome. A sign-in of another user binds nothing, and neither
+// does one the engine did not ask for on a step that cannot route it. An
+// account of a user of another schema is another user's on that trip, and
+// ends the flow on any other.
+func TestFlowStateMachine_Render_SSOReauthReturn(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		flowUser string
+		// routesTo is the target of the step's sso_authenticated transition.
+		// The step that routes to itself offers passkey_register too.
+		routesTo    string
+		noReauth    bool
+		unlinked    bool
+		otherSchema bool
+		errorKey    string
+		bindErr     error
+		wantBind    bool
+		// wantNoError is a step shown without an error and without a reseal.
+		wantNoError bool
+		wantError   string
+		wantErr     error
+	}{
+		{name: "the flow's user", flowUser: "user-1", wantBind: true},
+		{name: "the flow's user, on a step that routes the outcome", flowUser: "user-1", routesTo: "done", wantBind: true},
+		{name: "the flow's user, on a step with passkey_register that routes the outcome to itself", flowUser: "user-1", routesTo: "credentials", wantBind: true},
+		{name: "an identity of another user", flowUser: "user-2", wantError: flowengine.StepErrorSSOAccountMismatch},
+		{name: "an identity of another user, on a step that routes the outcome", flowUser: "user-2", routesTo: "done", wantError: flowengine.StepErrorSSOAccountMismatch},
+		{name: "an identity of a user of another schema", flowUser: "user-1", otherSchema: true, wantError: flowengine.StepErrorSSOAccountMismatch},
+		{name: "an identity of a user of another schema, on a trip the engine did not ask for", flowUser: "user-1", otherSchema: true, noReauth: true, wantErr: domain.ErrFlowSSOUserSchemaMismatch()},
+		{name: "an identity of no user", flowUser: "user-1", unlinked: true, wantError: flowengine.StepErrorSSOAccountMismatch},
+		{name: "a sign-in the user cancelled", flowUser: "user-1", unlinked: true, errorKey: flowengine.StepErrorSSOCancelled, wantError: flowengine.StepErrorSSOCancelled},
+		{name: "a trip the engine did not ask for", flowUser: "user-1", noReauth: true, wantError: flowengine.StepErrorSSOUnavailable},
+		{name: "a concurrent render bound it first", flowUser: "user-1", wantBind: true, bindErr: domain.ErrSSOStateInvalid(), wantNoError: true},
+		{name: "a concurrent render bound it first, on a step that routes the outcome", flowUser: "user-1", routesTo: "done", wantBind: true, bindErr: domain.ErrSSOStateInvalid(), wantNoError: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w, def, state := ssoRenderWorld(t)
+			setSSOAuthenticatedTransition(def, nil)
+			if tt.routesTo != "" {
+				setSSOAuthenticatedTransition(def, &domain.FlowStepTransition{Target: tt.routesTo})
+			}
+			if tt.routesTo == "credentials" {
+				def.Steps[0].Actions = append(def.Steps[0].Actions, domain.FlowStepAction{Name: flowengine.ActionPasskeyRegister, Kind: domain.FlowActionKindPasskeyRegister})
+				def.Steps[0].Transitions[flowengine.ActionPasskeyRegister] = domain.FlowStepTransition{Target: "done"}
+			}
+			state.CollectedData.UserID = tt.flowUser
+			state.SSOProviderID, state.SSOTripProviderID, state.SSOReauth = "google", "google", !tt.noReauth
+			parked := linkedParked()
+			if tt.unlinked {
+				// The engine's trip creates no user, whatever the connection allows.
+				parked.Link, parked.CreationDisabled = nil, true
+			}
+			parked.ErrorKey = tt.errorKey
+			var loadErr error
+			if tt.otherSchema {
+				// The service returns the identity without its link.
+				parked.Link, loadErr = nil, domain.ErrFlowSSOUserSchemaMismatch()
+			}
+			w.expectParked(parked, loadErr)
+			w.authAttemptService.EXPECT().Handoff(gomock.Any(), gomock.Any()).Times(0)
+			if tt.wantBind {
+				w.ssoIdentities.EXPECT().BindLinked(gomock.Any(), flowengine.SSOBindInput{
+					ProjectID:    testProjectID,
+					AttemptID:    "att-1",
+					CheckID:      "ch-1",
+					UserID:       "user-1",
+					ConnectionID: "idp-1",
+					LinkID:       "idplink-1",
+					AuthTime:     ssoAuthTime,
+				}).Return(tt.bindErr)
+			}
+
+			result, err := w.sm.Render(t.Context(), served(def), state)
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "credentials", result.Step.Name)
+			assert.Equal(t, tt.flowUser, result.State.CollectedData.UserID)
+			if tt.wantNoError {
+				assert.Nil(t, result.Step.Error)
+				assert.False(t, result.Reseal, "the cookie of the render that bound it stays")
+				return
+			}
+			assert.Equal(t, "ch-1", result.State.SSOResolvedCheckID)
+			assert.True(t, result.Reseal)
+			if !tt.wantBind {
+				require.NotNil(t, result.Step.Error)
+				assert.Equal(t, tt.wantError, *result.Step.Error)
+				assert.Equal(t, "google", result.State.SSOProviderID, "the user can go to the provider again")
+				return
+			}
+			assert.Nil(t, result.Step.Error)
+			assert.Empty(t, result.State.SSOProviderID, "the user is sent to the provider once")
+			assert.Empty(t, result.State.SSOTripProviderID)
+			assert.False(t, result.State.SSOReauth)
+			assert.Equal(t, time.Unix(1700000000, 0).UTC(), result.State.IssuedAt, "the re-sealed cookie starts a fresh window")
+		})
+	}
+}
+
 // An earlier bind committed but the current step cannot take the outcome: the
 // step shows the provider as unavailable, and the attempt keeps its id and its
 // user.
@@ -1213,6 +1328,7 @@ var ssoHandoffPaths = []struct {
 					UserID:       "user-1",
 					ConnectionID: "idp-1",
 					LinkID:       "idplink-1",
+					AuthTime:     ssoAuthTime,
 				}).
 				Return(nil)
 		},
@@ -1253,6 +1369,7 @@ func TestFlowStateMachine_Render_SSOHandoff(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			w, def, state := ssoRenderWorld(t)
+			state.SSOTripProviderID = "google"
 			tt.expect(w)
 			w.authAttemptService.EXPECT().
 				Handoff(gomock.Any(), flowengine.HandoffInput{ProjectID: testProjectID, AttemptID: "att-1"}).
@@ -1265,6 +1382,7 @@ func TestFlowStateMachine_Render_SSOHandoff(t *testing.T) {
 			assert.Equal(t, "handoff-1", result.HandoffToken)
 			assert.Equal(t, "user-1", result.State.CollectedData.UserID)
 			assert.Equal(t, tt.wantCheckID, result.State.SSOResolvedCheckID)
+			assert.Equal(t, "google", result.State.SSOProviderID, "the user is sent to the provider of the bound sign-in")
 		})
 	}
 }
@@ -2166,6 +2284,7 @@ func (w *flowTestWorld) expectCreateLinked(attributes map[string]any, password, 
 			Subject:       "sub-1",
 			Attributes:    attributes,
 			Password:      password,
+			AuthTime:      ssoAuthTime,
 		}).
 		Return(userID, err)
 }

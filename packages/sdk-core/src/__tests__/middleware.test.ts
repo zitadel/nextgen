@@ -13,6 +13,7 @@ import {
   clearSessionCheckCache,
   filterResponseHeaders,
   assertLoginPath,
+  assertSignInOptions,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   loginRedirectUrl,
@@ -26,9 +27,41 @@ import {
   serializeSessionCookie,
   serverSessionCookieName,
   sessionCookieName,
+  type ZitadelEnsureAuthenticatedOptions,
   type ZitadelProxiedRequest,
   type ZitadelResolveSessionOptions,
 } from "../middleware.js";
+
+const LOCAL_PATHS: [string, string, string][] = [
+  [
+    "a path with a query and a fragment",
+    "/admin/users?tab=roles#top",
+    "/admin/users?tab=roles#top",
+  ],
+  ["the root", "/", "/"],
+];
+
+const DOT_SEGMENT_PATHS: [string, string, string][] = [
+  ["a parent segment that stays a path", "/a/../dashboard", "/dashboard"],
+];
+
+const HOSTILE_PATHS: [string, string][] = [
+  ["a protocol-relative URL", "//evil.example"],
+  ["a backslash after the slash", "/\\evil.example"],
+  ["a tab between the slashes", "/\t/evil.example"],
+  ["a dot segment that collapses to two slashes", "/.//evil.example"],
+  ["an absolute URL on another origin", "https://evil.example/dashboard"],
+];
+
+/**
+ * Sign-in options that are refused, as `[name, options]`. A value that starts with `secret-` must
+ * not reach the error message.
+ */
+const REFUSED_OPTIONS: [string, ZitadelEnsureAuthenticatedOptions][] = [
+  ["an account name of 255 characters", { accountName: `secret-${"a".repeat(248)}` }],
+  ["an account name with a control character", { accountName: "secret-ada\n" }],
+  ["a team id of 129 characters", { teamId: `secret-${"t".repeat(122)}` }],
+];
 
 /** The upstream response headers for one proxied call. */
 function upstream(entries: Record<string, string>): Headers {
@@ -248,6 +281,44 @@ describe("loginRedirectUrl", () => {
     });
 
     expect(loginRedirectUrl("/login", requested).href).toBe(`${APP}/login?next=%2Fadmin`);
+  });
+
+  it("puts the sign-in options beside next, the same URL ensureAuthenticated() builds", () => {
+    const url = loginRedirectUrl("/login", `${APP}/admin?tab=x`, {
+      accountName: "ada@example.com",
+      flowPurpose: "register",
+      teamId: "team-1",
+    });
+
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      account_name: "ada@example.com",
+      flow_purpose: "register",
+      team_id: "team-1",
+      next: "/admin?tab=x",
+    });
+  });
+
+  it("adds nothing when no option is set, so the query keeps its text", () => {
+    expect(loginRedirectUrl("/login", `${APP}/admin?q=a%20b+c`, {}).href).toBe(
+      loginRedirectUrl("/login", `${APP}/admin?q=a%20b+c`).href,
+    );
+  });
+
+  it.each([
+    ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
+    ["an accountName with a control character", { accountName: "ada\n@example.com" }],
+    ["a teamId with a control character", { teamId: "team\n1" }],
+  ])("refuses %s without echoing the value", (_name, options) => {
+    let thrown: unknown;
+    try {
+      loginRedirectUrl("/login", `${APP}/admin`, options as never);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    expect(String((thrown as Error).message)).toContain("protectedRoutes");
+    expect(String((thrown as Error).message)).not.toContain("example.com");
   });
 });
 
@@ -2223,13 +2294,13 @@ describe("resolveSession", () => {
 });
 
 describe("the middleware module's imports", () => {
-  it("takes nothing from @zitadel/api but the dependency-free base-url module", () => {
+  it("takes nothing from @zitadel/api but its dependency-free base-url and localpath modules", () => {
     const source = readFileSync(new URL("../middleware.ts", import.meta.url), "utf8");
     const specifiers = [...source.matchAll(/from "(@zitadel\/api[^"]*)"/g)].map((match) => {
       return match[1];
     });
 
-    expect(specifiers).toEqual(["@zitadel/api/runtime/base-url"]);
+    expect(specifiers).toEqual(["@zitadel/api/runtime/base-url", "@zitadel/api/runtime/localpath"]);
   });
 
   it("does not import the config module, which loads the generated API client", () => {
@@ -2239,7 +2310,48 @@ describe("the middleware module's imports", () => {
   });
 });
 
+describe("assertSignInOptions", () => {
+  it.each([
+    ["no options", undefined],
+    ["empty options", {}],
+    [
+      "acceptable options",
+      { accountName: "ada@example.com", flowPurpose: "register", teamId: "t" },
+    ],
+  ])("accepts %s", (_name, options) => {
+    expect(() => assertSignInOptions(options as never)).not.toThrow();
+  });
+
+  it.each([
+    ["a flowPurpose that is not a purpose", { flowPurpose: "foo" }],
+    ["an accountName with a control character", { accountName: "ada\n@example.com" }],
+    ["a teamId with a control character", { teamId: "team\n1" }],
+  ])("refuses %s without echoing the value", (_name, options) => {
+    let thrown: unknown;
+    try {
+      assertSignInOptions(options as never);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toMatchObject({ code: "E_ZITADEL_NAVIGATION_REFUSED" });
+    expect(String((thrown as Error).message)).not.toContain("example.com");
+  });
+});
+
 describe("assertLoginPath", () => {
+  it.each(LOCAL_PATHS)("accepts the shared safe path for %s", (_name, value) => {
+    expect(() => assertLoginPath(value)).not.toThrow();
+  });
+
+  it.each(HOSTILE_PATHS)("refuses the shared hostile value for %s", (_name, value) => {
+    expect(() => assertLoginPath(value)).toThrow(/loginPath must be a relative path/);
+  });
+
+  it.each(DOT_SEGMENT_PATHS)("refuses %s, which needs no origin to judge", (_name, value) => {
+    expect(() => assertLoginPath(value)).toThrow(/loginPath must be a relative path/);
+  });
+
   it.each(["/login", "/app/login", "/login?theme=dark"])("accepts %s", (loginPath) => {
     expect(() => assertLoginPath(loginPath)).not.toThrow();
   });
@@ -2287,6 +2399,24 @@ describe("decideEnsureAuthenticated", () => {
     });
   });
 
+  it("keeps the fragment of the loginPath", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/reports` },
+        { loginPath: "/login#sso" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports#sso" });
+  });
+
+  it("accepts a pageUrl with an empty segment", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/reports//2024" },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports%2F%2F2024" });
+  });
+
   it("puts the pageUrl option in next instead of the request URL", () => {
     expect(
       decideEnsureAuthenticated(
@@ -2294,6 +2424,53 @@ describe("decideEnsureAuthenticated", () => {
         { pageUrl: "/reports?tab=open" },
       ),
     ).toEqual({ action: "redirect", to: "/login?next=%2Freports%3Ftab%3Dopen" });
+  });
+
+  it("puts the sign-in options on the redirect, the same URL signIn() builds", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/reports` },
+        { accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" },
+      ),
+    ).toEqual({
+      action: "redirect",
+      to: "/login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1&next=%2Freports",
+    });
+  });
+
+  it("adds nothing to the redirect for an omitted sign-in option", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedOut, url: `${APP}/reports` },
+        { accountName: undefined, flowPurpose: undefined, teamId: undefined },
+      ),
+    ).toEqual({ action: "redirect", to: "/login?next=%2Freports" });
+  });
+
+  it.each(REFUSED_OPTIONS)("refuses %s without echoing it", (_name, options) => {
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, options);
+    }).toThrow(
+      expect.objectContaining({
+        code: "E_ZITADEL_NAVIGATION_REFUSED",
+        message: expect.stringMatching(/^ensureAuthenticated\(\) refused to navigate: /),
+      }),
+    );
+    expect(() => {
+      decideEnsureAuthenticated({ auth: signedOut, url: `${APP}/reports` }, options);
+    }).toThrow(expect.objectContaining({ message: expect.not.stringMatching(/secret-/) }));
+  });
+
+  it("opens the page for a signed-in visitor even when an option is not acceptable", () => {
+    expect(
+      decideEnsureAuthenticated(
+        { auth: signedIn, url: `${APP}/reports` },
+        {
+          accountName: "ada\n",
+          teamId: "t".repeat(129),
+        },
+      ),
+    ).toEqual({ action: "open", auth: signedIn });
   });
 
   it("sends a signed-out visitor to a loginPath with non-Latin characters", () => {
@@ -2436,6 +2613,31 @@ describe("decideEnsureUnauthenticated", () => {
   } as const;
   const signedOut = { isAuthenticated: false, session: null } as const;
 
+  it("accepts a pageUrl with an empty segment", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/_serverFn/abc` },
+        { pageUrl: "/reports//2024" },
+      ),
+    ).toEqual({ action: "redirect", to: "/" });
+  });
+
+  it("stays on a request path that starts with two slashes and carries a pending sign-in", () => {
+    expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}//login?flow=abc` })).toEqual({
+      action: "open",
+      auth: signedIn,
+    });
+  });
+
+  it("keeps the fragment of the redirectTo path", () => {
+    expect(
+      decideEnsureUnauthenticated(
+        { auth: signedIn, url: `${APP}/login` },
+        { redirectTo: "/home#top" },
+      ),
+    ).toEqual({ action: "redirect", to: "/home#top" });
+  });
+
   it("stays when the pageUrl option carries a pending sign-in", () => {
     expect(
       decideEnsureUnauthenticated(
@@ -2444,6 +2646,15 @@ describe("decideEnsureUnauthenticated", () => {
       ),
     ).toEqual({ action: "open", auth: signedIn });
   });
+
+  it.each(["flow_purpose=foo", "flow_purpose=login", "flow_purpose=register"])(
+    "redirects a signed-in visitor when the purpose needs no signed-in visitor: %s",
+    (query) => {
+      expect(
+        decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
+      ).toBe("redirect");
+    },
+  );
 
   it("redirects a signed-in visitor to the default page", () => {
     expect(decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` })).toEqual({
@@ -2465,10 +2676,22 @@ describe("decideEnsureUnauthenticated", () => {
     });
   });
 
-  it.each(["auth_request=abc", "flow=abc"])("keeps a pending sign-in open: %s", (query) => {
+  it.each([
+    "auth_request=abc",
+    "flow=abc",
+    "flow_purpose=reauth",
+    "flow_purpose=link_account",
+    "flow_purpose=profiling",
+  ])("keeps a pending sign-in open: %s", (query) => {
     expect(
       decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login?${query}` }).action,
     ).toBe("open");
+  });
+
+  it.each(HOSTILE_PATHS)("refuses the shared hostile redirectTo for %s", (_name, redirectTo) => {
+    expect(() => {
+      decideEnsureUnauthenticated({ auth: signedIn, url: `${APP}/login` }, { redirectTo });
+    }).toThrow("redirectTo must be a relative path");
   });
 
   it("refuses a hostile redirectTo", () => {

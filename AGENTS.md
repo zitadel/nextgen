@@ -27,11 +27,11 @@ conflict.
 | `apps/storybook/` | workbench and a11y gate for the login atoms | [storybook](apps/storybook/AGENTS.md) |
 | `apps/demo-*/` | reference apps for the sign-in component | [next](apps/demo-next/README.md), [nuxt](apps/demo-nuxt/README.md) |
 | `apps/cloud/` | the hosted cloud | [runbook](docs/runbooks/cloud.md) |
-| `deploy/cloud/`, `.github/workflows/cloud-*.yml`, `infra.yml` | the hosted cloud on Google Cloud: OpenTofu, images, releases | [deploy](deploy/cloud/AGENTS.md) |
 | `conformance/` | the SDK conformance lane: one generated fixture app per SDK and the suite they share | [conformance](conformance/AGENTS.md) |
-| `e2e/` | every end-to-end lane, package `@zitadel/e2e` | [journey](e2e/journey/AGENTS.md), [console](e2e/console/AGENTS.md), [demo-next](e2e/demo-next/AGENTS.md), [demo-nuxt](e2e/demo-nuxt/AGENTS.md) |
+| `e2e/` | every end-to-end lane, package `@zitadel/e2e` | [journey](e2e/journey/AGENTS.md), [console](e2e/console/AGENTS.md), [demo-next](e2e/demo-next/AGENTS.md), [demo-nuxt](e2e/demo-nuxt/AGENTS.md), [oauth](e2e/oauth/AGENTS.md) |
 | `packages/` | SDKs (`sdk-*`), API client, config schemas | [packages](packages/AGENTS.md) |
 | `packages/go/` | the Go API client module `go.zitadel.com/zitadel/v5`, generated with the server | [go](packages/go/AGENTS.md) |
+| `packages/helm/` | the Zitadel Helm chart, published to Artifact Hub, and its K3s tests | [helm](packages/helm/AGENTS.md) |
 | `packages/components/` | `<zl-*>` atoms, the `<zitadel-login>` orchestrator | [components](packages/components/AGENTS.md) |
 | `packages/design-tokens/` | the `--zl-*` tokens both UIs share | [design-tokens](packages/design-tokens/AGENTS.md) |
 | `packages/api-mock/` | mock API for demos and tests | [api-mock](packages/api-mock/AGENTS.md) |
@@ -58,7 +58,6 @@ conflict.
 | Check a PR title                   | `node scripts/check-pr-title.mjs --title "…"` |
 | Run the hosted cloud locally       | `pnpm run cloud`                              |
 | Check a deployment of the cloud    | `CLOUD_URL=<url> pnpm check:cloud`            |
-| Check a cloud deploy change        | `deploy/cloud/release/test.sh`                |
 
 The root scripts run from this checkout; the published `zitadel` commands
 must run without it, Docker, Go or Turborepo
@@ -120,8 +119,6 @@ consumer-agent contract is the CLI's
   adding a package or moving code across it.
 - **Secrets**: keep keys, tokens and `.zitadel/secret`-style files out of
   source control and browser-visible runtime metadata.
-- **Cloud deploys**: staging and production change only through a merged
-  pull request; never deploy or apply to them from a shell ([deploy](deploy/cloud/AGENTS.md)).
 
 ## Where to read next
 

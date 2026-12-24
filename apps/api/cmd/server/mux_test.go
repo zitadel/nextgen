@@ -14,16 +14,20 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/sdk/resource"
 
 	"github.com/zitadel/nextgen/internal/api"
 	oasapi "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
+	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
 	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
@@ -291,6 +295,27 @@ func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	assert.Empty(t, stray.Header().Get("X-Test-Handler"))
 }
 
+func TestBuildHTTPMuxServesPrometheusMetricsOnlyWhenMounted(t *testing.T) {
+	provider, scrape, err := zotel.NewMeterProvider(t.Context(), zotel.ExporterConfig{Type: zotel.ExporterTypePrometheus}, nil, resource.Empty())
+	require.NoError(t, err)
+	counter, err := provider.Meter("test").Int64Counter("mux.requests")
+	require.NoError(t, err)
+	counter.Add(t.Context(), 2)
+	resolver := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil)
+	mounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
+		resolver, nil, nil, nil, nil, mountMetrics(scrape))
+	require.NoError(t, err)
+	unmounted := newTestMux(t, uiConfig(false))
+
+	rec := get(t, mounted, "/metrics")
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), "mux_requests_total 2")
+	assert.Empty(t, rec.Header().Get("X-Test-Handler"), "the scrape answers, not the API")
+
+	assert.Equal(t, "root", get(t, unmounted, "/metrics").Header().Get("X-Test-Handler"), "without the Prometheus exporter /metrics is not the server's")
+	assert.Equal(t, "root", serve(t, mounted, http.MethodPost, "/metrics").Header().Get("X-Test-Handler"))
+}
+
 // With something signing tokens for it, the MCP endpoint names its metadata in
 // its challenge and serves it at a path of its own, ahead of the OAuth
 // server's well-known subtree. Without, the path is not the endpoint's.
@@ -323,7 +348,8 @@ func TestBuildHTTPMuxServesTheMCPEndpointsMetadata(t *testing.T) {
 		"resource": "https://api.example.com/api/v1/mcp",
 		"authorization_servers": ["https://api.example.com/oauth"],
 		"scopes_supported": ["user.read"],
-		"bearer_methods_supported": ["header"]
+		"bearer_methods_supported": ["header"],
+		"dpop_signing_alg_values_supported": ["ES256", "EdDSA"]
 	}`, metadata.Body.String())
 	assert.NotEmpty(t, metadata.Header().Get("X-Request-Id"), "the request ID chain")
 
@@ -458,6 +484,47 @@ func TestBuildHTTPMuxMountsTheJobsTriggerOnlyWhenGiven(t *testing.T) {
 
 	assert.Equal(t, "root", get(t, newTestMux(t, cfg), jobs.TriggerPath).Header().Get("X-Test-Handler"),
 		"without a trigger the path falls through to the API's root alias")
+}
+
+// A token sent with a DPoP proof is read where a handler asks which key it is
+// bound to, the API and the MCP endpoint. Every other handler sees the header
+// the client sent, so none takes such a token for a bearer token by mistake.
+func TestBuildHTTPMuxReadsProofsOnlyWhereATokenIsChecked(t *testing.T) {
+	seen := func(mount string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("X-Test-Handler", mount)
+			w.Header().Set("X-Test-Authorization", r.Header.Get("Authorization"))
+		}
+	}
+	servers := doubleServers(t, seen)
+	servers.Proofs = dpop.Middleware(&url.URL{Scheme: "https", Host: "api.example.com"}, time.Minute)
+	mux, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), servers, idpCallbackEcho(),
+		staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil),
+		nil, seen("retention"), seen("jobs"), nil,
+		mountMCP(api.NewSecurityHandler(nil), &mcp.Discovery{MetadataURL: "https://api.example.com" + mcp.MetadataPath}))
+	require.NoError(t, err)
+	send := func(path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, path, nil)
+		r.Header.Set("Authorization", "DPoP the-token")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, r)
+		return rec
+	}
+
+	for path, want := range map[string][2]string{
+		"/api/v1/users/me":         {"api", "Bearer the-token"},
+		"/users/me":                {"root", "Bearer the-token"},
+		audit.RetentionTriggerPath: {"retention", "DPoP the-token"},
+		jobs.TriggerPath:           {"jobs", "DPoP the-token"},
+	} {
+		got := send(path).Header()
+		assert.Equal(t, want, [2]string{got.Get("X-Test-Handler"), got.Get("X-Test-Authorization")}, path)
+	}
+	for _, path := range []string{mcp.Path, mcp.Path + "/x/users"} {
+		rec := send(path)
+		assert.Equal(t, http.StatusUnauthorized, rec.Code, path)
+		assert.Contains(t, strings.Join(rec.Header().Values("WWW-Authenticate"), "\n"), `DPoP error="invalid_dpop_proof"`, path)
+	}
 }
 
 // checkSessionCSRF refuses every cookie-authenticated request that did not pass

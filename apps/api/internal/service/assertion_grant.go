@@ -96,6 +96,8 @@ type AssertionGrantInput struct {
 	// Resource is the API the token is for and Scopes the scopes it holds.
 	Resource string
 	Scopes   []string
+	// Key is what the token is bound to.
+	Key KeyBinding
 }
 
 // ErrAssertionReplayed refuses an assertion whose jti its issuer used before.
@@ -183,6 +185,8 @@ func (s *AssertionGrantService) Grant(ctx context.Context, input AssertionGrantI
 			Resource:     input.Resource,
 			Scopes:       scopes,
 			DelegationID: delegation.ID,
+
+			KeyThumbprint: input.Key.Thumbprint,
 		}, nil, now)
 		if err != nil {
 			return err
@@ -300,9 +304,7 @@ func delegationCreatedSpec(delegation *domain.Delegation) audit.EmitSpec {
 // makes anything else a fault: 503 for a store that did not answer, 500
 // otherwise.
 func assertionGrantError(err error, message string) error {
-	if mapped := mapStorageError(err); mapped != err {
-		return mapped
-	}
+	err = mapStorageError(err)
 	if _, ok := errors.AsType[domain.Error](err); ok {
 		return err
 	}

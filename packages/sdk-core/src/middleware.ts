@@ -12,11 +12,20 @@
 import type { ZitadelJwtPayload } from "./jwt.js";
 
 import { API_PREFIX, apiBaseUrl, DEFAULT_PROXY_PATH } from "@zitadel/api/runtime/base-url";
+import { LocalPath } from "@zitadel/api/runtime/localpath";
 import { joinURL } from "ufo";
 
 import { isJwtShaped, verifyJwt } from "./jwt.js";
 import { hasPendingSignIn } from "./pending-sign-in.js";
+import { fail } from "./fail.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
+import {
+  type ZitadelLoginPageOptions,
+  assertSignInOptions,
+  withLoginPageOptions,
+} from "./sign-in-options.js";
+
+export { assertSignInOptions };
 
 export { ZitadelRuntimeError };
 
@@ -146,13 +155,6 @@ export function matchesRoutes(pathname: string, routes: readonly string[]): bool
 }
 
 /**
- * The name of the query parameter that carries the path of a signed-out request to the login page.
- *
- * The `<zitadel-login>` widget reads it and returns there after sign-in.
- */
-const RETURN_PATH_PARAM = "next";
-
-/**
  * Builds the address that a signed-out request for a protected route is redirected to.
  *
  * The result is the login path with the requested path and query string in the `next` parameter, so
@@ -167,9 +169,17 @@ const RETURN_PATH_PARAM = "next";
  * The result is on the origin of the request, and the widget follows `next` only when it is a plain
  * path on its own origin, so the redirect cannot be turned into an open redirect.
  *
+ * The sign-in options go on the login page beside `next`, as `ensureAuthenticated()` puts them.
+ * They are checked here too, though `assertSignInOptions()` has already refused a bad value when
+ * the middleware was created.
+ *
  * @param loginPath - The login page, a path that starts with a single `/`.
  * @param requestUrl - The full URL of the signed-out request.
+ * @param options - The sign-in options to put on the login page.
  * @returns The URL to redirect to, on the origin of the request.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ * purpose, or `accountName` or `teamId` is too long or holds a control character. The message never
+ * holds the value.
  *
  * @example
  * ```ts
@@ -177,21 +187,17 @@ const RETURN_PATH_PARAM = "next";
  * // "https://app.example.com/login?next=%2Freports%3Ftab%3Dopen"
  * ```
  */
-export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): URL {
+export function loginRedirectUrl(
+  loginPath: string,
+  requestUrl: string | URL,
+  options: ZitadelLoginPageOptions = {},
+): URL {
   // A copy made from the whole URL, never the caller's `search`: SvelteKit
   // makes `search` throw on the request event's URL while it prerenders.
   const requested = new URL(requestUrl);
-  const query = requested.search
-    .slice(1)
-    .split("&")
-    .filter((pair) => !new URLSearchParams(pair).has(RETURN_PATH_PARAM))
-    .join("&");
-  const loginUrl = new URL(loginPath, requested);
-  loginUrl.searchParams.set(
-    RETURN_PATH_PARAM,
-    query === "" ? requested.pathname : `${requested.pathname}?${query}`,
-  );
-  return loginUrl;
+  return withLoginPageOptions(assertLoginPath(loginPath), options, "protectedRoutes")
+    .withNext(LocalPath.at(requested))
+    .on(requested);
 }
 
 /**
@@ -204,6 +210,7 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
  *
  * @param loginPath - The login page, a path that starts with a single `/`.
  * @param optionName - The name of the option that holds the path, for the error message.
+ * @returns The path, as a `LocalPath`.
  * @throws When the path is not a relative path that starts with a single `/`.
  *
  * @example
@@ -213,24 +220,46 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
  *
  * @internal
  */
-export function assertLoginPath(loginPath: string, optionName = "loginPath"): void {
-  if (
-    !loginPath.startsWith("/") ||
-    loginPath.startsWith("//") ||
-    loginPath.includes("\\") ||
-    [...loginPath].some((character) => {
-      const codePoint = character.codePointAt(0) ?? 0;
-      return codePoint <= 0x1f || codePoint === 0x7f;
-    }) ||
-    // Dot segments are resolved by the browser: `/.//evil.com` is read as `//evil.com`.
-    new URL(loginPath, "https://zitadel.invalid").pathname.startsWith("//")
-  ) {
-    throw new Error(
-      `[zitadel] ${optionName} must be a relative path starting with a single "/". ` +
-        `Received: "${loginPath}". Using an absolute or protocol-relative URL ` +
-        `would allow open-redirect attacks.`,
+export function assertLoginPath(loginPath: string, optionName = "loginPath"): LocalPath {
+  return (
+    LocalPath.parse(loginPath) ??
+    fail(
+      new Error(
+        `[zitadel] ${optionName} must be a relative path starting with a single "/". ` +
+          `Received: "${loginPath}". Using an absolute or protocol-relative URL ` +
+          `would allow open-redirect attacks.`,
+      ),
+    )
+  );
+}
+
+/**
+ * Makes sure that a `pageUrl` path stays on the site of the request.
+ *
+ * The page comes from the visitor's browser, so it is resolved against the request the way a
+ * browser reads it, and an empty or `.` segment that stays on the site, such as `/reports//2024`,
+ * is fine.
+ *
+ * @param pageUrl - The page as a path with its query.
+ * @param requestUrl - The URL of the request.
+ * @throws When the path is not a relative path that starts with a single `/`.
+ *
+ * @example
+ * ```ts
+ * assertPageUrl("/reports//2024", "https://app.example.com/_serverFn/abc");
+ * ```
+ *
+ * @internal
+ */
+function assertPageUrl(pageUrl: string, requestUrl: string | URL): void {
+  LocalPath.of(pageUrl, requestUrl) ??
+    fail(
+      new Error(
+        `[zitadel] pageUrl must be a relative path starting with a single "/". ` +
+          `Received: "${pageUrl}". Using an absolute or protocol-relative URL ` +
+          `would allow open-redirect attacks.`,
+      ),
     );
-  }
 }
 
 /**
@@ -1679,6 +1708,20 @@ export interface ZitadelMiddlewareOptions {
   loginPath?: string;
 
   /**
+   * The sign-in options to put on the login page when a visitor of a protected route is sent there.
+   *
+   * They are the options of `ensureAuthenticated()`, set once for every route in
+   * {@link ZitadelMiddlewareOptions.protectedRoutes}: the account name to pre-fill, the screen to
+   * open and the team to scope the sign-in to. They shape only the redirect of a signed-out
+   * visitor. A value that is not acceptable is refused with `E_ZITADEL_NAVIGATION_REFUSED` when the
+   * middleware is created; the message never holds the value.
+   *
+   * @defaultValue `{}`, the redirect carries only `next`
+   * @example { teamId: "team-1" }
+   */
+  signInOptions?: ZitadelLoginPageOptions;
+
+  /**
    * A local PEM public key for offline JWT verification.
    *
    * It is reserved for future use and has no effect today: JWTs are verified against the JWKS of
@@ -2543,16 +2586,6 @@ export async function resolveSession(
 }
 
 /**
- * Drops a trailing slash so `/login/` and `/login` compare equal.
- *
- * @param path - A URL path.
- * @returns The path without a trailing slash, except the root.
- */
-function withoutTrailingSlash(path: string): string {
-  return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
-}
-
-/**
  * The HTTP status that a server page answers when the session of a request could not be judged.
  *
  * It is the status that `protectedRoutes` answers in the same case.
@@ -2598,10 +2631,14 @@ export interface ZitadelEnsureInput {
  * ```ts
  * import { ensureAuthenticated } from "@zitadel/sdk-sveltekit/server";
  *
- * const { session } = ensureAuthenticated(event, { loginPath: "/sign-in", basePath: "/app" });
+ * const { session } = ensureAuthenticated(event, {
+ *   loginPath: "/sign-in",
+ *   basePath: "/app",
+ *   flowPurpose: "register",
+ * });
  * ```
  */
-export interface ZitadelEnsureAuthenticatedOptions {
+export interface ZitadelEnsureAuthenticatedOptions extends ZitadelLoginPageOptions {
   /**
    * The sign-in page that a signed-out visitor is sent to, a path that starts with a single `/`.
    *
@@ -2665,8 +2702,9 @@ export interface ZitadelEnsureUnauthenticatedOptions {
    * The page that the visitor asked for, when the URL of the request is not it.
    *
    * A server function that a client-side navigation calls runs at its own URL, so the guard would
-   * look for a pending sign-in (`auth_request` or `flow`) in that URL. Pass the page as a path with
-   * its query, or as an `http` or `https` URL; only its path and query are used.
+   * look for a pending sign-in (`auth_request`, `flow`, or a `flow_purpose` of `profiling`,
+   * `reauth` or `link_account`) in that URL. Pass the page as a path with its query, or as an
+   * `http` or `https` URL; only its path and query are used.
    *
    * @defaultValue The URL of the request.
    */
@@ -2716,10 +2754,15 @@ export type ZitadelEnsureDecision<TAuth extends ZitadelAuthResult = ZitadelAuthR
  * redirected.
  *
  * @param input - The auth result, whether it was undecided, and the request URL.
- * @param options - The sign-in page.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go
+ * on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
+ * URL that `signIn()` builds.
  * @returns The decision; `open` carries the signed-in state.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
  * sign-in path itself, because the redirect would loop.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ * purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ * has more than 128 characters or a control or bidirectional control character.
  * @throws When `loginPath` is not a relative path that starts with a single `/`.
  *
  * @example
@@ -2734,7 +2777,7 @@ export function decideEnsureAuthenticated(
 ): ZitadelEnsureDecision<ZitadelAuthState> {
   const loginPath = options.loginPath ?? "/login";
   const basePath = options.basePath ?? "";
-  assertLoginPath(loginPath);
+  const loginRoute = assertLoginPath(loginPath);
   if (basePath !== "") {
     assertLoginPath(basePath, "basePath");
     if (basePath.endsWith("/")) {
@@ -2742,7 +2785,7 @@ export function decideEnsureAuthenticated(
     }
   }
   if (typeof options.pageUrl === "string" && options.pageUrl.startsWith("/")) {
-    assertLoginPath(options.pageUrl, "pageUrl");
+    assertPageUrl(options.pageUrl, input.url);
   }
   const requested = new URL(options.pageUrl ?? input.url, input.url);
   if (requested.protocol !== "http:" && requested.protocol !== "https:") {
@@ -2756,29 +2799,23 @@ export function decideEnsureAuthenticated(
   if (input.undecided === true) {
     return { action: "unavailable" };
   }
-  const login = loginRedirectUrl(loginPath, requested);
-  const requestedPage =
-    requested.pathname === basePath || requested.pathname.startsWith(`${basePath}/`)
-      ? requested.pathname.slice(basePath.length) || "/"
-      : requested.pathname;
-  const loginPage =
-    login.pathname === basePath || login.pathname.startsWith(`${basePath}/`)
-      ? login.pathname.slice(basePath.length) || "/"
-      : login.pathname;
-  if (withoutTrailingSlash(requestedPage) === withoutTrailingSlash(loginPage)) {
+  const page = LocalPath.at(requested);
+  const login = withLoginPageOptions(loginRoute, options, "ensureAuthenticated()").withNext(page);
+  if (login.isRoute(page, basePath)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD",
       `ensureAuthenticated() sent a signed-out visitor to "${loginPath}" from "${requested.pathname}", so the sign-in route is behind it. Move the sign-in route out of the pages that call ensureAuthenticated(), or set loginPath to it.`,
     );
   }
-  return { action: "redirect", to: `${login.pathname}${login.search}` };
+  return { action: "redirect", to: login.toString() };
 }
 
 /**
  * Decides whether a server page for signed-out visitors, such as the sign-in page, may be shown.
  *
- * A signed-in visitor goes to `redirectTo`. A request with a sign-in pending (`auth_request` or
- * `flow`), a signed-out visitor and a session that could not be judged all stay.
+ * A signed-in visitor goes to `redirectTo`. A request with a sign-in pending (`auth_request`,
+ * `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`), a signed-out visitor and
+ * a session that could not be judged all stay.
  *
  * @param input - The auth result, whether it was undecided, and the request URL.
  * @param options - The page a signed-in visitor is sent to.
@@ -2798,7 +2835,7 @@ export function decideEnsureUnauthenticated(
 ): ZitadelEnsureDecision {
   const redirectTo = options.redirectTo ?? "/";
   const basePath = options.basePath ?? "";
-  assertLoginPath(redirectTo, "redirectTo");
+  const redirect = assertLoginPath(redirectTo, "redirectTo");
   if (basePath !== "") {
     assertLoginPath(basePath, "basePath");
     if (basePath.endsWith("/")) {
@@ -2806,7 +2843,7 @@ export function decideEnsureUnauthenticated(
     }
   }
   if (typeof options.pageUrl === "string" && options.pageUrl.startsWith("/")) {
-    assertLoginPath(options.pageUrl, "pageUrl");
+    assertPageUrl(options.pageUrl, input.url);
   }
   const requested = new URL(options.pageUrl ?? input.url, input.url);
   if (requested.protocol !== "http:" && requested.protocol !== "https:") {
@@ -2814,28 +2851,15 @@ export function decideEnsureUnauthenticated(
       `[zitadel] pageUrl must be a path or an http or https URL. Received: "${requested.href}".`,
     );
   }
+  const page = LocalPath.at(requested);
   if (!input.auth.isAuthenticated || hasPendingSignIn(requested.searchParams)) {
     return { action: "open", auth: input.auth };
   }
-  const target = new URL(redirectTo, input.url);
-  if (target.origin !== new URL(input.url).origin || target.pathname.startsWith("//")) {
-    throw new Error(
-      `[zitadel] redirectTo must stay on the origin of the request. Received: "${redirectTo}".`,
-    );
-  }
-  const requestedPage =
-    requested.pathname === basePath || requested.pathname.startsWith(`${basePath}/`)
-      ? requested.pathname.slice(basePath.length) || "/"
-      : requested.pathname;
-  const targetPage =
-    target.pathname === basePath || target.pathname.startsWith(`${basePath}/`)
-      ? target.pathname.slice(basePath.length) || "/"
-      : target.pathname;
-  if (withoutTrailingSlash(requestedPage) === withoutTrailingSlash(targetPage)) {
+  if (redirect.isRoute(page, basePath)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_ENSURE_REDIRECT_LOOP",
       `ensureUnauthenticated() sent a signed-in visitor to "${redirectTo}" from "${requested.pathname}", so the page is its own redirect target. Set redirectTo to another page.`,
     );
   }
-  return { action: "redirect", to: `${target.pathname}${target.search}` };
+  return { action: "redirect", to: redirect.toString() };
 }

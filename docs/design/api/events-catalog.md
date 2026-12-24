@@ -167,9 +167,9 @@ event's payload equals its `correlation_id`.
   `auth.sso.authorization.failed`, `auth.sso.exchange.failed`,
   `auth.sso.exchange.succeeded`.
 - A credential or an identity of a user: `auth.factor.password.set`,
-  `auth.factor.passkey.enrolled`, `auth.factor.passkey.removed`,
-  `auth.factor.passkey.renamed`, `connection.identity_link.created`,
-  `connection.identity_link.deleted`.
+  `auth.factor.passkey.enrolled`, `auth.factor.passkey.enrollment_refused`,
+  `auth.factor.passkey.removed`, `auth.factor.passkey.renamed`,
+  `connection.identity_link.created`, `connection.identity_link.deleted`.
 - A role assignment to a user: `role_assignment.created`, `role_assignment.deleted`.
 - A delegation of a user's authority: `authz.delegation.created`,
   `authz.delegation.revoked`.
@@ -314,6 +314,7 @@ tracked below.
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| An auth attempt refuses to enroll a passkey for an existing user, at issue or at verification (best-effort, outside any transaction; ADR 097 §4.3, rule 1) | `auth.factor.passkey.enrollment_refused` | `auth` | `user` | `auth_attempt_id`, `reason` (`no_check`, `no_user_verified_passkey`, `external_sign_in_not_recent`); `no_check` can come from an unauthenticated visitor who only entered the user's identifier; `session_id` column set for an attempt on a session; a flow's attempt writes each reason at most once; `external_sign_in_not_recent` is not written for the submission that first sends the user to the provider again; it is written when that redirect cannot start, and for a `passkey_register` refused after it |
 | A user removes their own passkey, or an administrator removes a passkey of a user (`DeletePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.removed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 | A user renames their own passkey (`RenamePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID; the name is not recorded) | `auth.factor.passkey.renamed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 

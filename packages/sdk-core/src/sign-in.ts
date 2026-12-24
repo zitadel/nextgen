@@ -1,5 +1,9 @@
+import { fail } from "./fail.js";
+import { LocalPath } from "@zitadel/api/runtime/localpath";
+
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
+import { type ZitadelLoginPageOptions, withLoginPageOptions } from "./sign-in-options.js";
 
 /**
  * The login page of an app that names none, the same default as the `loginPath` of the server
@@ -14,10 +18,16 @@ const DEFAULT_LOGIN_PATH = "/login";
  * ```ts
  * import type { ZitadelSignInOptions } from "@zitadel/sdk-core/session";
  *
- * const options: ZitadelSignInOptions = { redirectTo: "/reports?tab=open", loginPath: "/login" };
+ * const options: ZitadelSignInOptions = {
+ *   redirectTo: "/reports?tab=open",
+ *   loginPath: "/login",
+ *   accountName: "ada@example.com",
+ *   flowPurpose: "register",
+ *   teamId: "team-1",
+ * };
  * ```
  */
-export interface ZitadelSignInOptions {
+export interface ZitadelSignInOptions extends ZitadelLoginPageOptions {
   /**
    * The path to return to after sign-in, such as `/reports?tab=open`.
    *
@@ -41,39 +51,6 @@ export interface ZitadelSignInOptions {
 }
 
 /**
- * A URL as a path with its query and fragment, when it is on `origin`.
- *
- * A path that starts with two slashes is refused, because a browser reads it as another host.
- * `<zitadel-login>` checks `next` again when it reads it.
- *
- * @param url - The URL to read.
- * @param origin - The origin of the app, such as `document.location.origin`.
- * @returns The path, query and fragment, or `undefined` when the URL is on another origin.
- *
- * @example
- * ```ts
- * sameOriginPath(new URL("/reports?tab=open", "https://app.example.com"), "https://app.example.com");
- * // "/reports?tab=open"
- * ```
- *
- * @internal
- */
-export function sameOriginPath(url: URL, origin: string): string | undefined {
-  const path = `${url.pathname}${url.search}${url.hash}`;
-  return url.origin === origin && !path.startsWith("//") ? path : undefined;
-}
-
-/**
- * `value` as a path on `page`'s origin, or `undefined` when it is anything else.
- */
-function pathOn(value: string, page: string): string | undefined {
-  if (!value.startsWith("/") || !URL.canParse(value, page)) {
-    return undefined;
-  }
-  return sameOriginPath(new URL(value, page), new URL(page).origin);
-}
-
-/**
  * The error for an option that is not a path on the app's origin.
  */
 function refused(option: keyof ZitadelSignInOptions, example: string): ZitadelRuntimeError {
@@ -93,10 +70,13 @@ function refused(option: keyof ZitadelSignInOptions, example: string): ZitadelRu
  *
  * It runs in the browser only. On a server, redirect with the framework's own response instead.
  *
- * @param options - Where the login page is, and where to return to afterwards.
+ * @param options - Where the login page is, where to return to afterwards, and the account name,
+ * screen and team to open it with. They travel to the login page in the `account_name`,
+ * `flow_purpose` and `team_id` query parameters, next to `next`; an omitted one adds nothing.
  * @throws `ZitadelRuntimeError` with the code `E_ZITADEL_NO_BROWSER` when called on a server, or
- * `E_ZITADEL_NAVIGATION_REFUSED` when `loginPath` or `redirectTo` is not a path on this origin.
- * Nothing is navigated then.
+ * `E_ZITADEL_NAVIGATION_REFUSED` when `loginPath` or `redirectTo` is not a path on this origin,
+ * `flowPurpose` is not a known purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ * has more than 128 characters or a control or bidirectional control character. Nothing is navigated then.
  *
  * @example
  * ```ts
@@ -104,6 +84,9 @@ function refused(option: keyof ZitadelSignInOptions, example: string): ZitadelRu
  *
  * signIn({ redirectTo: "/reports?tab=open" });
  * // the browser goes to /login?next=%2Freports%3Ftab%3Dopen
+ *
+ * signIn({ accountName: "ada@example.com", flowPurpose: "register", teamId: "team-1" });
+ * // the browser goes to /login?account_name=ada%40example.com&flow_purpose=register&team_id=team-1
  * ```
  */
 export function signIn(options: ZitadelSignInOptions = {}): void {
@@ -115,19 +98,12 @@ export function signIn(options: ZitadelSignInOptions = {}): void {
   }
 
   const page = window.location.href;
-  const loginPath = pathOn(options.loginPath || DEFAULT_LOGIN_PATH, page);
-  if (loginPath === undefined) {
-    throw refused("loginPath", "/login");
-  }
+  const login =
+    LocalPath.parse(options.loginPath || DEFAULT_LOGIN_PATH) ??
+    fail(refused("loginPath", "/login"));
+  const next = options.redirectTo
+    ? (LocalPath.of(options.redirectTo, page) ?? fail(refused("redirectTo", "/reports")))
+    : undefined;
 
-  const url = new URL(loginPath, page);
-  if (options.redirectTo) {
-    const path = pathOn(options.redirectTo, page);
-    if (path === undefined) {
-      throw refused("redirectTo", "/reports");
-    }
-    url.searchParams.set("next", path);
-  }
-
-  window.location.href = url.href;
+  withLoginPageOptions(login, options, "signIn()").withNext(next).go();
 }

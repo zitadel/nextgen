@@ -57,7 +57,9 @@ describe("<zl-select> markup", () => {
     const el = await mount({ name: "country", label: "Country" });
     const label = el.shadowRoot?.querySelector(".zr-select__label span");
     expect(label?.textContent).toBe("Country");
-    expect(native(el).getAttribute("aria-labelledby")).toContain("-label");
+    const labelElement = el.shadowRoot?.querySelector<HTMLLabelElement>(".zr-select__label");
+    expect(labelElement?.htmlFor).toBe(native(el).id);
+    expect(native(el).hasAttribute("aria-labelledby")).toBe(false);
   });
 
   it("uses a real native <select> as the operable control, collapsed by default", async () => {

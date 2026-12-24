@@ -62,7 +62,7 @@
       "additionalProperties": false,
       "description": "The settings of an `authentication` policy: what every session in the\nproject has to prove. Every setting is optional; a setting left out\nswitches its rule off, and `{}` switches every rule off. There are no\ndefaults.\n",
       "properties": {
-        "mfa_enabled": {
+        "mfa_enforced": {
           "type": "boolean",
           "description": "Whether a session has to prove at least two different factor types.\n"
         }

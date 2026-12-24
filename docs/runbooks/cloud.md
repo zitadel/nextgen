@@ -16,8 +16,10 @@ moves. [Instant Rollback](#deploying) leaves those changes in place.
 
 See the [service and route map](../design/cloud/architecture.md#routing),
 [build tasks](../../apps/cloud/README.md) and [Vercel config](../../vercel.json).
-Keep the Go function in `fra1` beside Postgres. Its region override must
-match the Go entrypoint exactly or Vercel uses the project regions.
+The Go server and the `jobs` daemon run from one
+[image](../../apps/api/cmd/cloud-launcher/Dockerfile) with different arguments.
+Keep both in `fra1` beside Postgres. The server's region override must match
+its Dockerfile path exactly or Vercel uses the project regions.
 `nextgen-preview-cloud.vercel.app` and `nextgen-docs-zitadel.vercel.app`
 redirect to production.
 
@@ -38,8 +40,10 @@ From the repository root with workspace dependencies installed, run
 persist in that directory. Removing it resets the local environment.
 
 [run-cloud.mjs](../../scripts/run-cloud.mjs) starts `vercel dev -L` without
-a Vercel login. Leave `CLOUD_DATABASE_URL` unset for SQLite. The launcher
-migrates and seeds at startup locally. Set `CLOUD_DEV_PORT` to move the
+a Vercel login. It compiles the Go server from source instead of building
+its image, so it needs no Docker, and leaves out the daemon. Leave
+`CLOUD_DATABASE_URL` unset for SQLite. The launcher migrates and seeds at
+startup locally. Set `CLOUD_DEV_PORT` to move the
 port or `CLOUD_DEV_DEBUG=1` to diagnose startup and check the project root
 in a worktree.
 
@@ -64,15 +68,24 @@ failed build, a blocked promotion or Instant Rollback can leave the previous
 binary serving those changes. Ship a corrected default if needed. An older
 seed won't replace a newer release.
 
+The `database` service's build runs the first two steps. Its function
+serves nothing and no route reaches it. Vercel builds the services in
+parallel, and one that fails stops the deployment.
+
 1. The launcher checks the serving configuration and production branch
    before migrating. Migrations use the direct connection.
 2. [Seed](../../apps/api/cmd/server/seed.go) uses the pooled connection
    under a direct session lock. It deploys the platform project and public
    origin, imports missing bootstrap users and reconciles the platform admins.
    Check the build log for both steps. Seed exports no telemetry.
-3. The function starts with `--seed=false`. For `the platform project does
+3. The container starts with `--seed=false`. For `the platform project does
    not exist` or a `platform project:` error, check the database and public
    base, then redeploy the current commit to seed again.
+
+**To go back**, use Instant Rollback, then revert the commit on `main`. A
+rollback to a deployment from before the container runtime serves from the Go
+function again, on the same database. Stop the daemon
+[separately](#scheduled-jobs).
 
 For `vercel deploy`, pass
 `--build-env VERCEL_GIT_COMMIT_REF=<branch> --build-env VERCEL_GIT_COMMIT_SHA=<sha>`.
@@ -84,6 +97,24 @@ Branch Tracking and Production's `CLOUD_PRODUCTION_BRANCH` together. Push a
 file change (empty commits can be skipped). Every push now runs production
 migrations. Use only migrations that will land unchanged. Restore tracking
 to `main` and remove the override afterward.
+
+### Migrations
+
+`node scripts/check-migrations.mjs --base <commit>` checks a change. CI runs
+it on every pull request and merge group.
+
+- **Never edit a migration that is on `main`.** Production never runs it
+  again. Add a new one, numbered after every one on `main`.
+- **Expand, then contract.** Add tables, indexes and columns that are nullable
+  or have a constant default. Dropping, renaming, retyping or emptying what
+  the server reads, or adding a `NOT NULL` column it doesn't write, is a
+  contract step. Ship it once production runs code that no longer uses the old
+  shape, and name that code's commit on `main` in the file:
+  `-- contract: unused since <commit> <why>`. After it, Instant Rollback to a
+  deployment that still uses the old shape no longer works.
+- **Locks aren't checked.** The tables are small. Once one is big enough that
+  a lock is felt, set a `lock_timeout`, build indexes `CONCURRENTLY` and add
+  constraints `NOT VALID`.
 
 ## Deployment checks
 
@@ -328,17 +359,21 @@ activates **all** staged changes. `discard` drops the draft.
 
 | Symptom | What to check |
 | --- | --- |
-| 502 with only `http: proxy error` | The instance proxy lost its connection. Keep `server.idle_timeout` at `0` across pauses. The proxy retries GET, never POST |
+| 502 on a POST | Vercel's proxy sent it on a connection the server was closing. Keep `server.idle_timeout` at `0` |
 | `content security policy violation` | Read the page, directive and blocked source from `/csp-report` logs. Check [page hashes and 404s](../design/cloud/csp-docs-and-website.md) |
 | `failed to flush request audit event batch` | The batch was lost. Check `first_error`. A warning that a failed attempt wrote the batch means the database stored it |
-| Slow requests | Subtract handler duration from the request log time. Compare with the Unix milliseconds in the Vercel ID. A gap of 1–2 s suggests a cold start. Long handler times can mean CPU or pool contention |
+| Slow requests | Subtract handler duration from the request log time. Compare with the Unix milliseconds in the Vercel ID. A gap of 0.5–2 s suggests a new container. Long handler times can mean CPU or pool contention |
 
 Each instance shares one vCPU and four pooled connections across concurrent
 requests. The fifth database user waits. PgBouncer pools by database and
 role, so every active preview adds a pool. Check cluster `max_connections`
 before increasing pool size. Raising the cluster limit requires a restart.
-Requests wait up to two seconds for a shared audit write because Vercel can
-pause work after the response.
+Audit events are written up to two seconds after the response. A container
+keeps running between requests, and Vercel sends it SIGTERM and waits 30
+seconds before it stops it. The server uses that time to finish its requests
+and write the events and telemetry it still holds. Look for `server shut down`.
+Vercel stops a container after 5 idle minutes in production and 30 seconds in
+previews.
 
 Check `Go memory limit set` for the password hashing budget. The launcher
 defaults `GOMEMLIMIT` to 90% of VM memory unless overridden.
@@ -378,6 +413,15 @@ or doesn't match the deployment's `CRON_SECRET`.
 | [`/cron/events-retention`](../../apps/api/internal/audit/retention.go) | Hourly at :17 | `event retention: purged events` with the count older than 30 days. Look for `event retention: purge failed` on 500 |
 | [`/cloud/cron/planetscale-metrics`](../../apps/cloud-functions/app/cloud/cron/planetscale-metrics/route.ts) | Every minute | Branches scraped and points sent across the org, including preview. Check `failures` even on 200. A 502 indicates a failed run, 503 means [missing configuration](#database-metrics) |
 
+The [`jobs` daemon](../../vercel.json), the server's image started with
+`daemon` as a Vercel Daemon in `fra1`, runs the first two on its own timers: it polls for due jobs
+every second and purges hourly. The cron jobs stay as the fallback, so
+`/cron/jobs` usually reports `ran` 0. It runs in production only. View it
+under **Daemons** or with `vercel logs --query 'source:daemon'`. Its signals
+in Axiom carry `zitadel.process=daemon`. To stop it without a deployment run
+`vercel daemons scale jobs fra1=0`, and `vercel daemons scale jobs --reset`
+to restore it. Background work then waits for the next cron call.
+
 For a manual preview run use the **preview** secret and the
 [automation bypass](#deployment-checks). This example runs retention.
 
@@ -409,7 +453,7 @@ datasets, dashboards and monitors in Axiom.
 | Dataset | Source |
 | --- | --- |
 | `vercel` | Axiom integration log drain for both environments, including edge, build, firewall and runtime. Keep retention shortest here because records carry IP, location and user agent |
-| `zitadel-server-traces` | Server OTLP and Vercel trace drain `axiom-traces` |
+| `zitadel-server-traces` | Vercel trace drain `axiom-traces`, with the server's and the daemon's spans |
 | `zitadel-server-metrics`, `zitadel-server-logs` | Server OTLP. Together with traces these form the `zitadel server` correlation group |
 | `vercel-speed-insights`, `vercel-web-analytics` | Drains `axiom-speed` and `axiom-web` |
 | `planetscale-metrics` | [Database metrics](#database-metrics) from cloud functions |
@@ -417,32 +461,45 @@ datasets, dashboards and monitors in Axiom.
 
 ### Server telemetry
 
-Set per-signal OTLP/HTTP URLs in Production. Leave `OTEL_EXPORTER_OTLP_ENDPOINT`
-unset. Enable preview exports only for the branch under investigation.
+Set these OTLP/HTTP URLs in Production. Leave `OTEL_EXPORTER_OTLP_ENDPOINT` and
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` unset. Enable preview exports of metrics
+and logs only for the branch under investigation.
 Keep ingest tokens in 1Password, scoped to their datasets. CI uses its own.
 
 | Variable | Value |
 | --- | --- |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | `https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-traces/traces` |
 | `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | `https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-metrics/metrics` |
-| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-logs/logs`. Production duplicates the drain here. Remove once no readers depend on it |
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-logs/logs`. The only copy of the daemon's logs in Axiom, since the `vercel` drain carries none. For the server it duplicates the drain |
 | `OTEL_EXPORTER_OTLP_HEADERS` (sensitive) | `Authorization=Bearer%20<ingest token>`. Check encoding on 401 and dataset rights on 403 |
+
+Without a traces URL the server and the daemon hand their spans to
+[Vercel's trace collector](../../apps/api/cmd/cloud-launcher/main.go) in the
+instance. Vercel shows them in the request's own trace, and `axiom-traces`
+forwards them to `zitadel-server-traces`. If the collector fails, set
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to
+`https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-traces/traces`
+and redeploy: spans then go straight to Axiom and are missing in Vercel.
+
+Vercel keeps only traces a rule in Settings → Tracing samples, and bills per
+span. The drain has sampling rules of its own. `/docs` is 95% of all requests
+and not worth tracing: keep a 0% rule for it first in both lists. It drops the
+edge spans of `/docs`; the drain still forwards the function and middleware
+spans (seen 2026-12-24), although Vercel documents one decision per trace.
 
 Filter `zitadel.server` by `deployment.environment.name` and `cloud.region`.
 Spans and logs carry the short commit as version and the full revision in
 OTLP. [Metrics omit both](../../apps/api/internal/instrumentation/zotel/resource.go)
 to avoid new series per build.
 
-- **Sampling.** The server and trace drain sample every request. Vercel can
+- **Sampling.** The server samples every request, and the trace drain every
+  request outside `/docs`, which never reach the server. Vercel can
   continue client-supplied trace IDs and sampling flags. Set
   `NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS=false` before lowering
   the server fraction. Sampling the drain alone orphans server spans
   ([ADR 080](../adrs/080-incoming-trace-context.md)).
-- **Missing data.** Spans batch every second, metrics every 10 seconds.
-  Pauses between requests can interrupt exports. Check `telemetry error`
-  and `telemetry flush failed`. The launcher allows one minute for
-  [background flush and export](../quick-start/configuration.md#telemetry-on-a-paused-host).
-  `NEXTGEN_INSTRUMENTATION_IDLE_FLUSH=0s` disables the extra flush.
+- **Missing data.** Spans batch every second, metrics every 10 seconds, and
+  a container exports what is left when Vercel stops it. Check `telemetry error`
+  and whether the container logged `server shut down`.
 - **Latency.** With span export on, use spans for request and statement
   duration. Set `NEXTGEN_INSTRUMENTATION_METRIC_DROP` empty to keep both
   histograms. Axiom accepts cumulative metrics. Set

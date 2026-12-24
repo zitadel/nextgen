@@ -12,6 +12,7 @@ import { joinURL } from "ufo";
 
 import {
   assertLoginPath,
+  assertSignInOptions,
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   ENSURE_UNAVAILABLE_STATUS,
@@ -28,6 +29,7 @@ import {
   requiresProjectSecret,
   resolveSession,
 } from "@zitadel/sdk-core/middleware";
+import type { ZitadelLoginPageOptions } from "@zitadel/sdk-core/session";
 
 /**
  * The process environment, or an empty map when there is none.
@@ -453,6 +455,10 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
    * The path of the login page that an unauthenticated visitor is sent to.
    */
   readonly loginPath: string;
+  /**
+   * The sign-in options that the redirect to the login page carries.
+   */
+  readonly signInOptions?: ZitadelLoginPageOptions;
 }
 
 /**
@@ -483,7 +489,7 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
  *   route.
  */
 async function handleAuth(ev: ZitadelQwikRequestEvent, opts: AuthHandlerOptions): Promise<void> {
-  const { protectedRoutes, loginPath, ...verification } = opts;
+  const { protectedRoutes, loginPath, signInOptions, ...verification } = opts;
   const { pathname } = ev.url;
 
   const cookies = parseCookieHeader(ev.request.headers.get("cookie"));
@@ -541,7 +547,7 @@ async function handleAuth(ev: ZitadelQwikRequestEvent, opts: AuthHandlerOptions)
   }
 
   if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
-    throw ev.redirect(302, loginRedirectUrl(loginPath, ev.url).toString());
+    throw ev.redirect(302, loginRedirectUrl(loginPath, ev.url, signInOptions).toString());
   }
 }
 
@@ -618,6 +624,7 @@ export function createZitadelOnRequest(
     protectedRoutes = [],
     ignoredRoutes = [],
     loginPath = "/login",
+    signInOptions,
     allowedAlgorithms = ["RS256", "ES256"] as const,
     clockSkewMs = 5000,
     audience,
@@ -629,6 +636,7 @@ export function createZitadelOnRequest(
   } = options;
 
   assertLoginPath(loginPath);
+  assertSignInOptions(signInOptions);
 
   return async (ev: ZitadelQwikRequestEvent): Promise<void> => {
     const { pathname } = ev.url;
@@ -679,6 +687,7 @@ export function createZitadelOnRequest(
       projectId,
       protectedRoutes,
       loginPath,
+      signInOptions,
       allowedAlgorithms,
       clockSkewMs,
       audience,
@@ -750,10 +759,15 @@ export function getAuth(ev: { sharedMap: Map<string, unknown> }): ZitadelAuthRes
  * read the session.
  *
  * @param ev - The current Qwik Router request event.
- * @param options - The sign-in page. It defaults to the `loginPath` of the middleware.
+ * @param options - The sign-in page, and the account name, screen and team to open it with. They go
+ *   on the redirect as the `account_name`, `flow_purpose` and `team_id` query parameters, the same
+ *   URL that `signIn()` builds. `loginPath` defaults to that of the middleware.
  * @returns The state of the signed-in visitor, so `session` needs no null check.
  * @throws {ZitadelRuntimeError} `E_ZITADEL_ENSURE_LOGIN_BEHIND_GUARD` when the request is for the
  *   sign-in path.
+ * @throws {ZitadelRuntimeError} `E_ZITADEL_NAVIGATION_REFUSED` when `flowPurpose` is not a known
+ *   purpose, `accountName` has more than 254 characters or a control or bidirectional control character, or `teamId`
+ *   has more than 128 characters or a control or bidirectional control character.
  * @example
  * ```ts
  * import { routeLoader$ } from "@qwik.dev/router";
@@ -780,9 +794,8 @@ export function ensureAuthenticated(
       url: ev.url,
     },
     {
+      ...options,
       loginPath: options.loginPath ?? middlewareLoginPath,
-      basePath: options.basePath,
-      pageUrl: options.pageUrl,
     },
   );
   if (decision.action === "redirect") {
@@ -799,7 +812,8 @@ export function ensureAuthenticated(
  *
  * A signed-in visitor is redirected with `303` to
  * {@link ZitadelEnsureUnauthenticatedOptions.redirectTo}. A request with a sign-in pending
- * (`auth_request` or `flow`), a signed-out visitor and a session that could not be judged all stay.
+ * (`auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account`), a
+ * signed-out visitor and a session that could not be judged all stay.
  *
  * Naming: The mirror of {@link ensureAuthenticated}; it stops the request when the visitor is signed
  * in.

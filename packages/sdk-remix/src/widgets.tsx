@@ -127,7 +127,7 @@ function projectAttributes(props: {
  * import { ZitadelLogin } from "@zitadel/sdk-remix/components";
  *
  * export function LoginPage() {
- *   return () => <ZitadelLogin purpose="login" postSignInUrl="/profile" />;
+ *   return () => <ZitadelLogin postSignInUrl="/profile" />;
  * }
  * ```
  */
@@ -163,8 +163,11 @@ export function ZitadelLogin(handle: Handle<ZitadelLoginProps>) {
         })}
         project={onClient(props.project)}
         locales={onClient(props.locales)}
-        purpose={props.purpose ?? "login"}
+        purpose={props.purpose}
         flow-name={props.flowName}
+        flow-purpose={props.flowPurpose}
+        account-name={props.accountName}
+        team-id={props.teamId}
         post-sign-in-url={props.postSignInUrl || undefined}
         resume-flow-id={props.resumeFlowId || undefined}
         mix={[

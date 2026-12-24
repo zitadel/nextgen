@@ -1,8 +1,9 @@
-// Command launcher starts the nextgen server on Vercel's Go runtime.
+// Command launcher starts the nextgen server as a Vercel Function on the
+// container runtime.
 //
-// Vercel's Go framework preset runs one binary with no script in front of
-// it, so the binary itself turns the environment a Vercel function receives
-// into what the server accepts:
+// The image (Dockerfile) holds this one binary and no shell, so the binary
+// itself turns the environment a Vercel deployment receives into what the
+// server accepts:
 //
 //   - The database (database.go). CLOUD_DATABASE_URL (pooled, through
 //     PgBouncer) and CLOUD_MIGRATOR_DATABASE_URL (direct) name PlanetScale
@@ -18,16 +19,13 @@
 //     the server re-wraps every project key to the current one at startup.
 //   - The optional bootstrap admin document, BOOTSTRAP_ADMIN_USER_JSON_B64,
 //     becomes a --user-file of the seeding.
-//   - The audit event purge. A function runs only while it serves a request,
-//     so the server's own hourly purge cannot run here: a Vercel Cron Job
-//     (repo-root vercel.json) calls the server's retention trigger instead,
-//     with CRON_SECRET as its bearer token, which becomes
-//     events.retention.trigger_secret in <data_dir>/nextgen.yaml.
-//   - The request audit events. For the same reason a request waits until
-//     its event is written (events.request.flush_wait), where a server that
-//     keeps running writes it up to a second after the response.
+//   - The background work: the audit event purge and the jobs. Vercel stops
+//     an idle container, so the serving containers leave both to Vercel Cron
+//     Jobs (repo-root vercel.json), which call the server's triggers with
+//     CRON_SECRET as their bearer token. It becomes the trigger secrets in
+//     <data_dir>/nextgen.yaml.
 //   - The deployment's shape. The listen address follows PORT, the data dir
-//     is the function's writable /tmp, the console is a service of its own
+//     is the container's /tmp, the console is a service of its own
 //     (repo-root vercel.json), and the server keeps idle connections open
 //     for Vercel's proxy, its only client. The platform project is bootstrapped, logs are
 //     JSON and the public base is the deployment's URL unless a NEXTGEN_*
@@ -38,30 +36,38 @@
 //     the MCP clients that publish one (clientDocumentHosts) and from no
 //     other, unless a NEXTGEN_OAUTH_* variable says otherwise.
 //
-// A deployment migrates and seeds at deploy time, never at startup. A turbo
-// task runs `launcher migrate` after compiling, which creates a preview's
+// A deployment migrates and seeds at deploy time, never at startup. The build
+// of vercel.json's `database` service runs `launcher migrate`, which creates a preview's
 // database when it is missing and runs the server's migrate command against
 // the direct URL. The next runs `launcher seed`: the server's seed command,
-// with the function's own configuration and through the pooled URL it serves
+// with the server's own configuration and through the pooled URL it serves
 // from, creates the platform project, deploys the configuration the server
 // ships for it, imports the bootstrap admin and reconciles the platform
 // operators. The serving invocation refuses --migrate and starts the server
-// with --seed=false, so a function writes nothing by starting, and a seeding
+// with --seed=false, so a container writes nothing by starting, and a seeding
 // that fails fails the build instead of every cold start. The build also
-// parses everything the function needs to start (parseServing), so a
-// deployment whose function could not start fails its build and never
+// parses everything the server needs to start (parseServing), so a
+// deployment whose server could not start fails its build and never
 // replaces the deployment that serves. A local run (`pnpm run cloud`,
 // scripts/run-cloud.mjs) has no build step, so it seeds when it starts, and
 // without CLOUD_DATABASE_URL migrates its own database first.
 //
 // Off Vercel, NEXTGEN_ENV (preview or production) names the deployment
 // instead of VERCEL_ENV, and the launcher runs in a long-lived container
-// (Cloud Run): the image's start script runs `launcher migrate` and
+// (Cloud Run): that image's start script runs `launcher migrate` and
 // `launcher seed` before the server, the server embeds the console at
 // /console, and without CRON_SECRET the server purges and drains its jobs
 // itself while the container runs. Any NEXTGEN_ENV other than preview gets
 // production's rules. Such a deployment names its own URL
 // (NEXTGEN_SERVER_PUBLIC_BASE, NEXTGEN_SERVER_CONSOLE_ORIGINS).
+//
+// `launcher daemon` is the server as an always-on Vercel Daemon (vercel.json's
+// `jobs`, built from the same Dockerfile). It is never stopped for being
+// idle, so it takes no trigger secret: the server polls for due jobs and
+// purges expired events on its own timers. The cron jobs keep calling the
+// serving containers as the fallback; a job is leased by whoever takes it first, and
+// a purge that finds nothing left deletes nothing. A daemon gets no traffic:
+// the server listens on loopback, for the liveness probe alone.
 //
 // `launcher drop-preview` removes preview databases from the preview cluster:
 // a closed pull request's branch's, or every one no deployment stamped for a
@@ -102,17 +108,18 @@ const (
 	defaultDataDir = "/tmp/nextgen-data"
 	defaultPort    = "8080"
 
+	// daemonAddress is where the daemon answers its liveness probe, which
+	// Vercel sends from inside the instance. vercel.json names the port.
+	daemonAddress = "127.0.0.1:8080"
+
+	// daemonMemory is what vercel.json gives the daemon's instance (1Gi).
+	daemonMemory = 1 << 30
+
 	// consolePath is where vercel.json mounts the console service and the
 	// base its build is made for (CONSOLE_BASE_PATH), not the self-hosted
 	// server's /ui/console. The server derives the console's URLs (claim,
 	// dashboard) from it, so the three must agree; a test holds them together.
 	consolePath = "/console"
-
-	// requestEventFlushWait bounds how long a request waits for its audit
-	// event (events.request.flush_wait). The write takes milliseconds; the
-	// bound is for a database that does not answer, so a request then ends
-	// two seconds late instead of holding the instance.
-	requestEventFlushWait = "2s"
 )
 
 // clientDocumentHosts are the hosts of the client ID metadata documents the
@@ -132,6 +139,9 @@ var servingParams = []struct{ key, value string }{
 var keyIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 func main() {
+	// Vercel hands an image build none of its own Git variables, so the image's
+	// binary has no commit stamped in; the running container has them.
+	build.StampCommit(os.Getenv("VERCEL_GIT_COMMIT_SHA"))
 	if len(os.Args) > 1 && os.Args[1] == "migrate" {
 		if err := runMigrate(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "launcher:", err)
@@ -159,7 +169,11 @@ func main() {
 		}
 		return
 	}
-	args, err := prepareServer(os.Args[1:])
+	prepare, extra := prepareServer, os.Args[1:]
+	if len(extra) > 0 && extra[0] == "daemon" {
+		prepare, extra = prepareDaemon, extra[1:]
+	}
+	args, err := prepare(extra)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "launcher:", err)
 		os.Exit(64)
@@ -281,7 +295,7 @@ func prepareSeed() (args []string, cleanup func(), err error) {
 		_ = os.Remove(filepath.Join(dataDir, configFile))
 		_ = os.Remove(filepath.Join(dataDir, adminFile))
 	}
-	r, err := render()
+	r, err := render(false)
 	if err != nil {
 		cleanup()
 		return nil, nil, err
@@ -503,16 +517,16 @@ func productionBranch() string {
 	return "main"
 }
 
-// containerEnvVar names the deployment of a launcher that runs in a
-// long-lived container (Cloud Run) rather than as a Vercel function.
-const containerEnvVar = "NEXTGEN_ENV"
+// offVercelEnvVar names the deployment of a launcher that runs off Vercel, in
+// a long-lived container (Cloud Run).
+const offVercelEnvVar = "NEXTGEN_ENV"
 
 // deploymentEnv is the deployment the process runs in: "production",
-// "preview", or "" for a local run. In a container NEXTGEN_ENV names it, and
+// "preview", or "" for a local run. Off Vercel NEXTGEN_ENV names it, and
 // any value but preview means production: a typo must not turn production's
 // guards off. On Vercel it is VERCEL_ENV.
 func deploymentEnv() string {
-	if env := os.Getenv(containerEnvVar); env != "" {
+	if env := os.Getenv(offVercelEnvVar); env != "" {
 		if env == "preview" {
 			return env
 		}
@@ -521,10 +535,10 @@ func deploymentEnv() string {
 	return os.Getenv("VERCEL_ENV")
 }
 
-// inContainer reports whether the launcher runs in a long-lived container
-// (NEXTGEN_ENV is set) rather than as a Vercel function or a local run.
-func inContainer() bool {
-	return os.Getenv(containerEnvVar) != ""
+// offVercel reports whether the launcher runs in a long-lived container off
+// Vercel (NEXTGEN_ENV is set) rather than on Vercel or in a local run.
+func offVercel() bool {
+	return os.Getenv(offVercelEnvVar) != ""
 }
 
 // deployed reports whether the process runs in a deployment, where a
@@ -550,11 +564,17 @@ var systemMemory = memlimit.FromSystem
 // this process, whose runtime read GOMEMLIMIT when it started, so the limit
 // is set on the runtime too; the variable tells the server's own detection
 // that the limit is already chosen.
-func vercelDefaults() error {
+//
+// The daemon's memory is what vercel.json asks for, not read from its machine.
+func vercelDefaults(daemon bool) error {
 	if os.Getenv("GOMEMLIMIT") != "" {
 		return nil
 	}
-	total, err := systemMemory()
+	memory := systemMemory
+	if daemon {
+		memory = func() (uint64, error) { return daemonMemory, nil }
+	}
+	total, err := memory()
 	if err != nil || total == 0 || total/10*9 > math.MaxInt64 {
 		return nil
 	}
@@ -709,10 +729,10 @@ func parseServing(env string) (*serving, error) {
 
 	// Without it a deployment would never purge or drain jobs: the cron jobs
 	// are the only callers, and the server refuses a call without the secret.
-	// A container runs between requests too, so without the secret its
+	// Off Vercel the container runs all the time, so without the secret its
 	// server purges and drains jobs itself.
 	s.cronSecret = os.Getenv("CRON_SECRET")
-	if s.cronSecret == "" && deployed(env) && !inContainer() {
+	if s.cronSecret == "" && deployed(env) && !offVercel() {
 		return nil, fmt.Errorf("CRON_SECRET must be set for a %s deployment: the cron jobs that purge expired audit events and drain due background jobs authenticate with it", env)
 	}
 	if s.cronSecret != "" {
@@ -743,12 +763,16 @@ type rendered struct {
 // from what parseServing finds. The server and the deploy-time seeding both
 // start from it, so the seeding seeds what the function serves. Secrets leave
 // the environment once they are on disk or parsed, so the server process does
-// not carry them.
-func render() (*rendered, error) {
+// not carry them. For the daemon it leaves the trigger secret out, so the
+// server runs its background work itself.
+func render(daemon bool) (*rendered, error) {
 	env := deploymentEnv()
 	s, err := parseServing(env)
 	if err != nil {
 		return nil, err
+	}
+	if daemon {
+		s.cronSecret = ""
 	}
 	if s.dsn != "" {
 		if err := os.Setenv("NEXTGEN_DATABASE_POSTGRES", s.dsn); err != nil {
@@ -780,14 +804,13 @@ func render() (*rendered, error) {
 	if port == "" {
 		port = defaultPort
 	}
-	// Set, not defaulted: these follow from how Vercel runs the function and
+	// Set, not defaulted: these follow from how Vercel runs the container and
 	// how vercel.json routes, so a leftover variable must not move them. The
 	// request ID is Vercel's, the one its dashboard shows for the request:
 	// Vercel sets x-vercel-id on every request and replaces the ID a client
-	// sends. The server's only client is Vercel's proxy in the same instance,
-	// which reuses its connections, so the server never closes an idle one:
-	// an instance wakes from a pause with its idle timer long expired, and a
-	// POST the proxy sent on the connection the server then closed was a 502.
+	// sends. The server's only client is Vercel's proxy, which reuses its
+	// connections, so the server never closes an idle one: a POST the proxy
+	// sends on a connection the server is closing would be a 502.
 	shape := map[string]string{
 		"NEXTGEN_SERVER_ADDRESS":           ":" + port,
 		"NEXTGEN_SERVER_CONSOLE_ENABLED":   "false",
@@ -795,15 +818,18 @@ func render() (*rendered, error) {
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER": "x-vercel-id",
 		"NEXTGEN_SERVER_IDLE_TIMEOUT":      "0",
 	}
-	// A container serves the console it embeds, at the path the cloud's
+	// Off Vercel the container serves the console it embeds, at the path the cloud's
 	// console build is made for, and keeps the server's own request IDs and
 	// idle timeout: no Vercel proxy sits in front of it.
-	if inContainer() {
+	if offVercel() {
 		shape = map[string]string{
 			"NEXTGEN_SERVER_ADDRESS":         ":" + port,
 			"NEXTGEN_SERVER_CONSOLE_ENABLED": "true",
 			"NEXTGEN_SERVER_CONSOLE_PATH":    consolePath,
 		}
+	}
+	if daemon {
+		shape["NEXTGEN_SERVER_ADDRESS"] = daemonAddress
 	}
 	for key, value := range shape {
 		if err := os.Setenv(key, value); err != nil {
@@ -818,7 +844,7 @@ func render() (*rendered, error) {
 	// logged in, so a log line links to its trace. Vercel's log view reads
 	// plain JSON.
 	logFormat := "json"
-	if inContainer() {
+	if offVercel() {
 		logFormat = "gcp"
 	}
 	for key, value := range map[string]string{
@@ -828,10 +854,6 @@ func render() (*rendered, error) {
 		// The bootstrap admin is the root account: the last-resort platform
 		// admin, which configuration alone manages (ADR 098 §2).
 		"NEXTGEN_PLATFORM_ROOT_USER_ID": s.adminID,
-		// A function runs only while it serves a request, so a request
-		// waits for its audit event to be written: a flush after the
-		// response may run minutes later, or never.
-		"NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT": requestEventFlushWait,
 		// The OAuth authorization server (ADR 082), whose paths vercel.json
 		// sends here: the platform project's issuer signs a person in for an
 		// MCP client (ADR 092), and a project's issuer answers once its
@@ -876,17 +898,32 @@ func (r *rendered) adminArgs() ([]string, error) {
 // prepareServer renders the function's configuration and returns the
 // arguments the server serves with.
 func prepareServer(extra []string) ([]string, error) {
+	return prepareServing(extra, false)
+}
+
+// prepareDaemon is prepareServer for the always-on daemon. Outside a
+// deployment it refuses to start: without VERCEL_ENV the launcher would take
+// itself for a local run and serve an empty SQLite database, and the daemon
+// would look healthy while it runs nobody's jobs.
+func prepareDaemon(extra []string) ([]string, error) {
+	if !deployed(deploymentEnv()) {
+		return nil, errors.New("the daemon runs in a deployment only: VERCEL_ENV must be production or preview (enable access to System Environment Variables on the Vercel project)")
+	}
+	return prepareServing(extra, true)
+}
+
+func prepareServing(extra []string, daemon bool) ([]string, error) {
 	for _, arg := range extra {
 		if arg == "--migrate" || strings.HasPrefix(arg, "--migrate=") {
 			return nil, errors.New("refusing --migrate; migrations run in the build step (launcher migrate), never in the serving function")
 		}
 	}
-	r, err := render()
+	r, err := render(daemon)
 	if err != nil {
 		return nil, err
 	}
 	if r.dsn != "" {
-		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s\n", describeEnv(r.env), r.database)
+		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s, commit %s\n", describeEnv(r.env), r.database, buildCommit())
 	}
 	if r.previousID != "" {
 		fmt.Fprintf(os.Stderr, "launcher: master key %s, re-wrapping what %s wrapped; delete MASTER_KEY_PREVIOUS_PEM_B64 and MASTER_KEY_PREVIOUS_ID only after the runbook's re-wrap check (docs/runbooks/cloud.md, \"Rotating the master key\")\n", r.keyID, r.previousID)
@@ -900,7 +937,7 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
-		if inContainer() {
+		if offVercel() {
 			// Something migrated before this container serves: the start
 			// script on a preview, the release job on staging and
 			// production. A server on a database without its migrations
@@ -909,7 +946,7 @@ func prepareServer(extra []string) ([]string, error) {
 			// migrated, and a cold start pays for every round trip.
 			args = append(args, "--require-schema")
 		} else {
-			if err := vercelDefaults(); err != nil {
+			if err := vercelDefaults(daemon); err != nil {
 				return nil, err
 			}
 		}
@@ -930,24 +967,28 @@ func prepareServer(extra []string) ([]string, error) {
 	// exporters' own endpoint stays unset; an environment without it exports
 	// nothing rather than retry localhost:4318.
 	//
-	// The cadence is short because Vercel pauses an instance between
-	// requests: what an exporter still holds then waits for the instance's
-	// next request, and is lost if Vercel shuts the instance down instead.
-	// The server shuts its exporters down on SIGTERM, which flushes them if
-	// Vercel's grace period outlasts the shutdown.
+	// Vercel sends SIGTERM 30 seconds before it stops an idle container, and
+	// the server then flushes its exporters. The cadence is short for the
+	// container that ends without one, a crash or an out-of-memory kill.
 	// Metric temporality is OpenTelemetry's default (cumulative) unless the
 	// environment names the one its backend wants
 	// (OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE).
 	// A signal exports when the generic endpoint or its own is set; one with
-	// neither stays off, and an exporter type set explicitly wins.
+	// neither stays off, and an exporter type set explicitly wins. Spans with
+	// neither go to the trace collector Vercel runs in the instance.
 	generic := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != ""
 	exporting := false
+	collecting, err := useVercelCollector(r.env, daemon)
+	if err != nil {
+		return nil, err
+	}
 	for _, signal := range []struct{ name, otel, batch string }{
 		{"TRACE", "TRACES", "1s"},
 		{"METRIC", "METRICS", "10s"},
 		{"LOG", "LOGS", "1s"},
 	} {
-		own := os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") != ""
+		own := os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") != "" ||
+			signal.name == "TRACE" && collecting
 		if !generic && !own {
 			continue
 		}
@@ -1012,23 +1053,6 @@ func prepareServer(extra []string) ([]string, error) {
 			if err := setDefault("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "true"); err != nil {
 				return nil, err
 			}
-			// Vercel pauses an instance once no request is in flight, and
-			// an export it pauses in is lost. No response waits for
-			// telemetry: the request after the one that left the server
-			// idle starts the export, which then runs while that request
-			// holds the instance, bounded by a minute so an export paused
-			// for less still finishes. The OTLP exporters (10 s) and the
-			// span batcher (30 s) bound each export on their own, so they
-			// get the same minute, or a shorter pause still drops it.
-			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1m"); err != nil {
-				return nil, err
-			}
-			for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
-				// Milliseconds, as OpenTelemetry reads them.
-				if err := setDefault(key, "60000"); err != nil {
-					return nil, err
-				}
-			}
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
@@ -1038,6 +1062,11 @@ func prepareServer(extra []string) ([]string, error) {
 			// region (iad1, fra1, ...) on every signal, metrics included.
 			if region := os.Getenv("VERCEL_REGION"); region != "" && !strings.Contains(attrs, "cloud.region") {
 				attrs = strings.Trim(attrs+",cloud.region="+region, ",")
+			}
+			// The daemon shares the service name; this tells its signals from
+			// the functions'.
+			if daemon {
+				attrs = strings.Trim(attrs+",zitadel.process=daemon", ",")
 			}
 			if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
 				return nil, err
@@ -1056,6 +1085,46 @@ func prepareServer(extra []string) ([]string, error) {
 		}
 	}
 	return append(args, extra...), nil
+}
+
+// collectorAddress is where Vercel's trace collector listens in a container
+// that serves requests. Vercel documents a collector for its daemons only; the
+// containers' was found by trying (ADR 100, amendment of 2026-12-23).
+const collectorAddress = "localhost:4318"
+
+// collectorSocketVar names the Unix socket of a daemon's trace collector
+// (https://vercel.com/docs/daemons/tracing).
+const collectorSocketVar = "VERCEL_OTEL_SOCKET_PATH"
+
+// useVercelCollector points the server's span exporter at the collector Vercel
+// runs in every instance, unless the environment names an endpoint for spans.
+// Vercel then shows the server's spans in the same trace as its own, and its
+// Trace Drain forwards both. It reports whether spans go there.
+func useVercelCollector(env string, daemon bool) (bool, error) {
+	if !deployed(env) || offVercel() {
+		return false, nil
+	}
+	for _, key := range []string{
+		"OTEL_EXPORTER_OTLP_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
+	} {
+		if os.Getenv(key) != "" {
+			return false, nil
+		}
+	}
+	address := collectorAddress
+	if daemon {
+		socket := os.Getenv(collectorSocketVar)
+		if socket == "" {
+			return false, nil
+		}
+		address = "unix://" + socket
+	}
+	if err := os.Setenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT", address); err != nil {
+		return false, err
+	}
+	return true, os.Setenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_INSECURE", "true")
 }
 
 // buildCommit is the commit the launcher was built from; a variable, so tests

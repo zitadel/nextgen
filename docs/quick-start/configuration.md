@@ -20,6 +20,11 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | `server.request_id_header` | `NEXTGEN_SERVER_REQUEST_ID_HEADER` | — (unset)                                                      | A header a proxy in front of the server sets to its own ID for each request, such as Vercel's `x-vercel-id`. The server then uses `req_` and that ID in its logs, `X-Request-Id`, audit events and error pages. Set it only behind a proxy that overwrites the header, or a client chooses its own ID. |
 | `server.idle_timeout`    | `NEXTGEN_SERVER_IDLE_TIMEOUT`    | `60s`                                                               | How long the server keeps a connection open while it waits for the next request. Behind a proxy that reuses its connections, set it above the proxy's own idle timeout, or to `0` to never close one: a `POST` the proxy sends as the server closes the connection ends as the proxy's 502. |
 | `server.trusted_proxy_hops` | `NEXTGEN_SERVER_TRUSTED_PROXY_HOPS` | `0` | How many `X-Forwarded-For` entries the proxies in front of the server append, counted from the right. The caller's address is that entry, so one a client sent itself is ignored. `0` takes the first entry, for an edge that overwrites the header, such as Vercel's; behind a Google load balancer, which appends the client's address and its own, set `2`. Behind a proxy of your own in front of that balancer, the address recorded is that proxy's. |
+| `server.tls.cert_file` | `NEXTGEN_SERVER_TLS_CERT_FILE`, or `TLS_CERT_FILE` | — (TLS off) | Path of the PEM certificate chain. Set it with `server.tls.key_file` and the server also serves HTTPS on `server.tls.address`. The file is read again when it changes, so a renewed certificate needs no restart; one that fails to load keeps the last good one. A pair that is missing or has expired when the server starts stops the start, plain listener included. `zitadel start` ignores these keys in `.env` files. A server that clients reach directly, with no proxy in front, has no one to overwrite `X-Forwarded-For`: a client can set it, so the addresses in audit events and rate limits are not reliable there. |
+| `server.tls.key_file` | `NEXTGEN_SERVER_TLS_KEY_FILE`, or `TLS_KEY_FILE` | — (TLS off) | Path of the PEM private key of that certificate. Read from a file only, never inline. |
+| `server.tls.min_version` | `NEXTGEN_SERVER_TLS_MIN_VERSION` | `1.2` | Lowest TLS version a client may use: `1.2` or `1.3`. |
+| `server.tls.address` | `NEXTGEN_SERVER_TLS_ADDRESS` | `:8443` | Listen address of the HTTPS listener. |
+| `server.tls.plain_disabled` | `NEXTGEN_SERVER_TLS_PLAIN_DISABLED` | `false` | Turn the plain HTTP listener on `server.address` off, to serve HTTPS only. Needs the certificate and key. |
 
 ## Console
 
@@ -73,6 +78,7 @@ with `=`: `--seed false` is refused.
 | -------------------- | ---------------------------- | ------- | ----------- |
 | `oauth.enabled`      | `NEXTGEN_OAUTH_ENABLED`      | `false` | Serves the OAuth 2.0 authorization server: a project's [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414) metadata at `/.well-known/oauth-authorization-server/oauth/<project_id>` and its endpoints under `/oauth/<project_id>`. A project's issuer answers only once the release deployed to that origin carries `oauth: { "enabled": true }`, except the JWKS at `/oauth/<project_id>/jwks`, which every existing project serves so tokens stay verifiable after a release turns OAuth off; with the switch off, those paths answer like any other path nothing serves. |
 | `oauth.jwks_max_age` | `NEXTGEN_OAUTH_JWKS_MAX_AGE` | `5m`    | How long a verifier may cache a project's JWKS at `/oauth/<project_id>/jwks`, sent as its `Cache-Control` max-age in whole seconds. Must be `0` or at least `1s`; a number needs a unit, such as `300s`. |
+| `oauth.dpop_proof_window` | `NEXTGEN_OAUTH_DPOP_PROOF_WINDOW` | `1m` | How far the time of a DPoP proof ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)) may be from the server's, before or after it ([ADR 082](../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-22-tokens-bound-to-a-clients-key)). A captured request can be sent again for as long, so raise it only for clients whose clocks are off. From `1s` to `5m`; a number needs a unit, such as `60s`. |
 | `oauth.client_document_hosts` | `NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS` | empty | With `oauth.client_documents`, the hosts whose client documents the platform project's issuer admits, as a list in YAML and separated by commas in the environment: `claude.ai,chatgpt.com`. A host is spelled as its client IDs spell it, in lower case and with `:port` only when they name one, and is matched whole: `claude.ai` does not admit `sub.claude.ai`. At most 64 hosts of at most 64 characters. Empty admits a document from any host. A document on a host not listed is never fetched, and a client whose host leaves the list is refused its next refresh. The list is deployed at start as the platform project's `client_admission` [policy](../design/policies/catalog.md#client_admission); a list no policy takes stops the start. |
 | `oauth.consent_skip` | `NEXTGEN_OAUTH_CONSENT_SKIP` | `true` | Whether a remembered consent skips the consent step for a client whose identity is assured: one with a secret, or one whose answer goes to an https host off the person's device ([ADR 082](../adrs/082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent)). Off, every client is asked, with the person's last answer ticked. Turn it off while a deployment's people cannot reach revoking a consent; the hosted cloud runs with it off. |
 | `oauth.first_party_clients` | `NEXTGEN_OAUTH_FIRST_PARTY_CLIENTS` | empty | The clients the platform project's issuer asks no consent, by client ID, as a list in YAML and separated by commas in the environment: the deployment's own, such as the Console's and the CLI's. On that issuer an application's `first_party` flag decides nothing, since an admin of the platform project may publish an application; every other project's issuer keeps the flag. Empty asks every client of the platform issuer for consent. A client with a metadata document is always asked for consent, so a URL here stops the start, as does a client named twice. |
@@ -337,7 +343,7 @@ instrumentation:
 | YAML key                                        | Environment                                             | Default | Description                                    |
 | ----------------------------------------------- | ------------------------------------------------------- | ------- | ---------------------------------------------- |
 | `instrumentation.trace.exporter.type`           | `NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE`           | unset   | Where spans are sent                           |
-| `instrumentation.trace.exporter.endpoint`       | `NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT`       | unset   | Collector address for `grpc` and `http`        |
+| `instrumentation.trace.exporter.endpoint`       | `NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT`       | unset   | Collector address, `unix:///path` for a socket |
 | `instrumentation.trace.exporter.insecure`       | `NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_INSECURE`       | `false` | Plain-text connection for `grpc` and `http`    |
 | `instrumentation.trace.exporter.batch_duration` | `NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION` | `5s`    | Longest wait before buffered spans are sent    |
 | `instrumentation.trace.fraction`                | `NEXTGEN_INSTRUMENTATION_TRACE_FRACTION`                | `1.0`   | Share of incoming requests that are traced     |
@@ -411,6 +417,14 @@ instrumentation:
 
 - `exporter.type`: `none`, `stdout`, `stderr`, `grpc`, `http`, `google` (set
   `exporter.google_project_id`), `prometheus`, `auto`.
+- `prometheus` serves the metrics at `GET /metrics` on the main address
+  (`server.address`), the way the original Zitadel did. Any other exporter
+  type answers 404 there. The endpoint has no authentication: scrape it from
+  inside the network and block `/metrics` at the public ingress.
+- On Kubernetes, a Prometheus Operator `ServiceMonitor` scrapes it through the
+  Service port that maps to `server.address`, with `path: /metrics` and the
+  default `http` scheme. Set the exporter type to `prometheus` on the pods (or
+  `OTEL_METRICS_EXPORTER=prometheus` with the type `auto`), or the scrape gets a 404 and the target shows as down.
 - Metrics are exported only when an exporter type is set and is not `none`.
   Without one, nothing is recorded: every instrument reports itself disabled,
   and the code that would measure a statement skips the work. With one, every
@@ -419,11 +433,16 @@ instrumentation:
 - `auto` reads the standard OpenTelemetry environment variables
   (`OTEL_METRICS_EXPORTER`, `OTEL_EXPORTER_OTLP_ENDPOINT`, and the others).
   When none of them is set, no metrics are exported.
-- `prometheus` registers the exporter with the process's default Prometheus
-  registry and serves no endpoint by itself. For a scrape endpoint out of the
-  box, use `auto` with `OTEL_METRICS_EXPORTER=prometheus`: that serves
-  `/metrics` on `localhost:9464`, or on the host and port
-  `OTEL_EXPORTER_PROMETHEUS_HOST` and `OTEL_EXPORTER_PROMETHEUS_PORT` name.
+- `prometheus` serves the metrics on `GET /metrics` of the main address, as
+  described above. The standard OpenTelemetry variable does the same: `auto`
+  with `OTEL_METRICS_EXPORTER=prometheus` is the same as
+  `exporter.type: prometheus`, so `NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE=prometheus`
+  and `OTEL_METRICS_EXPORTER=prometheus` (with the type `auto`) are two ways to
+  set one thing. When `OTEL_EXPORTER_PROMETHEUS_HOST` or
+  `OTEL_EXPORTER_PROMETHEUS_PORT` is set, or the value is a list that names
+  Prometheus beside OTLP, the OpenTelemetry SDK keeps its own
+  listener, on `localhost:9464` or the host and port those two variables name,
+  and `/metrics` on the main address answers 404.
 - `drop` lists instruments by name, comma-separated in the environment, for
   a backend that bills per series. A dropped instrument records nothing; a
   statement outside a traced request then also skips the stack walk that
