@@ -2305,6 +2305,14 @@ export class ZitadelLogin extends ZitadelSurface {
       // collectSubmitFields keys off the step's declared fields, so a step
       // without fields yields an empty map and never leaks prior values.
       const fields = this.collectSubmitFields();
+      // The engine may send the user to their provider to sign in again
+      // before it issues a passkey registration's challenge. A page URL over
+      // the field's limit is left out: it would get the whole submit refused.
+      const reauthTarget =
+        !challengeResponse &&
+        shown.step.actions.find((a) => a.name === (action ?? "submit"))?.kind === "passkey_register"
+          ? returnTargetFor(id)
+          : undefined;
       const body: SubmitFlowStepBody = {
         session_token,
         action: action ?? "submit",
@@ -2315,6 +2323,7 @@ export class ZitadelLogin extends ZitadelSurface {
         ...(ssoProviderId
           ? { sso_provider_id: ssoProviderId, return_target: returnTargetFor(id) }
           : {}),
+        ...(reauthTarget && reauthTarget.length <= 2048 ? { return_target: reauthTarget } : {}),
       };
       const { project: cfg, client } = resolveApi(
         this.project,
