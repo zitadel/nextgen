@@ -57,6 +57,10 @@ type Config struct {
 	// for PlatformAPI.Asserted. Nil, it is not served.
 	Assertions AssertionGrants
 	IssuerKeys IssuerKeys
+	// Proofs remembers the DPoP proofs of token requests, and ProofWindow is
+	// how far the time of one may be from the server's.
+	Proofs      ProofStore
+	ProofWindow time.Duration
 }
 
 // Handlers are the two handlers of the OAuth server. Metadata answers the
@@ -98,6 +102,9 @@ type opServer struct {
 	platformLogin  string
 	assertions     AssertionGrants
 	issuerKeys     IssuerKeys
+	endpoints      EndpointFactory
+	proofs         ProofStore
+	proofWindow    time.Duration
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
@@ -141,6 +148,9 @@ func New(cfg Config) *Handlers {
 		platformLogin:   cfg.PlatformLoginPath,
 		assertions:      cfg.Assertions,
 		issuerKeys:      cfg.IssuerKeys,
+		endpoints:       NewEndpointFactory(cfg.PublicBase),
+		proofs:          cfg.Proofs,
+		proofWindow:     cfg.ProofWindow,
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),
@@ -184,12 +194,12 @@ func (h *Handlers) Mount(mux *http.ServeMux, wrap func(http.Handler) http.Handle
 // corsOptions let a browser on any origin read the metadata and call the
 // endpoints without credentials (ADR 081 §6): the public client's requests
 // carry no cookie, and the confidential client's never come from a
-// browser.
+// browser. A public client in a browser may prove a key.
 func corsOptions() *cors.Options {
 	return &cors.Options{
 		AllowedOrigins:   []string{"*"},
 		AllowCredentials: false,
 		AllowedMethods:   []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodOptions},
-		AllowedHeaders:   []string{"Authorization", "Content-Type"},
+		AllowedHeaders:   []string{"Authorization", "Content-Type", oidc.DPoPHeader},
 	}
 }

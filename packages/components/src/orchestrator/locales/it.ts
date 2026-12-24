@@ -260,6 +260,8 @@ export const it: Locale = {
     "Non è stato possibile verificare la nuova passkey. Riprova a registrarla.",
   "error.sso_user_schema_mismatch":
     "Questo account non può accedere con questo provider. Prova un altro metodo di accesso o contatta l'amministratore.",
+  "error.sso_account_mismatch":
+    "Hai scelto un account diverso presso il tuo provider di accesso. Accedi di nuovo con l'account che hai usato prima.",
   "error.sso_unavailable":
     "Questo provider di accesso non è disponibile al momento. Prova un altro metodo di accesso.",
   "error.sso_verified_unique_value_changed":

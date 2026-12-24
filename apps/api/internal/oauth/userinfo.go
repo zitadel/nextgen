@@ -113,6 +113,10 @@ func (s opServer) UserInfo(ctx context.Context, r *op.Request[oidc.UserInfoReque
 	default:
 		return nil, op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
 	}
+	// Userinfo does not check DPoP proofs, so refuse bound tokens.
+	if token.KeyThumbprint != "" {
+		return nil, refused(errors.New("the access token is bound to a key"))
+	}
 	if len(token.Audience) != 1 || token.Audience[0] != token.ClientID {
 		return nil, refused(errors.New("the access token was issued for an API"))
 	}

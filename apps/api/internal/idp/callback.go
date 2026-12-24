@@ -68,6 +68,8 @@ type ExternalIdentity struct {
 	Verified map[string]bool
 	// RevisionID is the connection revision the attempt pinned.
 	RevisionID string
+	// AuthTime is the id_token's auth_time, zero when the provider sent none.
+	AuthTime time.Time
 }
 
 // Callback completes the ceremony for one attempt: exchanges the code,
@@ -102,11 +104,18 @@ func (c *OIDCClient) Callback(ctx context.Context, req CallbackRequest) (Externa
 	if err != nil {
 		return ExternalIdentity{}, err
 	}
+	authTime := idToken.GetAuthTime().UTC()
+	// JSON cannot hold a year outside 0 to 9999, which a provider that sends
+	// milliseconds produces. Such a value is stored as not sent.
+	if year := authTime.Year(); year < 0 || year > 9999 {
+		authTime = time.Time{}
+	}
 	return ExternalIdentity{
 		Subject:    subject,
 		Claims:     mapClaims(c.conn.ClaimMapping, claims),
 		Verified:   evaluateVerified(c.conn, claims),
 		RevisionID: c.conn.RevisionID,
+		AuthTime:   authTime,
 	}, nil
 }
 

@@ -191,6 +191,7 @@ func TestCheckRefusesABrokenProof(t *testing.T) {
 		"no method":               {func(_ *testing.T, p *proof) { delete(p.claims, "htm") }, "htm must be the request's method, POST"},
 		"another method":          {func(_ *testing.T, p *proof) { p.claims["htm"] = "GET" }, "htm must be the request's method, POST"},
 		"no URL":                  {func(_ *testing.T, p *proof) { delete(p.claims, "htu") }, "htu must be https://api.example.com/mcp"},
+		"a URL with a user":       {func(_ *testing.T, p *proof) { p.claims["htu"] = "https://me@api.example.com/mcp" }, "htu must be https://api.example.com/mcp"},
 		"not a URL":               {func(_ *testing.T, p *proof) { p.claims["htu"] = "https://api.example.com/%" }, "htu must be https://api.example.com/mcp"},
 		"no access token's hash":  {func(_ *testing.T, p *proof) { delete(p.claims, "ath") }, "ath must be the hash"},
 		"another token's hash":    {func(_ *testing.T, p *proof) { p.claims["ath"] = accessToken }, "ath must be the hash"},

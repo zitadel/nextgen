@@ -15,6 +15,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -90,6 +91,9 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	if isAccessToken(t.Token) {
 		return s.handleAccessToken(ctx, operationName, t)
 	}
+	if err := dpop.CheckBinding(ctx, ""); err != nil {
+		return nil, err
+	}
 	// A secret is no person, so it is not the credential of a person's own
 	// read or of their personal access tokens: the request is answered as
 	// one that sent no bearer, which is how it was answered before such a
@@ -162,6 +166,12 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 		}
 		ctx = withVerifiedBearer(ctx, &verifiedBearer{raw: t.Token, accessToken: token})
 	}
+	// A token bound to a key is no bearer token: it is refused without a
+	// proof of that key, wherever it was issued for (ADR 082, amendment of
+	// 2026-12-22).
+	if err := dpop.CheckBinding(ctx, token.KeyThumbprint); err != nil {
+		return nil, err
+	}
 	if !s.issuedFor(ctx, token.Audience) {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
@@ -201,6 +211,9 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 func (s SecurityHandler) handlePersonalAccessToken(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
 	if s.personalAccessTokens == nil || s.platformProjectID == "" {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	if err := dpop.CheckBinding(ctx, ""); err != nil {
+		return nil, err
 	}
 	var token *domain.Token
 	if verified := verifiedBearerFromContext(ctx); verified != nil && verified.raw == t.Token && verified.pat != nil {
@@ -512,8 +525,8 @@ func personOperation(operationID string) (api.OperationName, bool) {
 }
 
 // CredentialOfBearer says what a bearer is. ok is false for a credential
-// HandleOAuth2 refuses. err is a server that could not decide, which is never
-// a refusal.
+// HandleOAuth2 refuses. err is a server that could not decide, or a
+// [*dpop.Error]: a credential refused for the key it is, or is not, bound to.
 func (s SecurityHandler) CredentialOfBearer(ctx context.Context, bearer string) (credential BearerCredential, ok bool, err error) {
 	authenticated, err := s.HandleOAuth2(ctx, "", api.OAuth2{Token: bearer})
 	if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) {

@@ -218,6 +218,25 @@ func TestUserinfoRefusals(t *testing.T) {
 			wantVerified:  true,
 		},
 		{
+			name:          "bound_token_as_bearer",
+			authorization: "Bearer" + " the-token",
+			token:         &service.AccessToken{ClientID: "web", Audience: []string{"web"}, KeyThumbprint: "key_1"},
+			wantStatus:    http.StatusUnauthorized,
+			want:          tokenError{Error: "invalid_token", Description: refusal},
+			wantChallenge: challenge,
+			wantVerified:  true,
+		},
+		{
+			name:          "bound_token_in_form",
+			method:        http.MethodPost,
+			form:          url.Values{"access_token": {"the-token"}},
+			token:         &service.AccessToken{ClientID: "web", Audience: []string{"web"}, KeyThumbprint: "key_1"},
+			wantStatus:    http.StatusUnauthorized,
+			want:          tokenError{Error: "invalid_token", Description: refusal},
+			wantChallenge: challenge,
+			wantVerified:  true,
+		},
+		{
 			// ADR 082 §5: a token for an API is that API's, not userinfo's.
 			name:          "issued_for_an_api",
 			authorization: "Bearer the-token",

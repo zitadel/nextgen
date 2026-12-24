@@ -1,10 +1,8 @@
 // Command cloud-router routes a container deployment of the hosted cloud the
 // way Vercel routes the cloud: by the repo-root vercel.json. Off Vercel each
-// of vercel.json's services runs as a process of its own (deploy/cloud/image,
-// .github/workflows/cloud-preview.yml: the Go server and the Next.js apps as
-// containers of one Cloud Run service), and this router is the one that takes
-// the requests. It reads the file's top-level redirects, rewrites and headers
-// and answers each request as Vercel would:
+// of vercel.json's services runs as a process of its own, and this router is
+// the one that takes the requests. It reads the file's top-level redirects,
+// rewrites and headers and answers each request as Vercel would:
 //
 //   - the first redirect whose source matches answers 308 (permanent) or 307;
 //   - else the first rewrite whose source (and host, if it names one)

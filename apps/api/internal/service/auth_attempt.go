@@ -295,13 +295,18 @@ func (PasskeyChallenge) ChallengeCheckType() domain.AuthCheckType { return domai
 //
 // UserSchemaURL is the user schema revision of the flow that asks; empty
 // outside a flow.
+//
+// SSOReauthFollows: the caller sends the user to the provider again on a
+// refusal for an external sign-in that is not recent, so that refusal writes
+// no event.
 type PasskeyRegistrationChallenge struct {
-	UserID        string
-	Username      string
-	DisplayName   string
-	UserSchemaURL string
-	RPID          string
-	RPOrigins     []url.URL
+	UserID           string
+	Username         string
+	DisplayName      string
+	UserSchemaURL    string
+	RPID             string
+	RPOrigins        []url.URL
+	SSOReauthFollows bool
 }
 
 func (PasskeyRegistrationChallenge) ChallengeCheckType() domain.AuthCheckType {
@@ -1120,7 +1125,7 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge(typ.UserID, len(passkeys) > 0)
 		if err != nil {
 			if ok {
-				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err)
+				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err, typ.SSOReauthFollows)
 			}
 			return nil, err
 		}
@@ -1376,7 +1381,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		registrationChallenge, err := attempt.PreparePasskeyRegistrationVerification(challengeID, userHasPasskey)
 		if err != nil {
 			if ok {
-				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err)
+				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err, false)
 			}
 			return nil, nil, nil, err
 		}
@@ -1476,14 +1481,18 @@ func (s *authAttemptService) recordProofFailure(ctx context.Context, attempt *do
 // A flow's attempt records each reason once: a visitor who resubmits
 // passkey_register would otherwise write an event, and send a webhook, on
 // every click. The events of one flow are a range of their own index.
-func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context, attempt *domain.AuthAttempt, userID string, err error) {
+//
+// With ssoReauthFollows the caller sends the user to the provider again when
+// the external sign-in is not recent. That refusal is a step of an enrollment
+// that can still succeed, so it writes no event.
+func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context, attempt *domain.AuthAttempt, userID string, err error, ssoReauthFollows bool) {
 	refusal, ok := errors.AsType[domain.Error](err)
 	if !ok || !errors.Is(err, domain.ErrAuthAttemptUnmetAuthenticationRequirements()) {
 		return
 	}
 	details, _ := refusal.Details.(map[string]any)
 	reason, _ := details["reason"].(string)
-	if reason == "" {
+	if reason == "" || ssoReauthFollows && reason == domain.PasskeyEnrollmentRefusedExternalSignInNotRecent {
 		return
 	}
 	stmts := s.stmts.Statements()

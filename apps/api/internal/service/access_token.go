@@ -58,6 +58,10 @@ type AccessToken struct {
 	// assertion (ID-JAG) stands on, empty for any other token. No person
 	// signed in for such a token: it has no session.
 	DelegationID string
+	// KeyThumbprint is the thumbprint of the key the token is bound to
+	// (`cnf.jkt`, RFC 9449 §6.1), empty for a bearer token. The verifier does
+	// not judge it: whoever read the request knows which key it proved.
+	KeyThumbprint string
 	// Session is the session the token was issued in while it is active. It
 	// is nil for a token from a grant whose session has ended, and for one
 	// issued on an identity assertion.
@@ -106,7 +110,8 @@ type AccessTokenVerifier interface {
 	// delegation must stand and its subject be active. A token it refuses is
 	// [domain.ErrInvalidToken], and one whose grant, session, delegation or
 	// user ended is [domain.ErrTokenRevoked]. Any other error is a server
-	// fault: the verifier could not decide.
+	// fault: the verifier could not decide. The caller checks that a token
+	// bound to a key ([AccessToken.KeyThumbprint]) came with a proof of it.
 	Verify(ctx context.Context, token string) (*AccessToken, error)
 }
 
@@ -143,6 +148,9 @@ type accessTokenClaims struct {
 	// DelegationID is set, in place of sid, on a token issued on an
 	// identity assertion.
 	DelegationID string `json:"delegation_id"`
+	Confirmation struct {
+		KeyThumbprint string `json:"jkt"`
+	} `json:"cnf"`
 }
 
 // accessTokenAlgorithms are the algorithms a project's token signing key may
@@ -221,17 +229,18 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 	revocation = metrics.RevocationActive
 
 	return &AccessToken{
-		ProjectID:    v.projectID,
-		Issuer:       claims.Issuer,
-		TokenID:      claims.ID,
-		UserID:       claims.Subject,
-		ClientID:     claims.ClientID,
-		Audience:     claims.Audience,
-		Scopes:       strings.Fields(claims.Scope),
-		GrantID:      claims.GrantID,
-		Session:      session,
-		DelegationID: claims.DelegationID,
-		User:         user,
+		ProjectID:     v.projectID,
+		Issuer:        claims.Issuer,
+		TokenID:       claims.ID,
+		UserID:        claims.Subject,
+		ClientID:      claims.ClientID,
+		Audience:      claims.Audience,
+		Scopes:        strings.Fields(claims.Scope),
+		GrantID:       claims.GrantID,
+		Session:       session,
+		DelegationID:  claims.DelegationID,
+		User:          user,
+		KeyThumbprint: claims.Confirmation.KeyThumbprint,
 	}, nil
 }
 

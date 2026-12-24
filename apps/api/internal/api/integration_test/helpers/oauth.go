@@ -68,6 +68,9 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 			},
 			Assertions: service.NewAssertionGrantService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
 			IssuerKeys: oauth.NewIssuerKeys(h.EnsureAssertionIssuer(t).Client()),
+
+			Proofs:      service.NewDPoPProofService(h.EnsureServiceDB(t)),
+			ProofWindow: time.Minute,
 		})
 	}
 	return h.oauthHandlers.value

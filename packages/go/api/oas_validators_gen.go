@@ -2165,6 +2165,8 @@ func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) Validate() error {
 		return nil
 	case "no_user_verified_passkey":
 		return nil
+	case "external_sign_in_not_recent":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

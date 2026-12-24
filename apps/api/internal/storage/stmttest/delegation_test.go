@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -276,6 +278,32 @@ func TestDelegationStatements_UserDeleteCascades(t *testing.T) {
 		_, err := d.stmts.GetDelegation(t.Context(), projectID, delegation.ID)
 		_, missing := errors.AsType[*database.NoRowFoundError](err)
 		assert.True(t, missing, "the user's delegation went with them: %v", err)
+	})
+}
+
+// One of the requests that send the same proof at the same moment uses it.
+func TestAssertionJTIStatements_UseAssertionJTIAtOnce(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := uniqueProjectID(t)
+		require.NoError(t, d.stmts.CreateProject(t.Context(), newTestProject(projectID)))
+		t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), projectID) })
+
+		now := time.Now().UTC().Truncate(time.Second)
+		var (
+			group errgroup.Group
+			used  atomic.Int64
+		)
+		for range 8 {
+			group.Go(func() error {
+				fresh, err := d.stmts.UseAssertionJTI(t.Context(), projectID, "dpop", domain.HashSecret("proof"), now.Add(time.Minute), now)
+				if fresh {
+					used.Add(1)
+				}
+				return err
+			})
+		}
+		require.NoError(t, group.Wait())
+		assert.EqualValues(t, 1, used.Load())
 	})
 }
 

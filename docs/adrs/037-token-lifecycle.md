@@ -123,9 +123,11 @@ people out. So:
 
 A grant therefore stores one row for all the refresh tokens it issues, not
 one per token: its id, the id of the current token, the id of the one it
-replaced and when, and the client, user and session it is looked up and
-ended by. What the grant is for (issuer, resource, scopes) is sealed in the
-token, as [Storage](#storage) has it. With a row per grant a rotation adds
+replaced and when, the client, user and session it is looked up and ended
+by, and the key it is bound to, if any
+([ADR 082](082-oauth-and-oidc-server.md), amendment of 2026-12-22). What the
+grant is for (issuer, resource, scopes) is sealed in the token, as
+[Storage](#storage) has it. With a row per grant a rotation adds
 no row, and the server tells a replaced token from one that never existed,
 which deleting on use could not. A grant that ends is deleted. One that
 expires without being presented again leaves its row, as an expired session

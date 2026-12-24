@@ -4,32 +4,44 @@
  * vercel.json, so every service sits behind the deployment's own routes on
  * one origin, http://localhost:3000 (CLOUD_DEV_PORT moves it).
  *
- * `vercel dev` reads vercel.json and nothing else (it ignores
- * --local-config), so what it needs lives there, in fields a deployment does
- * not use:
+ * `vercel dev` reads the vercel.json of the folder it runs in and nothing
+ * else (it ignores --local-config), so it runs in a folder of its own under
+ * .zitadel/local/cloud/ (writeLocalSite): a copy of vercel.json beside a link
+ * to apps/, where every service has its root. The copy differs in what a
+ * deployment runs from an image:
  *
- * - server: `root` is the Go module, apps/api, and `entrypoint` names its
- *   cmd/cloud-launcher package. Vercel's Go builder builds
- *   it in dev and starts it on $PORT; a deployment's build runs
- *   @zitadel/cloud's `deploy` instead, which compiles the same package
- *   through turbo. The launcher, without
- *   CLOUD_DATABASE_URL, serves from SQLite and migrates it at startup.
- * - console: its `devCommand` builds it with the add-on and serves the
- *   build, as the deployment serves it, behind the same service rewrites. Its dev server
- *   cannot sit behind those rewrites: the console's live loop stays
- *   `turbo run dev:real --filter=@zitadel/console`.
+ * - server: `vercel dev` would build the image and lose the SQLite database
+ *   with every container. It compiles the launcher from source instead, and
+ *   without CLOUD_DATABASE_URL the launcher serves from SQLite and migrates
+ *   it at startup.
+ * - database: gone, only its build does anything, in a deployment.
+ * - daemons: gone, `vercel dev` runs none and refuses their liveness probe.
+ *
+ * The console's `devCommand` is in vercel.json itself, a field a deployment
+ * does not use: it builds the console with the add-on and serves the build,
+ * as the deployment serves it, behind the same service rewrites. Its dev
+ * server cannot sit behind those rewrites: the console's live loop stays
+ * `turbo run dev:real --filter=@zitadel/console`.
  *
  * What only a local run needs comes from here: the builds the dev servers
  * read from disk, a throwaway master key and root admin minted on the first
  * run under .zitadel/local/cloud/, where the SQLite database lives too, and
- * the function compiled without the console (-tags noconsole) as
- * build-launcher.sh compiles it. No Vercel account, link or secret is involved (-L), and Go
- * need not be installed: Vercel's Go builder downloads the version go.mod
- * names.
+ * the server compiled without the console (-tags noconsole) as
+ * build-launcher.sh compiles it. No Vercel account, link or secret is involved
+ * (-L).
  */
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -77,19 +89,42 @@ try {
   // CLOUD_DEV_DEBUG=1: why a service did not start, which `vercel dev` logs
   // only at debug level.
   const debug = process.env.CLOUD_DEV_DEBUG === "1" ? ["--debug"] : [];
-  // `vercel dev` runs the nearest folder above the one it is given that holds
-  // a vercel.json, .vercel or .git, if that vercel.json has services. Given
-  // the repo root of a desktop-app worktree, which sits in the main
-  // checkout's .claude/worktrees/, that is the main checkout; given a folder
-  // in the repo root, it is the repo root.
   await runGroup(
     vercel.command,
-    [...vercel.args, "dev", join(repoRoot, "scripts"), "-L", "--yes", "--listen", port, ...debug],
+    [...vercel.args, "dev", writeLocalSite(), "-L", "--yes", "--listen", port, ...debug],
     { cwd: repoRoot, env },
   );
 } catch (error) {
   console.error(`[cloud] ${error.message}`);
   process.exit(Number.isInteger(error.code) ? error.code : 1);
+}
+
+/**
+ * Writes the folder `vercel dev` runs in and returns the path to give it.
+ * `vercel dev` runs the nearest folder above the one it is given that holds
+ * a vercel.json, .vercel or .git, if that vercel.json has services, so it is
+ * given a folder in the site rather than the site. A service's process still
+ * starts in the repository: its working directory is where the link leads.
+ */
+function writeLocalSite() {
+  const site = join(localDir, "site");
+  const inside = join(site, "dev");
+  mkdirSync(inside, { recursive: true });
+  const config = JSON.parse(readFileSync(join(repoRoot, "vercel.json"), "utf8"));
+  delete config.daemons;
+  delete config.services.database;
+  config.services.server = {
+    root: "apps/api",
+    framework: "go",
+    entrypoint: "cmd/cloud-launcher/main.go",
+    // For when Vercel's Go preset cannot fetch the Go version it wants.
+    devCommand: "go run ./cmd/cloud-launcher",
+  };
+  writeFileSync(join(site, "vercel.json"), `${JSON.stringify(config, null, 2)}\n`);
+  const link = join(site, "apps");
+  rmSync(link, { force: true });
+  symlinkSync(join(repoRoot, "apps"), link, "junction");
+  return inside;
 }
 
 /**

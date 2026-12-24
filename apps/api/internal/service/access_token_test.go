@@ -107,6 +107,9 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 		// How far the verifier gets: the keys, then the session, then its
 		// user. A bearer that is not a token of this issuer's kind reads none.
 		readsKeys, readsSession, readsUser bool
+		// How far the verifier gets: the keys, then the session. A bearer that
+		// carries a key binding exposes its thumbprint to its caller.
+		wantThumbprint string
 	}{
 		{
 			name:      "a token of the issuer, in an active session of its subject",
@@ -117,6 +120,14 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 			name:      "the application/ form of the type",
 			fixture:   accessTokenFixture{typ: "application/at+jwt", claims: claims(nil), session: activeSession()},
 			readsKeys: true, readsSession: true, readsUser: true,
+		},
+		{
+			name: "a token bound to a key",
+			fixture: accessTokenFixture{claims: claims(func(c map[string]any) {
+				c["cnf"] = map[string]any{"jkt": "thumbprint_1"}
+			}), session: activeSession()},
+			readsKeys: true, readsSession: true, readsUser: true,
+			wantThumbprint: "thumbprint_1",
 		},
 		{
 			name:    "not a signed token",
@@ -323,6 +334,7 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 			assert.Equal(t, []string{"https://zitadel.example/api/v1"}, got.Audience)
 			require.NotNil(t, got.User, "the active user it read, for userinfo to release claims from")
 			assert.Equal(t, user, got.User.ID)
+			assert.Equal(t, tt.wantThumbprint, got.KeyThumbprint)
 
 			session := got.SessionToken()
 			require.NoError(t, domain.ValidateSessionToken(session))
