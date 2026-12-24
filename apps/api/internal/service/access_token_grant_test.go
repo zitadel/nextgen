@@ -60,6 +60,8 @@ func TestAccessTokenVerifier_VerifyGrantToken(t *testing.T) {
 		name         string
 		verification *service.RefreshGrantVerification
 		verifyErr    error
+		userErr      error
+		readUser     bool
 		wantErr      error
 		// wantSession is whether the token still stands in its session.
 		wantSession bool
@@ -125,6 +127,20 @@ func TestAccessTokenVerifier_VerifyGrantToken(t *testing.T) {
 			},
 			wantErr: domain.ErrTokenRevoked(),
 		},
+		{
+			name:         "the user disappears after grant verification",
+			verification: &service.RefreshGrantVerification{Grant: grant(nil), UserActive: true},
+			userErr:      database.NewNoRowFoundError(nil),
+			readUser:     true,
+			wantErr:      domain.ErrTokenRevoked(),
+		},
+		{
+			name:         "the user store fails after grant verification",
+			verification: &service.RefreshGrantVerification{Grant: grant(nil), UserActive: true},
+			userErr:      boom,
+			readUser:     true,
+			wantErr:      domain.ErrInternal(nil),
+		},
 		{name: "the grant store fails", verifyErr: boom, wantErr: domain.ErrInternal(nil)},
 	}
 	for _, tt := range tests {
@@ -138,6 +154,14 @@ func TestAccessTokenVerifier_VerifyGrantToken(t *testing.T) {
 				Return([]jose.JSONWebKey{{Key: public, KeyID: accessTokenKeyID, Algorithm: string(jose.EdDSA)}}, nil)
 			pool.EXPECT().Statements().Return(stmts)
 			stmts.EXPECT().GetRefreshGrantForVerification(gomock.Any(), accessTokenProject, "refresh_1").Return(tt.verification, tt.verifyErr)
+			if tt.wantErr == nil || tt.readUser {
+				stmts.EXPECT().GetUser(gomock.Any(), database.And(
+					database.Equal(database.Col(domain.UserFieldProjectID), accessTokenProject),
+					database.Equal(database.Col(domain.UserFieldID), user),
+					database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
+				), service.UserQueryOptions{}).
+					Return(&domain.User{ID: user}, tt.userErr)
+			}
 			token := signAccessToken(t, private, accessTokenKeyID, service.AccessTokenType, map[string]any{
 				"iss":                           accessTokenIssuer,
 				"sub":                           user,
@@ -161,6 +185,8 @@ func TestAccessTokenVerifier_VerifyGrantToken(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, "refresh_1", got.GrantID)
+			require.NotNil(t, got.User)
+			assert.Equal(t, user, got.User.ID)
 			presented := got.SessionToken()
 			assert.Equal(t, user, presented.UserID)
 			if tt.wantSession {

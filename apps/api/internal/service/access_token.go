@@ -40,9 +40,11 @@ type AccessToken struct {
 	// ProjectID is the project whose issuer signed the token: the person's
 	// home project.
 	ProjectID string
-	TokenID   string
-	UserID    string
-	ClientID  string
+	// Issuer is the `iss` the token carries: one of the project's issuers.
+	Issuer   string
+	TokenID  string
+	UserID   string
+	ClientID string
 	// Audience is what the token was issued for. The verifier does not judge
 	// it: which audience a request needs depends on where it arrived.
 	Audience []string
@@ -64,6 +66,9 @@ type AccessToken struct {
 	// is nil for a token from a grant whose session has ended, and for one
 	// issued on an identity assertion.
 	Session *domain.Session
+	// User is the token's subject as the verifier read it: active, with all
+	// its attributes.
+	User *domain.User
 }
 
 // SessionToken is the token of the session the access token was issued in,
@@ -95,18 +100,18 @@ func (t *AccessToken) SessionToken() *domain.Token {
 	}
 }
 
-// AccessTokenVerifier verifies the access tokens of one issuer.
+// AccessTokenVerifier verifies the access tokens of one issuer, or of any
+// issuer of one project ([NewAccessTokenVerifier]).
 type AccessTokenVerifier interface {
-	// Verify checks token's signature, type, issuer and expiry, and that the
-	// grant it names still stands and its subject is active, or, for a token
-	// issued without a grant, that the session it names is active and belongs
-	// to its subject. A token issued on an identity assertion names neither:
-	// its id_jag delegation must stand, its subject be active and still an
-	// active member of the delegation's team. A token it refuses is
-	// [domain.ErrInvalidToken], and one whose grant, session or delegation
-	// ended is [domain.ErrTokenRevoked]. Any other error is a server fault: the
-	// verifier could not decide. The caller checks that a token bound to a key
-	// ([AccessToken.KeyThumbprint]) came with a proof of it.
+	// Verify checks token's signature, type, issuer and expiry, and that its
+	// grant still stands and its subject is active, or, for a token issued
+	// without a grant, that its session is active and belongs to its subject.
+	// A token issued on an identity assertion names neither: its id_jag
+	// delegation must stand and its subject be active. A token it refuses is
+	// [domain.ErrInvalidToken], and one whose grant, session, delegation or
+	// user ended is [domain.ErrTokenRevoked]. Any other error is a server
+	// fault: the verifier could not decide. The caller checks that a token
+	// bound to a key ([AccessToken.KeyThumbprint]) came with a proof of it.
 	Verify(ctx context.Context, token string) (*AccessToken, error)
 }
 
@@ -121,7 +126,9 @@ type accessTokenVerifier struct {
 // NewAccessTokenVerifier verifies the access tokens projectID's issuer
 // signs. issuer is the exact `iss` they carry. The keys are the project's
 // own, so another project's token cannot pass as one of these, whatever
-// issuer it names.
+// issuer it names. An empty issuer takes a token from any of the project's
+// issuers: a customer project has one per origin that serves its login,
+// and the signature already says the project issued it.
 func NewAccessTokenVerifier(keys KeyService, db StatementPool, projectID, issuer string) AccessTokenVerifier {
 	return &accessTokenVerifier{keys: keys, db: db, projectID: projectID, issuer: issuer, now: time.Now}
 }
@@ -186,7 +193,8 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 	}
 	now := v.now()
 	switch {
-	case claims.Issuer != v.issuer,
+	case claims.Issuer == "",
+		v.issuer != "" && claims.Issuer != v.issuer,
 		claims.Subject == "",
 		// A token stands on a session, or on a delegation, never both.
 		(claims.SessionID == "") == (claims.DelegationID == ""),
@@ -197,14 +205,17 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 
 	revocation := metrics.RevocationError
 	defer func() { metrics.RecordRevocationCheck(ctx, revocation) }()
-	var session *domain.Session
+	var (
+		session *domain.Session
+		user    *domain.User
+	)
 	switch {
 	case claims.DelegationID != "":
-		err = v.assertionStands(ctx, claims, now)
+		user, err = v.assertionStands(ctx, claims, now)
 	case claims.GrantID != "":
-		session, err = v.grantSession(ctx, claims, now)
+		session, user, err = v.grantSession(ctx, claims, now)
 	default:
-		session, err = v.session(ctx, claims, now)
+		session, user, err = v.session(ctx, claims, now)
 	}
 	// err is checked first: building the sentinel captures a stack where
 	// stack traces are on, and a valid token must not pay for one (ADR 030).
@@ -218,16 +229,17 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 	revocation = metrics.RevocationActive
 
 	return &AccessToken{
-		ProjectID: v.projectID,
-		TokenID:   claims.ID,
-		UserID:    claims.Subject,
-		ClientID:  claims.ClientID,
-		Audience:  claims.Audience,
-		Scopes:    strings.Fields(claims.Scope),
-		GrantID:   claims.GrantID,
-		Session:   session,
-
+		ProjectID:     v.projectID,
+		Issuer:        claims.Issuer,
+		TokenID:       claims.ID,
+		UserID:        claims.Subject,
+		ClientID:      claims.ClientID,
+		Audience:      claims.Audience,
+		Scopes:        strings.Fields(claims.Scope),
+		GrantID:       claims.GrantID,
+		Session:       session,
 		DelegationID:  claims.DelegationID,
+		User:          user,
 		KeyThumbprint: claims.Confirmation.KeyThumbprint,
 	}, nil
 }
@@ -236,62 +248,87 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 // on, on every call: its delegation is an id_jag one of its user and client,
 // neither revoked nor expired, and its user is active. A new revision of
 // the Cross App Access connection it was granted on revokes the delegation.
-func (v *accessTokenVerifier) assertionStands(ctx context.Context, claims accessTokenClaims, now time.Time) error {
-	delegation, userActive, err := v.db.Statements().GetDelegationForVerification(ctx, v.projectID, claims.DelegationID)
+func (v *accessTokenVerifier) assertionStands(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.User, error) {
+	stmts := v.db.Statements()
+	delegation, userActive, err := stmts.GetDelegationForVerification(ctx, v.projectID, claims.DelegationID)
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return domain.ErrTokenRevoked()
+		return nil, domain.ErrTokenRevoked()
 	}
 	if err != nil {
-		return verifierFault(err, "failed to read the token's delegation")
+		return nil, verifierFault(err, "failed to read the token's delegation")
 	}
 	if delegation.Type != domain.DelegationTypeIDJAG || delegation.UserID != claims.Subject ||
 		delegation.ClientID != claims.ClientID || !delegation.Active(now) || !userActive {
-		return domain.ErrTokenRevoked()
+		return nil, domain.ErrTokenRevoked()
 	}
-	return nil
+	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)
+	if err != nil {
+		return nil, verifierFault(err, "failed to read the token's user")
+	}
+	if user == nil {
+		return nil, domain.ErrTokenRevoked()
+	}
+	return user, nil
 }
 
 // session checks the session a token issued without a grant names: it ends
-// the token when it ends.
-func (v *accessTokenVerifier) session(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.Session, error) {
-	session, err := v.db.Statements().GetSessionByID(ctx, v.projectID, claims.SessionID)
+// the token when it ends. Its user must be active too, since deactivating a
+// user ends none of their sessions. It returns the session and the user.
+func (v *accessTokenVerifier) session(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.Session, *domain.User, error) {
+	stmts := v.db.Statements()
+	session, err := stmts.GetSessionByID(ctx, v.projectID, claims.SessionID)
 	if err != nil && errors.Is(err, domain.ErrSessionNotFound()) {
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
 	}
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
 	}
 	if err != nil {
-		return nil, verifierFault(err, "failed to read the token's session")
+		return nil, nil, verifierFault(err, "failed to read the token's session")
 	}
 	if !sessionLasts(session, claims.Subject, now) {
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
 	}
-	return session, nil
+	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)
+	if err != nil {
+		return nil, nil, verifierFault(err, "failed to read the token's user")
+	}
+	if user == nil {
+		return nil, nil, domain.ErrTokenRevoked()
+	}
+	return session, user, nil
 }
 
 // grantSession checks the grant a token names: it still stands, is the
 // token's, has not expired, and its user is active (ADR 082, amendment of
 // 2026-12-03). The session the token was issued in ends nothing; it is
 // returned while it is active, so the token stands in it as before, and nil
-// once it has ended.
-func (v *accessTokenVerifier) grantSession(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.Session, error) {
-	res, err := v.db.Statements().GetRefreshGrantForVerification(ctx, v.projectID, claims.GrantID)
+// once it has ended. The user is returned beside it.
+func (v *accessTokenVerifier) grantSession(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.Session, *domain.User, error) {
+	stmts := v.db.Statements()
+	res, err := stmts.GetRefreshGrantForVerification(ctx, v.projectID, claims.GrantID)
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
 	}
 	if err != nil {
-		return nil, verifierFault(err, "failed to read the token's grant")
+		return nil, nil, verifierFault(err, "failed to read the token's grant")
 	}
 	grant := res.Grant
 	if grant.UserID != claims.Subject || grant.ClientID != claims.ClientID || grant.SessionID != claims.SessionID ||
 		!now.Before(grant.ExpiresAt) || !res.UserActive {
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
+	}
+	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)
+	if err != nil {
+		return nil, nil, verifierFault(err, "failed to read the token's user")
+	}
+	if user == nil {
+		return nil, nil, domain.ErrTokenRevoked()
 	}
 	if res.Session == nil || !res.SessionActive || !sessionHeaderLasts(res.Session, claims.Subject, now) {
-		return nil, nil
+		return nil, user, nil
 	}
-	return res.Session, nil
+	return res.Session, user, nil
 }
 
 // sessionHeaderLasts reports whether a lightweight session header (whose

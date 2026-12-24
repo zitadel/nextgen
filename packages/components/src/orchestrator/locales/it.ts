@@ -132,6 +132,10 @@ export const it: Locale = {
   "consent.required": "Seleziona almeno un permesso per consentire, oppure rifiuta.",
   "consent.offline_hint": "Togli la spunta per accedere di nuovo ogni volta che l'accesso scade.",
   "consent.scope.offline_access": "Restare connesso fino al termine della sessione",
+  "consent.scope.profile": "Il tuo nome e i dati del profilo",
+  "consent.scope.email": "Il tuo indirizzo email",
+  "consent.scope.address": "Il tuo indirizzo postale",
+  "consent.scope.phone": "Il tuo numero di telefono",
   "consent.action.accept": "Consenti",
   "consent.action.deny": "Nega",
   // Shown when the sign-in page was opened for an OAuth request that has

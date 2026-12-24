@@ -26,15 +26,16 @@ const (
 
 // ScopeAccessOf classifies scope by the naming rule `<group>.<verb>`: the
 // `.read` suffix is read, the `.delete` suffix is delete, and anything else
-// an API defines is change. Only an API's own declaration of a scope's
-// access is to override it (ADR 082, amendment of 2026-12-02); an
-// operation's markers never do, since they do not map onto the scopes that
-// gate them.
+// an API defines is change. A standard scope that releases claims
+// ([ClaimScopes]) reads the person's own data, so it is read. Only an API's
+// own declaration of a scope's access is to override it (ADR 082, amendment
+// of 2026-12-02); an operation's markers never do, since they do not map
+// onto the scopes that gate them.
 func ScopeAccessOf(scope string) ScopeAccess {
 	switch {
 	case scope == oidc.ScopeOfflineAccess:
 		return ScopeAccessOffline
-	case strings.HasSuffix(scope, ".read"):
+	case slices.Contains(ClaimScopes, scope), strings.HasSuffix(scope, ".read"):
 		return ScopeAccessRead
 	case strings.HasSuffix(scope, ".delete"):
 		return ScopeAccessDelete

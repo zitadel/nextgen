@@ -13,6 +13,9 @@ const (
 	SchemaAnnotationUnique = "x-unique"
 	// SchemaAnnotationAuthMethods configures the schema's auth methods.
 	SchemaAnnotationAuthMethods = "x-auth-methods"
+	// SchemaAnnotationClaim names the claim a property's value is released
+	// as (ADR 082 §6): the bare claim name, such as `given_name`.
+	SchemaAnnotationClaim = "x-claim"
 )
 
 // Values of the [SchemaAnnotationUnique] annotation.
