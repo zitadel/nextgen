@@ -1,5 +1,5 @@
 -- +goose Up
--- See the postgres peer (000083_project_link_target.sql).
+-- See the postgres peer (000085_project_link_target.sql).
 -- +goose StatementBegin
 ALTER TABLE projects ADD COLUMN link_target_origin TEXT;
 -- +goose StatementEnd
