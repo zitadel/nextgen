@@ -430,6 +430,16 @@ func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *doma
 		if !slices.Contains(allowed, SignInMethodPasskey) {
 			return nil, domain.ErrSignInMethodNotAllowed()
 		}
+		// A new passkey is stored, and may create its account, before the
+		// answer is worked out. The error stays out of err: the error analysis
+		// unions every assignment to a variable.
+		own, ownErr := s.provenMethods(ctx, attempt, allowed)
+		if ownErr != nil {
+			return nil, ownErr
+		}
+		if !slices.Contains(own, SignInMethodPasskey) {
+			return nil, domain.ErrSignInRefused(nil)
+		}
 		attempt, err = s.provePasskey(ctx, attempt, proof.Passkey)
 	case proof.Password != "":
 		if !slices.Contains(allowed, SignInMethodPassword) {
@@ -570,17 +580,13 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 	if err := s.attempts.CheckRequirements(ctx, attempt, false); err != nil {
 		return nil, err
 	}
-	// A login name alone proves nothing: narrowing on it would tell a stranger
-	// that somebody has it.
-	if proven := attempt.IsCompleted() || attempt.RequirementsUnmet; proven {
-		var err error
-		if allowed, err = s.ownMethods(ctx, attempt, allowed); err != nil {
-			return nil, err
-		}
+	allowed, err := s.provenMethods(ctx, attempt, allowed)
+	if err != nil {
+		return nil, err
 	}
 	// Only a verified passkey says whose it is, so what the person's own
 	// schema turned off is refused here, and again on every later call.
-	for _, check := range []domain.AuthCheckType{domain.AuthCheckTypePassword, domain.AuthCheckTypePasskey} {
+	for _, check := range []domain.AuthCheckType{domain.AuthCheckTypePassword, domain.AuthCheckTypePasskey, domain.AuthCheckTypePasskeyRegistration} {
 		if _, held := attempt.FactorByType(check); held && !slices.Contains(allowed, signInMethod(check)) {
 			return nil, domain.ErrSignInRefused(nil)
 		}
@@ -596,6 +602,9 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 	}
 
 	if sealed := attempt.WaitingUser(); sealed != "" {
+		if !slices.Contains(allowed, SignInMethodPasskey) {
+			return nil, domain.ErrSignInRefused(nil)
+		}
 		user, err := s.openWaitingUser(ctx, sealed)
 		if err != nil {
 			return nil, err
@@ -784,6 +793,24 @@ func allowedMethods(schemas []signInSchema) []string {
 	return allowed
 }
 
+// provenMethods narrows allowed to what the user schema behind the attempt
+// enables: the one of the account that waits for its passkey, or of the person a
+// check proved. A login name alone proves nothing, and narrowing on it would
+// tell a stranger that somebody has it.
+func (s *signInService) provenMethods(ctx context.Context, attempt *domain.AuthAttempt, allowed []string) ([]string, error) {
+	if sealed := attempt.WaitingUser(); sealed != "" {
+		user, err := s.openWaitingUser(ctx, sealed)
+		if err != nil {
+			return nil, err
+		}
+		return s.schemaMethods(ctx, attempt.ProjectID, user.SchemaURL, allowed)
+	}
+	if !attempt.IsCompleted() && !attempt.RequirementsUnmet {
+		return allowed, nil
+	}
+	return s.ownMethods(ctx, attempt, allowed)
+}
+
 // ownMethods narrows allowed to what the person's own user schema enables, once
 // the attempt knows who they are: another schema of the project may enable a
 // method theirs turned off.
@@ -792,15 +819,20 @@ func (s *signInService) ownMethods(ctx context.Context, attempt *domain.AuthAtte
 	if userID == "" {
 		return allowed, nil
 	}
-	stmts := s.db.Statements()
-	user, err := activeUser(ctx, stmts, attempt.ProjectID, userID)
+	user, err := activeUser(ctx, s.db.Statements(), attempt.ProjectID, userID)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to get the user who signs in")
 	}
 	if user == nil {
 		return nil, domain.ErrSignInRefused(nil)
 	}
-	enabled, err := pinnedSignInMethods(ctx, stmts, attempt.ProjectID, user.SchemaURL)
+	return s.schemaMethods(ctx, attempt.ProjectID, user.SchemaURL, allowed)
+}
+
+// schemaMethods narrows allowed to what one user schema enables, as the release
+// that serves the request has it.
+func (s *signInService) schemaMethods(ctx context.Context, projectID, schemaURL string, allowed []string) ([]string, error) {
+	enabled, err := pinnedSignInMethods(ctx, s.db.Statements(), projectID, schemaURL)
 	if err != nil {
 		return nil, err
 	}
@@ -831,7 +863,7 @@ func chooseUserSchema(schemas []signInSchema, name string) (signInSchema, error)
 }
 
 func signInMethod(check domain.AuthCheckType) string {
-	if check == domain.AuthCheckTypePasskey {
+	if check == domain.AuthCheckTypePasskey || check == domain.AuthCheckTypePasskeyRegistration {
 		return SignInMethodPasskey
 	}
 	return SignInMethodPassword
