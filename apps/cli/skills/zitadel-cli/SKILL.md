@@ -263,18 +263,14 @@ connected to it always reads the ones that match the server.
 - **Link target.** The link target is the login page a link opens when the
   server creates the link outside a browser request. `project get <project_id>`
   returns it as `link_target` (`origin` and `path`), or `null` when the project
-  has none. A project without a set link target uses a default: `/login` on
-  its primary origin that is not a loopback origin, when it has exactly one.
-  With none of those, the default is on its loopback primary origin, when it
-  has exactly one. Otherwise there is no default. Set a link target with
+  has none. A project has no default link target. Set a link target with
   `project update <project_id> --link-target-origin <url> --link-target-path <path>`:
   the origin must be a `primary` origin of the project, or the command fails
   with `E_VALIDATION` (`details.body.code` is `proj.link_target_invalid`, and
   `details.body.details.details.field` says which part was refused).
   Remove it with `project update <project_id> --set link_target:=null`, which
   asks first and needs `--force` when non-interactive. `project update` acts
-  as the signed-in person. `link_target` is the link target in effect: after
-  a removal, `project get` returns the default when the project has one.
+  as the signed-in person.
 - **Applications.** `zitadel application create` declares a confidential **web**
   Application under `.zitadel/applications/<slug>.json` (local project config;
   not `POST /projects/{project_id}/applications`). It takes `--env` / `--env-file` for

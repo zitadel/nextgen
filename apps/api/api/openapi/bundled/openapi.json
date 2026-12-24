@@ -4629,7 +4629,7 @@
         "x-zitadel-cli": "project update",
         "x-zitadel-availability": "both",
         "summary": "Update a project",
-        "description": "Updates a project's name, password hashing method or link target.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nSending `link_target: null` removes the project's link target, and the\ndefault is in effect again. A link target is rejected with\n`proj.link_target_invalid` when its origin is not a `primary` origin of\nthe project. Add the origin with `addProjectOrigin`\n(`POST /projects/{project_id}/origins`) first. The platform project cannot\nhave a link target, and a request that sets one is rejected with the same\ncode.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
+        "description": "Updates a project's name, password hashing method or link target.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nSending `link_target: null` removes the project's link target. A link\ntarget is rejected with `proj.link_target_invalid` when its origin is not\na `primary` origin of the project. Add the origin with `addProjectOrigin`\n(`POST /projects/{project_id}/origins`) first. The platform project cannot\nhave a link target, and a request that sets one is rejected with the same\ncode.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
         "tags": [
           "Projects"
         ],
@@ -5333,7 +5333,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-destructive": true,
         "summary": "Remove an origin pattern",
-        "description": "Removes one origin pattern from the project's origins.\n\nRequests from URLs only that pattern admitted are refused from then on.\nLive previews and deployment history are untouched. Removing the last\npattern leaves an empty list, which admits no origin except a loopback\norigin.\nRemoving a pattern that is already absent is idempotent and answers `204`.\n\nA pattern that the project's link target uses is refused with\n`origin.used_by_link_target`. Change the link target or remove it with\n`updateProject` (`PATCH /projects/{project_id}`), then remove the pattern.\nThe default link target does not block a removal.\n\nThe body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.\n",
+        "description": "Removes one origin pattern from the project's origins.\n\nRequests from URLs only that pattern admitted are refused from then on.\nLive previews and deployment history are untouched. Removing the last\npattern leaves an empty list, which admits no origin except a loopback\norigin.\nRemoving a pattern that is already absent is idempotent and answers `204`.\n\nA pattern that the project's link target uses is refused with\n`origin.used_by_link_target`. Change the link target or remove it with\n`updateProject` (`PATCH /projects/{project_id}`), then remove the pattern.\n\nThe body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.\n",
         "tags": [
           "Projects"
         ],
@@ -18233,7 +18233,7 @@
         "operationId": "updatePlatform",
         "x-zitadel-availability": "platform",
         "summary": "Update the platform",
-        "description": "Updates a project's name, password hashing method or link target.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nSending `link_target: null` removes the project's link target, and the\ndefault is in effect again. A link target is rejected with\n`proj.link_target_invalid` when its origin is not a `primary` origin of\nthe project. Add the origin with `addProjectOrigin`\n(`POST /projects/{project_id}/origins`) first. The platform project cannot\nhave a link target, and a request that sets one is rejected with the same\ncode.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n\nThe platform's own `updateProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Updates a project's name, password hashing method or link target.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nSending `link_target: null` removes the project's link target. A link\ntarget is rejected with `proj.link_target_invalid` when its origin is not\na `primary` origin of the project. Add the origin with `addProjectOrigin`\n(`POST /projects/{project_id}/origins`) first. The platform project cannot\nhave a link target, and a request that sets one is rejected with the same\ncode.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n\nThe platform's own `updateProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -18391,7 +18391,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-destructive": true,
         "summary": "Remove an origin pattern on the platform",
-        "description": "Removes one origin pattern from the project's origins.\n\nRequests from URLs only that pattern admitted are refused from then on.\nLive previews and deployment history are untouched. Removing the last\npattern leaves an empty list, which admits no origin except a loopback\norigin.\nRemoving a pattern that is already absent is idempotent and answers `204`.\n\nA pattern that the project's link target uses is refused with\n`origin.used_by_link_target`. Change the link target or remove it with\n`updateProject` (`PATCH /projects/{project_id}`), then remove the pattern.\nThe default link target does not block a removal.\n\nThe body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.\n\nThe platform's own `removeProjectOrigin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Removes one origin pattern from the project's origins.\n\nRequests from URLs only that pattern admitted are refused from then on.\nLive previews and deployment history are untouched. Removing the last\npattern leaves an empty list, which admits no origin except a loopback\norigin.\nRemoving a pattern that is already absent is idempotent and answers `204`.\n\nA pattern that the project's link target uses is refused with\n`origin.used_by_link_target`. Change the link target or remove it with\n`updateProject` (`PATCH /projects/{project_id}`), then remove the pattern.\n\nThe body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.\n\nThe platform's own `removeProjectOrigin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -31197,7 +31197,7 @@
             ]
           },
           "link_target": {
-            "description": "The link target in effect: the login page that a link opens when the\nserver creates the link outside a browser request. Null when no link\ntarget is in effect.\n\nWhen no link target was set, the default is the path `/login` on one\nof the project's primary origins. The origin depends on how many\nprimary origins are not loopback origins:\n\n- Exactly one: the default is on that origin.\n- Two or more: there is no default.\n- None: the project is likely in local development. The default is\n  on its loopback primary origin, such as `http://localhost:3000`,\n  if it has exactly one. Otherwise there is no default.\n\nThe platform project has no link target.\n",
+            "description": "The login page that a link opens when the server creates the link\noutside a browser request. Null when no link target was set. A project\nhas no default link target.\n\nThe platform project has no link target.\n",
             "oneOf": [
               {
                 "$ref": "#/components/schemas/link-target"
@@ -34621,7 +34621,7 @@
             ]
           },
           "link_target": {
-            "description": "The login page that a link opens when the server creates the link\noutside a browser request. Send both `origin` and `path`. Send `null`\nto remove the link target and use the default again. Leave the field\nout to keep the current link target.\n",
+            "description": "The login page that a link opens when the server creates the link\noutside a browser request. Send both `origin` and `path`. Send `null`\nto remove the link target. Leave the field out to keep the current\nlink target.\n",
             "oneOf": [
               {
                 "$ref": "#/components/schemas/link-target"

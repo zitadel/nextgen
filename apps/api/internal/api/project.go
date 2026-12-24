@@ -386,7 +386,7 @@ func mapQueryProjectsToService(projectID string, req *api.QueryProjectsRequest) 
 }
 
 func linkTargetResponse(project *domain.Project) api.OptNilLinkTarget {
-	target := project.LinkTargetInEffect()
+	target := project.LinkTarget
 	if target == nil {
 		var none api.OptNilLinkTarget
 		none.SetToNull()

@@ -96545,8 +96545,8 @@ type PatchProjectRequest struct {
 	// and go back to the server default. Leave the field out to keep whatever the project has.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
 	// The login page that a link opens when the server creates the link outside a browser request. Send
-	// both `origin` and `path`. Send `null` to remove the link target and use the default again. Leave the
-	// field out to keep the current link target.
+	// both `origin` and `path`. Send `null` to remove the link target. Leave the field out to keep the
+	// current link target.
 	LinkTarget OptNilLinkTarget `json:"link_target"`
 }
 
@@ -101935,16 +101935,8 @@ type ProjectDetailResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
-	// The link target in effect: the login page that a link opens when the server creates the link outside
-	// a browser request. Null when no link target is in effect.
-	//
-	// When no link target was set, the default is the path `/login` on one of the project's primary
-	// origins. The origin depends on how many primary origins are not loopback origins:
-	//
-	//  - Exactly one: the default is on that origin.
-	//  - Two or more: there is no default.
-	//  - None: the project is likely in local development. The default is on its loopback primary origin,
-	//    such as `http://localhost:3000`, if it has exactly one. Otherwise there is no default.
+	// The login page that a link opens when the server creates the link outside a browser request. Null
+	// when no link target was set. A project has no default link target.
 	//
 	// The platform project has no link target.
 	LinkTarget OptNilLinkTarget `json:"link_target"`
@@ -102504,16 +102496,8 @@ type ProjectResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
-	// The link target in effect: the login page that a link opens when the server creates the link outside
-	// a browser request. Null when no link target is in effect.
-	//
-	// When no link target was set, the default is the path `/login` on one of the project's primary
-	// origins. The origin depends on how many primary origins are not loopback origins:
-	//
-	//  - Exactly one: the default is on that origin.
-	//  - Two or more: there is no default.
-	//  - None: the project is likely in local development. The default is on its loopback primary origin,
-	//    such as `http://localhost:3000`, if it has exactly one. Otherwise there is no default.
+	// The login page that a link opens when the server creates the link outside a browser request. Null
+	// when no link target was set. A project has no default link target.
 	//
 	// The platform project has no link target.
 	LinkTarget OptNilLinkTarget `json:"link_target"`

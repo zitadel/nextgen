@@ -17,8 +17,8 @@ properties:
     description: |
       The login page that a link opens when the server creates the link
       outside a browser request. Send both `origin` and `path`. Send `null`
-      to remove the link target and use the default again. Leave the field
-      out to keep the current link target.
+      to remove the link target. Leave the field out to keep the current
+      link target.
     oneOf:
       - $ref: ../link-target.yaml
       - type: 'null'

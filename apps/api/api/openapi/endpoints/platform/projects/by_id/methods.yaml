@@ -67,10 +67,9 @@ patch:
     method rewrites no stored password: each moves to the new method when its
     owner next signs in or sets a new password.
 
-    Sending `link_target: null` removes the project's link target, and the
-    default is in effect again. A link target is rejected with
-    `proj.link_target_invalid` when its origin is not a `primary` origin of
-    the project. Add the origin with `addProjectOrigin`
+    Sending `link_target: null` removes the project's link target. A link
+    target is rejected with `proj.link_target_invalid` when its origin is not
+    a `primary` origin of the project. Add the origin with `addProjectOrigin`
     (`POST /projects/{project_id}/origins`) first. The platform project cannot
     have a link target, and a request that sets one is rejected with the same
     code.

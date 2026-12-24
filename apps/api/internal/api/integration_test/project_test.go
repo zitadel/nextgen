@@ -653,7 +653,7 @@ func TestPatchProjectLinkTarget(t *testing.T) {
 		require.NoError(t, err)
 		cleared, ok := got.(*api.ProjectDetailResponse)
 		require.True(t, ok, helpers.MustMarshal(t, got))
-		assert.True(t, cleared.LinkTarget.IsNull(), "two primary origins have no default")
+		assert.True(t, cleared.LinkTarget.IsNull())
 
 		removed := removeAdminOrigin(t)
 		_, ok = removed.(*api.RemoveProjectOriginNoContent)

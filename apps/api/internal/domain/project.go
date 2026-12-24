@@ -106,7 +106,7 @@ type Project struct {
 	// runs on until an admin chooses otherwise. See [PasswordHashPolicy].
 	PasswordHashPolicy *PasswordHashPolicy
 	// LinkTarget is the link target stored on the project. Nil means none
-	// was set. Read the one in effect with [Project.LinkTargetInEffect].
+	// was set: a project has no default link target.
 	LinkTarget *LinkTarget
 	// OwningTeamID is the team that owns the project (ADR 054 §2), empty
 	// while none does. Read only when a project read asks for it.

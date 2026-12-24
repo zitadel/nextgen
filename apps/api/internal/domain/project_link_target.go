@@ -7,8 +7,6 @@ import (
 	"github.com/zitadel/nextgen/internal/httputil"
 )
 
-const defaultLinkTargetPath = "/login"
-
 func ErrProjectLinkTargetInvalid() Error {
 	return newError(PrefixProject.ErrorCodePrefix("link_target_invalid"), "the link target is invalid", nil, nil)
 }
@@ -36,37 +34,6 @@ func NewLinkTarget(origin, path string, projectOrigins []Origin) (*LinkTarget, e
 		return nil, linkTargetInvalid("path", "the link target path is not a valid path")
 	}
 	return &LinkTarget{Origin: normalized, Path: path}, nil
-}
-
-// LinkTargetInEffect returns the link target set on the project, or the
-// default when none was set. It returns nil when no link target is in effect.
-// p.Origins must be loaded.
-func (p *Project) LinkTargetInEffect() *LinkTarget {
-	if p.LinkTarget != nil {
-		return p.LinkTarget
-	}
-	// The platform project's login is the Console's, which is not at /login.
-	if p.ID == PlatformProjectID {
-		return nil
-	}
-	var public, loopback []string
-	for _, o := range p.Origins {
-		switch {
-		case o.Kind != OriginKindPrimary:
-		case IsLoopbackOrigin(o.Pattern):
-			loopback = append(loopback, o.Pattern)
-		default:
-			public = append(public, o.Pattern)
-		}
-	}
-	candidates := public
-	if len(public) == 0 {
-		candidates = loopback
-	}
-	if len(candidates) != 1 {
-		return nil
-	}
-	return &LinkTarget{Origin: candidates[0], Path: defaultLinkTargetPath}
 }
 
 func linkTargetInvalid(field, message string) Error {

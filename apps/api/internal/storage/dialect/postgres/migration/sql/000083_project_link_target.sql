@@ -1,7 +1,7 @@
 -- +goose Up
 -- The link target set on a project (ADR 081 §4): one of its primary origins
 -- and a login path. The two are written together. NULL in both is "none was
--- set", which is what makes the default apply.
+-- set".
 --
 -- A nullable column without a default changes only the catalog.
 ALTER TABLE zitadel_nextgen.projects
