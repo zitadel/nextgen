@@ -103,7 +103,7 @@ From the repository root, signed in with `gcloud` to `zitadel-cloud-preview`:
    ```
 
 6. Through the load balancer: `us1` is listed once it has joined, and takes a
-   project. Only a signed-in person chooses a residency.
+   project. Every create names its residency.
 
    ```sh
    curl -fsS "$URL/api/v1/platform/residencies"
