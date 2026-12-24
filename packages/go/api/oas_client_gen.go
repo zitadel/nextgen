@@ -4470,12 +4470,15 @@ type Invoker interface {
 	// `query` that is the `id` of a resource of a requested type finds that one. A schema and a flow
 	// definition are found at their newest revision.
 	//
-	// `project_id` names the project to search. Without it, a project secret searches its own project, and
-	// a console session searches the projects the person can act on: the ones `listMyProjects`
-	// (`GET /users/me/projects`) lists, at most the newest 10 by when each was created (`order=desc`).
-	// `searched_project_ids` names the projects a search read, so an empty result says where nothing was
-	// found. `more_projects` says the person can act on more than that; search one of the others by naming
-	// it. A caller with access to part of a project finds only what that access covers.
+	// `project_id` names the project to search. On a deployment with regions it works only for a project
+	// the platform's own region keeps, and answers `421` `cell.misdirected` for any other: `searchProject`
+	// (`POST /projects/{project_id}/search`) searches every project. Without it, a project secret searches
+	// its own project, and a console session searches the projects the person can act on: the ones
+	// `listMyProjects` (`GET /users/me/projects`) lists, at most the newest 10 by when each was created
+	// (`order=desc`). `searched_project_ids` names the projects a search read, so an empty result says
+	// where nothing was found. `more_projects` says the person can act on more than that; search one of
+	// the others with `searchProject` (`POST /projects/{project_id}/search`). A caller with access to part
+	// of a project finds only what that access covers.
 	//
 	// Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 	// preview secret is refused, as on every management operation. An access token issued for a person
@@ -43913,12 +43916,15 @@ func (c *Client) sendRotatePlatformApplicationClientSecret(ctx context.Context, 
 // `query` that is the `id` of a resource of a requested type finds that one. A schema and a flow
 // definition are found at their newest revision.
 //
-// `project_id` names the project to search. Without it, a project secret searches its own project, and
-// a console session searches the projects the person can act on: the ones `listMyProjects`
-// (`GET /users/me/projects`) lists, at most the newest 10 by when each was created (`order=desc`).
-// `searched_project_ids` names the projects a search read, so an empty result says where nothing was
-// found. `more_projects` says the person can act on more than that; search one of the others by naming
-// it. A caller with access to part of a project finds only what that access covers.
+// `project_id` names the project to search. On a deployment with regions it works only for a project
+// the platform's own region keeps, and answers `421` `cell.misdirected` for any other: `searchProject`
+// (`POST /projects/{project_id}/search`) searches every project. Without it, a project secret searches
+// its own project, and a console session searches the projects the person can act on: the ones
+// `listMyProjects` (`GET /users/me/projects`) lists, at most the newest 10 by when each was created
+// (`order=desc`). `searched_project_ids` names the projects a search read, so an empty result says
+// where nothing was found. `more_projects` says the person can act on more than that; search one of
+// the others with `searchProject` (`POST /projects/{project_id}/search`). A caller with access to part
+// of a project finds only what that access covers.
 //
 // Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 // preview secret is refused, as on every management operation. An access token issued for a person

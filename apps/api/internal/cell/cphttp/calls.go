@@ -1,6 +1,7 @@
 package cphttp
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -107,12 +108,17 @@ func (h claimHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, domain.ErrRequestInvalid().Code, "the claim names no credential or no project")
 		return
 	}
+	endpoint := cmp.Or(req.Endpoint, cell.EndpointAPI)
+	if endpoint != cell.EndpointAPI && endpoint != cell.EndpointMCP {
+		writeError(w, http.StatusBadRequest, domain.ErrRequestInvalid().Code, "the claim names an unknown endpoint")
+		return
+	}
 	if named, ok := domain.ProjectCell(req.Project.ProjectID); !ok || named != caller {
 		writeError(w, http.StatusForbidden, cell.ErrCodeNotPlaced, "the project is not placed on the calling cell")
 		return
 	}
 	answer, err := h.authority.Authorize(r.Context(), cell.AuthorizeRequest{
-		Credential: req.Credential, Endpoint: cell.EndpointAPI, ClientAddress: req.ClientAddress,
+		Credential: req.Credential, Endpoint: endpoint, ClientAddress: req.ClientAddress,
 	})
 	if err != nil {
 		writeCallError(w, err)

@@ -234,6 +234,7 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
 	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 	stmts.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: "team_1"}, nil)
+	stmts.EXPECT().LockActiveTeam(gomock.Any(), claimPlatformProjID, "team_1").Return(nil)
 	stmts.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 		Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, "team_1", "usr_1")}, nil)
 	stmts.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)
@@ -480,6 +481,7 @@ func TestClaimService_Complete(t *testing.T) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
+				s.EXPECT().LockActiveTeam(gomock.Any(), claimPlatformProjID, teamID).Return(nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
 				s.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)
@@ -621,6 +623,7 @@ func TestClaimService_Complete(t *testing.T) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
+				s.EXPECT().LockActiveTeam(gomock.Any(), claimPlatformProjID, teamID).Return(nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamRoleAssignment(claimPlatformProjID, teamID, "usr_1", domain.ProjectRoleViewer)}, nil)
 			},
@@ -632,6 +635,7 @@ func TestClaimService_Complete(t *testing.T) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
+				s.EXPECT().LockActiveTeam(gomock.Any(), claimPlatformProjID, teamID).Return(nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
 				s.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(database.NewNoRowFoundError(nil))
@@ -647,6 +651,7 @@ func TestClaimService_Complete(t *testing.T) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
+				s.EXPECT().LockActiveTeam(gomock.Any(), claimPlatformProjID, teamID).Return(nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
 				s.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)
@@ -665,6 +670,7 @@ func TestClaimService_Complete(t *testing.T) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(t, future), nil)
 				unclaimedProjectStmts(s)
 				s.EXPECT().GetPersonalTeamForUser(gomock.Any(), claimPlatformProjID, "usr_1").Return(&domain.Team{ID: teamID}, nil)
+				s.EXPECT().LockActiveTeam(gomock.Any(), claimPlatformProjID, teamID).Return(nil)
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
 				s.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)

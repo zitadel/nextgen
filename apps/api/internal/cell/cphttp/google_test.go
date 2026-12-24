@@ -1,12 +1,15 @@
 package cphttp
 
 import (
+	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -82,6 +85,82 @@ func TestGoogleIDTokenTransportSetsTheServerlessHeaderAndKeepsTheRest(t *testing
 		if h.Get("Authorization") != "Bearer the-users" || h.Get("X-Zitadel-Cell-Assertion") != "signed" {
 			t.Errorf("request %d: the request's own headers changed: %v", i, h)
 		}
+	}
+}
+
+// One caller's stalled refresh holds no other past its own deadline, and what
+// it fetches in the end serves the next call.
+func TestAStalledIDTokenRefreshHoldsNoCallerPastItsDeadline(t *testing.T) {
+	answer := make(chan struct{})
+	var asked atomic.Int32
+	meta := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n := asked.Add(1)
+		<-answer
+		_, _ = io.WriteString(w, idToken(int(n), time.Now().Add(time.Hour)))
+	}))
+	t.Cleanup(meta.Close)
+	var released sync.Once
+	release := func() { released.Do(func() { close(answer) }) }
+	t.Cleanup(release)
+	transport := NewGoogleIDTokenTransport("https://platform.run.app", nil)
+	transport.Metadata = meta.URL
+
+	first := make(chan error, 1)
+	go func() {
+		_, err := transport.idToken(t.Context())
+		first <- err
+	}()
+	for asked.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+	if _, err := transport.idToken(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("the second caller's err = %v, want its deadline", err)
+	}
+	if waited := time.Since(started); waited > 5*time.Second {
+		t.Errorf("the second caller waited %s, past its deadline of 20ms", waited)
+	}
+
+	release()
+	if err := <-first; err != nil {
+		t.Errorf("the first caller: %v", err)
+	}
+	if _, err := transport.idToken(t.Context()); err != nil {
+		t.Errorf("the next caller: %v", err)
+	}
+	if asked.Load() != 1 {
+		t.Errorf("asked the metadata server %d times, want once for all three", asked.Load())
+	}
+}
+
+// The request for a token outlives the caller that started it.
+func TestTheCallerThatStartedARefreshMayLeave(t *testing.T) {
+	answer := make(chan struct{})
+	var asked atomic.Int32
+	meta := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n := asked.Add(1)
+		<-answer
+		_, _ = io.WriteString(w, idToken(int(n), time.Now().Add(time.Hour)))
+	}))
+	t.Cleanup(meta.Close)
+	transport := NewGoogleIDTokenTransport("https://platform.run.app", nil)
+	transport.Metadata = meta.URL
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	_, err := transport.idToken(ctx)
+	close(answer)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("err = %v, want the caller's deadline", err)
+	}
+	if _, err := transport.idToken(t.Context()); err != nil {
+		t.Errorf("the next caller: %v", err)
+	}
+	if asked.Load() != 1 {
+		t.Errorf("asked the metadata server %d times, want once", asked.Load())
 	}
 }
 

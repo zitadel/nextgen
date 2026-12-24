@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 )
 
 // PlatformAuthGoogle is the cell.platform_auth (NEXTGEN_CELL_PLATFORM_AUTH)
@@ -46,6 +48,10 @@ func PlatformTransport(auth, platformURL string, base http.RoundTripper) (http.R
 // GCE_METADATA_HOST replaces, as in Google's own client libraries.
 const metadataHost = "metadata.google.internal"
 
+// idTokenTimeout bounds one request for an ID token. It is no caller's
+// deadline: several callers wait for the same request, each until its own.
+const idTokenTimeout = 10 * time.Second
+
 // idTokenEarly is how long before its expiry an ID token is replaced.
 const idTokenEarly = 5 * time.Minute
 
@@ -62,6 +68,9 @@ type GoogleIDTokenTransport struct {
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
 
+	// refresh is the one request to the metadata server under way, which
+	// every caller without a good token waits for.
+	refresh singleflight.Group
 	mu      sync.Mutex
 	token   string
 	expires time.Time
@@ -103,19 +112,45 @@ func (t *GoogleIDTokenTransport) now() time.Time {
 }
 
 // idToken is the kept token while it is good for idTokenEarly more, else a
-// new one from the metadata server.
+// new one from the metadata server. Callers share the request for a new one,
+// and each stops waiting when its ctx ends; the request goes on for the
+// others and for the next call.
 func (t *GoogleIDTokenTransport) idToken(ctx context.Context) (string, error) {
+	if token, ok := t.kept(); ok {
+		return token, nil
+	}
+	refreshed := t.refresh.DoChan("", func() (any, error) {
+		// Another caller's request may have ended since this one looked.
+		if token, ok := t.kept(); ok {
+			return token, nil
+		}
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), idTokenTimeout)
+		defer cancel()
+		token, expires, err := t.fetch(ctx)
+		if err != nil {
+			return "", err
+		}
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		t.token, t.expires = token, expires
+		return token, nil
+	})
+	select {
+	case result := <-refreshed:
+		if result.Err != nil {
+			return "", result.Err
+		}
+		return result.Val.(string), nil
+	case <-ctx.Done():
+		return "", fmt.Errorf("cphttp: an ID token for the platform: %w", context.Cause(ctx))
+	}
+}
+
+// kept is the kept token, while it is good for idTokenEarly more.
+func (t *GoogleIDTokenTransport) kept() (string, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.token != "" && t.now().Add(idTokenEarly).Before(t.expires) {
-		return t.token, nil
-	}
-	token, expires, err := t.fetch(ctx)
-	if err != nil {
-		return "", err
-	}
-	t.token, t.expires = token, expires
-	return token, nil
+	return t.token, t.token != "" && t.now().Add(idTokenEarly).Before(t.expires)
 }
 
 // fetch asks the metadata server for an ID token of the instance's service

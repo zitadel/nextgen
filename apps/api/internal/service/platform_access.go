@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -172,6 +173,14 @@ func (a PlatformAccess) HoldingTeamFor(ctx context.Context, stmts AllStatements,
 		}
 		return nil, err
 	}
+	// Held active until the caller's transaction has granted it the project,
+	// as TeamToHold holds a named team.
+	if err := stmts.LockActiveTeam(ctx, a.platformProjectID, team.ID); err != nil {
+		if isNoRowFound(err) {
+			return nil, personalTeamRefusal(ctx, stmts, a.platformProjectID, userID)
+		}
+		return nil, err
+	}
 	if err := requirePersonalTeamAdmin(ctx, stmts, a.platformProjectID, team.ID, userID); err != nil {
 		return nil, err
 	}
@@ -185,37 +194,42 @@ func (a PlatformAccess) HoldingTeamFor(ctx context.Context, stmts AllStatements,
 // (missing, of another project, deactivated, or one they neither belong to
 // nor hold a role on) is domain.ErrTeamNotFound (TeamNotHoldableMessage), and one they see without
 // admin is domain.ErrTeamAdminRequired (domain.ChooseTeamToHold).
+//
+// stmts are a transaction's, the one that then calls Hold: the team is held
+// active until it ends, so deleting the team waits for the grant and is
+// refused (domain.ErrTeamOwnsProject), or is waited for and refuses this.
 func (a PlatformAccess) TeamToHold(ctx context.Context, stmts AllStatements, userID, teamID string) (*domain.Team, error) {
 	if teamID == "" {
 		return a.HoldingTeamFor(ctx, stmts, userID)
 	}
-	team, err := stmts.GetTeamByID(ctx, a.platformProjectID, teamID)
-	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+	if err := stmts.LockActiveTeam(ctx, a.platformProjectID, teamID); err != nil {
+		if isNoRowFound(err) {
 			return nil, domain.ErrTeamNotFound().WithMessage(domain.TeamNotHoldableMessage)
 		}
 		return nil, err
 	}
-	var candidates []domain.HoldableTeam
-	if team.Status == domain.TeamStatusActive {
-		held, err := stmts.ListAuthzAssignments(ctx, a.platformProjectID, domain.AuthzPrincipalTypeUser, userID, false)
-		if err != nil {
+	team, err := stmts.GetTeamByID(ctx, a.platformProjectID, teamID)
+	if err != nil {
+		return nil, err
+	}
+	held, err := stmts.ListAuthzAssignments(ctx, a.platformProjectID, domain.AuthzPrincipalTypeUser, userID, false)
+	if err != nil {
+		return nil, err
+	}
+	role := heldTeamRole(held, team.ID, time.Now())
+	member := role != ""
+	if !member {
+		membership, err := stmts.GetTeamMembership(ctx, a.platformProjectID, teamID, userID)
+		switch {
+		case err == nil:
+			member = membership.Status == domain.MembershipStatusActive
+		case !isNoRowFound(err):
 			return nil, err
 		}
-		role := heldTeamRole(held, team.ID, time.Now())
-		member := role != ""
-		if !member {
-			membership, err := stmts.GetTeamMembership(ctx, a.platformProjectID, teamID, userID)
-			switch {
-			case err == nil:
-				member = membership.Status == domain.MembershipStatusActive
-			case !isNoRowFound(err):
-				return nil, err
-			}
-		}
-		if member {
-			candidates = append(candidates, domain.HoldableTeam{ID: team.ID, Admin: role == domain.ProjectRoleAdmin})
-		}
+	}
+	var candidates []domain.HoldableTeam
+	if member {
+		candidates = append(candidates, domain.HoldableTeam{ID: team.ID, Admin: role == domain.ProjectRoleAdmin})
 	}
 	if _, err := domain.ChooseTeamToHold(candidates, teamID); err != nil {
 		return nil, err
@@ -223,11 +237,16 @@ func (a PlatformAccess) TeamToHold(ctx context.Context, stmts AllStatements, use
 	return team, nil
 }
 
+// holdableTeamsPage is how many teams one statement of HoldableTeams reads.
+const holdableTeamsPage = 500
+
 // HoldableTeams are the active teams of the platform userID sees, as
 // TeamToHold sees them (an active membership or a role on the team), with
 // whether they admin each: the teams a create of theirs may name to hold its
 // project (ADR 054 §7). The platform answers a cell with them, so the cell
 // refuses the team as TeamToHold would, before anything exists (ADR 103 §11).
+// The cell waits for the answer, so it takes three statements for a person of
+// up to holdableTeamsPage teams, and one more for each page beyond.
 func (a PlatformAccess) HoldableTeams(ctx context.Context, stmts AllStatements, userID string) ([]domain.HoldableTeam, error) {
 	memberships, err := stmts.ListTeamMemberships(ctx, &database.ListOptions[domain.TeamMembershipField]{
 		Filter: database.And(
@@ -249,34 +268,45 @@ func (a PlatformAccess) HoldableTeams(ctx context.Context, stmts AllStatements, 
 	if err != nil {
 		return nil, err
 	}
+	// Every team the person sees, and whether they admin it.
 	now := time.Now()
-	var seen []string
+	admins := make(map[string]bool, len(memberships.Items))
 	for _, membership := range memberships.Items {
-		seen = append(seen, membership.TeamID)
+		admins[membership.TeamID] = false
 	}
 	for _, asgn := range held {
-		if asgn.ObjectType == domain.AuthzObjectTypeTeam && asgn.ScopeTeamID != nil && heldTeamRole(held, *asgn.ScopeTeamID, now) != "" {
-			seen = append(seen, *asgn.ScopeTeamID)
-		}
-	}
-	slices.Sort(seen)
-	seen = slices.Compact(seen)
-	teams := make([]domain.HoldableTeam, 0, len(seen))
-	for _, teamID := range seen {
-		team, err := stmts.GetTeamByID(ctx, a.platformProjectID, teamID)
-		if err != nil {
-			if isNoRowFound(err) {
-				continue
-			}
-			return nil, err
-		}
-		if team.Status != domain.TeamStatusActive {
+		if asgn.ScopeTeamID == nil {
 			continue
 		}
-		teams = append(teams, domain.HoldableTeam{
-			ID:    team.ID,
-			Admin: heldTeamRole(held, team.ID, now) == domain.ProjectRoleAdmin,
+		for _, role := range domain.ProjectRoles {
+			if asgn.HoldsTeamRole(*asgn.ScopeTeamID, role, now) {
+				admins[*asgn.ScopeTeamID] = admins[*asgn.ScopeTeamID] || role == domain.ProjectRoleAdmin
+			}
+		}
+	}
+	teams := make([]domain.HoldableTeam, 0, len(admins))
+	// The person's own teams, not a list the caller reads.
+	listCtx := WithAuthzListUnrestricted(ctx)
+	for ids := range slices.Chunk(slices.Sorted(maps.Keys(admins)), holdableTeamsPage) {
+		active, err := stmts.ListTeams(listCtx, &database.ListOptions[domain.TeamField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.TeamFieldProjectID), a.platformProjectID),
+				database.Equal(database.Col(domain.TeamFieldStatus), domain.TeamStatusActive.String()),
+				database.Or(equalIDFilters(domain.TeamFieldID, ids)...),
+			),
+			Pagination: database.Page[domain.TeamField]{
+				OrderBy: database.OrderBy[domain.TeamField]{
+					Columns:   []database.Column[domain.TeamField]{database.Col(domain.TeamFieldID)},
+					Direction: database.OrderAsc,
+				},
+			},
 		})
+		if err != nil {
+			return nil, err
+		}
+		for _, team := range active.Items {
+			teams = append(teams, domain.HoldableTeam{ID: team.ID, Admin: admins[team.ID]})
+		}
 	}
 	return teams, nil
 }

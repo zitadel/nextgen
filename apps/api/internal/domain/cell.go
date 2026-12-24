@@ -186,6 +186,30 @@ func ErrProjectOfAnotherCell(cellID string) Error {
 		WithDetails(MisdirectedDetails{ServedBy: ServedByCell, CellID: cellID})
 }
 
+// ErrSearchOfAnotherCell is [ErrProjectOfAnotherCell] for a search naming
+// projectID in its query, on a path no cell serves: the project is searched
+// at its own path, which the edge routes to cellID.
+func ErrSearchOfAnotherCell(cellID, projectID string) Error {
+	return ErrCellMisdirected().
+		WithMessage("This project is served by the cell " + cellID + ", which its id names, and is searched at its own path: send the same body to POST /projects/" + projectID + "/search (searchProject).").
+		WithDetails(MisdirectedDetails{ServedBy: ServedByCell, CellID: cellID})
+}
+
+// ErrSecretOfAnotherCell is [ErrCellMisdirected] for a project secret that
+// lists or searches its own project, which cellID holds. prefixed says
+// whether the secret starts with its cell ([CellSecretPrefix]): the edge
+// routes only such a one, and any secret of the project takes the prefix.
+func ErrSecretOfAnotherCell(cellID string, prefixed bool) Error {
+	message := "This secret's project is served by the cell " + cellID + ", which alone can open it: send the request there."
+	if !prefixed {
+		message = "This secret's project is served by the cell " + cellID + ", and the secret does not start with its cell, so the request was not sent there. Put " +
+			CellSecretPrefix + cellID + "_ in front of the secret, and use it like that from now on."
+	}
+	return ErrCellMisdirected().
+		WithMessage(message).
+		WithDetails(MisdirectedDetails{ServedBy: ServedByCell, CellID: cellID})
+}
+
 // ErrServedByPlatform is [ErrCellMisdirected] for a path only the platform
 // serves, sent to a cell.
 func ErrServedByPlatform() Error {

@@ -47,6 +47,8 @@ var databases []database
 type recordingAuthority struct {
 	asked  atomic.Int32
 	people sync.Map
+	// endpoint is the one the last question named.
+	endpoint atomic.Value
 }
 
 // refusedCredential is the credential recordingAuthority refuses.
@@ -54,6 +56,7 @@ const refusedCredential = "zpat_refused"
 
 func (a *recordingAuthority) Authorize(_ context.Context, req cell.AuthorizeRequest) (*cell.Answer, error) {
 	a.asked.Add(1)
+	a.endpoint.Store(req.Endpoint)
 	if req.Credential == refusedCredential {
 		return nil, cell.ErrRefused
 	}

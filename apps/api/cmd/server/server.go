@@ -1025,7 +1025,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 			ProjectOf:            func(r *http.Request) string { return r.PathValue("project_id") },
 			AuthorizationServers: []string{oauth.PlatformIssuer(publicBase)},
 			Scopes:               api.PersonScopes,
-			Sets:                 mcpToolSets,
+			Sets:                 projectMCPToolSets,
 		}
 	}
 
@@ -1948,7 +1948,13 @@ func endpointAudience(publicBase *url.URL) string {
 // from the embedded document on the first request for an endpoint's
 // metadata.
 var mcpToolSets = sync.OnceValues(func() ([]string, error) {
-	return mcp.ToolSets(openapibundled.Reader())
+	return mcp.ToolSets(openapibundled.Reader(), nil)
+})
+
+// projectMCPToolSets are the tool sets a URL below a project's own MCP
+// endpoint may name: those of the operations the endpoint serves.
+var projectMCPToolSets = sync.OnceValues(func() ([]string, error) {
+	return mcp.ToolSets(openapibundled.Reader(), cellServes)
 })
 
 // muxMount puts one more handler on the server's mux. chain is the API's

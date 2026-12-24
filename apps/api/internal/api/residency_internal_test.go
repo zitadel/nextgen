@@ -196,7 +196,7 @@ func TestCreateOnCellWhenTheClaimFails(t *testing.T) {
 			claims := servicemocks.NewMockClaimService(ctrl)
 			project := &domain.Project{ID: "proj_us1_new"}
 			projects.EXPECT().Create(gomock.Any(), "Acme", gomock.Any(), true).Return(project, nil)
-			claims.EXPECT().ClaimCreated(gomock.Any(), project, "token", "", tt.teamID).Return(nil, domain.ErrPlatformUnavailable())
+			claims.EXPECT().ClaimCreated(gomock.Any(), project, "token", cell.EndpointAPI, "", tt.teamID).Return(nil, domain.ErrPlatformUnavailable())
 			if tt.dropped {
 				projects.EXPECT().Delete(gomock.Any(), project.ID).Return(nil)
 			}

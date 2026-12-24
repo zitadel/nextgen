@@ -705,8 +705,11 @@ func TestToolCallSaysWhereAnotherResidencysProjectIsCreated(t *testing.T) {
 	assert.True(t, result.IsError)
 	require.Len(t, api.requests(), 1)
 	assert.Equal(t, apiPrefix+"/projects?residency=us1", api.requests()[0].Target)
-	assert.Contains(t, textOf(t, result), "Nothing was created")
-	assert.Contains(t, textOf(t, result), "zitadel project create --residency us1")
+	said := textOf(t, result)
+	assert.Contains(t, said, "Nothing was created")
+	assert.Contains(t, said, "POST "+apiPrefix+"/projects?residency=us1 with the same body")
+	assert.Contains(t, said, "team_id")
+	assert.NotContains(t, said, "zitadel project create", "the command creates its own project, not this one")
 }
 
 // An answer that is a JSON object is the result's structuredContent too, so

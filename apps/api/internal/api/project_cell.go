@@ -2,7 +2,9 @@ package api
 
 import (
 	"net/http"
+	"strings"
 
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 )
@@ -66,6 +68,32 @@ func refuseProjectCell(w http.ResponseWriter, r *http.Request, projectID string,
 	if err == nil {
 		return false
 	}
+	errlog.Log(r.Context(), err)
+	writeErrorResponse(r.Context(), w, errorResponse(err))
+	return true
+}
+
+// refuseSecretOfAnotherCell answers a secret that lists or searches its own
+// project (cellSecretOnPlatformPath), on a server of a deployment with cells
+// that does not hold that project, 421 naming the cell that does, and reports
+// whether it did. Only that cell can open the secret: here it would be 401,
+// as if it were no good. The path names no project, so the secret's protected
+// header says whose it is, read as the router's rules read its prefix. One
+// without the prefix, minted before there was one, reaches the platform for
+// every cell, so the answer says how to add it.
+func refuseSecretOfAnotherCell(w http.ResponseWriter, r *http.Request, path string, placement ProjectPlacement) bool {
+	if !placement.Misdirect || r.Header.Get(cell.VouchHeader) != "" {
+		return false
+	}
+	projectID, ok := cellSecretOnPlatformPath(r, path)
+	if !ok {
+		return false
+	}
+	place, cellID := domain.PlaceProject(projectID, placement.Cell)
+	if place != domain.ProjectElsewhere {
+		return false
+	}
+	err := domain.ErrSecretOfAnotherCell(cellID, strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "+domain.CellSecretPrefix))
 	errlog.Log(r.Context(), err)
 	writeErrorResponse(r.Context(), w, errorResponse(err))
 	return true

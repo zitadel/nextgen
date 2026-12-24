@@ -459,7 +459,7 @@ func TestOnlyTheseToolsAreHeavy(t *testing.T) {
 // URL, and is decided here.
 func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	t.Parallel()
-	sets, err := ToolSets(openapibundled.Reader())
+	sets, err := ToolSets(openapibundled.Reader(), nil)
 	require.NoError(t, err)
 	assert.Equal(t, []string{
 		"applications", "branding", "build_platform_release", "build_release", "connections", "delegations", "deployments", "events",

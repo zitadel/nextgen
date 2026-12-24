@@ -22279,18 +22279,18 @@ func (m *MockClaimService) EXPECT() *MockClaimServiceMockRecorder {
 }
 
 // ClaimCreated mocks base method.
-func (m *MockClaimService) ClaimCreated(ctx context.Context, project *domain.Project, credential, clientAddress, teamID string) (*service.ClaimCompleteResult, error) {
+func (m *MockClaimService) ClaimCreated(ctx context.Context, project *domain.Project, credential string, endpoint cell.Endpoint, clientAddress, teamID string) (*service.ClaimCompleteResult, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ClaimCreated", ctx, project, credential, clientAddress, teamID)
+	ret := m.ctrl.Call(m, "ClaimCreated", ctx, project, credential, endpoint, clientAddress, teamID)
 	ret0, _ := ret[0].(*service.ClaimCompleteResult)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ClaimCreated indicates an expected call of ClaimCreated.
-func (mr *MockClaimServiceMockRecorder) ClaimCreated(ctx, project, credential, clientAddress, teamID any) *MockClaimServiceClaimCreatedCall {
+func (mr *MockClaimServiceMockRecorder) ClaimCreated(ctx, project, credential, endpoint, clientAddress, teamID any) *MockClaimServiceClaimCreatedCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimCreated", reflect.TypeOf((*MockClaimService)(nil).ClaimCreated), ctx, project, credential, clientAddress, teamID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimCreated", reflect.TypeOf((*MockClaimService)(nil).ClaimCreated), ctx, project, credential, endpoint, clientAddress, teamID)
 	return &MockClaimServiceClaimCreatedCall{Call: call}
 }
 
@@ -22306,13 +22306,13 @@ func (c *MockClaimServiceClaimCreatedCall) Return(arg0 *service.ClaimCompleteRes
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockClaimServiceClaimCreatedCall) Do(f func(context.Context, *domain.Project, string, string, string) (*service.ClaimCompleteResult, error)) *MockClaimServiceClaimCreatedCall {
+func (c *MockClaimServiceClaimCreatedCall) Do(f func(context.Context, *domain.Project, string, cell.Endpoint, string, string) (*service.ClaimCompleteResult, error)) *MockClaimServiceClaimCreatedCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockClaimServiceClaimCreatedCall) DoAndReturn(f func(context.Context, *domain.Project, string, string, string) (*service.ClaimCompleteResult, error)) *MockClaimServiceClaimCreatedCall {
+func (c *MockClaimServiceClaimCreatedCall) DoAndReturn(f func(context.Context, *domain.Project, string, cell.Endpoint, string, string) (*service.ClaimCompleteResult, error)) *MockClaimServiceClaimCreatedCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

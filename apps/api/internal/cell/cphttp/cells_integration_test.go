@@ -208,6 +208,29 @@ func TestTheCellsCalls(t *testing.T) {
 				assert.Equal(t, http.StatusForbidden, status)
 			})
 
+			t.Run("a claim's credential is checked for the endpoint it arrived through", func(t *testing.T) {
+				for _, tt := range []struct{ named, asked cell.Endpoint }{
+					{named: cell.EndpointMCP, asked: cell.EndpointMCP},
+					{named: cell.EndpointAPI, asked: cell.EndpointAPI},
+					{named: "", asked: cell.EndpointAPI},
+				} {
+					credential, _, teamID := p.teamAdmin()
+					_, err := home.client.CompleteClaimForTeam(ctx, cell.ClaimCompleteRequest{
+						Credential: credential, Endpoint: tt.named, TeamID: teamID, Project: p.newCellProject(home.id),
+					})
+					require.NoError(t, err, tt.named)
+					assert.Equal(t, tt.asked, p.authority.endpoint.Load(), tt.named)
+				}
+
+				credential, _, teamID := p.teamAdmin()
+				before := p.authority.asked.Load()
+				status, body := home.post(t, p.server.URL, cell.PathClaimComplete, cell.ClaimCompleteRequest{
+					Credential: credential, Endpoint: "console", TeamID: teamID, Project: p.newCellProject(home.id),
+				})
+				assert.Equal(t, http.StatusBadRequest, status, body)
+				assert.Equal(t, before, p.authority.asked.Load(), "an unknown endpoint is asked about nowhere")
+			})
+
 			t.Run("a claim is refused for a credential, or a team, the person may not use", func(t *testing.T) {
 				summary := p.newCellProject(home.id)
 				_, _, teamID := p.teamAdmin()

@@ -101,7 +101,7 @@ func (h *Handler) createOnCell(ctx context.Context, req *api.CreateProjectReques
 	if ua, ok := middleware.UserAgentFromContext(ctx); ok {
 		clientAddress = ua.IP
 	}
-	held, err := h.claimService.ClaimCreated(ctx, project, credential, clientAddress, teamID)
+	held, err := h.claimService.ClaimCreated(ctx, project, credential, platformEndpointOf(ctx), clientAddress, teamID)
 	switch {
 	case err == nil:
 		project.OwningTeamID = held.TeamID

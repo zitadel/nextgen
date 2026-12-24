@@ -379,7 +379,13 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		result, said = tool(map[string]any{"residency": "us1"})
 		assert.True(t, result.IsError)
 		assert.Equal(t, json.Number("421"), said["status"], said)
-		assert.Contains(t, fmt.Sprint(said), "zitadel project create --residency us1")
+		var notes strings.Builder
+		for _, content := range result.Content {
+			if text, ok := content.(*sdk.TextContent); ok {
+				notes.WriteString(text.Text)
+			}
+		}
+		assert.Contains(t, notes.String(), "/api/v1/projects?residency=us1 with the same body")
 		assert.Empty(t, projectsOf(t, platform, name))
 		assert.Empty(t, projectsOf(t, us1, name))
 
@@ -441,6 +447,7 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 			`{"query":"`+name+`","types":["team"]}`)
 		assert.Equal(t, http.StatusMisdirectedRequest, elsewhere.status, elsewhere.body)
 		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, elsewhere.misdirectedTo())
+		assert.Contains(t, elsewhere.body["message"], "/projects/"+id+"/search", "it names the path us1 serves")
 		elsewhere = call(t, platformServer, http.MethodPost, "/api/v1/projects/"+id+"/search", token,
 			`{"query":"`+name+`","types":["team"]}`)
 		assert.Equal(t, http.StatusMisdirectedRequest, elsewhere.status, elsewhere.body)
@@ -514,6 +521,23 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		projects, _ := queried.body["projects"].([]any)
 		require.Len(t, projects, 1, queried.body)
 		assert.Equal(t, id, projects[0].(map[string]any)["id"])
+
+		// A secret from before the prefix reaches the platform on the paths
+		// that name no project. The platform cannot open it, and says how to
+		// use it: with its cell in front.
+		legacy, ok := strings.CutPrefix(secret, "zs_us1_")
+		require.True(t, ok, "a secret starts with its cell")
+		for path, body := range map[string]string{
+			"/api/v1/projects/query":  `{}`,
+			"/api/v1/platform/search": `{"query":"nothing","types":["team"]}`,
+		} {
+			lost := call(t, platformServer, http.MethodPost, path, legacy, body)
+			assert.Equal(t, http.StatusMisdirectedRequest, lost.status, "%s: %v", path, lost.body)
+			assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, lost.misdirectedTo(), path)
+			assert.Contains(t, lost.body["message"], "zs_us1_ in front of the secret", path)
+			found := call(t, us1Server, http.MethodPost, path, "zs_us1_"+legacy, body)
+			assert.Equal(t, http.StatusOK, found.status, "%s: %v", path, found.body)
+		}
 
 		// A secret of another project is refused on this one's access, and
 		// a person's credential on it is the platform's.
