@@ -83,6 +83,9 @@ patch:
     field: an empty body is refused with `400`. `url` and `event_types`
     follow the rules `createWebhook` (`POST /projects/{project_id}/webhooks`) states.
 
+    The update records a `webhook.updated` event that holds the fields the
+    body named, with their new values.
+
     A new `url` gets the events the old one had not yet acknowledged: the
     webhook keeps its place in the project's events. The signing secret
     stays the same.
@@ -184,6 +187,8 @@ delete:
     `enabled: false` to `updateWebhook` (`PATCH /projects/{project_id}/webhooks/{webhook_id}`)
     instead.
 
+    The delete records a `webhook.deleted` event.
+
     Authenticate with a project secret (`oauth2`), or with the session cookie
     (`sessionCookie`) of a signed-in person who administers the project.
     Cookie requests follow that scheme's CSRF rules.
@@ -211,7 +216,7 @@ delete:
       $ref: ../../../webhooks/by_id/errors/deleteWebhook-not-found.yaml
       description: Webhook or project not found.
     '400':
-      $ref: ../../../../components/responses/bad-request-response.yaml
+      $ref: ../../../webhooks/by_id/errors/deleteWebhook-bad-request.yaml
     '500':
       $ref: ../../../../components/responses/internal-server-error-response.yaml
     '501':
