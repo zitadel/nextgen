@@ -84,8 +84,9 @@ func (r *projectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 					"`GET /platform/residencies` lists. Required to create a project in a deployment with cells; a " +
 					"server without cells lists none and takes none. A project never moves to another cell, so a " +
 					"change creates another project.",
-				Optional: true,
-				Computed: true,
+				Optional:   true,
+				Computed:   true,
+				Validators: []validator.String{cellID()},
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 					stringplanmodifier.RequiresReplaceIfConfigured(),
