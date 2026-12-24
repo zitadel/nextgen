@@ -292,6 +292,30 @@ func TestAppSignInKeepsItsRules(t *testing.T) {
 	}))
 
 	app.refused(t, app.verify(t, newAttempt(t, app.client, app.project), ""), "att.not_found")
+
+	t.Run("an account that waits for its passkey is not created once the release is revoked", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
+		step := app.asks(t, app.signUpWithPassword(t, email, ""), api.SignInActionTypePasskeyRegister)
+		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
+		require.NoError(t, err)
+		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
+		created := virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *creation)
+
+		started, err := app.client.ListReleases(t.Context(), api.ListReleasesParams{ProjectID: api.ProjectID(app.project.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.ListReleasesResponse{}, started, helpers.MustMarshal(t, started))
+		publishUserSchemaOf(t, app.project, "", true, false)
+		deployPrimary(t, app.project.ID)
+		for _, release := range started.(*api.ListReleasesResponse).Releases {
+			revoked, err := app.client.RevokeRelease(t.Context(), api.RevokeReleaseParams{ProjectID: api.ProjectID(app.project.ID), ReleaseID: release.ID})
+			require.NoError(t, err)
+			require.IsType(t, &api.Release{}, revoked, helpers.MustMarshal(t, revoked))
+		}
+
+		app.refused(t, app.verify(t, step.AttemptID.Value, created), "rel.revoked")
+		assert.Empty(t, app.users(t, email))
+	})
 }
 
 // providerApp is a [loginApp] whose people can also sign in with a provider.
