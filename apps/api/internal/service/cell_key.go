@@ -3,8 +3,11 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
+
+	slogctx "github.com/veqryn/slog-context"
 
 	"github.com/zitadel/nextgen/internal/cell/assertion"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -161,6 +164,15 @@ func (s *CellKeyService) decrypt(ctx context.Context, stored *domain.CellSigning
 	}
 	private, err := stored.PrivateKey(masterKey)
 	if err != nil {
+		// Logged here, as the error a start ends with names neither key.
+		masterKeyID := ""
+		if header, err := domain.DecodeJWEHeader(stored.Key); err == nil {
+			masterKeyID = header.KeyID
+		}
+		getLoggingContext(ctx, "cell_key").Error("failed to decrypt the cell's signing key",
+			slog.String("key_id", stored.KeyID),
+			slog.String("master_key_id", masterKeyID),
+			slogctx.Err(err))
 		return assertion.Key{}, err
 	}
 	return assertion.Key{ID: stored.KeyID, Private: private}, nil

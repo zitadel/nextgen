@@ -93,7 +93,10 @@ those and is proposed.
 
 Self-hosters run `all`. The registry of projects exists in `all` too,
 written in the same transaction as the project, so a self-hoster can later
-run `all` as `platform` and add a cell without moving data. A self-hoster
+run `all` as `platform` and add a cell without moving data. A release
+before the registry wrote no entries, and nothing adds them later: data of
+such a release is not migrated, and a server starts on an empty database. A
+self-hoster
 who wants regions runs one `platform` and `cell` servers that join it,
 from the same binary.
 

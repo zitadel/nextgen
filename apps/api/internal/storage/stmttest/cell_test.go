@@ -272,6 +272,19 @@ func TestCellSigningKeyStatements(t *testing.T) {
 		assert.Equal(t, "jwe-1", keys[0].Key)
 		assert.Equal(t, domain.CellSigningKeyPending, keys[1].State)
 
+		other := &domain.CellSigningKey{KeyID: first.KeyID, CellID: uniqueCellID(), Key: "jwe-other", State: domain.CellSigningKeyActive, CreatedAt: now}
+		require.NoError(t, d.stmts.CreateCellSigningKey(ctx, other))
+		require.NoError(t, d.stmts.UpdateCellSigningKey(ctx, cellID, first.KeyID, "jwe-1-rewrapped"))
+		every, err := d.stmts.ListEveryCellSigningKey(ctx)
+		require.NoError(t, err)
+		seeds := map[string]string{}
+		for _, key := range every {
+			seeds[key.CellID+"/"+key.KeyID] = key.Key
+		}
+		assert.Equal(t, "jwe-1-rewrapped", seeds[cellID+"/"+first.KeyID])
+		assert.Equal(t, "jwe-2", seeds[cellID+"/"+second.KeyID])
+		assert.Equal(t, "jwe-other", seeds[other.CellID+"/"+other.KeyID], "another cell's key of the same id")
+
 		keys, err = d.stmts.ListCellSigningKeys(ctx, uniqueCellID())
 		require.NoError(t, err)
 		assert.Empty(t, keys)

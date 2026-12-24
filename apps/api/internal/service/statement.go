@@ -126,6 +126,11 @@ type CellSigningKeyStatements interface {
 	CreateCellSigningKey(ctx context.Context, key *domain.CellSigningKey) error
 	// ListCellSigningKeys returns the cell's keys, oldest first.
 	ListCellSigningKeys(ctx context.Context, cellID string) ([]*domain.CellSigningKey, error)
+	// ListEveryCellSigningKey returns every signing key the database holds,
+	// for the re-wrap after a master key rotation.
+	ListEveryCellSigningKey(ctx context.Context) ([]*domain.CellSigningKey, error)
+	// UpdateCellSigningKey stores the key's seed as key, encrypted anew.
+	UpdateCellSigningKey(ctx context.Context, cellID, keyID, key string) error
 	// SetCellSigningKeyState moves the key to state.
 	SetCellSigningKeyState(ctx context.Context, cellID, keyID string, state domain.CellSigningKeyState) error
 }
