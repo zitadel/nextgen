@@ -57,6 +57,7 @@ type statements struct {
 	authzResolverStatements
 	eventStatements
 	jobStatements
+	webhookStatements
 }
 
 func (s statements) Statements() service.AllStatements {
@@ -111,6 +112,7 @@ func newStatements(client queryExecutor) statements {
 		authzResolverStatements:       newAuthzResolverStatements(client),
 		eventStatements:               newEventStatements(client),
 		jobStatements:                 newJobStatements(client),
+		webhookStatements:             newWebhookStatements(client),
 	}
 }
 
