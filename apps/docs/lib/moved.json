@@ -111,5 +111,7 @@
   "/docs/reference/api/flow-definitions/getFlowDefinition": "/docs/reference/api/sign-in",
   "/docs/reference/api/flow-definitions/listFlowDefinitions": "/docs/reference/api/sign-in",
   "/docs/reference/cli/flow-definition/get": "/docs/reference/cli/schema/get",
-  "/docs/reference/cli/flow-definition/list": "/docs/reference/cli/schema/list"
+  "/docs/reference/cli/flow-definition/list": "/docs/reference/cli/schema/list",
+  "/docs/guides/edit-login-flow": "/docs/guides/change-the-login",
+  "/docs/concepts/flows-and-schemas": "/docs/concepts/user-schemas"
 }

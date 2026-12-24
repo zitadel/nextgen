@@ -14,7 +14,7 @@ at most one policy of each name. `project create` writes two:
   challenge a sign-up must solve.
 
 A policy is a file in your repository, `.zitadel/policies/<policy>.json`,
-like your schemas and flows ([Configuration as code](/docs/concepts/repo-config)).
+like your schemas ([Configuration as code](/docs/concepts/repo-config)).
 
 A third policy is one that `project create` does not write: `client_admission`
 names the hosts whose OAuth clients an authorization server admits without
@@ -32,17 +32,18 @@ enrollment evaluates `factor_enrollment` yet, so its settings have no effect.
 With `"mfa_enforced": true` a sign-in completes only when its checks prove two
 factor types: a password and a passkey, or a passkey that verified the user
 with its PIN or biometric check. A password alone, a passkey without that
-check, and an external sign-in alone do not complete. The login then stays on
-its step and shows that more verification is needed, and a custom login that calls the
-API gets `att.unmet_authentication_requirements` from the handoff.
+check, and an external sign-in alone do not complete. The login then asks for a
+passkey: the one the user has, or a new one. A login of your own that
+[calls the sign-in API](/docs/reference/api/sign-in) gets the same as its next actions.
 
 While the sign-in is incomplete, its
 [authentication attempt](/docs/concepts/sessions-auth-attempts) reads
 `in_progress`. After a password, a passkey or an external sign-in, its
 `required_factors` lists the methods the user has enrolled that would complete
-it. An empty list means the user has no such method yet. Let them create a
-passkey in a login step after the password, as the `password-passkey` preset
-does ([Enable passkeys](/docs/guides/sign-in-methods#enable-passkeys)).
+it. An empty list means the user has no such method yet, and the login has them
+create a passkey before the sign-in completes. To let people add one before you
+turn `mfa_enforced` on, set the login component's `offerPasskey`
+([Choose the screens](/docs/guides/change-the-login#choose-the-screens)).
 
 A sign-in follows the policy of the release it started under. A session that
 already exists answers an authorization request without a sign-in only when
@@ -60,26 +61,10 @@ With `"mfa_enforced": true`, Zitadel refuses a
 - Every user schema that enables `password`, `passkey` or `sso` also enables
   `passkey`. Only a [passkey](/docs/guides/sign-in-methods#enable-passkeys)
   meets `mfa_enforced` so far.
-- Every flow of a checked schema offers a passkey. Its `login` purpose, if it
-  has one, reaches a step with a `passkey` action. Its `register` purpose, if
-  it has one, reaches a step with a `passkey_register` action. When the flow
-  has both purposes, a step that one purpose reaches only by changing to the
-  other does not count. Under `login`, a step reached only through
-  `user_already_exists` does not count either. A flow without one of the two
-  purposes is still checked for it when a step routes `user_already_exists`
-  (to sign-in), or `user_not_found` or `sso_user_not_found` (to sign-up). The
-  check then starts at the step that the transition points to. A purpose that
-  reaches only steps with `complete` is not checked.
 
-The error shows the policy, the schema or the flow to change. Set
-`first_enrollment`, or enable `passkey` in the schema's `x-auth-methods`, and
-deploy again. For a flow, the error lists the steps that count.
-
-The default login flow has no passkey action, so it cannot be deployed with
-`"mfa_enforced": true`. Add a `passkey` action to a sign-in step and a
-`passkey_register` action to a sign-up step, as
-[Enable passkeys](/docs/guides/sign-in-methods#enable-passkeys) shows, and
-deploy again.
+The error shows the policy or the schema to change. Set `first_enrollment`, or
+enable `passkey` in the schema's `x-auth-methods`, and deploy again. The default
+schema enables passkeys.
 
 ## Defaults
 
@@ -95,7 +80,7 @@ Zitadel does without a setting depends on the policy:
 
 ## Releases
 
-A policy is one of the resources a release pins, like your schemas and flows. A
+A policy is one of the resources a release pins, like your schemas. A
 changed file becomes a new revision of the policy when you build a release, and
 the change applies once that release is deployed.
 [Releases and deployments](/docs/concepts/releases-and-deployments) explains

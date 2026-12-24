@@ -35330,7 +35330,7 @@ type CreateSignUpRequest struct {
 	// `_zauth_<auth_request_id>` on a loopback `http` origin. It shows that this is the browser the
 	// application sent. Without it, the request is refused.
 	AuthRequestBinding OptString `json:"auth_request_binding"`
-	// The name of the user schema. Leave it out when the project has one.
+	// The `objectType` of the user schema. Leave it out when the project has one.
 	Schema OptString `json:"schema"`
 	// The `attempt_id` of the answer that named the captcha. The built-in `zitadel_pow` captcha needs it.
 	AttemptID OptAttemptID `json:"attempt_id"`

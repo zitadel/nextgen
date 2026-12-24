@@ -1,0 +1,41 @@
+---
+title: User schemas and sign-in
+description: What a user schema decides, and how it, your policies and your connections become the sign-in a person sees.
+---
+
+A user schema says what a user of your project is: which data the project stores about them, and how they can sign in. It is a file in your repository, `.zitadel/schemas/<name>.json`. `zitadel project create` writes a default one, with an email address as the only property.
+
+## What a user schema decides
+
+| Part of the schema | What it decides |
+| --- | --- |
+| `properties` | The data a user can have, and which values are valid |
+| `required` | The data every user has |
+| `x-identifier` | The property people type to sign in, such as their email |
+| `x-auth-methods` | The ways to sign in: password, passkey, and providers such as Google |
+| `x-sign-up` | What sign-up asks for beside the required properties, and in which order |
+| `x-display` | The properties that make up a user's name |
+
+A project can have several schemas, for example one for customers and one for employees. The `objectType` names each.
+
+## How a sign-in follows from it
+
+You write no list of steps. Zitadel works out what a person still has to do from three settings, and the login shows it:
+
+- **The user schema** says which ways to sign in exist and what a new user has to give.
+- **[Policies](/docs/concepts/policies)** say what has to be true: whether strangers may sign up, how long a password is, whether everyone needs a second factor.
+- **[Connections](/docs/guides/social-sign-in)** say which providers can sign people in.
+
+After each answer from the person, Zitadel names the next actions that are open to them, until the sign-in is done. When you turn on a second factor, the next sign-in asks for it. Your app does not change.
+
+The login component (`<zitadel-login>`) draws those actions. Its options change the look, such as one screen or two, and never what a person has to prove. Pages of your own can draw the same actions by [calling the sign-in API](/docs/reference/api/sign-in).
+
+[Change what the login asks for](/docs/guides/change-the-login) shows the common edits.
+
+## Revisions
+
+Your files are the source of truth: edit them, then publish them with [`deploy`](/docs/guides/deploy). Each change to a schema publishes a new revision, which never changes afterwards.
+
+- New users get the schema revision that the deployed [release](/docs/concepts/releases-and-deployments) pins.
+- Existing users keep the revision they were created with until you [migrate them](/docs/guides/migrate-user-schema).
+- A sign-in stays on the release it started with. With nothing deployed, a sign-in is refused.

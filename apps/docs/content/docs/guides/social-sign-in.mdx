@@ -8,8 +8,8 @@ description:
 A social sign-in provider, such as "Sign in with Google", is one more sign-in
 method on a user schema. The provider is an identity provider (IdP): a service
 that signs the user in for you, here over OpenID Connect (OIDC).
-`connection add` writes the connection, turns it on in the schema and
-login flow, and stores the provider's credentials on the project. `deploy` then
+`connection add` writes the connection, turns it on in the user schema, and
+stores the provider's credentials on the project. `deploy` then
 publishes it.
 
 ## Before you start
@@ -103,7 +103,7 @@ reached the project (`stored`, `deferred` or `failed`):
     "used_by": ["default-human-user"]
   },
   "callback_uri": "http://localhost:3000/__nextgen/idp/google/callback",
-  "changed": [".zitadel/schemas/default-human-user.json", ".zitadel/flows/default-login.json"],
+  "changed": [".zitadel/schemas/default-human-user.json", ".zitadel/connections/google.json"],
   "client_id": { "variable": "GOOGLE_CLIENT_ID", "published": "stored" },
   "secret": { "variable": "GOOGLE_CLIENT_SECRET", "published": "stored" },
   "next_commands": ["npx @zitadel/cli@latest deploy --dry-run", "npx @zitadel/cli@latest deploy"]
@@ -142,10 +142,9 @@ the login only shows a generic message, and the runtime's log has the cause
 ## First sign-in and registration
 
 A person who has no account yet is registered by their first sign-in with the
-provider. The flow takes the `register-sso` step, which creates the user. When
-the provider's claims fill every required property of the user schema, the user
-is created without showing the step. Otherwise the step shows a form, prefilled
-with the claims, that asks for the rest. A required property with a uniqueness
+provider. When the provider's claims fill every required property of the user
+schema, the user is created without another screen. Otherwise the login shows a
+form, prefilled with the claims, that asks for the rest. A required property with a uniqueness
 rule (`x-unique`) must also arrive verified. To create no users from a provider,
 set `provisioning.creation` to `disabled` in its connection file; the default is
 `auto`. The next section explains claims.
@@ -224,12 +223,9 @@ This example fills a new property `staffNumber` from a claim the provider calls
    `npx @zitadel/cli@latest user get <user_id> --json` prints the user, with
    `staffNumber` under `data.attributes`.
 
-   A property the provider did not return is left out. To let the person type
-   it instead, list `staffNumber` in the `fields` of the `register-sso` step
-   and deploy the flow
-   ([Collect a new field at sign-up](/docs/guides/edit-login-flow#collect-a-new-field-at-sign-up)).
-   The step shows only its own fields: a required property that the provider
-   omits and the step does not list fails the sign-in.
+   A property the provider did not return is left out. To have the person type
+   it instead, add `staffNumber` to the schema's `required` list and deploy
+   ([Collect a new field at sign-up](/docs/guides/change-the-login#collect-a-new-field-at-sign-up)).
 
 ## Sign in with Claude or ChatGPT
 
@@ -295,8 +291,8 @@ npx @zitadel/cli@latest connection add oidc \
   --client-id abc123 --non-interactive < secret.txt
 ```
 
-- `--slug` names the connection. Schemas and flows refer to it by this name, and
-  it is part of the callback URI (`/__nextgen/idp/acme-sso/callback`).
+- `--slug` names the connection. Schemas refer to it by this name, and it is
+  part of the callback URI (`/__nextgen/idp/acme-sso/callback`).
 - `--display-name` is the text on the sign-in button.
 - `--issuer` is the provider's issuer URL; the server finds its endpoints by
   discovery.
@@ -314,12 +310,6 @@ example `ACME_SSO_CLIENT_ID`.
 - **The user schema**, `.zitadel/schemas/<schema>.json`: the slug is added to
   `x-auth-methods.sso.providers`, and `x-auth-methods.sso.enabled` is set to
   `true`.
-- **The login flow**, `.zitadel/flows/<flow>.json`: the slug is added to
-  `sso_providers` on the steps that offer sign-in, and two steps are added.
-  `register-sso` creates the user on a first sign-in with the provider.
-  `sso-conflict` handles a provider account whose email already belongs to a
-  user
-  ([Sign in with an email that already has an account](#sign-in-with-an-email-that-already-has-an-account)).
 - **Two project variables**, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (the
   secret encrypted). They live on the project, not in `.env.local`: the server
   exchanges the code with the provider, so the app never needs the secret.
@@ -337,14 +327,10 @@ To remove a provider, run `connection remove google`. Name a
 custom one by its slug, as in `connection remove acme-sso`. Then run `deploy --dry-run`
 and `deploy`.
 
-The command removes the provider from the user schema and its login flows. It
-keeps the rest and says so:
-
-- The connection file `.zitadel/connections/google.json` and the `GOOGLE_CLIENT_ID` and
-  `GOOGLE_CLIENT_SECRET` variables. Adding the provider again then doesn't ask
-  for its credentials.
-- The `register-sso` and `sso-conflict` steps. Other steps still route to them,
-  and adding a provider again reuses them.
+The command removes the provider from the user schema. It keeps the connection
+file `.zitadel/connections/google.json` and the `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET` variables, and says so. Adding the provider again then
+doesn't ask for its credentials.
 
 Every deploy still publishes the connection. Deleting a connection from the
 server isn't supported yet. The connection and the sign-ins linked to it stay
@@ -354,7 +340,7 @@ To stop publishing the connection, delete its file before you deploy. Once that
 deploy is live, run `variable rm GOOGLE_CLIENT_ID` and
 `variable rm GOOGLE_CLIENT_SECRET`. Removing the variables first breaks the live
 release, and `deploy` then refuses the connection. Keep the file while another
-user schema or flow still offers the provider.
+user schema still offers the provider.
 
 Password and passkey sign-in are switched with `sign-in password` and
 `sign-in passkey`
@@ -416,9 +402,9 @@ network on a URL that a project can configure.
 
 Account linking is not available yet: a provider account is never linked to an
 existing user. When someone who registered with a password signs in with Google
-using the same email, the flow lands on the `sso-conflict` step. It asks them to
-sign in with their password or passkey instead. That happens on every Google
-sign-in, because the two accounts stay separate. A user who started with Google
+using the same email, the login asks for their password or passkey too, and
+then signs them in to the account they have. That happens on every Google
+sign-in, because the Google account is not linked. A user who started with Google
 signs in with Google.
 
 ## Limits

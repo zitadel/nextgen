@@ -4,7 +4,7 @@ import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import { CommandLine } from "../command-line";
 import { CopyButton } from "../copy-button";
 import { BAR_BUTTON, WINDOW_BODY, WINDOW_FOOTER, WINDOW_INSET, Window } from "../window";
-import type { Artifact, FileLine, FlowStep } from "./types";
+import type { Artifact, FileLine, LoginStep } from "./types";
 
 /** Green and red lines on tinted rows, edge to edge, a bar at their start. */
 const LINE_CLASSES: Record<FileLine["type"], string> = {
@@ -20,16 +20,16 @@ const LINE_MARKS: Record<FileLine["type"], string> = { context: " ", added: "+",
 const BLEED = "-mx-5 px-5 md:-mx-6 md:px-6";
 
 /**
- * The steps of the flow, before or after the change, as pills with arrows;
+ * The steps of the login, before or after the change, as pills with arrows;
  * `current` is the one the login beside shows. A step that takes over a
  * removed step's field shows it, in the diff's green.
  */
-function FlowSteps({
+function LoginSteps({
   steps,
   after,
   current,
 }: {
-  steps: FlowStep[];
+  steps: LoginStep[];
   after: boolean;
   current?: number;
 }) {
@@ -99,10 +99,10 @@ function RunButton({ command, onRun }: { command: string; onRun: () => void }) {
 /**
  * A step's changed files as an editor window (zitadel/new-website's
  * FileCard): the diff with its added and removed lines; above it a strip that
- * shows what the change means, the flow's steps or the brand playground's
+ * shows what the change means, the login's steps or the brand playground's
  * controls; below it the commands that publish the change. `ran` of them have
  * run and show their output, `running` is printing; `onRun` runs the next one.
- * `showResult` picks the flow's steps before or after, `current` the one the
+ * `showResult` picks the login's steps before or after, `current` the one the
  * login shows; `copy` adds a button to the title bar that copies its `text`,
  * named by its `label`. A Run button goes away as its command runs, so the
  * keyboard's focus waits on the commands meanwhile and then moves on to the
@@ -160,7 +160,7 @@ export function FileCard({
     >
       {strip}
       {!strip && graph && (
-        <FlowSteps
+        <LoginSteps
           steps={showResult ? graph.after : graph.before}
           after={showResult}
           current={current}

@@ -92,7 +92,7 @@ func TestRestoreMethodsFilesPutsBackWhatTheSnapshotRead(t *testing.T) {
 
 func TestUnlistedErrorNamesEveryResponseThatDoesNotAdmitACode(t *testing.T) {
 	err := unlistedError(map[string][]string{
-		"verifySignIn 429":      {"sign_in.rate_limited"},
+		"verifySignIn 429":     {"sign_in.rate_limited"},
 		"createDeployment 400": {"var.document_too_deep", "evt.invalid", "evt.invalid"},
 	})
 

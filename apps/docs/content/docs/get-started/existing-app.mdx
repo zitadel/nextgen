@@ -35,6 +35,6 @@ The SDK pages show the files that make sign-in work: the request boundary the fr
 `project create` replaces no file. It stops with `E_CONFLICT` and names the file when:
 
 - the directory already holds a project: it has `zitadel.json` or `.zitadel/secret`. Run it in another directory, or keep the project you have.
-- a file it would write under `.zitadel/`, such as the default schema or login flow, is already there. Move the file aside and run the command again.
+- a file it would write under `.zitadel/`, such as the default schema, is already there. Move the file aside and run the command again.
 
 It checks both before it creates the project, so a conflict leaves nothing behind. `--dry-run` previews the project and the files without creating anything.

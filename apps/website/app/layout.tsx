@@ -37,7 +37,7 @@ const apkFutural = localFont({
 
 const title = "Zitadel preview — your login in one minute";
 const description =
-  "Open-source auth that lives in your repo: your user model, your flows, your look. For developers and the agents they work with.";
+  "Open-source auth that lives in your repo: your user model, your login, your look. For developers and the agents they work with.";
 
 // The share image, rendered from scripts/og.html (AGENTS.md), imported so it
 // loads from /_next/; on Vercel, Next makes its URL absolute with the

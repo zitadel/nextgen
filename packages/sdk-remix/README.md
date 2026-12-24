@@ -124,7 +124,7 @@ export function LoginPage() {
 | `offerPasskey` | `boolean` | `false` | Login | Asks people who signed in with a password and have no passkey yet to add one. They can skip it. |
 | `solveCaptcha` | `() => Promise<string>` | unset | Login | Resolves with the token of the project's own captcha, such as Cloudflare Turnstile. Zitadel's own captcha needs no function. |
 | `accountName` | `string` | unset | Login | Pre-fills the sign-in field, at most 254 characters and no control or bidirectional control characters. Never submitted or looked up. Also read from the `account_name` query parameter. |
-| `userSchema` | `string` | unset | Login | The user schema a new account gets, by its file name in `.zitadel/schemas`. Needed only in a project with several. |
+| `userSchema` | `string` | unset | Login | The user schema a new account gets, by its `objectType`. Needed only in a project with several. |
 
 `accountName` and `purpose` start the sign-in the way the URL parameters of the same meaning do. The widget reads `account_name` and `purpose` from the page's query string, as it reads `next`. A prop wins over the parameter of the same meaning, and an invalid parameter value is ignored. The sign-up screen opens only where the project's sign-up policy lets people create an account. The widget pre-fills the login name with `accountName` and never submits it for the visitor. It never submits the account name for the visitor and never looks it up. An authorization request's own login hint takes precedence over `accountName`.
 

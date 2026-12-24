@@ -193,7 +193,7 @@ const Base = defineComponent({
      */
     accountName: { type: String, default: undefined },
     /**
-     * The user schema that a new account gets, by the name of its file in `.zitadel/schemas`.
+     * The user schema that a new account gets, by its `objectType`.
      *
      * Leave it unset in a project with one user schema. A project with several has to name one
      * before anybody can sign up here.

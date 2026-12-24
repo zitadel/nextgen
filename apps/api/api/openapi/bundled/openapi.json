@@ -31619,7 +31619,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "The name of the user schema. Leave it out when the project has one."
+            "description": "The `objectType` of the user schema. Leave it out when the project has one."
           },
           "attempt_id": {
             "$ref": "#/components/schemas/attempt-id",

@@ -52,7 +52,7 @@ The signed-in session card is `<ZitadelSession {project} />` (exported as `Zitad
 | `offerPasskey` | `boolean` | `false` | Login | Asks people who signed in with a password and have no passkey yet to add one. They can skip it. |
 | `solveCaptcha` | `() => Promise<string>` | unset | Login | Resolves with the token of the project's own captcha, such as Cloudflare Turnstile. Zitadel's own captcha needs no function. |
 | `accountName` | `string` | unset | Login | Pre-fills the sign-in field, at most 254 characters and no control or bidirectional control characters. Never submitted or looked up. Also read from the `account_name` query parameter. |
-| `userSchema` | `string` | unset | Login | The user schema a new account gets, by its file name in `.zitadel/schemas`. Needed only in a project with several. |
+| `userSchema` | `string` | unset | Login | The user schema a new account gets, by its `objectType`. Needed only in a project with several. |
 | `postSignInUrl` | `string` | unset | Login | Where to navigate after a completed sign-in. When the page's `next` query parameter names a path on the same origin, as the server SDKs' middleware sets it for a signed-out visit to a protected route, the widget returns there instead. |
 | `forcePostSignInUrl` | `boolean` | `false` | Login | Navigates to `postSignInUrl` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own. |
 | `postSignOutUrl` | `string` | unset | Logout, Session | Where to navigate after sign-out. |

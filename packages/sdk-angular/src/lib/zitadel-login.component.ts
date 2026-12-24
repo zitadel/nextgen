@@ -235,7 +235,7 @@ export class ZitadelLogin {
    */
   readonly accountName = input<string>();
   /**
-   * The user schema that a new account gets, by the name of its file in `.zitadel/schemas`.
+   * The user schema that a new account gets, by its `objectType`.
    *
    * Leave it unset in a project with one user schema. A project with several has to name one before
    * anybody can sign up here. It is written as the `user-schema` attribute.

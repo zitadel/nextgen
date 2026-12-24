@@ -109,7 +109,7 @@ If you change a step's `.description` but not its `.description.sso`, your text 
 
 ## Sign-ins an application asks for
 
-When an application sends its user to your login through OAuth, a step reads `<step>.description.client` instead of `<step>.description`, where it has one. `{client}` is the application's name. Three steps have one built in, the screens a sign-in or sign-up starts with (`identifier`, `register` and `choose-register`): "to continue to Acme Reports". Every other step shows its plain description.
+When an application sends its user to your login through OAuth, a step reads `<step>.description.client` instead of `<step>.description`, where it has one. `{client}` is the application's name. Two steps have one built in, the screens a sign-in or sign-up starts with (`identifier` and `register`): "to continue to Acme Reports". Every other step shows its plain description.
 
 If you change a step's `.description` but not its `.description.client`, your text shows whether or not an application asked. To keep the built-in description, set the step's `.description.client` to `""`.
 

@@ -287,7 +287,7 @@ Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with th
 | `first` | `'password' \| 'passkey'` | The way to sign in that is offered first where the project allows both. Default `password` |
 | `offerPasskey` / `offer-passkey` | `boolean` | Ask people who signed in with a password and have no passkey yet to add one. They can skip it |
 | `solveCaptcha` | `() => Promise<string>` | Gets the token of your own captcha for a sign-up. Object property (not an attribute). Leave it unset with Zitadel's own captcha, which the element solves by itself |
-| `userSchema` / `user-schema` | `string` | The user schema a new account gets, by the name of its file in `.zitadel/schemas`. Needed only in a project with several |
+| `userSchema` / `user-schema` | `string` | The user schema a new account gets, by its `objectType`. Needed only in a project with several |
 | `accountName` / `account-name` | `string` | Pre-fills the sign-in field, at most 254 characters and no control or bidirectional control characters. Never submitted or looked up. Also read from the `account_name` query parameter |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property (not an attribute). When unset, the element falls back to the global handle from `getZitadelConfig()` |
 | `lang` | `string` | BCP 47 tag (e.g. `"de"`, `"en-US"`). Resolves to a built-in dictionary; falls back to `<html lang>` / `navigator.language` |
@@ -367,8 +367,8 @@ template context (`client.name`, `client.redirect_host`, `client.first_party`;
 `null` in any other sign-in), and a text names it through `{client}`. The first
 step says which application the visitor signs in to: where `locales` has a
 `<step>.description.client` text, it replaces the step's description, as
-"to continue to Acme Reports" does on `identifier`, `register` and
-`choose-register`. A `<step>.description` you wrote yourself stays as it is
+"to continue to Acme Reports" does on `identifier` and `register`. A
+`<step>.description` you wrote yourself stays as it is
 until you write its `.client` text too, and a `.client` text set to `""`
 keeps the built-in description, under `en` for every language. The name is
 the client's own text; only the consent step shows the host that proves who

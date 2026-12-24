@@ -447,7 +447,7 @@ export class ZitadelLogin extends ZitadelSurface {
   @property({ type: String, attribute: "account-name" }) accessor accountName = "";
 
   /**
-   * The user schema a new account gets, by the name of its file in `.zitadel/schemas`. Leave it
+   * The user schema a new account gets, by its `objectType`. Leave it
    * unset in a project with one user schema; a project with several has to name one before anybody
    * can sign up here.
    *

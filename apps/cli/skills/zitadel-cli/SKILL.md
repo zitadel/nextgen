@@ -1229,8 +1229,8 @@ out rather than give it for connections already deployed.
 lists every error as `{rule, path, message}`: the rule's id, the file and what
 is wrong. There is no `handle` field. Every failure a file can have is an issue
 of that one error: a file that does not parse or fails its contract, a login
-flow left behind in `.zitadel/flows/`, a connection that disagrees with a
-schema, and a variable the environment lacks (`environment/missing-variable`,
+flow left behind in `.zitadel/flows/`, a name in a user schema's `x-sign-up`
+that the schema does not define, a connection that disagrees with a schema, and a variable the environment lacks (`environment/missing-variable`,
 one issue per file that references it). The hint says to fix the files and
 re-run, and for a literal `client_secret` (`connection/literal-secret`) to
 publish it and reference it as `"${{ NAME }}"`; the runnable `variable set NAME

@@ -31,6 +31,7 @@ import { APPLICATION_RULES } from "@/lib/zitadel/rules/applications";
 import { CONTRACT_RULES } from "@/lib/zitadel/rules/contracts";
 import { ENVIRONMENT_RULES } from "@/lib/zitadel/rules/environment";
 import { RETIRED_RULES } from "@/lib/zitadel/rules/retired";
+import { SCHEMA_RULES } from "@/lib/zitadel/rules/schemas";
 import { SSO_RULES } from "@/lib/zitadel/rules/sso";
 import type { Issue, ValidationContext } from "@/lib/zitadel/rules/types";
 import { Schemas } from "@/lib/zitadel/resources/schemas";
@@ -395,8 +396,8 @@ export class ZitadelConfig {
 
   /**
    * Check the configuration against every rule: files nothing reads any more,
-   * each file's contract, the environment, and how the files agree, the
-   * application files among them.
+   * each file's contract, the names a user schema gives its own properties, the
+   * environment, and how the files agree, the application files among them.
    *
    * @param context - What some rules need beyond the files; a rule that needs
    *   what is not given is skipped.
@@ -406,6 +407,7 @@ export class ZitadelConfig {
     return [
       ...RETIRED_RULES,
       ...CONTRACT_RULES,
+      ...SCHEMA_RULES,
       ...ENVIRONMENT_RULES,
       ...SSO_RULES,
       ...APPLICATION_RULES,

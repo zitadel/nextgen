@@ -300,6 +300,14 @@ func (s *signInService) settleOwner(ctx context.Context, in SignInInput, attempt
 			if owner == nil {
 				continue
 			}
+			// The same person may have made this account in another tab since
+			// the caller looked for the link.
+			if link, err := s.linkOf(ctx, attempt.ProjectID, answer); err != nil {
+				return nil, false, err
+			} else if link != nil {
+				result, err := s.settleLinked(ctx, in, attempt, schemas, answer, link)
+				return result, true, err
+			}
 			ref, err := s.ownerRef(ctx, owner)
 			if err != nil {
 				return nil, false, err

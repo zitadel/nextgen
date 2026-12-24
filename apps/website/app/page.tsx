@@ -52,7 +52,7 @@ export default function Home() {
             <p className="hero-lede teaser mt-5 text-balance text-center text-base text-text-secondary leading-7 md:text-lg md:leading-8">
               Open-source auth that lives in your repo:{" "}
               <Yours step="Add a field">your user model</Yours>,{" "}
-              <Yours step="Change the flow">your flows</Yours>,{" "}
+              <Yours step="Change the screens">your login</Yours>,{" "}
               <Yours step="Match your brand">your look</Yours>.
             </p>
           </div>

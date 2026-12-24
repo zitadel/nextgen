@@ -57,25 +57,27 @@ For Dana, who signed up with a password and later mistyped it twice:
 ```text
   occurred_at                event_type                 check_type
  ──────────────────────────────────────────────────────────────────
-  2026-11-30T19:53:02.441Z   auth.token.issued
-  2026-11-30T19:53:02.434Z   auth.attempt.handed_off
-  2026-11-30T19:53:02.434Z   auth.check.succeeded       Password
-  2026-11-30T19:53:00.414Z   auth.check.failed          Password
-  2026-11-30T19:52:54.241Z   auth.check.failed          Password
-  2026-11-30T19:52:49.372Z   auth.check.succeeded       User
+  2026-11-30T19:53:02.461Z   auth.token.issued
+  2026-11-30T19:53:02.457Z   auth.attempt.handed_off
+  2026-11-30T19:53:02.455Z   auth.check.succeeded       Password
+  2026-11-30T19:53:02.399Z   auth.check.succeeded       User
+  2026-11-30T19:53:00.442Z   auth.check.failed          Password
+  2026-11-30T19:53:00.385Z   auth.check.succeeded       User
+  2026-11-30T19:52:54.255Z   auth.check.failed          Password
+  2026-11-30T19:52:54.199Z   auth.check.succeeded       User
   2026-11-30T19:52:42.162Z   auth.token.revoked
   2026-11-30T19:52:36.389Z   auth.token.issued
   2026-11-30T19:52:36.382Z   auth.attempt.handed_off
   2026-11-30T19:52:36.38Z    auth.check.succeeded       User
   2026-11-30T19:52:36.38Z    auth.factor.password.set
 
-Found 11 events · project proj_01M8Q06XGXCBGQDKYVPYBMVTP7 on localhost:8080
+Found 13 events · project proj_01M8Q06XGXCBGQDKYVPYBMVTP7 on localhost:8080
 ```
 
 Read it from the bottom up:
 
 - `auth.factor.password.set` is the password Dana chose at sign-up.
-- `auth.check.succeeded` with `User` means the login found her account by her email.
+- `auth.check.succeeded` with `User` means Zitadel found her account by her email. Each try looks it up again.
 - Each `auth.check.failed` with `Password` is a password that did not match.
 - `auth.attempt.handed_off` and `auth.token.issued` mean the sign-in finished and your app got its token. `auth.token.revoked` is a sign-out.
 
@@ -93,7 +95,7 @@ npx @zitadel/cli@latest event list --filter actor_id=<user-id> --fields occurred
 
 ## Follow one sign-in by its correlation ID
 
-Every event of one sign-in shares a `correlation_id`, from the first step of the login flow to the session and token it ends with. Take it from any of the sign-in's events:
+Every event of one sign-in shares a `correlation_id`, from opening the login to the session and token it ends with. Take it from any of the sign-in's events:
 
 ```sh
 npx @zitadel/cli@latest event list --filter user_id=<user-id> --filter event_type=auth.check.failed --limit 1 --json
@@ -104,11 +106,9 @@ npx @zitadel/cli@latest event list --filter user_id=<user-id> --filter event_typ
   "event_type": "auth.check.failed",
   "id": "evt_01M8Q093QYJRT60ST9V119MDH7",
   "category": "auth",
-  "occurred_at": "2026-11-30T19:53:00.414Z",
+  "occurred_at": "2026-11-30T19:53:00.442Z",
   "user_id": "user_01M8Q08C80EYZTK4ESXXHQZT8A",
   "request_id": "req_01M8Q093PZDF1CQXZJY0GHFCV0",
-  "session_id": "sess_01M8Q08M5HK3NTABQV41VH9P9F",
-  "flow_id": "flow_01M8Q08M5J0B1MZ3HWEJ5ZVAYJ",
   "correlation_id": "corr_b9fd10b899ba2ccd3f0fa8e837f9594d",
   "payload": {
     "check_id": "ch_01M8Q093PZ1EN489TV2H7VV5E9",
@@ -128,24 +128,25 @@ npx @zitadel/cli@latest event list --filter correlation_id=<correlation-id> --so
   occurred_at                event_type                check_type   operation_id      status
  ────────────────────────────────────────────────────────────────────────────────────────────
   2026-11-30T19:52:44.466Z   auth.attempt.created
-  2026-11-30T19:52:44.465Z   request.api                            createFlow        201
-  2026-11-30T19:52:49.372Z   auth.check.succeeded      User
-  2026-11-30T19:52:49.371Z   request.api                            submitFlowStep    200
-  2026-11-30T19:52:54.241Z   auth.check.failed         Password
-  2026-11-30T19:52:54.203Z   request.api                            submitFlowStep    400
-  2026-11-30T19:53:00.414Z   auth.check.failed         Password
-  2026-11-30T19:53:00.383Z   request.api                            submitFlowStep    400
-  2026-11-30T19:53:02.434Z   auth.check.succeeded      Password
-  2026-11-30T19:53:02.434Z   auth.attempt.handed_off
-  2026-11-30T19:53:02.441Z   session.established
-  2026-11-30T19:53:02.441Z   auth.token.issued
-  2026-11-30T19:53:02.398Z   request.api                            submitFlowStep    200
-  2026-11-30T19:53:02.441Z   request.api                            exchangeHandoff   200
+  2026-11-30T19:52:44.465Z   request.api                            createSignIn      200
+  2026-11-30T19:52:54.199Z   auth.check.succeeded      User
+  2026-11-30T19:52:54.255Z   auth.check.failed         Password
+  2026-11-30T19:52:54.197Z   request.api                            verifySignIn      403
+  2026-11-30T19:53:00.385Z   auth.check.succeeded      User
+  2026-11-30T19:53:00.442Z   auth.check.failed         Password
+  2026-11-30T19:53:00.383Z   request.api                            verifySignIn      403
+  2026-11-30T19:53:02.399Z   auth.check.succeeded      User
+  2026-11-30T19:53:02.455Z   auth.check.succeeded      Password
+  2026-11-30T19:53:02.457Z   auth.attempt.handed_off
+  2026-11-30T19:53:02.461Z   session.established
+  2026-11-30T19:53:02.461Z   auth.token.issued
+  2026-11-30T19:53:02.398Z   request.api                            verifySignIn      200
+  2026-11-30T19:53:02.461Z   request.api                            exchangeHandoff   200
 
-Found 14 events · project proj_01M8Q06XGXCBGQDKYVPYBMVTP7 on localhost:8080
+Found 15 events · project proj_01M8Q06XGXCBGQDKYVPYBMVTP7 on localhost:8080
 ```
 
-Each `request.api` event is one API request of the sign-in, with its operation and HTTP status. Its `occurred_at` is when the request arrived, and it is stored when the request ends, so it can sit a row away from the events it caused. Each step of the login flow is one `submitFlowStep` request. The two that answered `400` are the wrong passwords.
+Each `request.api` event is one API request of the sign-in, with its operation and HTTP status. Its `occurred_at` is when the request arrived, and it is stored when the request ends, so it can sit a row away from the events it caused. Opening the login is one `createSignIn` request, and each answer from the person one `verifySignIn` request. The two that answered `403` are the wrong passwords.
 
 An event whose request was the whole of its work, such as a configuration change, has no `correlation_id`. Filter on its `request_id` instead:
 
@@ -164,8 +165,8 @@ npx @zitadel/cli@latest event list --filter status_class=4xx --filter status_cla
 ```text
   occurred_at                operation_id     status   correlation_id
  ────────────────────────────────────────────────────────────────────────────────────────────
-  2026-11-30T19:53:00.383Z   submitFlowStep   400      corr_b9fd10b899ba2ccd3f0fa8e837f9594d
-  2026-11-30T19:52:54.203Z   submitFlowStep   400      corr_b9fd10b899ba2ccd3f0fa8e837f9594d
+  2026-11-30T19:53:00.383Z   verifySignIn     403      corr_b9fd10b899ba2ccd3f0fa8e837f9594d
+  2026-11-30T19:52:54.197Z   verifySignIn     403      corr_b9fd10b899ba2ccd3f0fa8e837f9594d
 ```
 
 - Add `--filter operation_id=<operation>`, such as `createUser`, for one operation. The [API reference](/docs/reference/api) names each operation's ID.

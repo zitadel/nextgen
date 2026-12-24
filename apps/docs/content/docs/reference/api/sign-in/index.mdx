@@ -22,7 +22,7 @@ a finished sign-in returns:
 
 A page never gets the session token. It sends the `handoff_token` to your
 server, which exchanges it with
-[`exchangeHandoff`](/docs/reference/api/sessions/exchangeHandoff). The SDKs do
+[`exchangeHandoff`](/docs/reference/api/sessions). The SDKs do
 that for you. The project secret stays on your server.
 
 A browser keeps at most three unfinished sign-ins. Starting a fourth ends the

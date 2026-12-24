@@ -11307,7 +11307,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "The user schema a new account gets, by the name of its file in `.zitadel/schemas`. Leave it\nunset in a project with one user schema; a project with several has to name one before anybody\ncan sign up here.",
+              "description": "The user schema a new account gets, by its `objectType`. Leave it\nunset in a project with one user schema; a project with several has to name one before anybody\ncan sign up here.",
               "attribute": "user-schema"
             },
             {
@@ -12642,7 +12642,7 @@
                 "text": "string"
               },
               "default": "\"\"",
-              "description": "The user schema a new account gets, by the name of its file in `.zitadel/schemas`. Leave it\nunset in a project with one user schema; a project with several has to name one before anybody\ncan sign up here.",
+              "description": "The user schema a new account gets, by its `objectType`. Leave it\nunset in a project with one user schema; a project with several has to name one before anybody\ncan sign up here.",
               "fieldName": "userSchema"
             },
             {

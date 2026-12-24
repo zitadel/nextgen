@@ -35,6 +35,7 @@ export type ValidationContext = {
  */
 const RULE_IDS = [
   "retired/login-flows",
+  "schema/sign-up-field",
   "contract/schema",
   "contract/connection",
   "contract/policy",
