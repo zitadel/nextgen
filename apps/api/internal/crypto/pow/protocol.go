@@ -22,7 +22,7 @@ const (
 )
 
 // Binding comes from the caller's trusted state, never from the submitted proof.
-// The operation instance identifies the protected scope (for example a flow
+// The operation instance identifies the protected scope (for example an attempt
 // allowed one signup attempt). The caller must consume it atomically before
 // performing the operation. Do not put passwords here.
 // ExpiresAt is integer Unix seconds, with no client-controlled clock allowance.

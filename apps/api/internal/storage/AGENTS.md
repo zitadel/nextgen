@@ -29,7 +29,7 @@ and the rules for a new prefix are in
   `ensureManagedID` before INSERT. Never invent IDs in domain, service or
   handlers.
 - Pre-persist ceremonies (provisional user handle, passkey registration,
-  in-memory flow and session handles) mint with
+  session handles) mint with
   `Statements().NewManagedID(prefix)`, the same generator.
 - Empty → assign; non-empty → keep (ceremony, schema `$id`, fixtures). HTTP
   create never accepts a client-chosen resource PK.

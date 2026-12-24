@@ -55,12 +55,12 @@ Authority (do not duplicate payload rules or the catalog table here):
 
 ## A carrier hands on its chain
 
-An event's `correlation_id` and `flow_id` come from the request's
+An event's `correlation_id` comes from the request's
 `middleware.Correlation`, never from an emitter
 ([ADR 048](../../../../docs/adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-11-26-a-correlation-id-that-requests-inherit)).
 
-- A mutate that loads a carrier it acts on (an authorization request, a flow
-  state, an auth attempt, an invitation, a claim challenge) calls
+- A mutate that loads a carrier it acts on (an authorization request,
+  an auth attempt, an invitation, a claim challenge) calls
   `audit.JoinCorrelation` with the carrier's chain before its first emit.
 - A mutate that creates a carrier stores `audit.EnsureCorrelation(ctx)` on it.
 - Never join from a list, and never store a chain on a session or a token:

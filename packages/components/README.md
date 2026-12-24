@@ -141,7 +141,7 @@ does, for the settings a test gives it (`applySignInSettings`):
 
 | Surface | Command | What it gives you |
 | --- | --- | --- |
-| **Storybook** | `turbo run dev --filter=@zitadel/storybook` ([:6006](http://localhost:6006)) | The workbench for the Lit atoms and the `<zitadel-login>` orchestrator (MSW via `msw-storybook-addon`, flow/branding as controls). |
+| **Storybook** | `turbo run dev --filter=@zitadel/storybook` ([:6006](http://localhost:6006)) | The workbench for the Lit atoms and the `<zitadel-login>` orchestrator (MSW via `msw-storybook-addon`, options and branding as controls). |
 | **demo-next** | `turbo run start --filter=@zitadel/api-mock` + `turbo run dev --filter=@zitadel/demo-next` | Next.js SDK, middleware, cookies, built `dist/` ([:3002/login](http://localhost:3002/login)). See [`apps/demo-next`](../../apps/demo-next/README.md). |
 | **demo-nuxt** | mock on `:8080`, then `turbo run dev --filter=@zitadel/demo-nuxt` | Nuxt SDK, middleware, cookies, built `dist/` ([:3001/login](http://localhost:3001/login)). See [`apps/demo-nuxt`](../../apps/demo-nuxt/README.md). |
 

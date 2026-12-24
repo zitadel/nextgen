@@ -102,8 +102,8 @@ server-side project-management calls and is not read by the demo app.
 turbo run dev --filter=@zitadel/demo-next
 ```
 
-Open [http://localhost:3002/login](http://localhost:3002/login). Use the
-register flow to create a new user — unlike the mock, credentials are
+Open [http://localhost:3002/login](http://localhost:3002/login). Sign up
+to create a new user — unlike the mock, credentials are
 persisted across restarts.
 
 ---

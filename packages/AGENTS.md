@@ -221,7 +221,5 @@ handling) are hand-written and the primary consumer surface.
 
 Versioned local config schemas and defaults. The defaults are product:
 `defaults/README-*.md` ship to npm and are copied into customer projects as
-`.zitadel/{schemas,flows,branding}/README.md` (`src/readmes.ts`), so an edit
+`.zitadel/{schemas,policies,branding}/README.md` (`src/readmes.ts`), so an edit
 there is customer-facing (changeset, `fix:`/`feat:`, not `docs:`).
-`defaults/default-login.json` is the authority for flow step shape; the
-fixture-diff rule is in [`packages/api-mock/AGENTS.md`](api-mock/AGENTS.md).
