@@ -391,6 +391,34 @@ func TestAppSignIn(t *testing.T) {
 		app.refused(t, res, "origin.invalid")
 		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{}), "origin.invalid")
 	})
+
+	t.Run("a sign-up that needs a passkey leaves no account behind where none can be set up", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)}, publishMFAPolicies)
+		domainOrigin := app.origin
+		app.moveTo(t, "http://127.0.0.1:3000")
+		ipOrigin := app.origin
+		signUp := func(page *api.SignInResponse) any {
+			return app.createSignUp(t, &api.CreateSignUpRequest{
+				AttemptID:  page.AttemptID,
+				Attributes: signUpEmail(email),
+				Password:   api.NewOptString(password),
+				Captcha:    api.NewOptString(solveCaptcha(t, page)),
+			})
+		}
+		// The page says so before anybody types something.
+		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{}), "origin.invalid")
+		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{Can: api.SignInCan{api.SignInActionTypePassword}}), "origin.invalid")
+		app.origin = domainOrigin
+		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{Can: api.SignInCan{api.SignInActionTypePassword}}), "sign_in.action_not_supported")
+		page := app.askSignUp(t)
+		app.origin = ipOrigin
+		app.refused(t, signUp(page), "origin.invalid")
+		assert.Empty(t, app.users(t, email))
+
+		app.origin = domainOrigin
+		app.asks(t, signUp(app.askSignUp(t)), api.SignInActionTypePasskeyRegister)
+	})
 }
 
 // loginApp is the server of an application that draws its own login.

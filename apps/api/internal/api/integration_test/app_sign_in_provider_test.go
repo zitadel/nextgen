@@ -243,6 +243,16 @@ func TestAppSignInWithProvider(t *testing.T) {
 		app.done(t, app.verify(t, step.AttemptID.Value, virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *creation)))
 	})
 
+	t.Run("a provider makes no account that cannot set up the second factor", func(t *testing.T) {
+		t.Parallel()
+		app := newProviderApp(t, open, nil, publishMFAPolicies)
+		app.provider.claims = verified
+		withoutPasskeys := api.SignInCan{api.SignInActionTypePassword, api.SignInActionTypeRedirect, api.SignInActionTypeCollect}
+		app.refused(t, app.throughProvider(t, app.start(t, withoutPasskeys).AttemptID.Value), "sign_in.action_not_supported")
+		assert.Empty(t, app.users(t, "ada@example.com"))
+		app.asks(t, app.throughProvider(t, app.start(t, everyAction).AttemptID.Value), api.SignInActionTypePasskeyRegister)
+	})
+
 	t.Run("only the browser that left comes back", func(t *testing.T) {
 		t.Parallel()
 		app := newProviderApp(t, open, nil)

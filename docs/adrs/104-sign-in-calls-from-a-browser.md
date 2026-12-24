@@ -98,7 +98,9 @@ sign-in. Without it, the page gets `password`, `passkey` and
 `passkey_register`, and nothing else. When none of the actions that would
 finish the sign-in is in the list, the call refuses with
 `sign_in.action_not_supported` and names them. It never signs the person in
-with less.
+with less. A sign-up is refused like this before its account exists:
+when the project requires a second factor and the page cannot set up a passkey,
+the first call already says so.
 
 **An offer.** Somebody who signed in with a password and has no passkey is
 offered one before the sign-in ends, when the page lists `skip` and

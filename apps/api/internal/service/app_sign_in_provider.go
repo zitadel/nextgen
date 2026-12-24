@@ -205,6 +205,10 @@ func (s *signInService) settleStranger(ctx context.Context, in SignInInput, atte
 	candidates := slices.DeleteFunc(slices.Clone(schemas), func(schema signInSchema) bool {
 		return !slices.Contains(schema.providers, answer.connection.Slug) || (attempt.SignIn.Schema != "" && schema.name != attempt.SignIn.Schema)
 	})
+	origin, err := url.Parse(in.Origin)
+	if err != nil {
+		return nil, domain.ErrOriginInvalid().WithParent(err)
+	}
 	var fields []domain.SignInField
 	attributes := map[string]any{}
 	if in.Attributes != nil {
@@ -212,7 +216,6 @@ func (s *signInService) settleStranger(ctx context.Context, in SignInInput, atte
 			return nil, domain.ErrAuthAttemptInvalidState()
 		}
 		claims := domain.NewProviderClaims(candidates[0].document, answer.SSOCallbackResult)
-		var err error
 		if fields, err = domain.SignUpFields(candidates[0].document); err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to read the sign-up fields of the user schema")
 		}
@@ -237,6 +240,9 @@ func (s *signInService) settleStranger(ctx context.Context, in SignInInput, atte
 		if _, err := s.signUps.OpenChallenge(ctx, attempt.ProjectID); errors.Is(err, domain.ErrSignUpClosed()) {
 			return nil, domain.ErrSignInNoAccount(err)
 		} else if err != nil {
+			return nil, err
+		}
+		if err := s.checkSignUpFinishes(ctx, *origin, attempt); err != nil {
 			return nil, err
 		}
 		schema := candidates[0]

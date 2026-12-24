@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/crypto/pow"
@@ -517,6 +518,13 @@ func (s *signInService) signUp(ctx context.Context, in SignUpInput, attempt *dom
 		return s.signUpWithPasskey(ctx, in, attempt, schema, newUser)
 	}
 
+	origin, err := url.Parse(in.Origin)
+	if err != nil {
+		return nil, domain.ErrOriginInvalid().WithParent(err)
+	}
+	if err := s.checkSignUpFinishes(ctx, *origin, attempt); err != nil {
+		return nil, err
+	}
 	// One transaction: an account never exists without its password, and the
 	// sign-in holds the password its owner just chose.
 	err = s.users.ApplyActions(ctx,
@@ -547,6 +555,31 @@ func (s *signInService) signUp(ctx context.Context, in SignUpInput, attempt *dom
 	return s.advance(ctx, in.SignInPage, attempt, []signInSchema{schema})
 }
 
+// checkSignUpFinishes refuses a sign-up before its account exists when the
+// project's rules ask everybody for a passkey and the login page cannot set one
+// up: it has no screen for it, or runs on an IP address. The person could not
+// finish there, and trying again would only tell them that their address is
+// taken.
+func (s *signInService) checkSignUpFinishes(ctx context.Context, origin url.URL, attempt *domain.AuthAttempt) error {
+	actions := newActionList(attempt).on(origin)
+	if actions.wants(domain.SignInActionPasskeyRegister) {
+		return nil
+	}
+	// The most a sign-up proves without a passkey.
+	signedUp := *attempt
+	signedUp.Checks = slices.Clone(attempt.Checks)
+	signedUp.SetCheck(&domain.AuthFactorUser{})
+	signedUp.SetCheck(&domain.AuthFactorPassword{})
+	if err := s.attempts.CheckRequirements(ctx, &signedUp, false); err != nil {
+		return err
+	}
+	if !signedUp.RequirementsUnmet {
+		return nil
+	}
+	_, err := actions.result(attempt)
+	return err
+}
+
 // describeSignUp answers what a sign-up page has to show, before anybody
 // entered anything.
 func (s *signInService) describeSignUp(ctx context.Context, in SignUpInput, schema signInSchema, captcha string, request *AdmittedAuthRequest) (*SignInResult, error) {
@@ -560,6 +593,9 @@ func (s *signInService) describeSignUp(ctx context.Context, in SignUpInput, sche
 	}
 	attempt, err := s.attempts.Create(ctx, CreateAuthAttemptInput{ProjectID: in.ProjectID, SignIn: rememberedBy(in.Can, schema.name, request)})
 	if err != nil {
+		return nil, err
+	}
+	if err := s.checkSignUpFinishes(ctx, *origin, attempt); err != nil {
 		return nil, err
 	}
 	actions := newActionList(attempt).on(*origin)
