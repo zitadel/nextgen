@@ -315,9 +315,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	//       any keys. So nothing breaks. But there is no need to recompute the
 	//       same thing multiple times.
 	go func() {
-		if err := a.keys.MigrateToLatestMasterKey(ctx); err != nil {
-			slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
-		}
+		logMasterKeyMigration(a.keys.MigrateToLatestMasterKey(ctx))
 	}()
 
 	select {
@@ -331,6 +329,22 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return nil
 	case err := <-serverErr:
 		return err
+	}
+}
+
+// logMasterKeyMigration logs why a master key migration failed, a line for each
+// key: logged as one, joined errors show their messages and not the causes,
+// which name the key and the master key it needs.
+func logMasterKeyMigration(err error) {
+	if err == nil {
+		return
+	}
+	errs := []error{err}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		errs = joined.Unwrap()
+	}
+	for _, err := range errs {
+		slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
 	}
 }
 

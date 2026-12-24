@@ -379,10 +379,15 @@ func (ks MasterKeys) Decrypt(encrypted string) (string, error) {
 	kek := ks.GetByKeyID(header.KeyID)
 	if kek == nil {
 		return "", ErrDecryptionFailed(errors.New("no key found to decrypt key")).
+			WithMessage(fmt.Sprintf("it is wrapped by master key %q, which is not configured", header.KeyID)).
 			WithDetails(map[string]any{"keyID": header.KeyID})
 	}
 
-	return kek.Decrypt(encrypted)
+	decrypted, err := kek.Decrypt(encrypted)
+	if err != nil {
+		return "", fmt.Errorf("master key %q: %w", header.KeyID, err)
+	}
+	return decrypted, nil
 }
 
 func (ks MasterKeys) GetByKeyID(id string) *MasterKey {

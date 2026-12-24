@@ -532,7 +532,7 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 
 		jweHeader, err := domain.DecodeJWEHeader(key.Key)
 		if err != nil {
-			errs = append(errs, domain.ErrInternal(err).
+			errs = append(errs, domain.ErrInternal(fmt.Errorf("key %s: %w", key.ID, err)).
 				WithMessage("failed to decode JWE header").
 				WithDetails(map[string]any{"keyID": key.ID}))
 			continue
@@ -561,24 +561,23 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 		}
 
 		if err = key.MigrateToNewMasterKey(masterKey, new(s.masterKeys.EncryptionKey)); err != nil {
-			errs = append(errs, domain.ErrInternal(err).
+			errs = append(errs, domain.ErrInternal(fmt.Errorf("key %s, wrapped by master key %q: %w", key.ID, masterKey.ID, err)).
 				WithMessage("failed to migrate key").
 				WithDetails(map[string]any{"keyID": key.ID}))
 			continue
 		}
 
 		if err = s.db.Statements().UpdateKey(ctx, key.ID, key.Key); err != nil {
-			errs = append(errs, domain.ErrInternal(err).WithMessage("failed to save migrated key to the database"))
+			errs = append(errs, domain.ErrInternal(fmt.Errorf("key %s: %w", key.ID, err)).
+				WithMessage("failed to save migrated key to the database"))
 			continue
 		}
 		s.encryptionKeyCache.Add(CrypterCacheKey{KeyID: key.ID, Algorithm: key.Algorithm}, *key)
 		rewrapped++
 	}
 
-	cellKeys, err := s.rewrapCellSigningKeys(ctx)
-	if err != nil {
-		errs = append(errs, err)
-	}
+	cellKeys, cellErrs := s.rewrapCellSigningKeys(ctx)
+	errs = append(errs, cellErrs...)
 	rewrapped += cellKeys
 
 	if len(errs) > 0 {
@@ -594,18 +593,21 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 // which a master key wraps as it does a project KEK. A cell whose key no
 // configured master key unwraps cannot sign, and so cannot ask the platform
 // anything: such a key is an error, unless it is retired and never read again.
-func (s *keyService) rewrapCellSigningKeys(ctx context.Context) (rewrapped int, err error) {
+func (s *keyService) rewrapCellSigningKeys(ctx context.Context) (rewrapped int, errs []error) {
 	keys, err := s.db.Statements().ListEveryCellSigningKey(ctx)
 	if err != nil {
-		return 0, domain.ErrInternal(err).WithMessage("failed to list the cell's signing keys from the database")
+		return 0, []error{domain.ErrInternal(err).WithMessage("failed to list the cell's signing keys from the database")}
 	}
-	var errs []error
 	for _, key := range keys {
-		details := map[string]any{"cellID": key.CellID, "keyID": key.KeyID}
+		// The cause names the key: the log leaves the details out.
+		fail := func(message string, cause error) {
+			errs = append(errs, domain.ErrInternal(fmt.Errorf("signing key %s of cell %s: %w", key.KeyID, key.CellID, cause)).
+				WithMessage(message).
+				WithDetails(map[string]any{"cellID": key.CellID, "keyID": key.KeyID}))
+		}
 		header, err := domain.DecodeJWEHeader(key.Key)
 		if err != nil {
-			errs = append(errs, domain.ErrInternal(err).
-				WithMessage("failed to decode the JWE header of a cell's signing key").WithDetails(details))
+			fail("failed to decode the JWE header of a cell's signing key", err)
 			continue
 		}
 		masterKey := s.masterKeys.GetByKeyID(header.KeyID)
@@ -613,24 +615,20 @@ func (s *keyService) rewrapCellSigningKeys(ctx context.Context) (rewrapped int, 
 		case masterKey == nil && key.State == domain.CellSigningKeyRetired:
 			continue
 		case masterKey == nil:
-			details["masterKeyID"] = header.KeyID
-			errs = append(errs, domain.ErrInternal(fmt.Errorf("signing key %s of cell %s is wrapped by master key %q, which is not configured", key.KeyID, key.CellID, header.KeyID)).
-				WithMessage("failed to migrate a cell's signing key").WithDetails(details))
+			fail("failed to migrate a cell's signing key", fmt.Errorf("it is wrapped by master key %q, which is not configured", header.KeyID))
 			continue
 		case masterKey.ID == s.masterKeys.EncryptionKey.ID:
 			continue
 		}
 		if err := key.MigrateToNewMasterKey(masterKey, new(s.masterKeys.EncryptionKey)); err != nil {
-			errs = append(errs, domain.ErrInternal(err).
-				WithMessage("failed to migrate a cell's signing key").WithDetails(details))
+			fail("failed to migrate a cell's signing key", fmt.Errorf("wrapped by master key %q: %w", masterKey.ID, err))
 			continue
 		}
 		if err := s.db.Statements().UpdateCellSigningKey(ctx, key.CellID, key.KeyID, key.Key); err != nil {
-			errs = append(errs, domain.ErrInternal(err).
-				WithMessage("failed to save a migrated cell signing key to the database").WithDetails(details))
+			fail("failed to save a migrated cell signing key to the database", err)
 			continue
 		}
 		rewrapped++
 	}
-	return rewrapped, errors.Join(errs...)
+	return rewrapped, errs
 }

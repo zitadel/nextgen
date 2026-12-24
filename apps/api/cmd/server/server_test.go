@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"log/slog"
 	"os"
@@ -456,6 +457,31 @@ func TestRunLogsTheErrorItReturns(t *testing.T) {
 	require.NotNil(t, runError, "no \"run error\" record in:\n%s", records.String())
 	assert.Equal(t, "ERROR", runError["level"])
 	assert.Equal(t, err.Error(), runError["err"])
+}
+
+// An operator reads from the log which key a rotation left behind and which
+// master key it needs, for every key the migration failed on.
+func TestLogMasterKeyMigrationNamesEveryKey(t *testing.T) {
+	var records bytes.Buffer
+	previous, previousOutput, previousFlags := slog.Default(), log.Writer(), log.Flags()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&records, nil)))
+	t.Cleanup(func() {
+		slog.SetDefault(previous)
+		log.SetOutput(previousOutput)
+		log.SetFlags(previousFlags)
+	})
+	failed := func(cause string) error {
+		return domain.ErrInternal(errors.New(cause)).WithMessage("failed to migrate key")
+	}
+
+	logMasterKeyMigration(nil)
+	assert.Empty(t, records.String())
+
+	logMasterKeyMigration(errors.Join(failed("cause one"), failed("cause two")))
+	lines := strings.Split(strings.TrimSpace(records.String()), "\n")
+	require.Len(t, lines, 2)
+	assert.Contains(t, lines[0], "cause one")
+	assert.Contains(t, lines[1], "cause two")
 }
 
 // oauth.enabled is off unless the environment or the file turns it on.

@@ -179,11 +179,13 @@ func NewCellSigningKey(cellID string, kek interface{ Encrypt(string) (string, er
 	return &CellSigningKey{KeyID: keyID, CellID: cellID, Key: encrypted, State: CellSigningKeyPending, CreatedAt: now.UTC()}, public, nil
 }
 
-// PrivateKey decrypts the key with kek.
+// PrivateKey decrypts the key with kek. The message of its error names the key
+// and the cause: it stops a cell's start, whose log line holds messages only.
 func (k *CellSigningKey) PrivateKey(kek interface{ Decrypt(string) (string, error) }) (ed25519.PrivateKey, error) {
 	seed, err := kek.Decrypt(k.Key)
 	if err != nil {
-		return nil, ErrDecryptionFailed(err)
+		return nil, ErrDecryptionFailed(err).
+			WithMessage(fmt.Sprintf("failed to decrypt the signing key %s of cell %s: %s", k.KeyID, k.CellID, err))
 	}
 	if len(seed) != ed25519.SeedSize {
 		return nil, ErrDecryptionFailed(nil).WithDetails(fmt.Sprintf("the cell's signing key seed is not %d bytes", ed25519.SeedSize))
