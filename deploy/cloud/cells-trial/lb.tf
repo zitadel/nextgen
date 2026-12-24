@@ -25,9 +25,10 @@ resource "google_compute_backend_service" "cells" {
     }
   }
 
+  # A request log holds the URL with its query, and an IdP callback's carries
+  # the sign-in's code and state (logging.tf).
   log_config {
-    enable      = true
-    sample_rate = 1
+    enable = false
   }
 }
 

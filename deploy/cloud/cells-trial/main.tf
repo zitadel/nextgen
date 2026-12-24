@@ -28,6 +28,7 @@ locals {
 resource "google_project_service" "cells" {
   for_each = toset([
     "compute.googleapis.com",
+    "logging.googleapis.com",
     "run.googleapis.com",
     "sqladmin.googleapis.com",
     "secretmanager.googleapis.com",

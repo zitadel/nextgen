@@ -55,6 +55,10 @@ From the repository root, signed in with `gcloud` to `zitadel-cloud-preview`:
    deploy/cloud/cells-trial/set-secrets.sh us1
    ```
 
+   If one fails, run it again: it sets a new database password and keeps the
+   stored master key and root account. A cell that already runs needs a
+   deploy afterwards, to read the new password.
+
 4. The image, and the platform. Cloud Run runs only `linux/amd64` images,
    which a Mac with Apple silicon does not build by default.
 
@@ -127,16 +131,28 @@ This is the experiment: count the steps and the files.
    ([Add a cell](../../cells/README.md#add-a-cell), which also says why it is
    not `ap1`).
 2. `tofu apply`, which again creates every cell in the list, then
-   `set-secrets.sh au1`.
+   `set-secrets.sh au1`. For a region that `subnet_regions` in
+   [`network.tf`](network.tf) lacks, the plan fails and asks for it at the
+   end of that list, so the live subnets keep their ranges.
 3. Add `au1` on the platform, store its join token and deploy it: step 5
    above, with `au1` and `au` for `us1` and `us`.
 
 ## Tear it down
 
 ```sh
-deploy/cloud/cells-trial/deploy.sh --delete
+DRY_RUN=1 deploy/cloud/cells-trial/deploy.sh --delete   # names the services, deletes none
+deploy/cloud/cells-trial/deploy.sh --delete             # fails when one is left
+gcloud compute addresses list --project=zitadel-cloud-preview \
+  --filter='purpose=SERVERLESS AND subnetwork~cells-trial'
 cd deploy/cloud/cells-trial && tofu destroy
+tofu state list   # empty once everything is gone
 ```
+
+Cloud Run releases a deleted service's addresses in the subnet only
+[one to two hours later](https://docs.cloud.google.com/run/docs/configuring/vpc-direct-vpc#cannot-delete-subnet).
+Wait until the address list is empty, then destroy. A `tofu destroy` that ran
+earlier stops at the subnet and leaves it and the network behind: run it
+again later, until `tofu state list` prints nothing.
 
 Then remove the domain's A record.
 
@@ -152,6 +168,11 @@ Then remove the domain's A record.
   the boundary there, as everywhere else. To have Cloud Run check the token,
   serve `/_cp` from a second service of the platform's image with invoker
   IAM on, and grant each cell's service account `roles/run.invoker` on it.
+- **No request logs of sign-in callbacks.** Their URLs carry the sign-in's
+  `code` and `state`, so the load balancer logs no requests and
+  [`logging.tf`](logging.tf) keeps Cloud Run's entries for `/idp/` out of the
+  project's `_Default` log sink. A sink of the project's own needs the same
+  exclusion.
 - One project for every cell. ADR 103 §9 wants a project per production
   cell; see the plan's open decisions.
 
