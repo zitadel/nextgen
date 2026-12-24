@@ -78,11 +78,14 @@ describe("identifiedProperties", () => {
 
 /**
  * A local HTTP server that keeps the query of each request it gets. The Mixpanel client sends each
- * event as a base64 `data` parameter, so a test reads back exactly what the sink sent.
+ * event as a base64 `data` parameter, so a test reads back exactly what the sink sent. The client
+ * would send through a proxy the environment names, so it names none here.
  */
 const tracking = fixtures.extend<{ collector: { queries: URLSearchParams[]; port: number } }>({
   // biome-ignore lint/correctness/noEmptyPattern: Vitest requires a destructured first argument.
   async collector({}, use) {
+    vi.stubEnv("HTTPS_PROXY", undefined);
+    vi.stubEnv("HTTP_PROXY", undefined);
     const queries: URLSearchParams[] = [];
     const server = createServer((request, response) => {
       queries.push(new URL(request.url ?? "/", "http://127.0.0.1").searchParams);
@@ -96,6 +99,7 @@ const tracking = fixtures.extend<{ collector: { queries: URLSearchParams[]; port
       throw new Error("the collector listens on no port");
     }
     await use({ queries, port: address.port });
+    vi.unstubAllEnvs();
     server.closeAllConnections();
     await new Promise<void>((closed) => {
       server.close(() => {
