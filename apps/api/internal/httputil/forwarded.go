@@ -46,8 +46,8 @@ func forwardedProto(r *http.Request) string {
 var knownOrigins atomic.Pointer[map[string]string]
 
 // SetKnownOrigins names the origins this server is reached at by its own
-// configuration: an X-Forwarded-Host naming one of their hosts is believed
-// without further proof. The server calls it once at start.
+// configuration: an X-Forwarded-Host naming one of their hosts reads as that
+// origin. The server calls it once at start.
 func SetKnownOrigins(origins []string) {
 	known := make(map[string]string, len(origins))
 	for _, origin := range origins {
@@ -73,29 +73,27 @@ func canonicalHost(host string) string {
 	return host
 }
 
-// RequestOrigin is ForwardedOrigin and whether the server can believe it
-// without asking a project. X-Forwarded-Host is any caller's to send: a
-// proxy in front may set it (Vercel, a scaffolded app's SDK proxy), but a
-// caller that reaches the server past such a proxy (a load balancer passes
-// the header through) chooses it. It is vouched for when there is none,
-// when it repeats Host, or when it names the host of an origin
-// SetKnownOrigins named, with or without a default port; the origin is then
-// that configured origin, whatever scheme the proxy forwarded. Anything else
-// is a claim: a caller that needs the origin to hold for a project holds it
-// to the project's registered origins, as the issuer and a flow's passkey
-// origin do, and one that cannot uses DirectOrigin.
-func RequestOrigin(r *http.Request) (origin string, vouched bool) {
-	origin = ForwardedOrigin(r)
+// RequestOrigin is ForwardedOrigin, or the configured origin when the
+// forwarded host names one that SetKnownOrigins named, with or without a
+// default port and whatever scheme the proxy forwarded. It is a claim:
+// X-Forwarded-Host is any caller's to send. A proxy in front may set it
+// (Vercel, a scaffolded app's SDK proxy), but a caller that reaches the server
+// past such a proxy (a load balancer passes the header through) chooses it. A
+// caller that needs the origin to hold for a project holds it to the project's
+// registered origins, as the issuer does, and one that cannot uses
+// DirectOrigin.
+func RequestOrigin(r *http.Request) string {
+	origin := ForwardedOrigin(r)
 	host := firstForwarded(r.Header.Get("X-Forwarded-Host"))
 	if host == "" || strings.EqualFold(host, r.Host) {
-		return origin, true
+		return origin
 	}
 	if known := knownOrigins.Load(); known != nil {
 		if configured, ok := (*known)[canonicalHost(host)]; ok {
-			return configured, true
+			return configured
 		}
 	}
-	return origin, false
+	return origin
 }
 
 // DirectOrigin is the origin of the request's own Host, with the scheme
