@@ -69,6 +69,7 @@ import { CONSENT_SCOPES_FIELD } from "./consent-choices.js";
 import { createLiquidEngine, localiseFlowErrorKeys, stepNotice, stepTexts } from "./liquid.js";
 import { type Locale, Translations } from "./locales/index.js";
 import { patchMandatoryGates } from "./mandatory-gates.js";
+import { withTemplateValues } from "./template-values.js";
 import { solveSignupPow, stopIfAborted } from "./signup-pow.js";
 import { resolveApi } from "./resolve-api.js";
 import { returnPathFromLocation } from "./return-path.js";
@@ -1777,6 +1778,14 @@ export class ZitadelLogin extends ZitadelSurface {
       pending_action: this.pendingAction,
     };
 
+    let templateContext: ReturnType<typeof withTemplateValues>;
+    try {
+      templateContext = withTemplateValues(engine, context);
+    } catch (error) {
+      console.error("[zitadel-login] Preparing the step failed:", error);
+      return `<zl-alert severity="error">We couldn't render this step.</zl-alert>`;
+    }
+
     let raw: string;
     try {
       if (tenantSource) {
@@ -1786,14 +1795,14 @@ export class ZitadelLogin extends ZitadelSurface {
             ? this.tenantTemplateCache.template
             : engine.parse(tenantSource);
         this.tenantTemplateCache = { source: tenantSource, engine, template: compiled };
-        raw = engine.renderSync(compiled, context);
+        raw = engine.renderSync(compiled, templateContext);
       } else {
-        raw = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+        raw = engine.renderFileSync(TEMPLATE_NAMES.default, templateContext);
       }
     } catch (error) {
       console.error("[zitadel-login] Liquid render failed:", error);
       try {
-        raw = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+        raw = engine.renderFileSync(TEMPLATE_NAMES.default, templateContext);
       } catch {
         return `<zl-alert severity="error">We couldn't render this step.</zl-alert>`;
       }

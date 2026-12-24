@@ -287,6 +287,8 @@ A login that starts after the release is deployed shows the revision; one alread
 
 The scaffolded `README.md` in `.zitadel/branding/` documents the template rules (compose `zl-*` components, no `<script>` or `<style>` tags or inline event handlers, copy through translation keys).
 
+Each field, action and error in the template carries its words ready to write, such as `{{ f.label }}`, `{{ f.error }}` and `{{ a.label }}`, and `a.loading` is true on the button a submit in flight started. The template still writes every element and attribute, so what you see in `login.liquid` is what renders. `deploy --dry-run` rejects an attribute a `<zl-*>` component does not take.
+
 ## Decide whether to eject
 
 An ejected template is yours: it stops receiving improvements to the built-in designs. Eject when you want to change the login's structure and look. To change only the wording, the `locales` prop does that without touching templates ([Customize the login text](/docs/guides/customize-copy)). Staying on the built-in template costs nothing, and `branding eject` is always one command away.

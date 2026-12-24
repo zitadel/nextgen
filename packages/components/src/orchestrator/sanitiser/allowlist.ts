@@ -5,7 +5,8 @@
  * the browser's own configuration, and `config.ts` applies them the same way
  * to a copy of it for `DomPurifySanitiser`, so both sanitise alike.
  */
-import { manifestRegistry } from "../../manifests.js";
+import { ATOMS } from "@zitadel/config/atoms";
+import { COMMON_ATTRS } from "@zitadel/config/template-attributes";
 
 /**
  * Plain HTML tags templates use that the browser's safe list leaves out.
@@ -13,37 +14,6 @@ import { manifestRegistry } from "../../manifests.js";
  * that list already.
  */
 const STRUCTURAL_TAGS: readonly string[] = ["img", "label", "fieldset", "legend"];
-
-/**
- * Attributes templates use that the browser's safe list leaves out on purpose
- * (it cannot judge them): styling hooks, ids, slots and form names. Per-atom
- * attributes come from the manifest registry below — manifests are the single
- * source of truth for "what attributes does `<zl-field>` accept?".
- */
-const COMMON_ATTRS: readonly string[] = [
-  "id",
-  "class",
-  "role",
-  "slot",
-  "tabindex",
-  "lang",
-  "dir",
-  "alt",
-  "title",
-  "src",
-  "srcset",
-  "sizes",
-  "href",
-  "target",
-  "rel",
-  "style",
-  "name",
-  "for",
-  "hidden",
-  "width",
-  "height",
-  "loading",
-];
 
 /**
  * The WAI-ARIA 1.2 attributes. The browser's safe list has none, and unlike
@@ -105,7 +75,7 @@ const ARIA_ATTRS: readonly string[] = [
  * The elements a template may use: the structural tags and every atom.
  */
 export const ELEMENTS: readonly string[] = [
-  ...new Set([...STRUCTURAL_TAGS, ...manifestRegistry.map((manifest) => manifest.tag)]),
+  ...new Set([...STRUCTURAL_TAGS, ...Object.keys(ATOMS)]),
 ];
 
 /**
@@ -116,7 +86,7 @@ export const ELEMENTS: readonly string[] = [
 export const ATTRIBUTES: readonly string[] = [
   ...new Set([
     ...COMMON_ATTRS,
-    ...manifestRegistry.flatMap((manifest) => manifest.attrs),
+    ...Object.values(ATOMS).flatMap((atom) => atom.attributes),
     ...ARIA_ATTRS,
   ]),
 ].filter((attribute) => !attribute.startsWith("data-"));

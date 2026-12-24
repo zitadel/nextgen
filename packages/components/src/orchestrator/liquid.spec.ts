@@ -5,6 +5,16 @@ import { en as fullLocale } from "./locales/en.js";
 import { builtinLocales } from "../locales.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
 import { TEMPLATE_NAMES } from "./template-names.js";
+import { withTemplateValues } from "./template-values.js";
+import type { LiquidContext } from "./template-context.js";
+import type { Liquid } from "liquidjs";
+/** Renders the bundled default template as the login does. */
+function renderDefault(engine: Liquid, data: object): string {
+  return engine.renderFileSync(
+    TEMPLATE_NAMES.default,
+    withTemplateValues(engine, data as LiquidContext),
+  );
+}
 
 /**
  * Convert author-friendly `{ name: {...}, ... }` dicts into the wire-shape
@@ -422,7 +432,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: null,
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain("<zl-page-shell");
     expect(result).toContain("<zl-card");
     expect(result).toContain("<zl-field");
@@ -457,7 +467,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: null,
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain('data-testid="zitadel-field-password"');
     expect(result).not.toContain('data-testid="zitadel-field-x-auth-methods#password"');
     expect(result).toContain('name="x-auth-methods#password"');
@@ -478,7 +488,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: { display_name: "Alice" },
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain("Sign in");
   });
 
@@ -500,7 +510,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: null,
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain("Sign in faster next time");
     expect(result).toContain('action="setup"');
     expect(result).toContain('action="skip"');
@@ -527,7 +537,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: null,
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain("<zl-alert data-zl-step-error");
     expect(result).toContain("Passkey authentication failed.");
     expect(result).toContain('action="setup"');
@@ -549,7 +559,7 @@ describe("LiquidJS engine", () => {
       messages: [{ level: "info", text_key: "notice.user_not_found" }],
       identity: null,
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain('<zl-alert severity="info" data-zl-step-message>');
     expect(result).toContain("We couldn&#39;t find an account for that email");
     expect(result.indexOf("data-zl-step-message")).toBeLessThan(result.indexOf('action="submit"'));
@@ -575,7 +585,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: null,
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain("<zl-alert data-zl-step-error");
     expect(result).toContain("This passkey could not be verified");
     expect(result).not.toContain("error.passkey_invalid");
@@ -601,7 +611,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: null,
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain("<zl-alert data-zl-step-error");
     expect(result).toContain("The new passkey could not be verified");
     expect(result).not.toContain("error.passkey_registration_invalid");
@@ -632,7 +642,7 @@ describe("LiquidJS engine", () => {
       },
     };
 
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain("<zl-passkey");
     expect(result).toContain('ceremony="register"');
     expect(result).toContain('method="passkey_register"');
@@ -661,7 +671,7 @@ describe("LiquidJS engine", () => {
       },
     };
 
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain('ceremony="register"');
     expect(result).toContain('method="passkey_register"');
   });
@@ -680,7 +690,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: { display_name: "Alice", email_address: "alice@acme.com" },
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain("zl-card-title");
   });
 
@@ -722,7 +732,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: null,
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain('autocomplete="username"');
     expect(result).toContain('autocomplete="current-password"');
     expect(result).toContain('forgot-password-action="recover"');
@@ -754,7 +764,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: null,
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     const passkeyButtons =
       result.match(/<zl-button[^>]*data-testid="zitadel-action-passkey"[^>]*>/g) ?? [];
     expect(passkeyButtons).toHaveLength(1);
@@ -794,7 +804,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: null,
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain("Wrong password.");
     expect(result).toContain('name="password"');
     expect(result).toContain("invalid");
@@ -833,7 +843,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: null,
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain('heading="We couldn&#39;t complete your sign in."');
     expect(result).toContain("Please try again in a few minutes");
     expect(result).toContain('autocomplete="username"');
@@ -873,7 +883,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: null,
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain('autocomplete="username"');
     expect(result).toContain('autocomplete="new-password"');
     // No static password complexity copy or YYYY-MM-DD date hint: a password
@@ -944,7 +954,7 @@ describe("LiquidJS engine", () => {
         },
       });
       const a = toArray({ submit: { text_key: "register-password.action.submit", primary: true } });
-      return engine.renderFileSync(TEMPLATE_NAMES.default, {
+      return renderDefault(engine, {
         step: { name: "register-password", texts: { title_key: "register-password.title" } },
         fields: f,
         actions: a,
@@ -996,7 +1006,7 @@ describe("LiquidJS engine", () => {
       messages: [],
       identity: { email_address: "qwertz@acme.com" },
     };
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
     expect(result).toContain("zl-card-title");
   });
 });
@@ -1074,7 +1084,7 @@ describe("provider names are server data", () => {
       identity: null,
     };
 
-    const result = engine.renderFileSync(TEMPLATE_NAMES.default, context);
+    const result = renderDefault(engine, context);
 
     const attribute = /providers='([^']*)'/.exec(result);
     expect(attribute, "the providers attribute closed early").not.toBeNull();
@@ -1104,7 +1114,7 @@ describe("provider error renders in the alert", () => {
     const engine = await createLiquidEngine({
       locale: withAlertTexts(["error.sso_cancelled", "error.invalid_credentials"]),
     });
-    return engine.renderFileSync(TEMPLATE_NAMES.default, {
+    return renderDefault(engine, {
       step: { name: "identifier", type: "identifier", texts: { title_key: "identifier.title" } },
       fields: [],
       actions: [],
