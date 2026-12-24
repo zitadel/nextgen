@@ -24,8 +24,21 @@ import { Tab, type Authenticator } from "./tab";
 /** How many pages somebody goes through before they give up. */
 const MAX_PAGES = 14;
 
-/** What leads from signing in to signing up, where one page does both. */
+/** What leads from signing in to signing up, on a page people sign in on. */
 const SIGN_UP = /\b(sign ?up|register|join|(create|new|open) (an? |your )?account)\b/i;
+
+/**
+ * What a page says when it turned down this attempt and not this person: too
+ * many of them, something wrong on its own side, a robot it suspects, or a
+ * value it did not like. An app words all of it as it likes, so this goes by
+ * what is common.
+ */
+const ABOUT_THIS_TRY =
+  /too many|rate.?limit|slow down|try (it )?again|a (moment|minute|while)|something went wrong|unexpected|time[d ]? ?out|captcha|robot|human|already|taken|in use|exists|invalid|not valid|required|must|(too|at least|at most) \w+|please (enter|choose|fill|check)/i;
+
+/** What a page says when nobody new gets in, whatever else it says beside that. */
+const SAYS_CLOSED =
+  /closed|not (currently |yet )?(open|possible|accepting)|invit|disabled|wait(ing)? ?list|approv|no (new )?(sign|account|regist)/i;
 
 /** An app that runs, and what it takes to visit it. */
 export interface RunningApp {
@@ -39,7 +52,8 @@ export interface RunningApp {
 /** Walk people through an app's own pages. */
 export function walkPages(app: RunningApp): Walk {
   return async (person, intent, facts) => {
-    const start = intent.purpose === "register" ? app.settings.sign_up : app.settings.sign_in;
+    const signsUp = intent.purpose === "register" && !intent.from;
+    const start = signsUp ? app.settings.sign_up : app.settings.sign_in;
     if (start === undefined) {
       return new Visit(app, person, intent, facts).closed();
     }
@@ -69,6 +83,8 @@ interface DeadEnd {
   stopped: Stopped;
   /** What the page said. */
   error?: string;
+  /** It says nothing about whether people like them may get in. */
+  inconclusive?: true;
 }
 
 /** One person's way through the app, from the first page to a session or a dead end. */
@@ -129,6 +145,7 @@ class Visit {
             return session ? this.in(session) : this.outside(this.read(view));
           }
         }
+        const askedAgain = this.app.idp.askedAgain;
         const before = await this.goOn(tab, view);
         if ("why" in before) {
           // Some pages draw what matters a moment after everything else.
@@ -141,6 +158,12 @@ class Visit {
           return await this.end(tab, this.read(view), before);
         }
         view = await tab.rest(before);
+        if (this.app.idp.askedAgain > askedAgain) {
+          // Their provider had to vouch for them once more, and sent them back
+          // to a page they have been on.
+          this.been.clear();
+          continue;
+        }
         const dead = isSame(before, view) ? this.unmoved(tab, before, view) : undefined;
         if (dead) {
           await this.keep(passkeys);
@@ -180,11 +203,19 @@ class Visit {
     }
     // One page for both starts out as the sign-in, and has a way over to sign-up.
     const { sign_in, sign_up } = this.app.settings;
-    if (intent.purpose === "register" && sign_up === sign_in && this.trail.length === 0) {
+    const both = intent.purpose === "register" && !intent.from && sign_up === sign_in;
+    if ((both || intent.from === "link") && this.trail.length === 0) {
       const over = view.buttons.find(({ submits, text }) => !submits && SIGN_UP.test(text));
       if (over) {
         await this.press(tab, screen, over.text, over.at);
         return view;
+      }
+      if (!both) {
+        return {
+          why: "nothing",
+          failure: `page "${screen.name}" has no link to sign up`,
+          stopped: "stuck",
+        };
       }
     }
     const asksPasskey = screen.fields.length === 0 && offersPasskey(screen);
@@ -205,9 +236,21 @@ class Visit {
     const choice = chooseAction(screen, person.holds(), intent, this.detours);
     if ("stuck" in choice) {
       // A page that says it is broken offers nothing either.
-      return crash
-        ? this.crashed(crash)
-        : { why: "nothing", failure: choice.stuck, stopped: "stuck" };
+      if (crash) {
+        return this.crashed(crash);
+      }
+      // Where they had typed something, the page may be waiting for an email
+      // or have lost them. It has to say that nobody new gets in.
+      const tells =
+        this.asked.size === 0 ||
+        lacking(screen, person.holds(), intent.purpose).length > 0 ||
+        SAYS_CLOSED.test(filled.lines.join(" "));
+      return {
+        why: "nothing",
+        failure: choice.stuck,
+        stopped: "stuck",
+        ...(tells ? {} : { inconclusive: true }),
+      };
     }
     const { action } = choice;
     const step = `${screen.name}:${screen.fields.map(({ name }) => name).join()}:${action}`;
@@ -216,6 +259,7 @@ class Visit {
         why: "circles",
         failure: `went round in circles: "${action}" on page "${screen.name}" led back to it`,
         stopped: "stuck",
+        ...this.unlessSkipped(),
       };
     }
     this.been.add(step);
@@ -226,6 +270,7 @@ class Visit {
           why: "unmoved",
           failure: `"${action}" on page "${screen.name}" cannot be pressed, though everything is filled in`,
           stopped: "stuck",
+          ...this.unlessSkipped(),
         };
       }
       filled = awake;
@@ -260,6 +305,7 @@ class Visit {
           failure: `stuck at page "${name}": ${said}`,
           stopped: "refused",
           error: said,
+          ...(ABOUT_THIS_TRY.test(said) && !SAYS_CLOSED.test(said) ? { inconclusive: true } : {}),
         }
       : {
           why: "unmoved",
@@ -267,7 +313,16 @@ class Visit {
             tab.error ? ` (it threw: ${tab.error})` : ""
           }`,
           stopped: "stuck",
+          ...this.unlessSkipped(),
         };
+  }
+
+  /**
+   * A page that does not say why it goes nowhere tells nothing. After a skip
+   * link it does: that the link leads nowhere is what keeps them out.
+   */
+  private unlessSkipped(): Pick<DeadEnd, "inconclusive"> {
+    return this.skippedAt === undefined ? { inconclusive: true } : {};
   }
 
   private read(view: PageView): PageScreen {
@@ -389,6 +444,7 @@ class Visit {
         : dead.failure;
     return {
       ...this.stopped(failure, dead.stopped),
+      ...(dead.inconclusive ? { inconclusive: true } : {}),
       stuck: this.stuckAt(screen, dead.why, dead.error),
       ...(dead.error ? { refusal: { step: screen.name, error: dead.error } } : {}),
     };
@@ -418,6 +474,13 @@ class Visit {
   }
 
   private crashed({ status, path }: NonNullable<Tab["crash"]>): DeadEnd {
+    if (status === 429) {
+      return {
+        why: "refused",
+        failure: `the app had enough requests for now and answered 429 on ${path}`,
+        stopped: "broken",
+      };
+    }
     const [first] = this.app.server.output(this.printed).split("\n");
     return {
       why: "crashed",

@@ -209,6 +209,38 @@ describe("walkCalls", () => {
     expect(result.stuck).toBeUndefined();
   });
 
+  it.each([
+    ["sign_up.closed", undefined],
+    ["user.already_exists", true],
+    ["request.invalid", true],
+  ])("tells a refusal of the person from one of what they sent: %s", async (code, inconclusive) => {
+    const server = await serve(() => ({ status: 409, code, message: "No" }));
+
+    const result = await server.walk(new Person("someone", origin), { purpose: "register" });
+
+    expect(result).toMatchObject({ ok: false, stopped: "refused" });
+    expect(result.inconclusive).toBe(inconclusive);
+  });
+
+  it("takes a server that has had enough requests for broken, not for a refusal", async () => {
+    const busy = { status: 429, code: "rate_limited", message: "Too many requests" };
+    const server = await serve(() => busy);
+    expect(await server.walk(withPassword(), { purpose: "login" })).toMatchObject({
+      ok: false,
+      stopped: "broken",
+    });
+
+    const later = await serve(({ path }, count) =>
+      count === 3
+        ? busy
+        : path.endsWith("/verify")
+          ? asks({ type: "passkey", options: {} })
+          : asks({ type: "password" }),
+    );
+    const dodger = await later.walk(withPassword(), { purpose: "login", skipSecondFactor: true });
+    expect(dodger).toMatchObject({ ok: false, stopped: "broken" });
+  });
+
   it("is stuck where nothing the answer lists is open to the person", async () => {
     const server = await serve(() => asks({ type: "passkey", options: {} }));
 

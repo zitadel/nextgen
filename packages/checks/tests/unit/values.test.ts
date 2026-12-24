@@ -7,7 +7,7 @@ import { solveSignupPow } from "../../src/pow";
 import { Persona, generate, makePassword } from "../../src/values";
 
 describe("generate", () => {
-  const persona = { email: "ada@outcome.example.com" };
+  const persona = { email: "ada@outcome.example.com", tag: "00ff00ff00" };
 
   it("answers what the field's rules allow", () => {
     expect(
@@ -25,6 +25,18 @@ describe("generate", () => {
         ),
       ),
     ).toHaveLength(20);
+  });
+
+  it("gives no two people the same answer where one may have to be the only one with it", () => {
+    const nick = { name: "nick", type: "text" };
+    const formats = ["uuid", "uri", "email"].map((format) => ({ ...nick, validation: { format } }));
+    const short = { ...nick, validation: { max_length: 6 } };
+    const types = ["tel", "url"].map((type) => ({ ...nick, type }));
+    for (const field of [nick, short, ...formats, ...types]) {
+      const answers = Array.from({ length: 20 }, () => new Persona("p").valueFor(field));
+      expect(new Set(answers).size, JSON.stringify(field)).toBe(20);
+    }
+    expect(String(new Persona("p").valueFor(short))).toHaveLength(6);
   });
 
   it("gives a persona the same answer each time a step asks", () => {

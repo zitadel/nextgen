@@ -691,9 +691,18 @@ Each invocation prints one JSON object:
   checks sign people up in the app, so an app with a database of its own needs
   a test one in `command`. After building or changing such a login, run
   `check` and fix the pages until it passes.
+  The id of a check ends on the way in: `password`, or the connection's slug,
+  written `connection:<slug>` for a connection called `password`, `passkey`,
+  `new` or `everyone`. What a change removes fails until accepted, as
+  `mfa-off`, `connection-off:<slug>` or `schema-off:<objectType>`; the last two
+  lock out whoever has an account there. Without a flow, users of every user
+  schema are tried, those of another schema than new people get as
+  `profile:<objectType>:password`.
   What the project promises lives in `.zitadel/checks.json`, which `deploy`
   ignores; a promise a change removes fails as `promise:<name>` until it is
-  accepted. To close sign-up, set `"open": false` in
+  accepted. A promise with `"ends": "refused"` is kept only by a refusal. When
+  a taken name, status 429 or a page that says nothing stopped the person, it is
+  `unverified`: find out why, and do not take it for closed. To close sign-up, set `"open": false` in
   `.zitadel/policies/sign_up.json`. Taking `register` out of a flow closes
   that flow only, and the sign-in calls still create accounts.
   <https://preview.zitadel.com/docs/guides/check-login-changes.md> has the

@@ -148,6 +148,10 @@ export class FlowDriver {
 
 export class FlowCallError extends Error {
   readonly status: number;
+  /** What the server names the refusal, such as `sign_up.closed`. */
+  readonly code: string | undefined;
+  /** Whether it was no answer to this person: the server broke, or had enough requests for now. */
+  readonly broken: boolean;
   /** What the server said, without the call it answered. */
   readonly detail: string;
 
@@ -162,6 +166,8 @@ export class FlowCallError extends Error {
     const route = path.replace(/proj_[A-Z0-9]+/, "{project}").replace(/flow_[A-Z0-9]+/, "{flow}");
     super(`${method} ${route} answered ${status}: ${detail}`);
     this.status = status;
+    this.code = (body as { code?: string } | undefined)?.code;
+    this.broken = status >= 500 || status === 429;
     this.detail = detail;
   }
 }

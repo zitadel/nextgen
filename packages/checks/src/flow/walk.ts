@@ -12,6 +12,7 @@ import type {
 } from "../login";
 import { solveSignupPow } from "../pow";
 import { visitProvider } from "../provider";
+import { MFA_REFUSAL } from "../rules";
 import { readSession, type SignedIn, type WireSession } from "../session";
 import { isCredentialField } from "../values";
 import {
@@ -23,6 +24,18 @@ import {
 } from "./driver";
 
 const MAX_HOPS = 14;
+
+/**
+ * The step errors that say somebody may not get in this way, whatever they
+ * type. Any other is about what they typed or about the flow itself.
+ */
+const NOT_LET_IN: ReadonlySet<string> = new Set([
+  "error.invalid_credentials",
+  "error.user_not_found",
+  "error.sso_user_not_found",
+  "error.sso_creation_disabled",
+  MFA_REFUSAL,
+]);
 
 /**
  * Walk one flow the way a person would, choosing what a person who wants
@@ -61,7 +74,9 @@ export async function walkFlow(
   const fail = (
     failure: string,
     stopped: NonNullable<JourneyResult["stopped"]>,
-    more: Pick<JourneyResult, "refusal" | "stuck" | "closed"> & { signedIn?: boolean } = {},
+    more: Pick<JourneyResult, "refusal" | "stuck" | "closed" | "inconclusive"> & {
+      signedIn?: boolean;
+    } = {},
   ): JourneyResult => ({
     ok: false,
     trail,
@@ -69,6 +84,7 @@ export async function walkFlow(
     stopped,
     signedIn: more.signedIn ?? false,
     ...(more.closed ? { closed: more.closed } : {}),
+    ...(more.inconclusive ? { inconclusive: true } : {}),
     factors: [],
     asked,
     enrolled,
@@ -77,18 +93,19 @@ export async function walkFlow(
     stuck: more.stuck,
   });
   try {
-    let response = await driver.start(intent.purpose).catch((error: unknown) => {
+    const start = intent.from ? "login" : intent.purpose;
+    let response = await driver.start(start).catch((error: unknown) => {
       if (error instanceof FlowCallError && error.status === 404) {
         return undefined;
       }
       throw error;
     });
     if (!response) {
-      const what = intent.purpose === "register" ? "sign-up" : "sign-in";
+      const what = start === "register" ? "sign-up" : "sign-in";
       return fail(
-        `${what} is closed: no flow serves the "${intent.purpose}" purpose, so the server would not start one`,
+        `${what} is closed: no flow serves the "${start}" purpose, so the server would not start one`,
         "refused",
-        { closed: intent.purpose },
+        { closed: start },
       );
     }
     for (let hop = 0; hop < MAX_HOPS; hop += 1) {
@@ -130,6 +147,7 @@ export async function walkFlow(
         return fail(`stuck at step "${step.name}": ${step.error}${why}`, "refused", {
           refusal: { step: step.name, error: step.error },
           stuck,
+          ...(NOT_LET_IN.has(step.error) ? {} : { inconclusive: true }),
         });
       }
       if (step.complete && !response.handoff_token) {
@@ -141,7 +159,7 @@ export async function walkFlow(
       }
       // A link that was the only thing left to take, and led out of what the
       // person came for.
-      if (detours.size > 0 && step.purpose && step.purpose !== intent.purpose) {
+      if (!intent.from && detours.size > 0 && step.purpose && step.purpose !== intent.purpose) {
         return fail(
           `the only way on led to "${step.name}", which is for ${step.purpose}, not ${intent.purpose}`,
           "stuck",
@@ -204,18 +222,32 @@ export async function walkFlow(
       const kind = step.actions.find((candidate) => candidate.name === choice.action)?.kind;
       if (kind === "submit") {
         Object.assign(input, await gateProofs(driver, step));
+      } else if (kind === "passkey_register") {
+        // The server may want to see them at their provider once more first.
+        input.return_target = returnTarget(target, driver);
       }
       trail.push(
         `${step.name} → ${choice.action}${input.gate_proofs ? " (solved the sign-up challenge)" : ""}`,
       );
       response = await driver.submit(input);
+      const again = response.step.redirect_url;
+      if (again && sso && idp) {
+        trail.push(`${step.name} → sign in with ${sso.slug} again`);
+        response = await atProvider(target, driver, sso.slug, again);
+      }
     }
     return fail(`did not finish within ${MAX_HOPS} steps`, "broken");
   } catch (error) {
     if (error instanceof FlowCallError) {
       // A flow the server will not start or continue is its answer to this
       // person; a server error is no answer at all.
-      return fail(error.message, error.status < 500 ? "refused" : "broken");
+      return error.broken
+        ? fail(error.message, "broken")
+        : fail(
+            error.message,
+            "refused",
+            error.code === "sign_up.closed" ? {} : { inconclusive: true },
+          );
     }
     return fail(String(error), "broken");
   }
@@ -253,7 +285,7 @@ async function providerSignIn(
   const started = await driver.submit({
     action: "sso",
     sso_provider_id: slug,
-    return_target: `${target.origin}/login?flow=${driver.flowId}`,
+    return_target: returnTarget(target, driver),
   });
   const authorize = started.step.redirect_url;
   if (!authorize) {
@@ -261,8 +293,23 @@ async function providerSignIn(
       `submitting ${slug} returned step "${started.step.name}" without a provider redirect`,
     );
   }
+  return atProvider(target, driver, slug, authorize);
+}
+
+/** Sign in at the provider `authorize` leads to, and read the step the flow resumed on. */
+async function atProvider(
+  target: CheckTarget,
+  driver: FlowDriver,
+  slug: string,
+  authorize: string,
+): Promise<FlowResponse> {
   driver.absorb(await visitProvider(target, slug, authorize, driver.cookieHeader()));
   return driver.current();
+}
+
+/** The page a provider sends the person back to, as `<zitadel-login>` names it. */
+function returnTarget(target: CheckTarget, driver: FlowDriver): string {
+  return `${target.origin}/login?flow=${driver.flowId}`;
 }
 
 async function exchange(target: CheckTarget, handoffToken: string): Promise<SignedIn> {

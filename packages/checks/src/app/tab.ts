@@ -29,7 +29,10 @@ const OPEN_ENDED = new Set(["eventsource", "websocket", "ping", "media"]);
 
 /** One tab of the browser, and what goes on in it. */
 export class Tab {
-  /** What the app's server answered 500 or worse, since the last time somebody did something. */
+  /**
+   * What the app's server answered 500 or worse, or that it had enough
+   * requests (429), since the last time somebody did something.
+   */
   crash: { status: number; path: string; page: boolean } | undefined;
   /** What the page's own code threw. */
   error: string | undefined;
@@ -60,9 +63,9 @@ export class Tab {
     page.on("requestfailed", (request) => tab.pending.delete(request));
     page.on("response", (response) => {
       const { origin: from, pathname: path } = new URL(response.url());
-      if (response.status() >= 500 && from === origin) {
-        const document = response.request().isNavigationRequest();
-        tab.crash = { status: response.status(), path, page: document };
+      const status = response.status();
+      if ((status >= 500 || status === 429) && from === origin) {
+        tab.crash = { status, path, page: response.request().isNavigationRequest() };
       }
     });
     page.on("pageerror", (error) => {

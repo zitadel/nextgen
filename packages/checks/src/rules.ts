@@ -2,6 +2,7 @@
  * The verdicts the checks reach, kept apart from the walking so each rule
  * can be read, and tested, on its own.
  */
+import { wayThrough } from "./ways";
 
 /**
  * What a check came to. Only `passed` and `accepted` count towards a green
@@ -204,6 +205,22 @@ export interface Removal {
   detail: string;
   /** The connection taken away, when that is what the change removes. */
   connection?: string;
+  /** The user schema taken away, by its `objectType`, when that is it. */
+  schema?: string;
+  /** Whether a check is of the people this shuts out, so that accepting it accepts them too. */
+  covers?(id: string): boolean;
+}
+
+/** What a configuration has that a change can take away. */
+export interface Removable {
+  mfa: boolean;
+  connections: readonly { slug: string }[];
+  /** The `objectType` of the schema new people sign up under. */
+  userType?: string;
+  /** The same of each other schema that people sign in with. */
+  others: readonly { userType?: string }[];
+  /** The `objectType` of every schema there is. */
+  schemas: ReadonlySet<string>;
 }
 
 /**
@@ -211,10 +228,7 @@ export interface Removal {
  * removed protection or way in also removes the check that would have tested
  * it, so it is reported from the baseline and has to be accepted by name.
  */
-export function removals(
-  before: { mfa: boolean; connections: { slug: string }[] },
-  after: { mfa: boolean; connections: { slug: string }[] },
-): Removal[] {
+export function removals(before: Removable, after: Removable): Removal[] {
   const found: Removal[] = [];
   if (before.mfa && !after.mfa) {
     found.push({
@@ -231,6 +245,21 @@ export function removals(
         title: `The change removes the ${slug} connection`,
         detail: `people who signed up with ${slug} can no longer get in that way`,
         connection: slug,
+        covers: (id) => id === `existing:${wayThrough(slug)}`,
+      });
+    }
+  }
+  for (const { userType } of [before, ...before.others]) {
+    if (userType !== undefined && !after.schemas.has(userType)) {
+      found.push({
+        id: `schema-off:${userType}`,
+        title: `The change removes the ${userType} schema`,
+        detail: `people who have their account under ${userType} can no longer sign in`,
+        schema: userType,
+        covers: (id) =>
+          userType === before.userType
+            ? /^(existing:|profile:[^:]+$)/.test(id)
+            : id.startsWith(`profile:${userType}:`),
       });
     }
   }
@@ -239,19 +268,17 @@ export function removals(
 
 /**
  * Which `accept` entry, if any, covers a check that failed or could not be
- * verified. Accepting a removed connection also covers the people who used
- * it, but only when this run found that connection removed: a stale accept
+ * verified. Accepting a removed connection or schema also covers the people
+ * who got in by it, but only when this run found it removed: a stale accept
  * must not hide a lockout.
  */
 export function acceptedBy(
   id: string,
   accept: readonly string[],
-  removed: ReadonlySet<string>,
+  removed: readonly Removal[],
 ): string | undefined {
   if (accept.includes(id)) {
     return id;
   }
-  const existing = /^existing:(.+)$/.exec(id);
-  const removal = existing ? `connection-off:${existing[1]}` : undefined;
-  return removal && removed.has(removal) && accept.includes(removal) ? removal : undefined;
+  return removed.find((removal) => accept.includes(removal.id) && removal.covers?.(id))?.id;
 }

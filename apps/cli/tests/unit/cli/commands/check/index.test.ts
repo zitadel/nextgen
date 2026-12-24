@@ -792,7 +792,7 @@ describe("check", () => {
                 "They get a session, proven with a password.",
                 `The user holds a value for every property ${CHECKED_SCHEMA} requires: email.`,
               ],
-              notes: [],
+              notes: expect.arrayContaining(["Warns when it fails and leaves an account behind."]),
             },
             { id: "signin:password", group: "new", title: "…and sign in again" },
             {

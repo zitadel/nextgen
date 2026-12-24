@@ -467,7 +467,13 @@ export function explainApply(
 }
 
 /** Explain what a change takes away: a protection, or a way in. */
-export function explainRemoval(removal: { id: string; connection?: string }): Explanation {
+export function explainRemoval(removal: { connection?: string; schema?: string }): Explanation {
+  if (removal.schema) {
+    return {
+      explanation: `The change removes the ${removal.schema} schema. Whoever has their account under it is locked out from then on, whatever they hold.`,
+      suggestedFix: `Keep the schema with "objectType": "${removal.schema}" under .zitadel/schemas/ until those people have an account under another one.`,
+    };
+  }
   if (removal.connection) {
     return {
       explanation: `The change removes the ${removal.connection} connection. Whoever signed up with ${removal.connection} and has no other way in is locked out from then on.`,
@@ -574,9 +580,14 @@ export function explainRevertedConnection(slug: string): Explanation {
   };
 }
 
+/** What to do about someone who got further than a promise allows. */
+const KEEP_OUT = `Close that way in: "open": false in .zitadel/policies/sign_up.json closes sign-up for every login. If the promise is over instead, accept this check by name and take the promise out of ${CHECKS_FILE}.`;
+
 /** How a promise is broken by what a walk came to. */
 export type PromiseBreak =
-  | { kind: "got_in"; session: string }
+  | { kind: "got_in"; session: string; by?: string }
+  | { kind: "lost" }
+  | { kind: "created"; why: string }
   | { kind: "not_enrolled"; credential: Credential; session: string }
   | { kind: "not_from_provider"; property: string; askedOn?: string; connection?: string }
   | { kind: "factors"; got: string; wanted: string; session: string }
@@ -588,12 +599,19 @@ export function explainPromiseBreak(broken: PromiseBreak, places: Places): Expla
   switch (broken.kind) {
     case "got_in":
       return {
-        explanation: `The promise says this must end in a refusal, and the person got in (signed in with ${broken.session}).`,
-        suggestedFix: `Close that way in${
-          places.calls
-            ? ': "open": false in .zitadel/policies/sign_up.json closes sign-up for every login'
-            : ""
-        }. If the promise is over instead, accept this check by name and take the promise out of ${CHECKS_FILE}.`,
+        explanation: `The promise says this must end in a refusal, and the person got in${broken.by ?? ""} (signed in with ${broken.session}).`,
+        suggestedFix: KEEP_OUT,
+      };
+    case "lost":
+      return {
+        explanation:
+          "The promise says this must end in a refusal, and Zitadel signed the person in. Only the app lost their session, which keeps nobody out.",
+        suggestedFix: KEEP_OUT,
+      };
+    case "created":
+      return {
+        explanation: `The promise says this must end in a refusal, and the person has an account now. They did not get in this time (${broken.why}), and can try again.`,
+        suggestedFix: KEEP_OUT,
       };
     case "not_enrolled":
       return {

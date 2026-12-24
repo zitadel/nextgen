@@ -8,6 +8,8 @@ import {
   MFA_REFUSAL,
   removals,
   runVerdict,
+  type Removable,
+  type Removal,
   type SessionFactor,
 } from "../../src/rules";
 
@@ -183,47 +185,88 @@ describe("judgeClaim", () => {
   });
 });
 
-const none = { connections: [] };
-const google = { connections: [{ slug: "google" }] };
+const nothing = { mfa: false, connections: [], others: [], schemas: new Set<string>() };
+const facts = (more: Partial<Removable>): Removable => ({ ...nothing, ...more });
+const named = (removed: readonly Removal[]) => removed.map((removal) => removal.id);
+const through = (...slugs: string[]) => ({ connections: slugs.map((slug) => ({ slug })) });
 
 describe("removals", () => {
   it("names MFA when the change turns it off, and nothing otherwise", () => {
-    expect(
-      removals({ mfa: true, ...none }, { mfa: false, ...none }).map((removal) => removal.id),
-    ).toEqual(["mfa-off"]);
-    expect(removals({ mfa: false, ...none }, { mfa: false, ...none })).toEqual([]);
-    expect(removals({ mfa: false, ...none }, { mfa: true, ...none })).toEqual([]);
-    expect(removals({ mfa: true, ...none }, { mfa: true, ...none })).toEqual([]);
+    const on = facts({ mfa: true });
+    const off = facts({ mfa: false });
+    expect(named(removals(on, off))).toEqual(["mfa-off"]);
+    expect(removals(off, off)).toEqual([]);
+    expect(removals(off, on)).toEqual([]);
+    expect(removals(on, on)).toEqual([]);
   });
 
   it("names a connection the change removes, and not one it adds", () => {
-    expect(
-      removals({ mfa: false, ...google }, { mfa: false, ...none }).map((removal) => removal.id),
-    ).toEqual(["connection-off:google"]);
-    expect(removals({ mfa: false, ...none }, { mfa: false, ...google })).toEqual([]);
+    const google = facts(through("google"));
+    expect(named(removals(google, facts({})))).toEqual(["connection-off:google"]);
+    expect(removals(facts({}), google)).toEqual([]);
+  });
+
+  it("names a schema the change removes, new people's own or another one", () => {
+    const both = facts({
+      userType: "customer",
+      others: [{ userType: "partner" }],
+      schemas: new Set(["customer", "partner", "machine"]),
+    });
+    const kept = (...schemas: string[]) => facts({ schemas: new Set(schemas) });
+
+    expect(removals(both, kept("customer", "partner"))).toEqual([]);
+    expect(named(removals(both, kept("customer")))).toEqual(["schema-off:partner"]);
+    expect(named(removals(both, kept("vendor")))).toEqual([
+      "schema-off:customer",
+      "schema-off:partner",
+    ]);
   });
 });
 
 describe("acceptedBy", () => {
-  const none = new Set<string>();
-  const googleRemoved = new Set(["connection-off:google"]);
+  const removed = (before: Partial<Removable>) => removals(facts(before), facts({}));
 
   it("names the accept that covers a check", () => {
-    expect(acceptedBy("signup:password", ["signup:password"], none)).toBe("signup:password");
-    expect(acceptedBy("signup:password", ["signup:google"], none)).toBeUndefined();
+    expect(acceptedBy("signup:password", ["signup:password"], [])).toBe("signup:password");
+    expect(acceptedBy("signup:password", ["signup:google"], [])).toBeUndefined();
   });
 
   it("lets a removed connection cover the people who used it, and nothing else", () => {
-    expect(acceptedBy("existing:google", ["connection-off:google"], googleRemoved)).toBe(
-      "connection-off:google",
-    );
-    expect(acceptedBy("signup:google", ["connection-off:google"], googleRemoved)).toBeUndefined();
-    expect(
-      acceptedBy("existing:password", ["connection-off:google"], googleRemoved),
-    ).toBeUndefined();
+    const google = removed(through("google"));
+    const accept = ["connection-off:google"];
+    expect(acceptedBy("existing:google", accept, google)).toBe("connection-off:google");
+    expect(acceptedBy("signup:google", accept, google)).toBeUndefined();
+    expect(acceptedBy("existing:password", accept, google)).toBeUndefined();
   });
 
   it("does not let a stale connection-off hide a lockout when the connection is still there", () => {
-    expect(acceptedBy("existing:google", ["connection-off:google"], none)).toBeUndefined();
+    expect(acceptedBy("existing:google", ["connection-off:google"], [])).toBeUndefined();
+  });
+
+  it("keeps a connection called password apart from the people with a password", () => {
+    const connection = removed(through("password"));
+    const accept = ["connection-off:password"];
+    expect(acceptedBy("existing:connection:password", accept, connection)).toBe(
+      "connection-off:password",
+    );
+    expect(acceptedBy("existing:password", accept, connection)).toBeUndefined();
+  });
+
+  it("lets a removed schema cover its own people, and nobody else's", () => {
+    const schemas = removed({
+      userType: "customer",
+      others: [{ userType: "partner" }],
+      schemas: new Set(["customer", "partner"]),
+    });
+    const partner = ["schema-off:partner"];
+    expect(acceptedBy("profile:partner:password", partner, schemas)).toBe("schema-off:partner");
+    expect(acceptedBy("profile:password", partner, schemas)).toBeUndefined();
+    expect(acceptedBy("existing:password", partner, schemas)).toBeUndefined();
+
+    const customer = ["schema-off:customer"];
+    expect(acceptedBy("profile:password", customer, schemas)).toBe("schema-off:customer");
+    expect(acceptedBy("existing:google", customer, schemas)).toBe("schema-off:customer");
+    expect(acceptedBy("profile:partner:password", customer, schemas)).toBeUndefined();
+    expect(acceptedBy("signup:password", customer, schemas)).toBeUndefined();
   });
 });

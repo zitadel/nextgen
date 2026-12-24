@@ -2,14 +2,19 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { all, scenarioDirs, unchanged } from "../../examples/checks/scenarios";
+import {
+  all,
+  NO_SELF_REGISTRATION,
+  scenarioDirs,
+  unchanged,
+} from "../../examples/checks/scenarios";
 import { AppError, listChecks, runChecks, type CheckReport } from "../../src/checks/index";
 import { runCli } from "../../src/cli";
 import { bootLocalServer } from "../../src/lifecycle";
 
 const serverBinary = process.env.ZITADEL_SERVER_BINARY;
 
-/** An app that draws its own login, and leaves in the mistake `BREAK` names. */
+/** An app that draws its own login, and leaves in the mistake it is started with. */
 const program = join(import.meta.dirname, "../../examples/checks/app.mjs");
 const appWith = (mistake = "") => ({
   command: `${JSON.stringify(process.execPath)} ${JSON.stringify(program)} ${mistake}`,
@@ -35,7 +40,11 @@ describe.skipIf(!serverBinary)("login outcome checks of an app's own login (real
   });
 
   /** A scenario's configurations before and after, with the app named beside what it promises. */
-  async function prepare(id: string, app: ReturnType<typeof appWith>) {
+  async function prepare(
+    id: string,
+    app: Partial<ReturnType<typeof appWith>>,
+    more: { promises?: object[] } = {},
+  ) {
     const scenario = [unchanged, ...all].find((candidate) => candidate.id === id);
     if (!scenario) {
       throw new Error(`no scenario ${id}`);
@@ -43,7 +52,7 @@ describe.skipIf(!serverBinary)("login outcome checks of an app's own login (real
     const { configDir, baselineDir, remove } = await scenarioDirs(scenario, async (dir) => {
       const file = join(dir, ".zitadel/checks.json");
       const promises = JSON.parse(await readFile(file, "utf8").catch(() => "{}")) as object;
-      await writeFile(file, JSON.stringify({ ...promises, app }));
+      await writeFile(file, JSON.stringify({ ...promises, ...more, app }));
     });
     folders.push({ remove });
     return { configDir, baselineDir };
@@ -113,6 +122,38 @@ describe.skipIf(!serverBinary)("login outcome checks of an app's own login (real
     const result = report.results.find((candidate) => candidate.id === fails);
     expect(result).toMatchObject({ status: "failed", explanation: expect.stringContaining(says) });
     expect(result?.suggestedFix).toBeTruthy();
+  });
+
+  it.each([
+    {
+      id: "same",
+      app: appWith("forgets"),
+      how: "the app loses the session of whoever signs up",
+      status: "failed",
+      says: "Zitadel signed them in, and only the app lost them",
+    },
+    {
+      id: "same",
+      app: { ...appWith(), sign_up: undefined },
+      how: "the sign-in still links to a sign-up",
+      status: "failed",
+      says: "got in by the link to sign up on the sign-in",
+    },
+    {
+      id: "22a",
+      app: appWith("busy"),
+      how: "the app had enough requests",
+      status: "unverified",
+      says: "answered 429 on /sign-up",
+    },
+  ])("does not take sign-up for closed because $how", async ({ id, app, status, says }) => {
+    const { configDir } = await prepare(id, app, { promises: [NO_SELF_REGISTRATION] });
+
+    const report = await runChecks({ configDir, baseUrl: server.baseUrl });
+
+    const promise = report.results.find(({ id }) => id === "promise:no-self-registration");
+    expect(promise).toMatchObject({ status, reason: expect.stringContaining(says) });
+    expect(report.verdict).not.toBe("passed");
   });
 
   it("runs nothing when the app does not start, and says what it printed", async () => {

@@ -56,7 +56,7 @@ Each line is one check:
 
 A line that starts with `!` under a `✓` is a warning: the check passed, and `deploy` or the checks noticed something a person would still trip over.
 
-Each connection is pointed at a stand-in IdP on your machine, which answers at once. For `google`, `entra` and `github` it sends only the claims that provider sends. The stand-in proves how Zitadel maps the claims. It does not prove the configuration at the real provider.
+Each connection is pointed at a stand-in IdP on your machine, which answers at once. For `google`, `entra` and `github` it sends only the claims that provider sends. The stand-in proves how Zitadel maps the claims. It does not prove the configuration at the real provider. It also signs a user in again when Zitadel asks for that before [a new passkey](/docs/guides/social-sign-in#add-a-passkey-after-a-provider-sign-in), and reports the time in `auth_time`. A real provider may not report it.
 
 ## See what a run checks
 
@@ -77,6 +77,8 @@ Apply the change (apply:change)
 A new person can sign up with a password (signup:password)
   - They get a session, proven with a password.
   - The user holds a value for every property .zitadel/schemas/default-human-user.json requires: email.
+    Where that does not get them in, someone new also starts at the sign-in, as somebody it does not know. That does not make this check pass, and a promise that sign-up is closed is read against it.
+    Warns when it fails and leaves an account behind.
 
 …and sign in again (signin:password)
   - They get a session, proven with a credential they hold by then: their password, or a passkey they created on the way.
@@ -261,7 +263,9 @@ The run marks an accepted check with `~` and still says what it found. Repeat `-
 
 - An accept that covers no failed or unverified check fails the run. An accept left behind in a script cannot hide a later failure.
 - `Apply the change` cannot be accepted. Fix the configuration instead.
-- Turning MFA off fails as `mfa-off`. Removing a connection fails as `connection-off:<slug>`. The change removed the check that tested each, so the run reports the removal itself.
+- Turning MFA off fails as `mfa-off`. Removing a connection fails as `connection-off:<slug>`, and removing a user schema as `schema-off:<objectType>`. The change removed the check that tested each, so the run reports the removal itself.
+- Accepting a removed connection or user schema also accepts the checks of the users who can no longer sign in because of it. It accepts nobody else.
+- The ID of a check names a connection by its slug: `signup:google`. A connection whose slug is `password`, `passkey`, `new` or `everyone` is `connection:<slug>`: `signup:connection:password` is the connection, and `signup:password` the password.
 
 ## Check that you can go back
 
@@ -290,6 +294,8 @@ With a baseline, the states come from the configuration before the change, and e
 
 Without a baseline, a profile that cannot sign in fails.
 
+A login flow signs in users of one user schema. The sign-in calls take users of every one, so over the calls and for an [app's own login](#check-a-login-your-app-draws) these checks run for each schema under `.zitadel/schemas/` that has a sign-in method. New people sign up under the first of these schemas, or with a baseline, under the one they did before the change. The IDs for the other schemas carry the schema's `objectType`: `profile:partner:password`.
+
 ## Promise what must stay true
 
 Derived checks prove that the configuration is consistent. They cannot know what you meant. Write that down as promises in `.zitadel/checks.json`. A promise says who, doing what, and how it must end. It names no step and no field, so it survives a redesign of the flow:
@@ -308,9 +314,9 @@ Derived checks prove that the configuration is consistent. They cannot know what
 | Key | Says | Values |
 | --- | --- | --- |
 | `name` | What the check is called: `promise:<name>` | Lowercase letters, digits, `-` and `_` |
-| `who` | Whom it is about | `new` (no account yet), `everyone`, a returning user who holds exactly `password`, `password+passkey` or `passkey`, or a connection's slug |
+| `who` | Whom it is about | `new` (no account yet), `everyone`, a returning user who holds exactly `password`, `password+passkey` or `passkey`, or a connection's slug, which stands for a user who signed up with it |
 | `does` | What a new person does | `sign_up` (the default) or `sign_in` (again, after signing up) |
-| `with` | The way in a new person takes | `password` or a connection's slug. Every way in when left out |
+| `with` | The way in a new person takes | `password` or a connection's slug. Every way in when left out. A connection called `password` is `connection:password`, here and in `who` |
 | `ends` | How it must end | `signed_in` or `refused` |
 | `enrolls` | What the person must create on the way in | `passkey` or `password` |
 | `from_provider` | Properties the IdP must fill without a step asking for them | Property names |
@@ -322,7 +328,9 @@ A promise states at least one of `ends`, `enrolls`, `from_provider` and `factors
 - Each promise is a check of its own, `promise:<name>`. Accepting another check does not accept it.
 - A promise that nobody could be tried for is unverified.
 - Promises are read from the baseline too. A promise the change removes fails as `promise:<name>`, even while it still holds, until you accept it by that ID, which a reviewer sees. A promise the change rewrites is checked in both wordings, the old one as `promise-before:<name>`.
+- A promise about returning users who hold `password`, `password+passkey` or `passkey` covers the users of every user schema.
 - A promise that someone is refused turns the derived check around. Where the baseline promises sign-up closed, `signup:password` passes because the server refuses it.
+- Only a refusal keeps that promise. It fails when a new person gets an account or a session, also when the sign-up page then shows an error or your app loses the session. New people try more than the sign-up page: they also start at the sign-in, and follow its link to sign up. The promise is unverified when something else stopped them, such as a user name that is taken, HTTP status 429 or a page that does not say why it goes no further.
 - To close sign-up, set `"open": false` in `.zitadel/policies/sign_up.json` ([Policies](/docs/concepts/policies)). It holds for every login. Taking the `register` purpose out of a flow closes that flow only: over the sign-in calls new people still get an account, and the promise `no-self-registration` fails there.
 - A promise about `password`, `password+passkey` or `passkey` tells the run that the project has users in that state. That profile is tried even where the configuration no longer produces it.
 

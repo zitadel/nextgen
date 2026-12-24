@@ -228,6 +228,39 @@ describe("subjectsOf", () => {
     expect(subjects({ who: "password", ends: "signed_in" })).toEqual(["profile:password"]);
   });
 
+  it("reads it against the people of every user schema", () => {
+    const schemas = ["profile:password", "profile:partner:password", "profile:partner:passkey"];
+    const checks = [...schemas, ...schemas.map((id) => `revert:${id}`)].map((id) =>
+      check(id, gotIn()),
+    );
+    const held: CheckPromise = { name: "p", who: "password", ends: "signed_in" };
+    expect(subjectsOf(held, checks)).toEqual(["profile:password", "profile:partner:password"]);
+    expect(subjectsOf({ ...held, after: "revert" }, checks)).toEqual([
+      "revert:profile:password",
+      "revert:profile:partner:password",
+    ]);
+  });
+
+  it("tells a connection called password from the password", () => {
+    const checks = [
+      "signup:password",
+      "signup:connection:password",
+      "existing:password",
+      "existing:connection:password",
+      "profile:password",
+    ].map((id) => check(id, gotIn()));
+    const of = (promise: Omit<CheckPromise, "name">) =>
+      subjectsOf({ name: "p", ...promise }, checks);
+    expect(of({ who: "new", with: "password", ends: "refused" })).toEqual(["signup:password"]);
+    expect(of({ who: "new", with: "connection:password", ends: "refused" })).toEqual([
+      "signup:connection:password",
+    ]);
+    expect(of({ who: "password", ends: "signed_in" })).toEqual(["profile:password"]);
+    expect(of({ who: "connection:password", ends: "signed_in" })).toEqual([
+      "existing:connection:password",
+    ]);
+  });
+
   it("reads a connection against whoever signed up with it before the change", () => {
     expect(subjects({ who: "google", ends: "signed_in" })).toEqual(["existing:google"]);
   });
@@ -344,6 +377,39 @@ describe("judgePromise", () => {
     it("is unverified when the walk broke, which says nothing about the person", () => {
       expect(judge(promise, [check("signup:password", turnedAway("broken"))]).status).toBe(
         "unverified",
+      );
+    });
+
+    it("is unverified when what stopped them was not about who they are", () => {
+      const taken = { ...turnedAway(), problems: ["that name is taken"], inconclusive: true };
+      const verdict = judge(promise, [check("signup:password", taken as Outcome)]);
+      expect(verdict.status).toBe("unverified");
+      expect(verdict.reason).toContain("does not say they may not (that name is taken)");
+    });
+
+    it("is broken when only the app lost somebody Zitadel signed in", () => {
+      const lost: Outcome = {
+        ...turnedAway("stuck"),
+        stuck: { step: "/account", why: "lost", fields: [], offers: [], lacks: [] },
+      };
+      const verdict = judge(promise, [check("signup:password", lost)]);
+      expect(verdict.status).toBe("failed");
+      expect(verdict.reason).toContain("Zitadel signed them in, and only the app lost them");
+    });
+
+    it("is broken when they have an account now, whatever stopped them after it", () => {
+      for (const stopped of ["refused", "broken"] as const) {
+        const created: Outcome = { ...turnedAway(stopped), created: true };
+        const verdict = judge(promise, [check("signup:password", created)]);
+        expect(verdict.status).toBe("failed");
+        expect(verdict.reason).toContain("they have an account now");
+      }
+    });
+
+    it("says by which door somebody got in past a sign-up that turned them away", () => {
+      const beside = gotIn({ by: "by the link to sign up on the sign-in" });
+      expect(judge(promise, [check("signup:password", beside)]).reason).toBe(
+        "signup:password: got in by the link to sign up on the sign-in (signed in with password)",
       );
     });
 
@@ -499,6 +565,14 @@ describe("refusedTitle", () => {
     [
       "existing:google",
       "Someone who signed up with google before the change is refused, as promised (closed)",
+    ],
+    [
+      "signup:connection:password",
+      "A new person cannot sign up with the password connection, as promised (closed)",
+    ],
+    [
+      "profile:partner:password",
+      'Someone of "partner" who holds only a password is refused, as promised (closed)',
     ],
     [
       "revert:profile:passkey",

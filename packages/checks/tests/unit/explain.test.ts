@@ -365,12 +365,14 @@ describe("what is explained without a walk", () => {
   });
 
   it("says what a removal costs and how to keep it", () => {
-    expect(explainRemoval({ id: "mfa-off" }).suggestedFix).toBe(
+    expect(explainRemoval({}).suggestedFix).toBe(
       'Keep "mfa_enforced" set to true in .zitadel/policies/authentication.json.',
     );
-    expect(
-      explainRemoval({ id: "connection-off:google", connection: "google" }).explanation,
-    ).toContain("removes the google connection");
+    expect(explainRemoval({ connection: "google" }).explanation).toContain(
+      "removes the google connection",
+    );
+    expect(explainRemoval({ schema: "partner" }).explanation).toContain("partner");
+    expect(explainRemoval({ schema: "partner" }).suggestedFix).toContain('"objectType": "partner"');
   });
 
   it("says why nobody from before the change could be tried with", () => {
@@ -418,6 +420,16 @@ describe("explainPromiseBreak", () => {
     expect(explainPromiseBreak({ kind: "got_in", session: "password" }, places).explanation).toBe(
       "The promise says this must end in a refusal, and the person got in (signed in with password).",
     );
+    expect(
+      explainPromiseBreak(
+        { kind: "got_in", session: "password", by: " by the link to sign up on the sign-in" },
+        places,
+      ).explanation,
+    ).toContain("got in by the link to sign up on the sign-in (signed in with password)");
+    expect(explainPromiseBreak({ kind: "lost" }, places).explanation).toContain("Only the app");
+    expect(
+      explainPromiseBreak({ kind: "created", why: "stuck at the passkey" }, places).explanation,
+    ).toContain("stuck at the passkey");
     expect(
       explainPromiseBreak(
         { kind: "not_enrolled", credential: "passkey", session: "password" },

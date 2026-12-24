@@ -258,6 +258,53 @@ describe("listChecks", () => {
     expect(ids(checks)).not.toContain("signup:google");
   });
 
+  it("keeps a connection called password apart from the password", async () => {
+    const dir = await configuration({ connections: { password: {} } });
+
+    const checks = await listChecks({ configDir: dir, baselineDir: dir });
+
+    expect(new Set(ids(checks)).size).toBe(checks.length);
+    expect(named(checks, "signup:connection:password").title).toBe(
+      "A new person can sign up with the password connection",
+    );
+    expect(ids(checks)).toEqual(
+      expect.arrayContaining([
+        "signup:password",
+        "existing:password",
+        "existing:connection:password",
+      ]),
+    );
+  });
+
+  it("lists the people of every user schema, and a schema the change removes", async () => {
+    const before = await configuration();
+    const change = await configuration();
+    for (const dir of [before, change]) {
+      await rm(join(dir, ".zitadel", "flows"), { recursive: true });
+    }
+    await writeFile(
+      join(before, ".zitadel", "schemas", "z-partner.json"),
+      JSON.stringify({
+        objectType: "partner",
+        properties: { email: { type: "string", format: "email" } },
+        "x-identifier": "email",
+        "x-auth-methods": { password: { enabled: true } },
+      }),
+    );
+
+    expect(ids(await listChecks({ configDir: before }))).toContain("profile:partner:password");
+
+    const checks = await listChecks({ configDir: change, baselineDir: before });
+    expect(named(checks, "schema-off:partner")).toMatchObject({
+      group: "removed",
+      title: "The change removes the partner schema",
+    });
+    expect(named(checks, "profile:partner:password").notes).toContain(
+      "Accepting schema-off:partner accepts this check too.",
+    );
+    expect(named(checks, "profile:password").notes.join(" ")).not.toContain("schema-off");
+  });
+
   it("lists the way back only when asked for it, judged by the configuration before the change", async () => {
     const before = await configuration({ required: ["email", "first_name"] });
     const change = await configuration({ connections: { github: { template: "github" } } });
@@ -393,7 +440,7 @@ describe("listChecks", () => {
 
     const checks = await listChecks({ configDir: change, baselineDir: before });
 
-    expect(named(checks, "signup:password").notes).toEqual([]);
+    expect(named(checks, "signup:password").notes.join(" ")).not.toContain('"closed"');
   });
 
   it("holds an app's own login to what the app shows, and says so of its pages", async () => {
