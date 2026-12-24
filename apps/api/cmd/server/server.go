@@ -315,7 +315,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	//       any keys. So nothing breaks. But there is no need to recompute the
 	//       same thing multiple times.
 	go func() {
-		logMasterKeyMigration(a.keys.MigrateToLatestMasterKey(ctx))
+		if err := a.keys.MigrateToLatestMasterKey(ctx); err != nil {
+			slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
+		}
 	}()
 
 	select {
@@ -329,22 +331,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return nil
 	case err := <-serverErr:
 		return err
-	}
-}
-
-// logMasterKeyMigration logs why a master key migration failed, a line for each
-// key: logged as one, joined errors show their messages and not the causes,
-// which name the key and the master key it needs.
-func logMasterKeyMigration(err error) {
-	if err == nil {
-		return
-	}
-	errs := []error{err}
-	if joined, ok := err.(interface{ Unwrap() []error }); ok {
-		errs = joined.Unwrap()
-	}
-	for _, err := range errs {
-		slog.Error("error during master key migration", slog.Any(slogctx.ErrKey, err))
 	}
 }
 
@@ -603,13 +589,6 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		if err := seeding.seed(ctx, cfg, userFiles); err != nil {
 			return nil, err
 		}
-		// With the seeding, so a release job that seeds lists the projects of a
-		// release before the registry before this one serves.
-		if cfg.Role == RoleAll {
-			if err := service.ReconcileProjectRegistry(ctx, serviceDBPool, cfg.Cell.ID); err != nil {
-				return nil, err
-			}
-		}
 	}
 	// After the seeding, which imports the root account and makes it a
 	// platform admin, and as well on a start that does not seed: no server
@@ -828,11 +807,6 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		defer cancel()
 		_ = jobsEngine.Close(closeCtx)
 	})
-	if cfg.Role == RoleAll {
-		if err := startProjectRegistryReconcile(ctx, cfg.Cell.ID, serviceDBPool, jobsEngine); err != nil {
-			return nil, err
-		}
-	}
 
 	shipper := audit.NewShipper(exportAdapter, cfg.Events.Export)
 	if err := shipper.Start(ctx); err != nil {

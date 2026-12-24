@@ -94,13 +94,9 @@ those and is proposed.
 Self-hosters run `all`. The registry of projects exists in `all` too,
 written in the same transaction as the project, so a self-hoster can later
 run `all` as `platform` and add a cell without moving data. A release
-before the registry wrote no entries, and keeps creating, renaming and
-claiming projects without them while it still serves beside the new one. So
-an `all` server also corrects the registry from the projects, origins and
-owning-team grants it stores: with the seeding, which a release job runs
-before the new version serves, and every five minutes after
-(`project_registry.reconcile`). A platform or a cell does not: its entries
-can stand for projects and claims another database holds. A self-hoster
+before the registry wrote no entries, and nothing adds them later: data of
+such a release is not migrated, and a server starts on an empty database. A
+self-hoster
 who wants regions runs one `platform` and `cell` servers that join it,
 from the same binary.
 

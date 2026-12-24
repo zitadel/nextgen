@@ -34,39 +34,6 @@ SET holding_team_id = $2, claimed_at = $3 WHERE project_id = $1`
 
 	deleteProjectRegistryEntryStmt = `DELETE FROM zitadel_nextgen.project_registry WHERE project_id = $1`
 
-	// reconcileProjectRegistryStmt records the projects whose entry is missing
-	// or differs. $2 is the prefix of the ids that name the cell, and $3
-	// whether the cell also serves the ids of a release before cells
-	// (domain.LegacyProjectID). An entry's team is replaced by the grant's and
-	// never cleared, so a claim that commits meanwhile stays.
-	reconcileProjectRegistryStmt = `INSERT INTO zitadel_nextgen.project_registry AS r
-(project_id, cell_id, holding_team_id, name, origins, origin_kinds, created_at, updated_at, claimed_at)
-SELECT p.id, $1, held.principal_id, p.name, o.patterns, o.kinds, p.created_at, p.updated_at, held.created_at
-FROM zitadel_nextgen.projects p
-CROSS JOIN LATERAL (
-	SELECT COALESCE(array_agg(pattern ORDER BY created_at, pattern), '{}') AS patterns,
-		COALESCE(array_agg(kind ORDER BY created_at, pattern), '{}') AS kinds
-	FROM zitadel_nextgen.project_origins WHERE project_id = p.id
-) o
-LEFT JOIN zitadel_nextgen.authz_assignments held ON held.project_id = p.id
-	AND held.object_type = 'project' AND held.relation = 'team' AND held.revoked_at IS NULL
-LEFT JOIN zitadel_nextgen.project_registry e ON e.project_id = p.id
-WHERE (
-	(starts_with(p.id, $2) AND length(p.id) > length($2) AND strpos(substr(p.id, length($2) + 1), '_') = 0)
-	OR ($3 AND starts_with(p.id, 'proj_') AND length(p.id) = 31 AND strpos(substr(p.id, 6), '_') = 0)
-) AND (
-	e.project_id IS NULL OR e.name <> p.name OR e.origins <> o.patterns OR e.origin_kinds <> o.kinds
-	OR (held.principal_id IS NOT NULL AND e.holding_team_id IS DISTINCT FROM held.principal_id)
-)
-ORDER BY p.id
-ON CONFLICT (project_id) DO UPDATE SET
-	name = EXCLUDED.name, origins = EXCLUDED.origins, origin_kinds = EXCLUDED.origin_kinds, updated_at = EXCLUDED.updated_at,
-	holding_team_id = COALESCE(EXCLUDED.holding_team_id, r.holding_team_id),
-	claimed_at = COALESCE(EXCLUDED.claimed_at, r.claimed_at)`
-
-	deleteOrphanedRegistryEntriesStmt = `DELETE FROM zitadel_nextgen.project_registry r
-WHERE r.cell_id = $1 AND NOT EXISTS (SELECT 1 FROM zitadel_nextgen.projects p WHERE p.id = r.project_id)`
-
 	// listUnclaimedProjectsStmt pages a cell's projects that this database
 	// holds and no team holds, oldest first, after a (created_at, project_id)
 	// cursor. The join leaves out the entries of projects held elsewhere.
@@ -211,23 +178,6 @@ func (s projectRegistryStatements) DeleteProjectRegistryEntry(ctx context.Contex
 		return false, wrapError(err)
 	}
 	return tag.RowsAffected() > 0, nil
-}
-
-// ReconcileProjectRegistry implements [service.ProjectRegistryStatements].
-func (s projectRegistryStatements) ReconcileProjectRegistry(ctx context.Context, cellID string) (changed int64, err error) {
-	err = withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
-		written, err := tx.Exec(ctx, reconcileProjectRegistryStmt, cellID, string(domain.ProjectIDPrefix(cellID))+"_", cellID == domain.DefaultCellID)
-		if err != nil {
-			return wrapError(err)
-		}
-		removed, err := tx.Exec(ctx, deleteOrphanedRegistryEntriesStmt, cellID)
-		if err != nil {
-			return wrapError(err)
-		}
-		changed = written.RowsAffected() + removed.RowsAffected()
-		return nil
-	})
-	return changed, err
 }
 
 // ListUnclaimedProjects implements [service.ProjectRegistryStatements].
