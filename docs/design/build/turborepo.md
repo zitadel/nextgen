@@ -312,11 +312,11 @@ Turbo has neither. `scripts/task-guard.mjs` wraps a command:
 `node ../scripts/task-guard.mjs --mutex demo-next-app -- playwright test …`
 holds a lock while the command runs, and the four browser-test packages run
 `node ../../scripts/task-guard.mjs --retries 3 -- vitest run`. The lock is a
-directory in the OS temp dir keyed by the repository root, so checkouts do not
-block each other and a dead holder is reclaimed. The guard acts only when turbo
-runs the task (turbo sets `TURBO_HASH` for every task); run by hand it runs the
-command once, unchanged. The one name in use is `demo-next-app`: the two
-demo-next e2e lanes both run `next dev` in the demo's folder on :3002.
+directory in the user's `~/.cache` keyed by the repository root, so checkouts do
+not block each other and a dead holder is reclaimed. The guard acts only when
+turbo runs the task (turbo sets `TURBO_HASH` for every task); run by hand it
+runs the command once, unchanged. The one name in use is `demo-next-app`: the
+two demo-next e2e lanes both run `next dev` in the demo's folder on :3002.
 
 ## Metrics
 

@@ -410,7 +410,7 @@ const FIRST_NAME_FROM_GOOGLE = {
   from_provider: ["first_name"],
 };
 const TWO_FACTORS = { name: "two-factors", who: "everyone", factors: 2 };
-const NO_SELF_REGISTRATION = {
+export const NO_SELF_REGISTRATION = {
   name: "no-self-registration",
   who: "new",
   does: "sign_up",
@@ -647,7 +647,98 @@ const promised: Scenario[] = [
   },
 ];
 
-/** Every change, in the order the demo shows them. */
+/**
+ * What looks closed, accepted or unchanged and is not: each of these once
+ * came out of a run as a pass.
+ */
+const overlooked: Scenario[] = [
+  {
+    id: "25",
+    change: "Take sign-up out of a flow whose sign-in still sends unknown people there",
+    before: (dir) => removeGoogle(dir),
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await edit(dir, "flows/default-login.json", (flow) => {
+        delete flow.purposes.register;
+        const step = stepOf(flow, "identifier");
+        delete step.transitions.register;
+        step.actions = step.actions.filter((action: Json) => action.name !== "register");
+      });
+      await promise(dir, [NO_SELF_REGISTRATION]);
+    },
+    accept: ["signup:password"],
+    fails: ["Promised (no-self-registration)"],
+    accepted: ["signup:password"],
+    overCalls: {
+      fails: ["Promised (no-self-registration)", "--accept signup:password is not needed"],
+      accepted: [],
+    },
+  },
+  {
+    id: "26",
+    change: "Promise that sign-up is closed where it is open, and people have user names",
+    alone: true,
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await signInWithUsername(dir);
+      await promise(dir, [NO_SELF_REGISTRATION]);
+    },
+    fails: ["Promised (no-self-registration)"],
+    passes: ["A new person can sign up with a password"],
+  },
+  {
+    id: "27",
+    change: 'Close sign-up, and accept it for passwords, beside a connection called "password"',
+    before: (dir) => callGoogle(dir, "password"),
+    edit: async (dir) => {
+      await callGoogle(dir, "password");
+      await edit(dir, "policies/sign_up.json", (policy) => {
+        policy.config.open = false;
+      });
+    },
+    accept: ["signup:password"],
+    fails: ["A new person can sign up with the password connection"],
+    accepted: ["signup:password"],
+  },
+  {
+    id: "28",
+    change: "Remove the user schema some people have their account under",
+    before: (dir) => addPartners(dir),
+    edit: async () => {},
+    revert: true,
+    // The flow signs in people of one schema, so partners had no way in before.
+    fails: [],
+    overCalls: {
+      fails: [
+        "The change removes the partner-user schema",
+        'Someone of "partner-user" who holds only a password can still sign in',
+        'Someone of "partner-user" who holds a password and a passkey can still sign in',
+        'Someone of "partner-user" who holds only a passkey can still sign in',
+      ],
+      passes: ['Someone of "partner-user" who holds only a password still gets in after a revert'],
+    },
+  },
+  {
+    id: "28a",
+    change: "Turn passwords off for the people of one user schema",
+    before: (dir) => addPartners(dir),
+    edit: async (dir) => {
+      await addPartners(dir);
+      await edit(dir, "schemas/partner-user.json", (schema) => {
+        schema["x-auth-methods"].password.enabled = false;
+      });
+    },
+    fails: [],
+    overCalls: {
+      // Whoever also holds a passkey types their password first, and is told it is wrong.
+      fails: [
+        'Someone of "partner-user" who holds only a password can still sign in',
+        'Someone of "partner-user" who holds a password and a passkey can still sign in',
+      ],
+    },
+  },
+];
+
 /** The project as it is, for a test that is not about a change. */
 export const unchanged: Scenario = {
   id: "same",
@@ -656,7 +747,15 @@ export const unchanged: Scenario = {
   fails: [],
 };
 
-export const all: Scenario[] = [...scenarios, ...traps, ...intent, ...returning, ...promised];
+/** Every change, in the order the demo shows them. */
+export const all: Scenario[] = [
+  ...scenarios,
+  ...traps,
+  ...intent,
+  ...returning,
+  ...promised,
+  ...overlooked,
+];
 
 /**
  * Checks one change the way its scenario says, on a server that runs.
@@ -715,6 +814,54 @@ export async function removeGoogle(dir: string): Promise<void> {
   });
 }
 
+/** The Google connection under another slug, as somebody may call it. */
+async function callGoogle(dir: string, slug: string): Promise<void> {
+  await edit(dir, "connections/google.json", (connection) => {
+    connection.slug = slug;
+  });
+  await edit(dir, "flows/default-login.json", (flow) => {
+    for (const step of flow.steps as Json[]) {
+      if (step.sso_providers) {
+        step.sso_providers = [slug];
+      }
+    }
+  });
+  await edit(dir, "schemas/default-human-user.json", (schema) => {
+    schema["x-auth-methods"].sso.providers = [slug];
+  });
+}
+
+/** A second user schema, whose people sign in with a user name. */
+async function addPartners(dir: string): Promise<void> {
+  const schema = JSON.parse(
+    await readFile(join(dir, ".zitadel/schemas/default-human-user.json"), "utf8"),
+  ) as Json;
+  schema.objectType = "partner-user";
+  schema.title = "PartnerUserSchema";
+  schema.description = "People of our partners.";
+  named(schema);
+  delete schema["x-auth-methods"].sso;
+  await writeFile(join(dir, ".zitadel/schemas/partner-user.json"), JSON.stringify(schema, null, 2));
+}
+
+/** Give a schema a user name in place of the email address. */
+function named(schema: Json): void {
+  schema.properties = {
+    username: { type: "string", minLength: 3, maxLength: 64, "x-unique": "project" },
+  };
+  schema.required = ["username"];
+  schema["x-identifier"] = "username";
+}
+
+async function signInWithUsername(dir: string): Promise<void> {
+  await edit(dir, "schemas/default-human-user.json", named);
+  await edit(dir, "flows/default-login.json", (flow) => {
+    for (const step of flow.steps as Json[]) {
+      step.fields = step.fields?.map((field: string) => (field === "email" ? "username" : field));
+    }
+  });
+}
+
 async function addEntra(dir: string): Promise<void> {
   const google = JSON.parse(
     await readFile(join(dir, ".zitadel", "connections", "google.json"), "utf8"),
@@ -752,6 +899,9 @@ async function addEntra(dir: string): Promise<void> {
 async function promise(dir: string, promises: Json[]): Promise<void> {
   await writeFile(join(dir, ".zitadel", "checks.json"), JSON.stringify({ promises }, null, 2));
 }
+
+const stepOf = (flow: Json, name: string): Json =>
+  (flow.steps as Json[]).find((step) => step.name === name) as Json;
 
 /** Close self-registration: no sign-up purpose, no link to it, no step that creates a user. */
 async function closeSignUp(dir: string): Promise<void> {

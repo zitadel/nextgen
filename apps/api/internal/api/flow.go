@@ -332,34 +332,48 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 	// redirect URI and the Strict flow cookie.
 	// Only the action selects the branch: a provider id on another action
 	// goes through to the engine, which refuses it as an invalid action.
-	if req.Action == domain.FlowActionSSO {
-		if requestOrigin == "" {
-			return nil, domain.ErrRequestInvalid().WithMessage("an sso submission needs a request origin")
-		}
-		rawTarget, ok := req.ReturnTarget.Get()
-		if !ok {
-			return nil, domain.ErrRequestInvalid().WithMessage("return_target is required for action sso")
-		}
+	//
+	// Any other action may carry a return_target as well: the engine sends
+	// the user to the provider they last left for when the action needs their
+	// sign-in there to be recent. The client sends the page it is on with
+	// such an action whether or not the engine will use it, so a target that
+	// fails a check there is dropped, and the action goes on without a trip
+	// to the provider. Only an sso submission is refused.
+	rawTarget, hasTarget := req.ReturnTarget.Get()
+	isSSO := req.Action == domain.FlowActionSSO
+	if isSSO && requestOrigin == "" {
+		return nil, domain.ErrRequestInvalid().WithMessage("an sso submission needs a request origin")
+	}
+	if isSSO && !hasTarget {
+		return nil, domain.ErrRequestInvalid().WithMessage("return_target is required for action sso")
+	}
+	if hasTarget {
 		// Parsed here, not by the generated decoder: a request-URI parse
 		// leaves a fragment in the path, and a hash-routed page needs it
 		// back as a fragment. ParseRedirectTarget is the one place that
 		// decides whether a caller-supplied URL is safe to send a browser to.
 		returnTarget, err := httputil.ParseRedirectTarget(rawTarget)
-		if err != nil {
+		if err != nil && isSSO {
 			return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("return_target %q is %v", rawTarget, err))
 		}
 		// The target is a page on the origin that sent this request. The
 		// scheme and host are always set once it parses, so a relative target
 		// never gets this far.
-		if !strings.EqualFold(returnTarget.Scheme+"://"+returnTarget.Host, requestOrigin) {
+		onOrigin := err == nil && strings.EqualFold(returnTarget.Scheme+"://"+returnTarget.Host, requestOrigin)
+		if !onOrigin && isSSO {
 			return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("return_target %q is not on the request origin %q", rawTarget, requestOrigin))
 		}
 		// The engine refuses a missing provider or one the step does not
 		// offer, so the URI is never issued for a slug outside the flow.
 		slug, _ := req.SSOProviderID.Get()
-		submitReq.SSOReturn = &domain.FlowSSOReturn{
-			RedirectURI:  requestOrigin + IDPCallbackPath(slug),
-			ReturnTarget: returnTarget.String(),
+		if !isSSO {
+			slug = state.SSOProviderID
+		}
+		if onOrigin && slug != "" {
+			submitReq.SSOReturn = &domain.FlowSSOReturn{
+				RedirectURI:  requestOrigin + IDPCallbackPath(slug),
+				ReturnTarget: returnTarget.String(),
+			}
 		}
 	}
 

@@ -14,6 +14,7 @@ const queue = all.filter(({ id }) => only.length === 0 || only.includes(id));
 const total = queue.length;
 const lines = new Map<string, string[]>();
 let same = 0;
+let refused = 0;
 
 const server = await bootLocalServer();
 try {
@@ -32,6 +33,11 @@ for (const { id } of all) {
   process.stdout.write((lines.get(id) ?? []).map((line) => `${line}\n`).join(""));
 }
 process.stdout.write(`\n${same} of ${total} changes: the same answer to every check\n`);
+if (refused > 0) {
+  process.stdout.write(
+    `${refused} of ${total} changes: nobody was sent, the server refused the configuration\n`,
+  );
+}
 
 function compare(scenario: Scenario, flow: CheckReport, calls: CheckReport): string[] {
   const ids = [...new Set([...flow.results, ...calls.results].map(({ id }) => id))];
@@ -41,7 +47,11 @@ function compare(scenario: Scenario, flow: CheckReport, calls: CheckReport): str
   const status = (report: CheckReport, id: string) => by(report, id)?.status ?? "passed";
   const differs = ids.filter((id) => status(flow, id) !== status(calls, id));
   if (differs.length === 0) {
-    same += 1;
+    if ([flow, calls].some(({ results }) => results.every(({ group }) => group === "apply"))) {
+      refused += 1;
+    } else {
+      same += 1;
+    }
     return [];
   }
   return [

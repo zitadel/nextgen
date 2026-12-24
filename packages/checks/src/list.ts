@@ -24,6 +24,7 @@ import {
   type CheckName,
 } from "./catalog";
 import {
+  factsFor,
   fromBaseline,
   readConfigFacts,
   type ConfigFacts,
@@ -31,7 +32,7 @@ import {
 } from "./configuration";
 import { screenOf } from "./explain";
 import { chooseLogin } from "./logins";
-import { deriveProfiles, type Profile } from "./profiles";
+import { holders, type Profile } from "./profiles";
 import {
   absent,
   declaredPromises,
@@ -44,7 +45,8 @@ import {
   type DeclaredPromise,
 } from "./promises";
 import { sendsOnlyItsOwnClaims } from "./checks";
-import { MFA_REFUSAL, removals } from "./rules";
+import { MFA_REFUSAL, removals, type Removal } from "./rules";
+import { howOf, wayThrough } from "./ways";
 
 /** A check before it has run: what it is called and what it holds the login to. */
 export interface ListedCheck extends CheckName {
@@ -97,12 +99,12 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
   const before = options.baselineDir
     ? await fromBaseline(readConfigFacts(options.baselineDir, login))
     : undefined;
-  const facts = await readConfigFacts(options.configDir, login);
+  const facts = await readConfigFacts(options.configDir, login, before);
   const revert = options.revert === true && before !== undefined;
   // Returning users are made before the change where there is one, so the
   // states come from that configuration, as in a run.
-  const profiles = deriveProfiles(
-    (before ?? facts).methods,
+  const returners = holders(
+    before ?? facts,
     promisedProfiles(promises.map(({ promise }) => promise)),
   );
   const removed = before ? removals(before, facts) : [];
@@ -116,7 +118,7 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
   listed.push({
     ...signUpName("password"),
     asserts: walked(facts, { proven: "with a password" }),
-    notes: [],
+    notes: login.kind === "calls" ? [LEFT_BEHIND] : [OTHER_DOORS, LEFT_BEHIND],
   });
   listed.push({
     ...signInAgainName("password"),
@@ -124,56 +126,61 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
     notes: [AFTER_SIGN_UP],
   });
   for (const connection of facts.connections) {
+    const way = wayThrough(connection.slug);
     listed.push({
-      ...signUpName(connection.slug),
+      ...signUpName(way),
       asserts: walked(facts, { proven: through(connection), claims: connection }),
-      notes: [standIn(connection)],
+      notes: [standIn(connection), AT_SIGN_UP, LEFT_BEHIND],
     });
     listed.push({
-      ...signInAgainName(connection.slug),
+      ...signInAgainName(way),
       asserts: walked(facts, { proven: through(connection), sameAccount: SIGNED_UP }),
       notes: [AFTER_SIGN_UP],
     });
   }
 
   if (before) {
-    const gone = new Set(removed.map((removal) => removal.connection));
+    const under = factsFor(facts, before);
     listed.push({
       ...existingName("password"),
-      asserts: returning(facts, { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
+      asserts: returning(under, { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
       notes: [
         "They sign up under the configuration before the change, with the shortest password its policy allows, and sign in under the change.",
         NOBODY_BEFORE,
-        ...missingProperty(facts),
+        ...coveredBy(removed, existingName("password")),
+        ...missingProperty(under),
       ],
     });
     for (const connection of before.connections) {
+      const check = existingName(wayThrough(connection.slug));
       listed.push({
-        ...existingName(connection.slug),
-        asserts: returning(facts, { proven: through(connection), sameAccount: SIGNED_UP }),
+        ...check,
+        asserts: returning(under, { proven: through(connection), sameAccount: SIGNED_UP }),
         notes: [
-          `They sign up with ${connection.slug} under the configuration before the change, and sign in under the change.`,
+          `They sign up ${howOf(wayThrough(connection.slug))} under the configuration before the change, and sign in under the change.`,
           NOBODY_BEFORE,
-          ...(gone.has(connection.slug)
-            ? [`Accepting connection-off:${connection.slug} accepts this check too.`]
-            : []),
-          ...missingProperty(facts),
+          ...coveredBy(removed, check),
+          ...missingProperty(under),
         ],
       });
     }
   }
 
-  for (const profile of profiles) {
+  for (const holder of returners) {
+    const { profile } = holder;
+    const under = factsFor(facts, holder.facts);
+    const check = profileName(holder, before !== undefined);
     listed.push({
-      ...profileName(profile, before !== undefined),
-      asserts: returning(facts, { proven: holding(profile), sameAccount: MADE }),
+      ...check,
+      asserts: returning(under, { proven: holding(profile), sameAccount: MADE }),
       notes: [
         `The run creates them through the API${
           before ? ", under the configuration before the change" : ""
         }, holding ${profile.phrase}.`,
         ...(before ? [AS_BEFORE] : []),
         "Not verified when the API cannot create them.",
-        ...missingProperty(facts),
+        ...coveredBy(removed, check),
+        ...missingProperty(under),
       ],
     });
   }
@@ -201,8 +208,10 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
       group: "removed",
       title: removal.title,
       asserts: [
-        removal.connection
-          ? `The ${removal.connection} connection is still there. The files show the change removes it, so this check fails until it is accepted by name.`
+        removal.connection || removal.schema
+          ? `The ${
+              removal.connection ? `${removal.connection} connection` : `${removal.schema} schema`
+            } is still there. The files show the change removes it, so this check fails until it is accepted by name.`
           : "MFA is still required. The files show the change turns it off, so this check fails until it is accepted by name.",
       ],
       notes: ["Nobody is walked for it: it is read from the two configurations."],
@@ -219,18 +228,19 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
       notes: [`The person of existing:password signs in ${back}.`, IF_SIGNED_UP_BEFORE],
     });
     for (const connection of before.connections) {
+      const way = wayThrough(connection.slug);
       listed.push({
-        ...revertExistingName(connection.slug),
+        ...revertExistingName(way),
         asserts: walked(before, { proven: through(connection), sameAccount: SIGNED_UP }),
-        notes: [`The person of existing:${connection.slug} signs in ${back}.`, IF_SIGNED_UP_BEFORE],
+        notes: [`The person of existing:${way} signs in ${back}.`, IF_SIGNED_UP_BEFORE],
       });
     }
-    for (const profile of profiles) {
+    for (const holder of returners) {
       listed.push({
-        ...revertProfileName(profile),
-        asserts: walked(before, { proven: ANY_CREDENTIAL, sameAccount: MADE }),
+        ...revertProfileName(holder),
+        asserts: walked(holder.facts, { proven: ANY_CREDENTIAL, sameAccount: MADE }),
         notes: [
-          `The person of profile:${profile.key} signs in ${back}.`,
+          `The person of ${profileName(holder, true).id} signs in ${back}.`,
           AS_BEFORE,
           "Runs when the API could create them.",
         ],
@@ -238,15 +248,19 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
     }
     listed.push({
       ...revertNewName("password"),
-      asserts: walked(before, { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
+      asserts: walked(factsFor(before, facts), { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
       notes: [`The person of signup:password signs in ${back}.`, AFTER_SIGN_UP_UNDER_CHANGE],
     });
     for (const connection of facts.connections) {
+      const way = wayThrough(connection.slug);
       listed.push({
-        ...revertNewName(connection.slug),
-        asserts: walked(before, { proven: through(connection), sameAccount: SIGNED_UP }),
+        ...revertNewName(way),
+        asserts: walked(factsFor(before, facts), {
+          proven: through(connection),
+          sameAccount: SIGNED_UP,
+        }),
         notes: [
-          `The person of signup:${connection.slug} signs in ${back}.`,
+          `The person of signup:${way} signs in ${back}.`,
           AFTER_SIGN_UP_UNDER_CHANGE,
           ...(kept.has(connection.slug)
             ? []
@@ -293,6 +307,11 @@ const MADE = "the run made for them";
 const AFTER_SIGN_UP = "Runs when the sign-up before it got in.";
 const AFTER_SIGN_UP_UNDER_CHANGE = "Runs when their sign-up under the change got in.";
 const IF_SIGNED_UP_BEFORE = "Runs when they could sign up before the change.";
+const OTHER_DOORS =
+  "Where that does not get them in, someone new also starts at the sign-in, as somebody it does not know. That does not make this check pass, and a promise that sign-up is closed is read against it.";
+const AT_SIGN_UP =
+  "Where that does not get them in, someone new also starts at the sign-up. That does not make this check pass, and a promise that sign-up is closed is read against it.";
+const LEFT_BEHIND = "Warns when it fails and leaves an account behind.";
 const NOBODY_BEFORE = "Not verified when nobody could sign up that way before the change either.";
 const AS_BEFORE =
   "Someone who holds the same also tries before the change. Locked out there in the same way, they pass with a warning: the change did not cause it. A walk that broke on either side leaves the check not verified.";
@@ -388,6 +407,12 @@ function missingProperty(facts: ConfigFacts): string[] {
     : [];
 }
 
+/** Which removals shut out the people of a check, so that accepting one accepts it too. */
+const coveredBy = (removed: readonly Removal[], { id }: CheckName): string[] =>
+  removed
+    .filter((removal) => removal.covers?.(id))
+    .map((removal) => `Accepting ${removal.id} accepts this check too.`);
+
 /** What the provider's stand-in sends for a connection. */
 function standIn(connection: ConnectionInfo): string {
   return sendsOnlyItsOwnClaims(connection)
@@ -406,7 +431,9 @@ function promised(
   const ends = endOf(promise);
   const asserts: string[] = [];
   if (ends === "refused") {
-    asserts.push("None of them gets a session.");
+    asserts.push(
+      "None of them gets a session, and nobody new is left with an account. They are turned away for who they are: a name that is taken, too many requests or a page that leads nowhere is no refusal, and leaves this unverified.",
+    );
   }
   if (ends === "signed_in") {
     asserts.push("Each of them gets in, and the check they are read from holds.");

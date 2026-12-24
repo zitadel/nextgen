@@ -138,6 +138,8 @@ export class SignInCallError extends Error {
   readonly status: number;
   /** What the server names the refusal, such as `sign_up.closed`. */
   readonly code: string | undefined;
+  /** Whether it was no answer to this person: the server broke, or had enough requests for now. */
+  readonly broken: boolean;
 
   constructor(status: number, code?: string, message?: string) {
     super(
@@ -148,5 +150,6 @@ export class SignInCallError extends Error {
     this.name = "SignInCallError";
     this.status = status;
     this.code = code;
+    this.broken = status >= 500 || status === 429;
   }
 }

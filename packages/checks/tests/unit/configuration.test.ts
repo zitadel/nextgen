@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   ConfigurationError,
   externalReferencedFiles,
+  factsFor,
   fromBaseline,
   readConfigFacts,
   readJson,
@@ -129,6 +130,74 @@ describe("readConfigFacts", () => {
       passkey: true,
       passkeyAlone: true,
     });
+  });
+});
+
+describe("readConfigFacts of several user schemas", () => {
+  const calls = { kind: "calls" } as const;
+  const methods = { password: { enabled: true } };
+  let dir: string;
+
+  /** A configuration with these schemas, in this order. */
+  const schemas = async (...contents: object[]) => {
+    await rm(join(dir, ".zitadel"), { recursive: true, force: true });
+    await mkdir(join(dir, ".zitadel", "schemas"), { recursive: true });
+    await Promise.all(
+      contents.map((content, at) =>
+        writeFile(join(dir, ".zitadel", "schemas", `${at}.json`), JSON.stringify(content)),
+      ),
+    );
+  };
+  const customer = { objectType: "customer", "x-identifier": "email", "x-auth-methods": methods };
+  const partner = { objectType: "partner", "x-identifier": "name", "x-auth-methods": methods };
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "checks-schemas-"));
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("knows the people of each schema that lets them sign in", async () => {
+    await schemas(customer, partner, { objectType: "machine" });
+
+    const facts = await readConfigFacts(dir, calls);
+
+    expect(facts.userType).toBe("customer");
+    expect(facts.others.map(({ userType, identifier }) => [userType, identifier])).toEqual([
+      ["partner", "name"],
+    ]);
+    expect([...facts.schemas]).toEqual(["customer", "partner", "machine"]);
+    // One stored flow signs in the people of one schema.
+    expect((await readConfigFacts(dir)).others).toEqual([]);
+  });
+
+  it("signs new people up under the schema from before the change, while it is there", async () => {
+    await schemas(partner);
+    const before = await readConfigFacts(dir, calls);
+
+    await schemas(customer, partner);
+    expect((await readConfigFacts(dir, calls)).userType).toBe("customer");
+    expect((await readConfigFacts(dir, calls, before)).userType).toBe("partner");
+
+    await schemas(customer);
+    expect((await readConfigFacts(dir, calls, before)).userType).toBe("customer");
+  });
+
+  it("says what a change means for the people of one schema, also one it removes", async () => {
+    await schemas(customer, partner);
+    const before = await readConfigFacts(dir, calls);
+    const [theirs = before] = before.others;
+
+    await schemas(customer, { ...partner, "x-identifier": "email" });
+    const kept = await readConfigFacts(dir, calls, before);
+    expect(factsFor(kept, theirs)).toBe(kept.others[0]);
+    expect(factsFor(kept, before)).toBe(kept);
+
+    await schemas(customer);
+    const gone = await readConfigFacts(dir, calls, before);
+    expect(factsFor(gone, theirs)).toMatchObject({ userType: "partner", identifier: "name" });
   });
 });
 

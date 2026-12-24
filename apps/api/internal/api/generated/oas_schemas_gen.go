@@ -7782,7 +7782,10 @@ type AuthFactorPasskeyEnrollmentRefusedPayload struct {
 	// Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
 	// unauthenticated visitor who only entered the user's identifier causes it too.
 	// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
-	// verification in the attempt.
+	// verification in the attempt. `external_sign_in_not_recent`: the user has no passkey and made no
+	// check in the attempt other than an external sign-in, and the provider did not report that the user
+	// authenticated there during the attempt. A flow does not write this reason for the submission that
+	// first sends the user to the provider again.
 	Reason AuthFactorPasskeyEnrollmentRefusedPayloadReason `json:"reason"`
 }
 
@@ -7809,12 +7812,16 @@ func (s *AuthFactorPasskeyEnrollmentRefusedPayload) SetReason(val AuthFactorPass
 // Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
 // unauthenticated visitor who only entered the user's identifier causes it too.
 // `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
-// verification in the attempt.
+// verification in the attempt. `external_sign_in_not_recent`: the user has no passkey and made no
+// check in the attempt other than an external sign-in, and the provider did not report that the user
+// authenticated there during the attempt. A flow does not write this reason for the submission that
+// first sends the user to the provider again.
 type AuthFactorPasskeyEnrollmentRefusedPayloadReason string
 
 const (
-	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck               AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_check"
-	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_user_verified_passkey"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck                 AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_check"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey   AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_user_verified_passkey"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent AuthFactorPasskeyEnrollmentRefusedPayloadReason = "external_sign_in_not_recent"
 )
 
 // AllValues returns all AuthFactorPasskeyEnrollmentRefusedPayloadReason values.
@@ -7822,6 +7829,7 @@ func (AuthFactorPasskeyEnrollmentRefusedPayloadReason) AllValues() []AuthFactorP
 	return []AuthFactorPasskeyEnrollmentRefusedPayloadReason{
 		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck,
 		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey,
+		AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent,
 	}
 }
 
@@ -7831,6 +7839,8 @@ func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) MarshalText() ([]byte, 
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck:
 		return []byte(s), nil
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -7845,6 +7855,9 @@ func (s *AuthFactorPasskeyEnrollmentRefusedPayloadReason) UnmarshalText(data []b
 		return nil
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
 		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -24636,7 +24649,9 @@ type ConnectionOidc struct {
 	// Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server
 	// sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override
 	// of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and
-	// `client_assertion` are rejected as they could be appended to the public authorize URL.
+	// `client_assertion` are rejected as they could be appended to the public authorize URL. When the
+	// server sets `max_age` itself, as it does with `0` before a passkey enrollment, the smaller of its
+	// value and a `max_age` here is sent.
 	StaticAuthorizeParameters OptConnectionOidcStaticAuthorizeParameters `json:"static_authorize_parameters"`
 }
 
@@ -24763,7 +24778,9 @@ func (s *ConnectionOidc) SetStaticAuthorizeParameters(val OptConnectionOidcStati
 // Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server
 // sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override
 // of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and
-// `client_assertion` are rejected as they could be appended to the public authorize URL.
+// `client_assertion` are rejected as they could be appended to the public authorize URL. When the
+// server sets `max_age` itself, as it does with `0` before a passkey enrollment, the smaller of its
+// value and a `max_age` here is sent.
 type ConnectionOidcStaticAuthorizeParameters map[string]string
 
 func (s *ConnectionOidcStaticAuthorizeParameters) init() ConnectionOidcStaticAuthorizeParameters {
@@ -51896,9 +51913,11 @@ type FlowSubmitRequest struct {
 	// The page hosting the login component, where the flow resumes after an external sign-in: the callback
 	// sends the browser here unchanged, and the page loads `GET /flows/{flow_id}` to render the next step.
 	// The client puts the flow ID in it; the login component reads `?flow=<id>` on the reload. Required
-	// when `action` is "sso". An absolute URL; the server parses it and keeps a fragment, so a hash-routed
-	// page returns to its route. Its origin must equal the request origin; any other origin is rejected
-	// and no sign-in is started.
+	// when `action` is "sso". Optional on any other action, where the server reads it only after the flow
+	// sent the user to a provider (see External sign-in on the submit operation). An absolute URL; the
+	// server parses it and keeps a fragment, so a hash-routed page returns to its route. Its origin must
+	// equal the request origin; with action "sso" any other origin is rejected and no sign-in is started,
+	// and with another action the value is ignored.
 	ReturnTarget OptString `json:"return_target"`
 }
 

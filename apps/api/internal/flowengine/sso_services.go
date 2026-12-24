@@ -2,6 +2,7 @@ package flowengine
 
 import (
 	"context"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -14,8 +15,9 @@ type SSOIdentityService interface {
 	// LoadParked returns nil, nil when the attempt has no parked result, unless
 	// an earlier bind left it waiting for its handoff (see BoundUserID). It
 	// returns ErrFlowRestartRequired when the attempt is deleted, expired or
-	// handed off, and ErrFlowSSOUserSchemaMismatch when the provider's subject
-	// is linked to a user under another schema than the flow's.
+	// handed off. When the provider's subject is linked to a user under
+	// another schema than the flow's, it returns ErrFlowSSOUserSchemaMismatch
+	// together with the identity, which has no link.
 	LoadParked(ctx context.Context, in SSOLoadInput) (*SSOParkedIdentity, error)
 	// LoadCollected reads the parked row LoadParked skips: the one with
 	// in.ResolvedCheckID, left parked for a collection step. It returns
@@ -77,7 +79,9 @@ type SSOParkedIdentity struct {
 	// Claims are keyed by user-schema property.
 	Claims map[string]any
 	// Verified is keyed by user-schema property.
-	Verified         map[string]bool
+	Verified map[string]bool
+	// AuthTime is [domain.SSOCallbackResult.AuthTime].
+	AuthTime         time.Time
 	CreationDisabled bool
 	// SignUpClosed is set for an identity without a link while the project's
 	// sign_up policy keeps sign-up closed.
@@ -104,13 +108,21 @@ type SSOLinkedUser struct{ LinkID, UserID string }
 
 // SSOBindInput settles the parked row CheckID, the one LoadParked or
 // LoadCollected read.
-type SSOBindInput struct{ ProjectID, AttemptID, CheckID, UserID, ConnectionID, LinkID string }
+type SSOBindInput struct {
+	ProjectID, AttemptID, CheckID, UserID, ConnectionID, LinkID string
+	// AuthTime is [SSOParkedIdentity.AuthTime].
+	AuthTime time.Time
+	// UserCreated is set by CreateLinked only.
+	UserCreated bool
+}
 
 // SSOCreateInput creates a user for the parked row CheckID, the one
 // LoadParked or LoadCollected read.
 type SSOCreateInput struct {
 	ProjectID, AttemptID, CheckID, UserSchemaURL, ConnectionID, Subject string
 	Attributes                                                          map[string]any
+	// AuthTime is [SSOParkedIdentity.AuthTime].
+	AuthTime time.Time
 	// Password is empty unless the definition collects one on the way.
 	Password string
 }
@@ -142,6 +154,9 @@ type IssueSSORedirectInput struct {
 	AttemptID    string
 	ProviderSlug string
 	domain.FlowSSOReturn
+	// Reauthenticate asks the provider to authenticate the user again
+	// (max_age=0).
+	Reauthenticate bool
 }
 
 // SSORedirectOutput is the authorize URL and the nonce the handler sets

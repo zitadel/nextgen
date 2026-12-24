@@ -7,11 +7,14 @@ import type { AddressInfo } from "node:net";
  * the project under test (Google, Entra, Okta …): the checks point each
  * connection's issuer at `http://127.0.0.1:<port>/<slug>/<its own issuer>`
  * and queue the claims the next sign-in returns. Its authorize endpoint
- * approves at once, so no page is rendered.
+ * approves at once, so no page is rendered. Asked with `max_age` to
+ * authenticate somebody again, it does so for whoever signed in last, and
+ * reports it in `auth_time` as OpenID Connect requires.
  *
  * It proves that Zitadel maps and stores what a provider sends. It does not
- * prove anything about the real provider: a wrong client secret or a claim
- * the provider stopped sending is out of its reach.
+ * prove anything about the real provider: a wrong client secret, a claim
+ * the provider stopped sending or an `auth_time` it never sends is out of its
+ * reach.
  */
 export class IdpDouble {
   static readonly clientId = "outcome-check-client";
@@ -26,6 +29,8 @@ export class IdpDouble {
     string,
     { slug: string; claims: Record<string, unknown>; nonce?: string }
   >();
+  private readonly present = new Map<string, Record<string, unknown>>();
+  private asked = 0;
 
   async start(): Promise<void> {
     const server = createServer((req, res) => {
@@ -61,9 +66,15 @@ export class IdpDouble {
     this.queued.set(slug, list);
   }
 
-  /** Forget what is queued for `slug`: the sign-in it was for is over. */
+  /** Forget who came for `slug`: the sign-in it was for is over. */
   clear(slug: string): void {
     this.queued.delete(slug);
+    this.present.delete(slug);
+  }
+
+  /** How often somebody who had signed in here was asked to do it again. */
+  get askedAgain(): number {
+    return this.asked;
   }
 
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -91,7 +102,7 @@ export class IdpDouble {
       return json(res, { keys: [{ ...jwk, kid: this.kid, use: "sig", alg: "ES256" }] });
     }
     if (path === "/authorize") {
-      const claims = this.queued.get(slug)?.shift();
+      const claims = this.identity(slug, url.searchParams.has("max_age"));
       const redirect = new URL(url.searchParams.get("redirect_uri") ?? "");
       if (!claims) {
         redirect.searchParams.set("error", "access_denied");
@@ -139,6 +150,19 @@ export class IdpDouble {
     }
     res.writeHead(404);
     res.end();
+  }
+
+  /** Who signs in through `slug` now. */
+  private identity(slug: string, afresh: boolean): Record<string, unknown> | undefined {
+    const next = this.queued.get(slug)?.shift();
+    if (next) {
+      this.present.set(slug, next);
+    }
+    const claims = next ?? (afresh ? this.present.get(slug) : undefined);
+    if (claims && !next) {
+      this.asked += 1;
+    }
+    return claims && afresh ? { auth_time: Math.floor(Date.now() / 1000), ...claims } : claims;
   }
 
   private jwt(payload: Record<string, unknown>): string {

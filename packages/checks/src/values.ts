@@ -57,6 +57,8 @@ export class Persona {
   readonly values = new Map<string, unknown>();
 
   readonly label: string;
+  /** What sets them apart from everyone else, in every value of theirs that can hold it. */
+  readonly tag: string;
   /** Picks the shortest password the policy allows, as a person who types as little as they can. */
   readonly shortestPassword: boolean;
   private password: string | undefined;
@@ -64,8 +66,8 @@ export class Persona {
   constructor(label: string, options: { shortestPassword?: boolean } = {}) {
     this.label = label;
     this.shortestPassword = options.shortestPassword ?? false;
-    const tag = randomBytes(5).toString("hex");
-    this.email = `${label}-${tag}@outcome.example.com`;
+    this.tag = randomBytes(5).toString("hex");
+    this.email = `${label}-${this.tag}@outcome.example.com`;
   }
 
   /** Whether they have a password to type: one they chose on a step, or were given. */
@@ -149,8 +151,16 @@ export function asksForHeldPassword(field: AskedField, purpose: string): boolean
   return !tokens.includes("new-password") && purpose === "login";
 }
 
-/** A valid value for a field, from the rules the server sends with it. */
-export function generate(field: AskedField, persona: Pick<Persona, "email">): unknown {
+/**
+ * A valid value for a field, from the rules the server sends with it. No two
+ * people share one that is free to choose: a user name may be unique, and a
+ * sign-up refused because someone has that name already says nothing about
+ * whether people can sign up.
+ */
+export function generate(
+  field: AskedField,
+  { email, tag }: Pick<Persona, "email" | "tag">,
+): unknown {
   const rules = field.validation ?? {};
   if (rules.const !== undefined) {
     return rules.const;
@@ -160,33 +170,39 @@ export function generate(field: AskedField, persona: Pick<Persona, "email">): un
   }
   switch (field.type) {
     case "email":
-      return persona.email;
+      return email;
     case "checkbox":
       return true;
     case "number":
       return 42;
     case "url":
-      return "https://outcome.example.com/";
+      return `https://outcome.example.com/${tag}`;
     case "date":
       return "1990-01-31";
     case "date_time":
       return "2026-01-31T10:00:00Z";
     case "tel":
-      return "+41790000000";
+      return `+4179${digits(tag, 7)}`;
     default:
       break;
   }
   if (rules.format === "email") {
-    return persona.email;
+    return email;
   }
   if (rules.format === "uuid") {
-    return "8f9c3c5e-3f0a-4c55-9a43-7a1d0d6f2e11";
+    return `8f9c3c5e-3f0a-4c55-9a43-7a${tag}`;
   }
   if (rules.format === "uri") {
-    return "https://outcome.example.com/";
+    return `https://outcome.example.com/${tag}`;
   }
   const min = rules.min_length ?? 1;
   const max = rules.max_length ?? 64;
-  const base = `${field.name.replace(/[^a-z]/gi, "")}-value`;
-  return base.padEnd(Math.min(Math.max(min, base.length), max), "x").slice(0, max);
+  // What tells people apart comes last, and stays where there is little room.
+  const end = tag.slice(0, max);
+  const start = `${field.name.replace(/[^a-z]/gi, "")}-`.slice(0, max - end.length);
+  return `${start.padEnd(min - end.length, "x")}${end}`;
 }
+
+/** `length` digits out of a hexadecimal tag. */
+const digits = (tag: string, length: number): string =>
+  String(Number.parseInt(tag, 16) % 10 ** length).padStart(length, "0");

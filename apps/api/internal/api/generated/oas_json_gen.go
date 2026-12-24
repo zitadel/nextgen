@@ -13344,6 +13344,8 @@ func (s *AuthFactorPasskeyEnrollmentRefusedPayloadReason) Decode(d *jx.Decoder) 
 		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
 		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent
 	default:
 		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReason(v)
 	}

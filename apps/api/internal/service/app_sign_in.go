@@ -252,6 +252,13 @@ func (s *signInService) SignUp(ctx context.Context, in SignUpInput) (_ *SignInRe
 		return s.signUpWithPasskey(ctx, in, attempt, schema, newUser)
 	}
 
+	factors := []domain.AuthFactor{
+		&domain.AuthFactorUser{UserID: userID},
+		&domain.AuthFactorPassword{},
+	}
+	if err := s.checkSignUpFinishes(ctx, in.Origin, attempt, factors); err != nil {
+		return nil, err
+	}
 	// One transaction: an account never exists without its password, and the
 	// sign-in holds the password its owner just chose.
 	err = s.users.ApplyActions(ctx,
@@ -266,10 +273,7 @@ func (s *signInService) SignUp(ctx context.Context, in SignUpInput) (_ *SignInRe
 			projectID: in.ProjectID,
 			attemptID: attempt.ID,
 			userID:    userID,
-			factors: []domain.AuthFactor{
-				&domain.AuthFactorUser{UserID: userID},
-				&domain.AuthFactorPassword{},
-			},
+			factors:   factors,
 		},
 	)
 	if err != nil {
@@ -280,6 +284,32 @@ func (s *signInService) SignUp(ctx context.Context, in SignUpInput) (_ *SignInRe
 		return nil, err
 	}
 	return s.advance(ctx, SignInInput{ProjectID: in.ProjectID, Origin: in.Origin}, attempt, schema.methods)
+}
+
+// checkSignUpFinishes refuses a sign-up before its account exists when the
+// project's rules ask for a passkey on top of these factors and the page cannot
+// run one. The person could not finish there, and trying again would only tell
+// them that their address is taken.
+func (s *signInService) checkSignUpFinishes(ctx context.Context, rawOrigin string, attempt *domain.AuthAttempt, factors []domain.AuthFactor) error {
+	origin, err := url.Parse(rawOrigin)
+	if err != nil {
+		return domain.ErrOriginInvalid().WithParent(err)
+	}
+	if passkeysRunOn(origin) {
+		return nil
+	}
+	signedUp := *attempt
+	signedUp.Checks = slices.Clone(attempt.Checks)
+	for _, factor := range factors {
+		signedUp.SetCheck(factor)
+	}
+	if err := s.attempts.CheckRequirements(ctx, &signedUp, false); err != nil {
+		return err
+	}
+	if signedUp.RequirementsUnmet {
+		return domain.ErrOriginInvalid().WithMessage(passkeyOriginMessage)
+	}
+	return nil
 }
 
 // describeSignUp answers what a sign-up page has to show, before anybody

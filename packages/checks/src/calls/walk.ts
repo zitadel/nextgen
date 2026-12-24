@@ -22,6 +22,14 @@ import {
 
 const MAX_HOPS = 10;
 
+/** The refusals that say somebody may not get in this way, whatever they type. */
+const NOT_LET_IN: ReadonlySet<string | undefined> = new Set([
+  "sign_up.closed",
+  "sign_in.no_account",
+  "sign_in.method_not_allowed",
+  "sign_in.refused",
+]);
+
 /** What the walk calls the moments of a sign-in, which have no name of their own. */
 const SIGN_IN = "sign-in";
 const SIGN_UP = "sign-up";
@@ -56,7 +64,7 @@ export async function walkCalls(
   const fail = (
     failure: string,
     stopped: NonNullable<JourneyResult["stopped"]>,
-    more: Pick<JourneyResult, "refusal" | "stuck" | "closed"> = {},
+    more: Pick<JourneyResult, "refusal" | "stuck" | "closed" | "inconclusive"> = {},
   ): JourneyResult => ({
     ok: false,
     trail,
@@ -112,6 +120,7 @@ export async function walkCalls(
             : "the sign-in calls of this server do not know identity providers yet";
           return fail(`${name} does not offer ${sso.slug}${why ? `: ${why}` : ""}`, "stuck", {
             stuck: stuckAt("provider", why),
+            ...(why ? { inconclusive: true } : {}),
           });
         }
         trail.push(`${name} → sign in with ${sso.slug}`);
@@ -127,7 +136,7 @@ export async function walkCalls(
         skippedAt = name;
         trail.push(`${name} → go on without it`);
         const again = await calls.verify(answer.attempt_id, proven).catch((error: unknown) => {
-          if (error instanceof SignInCallError && error.status < 500) {
+          if (error instanceof SignInCallError && !error.broken) {
             return undefined;
           }
           throw error;
@@ -194,7 +203,7 @@ export async function walkCalls(
     }
     return fail(`did not finish within ${MAX_HOPS} steps`, "broken");
   } catch (error) {
-    if (!(error instanceof SignInCallError) || error.status >= 500) {
+    if (!(error instanceof SignInCallError) || error.broken) {
       return fail(error instanceof Error ? error.message : String(error), "broken");
     }
     // The server took the call and said no, which is its answer to this person.
@@ -207,6 +216,7 @@ export async function walkCalls(
     return fail(`refused at "${name}": ${error.message}${why}`, "refused", {
       refusal: { step: name, error: error.message },
       stuck,
+      ...(NOT_LET_IN.has(error.code) ? {} : { inconclusive: true }),
     });
   }
 }

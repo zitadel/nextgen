@@ -11,7 +11,8 @@
  * - `trusts`: takes people for who they say they are, before any proof;
  * - `early`: lets people in after the password, without the second factor;
  * - `silent`: says nothing when Zitadel refuses somebody;
- * - `crashes`: answers with an error page when Zitadel refuses somebody.
+ * - `crashes`: answers with an error page when Zitadel refuses somebody;
+ * - `busy`: takes nobody's sign-up because of the many before it.
  */
 import { pbkdf2Sync, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -100,6 +101,8 @@ async function submit(visitor, action, more = {}) {
     visitor,
     await call(visitor, "POST", `${project}/flows/${visitor.flow.id}/submit`, {
       action,
+      // For a provider, also when a new passkey needs a fresh sign-in there.
+      return_target: `${origin}/step`,
       ...(action === "submit" ? proofs : {}),
       ...more,
     }),
@@ -190,6 +193,9 @@ async function answer(request, visitor) {
       return { page: `<h1>Your account</h1><p>${visitor.email ?? "Sign in to see it."}</p>` };
     case "GET /sign-in":
     case "GET /sign-up": {
+      if (mistake === "busy" && path === "/sign-up") {
+        return { status: 429, page: "<h1>Slow down</h1><p>That is all we take for now.</p>" };
+      }
       visitor.cookies.clear();
       const purpose = path === "/sign-up" ? "register" : "login";
       const flow = await call(visitor, "POST", `${project}/flows`, { purpose }).catch((error) => {
@@ -222,12 +228,7 @@ async function answer(request, visitor) {
       return { to: await submit(visitor, action, { fields }) };
     }
     case "POST /provider":
-      return {
-        to: await submit(visitor, "sso", {
-          sso_provider_id: form.id,
-          return_target: `${origin}/step`,
-        }),
-      };
+      return { to: await submit(visitor, "sso", { sso_provider_id: form.id }) };
     case "POST /passkey": {
       const { challenge_id, method } = visitor.flow.step.challenge;
       const challenge_response = { challenge_id, method, proof: JSON.parse(body) };

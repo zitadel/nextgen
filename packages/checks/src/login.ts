@@ -93,6 +93,13 @@ export class Person extends Persona {
 
 export interface JourneyIntent {
   purpose: "login" | "register";
+  /**
+   * Someone new who comes in where people sign in, and not where the sign-up
+   * starts: they type who they are into the sign-in (`form`), or take the link
+   * it has to the sign-up (`link`). Closing the front door of a sign-up leaves
+   * these open.
+   */
+  from?: "form" | "link";
   /** Take a skip link on a second-factor step: what someone dodging MFA does. */
   skipSecondFactor?: boolean;
   /** Sign in through this connection when a step offers it. */
@@ -148,6 +155,14 @@ export interface JourneyResult {
    * else, such as a server error, which says nothing about the person.
    */
   stopped?: "refused" | "stuck" | "broken";
+  /**
+   * Set on a walk that was refused or stuck for a reason that does not say
+   * whether people like this may get in: a name that is taken, a value the
+   * login did not like, a page that went round in circles. It is still a
+   * failure for whoever has to get in, and it proves nothing about whoever
+   * has to stay out.
+   */
+  inconclusive?: true;
   /** Whether the person got a session, even one that is not what they came for. */
   signedIn: boolean;
   /** The purpose no flow serves, when the server would not start one for it. */

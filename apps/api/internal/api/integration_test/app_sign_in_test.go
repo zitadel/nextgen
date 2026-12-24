@@ -391,6 +391,27 @@ func TestAppSignIn(t *testing.T) {
 			Captcha:    api.NewOptString(solveCaptcha(t, signUp)),
 		}), "origin.invalid")
 	})
+
+	t.Run("a sign-up that needs a passkey leaves no account behind on an IP address", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)}, publishMFAPolicies)
+		domainOrigin := app.origin
+		app.moveTo(t, "http://127.0.0.1:3000")
+		signUp := func() any {
+			page := app.askSignUp(t)
+			return app.createSignUp(t, &api.CreateSignUpRequest{
+				AttemptID:  api.NewOptAttemptID(page.AttemptID),
+				Attributes: signUpEmail(email),
+				Password:   api.NewOptString(password),
+				Captcha:    api.NewOptString(solveCaptcha(t, page)),
+			})
+		}
+		app.refused(t, signUp(), "origin.invalid")
+		assert.Empty(t, app.users(t, email))
+
+		app.moveTo(t, domainOrigin)
+		app.asksPasskey(t, signUp(), api.SignInActionTypePasskeyRegister)
+	})
 }
 
 // loginApp is the server of an application that draws its own login.

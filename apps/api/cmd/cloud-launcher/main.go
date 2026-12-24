@@ -974,15 +974,21 @@ func prepareServing(extra []string, daemon bool) ([]string, error) {
 	// environment names the one its backend wants
 	// (OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE).
 	// A signal exports when the generic endpoint or its own is set; one with
-	// neither stays off, and an exporter type set explicitly wins.
+	// neither stays off, and an exporter type set explicitly wins. Spans with
+	// neither go to the trace collector Vercel runs in the instance.
 	generic := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != ""
 	exporting := false
+	collecting, err := useVercelCollector(r.env, daemon)
+	if err != nil {
+		return nil, err
+	}
 	for _, signal := range []struct{ name, otel, batch string }{
 		{"TRACE", "TRACES", "1s"},
 		{"METRIC", "METRICS", "10s"},
 		{"LOG", "LOGS", "1s"},
 	} {
-		own := os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") != ""
+		own := os.Getenv("OTEL_EXPORTER_OTLP_"+signal.otel+"_ENDPOINT") != "" ||
+			signal.name == "TRACE" && collecting
 		if !generic && !own {
 			continue
 		}
@@ -1079,6 +1085,46 @@ func prepareServing(extra []string, daemon bool) ([]string, error) {
 		}
 	}
 	return append(args, extra...), nil
+}
+
+// collectorAddress is where Vercel's trace collector listens in a container
+// that serves requests. Vercel documents a collector for its daemons only; the
+// containers' was found by trying (ADR 100, amendment of 2026-12-23).
+const collectorAddress = "localhost:4318"
+
+// collectorSocketVar names the Unix socket of a daemon's trace collector
+// (https://vercel.com/docs/daemons/tracing).
+const collectorSocketVar = "VERCEL_OTEL_SOCKET_PATH"
+
+// useVercelCollector points the server's span exporter at the collector Vercel
+// runs in every instance, unless the environment names an endpoint for spans.
+// Vercel then shows the server's spans in the same trace as its own, and its
+// Trace Drain forwards both. It reports whether spans go there.
+func useVercelCollector(env string, daemon bool) (bool, error) {
+	if !deployed(env) || offVercel() {
+		return false, nil
+	}
+	for _, key := range []string{
+		"OTEL_EXPORTER_OTLP_ENDPOINT",
+		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
+	} {
+		if os.Getenv(key) != "" {
+			return false, nil
+		}
+	}
+	address := collectorAddress
+	if daemon {
+		socket := os.Getenv(collectorSocketVar)
+		if socket == "" {
+			return false, nil
+		}
+		address = "unix://" + socket
+	}
+	if err := os.Setenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT", address); err != nil {
+		return false, err
+	}
+	return true, os.Setenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_INSECURE", "true")
 }
 
 // buildCommit is the commit the launcher was built from; a variable, so tests

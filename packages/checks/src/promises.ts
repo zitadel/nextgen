@@ -14,6 +14,7 @@ import {
 import type { Credential, StuckStep } from "./login";
 import { PROFILE_PHRASES } from "./profiles";
 import type { CheckStatus, Verdict } from "./rules";
+import { connectionOf, howOf } from "./ways";
 
 /**
  * What a walk came to, read on its own: before `accept`, and before a
@@ -30,6 +31,19 @@ export interface Outcome {
    * `broken`, which says nothing about the person.
    */
   stopped?: "refused" | "stuck" | "broken";
+  /**
+   * The person was refused or stuck for a reason that does not say whether
+   * people like them may get in, such as a name that is taken. It keeps no
+   * promise that they stay out.
+   */
+  inconclusive?: true;
+  /**
+   * How someone new got in, where the sign-up itself turned them away: `by
+   * typing who they are into the sign-in`.
+   */
+  by?: string;
+  /** Someone new has an account now, though the sign-up did not get them in. */
+  created?: true;
   /** Why the walk does not hold on its own terms; empty when it does. */
   problems: string[];
   /** The ways the session was proven: `password`, `passkey`, `sso`. */
@@ -61,7 +75,8 @@ export interface CheckPromise {
    * Whom the promise is about. `new`: someone without an account. `everyone`:
    * every person the run tries with. `password`, `password+passkey` or
    * `passkey`: a returning user who holds exactly that. A connection's slug:
-   * someone who already has an account through it.
+   * someone who already has an account through it. A connection whose slug
+   * is one of these words is `connection:` and its slug: `connection:password`.
    */
   who: string;
   /** What a new person does; `sign_up` when left out. Returning users sign in. */
@@ -93,6 +108,9 @@ const KEYS = new Set([
 ]);
 
 const isProfile = (who: string): boolean => who in PROFILE_PHRASES;
+/** What a profile's check is about: `password`, whichever user schema the person is of. */
+const profileOf = (id: string): string | undefined =>
+  /^(?:revert:)?profile:(?:.+:)?([^:]+)$/.exec(id)?.[1];
 const isNew = (who: string): boolean => who === "new";
 const isEveryone = (who: string): boolean => who === "everyone";
 
@@ -303,7 +321,8 @@ export function endOf(promise: CheckPromise): CheckPromise["ends"] {
  * The ids of the checks a promise is read against, out of the ones a run
  * produced. Someone with an account through a connection is whoever signed
  * up with it before the change, or, where nobody did, whoever signed up with
- * it under the change and comes back.
+ * it under the change and comes back. A returning user by what they hold is
+ * one of each user schema.
  */
 export function subjectsOf(
   promise: CheckPromise,
@@ -327,7 +346,7 @@ export function subjectsOf(
       return pick((id) => (way ? id === `revert:new:${way}` : id.startsWith("revert:new:")));
     }
     return isProfile(who)
-      ? first(`revert:profile:${who}`)
+      ? pick((id) => id.startsWith("revert:") && profileOf(id) === who)
       : first(`revert:existing:${who}`, `revert:new:${who}`);
   }
   if (isEveryone(who)) {
@@ -337,8 +356,22 @@ export function subjectsOf(
     const prefix = promise.does === "sign_in" ? "signin:" : "signup:";
     return pick((id) => (way ? id === `${prefix}${way}` : id.startsWith(prefix)));
   }
-  return isProfile(who) ? first(`profile:${who}`) : first(`existing:${who}`, `signin:${who}`);
+  return isProfile(who)
+    ? pick((id) => id.startsWith("profile:") && profileOf(id) === who)
+    : first(`existing:${who}`, `signin:${who}`);
 }
+
+/**
+ * Whether what a walk came to shows that people like this stay out: they were
+ * turned away, for a reason that is about them, and left nothing behind.
+ * Anything else that kept them from a session keeps no promise.
+ */
+export const stayedOut = (outcome: Outcome): boolean =>
+  !outcome.signedIn &&
+  !outcome.created &&
+  outcome.stuck?.why !== "lost" &&
+  outcome.stopped !== "broken" &&
+  !outcome.inconclusive;
 
 /** A check of the run, as far as judging a promise needs it. */
 export interface PromiseSubject {
@@ -491,22 +524,48 @@ function readSubject(
   }
   const session = outcome.methods.join(" + ") || "no factor";
   if (ends === "refused") {
+    const by = outcome.by ? ` ${outcome.by}` : "";
     if (outcome.signedIn) {
       return {
         broken: [
           {
-            text: `got in (signed in with ${session})`,
-            explained: explainPromiseBreak({ kind: "got_in", session }, places),
+            text: `got in${by} (signed in with ${session})`,
+            explained: explainPromiseBreak({ kind: "got_in", session, by }, places),
           },
         ],
       };
     }
-    return outcome.stopped === "broken"
-      ? {
-          broken: [],
-          unknown: `the walk broke before it could tell (${outcome.problems.join("; ")})`,
-        }
-      : { broken: [], held: true };
+    if (stayedOut(outcome)) {
+      return { broken: [], held: true };
+    }
+    const why = outcome.problems.join("; ") || "no reason given";
+    if (outcome.stuck?.why === "lost") {
+      return {
+        broken: [
+          {
+            text: `Zitadel signed them in, and only the app lost them (${why})`,
+            explained: explainPromiseBreak({ kind: "lost" }, places),
+          },
+        ],
+      };
+    }
+    if (outcome.created) {
+      return {
+        broken: [
+          {
+            text: `they have an account now, though they did not get in (${why})`,
+            explained: explainPromiseBreak({ kind: "created", why }, places),
+          },
+        ],
+      };
+    }
+    return {
+      broken: [],
+      unknown:
+        outcome.stopped === "broken"
+          ? `the walk broke before it could tell (${why})`
+          : `they did not get in, for a reason that does not say they may not (${why})`,
+    };
   }
   if (ends === "signed_in" && (!outcome.signedIn || outcome.problems.length > 0)) {
     const text = outcome.problems.join("; ") || "did not get in";
@@ -527,9 +586,9 @@ function readSubject(
       ),
     });
   }
-  // The connection a walk went through is the last part of its check's id.
-  const key = subject.id.split(":").at(-1) ?? "";
-  const connection = key === "password" || isProfile(key) ? undefined : key;
+  // The way in a walk took is what its check's id ends on.
+  const [, way] = /^(?:revert:)?(?:signup|signin|existing|new):(.+)$/.exec(subject.id) ?? [];
+  const connection = way && connectionOf(way);
   for (const property of promise.from_provider ?? []) {
     if (!outcome.fromProvider.includes(property)) {
       const step = outcome.asked[property];
@@ -569,21 +628,14 @@ export function absent(promise: CheckPromise): string {
   if (isNew(who)) {
     const what = promise.does === "sign_in" ? "signed in again" : "signed up";
     return promise.with
-      ? `nobody ${what} with ${promise.with} in this run; the configuration may not offer it`
+      ? `nobody ${what} ${howOf(promise.with)} in this run; the configuration may not offer it`
       : `nobody ${what} in this run`;
   }
   if (isEveryone(who) || isProfile(who)) {
     return "no check for them ran";
   }
-  return `nobody has an account through "${who}" in this run: no connection of that name let anyone sign up`;
+  return `nobody has an account through "${connectionOf(who) ?? who}" in this run: no connection of that name let anyone sign up`;
 }
-
-/**
- * How someone signed up, by the key of their way in: `password`, or a
- * connection's slug.
- */
-export const howOf = (key: string): string =>
-  key === "password" ? "with a password" : `with ${key}`;
 
 /** A promise as a sentence, for the title of its check. */
 export function describePromise(promise: CheckPromise): string {
@@ -597,7 +649,7 @@ export function describePromise(promise: CheckPromise): string {
       ? "everyone"
       : isProfile(who)
         ? `someone who holds ${PROFILE_PHRASES[who]}`
-        : `someone with an account through ${who}`;
+        : `someone with an account through ${connectionOf(who) ?? who}`;
   const tail = promise.after === "revert" ? " after a revert" : "";
   if (ends === "refused") {
     return `${subject} is refused${tail}`;
@@ -636,8 +688,10 @@ export function refusedTitle(id: string, name: string): string | undefined {
       return `Someone who signed up ${howOf(key)} before the change is refused${tail}`;
     case "new":
       return `Someone who signed up ${howOf(key)} under the change is refused${tail}`;
-    default:
-      return `Someone who holds ${PROFILE_PHRASES[key] ?? key} is refused${tail}`;
+    default: {
+      const [holds = key, of] = key.split(":").reverse();
+      return `Someone ${of ? `of "${of}" ` : ""}who holds ${PROFILE_PHRASES[holds] ?? holds} is refused${tail}`;
+    }
   }
 }
 

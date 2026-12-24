@@ -12,7 +12,13 @@ import type { Credential } from "@/lib/backend";
 import { lockoutStep } from "@/lib/publish/steps/lockout";
 import { warnings } from "@/lib/ui";
 import type { JsonObject, JsonValue } from "@/lib/zitadel";
-import { aConfig, aLoginFlow, aUserSchema } from "@tests/helpers/config";
+import {
+  aConfig,
+  aLoginFlow,
+  aPasswordPolicy,
+  aUserSchema,
+  PASSWORD_POLICY,
+} from "@tests/helpers/config";
 import { answering, answeringPages, refusal, type Sent } from "@tests/helpers/api-answers";
 import { aDeployment } from "@tests/helpers/records";
 import { aStepContext } from "@tests/helpers/step-context";
@@ -949,6 +955,26 @@ describe("lockoutStep", () => {
       const said = await everythingSaid(context);
 
       expect(said).toEqual([expect.stringContaining('keep or restore a flow on "human-user"')]);
+    });
+
+    it("asks for the schema's file too when the release leaves the schema out", async ({
+      server,
+    }) => {
+      aPlatform(server, { users: [aUser("u1", "human-user")], pinned: [HUMAN, EMPLOYEE] });
+      const context = aStepContext({
+        config: aConfig({
+          schemas: { "1.json": withoutIdentifier("employee") },
+          flows: { "1.json": aLoginFlow({ userSchema: "employee" }) },
+        }),
+      });
+
+      const said = await everythingSaid(context);
+
+      expect(said).toEqual([
+        expect.stringContaining(
+          "because the release leaves that schema out too. Users cannot move between schemas, so keep its file in .zitadel/schemas/.",
+        ),
+      ]);
     });
 
     it("counts the revisions of one schema together", async ({ server }) => {
@@ -1936,6 +1962,72 @@ describe("lockoutStep", () => {
       const said = await everythingSaid(context);
 
       expect(said).toEqual([expect.stringContaining("can only sign in with passkey")]);
+    });
+
+    it("warns about every user of a schema the release leaves out, as the application draws its login", async ({
+      server,
+    }) => {
+      aPlatform(server, {
+        users: [...users, aUser("u4", "employee")],
+        listing: [...liveListing, { id: EMPLOYEE, schema: withoutIdentifier("employee") }],
+        pinned: [HUMAN, EMPLOYEE],
+        pinsNoFlow: true,
+        held: { u1: ["passkey"], u2: ["passkey", "password"], u4: ["password"] },
+      });
+      const context = aStepContext({
+        config: aConfig({ schemas: { "1.json": withoutIdentifier("employee") } }),
+      });
+
+      const said = await everythingSaid(context);
+
+      expect(said).toEqual([
+        '2 of 3 existing users of "human-user" cannot sign in after this release, because it leaves that schema out. Users cannot move between schemas, so keep its file in .zitadel/schemas/.',
+      ]);
+    });
+
+    it("warns about the users of the only schema when the release has none", async ({ server }) => {
+      aPlatform(server, {
+        users,
+        listing: liveListing,
+        pinned: [HUMAN],
+        pinsNoFlow: true,
+        held: { u1: ["password"] },
+      });
+      const context = aStepContext({
+        config: aConfig({ policies: { [`${PASSWORD_POLICY}.json`]: aPasswordPolicy() } }),
+      });
+
+      const said = await everythingSaid(context);
+
+      expect(said).toEqual([
+        expect.stringContaining('1 of 3 existing users of "human-user" cannot sign in after this'),
+      ]);
+    });
+
+    it("does not take a schema for left out while one at an address may be it", async ({
+      server,
+    }) => {
+      aPlatform(server, {
+        users,
+        listing: liveListing,
+        pinned: [HUMAN],
+        pinsNoFlow: true,
+        held: { u1: ["password"] },
+      });
+      const context = aStepContext({
+        config: aConfig({
+          schemas: {
+            "1.json": withoutIdentifier("employee"),
+            "2.json": { kind: "schema-url", url: "https://example.com/elsewhere.json" },
+          },
+        }),
+      });
+
+      const said = await everythingSaid(context);
+
+      expect(said).toEqual([
+        'Skipped the check for existing users of "human-user": .zitadel/schemas/2.json points at an address, and only the server learns which users its schema is for.',
+      ]);
     });
 
     it("asks to keep both methods when two are disabled", async ({ server }) => {

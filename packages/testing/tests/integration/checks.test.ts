@@ -47,7 +47,8 @@ describe.skipIf(!serverBinary)("login outcome checks (real instance)", () => {
       expectOutcome(report.results, report, expected);
       expect(report.verdict).toBe(expectedVerdict(expected));
     } else {
-      const about = (text: string) => !/google|entra|microsoft/i.test(text);
+      const about = (text: string) =>
+        !/google|entra|microsoft|password connection|connection:password/i.test(text);
       expectOutcome(
         report.results.filter(({ id, title }) => about(id) && about(title)),
         { accepted: report.accepted.filter(about) },

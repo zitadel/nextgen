@@ -1,3 +1,4 @@
+import type { ConfigFacts } from "./configuration";
 import type { Holds } from "./login";
 import type { CheckStatus } from "./rules";
 
@@ -68,6 +69,38 @@ export function deriveProfiles(
     }
     return methods.passkey && methods.passkeyAlone;
   });
+}
+
+/**
+ * A returning user by what they hold, and by the schema their account is
+ * under where that is not the one new people sign up under.
+ */
+export interface Holder {
+  profile: Profile;
+  /** The `objectType` of that schema. */
+  of?: string;
+  /** The configuration as it is for the people of their schema. */
+  facts: ConfigFacts;
+}
+
+/**
+ * The returning users a configuration gives rise to: the profiles of every
+ * schema that lets people sign in.
+ *
+ * @param named - The profiles promises are about, which speak of the people
+ *   the project signs up.
+ */
+export function holders(facts: ConfigFacts, named: readonly string[] = []): Holder[] {
+  return [
+    ...deriveProfiles(facts.methods, named).map((profile) => ({ profile, facts })),
+    ...facts.others.flatMap((other) =>
+      deriveProfiles(other.methods).map((profile) => ({
+        profile,
+        of: other.userType,
+        facts: other,
+      })),
+    ),
+  ];
 }
 
 /** A flow definition, as far as telling who can sign up with what needs it. */
