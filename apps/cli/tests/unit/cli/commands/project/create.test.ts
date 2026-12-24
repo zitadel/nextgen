@@ -261,7 +261,14 @@ async function createOn(
       hint?: string;
       next_commands?: string[];
       details?: Record<string, unknown>;
-      data: { project_id: string; team_id?: string; files: string[]; next_commands: string[] };
+      data: {
+        project_id: string;
+        team_id?: string;
+        files: string[];
+        next_commands: string[];
+        /** What a dry run would send. */
+        body?: Record<string, unknown>;
+      };
       warnings?: string[];
     },
   };
@@ -2060,6 +2067,120 @@ describe("project create", () => {
         expect({ code: envelope.code, message: envelope.message }).toEqual({ code, message });
       },
     );
+
+    it.for([
+      { refusal: { status: 401, code: "unauthorized" } },
+      { refusal: SCOPE_REFUSAL },
+      { refusal: { status: 403, code: "claim.no_personal_team" } },
+    ])(
+      "reports a credential the server refuses with $refusal.code, without suggesting --anonymous",
+      async ({ refusal }, { dir, server }) => {
+        aServerCreatingTeamsProjects(server, { refusal });
+
+        const { envelope } = await createOn(
+          SERVER,
+          dir,
+          ["--team", COMPANY_TEAM.id],
+          signedIn(dir),
+        );
+
+        expect(envelope).toMatchObject({
+          status: "error",
+          code: "E_AUTH",
+          message: expect.stringContaining(SERVER),
+        });
+        expect(JSON.stringify(envelope)).not.toContain("--anonymous");
+      },
+    );
+
+    it("reports a sign-in that ended, without suggesting --anonymous", async ({
+      dir,
+      other,
+      server,
+    }) => {
+      aServerCreatingTeamsProjects(server);
+      await aSignInWrittenAt(
+        other,
+        SERVER,
+        aSignIn({ access_token_expires_at: EXPIRED, refresh_token: undefined }),
+      );
+
+      const { envelope } = await createOn(SERVER, dir, ["--team", COMPANY_TEAM.id], {
+        XDG_CONFIG_HOME: other,
+      });
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_AUTH",
+        next_commands: [expectedPublicCliCommand(`login --server ${SERVER} --cwd ${dir}`)],
+      });
+      expect(envelope.hint).not.toContain("--anonymous");
+    });
+
+    it("refuses ZITADEL_TOKEN for another server, without suggesting --anonymous", async ({
+      dir,
+    }) => {
+      const result = await runCliForTest(
+        [
+          "project",
+          "create",
+          "--cwd",
+          dir,
+          "--origin",
+          "http://localhost:3000",
+          "--team",
+          COMPANY_TEAM.id,
+          "--json",
+        ],
+        {
+          ...NO_SIGN_IN,
+          ZITADEL_URL: "https://zitadel.elsewhere.example",
+          ZITADEL_TOKEN: PERSON_TOKEN,
+        },
+      );
+
+      expect(parseJson(result.stdout)).toMatchObject({
+        status: "error",
+        code: "E_CREDENTIAL_MISSING",
+      });
+      expect(result.stdout).not.toContain("--anonymous");
+    });
+
+    it("shows the team's id in the body of a dry run", async ({ dir, server }) => {
+      const { sent } = aServerCreatingTeamsProjects(server);
+
+      const { envelope } = await createOn(
+        SERVER,
+        dir,
+        ["--dry-run", "--team", COMPANY_TEAM.id],
+        signedIn(dir),
+      );
+
+      expect({ body: envelope.data.body, sent }).toEqual({
+        body: expect.objectContaining({ team_id: COMPANY_TEAM.id }),
+        sent: [],
+      });
+    });
+
+    it("says on a dry run that a team's name is not looked up", async ({ dir, server }) => {
+      const { looked } = aServerCreatingTeamsProjects(server);
+
+      const { envelope } = await createOn(
+        SERVER,
+        dir,
+        ["--dry-run", "--team", COMPANY_TEAM.name],
+        signedIn(dir),
+      );
+
+      expect({ body: envelope.data.body, warnings: envelope.warnings, looked }).toEqual({
+        body: expect.objectContaining({ team_id: `<the id of the team ${COMPANY_TEAM.name}>` }),
+        warnings: [
+          expect.stringContaining("The server was not asked"),
+          expect.stringContaining("The team was not looked up"),
+        ],
+        looked: [],
+      });
+    });
   });
 
   describe("an unclaimed project", () => {
