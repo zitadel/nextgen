@@ -727,3 +727,46 @@ This replaces one statement of the amendment of 2026-12-02 to §8.5: a session
 from a password sign-in no longer answers under a policy that sets
 `mfa_enforced`. Still not evaluated: the factors a definition asks for beyond
 its user schema, and `acr_values`.
+
+## Amendment (2026-12-24): §4, the project's link target
+
+The link target is the `link_target` field of a project: one primary origin
+of the project and a path. Only `updateProject` sets the link target, and
+`null` removes it. The `createProject` request has no `link_target` field.
+The server accepts an origin only when it is a primary origin of the
+project, and a path only when it starts with a single `/` and has no query
+and no fragment.
+
+A project has no default link target, which replaces the default of §4. The
+server cannot check that the app serves the path of a link target. A
+default of `/login` on the only primary origin would therefore give an app
+with another `loginPath` (§7) links that open no login page, and the server
+would report no error. A message that needs the link target fails until the
+link target is set, with the error of §4 that identifies the setting.
+
+A project read returns the link target, or `null` when no link target is
+set.
+
+The server refuses to remove a primary origin that the link target uses,
+with `409` and `origin.used_by_link_target`, because the link target would
+otherwise point to an origin the project no longer has. The admin sets the
+link target to another primary origin or removes the link target, and then
+removes the origin.
+
+The platform project cannot have a link target. The server replaces the
+primary origin of the platform project when its public base changes, and a
+link target would block the replacement when the server starts.
+
+`project.updated` records a change of the link target in `link_target`: the
+URL of the link target, or the empty string when the link target was
+removed. The payload has no `link_target` key when the request did not send
+`link_target`.
+
+`zitadel project update` sets and removes the link target, and
+`zitadel project get` displays the link target. The CLI runs
+`project update` as the signed-in person and not with the project secret of
+a folder.
+
+The CLI no longer has `zitadel setup`, and `zitadel doctor` no longer checks
+the app, so the sentence of §4 on `setup` and `doctor` no longer applies.
+The rest of §4 stands.
