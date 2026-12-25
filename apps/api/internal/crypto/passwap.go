@@ -1,6 +1,7 @@
 package crypto
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -373,6 +374,22 @@ func (l Drupal7LimitsConfig) validationOpts() *drupal7.ValidationOpts {
 	}
 }
 
+// withMaximums replaces a maximum of zero with the library's own, which is what
+// a verifier then applies. It covers the algorithms a hasher can write.
+func (l HashLimitsConfig) withMaximums() HashLimitsConfig {
+	l.Bcrypt.MaxCost = cmp.Or(l.Bcrypt.MaxCost, bcrypt.DefaultValidationOpts.MaxCost)
+	l.Argon2.MaxTime = cmp.Or(l.Argon2.MaxTime, argon2.DefaultValidationOpts.MaxTime)
+	l.Argon2.MaxMemory = cmp.Or(l.Argon2.MaxMemory, argon2.DefaultValidationOpts.MaxMemory)
+	l.Argon2.MaxThreads = cmp.Or(l.Argon2.MaxThreads, argon2.DefaultValidationOpts.MaxThreads)
+	l.Scrypt.MaxLN = cmp.Or(l.Scrypt.MaxLN, scrypt.DefaultValidationOpts.MaxLN)
+	l.Scrypt.MaxR = cmp.Or(l.Scrypt.MaxR, scrypt.DefaultValidationOpts.MaxR)
+	l.Scrypt.MaxP = cmp.Or(l.Scrypt.MaxP, scrypt.DefaultValidationOpts.MaxP)
+	l.PBKDF2.MaxRounds = cmp.Or(l.PBKDF2.MaxRounds, pbkdf2.DefaultValidationOpts.MaxRounds)
+	l.Sha2.MaxSha256Rounds = cmp.Or(l.Sha2.MaxSha256Rounds, sha2.DefaultValidationOpts.MaxSha256Rounds)
+	l.Sha2.MaxSha512Rounds = cmp.Or(l.Sha2.MaxSha512Rounds, sha2.DefaultValidationOpts.MaxSha512Rounds)
+	return l
+}
+
 func (c *HashConfig) NewHasher() (*PasswapHasher, error) {
 	factory, err := c.NewHasherFactory()
 	if err != nil {
@@ -416,7 +433,7 @@ func (c *HashConfig) NewHasherFactory(opts ...metrics.Option) (*HasherFactory, e
 	if err != nil {
 		return nil, err
 	}
-	if err := factory.checkLimits(c.Hasher, checkMaximums); err != nil {
+	if err := checkLimits(c.Limits.withMaximums(), c.Hasher, checkMaximums); err != nil {
 		return nil, err
 	}
 	if largest := c.largestHash(); largest > limiter.budget {
@@ -482,7 +499,7 @@ func (f *HasherFactory) Check(cfg HasherConfig) error {
 				ErrAlgorithmNotSupported, cfg.Algorithm, prefix)
 		}
 	}
-	return f.checkLimits(cfg, checkBounds)
+	return checkLimits(f.limits, cfg, checkBounds)
 }
 
 // bound is one cost parameter measured against the deployment's limits.
@@ -496,8 +513,7 @@ type bound struct {
 // that would otherwise be needed to reach them. The pairs come from the same
 // [HashLimitsConfig] fields the verifiers are built from, so the two cannot
 // disagree about what is in range.
-func (f *HasherFactory) checkLimits(cfg HasherConfig, check func(HashName, ...bound) error) error {
-	limits := f.limits
+func checkLimits(limits HashLimitsConfig, cfg HasherConfig, check func(HashName, ...bound) error) error {
 	switch cfg.Algorithm {
 	case HashNameArgon2i, HashNameArgon2id:
 		p, err := cfg.argon2Params(argon2.Params{})
@@ -570,10 +586,10 @@ func checkBounds(algorithm HashName, bounds ...bound) error {
 }
 
 // checkMaximums is [checkBounds] for the deployment's own hasher, which may be
-// as cheap as the operator likes. A maximum of zero is the library's own.
+// as cheap as the operator likes.
 func checkMaximums(algorithm HashName, bounds ...bound) error {
 	for _, b := range bounds {
-		if b.max > 0 && b.value > b.max {
+		if b.value > b.max {
 			return fmt.Errorf("password hash config invalid: %w", aboveMaximum(string(algorithm), b.name, b.value, b.max))
 		}
 	}

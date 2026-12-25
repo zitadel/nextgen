@@ -585,21 +585,37 @@ func TestPasswapHasher_PasswordTooLongToCheck(t *testing.T) {
 }
 
 func TestHashConfig_NewHasherFactory_HasherAboveTheLimits(t *testing.T) {
-	for cost, want := range map[int]string{
-		4: "", // cheaper than a project may choose
-		6: "",
-		7: "bcrypt cost is 7, above the maximum of 6",
+	limits := HashLimitsConfig{Bcrypt: BcryptLimitsConfig{MinCost: 5, MaxCost: 6}}
+	for _, tt := range []struct {
+		algorithm HashName
+		params    map[string]any
+		want      string
+	}{
+		{HashNameBcrypt, map[string]any{"cost": 4}, ""}, // cheaper than a project may choose
+		{HashNameBcrypt, map[string]any{"cost": 6}, ""},
+		{HashNameBcrypt, map[string]any{"cost": 7}, "bcrypt cost is 7, above the maximum of 6"},
+		// Without a configured maximum the library's own holds.
+		{HashNameArgon2id, map[string]any{"time": 10, "memory": 512 * 1024, "threads": 16}, ""},
+		{HashNameArgon2id, map[string]any{"time": 11, "memory": 512 * 1024, "threads": 16}, "argon2id time is 11, above the maximum of 10"},
+		{HashNameArgon2id, map[string]any{"time": 10, "memory": 512*1024 + 1, "threads": 16}, "argon2id memory is 524289, above the maximum of 524288"},
+		{HashNameArgon2id, map[string]any{"time": 10, "memory": 512 * 1024, "threads": 17}, "argon2id threads is 17, above the maximum of 16"},
+		{HashNameScrypt, map[string]any{"cost": 20}, ""},
+		{HashNameScrypt, map[string]any{"cost": 21}, "scrypt cost is 21, above the maximum of 20"},
+		{HashNamePBKDF2, map[string]any{"rounds": 10_000_000, "hash": "sha256"}, ""},
+		{HashNamePBKDF2, map[string]any{"rounds": 10_000_001, "hash": "sha256"}, "pbkdf2 rounds is 10000001, above the maximum of 10000000"},
+		{HashNameSha2, map[string]any{"rounds": 999_999_999, "hash": "sha256"}, ""},
+		{HashNameSha2, map[string]any{"rounds": 999_999_999, "hash": "sha512"}, ""},
 	} {
 		_, err := (&HashConfig{
-			Hasher: HasherConfig{Algorithm: HashNameBcrypt, Params: map[string]any{"cost": cost}},
-			Limits: HashLimitsConfig{Bcrypt: BcryptLimitsConfig{MinCost: 5, MaxCost: 6}},
+			Hasher: HasherConfig{Algorithm: tt.algorithm, Params: tt.params},
+			Limits: limits,
 		}).NewHasherFactory()
-		if want == "" {
-			assert.NoError(t, err, cost)
+		if tt.want == "" {
+			assert.NoError(t, err, "%s %v", tt.algorithm, tt.params)
 			continue
 		}
 		assert.ErrorIs(t, err, ErrBoundsError)
-		assert.ErrorContains(t, err, want)
+		assert.ErrorContains(t, err, tt.want)
 	}
 }
 
