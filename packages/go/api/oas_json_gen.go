@@ -77729,6 +77729,12 @@ func (s *EventMetadata) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.TargetProjectID.Set {
+			e.FieldStart("target_project_id")
+			s.TargetProjectID.Encode(e)
+		}
+	}
+	{
 		if s.TraceID.Set {
 			e.FieldStart("trace_id")
 			s.TraceID.Encode(e)
@@ -77761,12 +77767,13 @@ func (s *EventMetadata) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfEventMetadata = [5]string{
+var jsonFieldsNameOfEventMetadata = [6]string{
 	0: "authorization",
-	1: "trace_id",
-	2: "invoked_by",
-	3: "mcp",
-	4: "client",
+	1: "target_project_id",
+	2: "trace_id",
+	3: "invoked_by",
+	4: "mcp",
+	5: "client",
 }
 
 // Decode decodes EventMetadata from json.
@@ -77787,6 +77794,16 @@ func (s *EventMetadata) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"authorization\"")
+			}
+		case "target_project_id":
+			if err := func() error {
+				s.TargetProjectID.Reset()
+				if err := s.TargetProjectID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"target_project_id\"")
 			}
 		case "trace_id":
 			if err := func() error {

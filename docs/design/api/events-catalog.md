@@ -96,7 +96,10 @@ Path A `request.api` may also carry observed requestor context on metadata
 the MCP endpoint made the request for a tool call, with `mcp`
 (`client_name`, `client_version`, `protocol_version`, `confirmed`) naming
 the client as it names itself
-([ADR 048, amendment of 2026-12-02](../../adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-12-02-what-invoked-a-request)). Join Path B mutations to that
+([ADR 048, amendment of 2026-12-02](../../adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-12-02-what-invoked-a-request)).
+An event of an authenticated request is in its caller's project;
+`target_project_id` is the project the request named when that is another one
+([ADR 075 §5](../../adrs/075-platform-operators.md) says when it is left out). Join Path B mutations to that
 snapshot via `request_id`. Exported events enable offline SIEM rules; they
 are not inputs to the live risk evaluator
 ([bot-detection.md](../flowengine/bot-detection.md)).

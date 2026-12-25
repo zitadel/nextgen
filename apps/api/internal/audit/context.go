@@ -43,9 +43,11 @@ type ActorContext struct {
 }
 
 // authorizationMark holds the path that authorized a request when it was not
-// a grant on the protected project (ADR 053 §8, ADR 075 §5).
+// a grant on the protected project (ADR 053 §8, ADR 075 §5), and the project
+// the request acted on when it is not the actor's.
 type authorizationMark struct {
-	metadata atomic.Pointer[domain.EventAuthorizationMetadata]
+	metadata      atomic.Pointer[domain.EventAuthorizationMetadata]
+	targetProject atomic.Pointer[string]
 }
 
 // WithActorSlot plants a mutable actor slot on ctx so net/http middleware can
@@ -185,6 +187,24 @@ func AuthorizationFromContext(ctx context.Context) *domain.EventAuthorizationMet
 		return mark.metadata.Load()
 	}
 	return nil
+}
+
+// MarkTargetProject records the project a request acts on when it is not its
+// actor's: the request.api event lands in the actor's project and names this
+// one. Outside a request there is nothing to mark.
+func MarkTargetProject(ctx context.Context, projectID string) {
+	if mark, ok := ctx.Value(authorizationKey{}).(*authorizationMark); ok {
+		mark.targetProject.Store(&projectID)
+	}
+}
+
+func targetProjectFromContext(ctx context.Context) string {
+	if mark, ok := ctx.Value(authorizationKey{}).(*authorizationMark); ok {
+		if id := mark.targetProject.Load(); id != nil {
+			return *id
+		}
+	}
+	return ""
 }
 
 // WithActorContext stores ActorContext on ctx and updates any actor slot. A

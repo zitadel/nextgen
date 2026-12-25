@@ -43461,6 +43461,10 @@ type EventMetadata struct {
 	// What authorized the request, when it was not a role on the event's project. Every event of such a
 	// request carries it.
 	Authorization OptEventMetadataAuthorization `json:"authorization"`
+	// The project the request named, set only on events from an API request (`request.api`) whose caller
+	// belongs to another project and may know that this one exists. The event is in the caller's own
+	// project, so this says which project's data it was about. A search over several projects names none.
+	TargetProjectID OptString `json:"target_project_id"`
 	// The OpenTelemetry trace ID of the request, set only on events from an API request (`request.api`)
 	// whose trace was sampled. It leads from the event to the request's trace in the operator's tracing
 	// backend. It is observed context, not a filter: `correlation_id` and `request_id` correlate events.
@@ -43484,6 +43488,11 @@ type EventMetadata struct {
 // GetAuthorization returns the value of Authorization.
 func (s *EventMetadata) GetAuthorization() OptEventMetadataAuthorization {
 	return s.Authorization
+}
+
+// GetTargetProjectID returns the value of TargetProjectID.
+func (s *EventMetadata) GetTargetProjectID() OptString {
+	return s.TargetProjectID
 }
 
 // GetTraceID returns the value of TraceID.
@@ -43514,6 +43523,11 @@ func (s *EventMetadata) GetAdditionalProps() EventMetadataAdditional {
 // SetAuthorization sets the value of Authorization.
 func (s *EventMetadata) SetAuthorization(val OptEventMetadataAuthorization) {
 	s.Authorization = val
+}
+
+// SetTargetProjectID sets the value of TargetProjectID.
+func (s *EventMetadata) SetTargetProjectID(val OptString) {
+	s.TargetProjectID = val
 }
 
 // SetTraceID sets the value of TraceID.
