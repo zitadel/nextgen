@@ -29,6 +29,10 @@ type authRequestWorld struct {
 	// last consent stored.
 	remembered *domain.Consent
 	put        *domain.Consent
+	// held is how many refresh grants the client holds for the person, and
+	// ended the clients whose grants ended.
+	held  int64
+	ended []string
 	// events are the events written, in order.
 	events []*domain.Event
 	sut    *service.SignInAuthRequests
@@ -88,6 +92,11 @@ func newAuthRequestWorld(t *testing.T) *authRequestWorld {
 		w.put = &stored
 		return nil
 	}).AnyTimes()
+	w.stmts.EXPECT().EndClientGrants(gomock.Any(), "proj_1", "user_1", gomock.Any()).DoAndReturn(
+		func(_ context.Context, _, _, clientID string) (int64, error) {
+			w.ended = append(w.ended, clientID)
+			return w.held, nil
+		}).AnyTimes()
 	// The directory the server builds, over the mocked applications and a
 	// reader of client documents the test fills.
 	w.documents = clientDocuments{}

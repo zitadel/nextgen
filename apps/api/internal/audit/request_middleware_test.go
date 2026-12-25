@@ -327,6 +327,26 @@ func TestRequestEventMiddleware_CarriesTheAuthorizationMark(t *testing.T) {
 // its prefix and at the root alias (ADR 077), so the mux pattern there names
 // only the mount: a request refused before the operation ran records no
 // route. A path of its own, the IdP callback, records its pattern.
+func TestRequestEventMiddleware_NamesTheProjectTheRequestActedOn(t *testing.T) {
+	ins, buf := startPathA(t)
+	h := WithRequestEventMiddleware(buf, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ac, ok := ActorSlotFromContext(r.Context())
+		require.True(t, ok)
+		ac.ProjectID = "proj_platform"
+		MarkTargetProject(r.Context(), "proj_customer")
+		w.WriteHeader(http.StatusOK)
+	}))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/projects/proj_customer/users", nil))
+
+	require.Eventually(t, func() bool { return buf.Flushed() >= 1 }, 2*time.Second, 10*time.Millisecond)
+	ins.mu.Lock()
+	defer ins.mu.Unlock()
+	require.Len(t, ins.events, 1)
+	ev := ins.events[0]
+	assert.Equal(t, "proj_platform", ev.ProjectID)
+	assert.JSONEq(t, `{"target_project_id":"proj_customer"}`, string(ev.Metadata))
+}
+
 func TestRequestEventMiddleware_RecordsTheOperationAsTheRoute(t *testing.T) {
 	for _, tt := range []struct {
 		name, pattern, path, operationID, want string

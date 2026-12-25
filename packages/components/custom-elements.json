@@ -7657,15 +7657,6 @@
             }
           ],
           "description": "The `<zl-consent>` attributes that make it the visitor's choice."
-        },
-        {
-          "kind": "variable",
-          "name": "CONSENT_CHOICE_DATA_ATTRIBUTES",
-          "type": {
-            "text": "[\"name\", \"choices\"]"
-          },
-          "default": "[\"name\", \"choices\"]",
-          "description": "The attributes of consentChoiceAttributes that are the step's own, not words."
         }
       ],
       "exports": [
@@ -7682,14 +7673,6 @@
           "name": "consentChoiceAttributes",
           "declaration": {
             "name": "consentChoiceAttributes",
-            "module": "src/orchestrator/consent-choices.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "CONSENT_CHOICE_DATA_ATTRIBUTES",
-          "declaration": {
-            "name": "CONSENT_CHOICE_DATA_ATTRIBUTES",
             "module": "src/orchestrator/consent-choices.ts"
           }
         }

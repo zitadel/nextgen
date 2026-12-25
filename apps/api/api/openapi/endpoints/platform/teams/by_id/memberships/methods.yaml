@@ -3,6 +3,7 @@ post:
   operationId: createPlatformTeamMembership
   x-zitadel-cli: platform team member add
   x-zitadel-availability: platform
+  x-zitadel-asks: true
   summary: Create a team membership on the platform
   description: |
     Adds an existing user of the team's project to the team as an active member.

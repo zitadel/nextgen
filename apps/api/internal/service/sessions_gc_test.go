@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -53,7 +54,7 @@ func TestSessionsGC_Perform_EmitsAndDeletes(t *testing.T) {
 		},
 	)
 
-	expectNoAuthAttempts(pool, stmts)
+	expectNoExpiredRows(pool, stmts)
 
 	gc := service.NewSessionsGC(pool, service.SessionsGCConfig{BatchSize: 100})
 	require.NoError(t, gc.Perform(t.Context()))
@@ -74,7 +75,7 @@ func TestSessionsGC_Perform_IdempotentEmpty(t *testing.T) {
 		},
 	)
 
-	expectNoAuthAttempts(pool, stmts)
+	expectNoExpiredRows(pool, stmts)
 
 	gc := service.NewSessionsGC(pool, service.DefaultSessionsGCConfig())
 	require.NoError(t, gc.Perform(t.Context()))
@@ -115,23 +116,50 @@ func TestSessionsGC_Perform_DrainsUntilShortPage(t *testing.T) {
 		},
 	)
 
-	pool.EXPECT().Statements().Return(stmts).Times(2)
-	for _, deleted := range []int64{2, 1} {
-		stmts.EXPECT().DeleteAuthAttemptsCreatedBefore(gomock.Any(), gomock.Any(), uint32(2)).DoAndReturn(
-			func(_ context.Context, before time.Time, _ uint32) (int64, error) {
-				assert.WithinDuration(t, time.Now().Add(-time.Hour), before, time.Minute)
-				return deleted, nil
-			},
-		)
-	}
+	pool.EXPECT().Statements().Return(stmts)
+	page := 0
+	stmts.EXPECT().DeleteAuthRequestsExpiredBefore(gomock.Any(), gomock.Any(), uint32(2)).Times(2).DoAndReturn(
+		func(_ context.Context, before time.Time, _ uint32) (int64, error) {
+			assert.WithinDuration(t, time.Now().Add(-24*time.Hour), before, time.Minute)
+			page++
+			return int64(3 - page), nil
+		},
+	)
+	stmts.EXPECT().DeleteRefreshGrantsExpiredBefore(gomock.Any(), gomock.Any(), uint32(2)).Return(int64(1), nil)
+	stmts.EXPECT().DeleteAuthAttemptsCreatedBefore(gomock.Any(), gomock.Any(), uint32(2)).DoAndReturn(
+		func(_ context.Context, before time.Time, _ uint32) (int64, error) {
+			assert.WithinDuration(t, time.Now().Add(-time.Hour), before, time.Minute)
+			return 1, nil
+		},
+	)
 
 	gc := service.NewSessionsGC(pool, service.SessionsGCConfig{BatchSize: 2})
 	require.NoError(t, gc.Perform(t.Context()))
 	assert.Equal(t, 2, call)
 }
 
-func expectNoAuthAttempts(pool *servicemocks.MockStatementPool, stmts *servicemocks.MockAllStatements) {
+// One table that cannot be cleaned must not keep the others from it.
+func TestSessionsGC_Perform_FailedStepDoesNotStopTheOthers(t *testing.T) {
+	t.Parallel()
+	ctrl := gomock.NewController(t)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	pool := servicemocks.NewMockStatementPool(ctrl)
+	errSessions, errRequests := errors.New("sessions"), errors.New("requests")
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).Return(errSessions)
 	pool.EXPECT().Statements().Return(stmts)
+	stmts.EXPECT().DeleteAuthRequestsExpiredBefore(gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(0), errRequests)
+	stmts.EXPECT().DeleteRefreshGrantsExpiredBefore(gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(0), nil)
+	stmts.EXPECT().DeleteAuthAttemptsCreatedBefore(gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(0), nil)
+
+	err := service.NewSessionsGC(pool, service.DefaultSessionsGCConfig()).Perform(t.Context())
+	assert.ErrorIs(t, err, errSessions)
+	assert.ErrorIs(t, err, errRequests)
+}
+
+func expectNoExpiredRows(pool *servicemocks.MockStatementPool, stmts *servicemocks.MockAllStatements) {
+	pool.EXPECT().Statements().Return(stmts)
+	stmts.EXPECT().DeleteAuthRequestsExpiredBefore(gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(0), nil)
+	stmts.EXPECT().DeleteRefreshGrantsExpiredBefore(gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(0), nil)
 	stmts.EXPECT().DeleteAuthAttemptsCreatedBefore(gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(0), nil)
 }
 

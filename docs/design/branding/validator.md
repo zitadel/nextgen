@@ -84,7 +84,7 @@ Shipped (`packages/components/src/orchestrator/mandatory-gates.ts`). `{% mandato
 - Any required `fields[*]` with no `<zl-field>`, `<zl-select>` or `<zl-checkbox>` of that name.
 - The step's primary action as a `<zl-button>`, if no primary button was rendered.
 
-On the `consent` step (`step.consent`) it also puts back the summary of what is asked, `<zl-consent>`, when the template rendered none. That one goes before the template's first `<zl-button>` and not at the marker, which the built-in templates place after the actions: nobody is asked to allow a client they are not shown.
+On the `consent` step (`step.consent`) it also puts back the summary of what is asked, `<zl-consent>`, when the template rendered none. That one goes before the template's first `<zl-button>` and not at the marker, which the built-in templates place after the actions: nobody is asked to allow a client they are not shown. For the same reason, one the template did render shows the step's own client, hosts, API, warning and scopes, whatever the template set; the template's words stay.
 
 Appended nodes use token defaults only.
 

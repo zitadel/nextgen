@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
@@ -62,6 +63,19 @@ type registered struct {
 	workerID string
 	fn       Handler
 	opts     WorkerOpts
+}
+
+// perform runs the handler and returns its panic as an error, so a job that
+// panics fails like one that returns an error: the process, its other jobs and
+// the requests it serves go on.
+func (r registered) perform(ctx context.Context, work Work) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			pe := errreport.NewPanic(p)
+			err = domain.ErrInternal(pe).WithMessage(pe.Error())
+		}
+	}()
+	return r.fn(ctx, work)
 }
 
 // errWorkerTimeout is the context cause for WorkerOpts.Timeout so a timeout
@@ -125,6 +139,9 @@ func (e *Engine) RegisterWorker(workerID, jobName string, fn Handler, opts Worke
 	}
 	if fn == nil {
 		return errors.New("jobs: handler is required")
+	}
+	if opts.Timeout <= 0 {
+		opts.Timeout = defaultWorkerTimeout
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -273,11 +290,7 @@ func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error
 		if err := ctx.Err(); err != nil {
 			return ran, err
 		}
-		if err := e.acquireSlot(ctx); err != nil {
-			return ran, err
-		}
 		n, takeErr := e.takeAndPerformOne(ctx, budget-ran)
-		e.releaseSlot()
 		ran += n
 		if takeErr != nil {
 			return ran, takeErr
@@ -293,6 +306,10 @@ func (e *Engine) RunDueOnce(ctx context.Context, budget int) (ran int, err error
 // Take found nothing runnable, 1 when a Perform finished. DeadOnTake rows are
 // skipped and Take is retried while the concurrency slot is held.
 func (e *Engine) takeAndPerformOne(ctx context.Context, budgetRemaining int) (int, error) {
+	if err := e.acquireSlot(ctx); err != nil {
+		return 0, err
+	}
+	defer e.releaseSlot()
 	for {
 		if err := ctx.Err(); err != nil {
 			return 0, err
@@ -433,11 +450,8 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult, dbNow
 	performCtx, cancelPerform := context.WithCancelCause(performCtx)
 	defer cancelPerform(nil)
 
-	if reg.opts.Timeout > 0 {
-		var cancel context.CancelFunc
-		performCtx, cancel = context.WithTimeoutCause(performCtx, reg.opts.Timeout, errWorkerTimeout)
-		defer cancel()
-	}
+	performCtx, cancelTimeout := context.WithTimeoutCause(performCtx, reg.opts.Timeout, errWorkerTimeout)
+	defer cancelTimeout()
 
 	zlog.Debug(performCtx, "jobs: perform start",
 		slog.String("name", work.Name),
@@ -453,7 +467,7 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult, dbNow
 	defer hbStop()
 
 	start := time.Now()
-	herr := reg.fn(performCtx, work)
+	herr := reg.perform(performCtx, work)
 	metrics.RecordJobPerformDuration(performCtx, work.Name, time.Since(start))
 	// Snapshot wake state before joining heartbeat so a wake deadline that
 	// fires during hbStop cannot reclassify a handler-local DeadlineExceeded.
@@ -493,14 +507,18 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult, dbNow
 	defer cancel()
 
 	if herr != nil {
+		if errors.Is(context.Cause(performCtx), errWorkerTimeout) {
+			herr = fmt.Errorf("%w after %s: %w", errWorkerTimeout, reg.opts.Timeout, herr)
+		}
 		failJobSpan(performCtx, herr)
 		backoff := backoffFor(work.Attempt, e.cfg.BackoffCap)
-		zlog.Debug(outCtx, "jobs: perform fail",
+		zlog.Error(outCtx, "jobs: perform failed",
 			slog.String("name", work.Name),
 			slog.String("id", work.ID),
 			slog.String("lease_token", token),
+			slog.Int("attempt", work.Attempt),
 			slog.Duration("backoff", backoff),
-			slog.Any("error", herr))
+			slog.Any(zlog.ErrorAttributeKey, herr))
 		var applied bool
 		if err := e.withJob(outCtx, func(ctx context.Context, stmts JobExec) error {
 			var err error

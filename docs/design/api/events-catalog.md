@@ -97,7 +97,10 @@ verifies), and `invoked_by: "mcp"` when
 the MCP endpoint made the request for a tool call, with `mcp`
 (`client_name`, `client_version`, `protocol_version`, `confirmed`) naming
 the client as it names itself
-([ADR 048, amendment of 2026-12-02](../../adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-12-02-what-invoked-a-request)). Join Path B mutations to that
+([ADR 048, amendment of 2026-12-02](../../adrs/048-wide-events-internal-audit-primitive.md#amendment-2026-12-02-what-invoked-a-request)).
+An event of an authenticated request is in its caller's project;
+`target_project_id` is the project the request named when that is another one
+([ADR 075 §5](../../adrs/075-platform-operators.md) says when it is left out). Join Path B mutations to that
 snapshot via `request_id`. Exported events enable offline SIEM rules; they
 are not inputs to the live risk evaluator
 ([bot-detection.md](../flowengine/bot-detection.md)).
@@ -194,7 +197,9 @@ a policy decision at sign-up.
 `occurred_at` is request **start** so a `request_id` group sorts
 `request.api` first, then in-TX Path B mutations. `created_at` is flush time.
 A sign-in or sign-up call from a browser and `POST /projects` emit when the
-handler stamps `project_id` (actor/token empty). Path B copies `request_id`
+handler stamps `project_id` (actor/token empty). A project secret refused with
+403 on another project's path, or on a `/platform` one, emits in the secret's
+own project, without the project it was used on. Path B copies `request_id`
 from the HTTP request even without AuthGate. The attempt stores the
 `correlation_id` of the call that created it, so the handoff exchange and the
 SSO callback, which name no sign-in call, write their events and their
@@ -250,25 +255,27 @@ tracked below.
 | A password set, a passkey removal or an identity unlink ended a person's personal access tokens (`SetPasswordUserAction`, `DeletePasskeyUserAction`, `UnlinkIdentityUserAction`, ADR 095 §3; none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set`, `passkey_removed` or `identity_unlinked`), `type` (`personal_access_token`), `count` (the unexpired tokens that ended); `user_id` column set to the owner, `entity_id` empty |
 | A person's refresh grants ended all at once (`EndUserGrants`): they disconnected every app (`revokeMyConsents`), an administrator revoked them (`revokeUserConsents`), someone else set their password (`setUserPassword`), or the user was deleted (`deleteUser`); none when it ended none, except an administrator's, which is written whatever it ended | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`apps_disconnected`, `admin_revoked`, `password_set` or `user_deleted`), `count` (the grants that ended; absent when none did); `user_id` column set, `entity_id` empty |
 | A person disconnected one app (`revokeMyConsent`, `RevokeConsent`): its consent, refresh grants and unredeemed codes end | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`app_disconnected`); `user_id` and `client_id` columns set, `entity_id` empty |
+| A person's answer on the consent step leaves the client without a scope they had granted it before (`SignInAuthRequests.Answer`, `EndClientGrants`): the client's refresh grants and unredeemed codes for them end; none when it ended no grant | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`scopes_declined`), `count` (the grants that ended); `user_id` and `client_id` columns set, `entity_id` empty |
+| A refresh by a client with a metadata document that the project does not admit any more (`RefreshService.Revoke`) | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`client_not_admitted`); `user_id`, `session_id` and `client_id` columns set |
 | `DeleteUserByID` ended the user's personal access tokens (none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`user_deleted`), `type` (`personal_access_token`), `count`; `user_id` column set, `entity_id` empty |
 | `DeleteUserByID` ended the user's sessions (one event per session) | `auth.token.revoked` | `auth` | `token` | `reason` (`user_deleted`); `user_id` and `session_id` columns set, `entity_id` empty |
 | A client revoked one of its grant's refresh tokens at the revocation endpoint (`RefreshService.Revoke`, RFC 7009) | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`client_revoked`); `user_id` and `session_id` columns set |
 | Session delete token peers (`DeleteTokensBySessionID`; ids unavailable). A session delete leaves the session's refresh grants (ADR 082, amendment 2026-12-03) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set, `entity_id` empty)_ |
-| A refresh ended its grant (`DeleteRefreshGrant`): a refresh token replaced longer ago than a minute was presented, the grant expired (30 days idle or 90 days since it was given), or its user is no longer active | `auth.token.revoked` | `auth` | `refresh_grant` | _(empty; `user_id` and `session_id` columns set)_ |
+| A refresh ended its grant (`DeleteRefreshGrant`): a refresh token replaced longer ago than a minute was presented, the grant expired (30 days idle or 90 days since it was given; the sessions.gc reaper deletes it a day later without an event), or its user is no longer active | `auth.token.revoked` | `auth` | `refresh_grant` | _(empty; `user_id` and `session_id` columns set)_ |
 | `CreateSession` / `ExchangeSession` | `session.established` | `session` | `session` | `user_id` (secondary; empty for an anonymous `CreateSession`) |
 | Bootstrap user import (`bootstrap/users`) that created a project, team, schema, user, membership or password | `project.created` / `team.created` / `schema.created` / `user.created` / `team.membership.updated` / `auth.factor.password.set` | as each type | as each type | same payloads as the live APIs; actor type `system` |
 | `DeleteSessionByID` (operator/API revoke) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
 | `DeleteUserByID` deleted the user's sessions (one event per session) | `session.deleted` | `session` | `session` | `reason` (`user_deleted`) |
 | A passkey removal or an identity unlink ended the person's sessions, all but the session of a person's own removal (`deleteMyPasskey`, `deleteUserPasskey`, `deleteMyIdentityLink`, `endOtherSessionsAction`; one event per session) | `auth.token.revoked` | `auth` | `token` | `reason` (`passkey_removed` or `identity_unlinked`); `user_id` and `session_id` columns set, `entity_id` empty |
 | A passkey removal or an identity unlink ended the person's sessions, all but the session of a person's own removal (`deleteMyPasskey`, `deleteUserPasskey`, `deleteMyIdentityLink`, `endOtherSessionsAction`; one event per session) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
-| sessions.gc reaper (SessionsGC.Perform); also deletes the expired sessions' tokens without a separate `auth.token.revoked` | `session.expired` | `session` | `session` | _(empty; actor type system) |
+| sessions.gc reaper (SessionsGC.Perform); also deletes, without an event of their own, the expired sessions' tokens, authorization requests and refresh grants that expired a day ago, and auth attempts started more than an hour ago | `session.expired` | `session` | `session` | _(empty; actor type system) |
 | Sign-up challenge issued | `sign_up.challenge.issued` | `auth` | `challenge` | _(empty; the challenge ID is `entity_id`)_ |
 | Sign-up proof consumed | `sign_up.challenge.consumed` | `auth` | `challenge` | _(empty; the challenge ID is `entity_id`)_ |
 | `CreateAuthAttempt` | `auth.attempt.created` | `auth` | `auth_attempt` | _(empty; `session_id` column)_ |
 | `CreateAuthRequest` (OAuth authorization endpoint) | `auth.request.created` | `auth` | `auth_request` | `client_id` |
-| `RedeemCode` refused a code it consumed (an unknown code consumes nothing and writes no event) | `auth.request.exchange.failed` | `auth` | `auth_request` | `client_id` (the client that presented the code), `reason` (`client_mismatch`, `code_expired`, `redirect_uri_mismatch`, `code_verifier_missing`, `code_verifier_invalid`, `code_verifier_unexpected`, `resource_mismatch`, `release_revoked`, `session_not_active`, `user_not_active`); `user_id` and `session_id` columns set |
+| `RedeemCode` refused a code it consumed (an unknown code, or one of a request the sessions.gc reaper deleted a day after it expired, consumes nothing and writes no event) | `auth.request.exchange.failed` | `auth` | `auth_request` | `client_id` (the client that presented the code), `reason` (`client_mismatch`, `code_expired`, `redirect_uri_mismatch`, `code_verifier_missing`, `code_verifier_invalid`, `code_verifier_unexpected`, `resource_mismatch`, `release_revoked`, `session_not_active`, `user_not_active`); `user_id` and `session_id` columns set |
 | The login answered an authorization request with an error: the person declined the consent (`Deny`, `access_denied`), or the request could not be answered (`Refuse`); either expires the request (`ExpireAuthRequest`) in the same TX | `auth.request.refused` | `auth` | `auth_request` | `error` (the OAuth error the client was sent); `client_id` column set, `user_id` and `session_id` when the sign-in has them |
-| The person answered a third-party client's consent step and the answer is remembered (`PutConsent`; none for a first-party client or a client that changed while the step showed) | `auth.consent.granted` | `auth` | `auth_request` | `scopes[]`, `declined[]`; `client_id`, `user_id` and `session_id` columns set |
+| The person answered a third-party client's consent step and the answer is remembered (`PutConsent`; none for a first-party client or a client that changed while the step showed) | `auth.consent.granted` | `auth` | `auth_request` | `scopes[]`, `declined[]`, a scope that is asked about every time included; `client_id`, `user_id` and `session_id` columns set |
 | `HandoffAuthAttempt` | `auth.attempt.handed_off` | `auth` | `auth_attempt` | _(empty; `session_id` column set)_ |
 | Challenge failed (not a sign-up's identifier that matches no account: that lookup asks whether the identifier is free, and counts only toward the challenge's failures) | `auth.check.failed` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
 | Challenge succeeded | `auth.check.succeeded` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |

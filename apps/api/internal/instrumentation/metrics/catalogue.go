@@ -293,7 +293,8 @@ const (
 	// yes, so it was not sent.
 	MCPConfirmationDeclined MCPConfirmation = "declined"
 	// MCPConfirmationCannotAsk is a call from a client on a revision that
-	// cannot ask its user, refused and not sent.
+	// cannot ask its user, or one too long to show in a question, refused and
+	// not sent.
 	MCPConfirmationCannotAsk MCPConfirmation = "cannot_ask"
 	// MCPConfirmationUnasked is a call marked to be asked about where the
 	// client can ask, from a client that cannot, sent without asking: the
@@ -415,7 +416,7 @@ func Catalogue() []Instrument {
 			Name: MCPConfirmations, Kind: KindCounter, Unit: "{call}",
 			Description: "MCP tool calls that need their user's yes, by what became of the question. One call usually counts twice: `asked`, then `accepted` or `declined` when the client sends it again.",
 			Attributes: []Attribute{
-				{Key: ResultKey, Description: "`asked`: answered with the question; `accepted`: sent with a yes the client reports; `declined`: sent again with no yes, not sent on; `cannot_ask`: the client's revision cannot ask, refused; `unasked`: a call asked about only where the client can ask, sent from one that cannot.", Values: values(MCPConfirmationAsked, MCPConfirmationAccepted, MCPConfirmationDeclined, MCPConfirmationCannotAsk, MCPConfirmationUnasked)},
+				{Key: ResultKey, Description: "`asked`: answered with the question; `accepted`: sent with a yes the client reports; `declined`: sent again with no yes, not sent on; `cannot_ask`: the client's revision cannot ask, or the call is too long to show in a question, refused; `unasked`: a call asked about only where the client can ask, sent from one that cannot.", Values: values(MCPConfirmationAsked, MCPConfirmationAccepted, MCPConfirmationDeclined, MCPConfirmationCannotAsk, MCPConfirmationUnasked)},
 			},
 		},
 		{

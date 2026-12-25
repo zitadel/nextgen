@@ -354,6 +354,7 @@ func TestPrepareServerLeavesThePurgeToTheCronJob(t *testing.T) {
 	// A quote is the one character the YAML string has to escape.
 	const secret = "0123456789'abcdef"
 	t.Setenv("CRON_SECRET", secret)
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
@@ -374,6 +375,7 @@ func TestPrepareServerLeavesThePurgeToTheCronJob(t *testing.T) {
 	assert.Equal(t, secret, config.Events.Retention.TriggerSecret)
 	assert.Equal(t, secret, config.Jobs.TriggerSecret)
 	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret leaves the environment once it is on disk")
+	assert.Empty(t, os.Getenv("CLOUD_MIGRATOR_DATABASE_URL"), "the server does not carry the migrator's login")
 }
 
 // The daemon runs between requests, so its server polls for due jobs and
@@ -385,6 +387,7 @@ func TestPrepareDaemonRunsTheBackgroundWorkItself(t *testing.T) {
 	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
 	t.Setenv("CRON_SECRET", testCronSecret)
 	t.Setenv("PORT", "3000")
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://otlp.example.com")
 	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "")
 
@@ -395,6 +398,7 @@ func TestPrepareDaemonRunsTheBackgroundWorkItself(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, string(raw), "trigger_secret")
 	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret does not stay in the environment either")
+	assert.Empty(t, os.Getenv("CLOUD_MIGRATOR_DATABASE_URL"), "nor does the migrator's login")
 	assert.Contains(t, args, "--seed=false", "the build seeded")
 	assert.Equal(t, daemonAddress, os.Getenv("NEXTGEN_SERVER_ADDRESS"), "loopback, whatever PORT says")
 	assert.Equal(t, "966367638", os.Getenv("GOMEMLIMIT"), "90% of 1 GiB")
@@ -539,7 +543,7 @@ func TestPrepareServerPinsTheDeploymentShape(t *testing.T) {
 	assert.Equal(t, "https://nextgen-preview-cloud.vercel.app", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"))
 	assert.Equal(t, "https://nextgen-preview-cloud.vercel.app", os.Getenv("NEXTGEN_SERVER_CONSOLE_ORIGINS"))
 	assert.Equal(t, "true", os.Getenv("NEXTGEN_OAUTH_ENABLED"), "an MCP client signs a person in")
-	assert.Equal(t, "false", os.Getenv("NEXTGEN_OAUTH_CONSENT_SKIP"), "a person revokes a consent only through the API until the Console offers it")
+	assert.Equal(t, "false", os.Getenv("NEXTGEN_OAUTH_CONSENT_SKIP"), "the consent step shows each time, with the last answer ticked")
 	assert.Equal(t, "claude.ai,chatgpt.com,vscode.dev,zed.dev,goose-docs.ai,antigravity.google", os.Getenv("NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS"),
 		"the platform issuer fetches no client document from any other host")
 }

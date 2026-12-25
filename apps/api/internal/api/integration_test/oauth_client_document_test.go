@@ -142,16 +142,19 @@ func TestOAuthClientWithADocument(t *testing.T) {
 			verifier:    helpers.RandString(48),
 		}
 	}
-	codeClient := func(t *testing.T) documentClient {
-		t.Helper()
-		// A command-line client's document: loopback redirects without a
-		// port, since it listens on whichever is free.
-		return publish(t, map[string]any{
+	// A command-line client's document: loopback redirects without a port,
+	// since it listens on whichever is free.
+	document := func() map[string]any {
+		return map[string]any{
 			"client_name":                "Example Code",
 			"redirect_uris":              []string{"http://localhost/callback", "http://127.0.0.1/callback"},
 			"grant_types":                []string{"authorization_code", "refresh_token"},
 			"token_endpoint_auth_method": "none",
-		})
+		}
+	}
+	codeClient := func(t *testing.T) documentClient {
+		t.Helper()
+		return publish(t, document())
 	}
 
 	t.Run("the issuer says that it reads client documents", func(t *testing.T) {
@@ -205,10 +208,17 @@ func TestOAuthClientWithADocument(t *testing.T) {
 
 		// A document that its host withdrew describes no client any more:
 		// the grant is not renewed, and the client is told no more than that.
-		host.Withdraw(strings.TrimPrefix(client.clientID, "https://"+host.Host()))
+		path := strings.TrimPrefix(client.clientID, "https://"+host.Host())
+		host.Withdraw(path)
 		resp, body := client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshTokenOf(t, renewed)}})
 		require.Equal(t, http.StatusUnauthorized, resp.StatusCode, body)
 		assert.Equal(t, "invalid_client", body["error"])
+
+		// Its host may have lost the document for a moment only: the grant
+		// is renewed once it is back.
+		require.Equal(t, client.clientID, host.Publish(t, path, document()))
+		resp, body = client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshTokenOf(t, renewed)}})
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
 	})
 
 	// The person unticks staying connected: the allow names the scopes it

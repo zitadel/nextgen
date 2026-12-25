@@ -14,6 +14,7 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
 )
 
 // TestOAuthClientAdmissionPolicy is the `client_admission` policy over HTTP
@@ -148,6 +149,12 @@ func TestOAuthClientAdmissionPolicy(t *testing.T) {
 	resp, raw = unseen.authorize(t, nil)
 	require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))
 	assert.Equal(t, 1, host.Fetches(path))
+
+	// The client is admitted again, and asks the person again: the grant it
+	// held ended when it was refused.
+	resp, body = client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshTokenOf(t, renewed)}})
+	requireInvalidGrant(t, resp, body)
+	assert.Equal(t, []string{domain.AuthTokenRevokedReasonClientNotAdmitted}, revokedReasons(t, f))
 
 	t.Run("an entry that is no host is malformed", func(t *testing.T) {
 		for _, entry := range []string{"https://client.example.com", "Client.example.com", "*.example.com", "client.example.com/oauth", strings.Repeat("a", 65)} {

@@ -33,8 +33,8 @@ type AuthRequestService interface {
 	IssueCode(ctx context.Context, projectID, authRequestID, userID, sessionID string, scopes []string) (code string, err error)
 	// RedeemCode consumes a code and returns the tokens it is exchanged for,
 	// writing auth.token.issued: an access token, and a refresh token when
-	// the request was granted `offline_access`. Neither outlives the
-	// session's ExpiresAt. A refused code is consumed too and writes
+	// the request was granted `offline_access`. Without a refresh token the
+	// access token does not outlive the session's ExpiresAt. A refused code is consumed too and writes
 	// auth.request.exchange.failed with the reason; an unknown code writes
 	// nothing. A server fault leaves the code redeemable.
 	RedeemCode(ctx context.Context, input RedeemCodeInput) (IssuedTokens, error)

@@ -153,9 +153,17 @@ FROM zitadel_nextgen.events`
 	eventScanFrom   = `
 FROM zitadel_nextgen.events`
 
+	// No index leads with created_at, so the inner select scans. The rows it
+	// picks are named by ctid, which finds them without another scan. An event
+	// is never updated, and the statement's snapshot keeps a row it sees from
+	// being vacuumed, so a ctid names the same event throughout. The delete
+	// checks the age too: a ctid is unique within one partition only, should
+	// the table get any.
 	deleteEventsOlderThanStmt = `
 DELETE FROM zitadel_nextgen.events
-WHERE created_at < $1`
+WHERE created_at < $1 AND ctid = ANY (ARRAY(
+    SELECT ctid FROM zitadel_nextgen.events WHERE created_at < $1 LIMIT $2
+))`
 
 	ensureEventSinkStmt = `
 INSERT INTO zitadel_nextgen.event_sinks (id, type, scope, project_id, url, enabled)
@@ -494,8 +502,8 @@ func (e eventStatements) ScanEvents(ctx context.Context, within *database.ListOp
 }
 
 // DeleteEventsOlderThan implements [service.EventStatements].
-func (e eventStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time) (int64, error) {
-	tag, err := e.client.Exec(ctx, deleteEventsOlderThanStmt, createdBefore.UTC())
+func (e eventStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (int64, error) {
+	tag, err := e.client.Exec(ctx, deleteEventsOlderThanStmt, createdBefore.UTC(), limit)
 	if err != nil {
 		return 0, wrapError(err)
 	}

@@ -2,6 +2,7 @@
 post:
   operationId: publishPlatformConnection
   x-zitadel-availability: platform
+  x-zitadel-asks: true
   summary: Publish a connection on the platform
   description: |
     Creates or revises a connection, an external sign-in such as

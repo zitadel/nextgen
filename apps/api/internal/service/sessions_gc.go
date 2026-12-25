@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -19,12 +20,18 @@ const JobNameSessionsGC = "sessions.gc"
 
 // authAttemptRetention is how long an attempt that opens nothing any more stays
 // ([domain.AuthAttemptTTL]), so that a page left open is told that its sign-in
-// expired rather than that there was none.
+// expired rather than that there was none. An attempt holds what the person
+// entered, up to the account a passkey sign-up waits with, so it goes sooner
+// than the other rows.
 const authAttemptRetention = time.Hour
 
 // maxSessionsGCBatchSize caps batch_size at uint32 so Pagination.Limit cannot
 // wrap to an unbounded page.
 const maxSessionsGCBatchSize = math.MaxUint32
+
+// expiredRowRetention keeps an expired row for a while: a code or refresh token
+// presented soon after it expired still leaves its event.
+const expiredRowRetention = 24 * time.Hour
 
 // SessionsGCConfig controls the sessions.gc sweeper (ADR 065).
 type SessionsGCConfig struct {
@@ -73,9 +80,10 @@ func (c SessionsGCConfig) Validate() error {
 }
 
 // SessionsGC is the sessions.gc Perform handler: filter-delete expired
-// sessions, emit session.expired (system actor), and delete the auth attempts
-// nobody finished, draining batches until a short page or the context ends.
-// Refresh grants outlive the session (ADR 082) and are not deleted here.
+// sessions, emit session.expired (system actor), and delete the authorization
+// requests and refresh grants that expired and the auth attempts nobody
+// finished, draining batches until a short page or the context ends. A refresh
+// grant outlives the session (ADR 082) and goes by its own expiry.
 //
 // It does not import internal/jobs (jobs already imports service); the server
 // wraps Perform as a jobs.Handler at RegisterWorker.
@@ -91,41 +99,48 @@ func NewSessionsGC(pool StatementPool, cfg SessionsGCConfig) *SessionsGC {
 	return &SessionsGC{pool: pool, batchSize: cfg.BatchSize}
 }
 
-// Perform deletes what expired: the sessions, then the auth attempts. It is
-// idempotent under at-least-once.
+// Perform deletes what expired: the sessions, then the sign-in rows nothing
+// reads any more. A step that fails does not stop the others. Idempotent under
+// at-least-once.
 func (g *SessionsGC) Perform(ctx context.Context) error {
-	if err := g.expireSessions(ctx); err != nil {
-		return err
-	}
-	return g.dropAuthAttempts(ctx)
+	stmts := g.pool.Statements()
+	return errors.Join(
+		g.expireSessions(ctx),
+		g.dropExpired(ctx, "authorization requests", expiredRowRetention, stmts.DeleteAuthRequestsExpiredBefore),
+		g.dropExpired(ctx, "refresh grants", expiredRowRetention, stmts.DeleteRefreshGrantsExpiredBefore),
+		g.dropExpired(ctx, "auth attempts", authAttemptRetention, stmts.DeleteAuthAttemptsCreatedBefore),
+	)
 }
 
-// dropAuthAttempts deletes the attempts that expired, in batches of batchSize.
-// An attempt holds what the person entered, up to the account a passkey sign-up
-// waits with. It leaves without an event: none was started or refused by this.
-func (g *SessionsGC) dropAuthAttempts(ctx context.Context) error {
+// dropExpired deletes the rows deleteBatch finds older than retention, in
+// batches of batchSize. They leave without an event: whatever they allowed
+// ended when they expired.
+func (g *SessionsGC) dropExpired(ctx context.Context, name string, retention time.Duration, deleteBatch func(ctx context.Context, before time.Time, limit uint32) (int64, error)) error {
+	before := time.Now().Add(-retention)
 	total := int64(0)
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		deleted, err := g.pool.Statements().DeleteAuthAttemptsCreatedBefore(ctx, time.Now().Add(-authAttemptRetention), uint32(g.batchSize))
+		deleted, err := deleteBatch(ctx, before, uint32(g.batchSize))
 		if err != nil {
-			return fmt.Errorf("sessions.gc delete auth attempts: %w", err)
+			return fmt.Errorf("sessions.gc delete %s: %w", name, err)
 		}
 		total += deleted
 		if deleted < int64(g.batchSize) {
 			break
 		}
 	}
-	zlog.Info(ctx, "sessions.gc: deleted auth attempts", slog.Int64("deleted", total))
+	if total > 0 {
+		zlog.Info(ctx, "sessions.gc: deleted expired "+name, slog.Int64("deleted", total))
+	}
 	return nil
 }
 
 // expireSessions deletes expired sessions in batches of batchSize via DeleteSessions,
 // emits Path B session.expired, and logs the total deleted count. Stops when
-// a batch returns fewer than batchSize rows or ctx is done. Refresh grants are
-// left in place (ADR 082).
+// a batch returns fewer than batchSize rows or ctx is done. Refresh grants
+// that have not expired are left in place (ADR 082).
 //
 // The pick filter uses the host clock; DeleteSessions rechecks expiry on the
 // dialect clock (Postgres NOW() / SQLite nowUnixNano) so a skewed-ahead
