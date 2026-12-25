@@ -392,7 +392,7 @@ not yet exposed.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `events.read` | `GET /events/{event_id}`, `GET /events` | All audit categories (`request`, `auth`, `session`, `admin`, `entity`, `signal`). Filter with `category` / `event_type`. The IP and user agent a request came from (`metadata.client.ip`, `metadata.client.user_agent`) are answered only to an admin of the project, as a session's are ([ADR 094](../../adrs/094-project-permission-model.md), escalation path 6). |
+| `events.read` | `GET /events/{event_id}`, `GET /events` | All audit categories (`request`, `auth`, `session`, `admin`, `entity`, `signal`). Filter with `category` / `event_type`. The IP and user agent a request came from (`metadata.client.ip`, `metadata.client.user_agent`), and those of the visitor a sign-in call named (`metadata.visitor`), are answered only to an admin of the project, as a session's are ([ADR 094](../../adrs/094-project-permission-model.md), escalation path 6). |
 
 ### Imports
 
