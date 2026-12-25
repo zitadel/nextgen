@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -110,11 +111,31 @@ func TestAttributeCheck_FailsEveryValueOnceItEnded(t *testing.T) {
 
 func TestNewCreateUser_AcceptsALongListWhoseItemsAreCovered(t *testing.T) {
 	t.Parallel()
+	const length = 10_000
+	list := listOf(length, func(i int) any { return i })
+	for keyword, covering := range map[string]any{
+		"items":       map[string]any{},
+		"prefixItems": listOf(length, func(int) any { return map[string]any{} }),
+	} {
+		t.Run(keyword, func(t *testing.T) {
+			t.Parallel()
+			schema := map[string]any{"properties": map[string]any{"a": map[string]any{
+				keyword: covering, "contains": map[string]any{}, "unevaluatedItems": false,
+			}}}
+			require.NoError(t, createUserWithSchema(t, schema, map[string]any{"a": list}))
+		})
+	}
+}
+
+func TestNewCreateUser_NamesTheListWhenTooManyOfItsItemsAreWrong(t *testing.T) {
+	t.Parallel()
 	schema := map[string]any{"properties": map[string]any{"a": map[string]any{
-		"items": map[string]any{}, "contains": map[string]any{}, "unevaluatedItems": false,
+		"items": map[string]any{"type": "string"},
 	}}}
-	list := listOf(10_000, func(i int) any { return i })
-	require.NoError(t, createUserWithSchema(t, schema, map[string]any{"a": list}))
+	err := createUserWithSchema(t, schema, map[string]any{"a": listOf(1_001, func(i int) any { return i })})
+	invalid, ok := errors.AsType[domain.Error](err)
+	require.True(t, ok)
+	require.Equal(t, domain.UserAttributesDetails{Keys: []domain.AttributeKey{"a"}}, invalid.Details)
 }
 
 func TestNewCreateUser_UniqueItems(t *testing.T) {

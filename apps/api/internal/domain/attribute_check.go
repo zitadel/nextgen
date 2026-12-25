@@ -152,8 +152,8 @@ func (c *AttributeCheck) keywordSteps(name string, arg types.PartValue, value an
 		}
 		return steps
 	case "unevaluatedItems":
-		// Looks every item up in the list of those that contains matched, unless
-		// another keyword covered them all.
+		// Looks every item behind those of prefixItems up in the list of those
+		// that contains matched, unless another keyword covered them all.
 		for _, keyword := range []string{"items", "unevaluatedItems"} {
 			if all, _ := state.Notes.Get(keyword); all == true {
 				return 0
@@ -162,7 +162,9 @@ func (c *AttributeCheck) keywordSteps(name string, arg types.PartValue, value an
 		items, _ := value.([]any)
 		contains, _ := state.Notes.Get("contains")
 		matched, _ := contains.([]int)
-		return len(items) * len(matched)
+		prefix, _ := state.Schema.LookupKeyword("prefixItems")
+		positions, _ := prefix.(types.PartSchemas)
+		return max(0, len(items)-len(positions)) * len(matched)
 	}
 	return 0
 }
