@@ -1,0 +1,12 @@
+{
+  "maya": {
+    "ID": "maya",
+    "Username": "maya",
+    "Password": "acme-demo-pass",
+    "FirstName": "Maya",
+    "LastName": "Acme",
+    "Email": "maya@acme.example",
+    "EmailVerified": true,
+    "PreferredLanguage": "en"
+  }
+}

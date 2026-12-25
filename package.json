@@ -8,6 +8,8 @@
     "doctor": "node scripts/doctor.mjs",
     "cli": "node scripts/run-cli.mjs",
     "server": "node scripts/run-server.mjs",
+    "demo:team-connections": "node demo/team-connections/run.mjs",
+    "demo:team-connections:reset": "node demo/team-connections/run.mjs reset",
     "cloud": "node scripts/run-cloud.mjs",
     "install:cloud": "pnpm install --filter=@zitadel/source --filter='@zitadel/cloud*...' --filter=@zitadel/docs... --filter=@zitadel/website... --os=current --cpu=current --optimistic-repeat-install --config.modules-cache-max-age=0",
     "docs": "turbo run dev --filter=@zitadel/docs",

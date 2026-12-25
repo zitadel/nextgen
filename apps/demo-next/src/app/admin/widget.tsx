@@ -14,7 +14,7 @@ const ZitadelLogout = dynamic(
     return function ZitadelLogoutElement() {
       // The admin page's surface is fixed light, so declare it — same
       // contract as the login page's widget.
-      return <Logout project={project} theme="light" postSignOutUrl="/login" />;
+      return <Logout project={project} theme="light" postSignOutUrl="/" />;
     };
   },
   { ssr: false },
