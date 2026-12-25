@@ -17,6 +17,7 @@ const (
 	createProjectDomainStmt = `INSERT INTO project_domains (project_id, id, hostname, verification_token, created_at)` +
 		` VALUES (?, ?, ?, ?, ?)`
 	getProjectDomainStmt    = `SELECT ` + projectDomainColumns + ` FROM project_domains WHERE project_id = ? AND id = ?`
+	getVerifiedDomainStmt   = `SELECT ` + projectDomainColumns + ` FROM project_domains WHERE hostname = ? AND verified_at IS NOT NULL`
 	listProjectDomainsStmt  = `SELECT ` + projectDomainColumns + ` FROM project_domains`
 	verifyProjectDomainStmt = `UPDATE project_domains SET verified_at = ?3` +
 		` WHERE project_id = ?1 AND id = ?2 AND verified_at IS NULL RETURNING ` + projectDomainColumns
@@ -51,6 +52,11 @@ func (s projectDomainStatements) CreateProjectDomain(ctx context.Context, projec
 // GetProjectDomain implements [service.ProjectDomainStatements].
 func (s projectDomainStatements) GetProjectDomain(ctx context.Context, projectID, id string) (*domain.ProjectDomain, error) {
 	return s.one(ctx, getProjectDomainStmt, projectID, id)
+}
+
+// GetVerifiedProjectDomain implements [service.ProjectDomainStatements].
+func (s projectDomainStatements) GetVerifiedProjectDomain(ctx context.Context, hostname string) (*domain.ProjectDomain, error) {
+	return s.one(ctx, getVerifiedDomainStmt, hostname)
 }
 
 // ListProjectDomains implements [service.ProjectDomainStatements].
@@ -113,8 +119,8 @@ func (s projectDomainStatements) DeleteProjectDomain(ctx context.Context, projec
 	return s.one(ctx, deleteProjectDomainStmt, projectID, id)
 }
 
-func (s projectDomainStatements) one(ctx context.Context, stmt, projectID, id string) (*domain.ProjectDomain, error) {
-	rows, err := s.client.Query(ctx, stmt, projectID, id)
+func (s projectDomainStatements) one(ctx context.Context, stmt string, args ...any) (*domain.ProjectDomain, error) {
+	rows, err := s.client.Query(ctx, stmt, args...)
 	if err != nil {
 		return nil, wrapError(err)
 	}

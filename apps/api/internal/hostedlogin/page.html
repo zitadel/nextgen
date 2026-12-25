@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Title}}</title>
+<link rel="icon" href="data:,">
+<style>body { margin: 0; }</style>
+<script type="module" src="{{.Script}}"></script>
+</head>
+<body>
+{{- if .SignedIn}}
+<zitadel-session variant="page" project-id="{{.ProjectID}}" proxy-path="/" publishable-key="{{.PublishableKey}}" post-sign-out-url="/login"></zitadel-session>
+{{- else}}
+<zitadel-login variant="page" project-id="{{.ProjectID}}" proxy-path="/" publishable-key="{{.PublishableKey}}" post-sign-in-url="/"></zitadel-login>
+{{- end}}
+<noscript>This page needs JavaScript to sign you in.</noscript>
+</body>
+</html>

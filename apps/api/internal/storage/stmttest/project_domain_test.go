@@ -81,6 +81,9 @@ func TestProjectDomainStatements_VerifiedHostnameHasOneProject(t *testing.T) {
 		second := createProjectDomain(t, d.stmts, secondProject, hostname)
 		now := time.Now().UTC().Truncate(time.Microsecond)
 
+		_, err := d.stmts.GetVerifiedProjectDomain(t.Context(), hostname)
+		assertNoRow(t, err)
+
 		got, verified, err := d.stmts.VerifyProjectDomain(t.Context(), firstProject, first.ID, now)
 		require.NoError(t, err)
 		assert.True(t, verified)
@@ -94,6 +97,10 @@ func TestProjectDomainStatements_VerifiedHostnameHasOneProject(t *testing.T) {
 
 		_, _, err = d.stmts.VerifyProjectDomain(t.Context(), secondProject, second.ID, now)
 		assertUnique(t, err, "a verified hostname has one project")
+
+		serving, err := d.stmts.GetVerifiedProjectDomain(t.Context(), hostname)
+		require.NoError(t, err)
+		assert.Equal(t, got, serving, "the pending one of the other project does not serve it")
 
 		_, err = d.stmts.DeleteProjectDomain(t.Context(), firstProject, first.ID)
 		require.NoError(t, err)

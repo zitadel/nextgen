@@ -1,0 +1,166 @@
+package hostedlogin
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/securityheaders"
+	"github.com/zitadel/nextgen/internal/service"
+)
+
+const (
+	hostname = "auth.example.com"
+	script   = "customElements.define()"
+)
+
+// newTestHandler serves proj_1's login on hostname, in front of a server that
+// answers everything with 418 and the custom domain it was told of.
+func newTestHandler(keyErr error) http.Handler {
+	return New(Config{
+		Serving: func(_ context.Context, host string) (*domain.ProjectDomain, error) {
+			switch host {
+			case hostname:
+				return &domain.ProjectDomain{ProjectID: "proj_1", Hostname: hostname}, nil
+			case "down.example.com":
+				return nil, errors.New("connection refused")
+			}
+			return nil, nil
+		},
+		PublishableKey: func(_ context.Context, projectID string) (string, error) {
+			return `key"of-` + projectID, keyErr
+		},
+		Script:  []byte(script),
+		Observe: func(next http.Handler) http.Handler { return next },
+	}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hosted := service.HostedDomainFromContext(r.Context()); hosted != nil {
+			w.Header().Set("X-Test-Hosted", hosted.ProjectID+" "+hosted.Hostname)
+		}
+		w.WriteHeader(http.StatusTeapot)
+	}))
+}
+
+func serve(h http.Handler, method, host, target string, header map[string]string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, target, nil)
+	r.Host = host
+	for name, value := range header {
+		r.Header.Set(name, value)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+// The server's other addresses keep all they serve, and a forwarded host,
+// which any caller sends, moves nobody to a project's hostname.
+func TestOtherHostsReachTheServer(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(nil)
+	for _, target := range []string{"/", "/login", "/hosted-login.js", "/ui/console/", "/api/v1/projects"} {
+		w := serve(h, http.MethodGet, "zitadel.example", target, map[string]string{"X-Forwarded-Host": hostname})
+		assert.Equal(t, http.StatusTeapot, w.Code, target)
+		assert.Empty(t, w.Header().Get("X-Test-Hosted"), target)
+	}
+}
+
+func TestOnlyTheLoginAnswersOnTheHostname(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(nil)
+	for _, passed := range []string{
+		"/api/v1/projects/proj_1/flows",
+		"/api/v1/projects/proj_1/flows/flow_1",
+		"/api/v1/projects/proj_1/flows/flow_1/submit",
+		"/api/v1/projects/proj_1/sessions/exchange",
+		"/api/v1/projects/proj_1/sessions/me",
+		"/api/v1/projects/proj_1/sessions/me/csrf",
+		"/.well-known/oauth-authorization-server/oauth/proj_1",
+		"/oauth/proj_1/authorize",
+		"/oauth/proj_1/token",
+		"/__nextgen/idp/google/callback",
+		"/idp/google/callback",
+		"/csp-report",
+	} {
+		w := serve(h, http.MethodPost, hostname, passed, nil)
+		assert.Equal(t, http.StatusTeapot, w.Code, passed)
+		assert.Equal(t, "proj_1 "+hostname, w.Header().Get("X-Test-Hosted"), passed)
+	}
+	for _, refused := range []string{
+		"/ui/console/",
+		"/console/runtime.json",
+		"/mcp",
+		"/metrics",
+		"/openapi.json",
+		"/api/v1",
+		"/api/v1/projects",
+		"/api/v1/projects/proj_1",
+		"/api/v1/projects/proj_1/users",
+		"/api/v1/projects/proj_1/sessions/ses_1",
+		"/api/v1/projects/proj_1/domains",
+		"/projects/proj_1/flows",
+		"/.well-known/oauth-protected-resource/mcp",
+		"/.well-known/oauth-authorization-server/oauth",
+		"/oauth/authorize",
+		// Another project's login has another hostname.
+		"/api/v1/projects/proj_2/flows",
+		"/oauth/proj_2/authorize",
+		"/.well-known/oauth-authorization-server/oauth/proj_2",
+	} {
+		w := serve(h, http.MethodGet, hostname, refused, nil)
+		assert.Equal(t, http.StatusNotFound, w.Code, refused)
+	}
+	assert.Equal(t, http.StatusTeapot, serve(h, http.MethodGet, hostname, "/livez", nil).Code, "a probe asks about the server")
+}
+
+func TestThePages(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(nil)
+
+	login := serve(h, http.MethodGet, hostname, "/login?auth_request=1", nil)
+	require.Equal(t, http.StatusOK, login.Code)
+	assert.Contains(t, login.Body.String(), `<zitadel-login variant="page" project-id="proj_1" proxy-path="/" publishable-key="key&#34;of-proj_1"`)
+	assert.Equal(t, policy, login.Header().Get(securityheaders.PolicyHeader))
+	assert.Equal(t, "no-store", login.Header().Get("Cache-Control"))
+
+	home := serve(h, http.MethodGet, hostname, "/", nil)
+	assert.Equal(t, http.StatusSeeOther, home.Code, "nobody is signed in")
+	assert.Equal(t, "/login", home.Header().Get("Location"))
+
+	home = serve(h, http.MethodGet, hostname, "/", map[string]string{"Cookie": "__Host-zitadel_session=s"})
+	require.Equal(t, http.StatusOK, home.Code)
+	assert.Contains(t, home.Body.String(), "<zitadel-session ")
+
+	assert.Contains(t, login.Body.String(), `src="/hosted-login.js?v=`)
+}
+
+func TestTheScriptIsKeptOnlyUnderItsOwnName(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(nil)
+	current := serve(h, http.MethodGet, hostname, "/hosted-login.js", nil)
+	require.Equal(t, http.StatusOK, current.Code)
+	assert.Equal(t, script, current.Body.String())
+	assert.Equal(t, "no-cache", current.Header().Get("Cache-Control"))
+
+	version := current.Header().Get("ETag")
+	named := serve(h, http.MethodGet, hostname, "/hosted-login.js?v="+version[1:len(version)-1], nil)
+	assert.Contains(t, named.Header().Get("Cache-Control"), "immutable")
+	assert.Equal(t, "no-cache", serve(h, http.MethodGet, hostname, "/hosted-login.js?v=another", nil).Header().Get("Cache-Control"))
+}
+
+// A hostname the server cannot look up may be a customer's: nothing of the
+// server's own answers there.
+func TestAFailedLookupServesNothing(t *testing.T) {
+	t.Parallel()
+	w := serve(newTestHandler(nil), http.MethodGet, "down.example.com", "/ui/console/", nil)
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.NotContains(t, w.Body.String(), "connection refused")
+
+	w = serve(newTestHandler(errors.New("no key")), http.MethodGet, hostname, "/login", map[string]string{"Accept": "text/html"})
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Contains(t, w.Body.String(), "Sign-in is not available")
+}

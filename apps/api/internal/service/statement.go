@@ -85,6 +85,9 @@ type ProjectDomainStatements interface {
 	CreateProjectDomain(ctx context.Context, projectDomain *domain.ProjectDomain) error
 	// GetProjectDomain returns the domain, or a [database.NoRowFoundError].
 	GetProjectDomain(ctx context.Context, projectID, id string) (*domain.ProjectDomain, error)
+	// GetVerifiedProjectDomain returns the one verified domain with the
+	// hostname, whichever project has it, or a [database.NoRowFoundError].
+	GetVerifiedProjectDomain(ctx context.Context, hostname string) (*domain.ProjectDomain, error)
 	// ListProjectDomains returns a page of the domains that match opts. The
 	// caller scopes it to a project with a project_id filter.
 	ListProjectDomains(ctx context.Context, opts *database.ListOptions[domain.ProjectDomainField]) (*database.ListResult[*domain.ProjectDomain], error)

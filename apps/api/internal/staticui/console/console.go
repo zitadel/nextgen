@@ -84,6 +84,23 @@ func Policies(index string) (enforced, reportOnly string) {
 	return enforced, reportOnly
 }
 
+// HostedLoginScript is the login's components as one script, which the console's
+// build writes beside its own (apps/console/vite.config.ts), for the login
+// page the server serves on a project's custom domain.
+func HostedLoginScript() ([]byte, error) {
+	if dist == nil {
+		return nil, errLeftOut
+	}
+	script, err := fs.ReadFile(dist, "dist/hosted-login.js")
+	if err != nil {
+		return nil, fmt.Errorf(
+			"login components not embedded: run `turbo run build --filter=@zitadel/console` (see CONTRIBUTING.md): %w",
+			err,
+		)
+	}
+	return script, nil
+}
+
 // ValidateDist reports whether a production console build was written into dist/.
 func ValidateDist() error {
 	if dist == nil {

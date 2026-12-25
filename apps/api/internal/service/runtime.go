@@ -23,7 +23,8 @@ type RuntimeResolution struct {
 	// request is served the newest primary deployment.
 	Target string
 	// Source is "origin" when a deployment to the exact origin answered, or
-	// "default" when the newest primary deployment did.
+	// "default" when the newest primary deployment did, or "domain" when it
+	// did because Origin is a custom domain of the project (ADR 103).
 	Source     string
 	Deployment *domain.Deployment
 	Release    *domain.Release
@@ -113,7 +114,7 @@ func (r *RuntimeResolver) ResolvePrimary(ctx context.Context, projectID string) 
 func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string) (*RuntimeResolution, error) {
 	origin = strings.TrimSpace(origin)
 	if origin == "" {
-		return r.resolvePrimary(ctx, projectID, "")
+		return r.resolvePrimary(ctx, projectID, "", "default")
 	}
 
 	var project *domain.Project
@@ -134,10 +135,13 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 	if err != nil {
 		return nil, err
 	}
+	if matched.hosted {
+		return r.resolvePrimary(ctx, project.ID, matched.origin, "domain")
+	}
 	// The console's own origin, where the project lists none, is served the
 	// default; every other admitted origin its own target.
 	if matched.pattern == "" && r.isOwnOrigin(matched.origin) {
-		return r.resolvePrimary(ctx, project.ID, matched.origin)
+		return r.resolvePrimary(ctx, project.ID, matched.origin, "default")
 	}
 
 	dep, rel, err := r.deploymentOf(ctx, projectID, matched)
@@ -160,7 +164,7 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 
 // resolvePrimary reads the project, its newest primary deployment, and that
 // deployment's release in one round trip.
-func (r *RuntimeResolver) resolvePrimary(ctx context.Context, projectID, requestOrigin string) (*RuntimeResolution, error) {
+func (r *RuntimeResolver) resolvePrimary(ctx context.Context, projectID, requestOrigin, source string) (*RuntimeResolution, error) {
 	project, dep, rel, err := r.v2Pool.Statements().GetPrimaryRuntime(ctx, projectID)
 	if err != nil {
 		if isNoRowFound(err) {
@@ -171,7 +175,7 @@ func (r *RuntimeResolver) resolvePrimary(ctx context.Context, projectID, request
 	if dep == nil {
 		return nil, domain.ErrReleaseNoDefault()
 	}
-	return r.finishWithRelease(project, requestOrigin, "", "default", dep, rel)
+	return r.finishWithRelease(project, requestOrigin, "", source, dep, rel)
 }
 
 func (r *RuntimeResolver) finishWithRelease(project *domain.Project, origin, target, source string, dep *domain.Deployment, release *domain.Release) (*RuntimeResolution, error) {
@@ -209,10 +213,12 @@ func (r *RuntimeResolver) deploymentOf(ctx context.Context, projectID string, ma
 
 // matchedOrigin is an origin the gate admitted: the normalized request
 // origin and the project origin pattern that matched it, empty when the
-// project lists none.
+// project lists none. hosted marks the project's custom domain the request
+// arrived on.
 type matchedOrigin struct {
 	origin  string
 	pattern string
+	hosted  bool
 }
 
 // gateOpening is Gate for the request that opens an attempt, which also
@@ -249,8 +255,9 @@ func (r *RuntimeResolver) isOwnOrigin(origin string) bool {
 }
 
 // Gate decides whether a request from origin may be served at all. An absent
-// origin is not a browser and passes with no match. An empty origin list
-// admits nothing. A loopback origin is always admitted, with the pattern that
+// origin is not a browser and passes with no match. The project's custom
+// domain is admitted for a request that arrived on it, whatever origins the
+// project lists. An empty origin list admits nothing else. A loopback origin is always admitted, with the pattern that
 // lists it if any. A preview pattern admits nothing else by itself: the
 // preview row for the exact URL does.
 func (r *RuntimeResolver) Gate(ctx context.Context, project *domain.Project, origin string) (*matchedOrigin, error) {
@@ -262,6 +269,9 @@ func (r *RuntimeResolver) Gate(ctx context.Context, project *domain.Project, ori
 	if err != nil {
 		return nil, domain.ErrProjectOriginNotAllowed(map[string]string{"origin": origin}).
 			WithMessage(origin + " is not an origin of this project")
+	}
+	if HostedDomainFromContext(ctx).Is(project.ID, normalized) {
+		return &matchedOrigin{origin: normalized, hosted: true}, nil
 	}
 	entry, ok := domain.MatchOrigin(project.Origins, normalized)
 	if domain.IsLoopbackOrigin(normalized) {
@@ -290,6 +300,36 @@ func (r *RuntimeResolver) Gate(ctx context.Context, project *domain.Project, ori
 			WithMessage("no live preview for " + normalized + "; run zitadel preview on this branch")
 	}
 	return &matchedOrigin{origin: normalized, pattern: entry.Pattern}, nil
+}
+
+// HostedDomain is the custom domain a request arrived on: a hostname the
+// project proved, on which the server serves the project's login itself
+// (ADR 103).
+type HostedDomain struct {
+	ProjectID string
+	Hostname  string
+}
+
+// Is reports whether origin, normalized, is this domain's and the project is
+// the one that has it. A nil domain is nobody's. Only https on its default
+// port counts: that is what a certificate and a passkey vouch for.
+func (d *HostedDomain) Is(projectID, origin string) bool {
+	return d != nil && d.ProjectID == projectID && origin == "https://"+d.Hostname
+}
+
+type hostedDomainKey struct{}
+
+// WithHostedDomain marks a request as arrived on hosted. Only the router that
+// looked the request's own Host up among the verified domains calls it.
+func WithHostedDomain(ctx context.Context, hosted *HostedDomain) context.Context {
+	return context.WithValue(ctx, hostedDomainKey{}, hosted)
+}
+
+// HostedDomainFromContext returns the custom domain the request arrived on,
+// or nil for a request to the server's other addresses.
+func HostedDomainFromContext(ctx context.Context) *HostedDomain {
+	hosted, _ := ctx.Value(hostedDomainKey{}).(*HostedDomain)
+	return hosted
 }
 
 type runtimeResolutionKey struct{}

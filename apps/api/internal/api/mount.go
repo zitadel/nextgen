@@ -62,6 +62,9 @@ var RootPathAttribute = attribute.Bool("zitadel.api.root_path", true)
 // them.
 var probePaths = []string{"/livez", "/readyz"}
 
+// IsProbePath reports whether path is a health probe's.
+func IsProbePath(path string) bool { return slices.Contains(probePaths, path) }
+
 // NewServers builds the API's servers over one handler and security
 // handler, each with opts and what makes it its mount.
 func NewServers(h api.Handler, sec api.SecurityHandler, opts ...api.ServerOption) (Servers, error) {

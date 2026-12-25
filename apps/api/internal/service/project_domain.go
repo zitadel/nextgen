@@ -38,6 +38,10 @@ type ProjectDomainService interface {
 	// Remove deletes the domain. Removing one the project does not have is no
 	// error.
 	Remove(ctx context.Context, projectID, domainID string) error
+	// Serving returns the verified domain a request to host is for, or nil
+	// when no project has it: an address, a name of the deployment itself, or
+	// one nobody proved.
+	Serving(ctx context.Context, host string) (*domain.ProjectDomain, error)
 }
 
 // ListProjectDomainsRequest is a page of a project's domains.
@@ -252,6 +256,28 @@ func (s *projectDomainService) Remove(ctx context.Context, projectID, domainID s
 		return projectDomainError(err, "failed to remove the domain")
 	}
 	return nil
+}
+
+// Serving implements [ProjectDomainService].
+func (s *projectDomainService) Serving(ctx context.Context, host string) (_ *domain.ProjectDomain, err error) {
+	ctx, end := startSpan(ctx, "ProjectDomainService.Serving")
+	defer end(&err)
+
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	hostname, err := domain.NormalizeHostname(host)
+	if err != nil || slices.Contains(s.reservedHosts, hostname) {
+		return nil, nil
+	}
+	projectDomain, err := s.db.Statements().GetVerifiedProjectDomain(ctx, hostname)
+	if isNoRowFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, projectDomainError(err, "failed to look the hostname up")
+	}
+	return projectDomain, nil
 }
 
 // projectDomainListOptions is a page of the project's domains, oldest first.

@@ -18,7 +18,8 @@ type projectReader interface {
 }
 
 // ProjectAdmission admits an origin as an issuer of a project from the
-// project's own origins: a primary origin, matched literally. A preview
+// project's own origins: a primary origin, matched literally, or the
+// project's custom domain the request arrived on (ADR 103). A preview
 // origin is never an issuer, and neither is any of the server's own
 // origins, which only the platform project's issuer sits on. An issuer on a
 // primary origin assumes that origin's SDK proxy forwards only its own
@@ -71,8 +72,9 @@ func (a *ProjectAdmission) AdmitContext(ctx context.Context, projectID, origin s
 		}
 		return ctx, domain.ErrInternal(err).WithMessage("failed to read the project")
 	}
-	// A literal primary origin only: a preview or a wildcard is never an issuer.
-	if !slices.ContainsFunc(project.Origins, func(o domain.Origin) bool {
+	// The custom domain the request arrived on, or a literal primary origin: a
+	// preview or a wildcard is never an issuer.
+	if !service.HostedDomainFromContext(ctx).Is(projectID, origin) && !slices.ContainsFunc(project.Origins, func(o domain.Origin) bool {
 		return o.Kind == domain.OriginKindPrimary && o.Pattern == origin
 	}) {
 		return ctx, domain.ErrOriginNotFound()

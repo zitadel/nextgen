@@ -25,8 +25,8 @@
   record.
 - On such a hostname only the login answers, so it can be the login-only
   issuer ADR 082 §9 asks for.
-- Built so far: adding, proving and removing hostnames (§2 to §4). Nothing is
-  served on them yet.
+- Built so far: adding, proving and removing hostnames (§2 to §4), and the
+  hosted page in the server (§5, §6), which is off by default.
 
 ## Context
 
@@ -117,13 +117,31 @@ is served with a strict content security policy and
 `frame-ancestors 'none'`. With that the hostname is a login-only issuer.
 
 The server resolves the project from the hostname, never from a parameter, and
-only from a verified domain.
+only from a verified domain. It reads the request's own `Host`. It does not
+read `X-Forwarded-Host`, which any caller can send, so a proxy in front of the
+server has to pass `Host` on. When the lookup fails, the request fails: falling
+through would show the Console on a customer's hostname.
 
-### 6. The server ends the sign-in itself
+A verified hostname needs no entry in the project's origins. A sign-in opens
+there, and the hostname is an OAuth issuer, because the request arrived on it.
+Both use the project's newest primary deployment. Making one still needs a
+primary origin, which a project without an app does not have (open
+question 4).
 
-In an app, the SDK exchanges the handoff with the project secret. The hosted
-page has no secret and gets none. The server that serves the page finishes the
-sign-in itself and sets the session cookie of ADR 073 on the hostname.
+`domains.hosted_login` turns the page on. The default is `false`, and then the
+server looks no hostname up.
+
+### 6. The page is a page like any other
+
+The page holds `<zitadel-login>` and the project's publishable key, the
+credential made for a browser (ADR 036). It calls the same public endpoints
+from the same origin as a page in an app, including the exchange of the
+handoff, which sets the session cookie of ADR 073 on the hostname. The Console
+signs in the same way. The project secret stays out of it, and the server has
+no second way to end a sign-in.
+
+A sign-in that an app started through OAuth goes back to the app. One that
+nobody started ends at `/`, which shows who is signed in and signs them out.
 
 ### 7. The passkey domain is a setting
 
@@ -206,3 +224,5 @@ that service. The field is a list for this reason.
    domain whose record is gone?
 3. Which domain carries the default addresses, and are custom domains part of
    every plan?
+4. A deployment to `primary` needs a primary origin. Should a verified domain
+   count as one, so that a project with no app can deploy its login?

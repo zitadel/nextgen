@@ -9,7 +9,7 @@ This document specifies the file format, directory layout, versioning mechanism,
 
 ## Origins are context, custom domains are a resource
 
-A project can add and prove hostnames of its own through the API, for a login that Zitadel serves on them ([ADR 103](../../adrs/103-hosted-login-and-custom-domains.md), proposed; nothing is served on them yet). They are not part of the files described here. The rest of this section is about origins.
+A project can add and prove hostnames of its own through the API, for a login that Zitadel serves on them ([ADR 103](../../adrs/103-hosted-login-and-custom-domains.md), proposed; the server serves it with `domains.hosted_login`, off by default). They are not part of the files described here. The rest of this section is about origins.
 
 Zitadel does not mint subdomains, provision TLS certificates, or configure DNS. What Zitadel *does* is **know about the origins a project is allowed to operate under** — as a security boundary (Origin validation on browser and origin-bound runtime requests), as token issuer context (the `iss` claim rendered in issued tokens), and as email-rendering context (the hostname that appears in magic-link URLs).
 

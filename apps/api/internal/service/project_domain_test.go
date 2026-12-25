@@ -213,3 +213,32 @@ func TestProjectDomainService_Remove(t *testing.T) {
 	require.NoError(t, svc.Remove(t.Context(), "proj_1", "dom_gone"))
 	assert.Equal(t, []domain.EventType{domain.EventTypeDomainRemoved}, eventTypes(events))
 }
+
+func TestProjectDomainService_Serving(t *testing.T) {
+	t.Parallel()
+	verified := &domain.ProjectDomain{ProjectID: "proj_1", ID: "dom_1", Hostname: "auth.example.com"}
+	cfg := service.ProjectDomainConfig{ReservedOrigins: []string{"https://zitadel.example"}}
+	svc := newProjectDomainService(t, cfg, new([]*domain.Event), func(s *servicemocks.MockAllStatements) {
+		s.EXPECT().GetVerifiedProjectDomain(gomock.Any(), "auth.example.com").Return(verified, nil).Times(2)
+		s.EXPECT().GetVerifiedProjectDomain(gomock.Any(), "other.example.com").Return(nil, database.NewNoRowFoundError(nil))
+		s.EXPECT().GetVerifiedProjectDomain(gomock.Any(), "down.example.com").Return(nil, errors.New("connection refused"))
+	})
+	for host, want := range map[string]*domain.ProjectDomain{
+		"auth.example.com":      verified,
+		"Auth.Example.com:8443": verified,
+		"other.example.com":     nil,
+		// No query for these: the deployment's own name, and what no
+		// certificate is issued for.
+		"zitadel.example:443": nil,
+		"127.0.0.1:8080":      nil,
+		"[::1]:8080":          nil,
+		"localhost:8080":      nil,
+		"":                    nil,
+	} {
+		got, err := svc.Serving(t.Context(), host)
+		require.NoError(t, err, host)
+		assert.Equal(t, want, got, host)
+	}
+	_, err := svc.Serving(t.Context(), "down.example.com")
+	assert.True(t, domain.IsServerFault(err), "%v", err)
+}

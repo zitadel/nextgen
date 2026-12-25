@@ -158,6 +158,10 @@ domains:
   # a domain is trusted with every hostname.
   # Env: NEXTGEN_DOMAINS_REQUIRE_DNS_PROOF.
   require_dns_proof: true
+  # Serve a project's login on its verified hostnames, and nothing else there.
+  # The proxy in front terminates TLS for them and has to pass Host on.
+  # Env: NEXTGEN_DOMAINS_HOSTED_LOGIN.
+  hosted_login: false
 
 # The OAuth 2.0 authorization server of each project: RFC 8414 metadata at
 # /.well-known/oauth-authorization-server/oauth/<project_id> and the endpoints

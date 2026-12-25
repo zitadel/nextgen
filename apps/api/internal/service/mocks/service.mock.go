@@ -6680,6 +6680,45 @@ func (c *MockAllStatementsGetVariablesCall) DoAndReturn(f func(context.Context, 
 	return c
 }
 
+// GetVerifiedProjectDomain mocks base method.
+func (m *MockAllStatements) GetVerifiedProjectDomain(ctx context.Context, hostname string) (*domain.ProjectDomain, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetVerifiedProjectDomain", ctx, hostname)
+	ret0, _ := ret[0].(*domain.ProjectDomain)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetVerifiedProjectDomain indicates an expected call of GetVerifiedProjectDomain.
+func (mr *MockAllStatementsMockRecorder) GetVerifiedProjectDomain(ctx, hostname any) *MockAllStatementsGetVerifiedProjectDomainCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetVerifiedProjectDomain", reflect.TypeOf((*MockAllStatements)(nil).GetVerifiedProjectDomain), ctx, hostname)
+	return &MockAllStatementsGetVerifiedProjectDomainCall{Call: call}
+}
+
+// MockAllStatementsGetVerifiedProjectDomainCall wrap *gomock.Call
+type MockAllStatementsGetVerifiedProjectDomainCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetVerifiedProjectDomainCall) Return(arg0 *domain.ProjectDomain, arg1 error) *MockAllStatementsGetVerifiedProjectDomainCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetVerifiedProjectDomainCall) Do(f func(context.Context, string) (*domain.ProjectDomain, error)) *MockAllStatementsGetVerifiedProjectDomainCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetVerifiedProjectDomainCall) DoAndReturn(f func(context.Context, string) (*domain.ProjectDomain, error)) *MockAllStatementsGetVerifiedProjectDomainCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // HandoffAuthAttempt mocks base method.
 func (m *MockAllStatements) HandoffAuthAttempt(ctx context.Context, attempt *domain.AuthAttempt) error {
 	m.ctrl.T.Helper()

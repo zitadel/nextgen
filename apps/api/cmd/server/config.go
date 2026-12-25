@@ -86,6 +86,11 @@ type DomainsConfig struct {
 	// which is for a deployment where the operator points every hostname at
 	// the server and trusts everyone who may change a project.
 	RequireDNSProof bool `mapstructure:"require_dns_proof"`
+	// HostedLogin serves a project's login on its verified hostnames, and
+	// nothing else there. Off by default. It needs the login's components,
+	// which a binary built with -tags noconsole leaves out, and a proxy in
+	// front of the server that passes Host on.
+	HostedLogin bool `mapstructure:"hosted_login"`
 }
 
 // PersonalAccessTokensConfig configures the credential a person of the

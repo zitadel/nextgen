@@ -233,6 +233,18 @@ func standaloneRuntimeResolver(
 	}
 }
 
+// projectPublishableKey is the publishable key of a project by its id, for
+// the login page on the project's own hostname.
+func projectPublishableKey(projects service.ProjectService, tokens service.TokenService, keys service.KeyService) func(context.Context, string) (string, error) {
+	return func(ctx context.Context, projectID string) (string, error) {
+		project, err := projects.Get(ctx, projectID, service.ProjectQueryOptions{})
+		if err != nil {
+			return "", err
+		}
+		return publishableKey(ctx, tokens, keys, project)
+	}
+}
+
 func publishableKey(
 	ctx context.Context,
 	tokens service.TokenService,

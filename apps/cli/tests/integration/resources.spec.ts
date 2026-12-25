@@ -197,7 +197,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 17 resources",
+            title: "Found 18 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -222,7 +222,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 17 resources",
+            title: "Found 18 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -247,7 +247,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 17 resources",
+            title: "Found 18 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -357,7 +357,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 17 resources",
+            title: "Found 18 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,

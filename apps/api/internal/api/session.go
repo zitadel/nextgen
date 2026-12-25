@@ -30,6 +30,12 @@ const (
 	loopbackSessionCookieName = "zitadel_session"
 )
 
+// HasSessionCookie reports whether r carries a session cookie, valid or not.
+func HasSessionCookie(r *http.Request) bool {
+	cookie, err := r.Cookie(sessionCookieName)
+	return err == nil && cookie.Value != ""
+}
+
 // sessionCookieNameFor is the name a session cookie is set under, by whether
 // it is Secure, as ssoBindingCookieName decides the SSO binding's.
 func sessionCookieNameFor(secure bool) string {
