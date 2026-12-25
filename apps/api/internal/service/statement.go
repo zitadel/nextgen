@@ -1102,6 +1102,10 @@ type AuthRequestStatements interface {
 	// RedeemAuthRequestCode deletes the request whose code has codeHash and
 	// returns it, expired or not, or a [database.NoRowFoundError].
 	RedeemAuthRequestCode(ctx context.Context, projectID string, codeHash domain.Hashed) (*domain.AuthRequest, error)
+	// DeleteAuthRequestsExpiredBefore deletes up to limit requests of any
+	// project that expired before before, the first expired first, and
+	// returns how many.
+	DeleteAuthRequestsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error)
 }
 
 // RefreshGrantVerification carries the row state AccessTokenVerifier needs to
@@ -1144,6 +1148,10 @@ type RefreshGrantStatements interface {
 	DeleteRefreshGrant(ctx context.Context, projectID, id string) (deleted bool, err error)
 	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
 	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
+	// DeleteRefreshGrantsExpiredBefore deletes up to limit grants of any
+	// project that expired before before, the first expired first, and
+	// returns how many.
+	DeleteRefreshGrantsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error)
 }
 
 // ConsentStatements persists what people consented to clients doing (ADR 082
@@ -1218,6 +1226,10 @@ type ClaimStatements interface {
 	// MarkChallengeCompleted flips pending -> completed; a challenge that is
 	// absent, in another project, or already completed returns NoRowFoundError.
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
+	// DeleteChallengesExpiredBefore deletes up to limit challenges of any
+	// project, completed or not, that expired before before, the first
+	// expired first, and returns how many.
+	DeleteChallengesExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error)
 	// GetPersonalTeamForUser resolves the user's personal team: the team
 	// sign-in made for them ([domain.Team.PersonalOwnerUserID]). Roles do not
 	// decide it, so no team someone else adds the user to, or makes them admin

@@ -53,6 +53,8 @@ func TestSessionsGC_Perform_EmitsAndDeletes(t *testing.T) {
 		},
 	)
 
+	expectNoExpiredRows(pool, stmts)
+
 	gc := service.NewSessionsGC(pool, service.SessionsGCConfig{BatchSize: 100})
 	require.NoError(t, gc.Perform(t.Context()))
 }
@@ -71,6 +73,8 @@ func TestSessionsGC_Perform_IdempotentEmpty(t *testing.T) {
 			return fn(ctx, tx)
 		},
 	)
+
+	expectNoExpiredRows(pool, stmts)
 
 	gc := service.NewSessionsGC(pool, service.DefaultSessionsGCConfig())
 	require.NoError(t, gc.Perform(t.Context()))
@@ -111,9 +115,28 @@ func TestSessionsGC_Perform_DrainsUntilShortPage(t *testing.T) {
 		},
 	)
 
+	pool.EXPECT().Statements().Return(stmts)
+	page := 0
+	stmts.EXPECT().DeleteAuthRequestsExpiredBefore(gomock.Any(), gomock.Any(), uint32(2)).Times(2).DoAndReturn(
+		func(_ context.Context, before time.Time, _ uint32) (int64, error) {
+			assert.WithinDuration(t, time.Now().Add(-24*time.Hour), before, time.Minute)
+			page++
+			return int64(3 - page), nil
+		},
+	)
+	stmts.EXPECT().DeleteRefreshGrantsExpiredBefore(gomock.Any(), gomock.Any(), uint32(2)).Return(int64(1), nil)
+	stmts.EXPECT().DeleteChallengesExpiredBefore(gomock.Any(), gomock.Any(), uint32(2)).Return(int64(0), nil)
+
 	gc := service.NewSessionsGC(pool, service.SessionsGCConfig{BatchSize: 2})
 	require.NoError(t, gc.Perform(t.Context()))
 	assert.Equal(t, 2, call)
+}
+
+func expectNoExpiredRows(pool *servicemocks.MockStatementPool, stmts *servicemocks.MockAllStatements) {
+	pool.EXPECT().Statements().Return(stmts)
+	stmts.EXPECT().DeleteAuthRequestsExpiredBefore(gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(0), nil)
+	stmts.EXPECT().DeleteRefreshGrantsExpiredBefore(gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(0), nil)
+	stmts.EXPECT().DeleteChallengesExpiredBefore(gomock.Any(), gomock.Any(), gomock.Any()).Return(int64(0), nil)
 }
 
 func TestApplySessionsGCDefaults(t *testing.T) {

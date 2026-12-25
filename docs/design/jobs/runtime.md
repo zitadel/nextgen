@@ -79,6 +79,9 @@ Same `JobStatements` either way. Take always receives the registered-handler
 - Heartbeat / Complete / Fail must send the token; mismatch is a no-op.
 - Queued past `not_after`: Take marks `dead` without Perform. After Take, Engine skips Perform when `not_after <= Take.now + host elapsed` (leave lease; a later Take may expire).
 - Heartbeat `applied=false` (expired / wrong token) cancels the Perform context; Complete / Fail stay token-fenced.
+- One Perform is bounded by `WorkerOpts.Timeout`, **4m** when unset: its context ends and the job Fails, so a stuck job gives its lease and slot back. A handler has to honor its context for this to work.
+- A handler that panics Fails like one that returns an error; the process and its other jobs go on.
+- Every failed Perform logs one `jobs: perform failed` line at Error with the job's name, attempt and cause.
 - Default lease **30s**, heartbeat **10s** — long Performs extend via Heartbeat.
 - Dialect claim SQL: Postgres `SKIP LOCKED`, SQLite single-writer.
 
@@ -120,7 +123,12 @@ Reap sessions with `expires_at` in the past; emit Path B `session.expired`
 (system actor); hard-delete after emit (unless a later PR changes that).
 `session.gc.batch_size` bounds each delete txn; one Perform may page until a
 short batch or ctx cancel (ADR 065: N deletes belong in the handler). Read-time
-expiry stays.
+expiry stays. The session's user agent, which holds the person's IP address,
+goes with it: a database trigger deletes it however the session ends.
+
+The same run then deletes authorization requests, refresh grants and claim
+challenges a day after they expired, in the same batches and without an event.
+Delegations stay: they record who gave which app access.
 
 **Local check:** short TTL exchange (or insert already-expired row) → wait →
 `RunDueOnce` → session gone + event present.
