@@ -134,6 +134,10 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 		// ADR 082 (amendment of 2026-12-03): the grant ends with the refusal,
 		// so a client that is admitted again asks the person again.
 		if grantType == oidc.GrantTypeRefreshToken && refreshing != nil && refreshing.ClientID == r.Data.ClientID && shutOut(r.Data.ClientID, err) {
+			// The request changes the project's data, so its request.api is
+			// written to the project, as an authenticated client's is.
+			audit.BindPublicRequest(ctx, projectID, "", "")
+			audit.BindPublicClient(ctx, r.Data.ClientID)
 			if err := s.endGrant(ctx, refreshing, domain.AuthTokenRevokedReasonClientNotAdmitted); err != nil {
 				return nil, err
 			}

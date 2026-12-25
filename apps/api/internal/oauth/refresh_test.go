@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -277,8 +278,14 @@ func TestTokenEndsTheGrantOfAClientShutOut(t *testing.T) {
 			granted := domain.RefreshToken{ClientID: holder, Issuer: "https://app.example.com/oauth/proj_123", Scopes: []string{"offline_access"}}
 			store := &refreshes{granted: granted, revokeErr: tt.revokeErr, tokens: refreshed}
 			mux := newMux(t, Config{PlatformEnabled: true, Settings: deployed, Clients: failing{err: tt.err}, RefreshTokens: store})
+			var actor *audit.ActorContext
+			recorded := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				ctx := audit.WithActorSlot(r.Context())
+				actor, _ = audit.ActorSlotFromContext(ctx)
+				mux.ServeHTTP(w, r.WithContext(ctx))
+			})
 
-			rec := postToken(t, mux, http.MethodPost, tokenPath, refreshForm(map[string]string{"client_id": tt.clientID}), "", "")
+			rec := postToken(t, recorded, http.MethodPost, tokenPath, refreshForm(map[string]string{"client_id": tt.clientID}), "", "")
 
 			require.Equal(t, tt.wantStatus, rec.Code, rec.Body.String())
 			assert.Equal(t, tt.want, decodeTokenError(t, rec))
@@ -286,6 +293,8 @@ func TestTokenEndsTheGrantOfAClientShutOut(t *testing.T) {
 			if tt.wantEnded {
 				assert.Equal(t, []domain.RefreshToken{granted}, store.revoked)
 				assert.Equal(t, []string{domain.AuthTokenRevokedReasonClientNotAdmitted}, store.reasons)
+				assert.Equal(t, "proj_123", actor.ProjectID, "the request that ended the grant is on the project's record")
+				assert.Equal(t, documentClient, actor.ClientID)
 			} else if tt.revokeErr == nil {
 				assert.Empty(t, store.revoked)
 			}
