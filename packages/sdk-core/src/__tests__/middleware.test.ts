@@ -270,7 +270,10 @@ describe("matchesProtectedRoutes", () => {
     ["a segment that Next.js prefetches", "/profile.segments/_full.segment", ["/profile"]],
     ["a segment of the index page", "/index.segments/_tree.segment.rsc", ["/"]],
     ["the payload of a cached page of Nuxt", "/profile/_payload.json", ["/profile"]],
+    ["the payload of a cached page as a script", "/profile/_payload.js", ["/profile"]],
     ["the payload of the index page", "/_payload.json", ["/"]],
+    ["an escaped star", "/Files/%2A", ["/files/*"]],
+    ["a star for an escaped one", "/Files/*", ["/files/%2A"]],
   ])("matches %s: %s against %j", (_name, pathname, routes) => {
     expect(matchesProtectedRoutes(pathname, routes)).toBe(true);
   });
@@ -286,6 +289,7 @@ describe("matchesProtectedRoutes", () => {
     ["/search%20profile", ["/profile"]],
     ["/profile", ["/"]],
     ["/profile", ["profile"]],
+    ["/files/report", ["/files/%2A"]],
     ["/", [""]],
     ["/profile", []],
   ])("does not match %s against %j", (pathname, routes) => {

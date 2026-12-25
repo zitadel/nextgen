@@ -162,8 +162,8 @@ const UTF8 = new TextDecoder();
  * then as the URL parser reads it.
  *
  * The data that Next.js and Nuxt serve beside a page (`/page.segments/...` and
- * `/page/_payload.json`, for the index page `/index.segments/...` and `/_payload.json`) counts as
- * the page.
+ * `/page/_payload.json` or `.js`, for the index page `/index.segments/...` and `/_payload.json`)
+ * counts as the page. A `*` stays escaped, so that it is never read as a wildcard.
  */
 function plainPath(path: string): string {
   const decoded = path.replace(/(?:%[\da-f]{2})+/gi, (escapes) => {
@@ -175,8 +175,9 @@ function plainPath(path: string): string {
 
   return (
     new URL(`http://app/${plain}`).pathname
+      .replaceAll("*", "%2a")
       .replace(/\/{2,}/g, "/")
-      .replace(/(?:^\/index)?\.segments\/.*$|\/_payload\.json$/, "") || "/"
+      .replace(/(?:^\/index)?\.segments\/.*$|\/_payload\.js(?:on)?$/, "") || "/"
   );
 }
 
@@ -204,7 +205,9 @@ function plainPath(path: string): string {
  */
 export function matchesProtectedRoutes(pathname: string, routes: readonly string[]): boolean {
   // A pattern without a leading slash matches no path, and plainPath would give it one.
-  const plainRoutes = routes.filter((route) => route.startsWith("/")).map(plainPath);
+  const plainRoutes = routes
+    .filter((route) => route.startsWith("/"))
+    .map((route) => (route.endsWith("*") ? `${plainPath(route.slice(0, -1))}*` : plainPath(route)));
 
   return matchesRoutes(pathname, routes) || matchesRoutes(plainPath(pathname), plainRoutes);
 }
