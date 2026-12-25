@@ -60,7 +60,7 @@ FROM events`
 
 	deleteEventsOlderThanStmt = `
 DELETE FROM events
-WHERE created_at < ?`
+WHERE rowid IN (SELECT rowid FROM events WHERE created_at < ? LIMIT ?)`
 
 	ensureEventSinkStmt = `
 INSERT INTO event_sinks (id, type, scope, project_id, url, enabled)
@@ -309,8 +309,8 @@ func (e eventStatements) ScanEvents(ctx context.Context, within *database.ListOp
 }
 
 // DeleteEventsOlderThan implements [service.EventStatements].
-func (e eventStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time) (int64, error) {
-	res, err := e.client.Exec(ctx, deleteEventsOlderThanStmt, createdBefore.UTC().UnixNano())
+func (e eventStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (int64, error) {
+	res, err := e.client.Exec(ctx, deleteEventsOlderThanStmt, createdBefore.UTC().UnixNano(), limit)
 	if err != nil {
 		return 0, wrapError(err)
 	}

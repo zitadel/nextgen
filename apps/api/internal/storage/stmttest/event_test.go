@@ -689,7 +689,7 @@ func TestEventStatements_DeleteOlderThan(t *testing.T) {
 		entity := sampleEvent(projectID, "")
 		require.NoError(t, d.stmts.InsertEvent(t.Context(), entity))
 
-		n, err := d.stmts.DeleteEventsOlderThan(t.Context(), time.Now().UTC().Add(time.Hour))
+		n, err := d.stmts.DeleteEventsOlderThan(t.Context(), time.Now().UTC().Add(time.Hour), 1_000_000)
 		require.NoError(t, err)
 		// Unscoped purge may delete events from other tests sharing the DB.
 		assert.GreaterOrEqual(t, n, int64(1))
@@ -697,6 +697,26 @@ func TestEventStatements_DeleteOlderThan(t *testing.T) {
 		_, err = d.stmts.GetEventByID(t.Context(), projectID, entity.ID)
 		require.Error(t, err)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+	})
+}
+
+func TestEventStatements_DeleteOlderThan_Limit(t *testing.T) {
+	// It deletes events older than an hour from now, of any project.
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		projectID, _ := uniqueEventIDs(t)
+		ensureEventProject(t, d.stmts, projectID)
+		cutoff := time.Now().UTC().Add(time.Hour)
+		_, err := d.stmts.DeleteEventsOlderThan(t.Context(), cutoff, 1_000_000)
+		require.NoError(t, err)
+		for range 3 {
+			require.NoError(t, d.stmts.InsertEvent(t.Context(), sampleEvent(projectID, "")))
+		}
+
+		for _, want := range []int64{2, 1, 0} {
+			n, err := d.stmts.DeleteEventsOlderThan(t.Context(), cutoff, 2)
+			require.NoError(t, err)
+			assert.Equal(t, want, n)
+		}
 	})
 }
 
@@ -715,7 +735,7 @@ func TestEventStatements_DeleteOlderThan_OrphanedProject(t *testing.T) {
 		require.True(t, changed)
 
 		// Project gone from ListProjects, but unscoped retention still purges.
-		n, err := d.stmts.DeleteEventsOlderThan(t.Context(), time.Now().UTC().Add(time.Hour))
+		n, err := d.stmts.DeleteEventsOlderThan(t.Context(), time.Now().UTC().Add(time.Hour), 1_000_000)
 		require.NoError(t, err)
 		assert.GreaterOrEqual(t, n, int64(1))
 

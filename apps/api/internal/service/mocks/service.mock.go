@@ -2278,18 +2278,18 @@ func (c *MockAllStatementsDeleteCompletedCall) DoAndReturn(f func(context.Contex
 }
 
 // DeleteEventsOlderThan mocks base method.
-func (m *MockAllStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time) (int64, error) {
+func (m *MockAllStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteEventsOlderThan", ctx, createdBefore)
+	ret := m.ctrl.Call(m, "DeleteEventsOlderThan", ctx, createdBefore, limit)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // DeleteEventsOlderThan indicates an expected call of DeleteEventsOlderThan.
-func (mr *MockAllStatementsMockRecorder) DeleteEventsOlderThan(ctx, createdBefore any) *MockAllStatementsDeleteEventsOlderThanCall {
+func (mr *MockAllStatementsMockRecorder) DeleteEventsOlderThan(ctx, createdBefore, limit any) *MockAllStatementsDeleteEventsOlderThanCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventsOlderThan", reflect.TypeOf((*MockAllStatements)(nil).DeleteEventsOlderThan), ctx, createdBefore)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventsOlderThan", reflect.TypeOf((*MockAllStatements)(nil).DeleteEventsOlderThan), ctx, createdBefore, limit)
 	return &MockAllStatementsDeleteEventsOlderThanCall{Call: call}
 }
 
@@ -2305,13 +2305,13 @@ func (c *MockAllStatementsDeleteEventsOlderThanCall) Return(arg0 int64, arg1 err
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsDeleteEventsOlderThanCall) Do(f func(context.Context, time.Time) (int64, error)) *MockAllStatementsDeleteEventsOlderThanCall {
+func (c *MockAllStatementsDeleteEventsOlderThanCall) Do(f func(context.Context, time.Time, int) (int64, error)) *MockAllStatementsDeleteEventsOlderThanCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsDeleteEventsOlderThanCall) DoAndReturn(f func(context.Context, time.Time) (int64, error)) *MockAllStatementsDeleteEventsOlderThanCall {
+func (c *MockAllStatementsDeleteEventsOlderThanCall) DoAndReturn(f func(context.Context, time.Time, int) (int64, error)) *MockAllStatementsDeleteEventsOlderThanCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -19348,18 +19348,18 @@ func (m *MockEventStatements) EXPECT() *MockEventStatementsMockRecorder {
 }
 
 // DeleteEventsOlderThan mocks base method.
-func (m *MockEventStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time) (int64, error) {
+func (m *MockEventStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteEventsOlderThan", ctx, createdBefore)
+	ret := m.ctrl.Call(m, "DeleteEventsOlderThan", ctx, createdBefore, limit)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // DeleteEventsOlderThan indicates an expected call of DeleteEventsOlderThan.
-func (mr *MockEventStatementsMockRecorder) DeleteEventsOlderThan(ctx, createdBefore any) *MockEventStatementsDeleteEventsOlderThanCall {
+func (mr *MockEventStatementsMockRecorder) DeleteEventsOlderThan(ctx, createdBefore, limit any) *MockEventStatementsDeleteEventsOlderThanCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventsOlderThan", reflect.TypeOf((*MockEventStatements)(nil).DeleteEventsOlderThan), ctx, createdBefore)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventsOlderThan", reflect.TypeOf((*MockEventStatements)(nil).DeleteEventsOlderThan), ctx, createdBefore, limit)
 	return &MockEventStatementsDeleteEventsOlderThanCall{Call: call}
 }
 
@@ -19375,13 +19375,13 @@ func (c *MockEventStatementsDeleteEventsOlderThanCall) Return(arg0 int64, arg1 e
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockEventStatementsDeleteEventsOlderThanCall) Do(f func(context.Context, time.Time) (int64, error)) *MockEventStatementsDeleteEventsOlderThanCall {
+func (c *MockEventStatementsDeleteEventsOlderThanCall) Do(f func(context.Context, time.Time, int) (int64, error)) *MockEventStatementsDeleteEventsOlderThanCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockEventStatementsDeleteEventsOlderThanCall) DoAndReturn(f func(context.Context, time.Time) (int64, error)) *MockEventStatementsDeleteEventsOlderThanCall {
+func (c *MockEventStatementsDeleteEventsOlderThanCall) DoAndReturn(f func(context.Context, time.Time, int) (int64, error)) *MockEventStatementsDeleteEventsOlderThanCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

@@ -444,7 +444,8 @@ scheduler outside the process.
 - A run is the same purge: it deletes what is older than the window. A missed
   run leaves its events to the next, and a second run at the same time
   deletes what the first left, or nothing; within one process, runs wait for
-  each other.
+  each other. It deletes in batches that commit on their own, so a run that
+  is out of time keeps what it deleted.
 - The path is the operator's, not the API's: it is not in the OpenAPI
   document and takes no API credential.
 - The hosted cloud calls it hourly from a Vercel Cron Job in `vercel.json`,
