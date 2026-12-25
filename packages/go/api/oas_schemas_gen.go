@@ -88496,6 +88496,52 @@ func (o OptReqNotFoundDetails) Or(d ReqNotFoundDetails) ReqNotFoundDetails {
 	return d
 }
 
+// NewOptReqTooLargeDetails returns new OptReqTooLargeDetails with value set to v.
+func NewOptReqTooLargeDetails(v ReqTooLargeDetails) OptReqTooLargeDetails {
+	return OptReqTooLargeDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReqTooLargeDetails is optional ReqTooLargeDetails.
+type OptReqTooLargeDetails struct {
+	Value ReqTooLargeDetails
+	Set   bool
+}
+
+// IsSet returns true if OptReqTooLargeDetails was set.
+func (o OptReqTooLargeDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReqTooLargeDetails) Reset() {
+	var v ReqTooLargeDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReqTooLargeDetails) SetTo(v ReqTooLargeDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReqTooLargeDetails) Get() (v ReqTooLargeDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReqTooLargeDetails) Or(d ReqTooLargeDetails) ReqTooLargeDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptRequestAPIEventDelegationType returns new OptRequestAPIEventDelegationType with value set to v.
 func NewOptRequestAPIEventDelegationType(v RequestAPIEventDelegationType) OptRequestAPIEventDelegationType {
 	return OptRequestAPIEventDelegationType{
@@ -110753,6 +110799,59 @@ func (s *ReqNotFoundDetails) init() ReqNotFoundDetails {
 
 // Merged schema.
 // Ref: #
+type ReqTooLarge struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptReqTooLargeDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ReqTooLarge) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ReqTooLarge) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ReqTooLarge) GetDetails() OptReqTooLargeDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ReqTooLarge) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ReqTooLarge) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ReqTooLarge) SetDetails(val OptReqTooLargeDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ReqTooLargeDetails map[string]jx.Raw
+
+func (s *ReqTooLargeDetails) init() ReqTooLargeDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type RequestAPIEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -111379,6 +111478,145 @@ func (s *RequestAPIPayloadMethod) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// RequestEntityTooLargeResponse represents sum type.
+type RequestEntityTooLargeResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        RequestEntityTooLargeResponseType
+	ReqTooLarge ReqTooLarge
+}
+
+// RequestEntityTooLargeResponseType is oneOf type of RequestEntityTooLargeResponse.
+type RequestEntityTooLargeResponseType string
+
+// Possible values for RequestEntityTooLargeResponseType.
+const (
+	ReqTooLargeRequestEntityTooLargeResponse RequestEntityTooLargeResponseType = "req.too_large"
+)
+
+// IsReqTooLarge reports whether RequestEntityTooLargeResponse is ReqTooLarge.
+func (s RequestEntityTooLargeResponse) IsReqTooLarge() bool {
+	return s.Type == ReqTooLargeRequestEntityTooLargeResponse
+}
+
+// SetReqTooLarge sets RequestEntityTooLargeResponse to ReqTooLarge.
+func (s *RequestEntityTooLargeResponse) SetReqTooLarge(v ReqTooLarge) {
+	s.Type = ReqTooLargeRequestEntityTooLargeResponse
+	s.ReqTooLarge = v
+}
+
+// GetReqTooLarge returns ReqTooLarge and true boolean if RequestEntityTooLargeResponse is ReqTooLarge.
+func (s RequestEntityTooLargeResponse) GetReqTooLarge() (v ReqTooLarge, ok bool) {
+	if !s.IsReqTooLarge() {
+		return v, false
+	}
+	return s.ReqTooLarge, true
+}
+
+// NewReqTooLargeRequestEntityTooLargeResponse returns new RequestEntityTooLargeResponse from ReqTooLarge.
+func NewReqTooLargeRequestEntityTooLargeResponse(v ReqTooLarge) RequestEntityTooLargeResponse {
+	var s RequestEntityTooLargeResponse
+	s.SetReqTooLarge(v)
+	return s
+}
+
+func (*RequestEntityTooLargeResponse) acceptInvitationRes()                        {}
+func (*RequestEntityTooLargeResponse) addPlatformOriginRes()                       {}
+func (*RequestEntityTooLargeResponse) addProjectOriginRes()                        {}
+func (*RequestEntityTooLargeResponse) buildPlatformReleaseRes()                    {}
+func (*RequestEntityTooLargeResponse) buildReleaseRes()                            {}
+func (*RequestEntityTooLargeResponse) completeMyPasskeyRegistrationRes()           {}
+func (*RequestEntityTooLargeResponse) completeMyPlatformPasskeyRegistrationRes()   {}
+func (*RequestEntityTooLargeResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*RequestEntityTooLargeResponse) completeProjectClaimRes()                    {}
+func (*RequestEntityTooLargeResponse) completeUserPasskeyRegistrationRes()         {}
+func (*RequestEntityTooLargeResponse) createAuthAttemptChallengeRes()              {}
+func (*RequestEntityTooLargeResponse) createAuthAttemptRes()                       {}
+func (*RequestEntityTooLargeResponse) createDeploymentRes()                        {}
+func (*RequestEntityTooLargeResponse) createFlowRes()                              {}
+func (*RequestEntityTooLargeResponse) createInvitationRes()                        {}
+func (*RequestEntityTooLargeResponse) createMyPasskeyRegistrationRes()             {}
+func (*RequestEntityTooLargeResponse) createMyPersonalAccessTokenRes()             {}
+func (*RequestEntityTooLargeResponse) createMyPlatformPasskeyRegistrationRes()     {}
+func (*RequestEntityTooLargeResponse) createPlatformAdminRes()                     {}
+func (*RequestEntityTooLargeResponse) createPlatformAuthAttemptChallengeRes()      {}
+func (*RequestEntityTooLargeResponse) createPlatformAuthAttemptRes()               {}
+func (*RequestEntityTooLargeResponse) createPlatformDeploymentRes()                {}
+func (*RequestEntityTooLargeResponse) createPlatformFlowRes()                      {}
+func (*RequestEntityTooLargeResponse) createPlatformReleaseRes()                   {}
+func (*RequestEntityTooLargeResponse) createPlatformSessionRes()                   {}
+func (*RequestEntityTooLargeResponse) createPlatformTeamMembershipRes()            {}
+func (*RequestEntityTooLargeResponse) createPlatformTeamRes()                      {}
+func (*RequestEntityTooLargeResponse) createPlatformUserPasskeyRegistrationRes()   {}
+func (*RequestEntityTooLargeResponse) createPlatformUserRes()                      {}
+func (*RequestEntityTooLargeResponse) createProjectRes()                           {}
+func (*RequestEntityTooLargeResponse) createReleaseRes()                           {}
+func (*RequestEntityTooLargeResponse) createRoleAssignmentRes()                    {}
+func (*RequestEntityTooLargeResponse) createSessionRes()                           {}
+func (*RequestEntityTooLargeResponse) createTeamMembershipRes()                    {}
+func (*RequestEntityTooLargeResponse) createTeamRes()                              {}
+func (*RequestEntityTooLargeResponse) createUserPasskeyRegistrationRes()           {}
+func (*RequestEntityTooLargeResponse) createUserRes()                              {}
+func (*RequestEntityTooLargeResponse) evaluatePlatformPolicyRes()                  {}
+func (*RequestEntityTooLargeResponse) evaluatePolicyRes()                          {}
+func (*RequestEntityTooLargeResponse) exchangeHandoffRes()                         {}
+func (*RequestEntityTooLargeResponse) exchangePlatformHandoffRes()                 {}
+func (*RequestEntityTooLargeResponse) lookupInvitationRes()                        {}
+func (*RequestEntityTooLargeResponse) publishApplicationRes()                      {}
+func (*RequestEntityTooLargeResponse) publishBrandingRes()                         {}
+func (*RequestEntityTooLargeResponse) publishConnectionRes()                       {}
+func (*RequestEntityTooLargeResponse) publishFlowDefinitionRes()                   {}
+func (*RequestEntityTooLargeResponse) publishPlatformApplicationRes()              {}
+func (*RequestEntityTooLargeResponse) publishPlatformBrandingRes()                 {}
+func (*RequestEntityTooLargeResponse) publishPlatformConnectionRes()               {}
+func (*RequestEntityTooLargeResponse) publishPlatformFlowDefinitionRes()           {}
+func (*RequestEntityTooLargeResponse) publishPlatformPolicyRes()                   {}
+func (*RequestEntityTooLargeResponse) publishPlatformSchemaRes()                   {}
+func (*RequestEntityTooLargeResponse) publishPolicyRes()                           {}
+func (*RequestEntityTooLargeResponse) publishSchemaRes()                           {}
+func (*RequestEntityTooLargeResponse) queryApplicationsRes()                       {}
+func (*RequestEntityTooLargeResponse) queryConnectionsRes()                        {}
+func (*RequestEntityTooLargeResponse) queryDelegationsRes()                        {}
+func (*RequestEntityTooLargeResponse) queryPlatformApplicationsRes()               {}
+func (*RequestEntityTooLargeResponse) queryPlatformConnectionsRes()                {}
+func (*RequestEntityTooLargeResponse) queryPlatformDelegationsRes()                {}
+func (*RequestEntityTooLargeResponse) queryPlatformSessionsRes()                   {}
+func (*RequestEntityTooLargeResponse) queryPlatformTeamsRes()                      {}
+func (*RequestEntityTooLargeResponse) queryPlatformUsersRes()                      {}
+func (*RequestEntityTooLargeResponse) queryProjectsRes()                           {}
+func (*RequestEntityTooLargeResponse) queryRoleAssignmentsRes()                    {}
+func (*RequestEntityTooLargeResponse) querySessionsRes()                           {}
+func (*RequestEntityTooLargeResponse) queryTeamsRes()                              {}
+func (*RequestEntityTooLargeResponse) queryUsersRes()                              {}
+func (*RequestEntityTooLargeResponse) rejectInvitationRes()                        {}
+func (*RequestEntityTooLargeResponse) removePlatformOriginRes()                    {}
+func (*RequestEntityTooLargeResponse) removePlatformPreviewRes()                   {}
+func (*RequestEntityTooLargeResponse) removeProjectOriginRes()                     {}
+func (*RequestEntityTooLargeResponse) removeProjectPreviewRes()                    {}
+func (*RequestEntityTooLargeResponse) rollbackDeploymentRes()                      {}
+func (*RequestEntityTooLargeResponse) rollbackPlatformDeploymentRes()              {}
+func (*RequestEntityTooLargeResponse) rotateApplicationClientSecretRes()           {}
+func (*RequestEntityTooLargeResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*RequestEntityTooLargeResponse) searchRes()                                  {}
+func (*RequestEntityTooLargeResponse) setPlatformTeamRoleRes()                     {}
+func (*RequestEntityTooLargeResponse) setPlatformUserPasswordRes()                 {}
+func (*RequestEntityTooLargeResponse) setPlatformVariablesRes()                    {}
+func (*RequestEntityTooLargeResponse) setUserPasswordRes()                         {}
+func (*RequestEntityTooLargeResponse) setVariablesRes()                            {}
+func (*RequestEntityTooLargeResponse) submitFlowStepRes()                          {}
+func (*RequestEntityTooLargeResponse) submitPlatformFlowStepRes()                  {}
+func (*RequestEntityTooLargeResponse) updateMyPasskeyRes()                         {}
+func (*RequestEntityTooLargeResponse) updateMyPlatformPasskeyRes()                 {}
+func (*RequestEntityTooLargeResponse) updateMyPlatformUserRes()                    {}
+func (*RequestEntityTooLargeResponse) updateMyUserRes()                            {}
+func (*RequestEntityTooLargeResponse) updatePlatformRes()                          {}
+func (*RequestEntityTooLargeResponse) updatePlatformTeamRes()                      {}
+func (*RequestEntityTooLargeResponse) updatePlatformUserRes()                      {}
+func (*RequestEntityTooLargeResponse) updateProjectRes()                           {}
+func (*RequestEntityTooLargeResponse) updateTeamRes()                              {}
+func (*RequestEntityTooLargeResponse) updateUserRes()                              {}
+func (*RequestEntityTooLargeResponse) verifyAuthAttemptChallengeRes()              {}
+func (*RequestEntityTooLargeResponse) verifyPlatformAuthAttemptChallengeRes()      {}
 
 // RevokeDelegationBadRequest represents sum type.
 type RevokeDelegationBadRequest struct {
