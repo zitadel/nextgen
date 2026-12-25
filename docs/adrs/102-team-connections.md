@@ -93,7 +93,7 @@ POST /projects/proj_01K9…/connections HTTP/1.1
 - A slug stays unique in the Project, across both kinds of connection. The
   caller of `POST /projects/{project_id}/connections` chooses it. In the first iteration that is the developer, not the customer. A slug names the Team and the provider, such as `acme-okta`, so two customers with the same provider do not clash. `deploy` refuses a file with a slug matching a team connection.
 
-- Writing requires `editor` role on the Project. The operation also carries the client secret of the provider, in a field
+- Writing requires `editor` role on the Project, and `admin` for the changes [ADR 094](094-project-permission-model.md) §4 lists. The operation also carries the client secret of the provider, in a field
   beside the `connection` document. The server stores it encrypted with the
   project's `secret` key, beside the connection, and never returns it.
 

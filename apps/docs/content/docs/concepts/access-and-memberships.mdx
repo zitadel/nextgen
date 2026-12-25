@@ -11,6 +11,8 @@ Console accounts and the teams that own customer projects live in a reserved **p
 
 A project role is one of `viewer`, `editor`, or `admin`. Roles are additive: `admin` includes `editor`, and `editor` includes `viewer`. The strongest role wins when several paths apply. Roles are project-scoped, not per origin or environment.
 
+An `editor` changes a project's configuration and users. A change that decides who can sign in as a person takes `admin`: setting another user's password, changing the attribute a user signs in with, changing the endpoints or the client of a [connection](/docs/reference/api/connections), and giving one endpoints of its own or an `id_jag` block.
+
 Besides the owning team, access comes from [role assignments](/docs/reference/api/role-assignments). A role assignment binds a user or a team on the platform project to a role. An [invitation](/docs/reference/api/invitations) is a way to get a role: a 72-hour link you send to the recipient yourself. Whoever opens it while signed in and accepts is assigned the offered role; a pending invitation gives no access. A project's members, a read-only list, are the owning team's active members plus everyone its role assignments reach. A deployment can also configure platform admins with standing `admin` on every project; they are not listed as project members.
 
 ## Team memberships vs. lifecycle ownership

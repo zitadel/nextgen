@@ -103,6 +103,98 @@ func storedGoogleConnection() *domain.IDPConnection {
 	}
 }
 
+// trustCheck answers a [service.ConnectionTrustCheck] with err and records the
+// slugs it was asked about.
+type trustCheck struct {
+	err   error
+	asked []string
+}
+
+func (c *trustCheck) check(_ context.Context, _ service.AuthzResolverStatements, slug string) error {
+	c.asked = append(c.asked, slug)
+	return c.err
+}
+
+// A write that changes whose word a connection takes asks the check first,
+// against the revision it follows; a refusal stores nothing. The mocks fail
+// the test on any write they were not told to expect.
+func TestIDPConnectionService_CreateOrRevise_AsksTheTrustCheck(t *testing.T) {
+	t.Parallel()
+	refused := domain.ErrIDPConnectionPermissionDenied()
+	otherClient := []byte(strings.Replace(string(googleConnection("https://accounts.google.com", "Google")), `"client_id":"`, `"client_id":"other-`, 1))
+	require.NotEqual(t, string(googleConnection("https://accounts.google.com", "Google")), string(otherClient))
+	assertions := []byte(`{"slug":"claude","display_name":"Claude","id_jag":{"issuer":"https://idp.example.com","domains":["example.com"]}}`)
+
+	t.Run("a new connection that trusts assertions", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		f.pool.EXPECT().GetIDPConnection(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+		asked := trustCheck{err: refused}
+
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, assertions, asked.check)
+		assert.ErrorIs(t, err, refused)
+		assert.Equal(t, []string{"claude"}, asked.asked)
+		assert.Empty(t, *f.events)
+	})
+
+	t.Run("a new connection for sign-in asks nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		f.pool.EXPECT().GetIDPConnection(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+		f.tx.EXPECT().CreateIDPConnection(gomock.Any(), gomock.Any()).Return(nil)
+		asked := trustCheck{err: refused}
+
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"), asked.check)
+		require.NoError(t, err)
+		assert.Empty(t, asked.asked)
+	})
+
+	t.Run("a new name asks nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		stored := storedGoogleConnection()
+		f.pool.EXPECT().GetIDPConnection(gomock.Any(), gomock.Any()).Return(stored, nil)
+		f.expectLockedRead(stored)
+		f.tx.EXPECT().ReviseIDPConnection(gomock.Any(), gomock.Any()).Return(nil)
+		asked := trustCheck{err: refused}
+
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Renamed"), asked.check)
+		require.NoError(t, err)
+		assert.Empty(t, asked.asked)
+	})
+
+	// The slug lookup read the client this document names; a concurrent
+	// revision changed it since. What counts is the revision this one follows.
+	t.Run("the revision read in the transaction decides", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		current := storedGoogleConnection()
+		current.Document = otherClient
+		f.pool.EXPECT().GetIDPConnection(gomock.Any(), gomock.Any()).Return(storedGoogleConnection(), nil)
+		f.expectLockedRead(current)
+		asked := trustCheck{err: refused}
+
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"), asked.check)
+		assert.ErrorIs(t, err, refused)
+		assert.Equal(t, []string{"google"}, asked.asked)
+		assert.Empty(t, *f.events)
+	})
+
+	t.Run("a caller the check allows changes the client", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		stored := storedGoogleConnection()
+		f.pool.EXPECT().GetIDPConnection(gomock.Any(), gomock.Any()).Return(stored, nil)
+		f.expectLockedRead(stored)
+		f.tx.EXPECT().ReviseIDPConnection(gomock.Any(), gomock.Any()).Return(nil)
+		var asked trustCheck
+
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, otherClient, asked.check)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"google"}, asked.asked)
+	})
+}
+
 func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 	t.Parallel()
 
@@ -119,7 +211,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 			},
 		)
 
-		got, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"))
+		got, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"), nil)
 		require.NoError(t, err)
 		assert.True(t, got.Created)
 		assert.Equal(t, "idp_new", got.Connection.ID)
@@ -150,7 +242,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 			},
 		)
 
-		got, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Sign in with Google"))
+		got, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Sign in with Google"), nil)
 		require.NoError(t, err)
 		assert.False(t, got.Created)
 		assert.Equal(t, "idp_1", got.Connection.ID)
@@ -192,7 +284,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 				},
 			)
 
-			_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, tc.next)
+			_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, tc.next, nil)
 			require.NoError(t, err)
 			require.Len(t, *f.events, 1)
 			assert.JSONEq(t, tc.want, string((*f.events)[0].Payload))
@@ -217,7 +309,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 			},
 		)
 
-		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "B"))
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "B"), nil)
 		require.NoError(t, err)
 		require.Len(t, *f.events, 1)
 		assert.JSONEq(t, `{"revision_id":"connrev_3"}`, string((*f.events)[0].Payload))
@@ -235,7 +327,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		f.tx.EXPECT().ReviseIDPConnection(gomock.Any(), gomock.Any()).Return(nil)
 		f.expectLockedRead(storedGoogleConnection())
 
-		got, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"))
+		got, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"), nil)
 		require.NoError(t, err)
 		assert.False(t, got.Created)
 		assert.Equal(t, "idp_1", got.Connection.ID)
@@ -249,7 +341,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		f.tx.EXPECT().ReviseIDPConnection(gomock.Any(), gomock.Any()).
 			Return(database.NewUniqueError("idp_connection_revisions", "idp_connection_revisions_created_at", nil))
 
-		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"))
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"), nil)
 		assert.ErrorIs(t, err, domain.ErrIDPConnectionRevisionConflict())
 	})
 
@@ -267,7 +359,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		f.tx.EXPECT().ReviseIDPConnection(gomock.Any(), gomock.Any()).Return(nil)
 
 		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID,
-			withIDJAG(googleConnection("https://accounts.google.com", "Sign in with Google"), "https://accounts.google.com", "example.com"))
+			withIDJAG(googleConnection("https://accounts.google.com", "Sign in with Google"), "https://accounts.google.com", "example.com"), nil)
 		require.NoError(t, err)
 	})
 
@@ -285,7 +377,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 			f.tx.EXPECT().ReviseIDPConnection(gomock.Any(), gomock.Any()).Return(nil)
 			f.tx.EXPECT().RevokeIDPDelegations(gomock.Any(), idpProjectID, stored.ID, gomock.Any(), domain.DelegationRevokedReasonIDPRevised).Return(nil, nil)
 
-			_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, next)
+			_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, next, nil)
 			require.NoError(t, err)
 		})
 	}
@@ -303,7 +395,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 			Return(&database.ListResult[*domain.IDPConnection]{Items: []*domain.IDPConnection{stored, other}}, nil)
 
 		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID,
-			withIDJAG(googleConnection("https://accounts.google.com", "Google"), "https://accounts.google.com", "example.com"))
+			withIDJAG(googleConnection("https://accounts.google.com", "Google"), "https://accounts.google.com", "example.com"), nil)
 		assert.ErrorIs(t, err, domain.ErrIDPIssuerTaken())
 	})
 
@@ -318,7 +410,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		f.expectLockedRead(stored)
 
 		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID,
-			withIDJAG(googleConnection("https://accounts.google.com", "Google"), "https://accounts.google.com", "example.com"))
+			withIDJAG(googleConnection("https://accounts.google.com", "Google"), "https://accounts.google.com", "example.com"), nil)
 		assert.ErrorIs(t, err, domain.ErrIDPConnectionFieldImmutable(nil))
 	})
 
@@ -329,7 +421,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		f.tx.EXPECT().CreateIDPConnection(gomock.Any(), gomock.Any()).
 			Return(database.NewForeignKeyError("idp_connections", "fk_idp_connections_project", nil))
 
-		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"))
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"), nil)
 		assert.ErrorIs(t, err, domain.ErrIDPConnectionNotFound())
 		assert.Empty(t, *f.events)
 	})
@@ -340,7 +432,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		f.pool.EXPECT().GetIDPConnection(gomock.Any(), gomock.Any()).Return(storedGoogleConnection(), nil)
 		f.tx.EXPECT().LockIDPConnection(gomock.Any(), idpProjectID, "idp_1").Return(database.NewNoRowFoundError(nil))
 
-		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"))
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"), nil)
 		assert.ErrorIs(t, err, domain.ErrIDPConnectionNotFound())
 		assert.Empty(t, *f.events)
 	})
@@ -353,7 +445,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 
 		next := []byte(`{"slug":"google","protocol":"oidc","display_name":"Google","subject_claim":"oid",` +
 			`"oidc":{"issuer":"https://login.example.com","client_id":"id","client_secret":"${{ S }}","scopes":["openid"]}}`)
-		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, next)
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, next, nil)
 		require.ErrorIs(t, err, domain.ErrIDPConnectionFieldImmutable(nil))
 		var domErr domain.Error
 		require.ErrorAs(t, err, &domErr)
@@ -366,7 +458,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		f := newIDPConnectionFixture(t)
 
 		// protocol oidc without its oidc block
-		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, []byte(`{"slug":"google","protocol":"oidc","display_name":"Google"}`))
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, []byte(`{"slug":"google","protocol":"oidc","display_name":"Google"}`), nil)
 		require.ErrorIs(t, err, domain.ErrRequestInvalid())
 		var domErr domain.Error
 		require.ErrorAs(t, err, &domErr)
@@ -382,7 +474,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		const secret = "s3cr3t-pasted-value"
 		document := `{"slug":"google","protocol":"oidc","display_name":"Google",` +
 			`"oidc":{"issuer":"https://accounts.google.com","client_id":"id","client_secret":"` + secret + `","scopes":["openid"]}}`
-		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, []byte(document))
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, []byte(document), nil)
 		require.ErrorIs(t, err, domain.ErrRequestInvalid())
 		var domErr domain.Error
 		require.ErrorAs(t, err, &domErr)
@@ -418,7 +510,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 			t.Parallel()
 			f := newIDPConnectionFixture(t)
 
-			_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, []byte(tc.document))
+			_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, []byte(tc.document), nil)
 			var domErr domain.Error
 			require.ErrorAs(t, err, &domErr)
 			assert.Equal(t, tc.wantErr.Code, domErr.Code)
@@ -441,7 +533,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 			t.Parallel()
 			f := newIDPConnectionFixture(t)
 
-			_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, []byte(document))
+			_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, []byte(document), nil)
 			require.ErrorIs(t, err, domain.ErrRequestInvalid())
 			assert.Empty(t, *f.events)
 		})
@@ -457,7 +549,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 			`"oidc":{"issuer":"https://sso.example.com","client_id":"id","client_secret":"${{ S }}","scopes":["openid"],` +
 			`"authorization_endpoint":"https://sso.example.com/authorize","token_endpoint":"https://sso.example.com/token",` +
 			`"jwks_uri":"https://sso.example.com/keys","userinfo_endpoint":"https://sso.example.com/userinfo"}}`)
-		got, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, document)
+		got, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, document, nil)
 		require.NoError(t, err)
 		assert.True(t, got.Created)
 	})

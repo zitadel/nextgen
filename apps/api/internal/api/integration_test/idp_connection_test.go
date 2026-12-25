@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -562,4 +563,102 @@ func replaceSecretGrant(t *testing.T, project *domain.Project, scope domain.Auth
 	}
 	viewer.ApplyScope(scope)
 	require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), viewer))
+}
+
+// TestConnectionTrustNeedsAdmin pins ADR 094 §4 on both writers of a
+// connection: an editor adds one and changes its name and scopes, and only an
+// admin or the project secret changes its endpoints, its client or its
+// `id_jag` block.
+func TestConnectionTrustNeedsAdmin(t *testing.T) {
+	t.Parallel()
+	f := newIdpFixture(t)
+	person := func(t *testing.T, seed func(testing.TB, string, string) *domain.AuthzAssignment) idpFixture {
+		t.Helper()
+		userID := platformUser(t)
+		seed(t, f.project.ID, userID)
+		session := harness.CreateActiveSession(t, harness.EnsurePlatformProject(t).ID, userID)
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		client.SetToken(harness.AccessToken(t, session, helpers.APIAudience, "connection.read", "connection.write", "release.write"))
+		return idpFixture{project: f.project, client: client}
+	}
+	editor, admin := person(t, harness.SeedProjectEditor), person(t, harness.SeedProjectAdmin)
+	build := func(t *testing.T, f idpFixture, connection api.Connection) api.BuildReleaseRes {
+		t.Helper()
+		resp, err := f.client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
+			Bundle: api.ConfigurationBundle{Connections: []api.Connection{connection}},
+		}, api.BuildReleaseParams{ProjectID: f.projectID()})
+		require.NoError(t, err)
+		return resp
+	}
+	withOIDC := func(connection api.Connection, change func(*api.ConnectionOidc)) api.Connection {
+		oidc := connection.Oidc.Value
+		change(&oidc)
+		connection.Oidc = api.NewOptConnectionOidc(oidc)
+		return connection
+	}
+	ownEndpoints := func(oidc *api.ConnectionOidc) {
+		oidc.AuthorizationEndpoint = api.NewOptString("https://idp.example.com/authorize")
+		oidc.TokenEndpoint = api.NewOptString("https://idp.example.com/token")
+		oidc.UserinfoEndpoint = api.NewOptString("https://idp.example.com/userinfo")
+		oidc.JwksURI = api.NewOptString("https://idp.example.com/keys")
+	}
+	idjag := api.NewOptConnectionIDJag(api.ConnectionIDJag{Issuer: "https://idp.example.com", Domains: []string{"example.com"}})
+
+	// The editor's everyday changes, through both writers.
+	google := helpers.OIDCConnection("google")
+	created := editor.create(t, google)
+	google.DisplayName = "Google Workspace"
+	editor.revise(t, google)
+	google = withOIDC(google, func(oidc *api.ConnectionOidc) { oidc.Scopes = []string{"openid", "phone"} })
+	require.IsType(t, &api.BuildReleaseCreated{}, build(t, editor, google))
+	before := editor.revisionIDs(t, created.ID)
+	require.Len(t, before, 3)
+
+	trusting := google
+	trusting.IDJag = idjag
+	refused := map[string]api.Connection{
+		"another client":           withOIDC(google, func(oidc *api.ConnectionOidc) { oidc.ClientID = "other-client" }),
+		"its own endpoints":        withOIDC(google, ownEndpoints),
+		"an added id_jag block":    trusting,
+		"a new one with endpoints": withOIDC(helpers.OIDCConnection("okta"), ownEndpoints),
+		"a new one with an id_jag": {Slug: "claude", DisplayName: "Claude", IDJag: idjag},
+	}
+	for name, connection := range refused {
+		message := fmt.Sprintf(`"message":"connection \"%s\": the admin role on the project is needed`, connection.Slug)
+		published := editor.put(t, connection)
+		require.IsType(t, &api.PublishConnectionForbidden{}, published, "%s: %s", name, helpers.MustMarshal(t, published))
+		assert.Contains(t, helpers.MustMarshal(t, published), message)
+		built := build(t, editor, connection)
+		require.IsType(t, &api.BuildReleaseForbidden{}, built, "%s: %s", name, helpers.MustMarshal(t, built))
+		assert.Contains(t, helpers.MustMarshal(t, built), message)
+	}
+	assert.Equal(t, before, editor.revisionIDs(t, created.ID), "a refusal stores no revision")
+	assert.Len(t, f.queryOK(t, &api.QueryConnectionsRequest{}).Connections, 1, "nor a connection")
+
+	// An admin makes these changes with either writer.
+	admin.revise(t, refused["another client"])
+	require.IsType(t, &api.BuildReleaseCreated{}, build(t, admin, refused["its own endpoints"]))
+
+	// The editor's build goes back to the revision its first one pinned, which
+	// writes nothing.
+	after := editor.revisionIDs(t, created.ID)
+	require.Len(t, after, 5)
+	require.IsType(t, &api.BuildReleaseOK{}, build(t, editor, google))
+	assert.Equal(t, after, editor.revisionIDs(t, created.ID))
+
+	// The project secret is an admin too.
+	f.revise(t, refused["an added id_jag block"])
+}
+
+// revisionIDs are the ids of a connection's revisions, newest first.
+func (f idpFixture) revisionIDs(t *testing.T, id string) []string {
+	t.Helper()
+	resp := f.listRevisions(t, api.ListConnectionRevisionsParams{ConnectionID: id})
+	require.IsType(t, &api.ListConnectionRevisionsResponse{}, resp, helpers.MustMarshal(t, resp))
+	var ids []string
+	for _, revision := range resp.(*api.ListConnectionRevisionsResponse).Revisions {
+		ids = append(ids, revision.RevisionID)
+	}
+	return ids
 }

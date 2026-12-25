@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 )
@@ -97,6 +98,45 @@ func IDPConnectionImmutableFieldsChanged(stored, next []byte) ([]string, error) 
 		}
 	}
 	return changed, nil
+}
+
+// IDPConnectionTrustChanged reports whether next, written over stored, changes
+// whose word a connection takes for who a person is. Such a write needs the
+// project's admin role (ADR 094 §4). stored is nil for a new connection.
+//
+//   - The endpoints tell the connection's client who signed in. Nobody is
+//     linked to a new connection, so there only endpoints it names in place of
+//     its issuer's count.
+//   - The `id_jag` block names an issuer whose assertions stand for the
+//     project's users by their email, so it counts from the start.
+//
+// The rest, such as the name, the scopes and the claim mapping, shapes the
+// sign-in button and a new user. The issuer never changes
+// ([IDPConnectionImmutableFieldsChanged]).
+func IDPConnectionTrustChanged(stored, next []byte) (bool, error) {
+	type trust struct {
+		OIDC struct {
+			AuthorizationEndpoint string `json:"authorization_endpoint"`
+			TokenEndpoint         string `json:"token_endpoint"`
+			UserinfoEndpoint      string `json:"userinfo_endpoint"`
+			JWKSURI               string `json:"jwks_uri"`
+			ClientID              string `json:"client_id"`
+			ClientSecret          string `json:"client_secret"`
+		} `json:"oidc"`
+		IDJAG map[string]any `json:"id_jag"`
+	}
+	var before, after trust
+	if err := json.Unmarshal(next, &after); err != nil {
+		return false, err
+	}
+	if stored == nil {
+		// A document names all the endpoints or none (ErrIDPEndpointsPartial).
+		return after.IDJAG != nil || after.OIDC.AuthorizationEndpoint != "", nil
+	}
+	if err := json.Unmarshal(stored, &before); err != nil {
+		return false, err
+	}
+	return !reflect.DeepEqual(before, after), nil
 }
 
 var oidcDefaultSubjectClaim = "sub"

@@ -112,6 +112,11 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 // create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
 // Request a token with that scope. An empty kind needs no scope.
 //
+// A connection in the bundle that `publishConnection` (`POST /connections`) asks an admin of the
+// project for, such as one whose endpoints changed, asks for one here too. A caller who is no admin
+// answers `403` with `rel.permission_denied`, naming the connection. A revision the build reuses is no
+// write, so it asks no more than the editor role.
+//
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
 // (`POST /deployments`).
@@ -156,6 +161,11 @@ func (UnimplementedHandler) BuildPlatformRelease(ctx context.Context, req *Build
 // `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
 // create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
 // Request a token with that scope. An empty kind needs no scope.
+//
+// A connection in the bundle that `publishConnection` (`POST /connections`) asks an admin of the
+// project for, such as one whose endpoints changed, asks for one here too. A caller who is no admin
+// answers `403` with `rel.permission_denied`, naming the connection. A revision the build reuses is no
+// write, so it asks no more than the editor role.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -3910,6 +3920,14 @@ func (UnimplementedHandler) PublishBranding(ctx context.Context, req *Branding, 
 // `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
 // `subject_claim` to a different value than the one set during creation, the request is rejected.
 //
+// Some writes ask more than the editor role: an admin of the project ([ADR 094] §4). They are a
+// change to the endpoints or the client (`client_id`, `client_secret`) of a published connection, a
+// new connection that names its endpoints itself, and an `id_jag` block that is set, changed or
+// dropped. These decide whose word the project takes for who a person is. A caller who is no admin
+// answers `403 conn.permission_denied`. An editor still adds a connection whose endpoints come from
+// its issuer's discovery document, and changes the rest of one, such as its `display_name`, `scopes`
+// and `claim_mapping`.
+//
 // A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
 // its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
 // assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
@@ -3934,6 +3952,8 @@ func (UnimplementedHandler) PublishBranding(ctx context.Context, req *Branding, 
 // A refused document stores nothing, and on a revise the current revision stays unchanged.
 //
 // POST /projects/{project_id}/connections
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) PublishConnection(ctx context.Context, req *PublishConnectionRequest, params PublishConnectionParams) (r PublishConnectionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -4039,6 +4059,14 @@ func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Br
 // `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
 // `subject_claim` to a different value than the one set during creation, the request is rejected.
 //
+// Some writes ask more than the editor role: an admin of the project ([ADR 094] §4). They are a
+// change to the endpoints or the client (`client_id`, `client_secret`) of a published connection, a
+// new connection that names its endpoints itself, and an `id_jag` block that is set, changed or
+// dropped. These decide whose word the project takes for who a person is. A caller who is no admin
+// answers `403 conn.permission_denied`. An editor still adds a connection whose endpoints come from
+// its issuer's discovery document, and changes the rest of one, such as its `display_name`, `scopes`
+// and `claim_mapping`.
+//
 // A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
 // its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
 // assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
@@ -4066,6 +4094,8 @@ func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Br
 // the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/connections
+//
+// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) PublishPlatformConnection(ctx context.Context, req *PublishConnectionRequest) (r PublishPlatformConnectionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }

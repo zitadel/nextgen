@@ -35,6 +35,10 @@
 > operation, so `idp.write` becomes a secret scope for every `publishIdp`
 > call.
 
+> **Amendment (2026-12-25, proposed):** §4's rule covers a connection's
+> endpoints, its client and its `id_jag` block, so `publishConnection` and
+> `buildRelease` ask `admin` for a write that changes them (§4, §5).
+
 ## Context
 
 Zitadel's workload lives in projects: each one holds its own users, teams,
@@ -243,6 +247,22 @@ holds at least that role there, and, when the target holds
     path. The catalog's `user.write` row already warns that an editor
     changing identifiers is safe only while no sign-in trusts the email
     alone; this closes it before `magic_link` or `otp` arrive.
+  - a connection, when a write changes whose word it takes for who a person
+    is (`domain.IDPConnectionTrustChanged`; amended on 2026-12-25, proposed):
+    - a change to the endpoints or the client of a published connection;
+    - a new connection that names its endpoints itself. One whose endpoints
+      come from its issuer's discovery document stays with `editor`: nobody
+      is linked to it yet, and its issuer never changes;
+    - an `id_jag` block that is set, changed or dropped, since it finds users
+      by their email.
+
+    The rest of a connection, such as its name, scopes and claim mapping,
+    stays with `editor`, and so do pinning or reusing an earlier revision and
+    `setVariables`. A test sorts every property of a connection into one of
+    the two. The write has no target user, so it asks `admin` and no cover
+    check. `publishConnection` and `buildRelease` ask it in the write's
+    transaction, against the revision the write follows
+    (`service.ConnectionTrustCheck`).
 - **How it is computed.** The target's roles are what `listMyProjects` would
   answer for the target: their direct grants, their team grants and their
   owning-team memberships, with the role each gives. The caller must hold at
@@ -414,7 +434,7 @@ What this opens to a person, a PAT and a machine identity, each at its gate:
 |---|---|---|
 | `querySessions`, `getSession`, `revokeSession` | §3 | `revokeSession` destructive |
 | `listIdpRevisions`, `listProjectPreviews`, `listDeploymentVariables` | `viewer` | — |
-| `publishBranding`, `publishFlowDefinition`, `publishIdp`, `publishPolicy`, `publishSchema`, `createRelease`, `buildRelease` | `editor`; on the platform project, operators only (below) | — |
+| `publishBranding`, `publishFlowDefinition`, `publishIdp`, `publishPolicy`, `publishSchema`, `createRelease`, `buildRelease` | `editor`, and `admin` for the changes to a connection §4 lists; on the platform project, operators only (below) | — |
 | `removeProjectPreview` | `editor` (`whyPreviewRemoval`) | destructive |
 | `setVariables`, `deleteVariable` | `editor` | takes a secret |
 | `publishApplication` | `editor`; on the platform project, operators only (below) | returns a secret |

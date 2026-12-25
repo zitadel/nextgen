@@ -20,7 +20,9 @@ import (
 // request's IP and user agent (TestEventsAnswerTheRequestClientToAdminsOnly).
 // ADR 094 §4's cover check, which compares the caller's grants with the
 // target's on every project, is pinned in cover_internal_test.go and, against
-// each dialect, in integration_test/cover_test.go.
+// each dialect, in integration_test/cover_test.go. Its admin check for a
+// connection is asked inside the service's write, so it is pinned in
+// integration_test (TestConnectionTrustNeedsAdmin).
 
 // gateAnswer is how the gate's Check answers before a later check.
 type gateAnswer int

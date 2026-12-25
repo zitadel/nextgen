@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
@@ -25,7 +26,7 @@ func (h *Handler) PublishConnection(ctx context.Context, req *api.PublishConnect
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to encode identity provider connection")
 	}
-	result, err := h.idpConnectionService.CreateOrRevise(ctx, string(params.ProjectID), document)
+	result, err := h.idpConnectionService.CreateOrRevise(ctx, string(params.ProjectID), document, connectionTrustCheck(string(params.ProjectID), idpAccess))
 	if de, ok := errors.AsType[domain.Error](err); ok && de.Code == idpEndpointsPartialCode {
 		// The engine refuses this at sign-in too, where it is the server's
 		// fault. Only here is it the author's, so only here is it a 400.
@@ -46,6 +47,21 @@ func (h *Handler) PublishConnection(ctx context.Context, req *api.PublishConnect
 	}
 	revised := api.PublishConnectionOK(resp)
 	return &revised, nil
+}
+
+// connectionTrustCheck asks admin on the project for a write that changes
+// whose word a connection takes for who a person is (ADR 094 §4): the gate
+// before it asked editor, which writes the rest of a connection. res is what
+// the operation refuses as: a connection, or a release.
+func connectionTrustCheck(projectID string, res resourceAccess) service.ConnectionTrustCheck {
+	return func(ctx context.Context, stmts service.AuthzResolverStatements, slug string) error {
+		err := requireProjectAccess(ctx, stmts, projectID, res, opAdminWrite)
+		if denied := res.denied(); errors.Is(err, denied) {
+			return denied.WithMessage(fmt.Sprintf(
+				"connection %q: the admin role on the project is needed to name or change its endpoints, to change its client, or to set, change or drop its `id_jag` block", slug))
+		}
+		return err
+	}
 }
 
 // Connection reads resolve the path id through the resource scope index in

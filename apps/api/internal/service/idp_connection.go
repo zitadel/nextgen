@@ -42,8 +42,32 @@ type ListIDPConnectionsOutput struct {
 	NextPageToken string
 }
 
+// ConnectionTrustCheck is asked before a write that changes whose word the
+// connection slug takes for who a person is
+// ([domain.IDPConnectionTrustChanged]); its error refuses the write (ADR 094
+// §4). It runs in the write's transaction and reads through its statements, so
+// it decides on the revision the write follows. nil asks nothing: the server
+// writes for itself.
+type ConnectionTrustCheck func(ctx context.Context, stmts AuthzResolverStatements, slug string) error
+
+// ask runs the check when next, written over stored, needs it. stored is nil
+// for a new connection.
+func (check ConnectionTrustCheck) ask(ctx context.Context, stmts AuthzResolverStatements, slug string, stored, next []byte) error {
+	if check == nil {
+		return nil
+	}
+	changed, err := domain.IDPConnectionTrustChanged(stored, next)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to compare identity provider documents")
+	}
+	if !changed {
+		return nil
+	}
+	return check(ctx, stmts, slug)
+}
+
 type IDPConnectionService interface {
-	CreateOrRevise(ctx context.Context, projectID string, document []byte) (*CreateIDPConnectionOutput, error)
+	CreateOrRevise(ctx context.Context, projectID string, document []byte, check ConnectionTrustCheck) (*CreateIDPConnectionOutput, error)
 	Get(ctx context.Context, projectID, id string) (*domain.IDPConnection, error)
 	GetRevision(ctx context.Context, projectID, revisionID string) (*domain.IDPConnection, error)
 	List(ctx context.Context, input ListIDPConnectionsInput) (*ListIDPConnectionsOutput, error)
@@ -61,7 +85,8 @@ func NewIDPConnectionService(v2Pool *DB, schemas BuiltinSchemaProvider) *idpConn
 
 // CreateOrRevise stores document as a new connection when its slug is new in
 // the project, and as a new revision of the existing connection otherwise.
-func (s *idpConnectionService) CreateOrRevise(ctx context.Context, projectID string, document []byte) (_ *CreateIDPConnectionOutput, err error) {
+// check is asked where the write needs it.
+func (s *idpConnectionService) CreateOrRevise(ctx context.Context, projectID string, document []byte, check ConnectionTrustCheck) (_ *CreateIDPConnectionOutput, err error) {
 	ctx, end := startSpan(ctx, "IDPConnectionService.CreateOrRevise")
 	defer end(&err)
 
@@ -72,7 +97,7 @@ func (s *idpConnectionService) CreateOrRevise(ctx context.Context, projectID str
 
 	existing, err := s.get(ctx, projectID, domain.IDPConnectionFieldSlug, slug)
 	if err == nil {
-		return s.reviseByID(ctx, projectID, existing.ID, document)
+		return s.reviseByID(ctx, projectID, existing.ID, document, check)
 	}
 	if !errors.Is(err, domain.ErrIDPConnectionNotFound()) {
 		return nil, err
@@ -80,7 +105,7 @@ func (s *idpConnectionService) CreateOrRevise(ctx context.Context, projectID str
 
 	entity := &domain.IDPConnection{ProjectID: projectID, Slug: slug, Document: document}
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		return s.create(ctx, tx.Statements(), entity)
+		return s.create(ctx, tx.Statements(), entity, check)
 	})
 	if err == nil {
 		return &CreateIDPConnectionOutput{Connection: entity, Created: true}, nil
@@ -94,22 +119,22 @@ func (s *idpConnectionService) CreateOrRevise(ctx context.Context, projectID str
 	if err != nil {
 		return nil, err
 	}
-	return s.reviseByID(ctx, projectID, existing.ID, document)
+	return s.reviseByID(ctx, projectID, existing.ID, document, check)
 }
 
 // resolveOrCreate writes a validated document on stmts. When a connection with
 // slug already exists and its document matches, that revision is returned
 // without writing. Callers must have validated document already.
-func (s *idpConnectionService) resolveOrCreate(ctx context.Context, stmts AllStatements, projectID, slug string, document []byte) (*CreateIDPConnectionOutput, error) {
+func (s *idpConnectionService) resolveOrCreate(ctx context.Context, stmts AllStatements, projectID, slug string, document []byte, check ConnectionTrustCheck) (*CreateIDPConnectionOutput, error) {
 	existing, err := stmts.GetIDPConnection(ctx, idpConnectionBy(projectID, domain.IDPConnectionFieldSlug, slug))
 	if err == nil {
-		return s.resolveExistingIDP(ctx, stmts, existing, document)
+		return s.resolveExistingIDP(ctx, stmts, existing, document, check)
 	}
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
 		return nil, domain.ErrInternal(err).WithMessage("failed to look up identity provider connection")
 	}
 	entity := &domain.IDPConnection{ProjectID: projectID, Slug: slug, Document: document}
-	if err := s.create(ctx, stmts, entity); err != nil {
+	if err := s.create(ctx, stmts, entity, check); err != nil {
 		if errors.Is(err, errIDPSlugTaken) {
 			// Another caller won the slug; reuse or revise through the same
 			// locked path so content reuse and event deltas stay correct.
@@ -117,7 +142,7 @@ func (s *idpConnectionService) resolveOrCreate(ctx context.Context, stmts AllSta
 			if getErr != nil {
 				return nil, getErr
 			}
-			return s.resolveExistingIDP(ctx, stmts, existing, document)
+			return s.resolveExistingIDP(ctx, stmts, existing, document, check)
 		}
 		return nil, err
 	}
@@ -133,6 +158,7 @@ func (s *idpConnectionService) resolveExistingIDP(
 	stmts AllStatements,
 	existing *domain.IDPConnection,
 	document []byte,
+	check ConnectionTrustCheck,
 ) (*CreateIDPConnectionOutput, error) {
 	match, err := matchingIDPRevision(ctx, stmts, existing, document)
 	if err != nil {
@@ -155,7 +181,7 @@ func (s *idpConnectionService) resolveExistingIDP(
 	if same {
 		return &CreateIDPConnectionOutput{Connection: current}, nil
 	}
-	entity, err := s.revise(ctx, stmts, current, document)
+	entity, err := s.revise(ctx, stmts, current, document, check)
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +274,10 @@ func (s *idpConnectionService) validate(document []byte) (string, error) {
 
 // create inserts entity and emits its created event on stmts. The issuer of
 // an `id_jag` block must be one no other connection of the project trusts.
-func (s *idpConnectionService) create(ctx context.Context, stmts AllStatements, entity *domain.IDPConnection) error {
+func (s *idpConnectionService) create(ctx context.Context, stmts AllStatements, entity *domain.IDPConnection, check ConnectionTrustCheck) error {
+	if err := check.ask(ctx, stmts, entity.Slug, nil, entity.Document); err != nil {
+		return err
+	}
 	if err := idjagIssuerFree(ctx, stmts, entity); err != nil {
 		return err
 	}
@@ -289,7 +318,7 @@ func mapIDPCreateError(err error) error {
 // concurrent revisions could both read the same newest revision (a plain
 // read does not wait at READ COMMITTED), and the later one would compute its
 // delta against a revision that is no longer the one it follows.
-func (s *idpConnectionService) reviseByID(ctx context.Context, projectID, id string, document []byte) (*CreateIDPConnectionOutput, error) {
+func (s *idpConnectionService) reviseByID(ctx context.Context, projectID, id string, document []byte, check ConnectionTrustCheck) (*CreateIDPConnectionOutput, error) {
 	var entity *domain.IDPConnection
 	err := s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
@@ -303,7 +332,7 @@ func (s *idpConnectionService) reviseByID(ctx context.Context, projectID, id str
 		if err != nil {
 			return err
 		}
-		entity, err = s.revise(ctx, stmts, current, document)
+		entity, err = s.revise(ctx, stmts, current, document, check)
 		return err
 	})
 	if err != nil {
@@ -321,13 +350,16 @@ func (s *idpConnectionService) reviseByID(ctx context.Context, projectID, id str
 }
 
 // revise appends document as a new revision of current on stmts.
-func (s *idpConnectionService) revise(ctx context.Context, stmts AllStatements, current *domain.IDPConnection, document []byte) (*domain.IDPConnection, error) {
+func (s *idpConnectionService) revise(ctx context.Context, stmts AllStatements, current *domain.IDPConnection, document []byte, check ConnectionTrustCheck) (*domain.IDPConnection, error) {
 	changed, err := domain.IDPConnectionImmutableFieldsChanged(current.Document, document)
 	if err != nil {
 		return nil, err
 	}
 	if len(changed) > 0 {
 		return nil, domain.ErrIDPConnectionFieldImmutable(map[string][]string{"fields": changed})
+	}
+	if err := check.ask(ctx, stmts, current.Slug, current.Document, document); err != nil {
+		return nil, err
 	}
 	previous, err := domain.ParseIDJAGConnection(current.ID, current.Document)
 	if err != nil {

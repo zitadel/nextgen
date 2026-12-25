@@ -67,6 +67,7 @@ func (h *Handler) BuildRelease(ctx context.Context, req *api.BuildReleaseRequest
 	if err != nil {
 		return nil, err
 	}
+	input.ConnectionTrust = connectionTrustCheck(projectID, releaseAccess)
 
 	result, err := h.releaseService.Build(ctx, input)
 	if err != nil {

@@ -22735,18 +22735,18 @@ func (m *MockIDPConnectionService) EXPECT() *MockIDPConnectionServiceMockRecorde
 }
 
 // CreateOrRevise mocks base method.
-func (m *MockIDPConnectionService) CreateOrRevise(ctx context.Context, projectID string, document []byte) (*service.CreateIDPConnectionOutput, error) {
+func (m *MockIDPConnectionService) CreateOrRevise(ctx context.Context, projectID string, document []byte, check service.ConnectionTrustCheck) (*service.CreateIDPConnectionOutput, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CreateOrRevise", ctx, projectID, document)
+	ret := m.ctrl.Call(m, "CreateOrRevise", ctx, projectID, document, check)
 	ret0, _ := ret[0].(*service.CreateIDPConnectionOutput)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // CreateOrRevise indicates an expected call of CreateOrRevise.
-func (mr *MockIDPConnectionServiceMockRecorder) CreateOrRevise(ctx, projectID, document any) *MockIDPConnectionServiceCreateOrReviseCall {
+func (mr *MockIDPConnectionServiceMockRecorder) CreateOrRevise(ctx, projectID, document, check any) *MockIDPConnectionServiceCreateOrReviseCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOrRevise", reflect.TypeOf((*MockIDPConnectionService)(nil).CreateOrRevise), ctx, projectID, document)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateOrRevise", reflect.TypeOf((*MockIDPConnectionService)(nil).CreateOrRevise), ctx, projectID, document, check)
 	return &MockIDPConnectionServiceCreateOrReviseCall{Call: call}
 }
 
@@ -22762,13 +22762,13 @@ func (c *MockIDPConnectionServiceCreateOrReviseCall) Return(arg0 *service.Create
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockIDPConnectionServiceCreateOrReviseCall) Do(f func(context.Context, string, []byte) (*service.CreateIDPConnectionOutput, error)) *MockIDPConnectionServiceCreateOrReviseCall {
+func (c *MockIDPConnectionServiceCreateOrReviseCall) Do(f func(context.Context, string, []byte, service.ConnectionTrustCheck) (*service.CreateIDPConnectionOutput, error)) *MockIDPConnectionServiceCreateOrReviseCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockIDPConnectionServiceCreateOrReviseCall) DoAndReturn(f func(context.Context, string, []byte) (*service.CreateIDPConnectionOutput, error)) *MockIDPConnectionServiceCreateOrReviseCall {
+func (c *MockIDPConnectionServiceCreateOrReviseCall) DoAndReturn(f func(context.Context, string, []byte, service.ConnectionTrustCheck) (*service.CreateIDPConnectionOutput, error)) *MockIDPConnectionServiceCreateOrReviseCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

@@ -61,6 +61,9 @@ type BuildReleaseInput struct {
 	Message         *string
 	GitSHA          *string
 	GitDirty        bool
+	// ConnectionTrust is asked for each connection of the bundle whose write
+	// needs it.
+	ConnectionTrust ConnectionTrustCheck
 }
 
 type preparedIDP struct {
@@ -196,7 +199,7 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			content.FlowDefinitions = append(content.FlowDefinitions, definition)
 		}
 		for _, idp := range preparedIDPs {
-			connection, err := s.idps.resolveOrCreate(ctx, stmts, input.ProjectID, idp.slug, idp.document)
+			connection, err := s.idps.resolveOrCreate(ctx, stmts, input.ProjectID, idp.slug, idp.document, input.ConnectionTrust)
 			if err != nil {
 				return err
 			}

@@ -16,7 +16,7 @@ func ResolveExistingIDP(
 	existing *domain.IDPConnection,
 	document []byte,
 ) (*CreateIDPConnectionOutput, error) {
-	return s.resolveExistingIDP(ctx, stmts, existing, document)
+	return s.resolveExistingIDP(ctx, stmts, existing, document, nil)
 }
 
 func ResolveOrCreateIDP(
@@ -26,7 +26,7 @@ func ResolveOrCreateIDP(
 	projectID, slug string,
 	document []byte,
 ) (*CreateIDPConnectionOutput, error) {
-	return s.resolveOrCreate(ctx, stmts, projectID, slug, document)
+	return s.resolveOrCreate(ctx, stmts, projectID, slug, document, nil)
 }
 
 func NewIDPConnectionServiceForTest(v2Pool *DB, schemas BuiltinSchemaProvider) *idpConnectionService {

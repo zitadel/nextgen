@@ -26,6 +26,17 @@ post:
     revision updates `subject_claim` to a different value than the one set
     during creation, the request is rejected.
 
+    Some writes ask more than the editor role: an admin of the project
+    ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4).
+    They are a change to the endpoints or the client (`client_id`,
+    `client_secret`) of a published connection, a new connection that names
+    its endpoints itself, and an `id_jag` block that is set, changed or
+    dropped. These decide whose word the project takes for who a person is. A
+    caller who is no admin answers `403 conn.permission_denied`. An editor
+    still adds a connection whose endpoints come from its issuer's discovery
+    document, and changes the rest of one, such as its `display_name`,
+    `scopes` and `claim_mapping`.
+
     A connection signs people in, trusts an issuer for Cross App Access, or
     both. `protocol` `oidc` with its `oidc` block is a connection
     users sign in with. An `id_jag` block trusts an issuer of identity

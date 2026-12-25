@@ -84,7 +84,7 @@ func (m trustedPlatformMember) trust(t *testing.T, projectID string, enabled boo
 		"id_jag":       map[string]any{"issuer": m.issuer, "domains": domains, "enabled": enabled},
 	})
 	require.NoError(t, err)
-	out, err := harness.EnsureIDPConnectionService(t).CreateOrRevise(middleware.WithCorrelation(t.Context()), projectID, document)
+	out, err := harness.EnsureIDPConnectionService(t).CreateOrRevise(middleware.WithCorrelation(t.Context()), projectID, document, nil)
 	require.NoError(t, err)
 	return out.Connection.ID
 }
