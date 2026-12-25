@@ -431,16 +431,12 @@ curl -fsS -H "Authorization: Bearer $CRON_SECRET" \
   "$PREVIEW_URL/cron/events-retention"
 ```
 
-A retention purge that exceeds 4½ minutes rolls back. For repeated timeouts,
-verify the target and [retention window](../quick-start/configuration.md#audit-event-retention).
-With the default 30 days, run as the server role in batches until zero rows
-are deleted.
-
-```sql
-DELETE FROM zitadel_nextgen.events WHERE (project_id, id) IN (
-  SELECT project_id, id FROM zitadel_nextgen.events
-  WHERE created_at < now() - interval '30 days' LIMIT 50000);
-```
+A retention purge deletes in batches of 10,000 events, each committed on its
+own. One that exceeds 4½ minutes answers 500 and keeps what it deleted
+(`deleted` on the log line); the next run goes on from there. Of two
+purges at once, one can answer 200 while the other still deletes. For repeated
+timeouts, verify the target and
+[retention window](../quick-start/configuration.md#audit-event-retention).
 
 ## Observability and alerting
 

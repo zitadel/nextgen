@@ -1531,9 +1531,10 @@ type EventStatements interface {
 	// (events.ScanEach): how a filter no index holds is tried over a bounded
 	// number of rows.
 	ScanEvents(ctx context.Context, within *database.ListOptions[domain.EventField], match database.Filter[domain.EventField]) ([]events.Scanned, error)
-	// DeleteEventsOlderThan removes events with created_at before cutoff across
-	// all projects (retention job; includes orphaned project_id rows).
-	DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time) (int64, error)
+	// DeleteEventsOlderThan removes up to limit events with created_at before
+	// cutoff across all projects (retention job; includes orphaned project_id
+	// rows).
+	DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (int64, error)
 	EnsureEventSink(ctx context.Context, sink *domain.EventSink) error
 	// GetEventSinkCursor returns (nil, nil) when no cursor row exists.
 	GetEventSinkCursor(ctx context.Context, sinkID, projectID string) (*domain.EventSinkCursor, error)
