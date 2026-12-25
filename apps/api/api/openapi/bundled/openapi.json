@@ -41450,7 +41450,7 @@
           },
           "target_project_id": {
             "type": "string",
-            "description": "The project the request acted on, set only on events from an API request\n(`request.api`) whose caller belongs to another project. Such an event\nis in the caller's own project, so this names whose data it was about.\n"
+            "description": "The project the request named, set only on events from an API request\n(`request.api`) whose caller belongs to another project and may know\nthat this one exists. The event is in the caller's own project, so this\nsays which project's data it was about. A search over several projects\nnames none.\n"
           },
           "trace_id": {
             "type": "string",

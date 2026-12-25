@@ -386,6 +386,17 @@ func TestEventToAPI_RequestAPIInvokedByMCP(t *testing.T) {
 	assert.Equal(t, middleware.InvokedByMCP, invokedBy)
 }
 
+func TestEventToAPI_RequestAPITargetProject(t *testing.T) {
+	t.Parallel()
+	meta, err := json.Marshal(domain.EventMetadata{TargetProjectID: "proj_customer"})
+	require.NoError(t, err)
+	got, err := eventToAPI(requestAPIEvent(t, meta))
+	require.NoError(t, err)
+	v, ok := got.GetRequestAPIEvent()
+	require.True(t, ok)
+	assert.Equal(t, "proj_customer", v.Metadata.Value.TargetProjectID.Value)
+}
+
 // invoked_by is an open string: a value this server does not record today
 // still maps, so a later surface does not break a reader built from this spec.
 func TestEventToAPI_RequestAPIInvokedByKeepsAnUnknownValue(t *testing.T) {

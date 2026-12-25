@@ -23,6 +23,9 @@ const (
 	// maxEventMCPClientBytes bounds each of the clientInfo fields and the
 	// revision an MCP client sends, which it chooses.
 	maxEventMCPClientBytes = 256
+	// maxEventTargetProjectBytes bounds the project a path or query names. A
+	// platform admin may ask for one that does not exist.
+	maxEventTargetProjectBytes = 256
 )
 
 type statusCapturingWriter struct {
@@ -116,7 +119,7 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		ev.OperationID, ev.StatusClass = request.Indexed()
 		invokedBy := middleware.InvokedByFromContext(r.Context())
 		mcp := mcpFromRequest(r)
-		target := targetProjectFromContext(r.Context())
+		target := boundHeader(targetProjectFromContext(r.Context()), maxEventTargetProjectBytes)
 		if c := clientFromRequest(r); c != nil || traceID != "" || invokedBy != "" || mcp != nil || target != "" {
 			if meta, err := withObserved(ev.Metadata, c, traceID, invokedBy, mcp, target); err == nil {
 				ev.Metadata = meta

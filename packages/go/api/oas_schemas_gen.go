@@ -43229,9 +43229,9 @@ type EventMetadata struct {
 	// What authorized the request, when it was not a role on the event's project. Every event of such a
 	// request carries it.
 	Authorization OptEventMetadataAuthorization `json:"authorization"`
-	// The project the request acted on, set only on events from an API request (`request.api`) whose
-	// caller belongs to another project. Such an event is in the caller's own project, so this names whose
-	// data it was about.
+	// The project the request named, set only on events from an API request (`request.api`) whose caller
+	// belongs to another project and may know that this one exists. The event is in the caller's own
+	// project, so this says which project's data it was about. A search over several projects names none.
 	TargetProjectID OptString `json:"target_project_id"`
 	// The OpenTelemetry trace ID of the request, set only on events from an API request (`request.api`)
 	// whose trace was sampled. It leads from the event to the request's trace in the operator's tracing

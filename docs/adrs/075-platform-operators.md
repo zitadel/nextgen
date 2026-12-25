@@ -159,7 +159,10 @@ any actor, so a customer can tell an operator's change from their own team's.
 The request's `request.api` event lands in the operator's home project and
 carries the same block. Operator reads are not yet recorded in the customer's
 stream. Until they are, `metadata.target_project_id` of the `request.api`
-event names the project a request from another project's user acted on.
+event says which project it was: the one in the request's path, or the one a
+search names, when it is not the actor's and the actor may know it. A refused
+request has it too. A search over all of an actor's projects, the project
+lists and a request answered as not found name none.
 
 ### 6. Discovery is access-based enumeration
 
