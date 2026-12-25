@@ -205,6 +205,7 @@ func (r *refusingInserter) InsertEvents(ctx context.Context, events []*domain.Ev
 
 // A batch that fails is written one event at a time.
 func TestRequestBuffer_AFailedBatchIsWrittenOneByOne(t *testing.T) {
+	logs := captureLogs(t)
 	ins := &refusingInserter{project: "proj_refused"}
 	buf := NewRequestBuffer(ins, RequestBufferConfig{BatchSize: 5, Capacity: 100, MaxAge: time.Hour})
 	defer buf.Close()
@@ -222,6 +223,8 @@ func TestRequestBuffer_AFailedBatchIsWrittenOneByOne(t *testing.T) {
 	assert.Equal(t, uint64(4), buf.Flushed())
 	_, stored := ins.state()
 	assert.Equal(t, 4, stored)
+	require.Eventually(t, func() bool { return strings.Contains(logs.String(), "dropping after retries") }, 2*time.Second, 10*time.Millisecond)
+	assert.NotContains(t, logs.String(), "no event was lost")
 }
 
 // The last attempt for the batch may be the one the database committed: each
@@ -239,7 +242,7 @@ func TestRequestBuffer_DuplicatesAfterTheLastAttemptAreWritten(t *testing.T) {
 	assert.Equal(t, uint64(0), buf.Dropped())
 	_, stored := ins.state()
 	assert.Equal(t, 2, stored)
-	require.Eventually(t, func() bool { return strings.Contains(logs.String(), "written one at a time") }, 2*time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return strings.Contains(logs.String(), "no event was lost") }, 2*time.Second, 10*time.Millisecond)
 	assert.Contains(t, logs.String(), `"first_error":"connection reset"`)
 }
 
