@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -42,8 +43,8 @@ func NewTurnstileVerifier(client *http.Client, verifyURL string) *TurnstileVerif
 }
 
 // Verify spends the token. A token Cloudflare refuses is
-// [domain.ErrSignUpCaptchaRefused]; a provider that cannot be asked is a
-// server fault, so a sign-up is never let through unchecked.
+// [domain.ErrSignUpCaptchaRefused]; a provider that cannot be asked, or fails
+// to answer, is a server fault, so a sign-up is never let through unchecked.
 func (v *TurnstileVerifier) Verify(ctx context.Context, secret domain.Secret, token, remoteIP string) error {
 	if token == "" {
 		return domain.ErrSignUpCaptchaRefused(errors.New("no captcha token"))
@@ -71,10 +72,13 @@ func (v *TurnstileVerifier) Verify(ctx context.Context, secret domain.Secret, to
 	if err := json.NewDecoder(res.Body).Decode(&answer); err != nil {
 		return domain.ErrInternal(err).WithMessage("The captcha provider's answer could not be read.")
 	}
+	reason := fmt.Errorf("turnstile: status %d: %s", res.StatusCode, strings.Join(answer.ErrorCodes, ", "))
+	if res.StatusCode >= http.StatusInternalServerError || slices.Contains(answer.ErrorCodes, "internal-error") {
+		return domain.ErrInternal(reason).WithMessage("The captcha provider could not check the token.")
+	}
 	if answer.Success {
 		return nil
 	}
-	reason := fmt.Errorf("turnstile: %s", strings.Join(answer.ErrorCodes, ", "))
 	for _, code := range answer.ErrorCodes {
 		// Cloudflare refusing our key says nothing about the visitor.
 		if strings.HasSuffix(code, "-input-secret") {
