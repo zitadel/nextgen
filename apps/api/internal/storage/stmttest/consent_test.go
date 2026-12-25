@@ -315,6 +315,59 @@ func TestConsentStatements_RevokeEndsTheGrantOfARedemptionInFlight(t *testing.T)
 	})
 }
 
+// Ending what a client holds for a person ends its grants and its unredeemed
+// codes, and says how many grants that were. The consent stays, and so does
+// what another client or another person holds.
+func TestConsentStatements_EndClientGrants(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureConsentUsers(t, d)
+		at := authRequestNow()
+		consent := putConsent(t, d, projectID, consentUser, "client_1", consentAPI, at, "user.read")
+		grant := func(userID, clientID string) domain.RefreshGrant {
+			g := domain.RefreshGrant{
+				ProjectID: projectID, TokenID: "tkn_1", ClientID: clientID, UserID: userID,
+				SessionID: "sess_1", ExpiresAt: at.Add(time.Hour),
+			}
+			require.NoError(t, d.stmts.CreateRefreshGrant(t.Context(), &g))
+			return g
+		}
+		ended := []domain.RefreshGrant{grant(consentUser, "client_1"), grant(consentUser, "client_1")}
+		kept := []domain.RefreshGrant{grant(consentUser, "client_2"), grant(consentOther, "client_1")}
+		code := func(userID, value string) domain.AuthRequest {
+			r := createAuthRequestIn(t, d, projectID)
+			setCode(&r, value)
+			r.UserID = userID
+			require.NoError(t, d.stmts.SetAuthRequestCode(t.Context(), &r, at))
+			return r
+		}
+		endedCode, keptCode := code(consentUser, "code-ended"), code(consentOther, "code-kept")
+
+		grants, err := d.stmts.EndClientGrants(t.Context(), projectID, consentUser, "client_1")
+		require.NoError(t, err)
+		assert.Equal(t, int64(2), grants)
+
+		for _, g := range ended {
+			_, err = d.stmts.GetRefreshGrant(t.Context(), projectID, g.ID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+		}
+		for _, g := range kept {
+			_, err = d.stmts.GetRefreshGrant(t.Context(), projectID, g.ID)
+			assert.NoError(t, err, "%s of %s", g.ClientID, g.UserID)
+		}
+		_, err = d.stmts.RedeemAuthRequestCode(t.Context(), projectID, endedCode.CodeHash)
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+		_, err = d.stmts.RedeemAuthRequestCode(t.Context(), projectID, keptCode.CodeHash)
+		assert.NoError(t, err)
+		got, err := d.stmts.GetConsent(t.Context(), projectID, consentUser, "client_1", consentAPI)
+		require.NoError(t, err)
+		assert.Equal(t, &consent, got)
+
+		grants, err = d.stmts.EndClientGrants(t.Context(), projectID, consentUser, "client_1")
+		require.NoError(t, err, "a client that holds nothing is no error")
+		assert.Zero(t, grants)
+	})
+}
+
 // Ending a person's grants ends every grant and unredeemed code of theirs,
 // a client's that never asked for consent included, and every consent.
 // Another person's stay.

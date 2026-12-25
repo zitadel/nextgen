@@ -196,4 +196,15 @@ func scanAuthRequest(row pgx.CollectableRow) (*domain.AuthRequest, error) {
 	return &request, nil
 }
 
+// deleteAuthRequestsExpiredBeforeStmt names its rows by ctid, which leaves the
+// planner no join of the whole table with the few rows to delete.
+const deleteAuthRequestsExpiredBeforeStmt = `DELETE FROM zitadel_nextgen.auth_requests WHERE ctid = ANY(ARRAY(` +
+	`SELECT ctid FROM zitadel_nextgen.auth_requests WHERE expires_at < $1 ORDER BY expires_at LIMIT $2))`
+
+// DeleteAuthRequestsExpiredBefore implements [service.AuthRequestStatements].
+func (s authRequestStatements) DeleteAuthRequestsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	tag, err := s.client.Exec(ctx, deleteAuthRequestsExpiredBeforeStmt, before, limit)
+	return tag.RowsAffected(), wrapError(err)
+}
+
 var _ service.AuthRequestStatements = (*authRequestStatements)(nil)

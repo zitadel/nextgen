@@ -57,13 +57,23 @@ func (s opServer) Revocation(ctx context.Context, r *op.ClientRequest[oidc.Revoc
 			http.StatusBadRequest,
 		)
 	}
-	if err := s.refreshTokens.Revoke(ctx, token); err != nil {
-		if errors.Is(err, domain.ErrUnavailable()) {
-			return nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
-		}
-		return nil, op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+	if err := s.endGrant(ctx, token, domain.AuthTokenRevokedReasonClientRevoked); err != nil {
+		return nil, err
 	}
 	return op.NewResponse(nil), nil
+}
+
+// endGrant ends the grant token belongs to for reason. Its error is the
+// answer to the client.
+func (s opServer) endGrant(ctx context.Context, token *domain.RefreshToken, reason string) error {
+	err := s.refreshTokens.Revoke(ctx, token, reason)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, domain.ErrUnavailable()):
+		return op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+	}
+	return op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
 }
 
 // signedAccessToken says whether text is a JWS that one of the project's
