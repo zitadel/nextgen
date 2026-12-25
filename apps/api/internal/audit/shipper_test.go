@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -56,7 +57,10 @@ func (f *fakeExportSource) GetEventSinkCursor(_ context.Context, sinkID, project
 	return &cp, nil
 }
 
-func (f *fakeExportSource) UpsertEventSinkCursor(_ context.Context, cursor *domain.EventSinkCursor) error {
+func (f *fakeExportSource) UpsertEventSinkCursor(ctx context.Context, cursor *domain.EventSinkCursor) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	cp := *cursor
@@ -341,4 +345,76 @@ func TestShipper_StartSkipsDisabledSinks(t *testing.T) {
 	require.NoError(t, s.Start(t.Context()))
 	t.Cleanup(s.Close)
 	assert.Empty(t, s.sinks)
+}
+
+// A redirect is no delivery: following it would send a GET without the event,
+// and whatever answers that would count as the sink having taken it.
+func TestShipper_ARedirectIsNoDelivery(t *testing.T) {
+	t.Parallel()
+	src := newFakeExportSource([]string{"proj_a"}, map[string][]*domain.Event{
+		"proj_a": {
+			{ProjectID: "proj_a", ID: "evt_1", CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), EventType: domain.EventTypeUserCreated, Category: domain.EventCategoryEntity},
+		},
+	})
+	var followed atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/moved" {
+			followed.Add(1)
+			return
+		}
+		http.Redirect(w, r, "/moved", http.StatusFound)
+	}))
+	t.Cleanup(srv.Close)
+
+	s := NewShipper(src, ExportConfig{Enabled: true, Interval: time.Hour})
+	s.sinks = []*domain.EventSink{{ID: "sink_1", Type: domain.EventSinkTypeWebhook, URL: srv.URL, Enabled: true}}
+
+	s.shipOnce()
+
+	assert.Zero(t, followed.Load())
+	assert.Empty(t, src.upserts, "the event is sent again on the next tick")
+}
+
+// Close ends the delivery that is running, goes on to no other project and
+// keeps the cursor of what was delivered before.
+func TestShipper_CloseEndsTheRunningDelivery(t *testing.T) {
+	t.Parallel()
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	src := newFakeExportSource([]string{"proj_a", "proj_b"}, map[string][]*domain.Event{
+		"proj_a": {
+			{ProjectID: "proj_a", ID: "evt_1", CreatedAt: t0, EventType: domain.EventTypeUserCreated, Category: domain.EventCategoryEntity},
+			{ProjectID: "proj_a", ID: "evt_2", CreatedAt: t0.Add(time.Second), EventType: domain.EventTypeUserCreated, Category: domain.EventCategoryEntity},
+		},
+		"proj_b": {
+			{ProjectID: "proj_b", ID: "evt_3", CreatedAt: t0, EventType: domain.EventTypeUserCreated, Category: domain.EventCategoryEntity},
+		},
+	})
+	var hits atomic.Int32
+	hanging := make(chan struct{})
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		if hits.Add(1) == 2 {
+			close(hanging)
+			<-release
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+
+	s := NewShipper(src, ExportConfig{
+		Enabled:  true,
+		Interval: time.Millisecond,
+		Sinks:    []SinkConfig{{Type: domain.EventSinkTypeWebhook, URL: srv.URL}},
+	})
+	require.NoError(t, s.Start(t.Context()))
+	<-hanging
+
+	start := time.Now()
+	s.Close()
+
+	assert.Less(t, time.Since(start), shipCloseTimeout)
+	assert.Equal(t, int32(2), hits.Load())
+	require.Len(t, src.upserts, 1)
+	assert.Equal(t, "evt_1", src.upserts[0].LastEventID)
 }

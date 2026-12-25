@@ -395,7 +395,8 @@ Per [ADR 046](046-claim-lifecycle-v2.md) and
   (or extend retention). Metric `events_purged_undelivered` surfaces the gap.
 - **Webhook reliability:** at-least-once delivery requires consumer idempotency;
   document clearly. Head-of-line blocking means one poison event stalls that
-  `(sink, project)` until retention drops it or ops intervenes.
+  `(sink, project)` until retention drops it or ops intervenes. A sink that
+  answers with a redirect has not taken the event: the shipper follows none.
 - **Deployment sink identity:** v1 mints deployment sink ids through dialect
   `Ensure` on first insert (ADR 047). Identity is the natural unique key
   `(type, scope, url)`. Changing a webhook URL starts a new sink and re-ships

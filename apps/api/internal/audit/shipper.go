@@ -63,6 +63,11 @@ const (
 	shipListTimeout    = 30 * time.Second
 	shipProjectTimeout = 30 * time.Second
 	shipPageSize       = 100
+	// shipCursorTimeout bounds the write of the cursor, which outlives the
+	// time a project has: what a sink took must not be sent to it again.
+	shipCursorTimeout = 3 * time.Second
+	// shipCloseTimeout is how long Close waits for the running delivery.
+	shipCloseTimeout = 5 * time.Second
 )
 
 // Shipper delivers events to deployment-configured sinks (ADR 049).
@@ -71,22 +76,31 @@ type Shipper struct {
 	src    EventExportSource
 	client *http.Client
 	sinks  []*domain.EventSink
-	stop   chan struct{}
-	done   chan struct{}
+	// ctx ends with Close, and with it the delivery that is running.
+	ctx  context.Context
+	stop context.CancelFunc
+	done chan struct{}
 }
 
 func NewShipper(src EventExportSource, cfg ExportConfig) *Shipper {
 	if cfg.Interval <= 0 {
 		cfg.Interval = DefaultExportConfig().Interval
 	}
+	ctx, stop := context.WithCancel(context.Background())
 	return &Shipper{
 		cfg: cfg,
 		src: src,
 		// Operator-configured URL, not user-injectable: stdlib client by design (ADR 061).
 		//egress:allow operator-configured export sink, not user-injectable (ADR 061)
-		client: &http.Client{Timeout: 10 * time.Second},
-		stop:   make(chan struct{}),
-		done:   make(chan struct{}),
+		client: &http.Client{
+			Timeout: 10 * time.Second,
+			// A redirect is the sink's answer, and no delivery: following one
+			// sends a GET without the event.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		ctx:  ctx,
+		stop: stop,
+		done: make(chan struct{}),
 	}
 }
 
@@ -134,7 +148,7 @@ func (s *Shipper) loop() {
 	defer ticker.Stop()
 	for {
 		select {
-		case <-s.stop:
+		case <-s.ctx.Done():
 			return
 		case <-ticker.C:
 			s.shipOnce()
@@ -152,6 +166,9 @@ func (s *Shipper) shipOnce() {
 	}
 	for _, sink := range s.sinks {
 		for _, projectID := range projects {
+			if s.ctx.Err() != nil {
+				return
+			}
 			s.shipProject(sink, projectID)
 		}
 	}
@@ -160,7 +177,7 @@ func (s *Shipper) shipOnce() {
 // listProjects lists the projects to ship under a job span of its own, ended
 // before any project is shipped.
 func (s *Shipper) listProjects() ([]string, error) {
-	ctx, span := startJobSpan(context.Background(), "audit.ListProjects")
+	ctx, span := startJobSpan(s.ctx, "audit.ListProjects")
 	defer span.End()
 	ctx, cancel := context.WithTimeout(ctx, shipListTimeout)
 	defer cancel()
@@ -174,7 +191,7 @@ func (s *Shipper) listProjects() ([]string, error) {
 // shipProject ships one project to one sink under its own job span, so a
 // trace covers one pair rather than a whole tick.
 func (s *Shipper) shipProject(sink *domain.EventSink, projectID string) {
-	ctx, span := startJobSpan(context.Background(), "audit.ShipEvents",
+	ctx, span := startJobSpan(s.ctx, "audit.ShipEvents",
 		attribute.String("zitadel.event_sink.id", sink.ID),
 		attribute.String("zitadel.project.id", projectID),
 	)
@@ -220,13 +237,16 @@ func (s *Shipper) shipProject(sink *domain.EventSink, projectID string) {
 		var last *domain.Event
 		for _, ev := range batch {
 			if err := s.deliver(ctx, sink, ev); err != nil {
-				failJobSpan(ctx, err)
-				slog.Error("event shipper: deliver failed",
-					slog.String("sink_id", sink.ID),
-					slog.String("project_id", projectID),
-					slog.String("event_id", ev.ID),
-					slog.String("error", err.Error()),
-				)
+				// A delivery that Close cut off is no failure of the sink.
+				if s.ctx.Err() == nil {
+					failJobSpan(ctx, err)
+					slog.Error("event shipper: deliver failed",
+						slog.String("sink_id", sink.ID),
+						slog.String("project_id", projectID),
+						slog.String("event_id", ev.ID),
+						slog.String("error", err.Error()),
+					)
+				}
 				s.upsertCursor(ctx, sink.ID, projectID, cursor, last)
 				return
 			}
@@ -247,7 +267,9 @@ func (s *Shipper) upsertCursor(ctx context.Context, sinkID, projectID string, cu
 	if last == nil {
 		return true
 	}
-	if err := s.src.UpsertEventSinkCursor(ctx, cursor); err != nil {
+	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shipCursorTimeout)
+	defer cancel()
+	if err := s.src.UpsertEventSinkCursor(writeCtx, cursor); err != nil {
 		failJobSpan(ctx, err)
 		slog.Error("event shipper: upsert cursor failed",
 			slog.String("sink_id", sinkID),
@@ -292,13 +314,17 @@ func (s *Shipper) deliver(ctx context.Context, sink *domain.EventSink, ev *domai
 
 type httpError struct{ status int }
 
-func (e *httpError) Error() string { return http.StatusText(e.status) }
+func (e *httpError) Error() string {
+	return fmt.Sprintf("the sink answered %d %s", e.status, http.StatusText(e.status))
+}
 
+// Close ends the running delivery and keeps the cursor of what was delivered.
+// An event whose delivery was cut off is sent again after the next start.
 func (s *Shipper) Close() {
+	s.stop()
 	select {
-	case <-s.stop:
-	default:
-		close(s.stop)
+	case <-s.done:
+	case <-time.After(shipCloseTimeout):
+		slog.Warn("event shipper: shutdown timed out")
 	}
-	<-s.done
 }
