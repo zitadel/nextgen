@@ -455,7 +455,7 @@ func CheckSchemaSize(schemaURL string, documents, size int) error {
 	}
 	return ErrJSONSchemaFetchTooLarge().
 		WithMessage(fmt.Sprintf("a schema and the documents it refers to may be at most %d documents and %d bytes together", maxSchemaDocuments, maxSchemaBytes)).
-		WithDetails(SchemaFetchDetails{URL: redactSchemaURL(schemaURL)})
+		WithDetails(SchemaFetchDetails{URL: RedactSchemaURL(schemaURL)})
 }
 
 func (r *JSONSchemaResolver) loadSchemaPayload(ctx context.Context, store JSONSchemaStore, projectID, schemaURL string) ([]byte, error) {
@@ -639,15 +639,15 @@ func classifyFetchError(schemaURL string, err error) error {
 	if errors.As(err, &urlErr) && urlErr.URL != "" {
 		failingURL = urlErr.URL
 	}
-	return domErr.WithDetails(SchemaFetchDetails{URL: redactSchemaURL(failingURL)}).WithParent(err)
+	return domErr.WithDetails(SchemaFetchDetails{URL: RedactSchemaURL(failingURL)}).WithParent(err)
 }
 
-// redactSchemaURL strips userinfo, query, and fragment before a failing URL
-// enters client-facing details (ADR 030; ADR 061 decision 8): a $ref or
-// redirect target is not necessarily caller-chosen and may embed credentials
-// or signed tokens. An unparseable string passes through, since it then
-// cannot carry structured components either.
-func redactSchemaURL(schemaURL string) string {
+// RedactSchemaURL strips userinfo, query, and fragment before a URL enters
+// client-facing details (ADR 030; ADR 061 decision 8): a $ref or redirect
+// target is not necessarily caller-chosen and may embed credentials or signed
+// tokens. An unparseable string passes through, since it then cannot carry
+// structured components either.
+func RedactSchemaURL(schemaURL string) string {
 	u, err := url.Parse(schemaURL)
 	if err != nil {
 		return schemaURL

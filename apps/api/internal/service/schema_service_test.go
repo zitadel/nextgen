@@ -432,12 +432,13 @@ func TestSchemaService_FetchesBeforeTheTransaction(t *testing.T) {
 		assert.False(t, inTransaction.Load(), "%s was fetched inside the transaction", r.URL.Path)
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/root.json" {
-			_, _ = fmt.Fprintf(w, `{"$schema":"https://json-schema.org/draft/2020-12/schema","allOf":[{"$ref":"http://%[1]s/new.json"},{"$ref":"http://%[1]s/raced.json"}]}`, r.Host)
+			_, _ = fmt.Fprintf(w, `{"$schema":"https://json-schema.org/draft/2020-12/schema","allOf":[{"$ref":"http://%[1]s/new.json"},{"$ref":"http://reader:secret@%[1]s/raced.json?sig=token"}]}`, r.Host)
 			return
 		}
 		_, _ = w.Write([]byte(document))
 	}))
 	t.Cleanup(origin.Close)
+	racedURL := strings.Replace(origin.URL, "http://", "http://reader:secret@", 1) + "/raced.json?sig=token"
 
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockStatementPool(ctrl)
@@ -461,7 +462,7 @@ func TestSchemaService_FetchesBeforeTheTransaction(t *testing.T) {
 	statements.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, gomock.Any()).
 		DoAndReturn(func(_ context.Context, _, schemaURL string) (*domain.JSONSchema, error) {
 			// Another request stored this one while the documents were fetched.
-			raced := inTransaction.Load() && schemaURL == origin.URL+"/raced.json"
+			raced := inTransaction.Load() && schemaURL == racedURL
 			if raced || slices.Contains(stored, schemaURL) {
 				return &domain.JSONSchema{ProjectID: projectID, URL: schemaURL, Schema: []byte(racedDocument)}, nil
 			}
@@ -485,7 +486,7 @@ func TestSchemaService_FetchesBeforeTheTransaction(t *testing.T) {
 	svc := service.NewSchemaService(service.NewPool(pool), resolver, validator, testSchemaBases)
 	const inlineURL = conflictSchemaBase + "/inline.json"
 	inlineDocument := bytes.Replace(conflictSchemaDocument(inlineURL), []byte(`{ "type": "string" }`),
-		fmt.Appendf(nil, `{ "allOf": [{ "$ref": "%[1]s/new.json" }, { "$ref": "%[1]s/raced.json" }] }`, origin.URL), 1)
+		fmt.Appendf(nil, `{ "allOf": [{ "$ref": "%s/new.json" }, { "$ref": "%s" }] }`, origin.URL, racedURL), 1)
 	for rootURL, publish := range map[string]func() (*domain.JSONSchema, error){
 		origin.URL + "/root.json": func() (*domain.JSONSchema, error) {
 			return svc.CreateSchemaByUrl(t.Context(), service.CreateSchemaByURLInput{ProjectID: projectID, URL: mustURL(t, origin.URL+"/root.json")})
@@ -508,5 +509,7 @@ func TestSchemaService_FetchesBeforeTheTransaction(t *testing.T) {
 		racedDocument = `{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}`
 		_, err := publish()
 		require.ErrorIs(t, err, domain.ErrJSONSchemaAlreadyExists())
+		refusal, _ := errors.AsType[domain.Error](err)
+		assert.Equal(t, fmt.Sprintf("another document was stored as %q in the meantime", origin.URL+"/raced.json"), refusal.Details)
 	}
 }

@@ -301,7 +301,7 @@ func (s *SchemaService) storeFetched(ctx context.Context, stmts AllStatements, p
 		stored, err := stmts.GetJSONSchemaByID(ctx, schema.ProjectID, schema.URL)
 		if err == nil {
 			if same, err := domain.JSONEqual(stored.Schema, schema.Schema); err != nil || !same {
-				return domain.ErrJSONSchemaAlreadyExists().WithParent(err).WithDetails(fmt.Sprintf("another document was stored as %q in the meantime", schema.URL))
+				return domain.ErrJSONSchemaAlreadyExists().WithParent(err).WithDetails(fmt.Sprintf("another document was stored as %q in the meantime", domain.RedactSchemaURL(schema.URL)))
 			}
 			continue
 		}
@@ -358,7 +358,7 @@ func (s *SchemaService) schemaByURL(
 	if _, inNamespace := s.builtinBases.RelPath(schemaURL); inNamespace {
 		return nil, domain.ErrJSONSchemaNotFound().WithDetails(fmt.Sprintf("no schema %q in this project; URLs under the built-in schema namespace are never fetched", schemaURL))
 	}
-	return nil, domain.ErrJSONSchemaNotFound().WithDetails(fmt.Sprintf("no schema %q in this project", schemaURL))
+	return nil, domain.ErrJSONSchemaNotFound().WithDetails(fmt.Sprintf("no schema %q in this project", domain.RedactSchemaURL(schemaURL)))
 }
 
 // matchingSchemaByObjectType returns the newest revision of objectType whose
