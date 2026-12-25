@@ -3971,6 +3971,10 @@ func (s AuthTokenRevokedPayloadReason) Validate() error {
 		return nil
 	case "identity_unlinked":
 		return nil
+	case "scopes_declined":
+		return nil
+	case "client_not_admitted":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

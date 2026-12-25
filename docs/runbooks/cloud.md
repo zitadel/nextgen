@@ -196,7 +196,7 @@ without pool parameters.
 | Sensitive variable | Connection | Production role | Preview role |
 | --- | --- | --- | --- |
 | `CLOUD_DATABASE_URL` | PgBouncer 6432 for serving and seeding | Server | Preview migrator |
-| `CLOUD_MIGRATOR_DATABASE_URL` | Direct 5432 for migrations and session locks | Migrator | Preview migrator |
+| `CLOUD_MIGRATOR_DATABASE_URL` | Direct 5432 for migrations and session locks; the launcher unsets it before the server or the daemon starts | Migrator | Preview migrator |
 
 The [launcher](../../apps/api/cmd/cloud-launcher/database.go) substitutes a
 `preview_<branch>_<hash>` database in both preview URLs. It stamps the database
@@ -361,7 +361,7 @@ activates **all** staged changes. `discard` drops the draft.
 | --- | --- |
 | 502 on a POST | Vercel's proxy sent it on a connection the server was closing. Keep `server.idle_timeout` at `0` |
 | `content security policy violation` | Read the page, directive and blocked source from `/csp-report` logs. Check [page hashes and 404s](../design/cloud/csp-docs-and-website.md) |
-| `failed to flush request audit event batch` | The batch was lost. Check `first_error`. A warning that a failed attempt wrote the batch means the database stored it |
+| `failed to flush request audit event batch` | `dropped` of the `batch_size` events were lost. Check `first_error`. The warnings `written by an attempt that reported a failure` and `retried one at a time` mean that none was |
 | Slow requests | Subtract handler duration from the request log time. Compare with the Unix milliseconds in the Vercel ID. A gap of 0.5–2 s suggests a new container. Long handler times can mean CPU or pool contention |
 
 Each instance shares one vCPU and four pooled connections across concurrent
@@ -431,16 +431,12 @@ curl -fsS -H "Authorization: Bearer $CRON_SECRET" \
   "$PREVIEW_URL/cron/events-retention"
 ```
 
-A retention purge that exceeds 4½ minutes rolls back. For repeated timeouts,
-verify the target and [retention window](../quick-start/configuration.md#audit-event-retention).
-With the default 30 days, run as the server role in batches until zero rows
-are deleted.
-
-```sql
-DELETE FROM zitadel_nextgen.events WHERE (project_id, id) IN (
-  SELECT project_id, id FROM zitadel_nextgen.events
-  WHERE created_at < now() - interval '30 days' LIMIT 50000);
-```
+A retention purge deletes in batches of 10,000 events, each committed on its
+own. One that exceeds 4½ minutes answers 500 and keeps what it deleted
+(`deleted` on the log line); the next run goes on from there. Of two
+purges at once, one can answer 200 while the other still deletes. For repeated
+timeouts, verify the target and
+[retention window](../quick-start/configuration.md#audit-event-retention).
 
 ## Observability and alerting
 

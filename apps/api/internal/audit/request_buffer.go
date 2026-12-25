@@ -271,21 +271,12 @@ func (b *RequestBuffer) flush(batch []bufferedEvent) {
 	backoff := 50 * time.Millisecond
 	var firstErr, lastErr error
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		// Recompute wait immediately before each insert attempt so retries
-		// include backoff time. startedAt is request begin, not enqueue.
-		for i, item := range batch {
-			events[i].OccurredAtWait = time.Since(item.startedAt)
-		}
-		insertCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		start := time.Now()
-		lastErr = b.insert.InsertEvents(insertCtx, events)
-		metrics.RecordAuditInsert(insertCtx, metrics.AuditRequest, time.Since(start))
-		cancel()
+		lastErr = b.insertBatch(ctx, batch)
 		if lastErr == nil {
 			b.recordFlushed(ctx, events)
 			return
 		}
-		if _, duplicate := errors.AsType[*database.UniqueError](lastErr); duplicate {
+		if isDuplicate(lastErr) {
 			// An event keeps the id its first insert minted, and a batch is
 			// written whole or not at all. So a duplicate after a failed
 			// attempt means that attempt was committed and only its answer
@@ -312,7 +303,21 @@ func (b *RequestBuffer) flush(batch []bufferedEvent) {
 			backoff *= 2
 		}
 	}
-	b.dropped.Add(uint64(len(events)))
+	dropped := len(events)
+	if len(batch) > 1 {
+		var written []*domain.Event
+		written, lastErr = b.insertEach(ctx, batch, firstErr)
+		b.recordFlushed(ctx, written)
+		dropped -= len(written)
+		if dropped == 0 {
+			slog.Warn("request audit event batch failed; retried one at a time, no event was lost",
+				slog.Int("batch_size", len(events)),
+				slog.String("first_error", firstErr.Error()),
+			)
+			return
+		}
+	}
+	b.dropped.Add(uint64(dropped))
 	span := trace.SpanFromContext(ctx)
 	span.SetStatus(codes.Error, "")
 	span.SetAttributes(semconv.ErrorTypeKey.String(fmt.Sprintf("%T", lastErr)))
@@ -320,10 +325,59 @@ func (b *RequestBuffer) flush(batch []bufferedEvent) {
 	// one left behind.
 	slog.Error("failed to flush request audit event batch; dropping after retries",
 		slog.Int("batch_size", len(events)),
+		slog.Int("dropped", dropped),
 		slog.Uint64("dropped_total", b.dropped.Load()),
 		slog.String("error", lastErr.Error()),
 		slog.String("first_error", firstErr.Error()),
 	)
+}
+
+// insertTimeout bounds one batch insert, and all the single inserts that
+// follow a batch that was given up on.
+const insertTimeout = 10 * time.Second
+
+// insertEach writes the events of a batch that was given up on one at a time.
+// It returns the events that are written and the last error. batchErr is the
+// batch's first error.
+func (b *RequestBuffer) insertEach(ctx context.Context, batch []bufferedEvent, batchErr error) (written []*domain.Event, lastErr error) {
+	ctx, cancel := context.WithTimeout(ctx, insertTimeout)
+	defer cancel()
+	for _, item := range batch {
+		if ctx.Err() != nil {
+			return written, ctx.Err()
+		}
+		err := b.insertBatch(ctx, []bufferedEvent{item})
+		// As for a batch, a duplicate after another failure is this event's
+		// own write, whose answer was lost.
+		if err != nil && (!isDuplicate(err) || isDuplicate(batchErr)) {
+			lastErr = err
+			continue
+		}
+		written = append(written, item.event)
+	}
+	return written, lastErr
+}
+
+// insertBatch makes one attempt to write batch.
+func (b *RequestBuffer) insertBatch(ctx context.Context, batch []bufferedEvent) error {
+	events := make([]*domain.Event, len(batch))
+	for i, item := range batch {
+		// Recompute wait immediately before each insert attempt so retries
+		// include backoff time. startedAt is request begin, not enqueue.
+		item.event.OccurredAtWait = time.Since(item.startedAt)
+		events[i] = item.event
+	}
+	ctx, cancel := context.WithTimeout(ctx, insertTimeout)
+	defer cancel()
+	start := time.Now()
+	err := b.insert.InsertEvents(ctx, events)
+	metrics.RecordAuditInsert(ctx, metrics.AuditRequest, time.Since(start))
+	return err
+}
+
+func isDuplicate(err error) bool {
+	_, ok := errors.AsType[*database.UniqueError](err)
+	return ok
 }
 
 func (b *RequestBuffer) recordFlushed(ctx context.Context, events []*domain.Event) {

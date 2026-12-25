@@ -34,7 +34,10 @@ it answers the same request over HTTP.
   creates, changes or deletes. A tool that deletes, revokes, rolls back,
   deploys or replaces a password asks the user itself; when their client
   cannot ask, the call is refused and nothing is sent. Then tell them to run
-  it from the Zitadel CLI or the console.
+  it from the Zitadel CLI or the console. A tool that gives somebody access (a
+  role, a membership, an invitation, a claim, a sign-in connection) asks too,
+  but is sent when their client cannot ask: there your own question is the
+  only one.
 - **A credential in an answer goes to the user.** `publishApplication`
   answers with a client secret, `createInvitation` with a link that gives a
   role to whoever opens it, `createProjectClaim` with a link that gives the
@@ -164,7 +167,8 @@ A revision names it as `${{ NAME }}` and never holds its value.
   or `admin`. The answer's `link` works once, for 72 hours, for whoever opens
   it and signs in, so hand it to the user and to no one else.
   `listInvitations` shows the open ones and `cancelInvitation` ends a link
-  that went to the wrong place. The project must be claimed first.
+  that went to the wrong place. The project must be claimed first. Say who
+  gets which role before you call it.
 - **To create a user of the app**, read the user schema's ID with
   `listSchemas`, then `createUser` with `schema` and the attributes the schema
   asks for. Prefer letting the user sign up through the app, which runs the

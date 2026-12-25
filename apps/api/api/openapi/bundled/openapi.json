@@ -3153,8 +3153,9 @@
         "operationId": "setPlatformTeamRole",
         "x-zitadel-cli": "platform team role set",
         "x-zitadel-availability": "platform",
+        "x-zitadel-asks": true,
         "summary": "Set a team member's role on the platform",
-        "description": "Gives an active member of a team `admin`, `editor` or `viewer` on the\nteam, in place of the role they held there\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).\nA role on a team holds on every project the team holds.\n\nThe caller needs the `admin` role on the team, or is a platform admin. A\nteam that holds a project is changed by its admins and platform admins\nonly (`403 team.permission_denied`, reason `team_admins_only`).\n\nThe request is idempotent: setting the role a member holds answers `200`\nwith it and changes nothing. A change revokes the old role assignment and\nmakes a new one, with a `role_assignment.deleted` and a\n`role_assignment.created` event.\n\nA user who is not an active member of the team answers\n`404 team.member_not_found`: add them with `createPlatformTeamMembership` first.\nTaking `admin` from a team's last active admin while other members stay\nanswers `409 team.last_admin`, and for a team that holds a project\n`409 proj.last_owner`, which names those projects: make another member\nthe team's admin first.\n\nTeam roles are the platform's: a team of a customer project is one of\nthat project's tenants and holds no team roles.\n",
+        "description": "Gives an active member of a team `admin`, `editor` or `viewer` on the\nteam, in place of the role they held there.\nA role on a team holds on every project the team holds\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).\n\nThe caller needs the `admin` role on the team, or is a platform admin. A\nteam that holds a project is changed by its admins and platform admins\nonly (`403 team.permission_denied`, reason `team_admins_only`).\n\nThe request is idempotent: setting the role a member holds answers `200`\nwith it and changes nothing. A change revokes the old role assignment and\nmakes a new one, with a `role_assignment.deleted` and a\n`role_assignment.created` event.\n\nA user who is not an active member of the team answers\n`404 team.member_not_found`: add them with `createPlatformTeamMembership` first.\nTaking `admin` from a team's last active admin while other members stay\nanswers `409 team.last_admin`, and for a team that holds a project\n`409 proj.last_owner`, which names those projects: make another member\nthe team's admin first.\n\nTeam roles are the platform's: a team of a customer project is one of\nthat project's tenants and holds no team roles.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -3241,7 +3242,7 @@
         "x-zitadel-cli": "platform team role rm",
         "x-zitadel-availability": "platform",
         "summary": "Delete a team member's role on the platform",
-        "description": "Takes a member's role on a team away; they stay a member, which gives\nnothing on the team's projects\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\n\nThe caller needs what `setPlatformTeamRole` needs. The request is idempotent: a\nmember who holds no role answers `204` and changes nothing. A change\nsends a `role_assignment.deleted` event. Taking `admin` from a team's\nlast active admin answers `409 team.last_admin`, and for a team that\nholds a project `409 proj.last_owner`.\n\nTeam roles are the platform's: a team of a customer project is one of\nthat project's tenants and holds no team roles.\n",
+        "description": "Takes a member's role on a team away; they stay a member, which gives\nnothing on the team's projects.\nSee [ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2.\n\nThe caller needs what `setPlatformTeamRole` needs. The request is idempotent: a\nmember who holds no role answers `204` and changes nothing. A change\nsends a `role_assignment.deleted` event. Taking `admin` from a team's\nlast active admin answers `409 team.last_admin`, and for a team that\nholds a project `409 proj.last_owner`.\n\nTeam roles are the platform's: a team of a customer project is one of\nthat project's tenants and holds no team roles.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -4810,6 +4811,7 @@
       "post": {
         "operationId": "createProjectClaim",
         "x-zitadel-availability": "project",
+        "x-zitadel-asks": true,
         "x-zitadel-returns-secret": true,
         "x-zitadel-secret-only": true,
         "summary": "Create a project claim",
@@ -8010,6 +8012,7 @@
         "operationId": "createTeamMembership",
         "x-zitadel-cli": "team member add",
         "x-zitadel-availability": "both",
+        "x-zitadel-asks": true,
         "summary": "Create a team membership",
         "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nA platform admin holds both.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nOn the platform project a personal team, the team sign-in made for a\nuser, holds its owner alone for now: nobody but a platform admin adds\nanyone else to it (`403 team.permission_denied`, reason `personal_team`).\nOther teams take members as above.\n\nA membership confers the role assignments made to the team, and nothing\non the projects the team holds: those come from a role on the team, not\nfrom membership\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7),\nor the call answers `403` with `details.details.reason`\n`target_holds_more`. A team of any other project is that project's to\nmanage.\n",
         "tags": [
@@ -8599,6 +8602,7 @@
         "operationId": "publishConnection",
         "x-zitadel-cli": "connection create",
         "x-zitadel-availability": "both",
+        "x-zitadel-asks": true,
         "summary": "Publish a connection",
         "description": "Creates or revises a connection, an external sign-in such as\nGoogle, from its connection document. If the slug does not already exist,\na new connection is created. If one with that slug already exists,\na revision is created.\n\nA revision gets a new `revision_id` and does not modify the identity\nprovider's `id`. Identity links, which tie a user to an account at the\nprovider, keep resolving. Releases and authentication attempts stay pinned\nto the revision they captured.\n\nIdentity fields are fixed for the life of the connection and a\nrevision that changes one is rejected: `protocol`, present or absent,\n`subject_claim`, and `issuer`, the field that names the authority. Their\nvalues decide which provider account a stored subject belongs to, so\nchanging one would silently repoint existing identities at a different\nprovider. `id_jag.issuer` is fixed while the `id_jag` block stays; a\nrevision may add the block or drop it.\n\n`subject_claim` is optional, and `sub` is used as the default value. If a\nrevision updates `subject_claim` to a different value than the one set\nduring creation, the request is rejected.\n\nA connection signs people in, trusts an issuer for Cross App Access, or\nboth. `protocol` `oidc` with its `oidc` block is a connection\nusers sign in with. An `id_jag` block trusts an issuer of identity\nassertions (ID-JAG), such as a company's Okta or a Claude organization:\nits assertions get tokens for the project's existing users with the JWT\nbearer grant. A connection with only an `id_jag` block has no `protocol`\nand signs nobody in, so a user schema or flow that names it is refused\nwhen it is released. On the platform project, the block lets an\norganization's people use Zitadel's MCP endpoint, read-only, as their own\nplatform users. A project trusts an issuer on one connection at most: a\nsecond `id_jag` block with the same issuer is refused with\n`409 conn.issuer_taken`. A revision that changes or drops the `id_jag`\nblock revokes the delegations granted on the connection's assertions,\neach with an `authz.delegation.revoked` event (reason `connection_revised`); one\nthat changes only the sign-in settings revokes none. Set\n`id_jag.enabled` to `false` to turn Cross App Access off.\n\nThe document is validated against the `connection.json` schema before\nanything is stored. The rules the server applies when it starts a sign-in\nthen run on the document, so a document that could never start one is\nrefused here with `conn.endpoints_partial`: the OIDC block sets an endpoint\nwithout the others. Set no endpoint, and discovery fills them, or set\n`authorization_endpoint`, `token_endpoint`, `jwks_uri`, and\n`userinfo_endpoint`. `userinfo_endpoint` may be left out when\n`id_token_mapping` is on, but setting it alone still counts as setting an\nendpoint. The details list the missing endpoints.\n\nA refused document stores nothing, and on a revise the current revision\nstays unchanged.\n",
         "tags": [
@@ -12077,6 +12081,7 @@
         "operationId": "createRoleAssignment",
         "x-zitadel-cli": "role-assignment create",
         "x-zitadel-availability": "project",
+        "x-zitadel-asks": true,
         "summary": "Create a role assignment",
         "description": "Creates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or `project.admin` role on a project.\n\nThe project is the one named by the `project_id` query parameter. Name the\nprincipal with `user` (`user_id` or `identifier`) or `team` (`team_id` or\n`name`). The `id` in the response (`asgn_<opaque>`) is the role assignment ID that\n`getRoleAssignment` (`GET /role_assignments/{role_assignment_id}`) and `deleteRoleAssignment` (`DELETE /role_assignments/{role_assignment_id}`) take. Owning-team (`project.team`) role assignments are not\ncreated here: a claim, which attaches a project to a team, creates them.\n\nAn unrevoked role assignment with the same principal and role holds that binding\neven after `expires_at`. Revoke it with `deleteRoleAssignment` before you create it\nagain.\n\nCreate does not accept `expand`. The `user_id` and team locators return `201`,\nwhose `user` and `team` carry only `user_id` and `team_id`. They still answer\n`404` or `409` when the principal is missing or the role assignment already exists.\nCreating by `user.identifier` answers `202` with no body on every outcome.\nAssigning a role to the session caller's own user is `role_assignment.invalid` on either user\nlocator. A `201` role assignment names its user or team by ID only: read it back\nwith `getRoleAssignment` for the identifier and display name. A `202` returns no\nrole assignment ID: find the role assignment with `queryRoleAssignments` (`POST /role_assignments/query`), filtered by `user_id`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A session caller is authorized as the signed-in person\nagainst the target project, even when the session belongs to another project.\nCookie requests follow that scheme's CSRF rules.\n",
         "tags": [
@@ -12649,6 +12654,7 @@
         "operationId": "createInvitation",
         "x-zitadel-cli": "invitation create",
         "x-zitadel-availability": "project",
+        "x-zitadel-asks": true,
         "x-zitadel-returns-secret": true,
         "summary": "Create an invitation",
         "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`role` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createRoleAssignment` (`POST /role_assignments`), and of a token its scope, `role_assignment.create`:\nan invitation ends in a role assignment. A replace also needs `role_assignment.delete` of an\naccess token issued for a person, since it deletes the original, and\n`role_assignment.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
@@ -20995,6 +21001,7 @@
         "operationId": "createPlatformTeamMembership",
         "x-zitadel-cli": "platform team member add",
         "x-zitadel-availability": "platform",
+        "x-zitadel-asks": true,
         "summary": "Create a team membership on the platform",
         "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nA platform admin holds both.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nOn the platform project a personal team, the team sign-in made for a\nuser, holds its owner alone for now: nobody but a platform admin adds\nanyone else to it (`403 team.permission_denied`, reason `personal_team`).\nOther teams take members as above.\n\nA membership confers the role assignments made to the team, and nothing\non the projects the team holds: those come from a role on the team, not\nfrom membership\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7),\nor the call answers `403` with `details.details.reason`\n`target_holds_more`. A team of any other project is that project's to\nmanage.\n\nThe platform's own `createTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -21473,6 +21480,7 @@
       "post": {
         "operationId": "publishPlatformConnection",
         "x-zitadel-availability": "platform",
+        "x-zitadel-asks": true,
         "summary": "Publish a connection on the platform",
         "description": "Creates or revises a connection, an external sign-in such as\nGoogle, from its connection document. If the slug does not already exist,\na new connection is created. If one with that slug already exists,\na revision is created.\n\nA revision gets a new `revision_id` and does not modify the identity\nprovider's `id`. Identity links, which tie a user to an account at the\nprovider, keep resolving. Releases and authentication attempts stay pinned\nto the revision they captured.\n\nIdentity fields are fixed for the life of the connection and a\nrevision that changes one is rejected: `protocol`, present or absent,\n`subject_claim`, and `issuer`, the field that names the authority. Their\nvalues decide which provider account a stored subject belongs to, so\nchanging one would silently repoint existing identities at a different\nprovider. `id_jag.issuer` is fixed while the `id_jag` block stays; a\nrevision may add the block or drop it.\n\n`subject_claim` is optional, and `sub` is used as the default value. If a\nrevision updates `subject_claim` to a different value than the one set\nduring creation, the request is rejected.\n\nA connection signs people in, trusts an issuer for Cross App Access, or\nboth. `protocol` `oidc` with its `oidc` block is a connection\nusers sign in with. An `id_jag` block trusts an issuer of identity\nassertions (ID-JAG), such as a company's Okta or a Claude organization:\nits assertions get tokens for the project's existing users with the JWT\nbearer grant. A connection with only an `id_jag` block has no `protocol`\nand signs nobody in, so a user schema or flow that names it is refused\nwhen it is released. On the platform project, the block lets an\norganization's people use Zitadel's MCP endpoint, read-only, as their own\nplatform users. A project trusts an issuer on one connection at most: a\nsecond `id_jag` block with the same issuer is refused with\n`409 conn.issuer_taken`. A revision that changes or drops the `id_jag`\nblock revokes the delegations granted on the connection's assertions,\neach with an `authz.delegation.revoked` event (reason `connection_revised`); one\nthat changes only the sign-in settings revokes none. Set\n`id_jag.enabled` to `false` to turn Cross App Access off.\n\nThe document is validated against the `connection.json` schema before\nanything is stored. The rules the server applies when it starts a sign-in\nthen run on the document, so a document that could never start one is\nrefused here with `conn.endpoints_partial`: the OIDC block sets an endpoint\nwithout the others. Set no endpoint, and discovery fills them, or set\n`authorization_endpoint`, `token_endpoint`, `jwks_uri`, and\n`userinfo_endpoint`. `userinfo_endpoint` may be left out when\n`id_token_mapping` is on, but setting it alone still counts as setting an\nendpoint. The details list the missing endpoints.\n\nA refused document stores nothing, and on a revise the current revision\nstays unchanged.\n\nThe platform's own `publishConnection`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
@@ -27383,7 +27391,7 @@
       "post": {
         "operationId": "authTokenRevoked",
         "summary": "auth.token.revoked",
-        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`, and the\n`reason` `passkey_removed` when a removed passkey ended the session.\nSetting a person's password or removing a passkey ends their personal\naccess tokens: that event carries the person's `user_id`, no\n`entity_id`, and a payload with the `reason`, the `type` and the `count`\nof tokens that ended. Disconnecting one app names it in `client_id`,\nwith the `reason` `app_disconnected`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`, and the\n`reason` `passkey_removed` when a removed passkey ended the session.\nSetting a person's password or removing a passkey ends their personal\naccess tokens: that event carries the person's `user_id`, no\n`entity_id`, and a payload with the `reason`, the `type` and the `count`\nof tokens that ended. Disconnecting one app names it in `client_id`,\nwith the `reason` `app_disconnected`. An app also loses its access when\nthe person declines a scope they had granted it, with the `reason`\n`scopes_declined`, and when it refreshes after the project stopped\nadmitting it, with `client_not_admitted`.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -30519,7 +30527,7 @@
           },
           "scopes": {
             "type": "array",
-            "description": "The scopes the user granted.",
+            "description": "The scopes the user granted, those included that the consent step asks\nabout every time, such as a scope that returns a credential.\n",
             "items": {
               "type": "string"
             },
@@ -30530,7 +30538,7 @@
           },
           "declined_scopes": {
             "type": "array",
-            "description": "The scopes the user was offered and left unticked. A client that asks\nfor no other scopes is answered without the consent step.\n",
+            "description": "The scopes the user was offered and left unticked. A client on the web\nthat asks only for scopes the user answered for is answered without the\nconsent step, unless the step asks about one of them every time.\n",
             "items": {
               "type": "string"
             },
@@ -41449,6 +41457,10 @@
               }
             }
           },
+          "target_project_id": {
+            "type": "string",
+            "description": "The project the request named, set only on events from an API request\n(`request.api`) whose caller belongs to another project and may know\nthat this one exists. The event is in the caller's own project, so this\nsays which project's data it was about. A search over several projects\nnames none.\n"
+          },
           "trace_id": {
             "type": "string",
             "description": "The OpenTelemetry trace ID of the request, set only on events from an\nAPI request (`request.api`) whose trace was sampled. It leads from the\nevent to the request's trace in the operator's tracing backend. It is\nobserved context, not a filter: `correlation_id` and `request_id`\ncorrelate events.\n"
@@ -41944,14 +41956,14 @@
             "items": {
               "type": "string"
             },
-            "description": "The scopes the consent grants, remembered for the next request."
+            "description": "The scopes the consent grants. They are remembered for the next request,\nexcept a scope that returns a credential or needs consent every time:\nthe app is asked about again.\n"
           },
           "declined": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The scopes the person declined, remembered as declined."
+            "description": "The scopes the person declined, remembered by the same rule.\n"
           }
         }
       },
@@ -42419,9 +42431,11 @@
               "admin_revoked",
               "client_revoked",
               "user_deleted",
-              "identity_unlinked"
+              "identity_unlinked",
+              "scopes_declined",
+              "client_not_admitted"
             ],
-            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `passkey_removed`: a passkey of the person was\nremoved (`deleteMyPasskey` or `deleteUserPasskey`), which ended their\npersonal access tokens and their sessions, all but the one that made a\n`deleteMyPasskey` request.\n`apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. `identity_unlinked`:\nthe person unlinked a provider account, which ended their personal access\ntokens for the project that issues them. Absent for a token that ended\notherwise.\n"
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `passkey_removed`: a passkey of the person was\nremoved (`deleteMyPasskey` or `deleteUserPasskey`), which ended their\npersonal access tokens and their sessions, all but the one that made a\n`deleteMyPasskey` request.\n`apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. `identity_unlinked`:\nthe person unlinked a provider account, which ended their personal access\ntokens for the project that issues them. `scopes_declined`: the person's\nanswer on the consent step leaves an app without a scope they had granted\nit before, which ended every refresh grant the app (`client_id`) held for\nthem; `count` says how many. `client_not_admitted`: an app refreshed its\ngrant, but the project does not admit it any more. Absent for a\ntoken that ended otherwise.\n"
           },
           "type": {
             "type": "string",
