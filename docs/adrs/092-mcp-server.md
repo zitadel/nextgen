@@ -315,9 +315,10 @@ its tools may change, and on by default.
   instructions name it, so an agent learns that it exists. A test names each
   one. Today that is `buildRelease`: its input repeats the schema of every
   kind of config, 37,000 bytes. It was left out as no tool until then.
-- **A hint claims only what the spec says.** A read is marked read-only and
-  closed to the world outside the server. A write the spec marks destructive
-  is marked destructive. Every other write carries neither hint, so a client
+- **A hint claims only what the spec says.** A read is marked read-only.
+  Until 2026-12-25 it was also marked closed to the world outside the server,
+  which its answer is not: that can hold text a project's users wrote (§7). A
+  write the spec marks destructive is marked destructive. Every other write carries neither hint, so a client
   reads the protocol's defaults: it may overwrite, and it may reach a person
   outside. The protocol reads "not destructive" as "only adds", which an
   update is not, and nothing in the spec says which writes only add (open
@@ -366,9 +367,11 @@ token or a machine's own, with its scopes (§5).
 - The marker now words the tool: its description says the answer holds a
   credential, to pass to the user or store where they keep secrets, and to
   write nowhere else.
-- The endpoint does not ask before such a call (§6). Its question reaches
-  only clients on the newest protocol revision and never a machine, so
-  asking would keep most callers from the operation. The guards are the
+- The endpoint refuses no such call for want of an answer (§6). Its question
+  reaches only clients on the newest protocol revision and never a machine, so
+  requiring a yes would keep most callers from the operation. Since 2026-12-25
+  it asks about the ones that give somebody access where the client can ask.
+  The other guards are the
   scope the person consented to and the client's own question before a tool
   that is not read-only. Consent grants every scope a client asks for today;
   zitadel/nextgen#3543 lets the person choose and preselects no write.
@@ -430,6 +433,20 @@ sets one can sign in as that user.
   must still be able to end one that leaked (§4, Risks). Its tool still
   carries the protocol's destructive hint, so a client can ask its own user.
   Which operations are unasked is a decision a test names one by one.
+- A call that gives somebody access is asked about where the client can ask,
+  and sent where it cannot, by the owner's decision of 2026-12-25:
+  `createRoleAssignment`, `setPlatformTeamRole`, `createTeamMembership` and
+  its platform twin, `createInvitation`, `createProjectClaim`, and
+  `publishConnection` and its platform twin (a connection lets the people of
+  a provider sign in, and its `id_jag` block trusts an issuer at once), marked
+  `x-zitadel-asks` as `createMyPersonalAccessToken` is
+  ([ADR 095](095-personal-access-tokens.md) §5). Such a call destroys
+  nothing, but an agent misled by text in a result could make it. A client
+  cannot ask on a revision before `2026-07-28`, or when the capabilities it
+  sends leave out `elicitation` with a form. Refusing it
+  where the client cannot ask would keep most callers and every machine from
+  the operation (§4). A destructive call from a client whose capabilities
+  leave the form out is refused as from one on an earlier revision.
 - The server answers the call with a question, and the client sends the call
   again with the answer (the protocol's multi round-trip requests, revision
   `2026-07-28`). On yes the request is sent. On no it answers with an error
@@ -441,8 +458,10 @@ sets one can sign in as that user.
   number is shown, and bound to the question, as it was written.
   Since 2026-12-25 every argument is shown whole except a deployment's
   `message`, which is cut at 300 bytes. Before, the arguments were cut as one
-  text at 600 bytes. A call whose question would be longer than 8,000 bytes
-  is refused and not sent.
+  text at 600 bytes. A call whose question would be longer than 2,000 bytes,
+  or 8,000 where the body takes a deployment's targets, a token's scopes or a
+  connection's document, is refused and not sent: text the API ignores cannot
+  push what decides out of a person's sight.
 - The question travels with a state that only this call's request, arguments
   and credential produce, keyed by the credential as the CSRF token is keyed
   by the session cookie. A yes counts for the call that was asked about and

@@ -359,7 +359,10 @@ test holds.
     `x-zitadel-returns-secret` mark only words the tool's description. That
     is consistent with the decision only while those three are not
     destructive; marking any of them destructive brings it under the first
-    stage.
+    stage. **Amended 2026-12-25:** the calls that give somebody access,
+    `createProjectClaim` and `createInvitation` among them, are asked about
+    where the client can ask and sent where it cannot
+    ([ADR 092](092-mcp-server.md) §6).
 - **What stays with a person's own session.** `getMySession`,
   `revokeMySession` and `getMySessionCsrfToken` describe the browser session
   that calls them, so they stay cookie-only. The other session-cookie-only

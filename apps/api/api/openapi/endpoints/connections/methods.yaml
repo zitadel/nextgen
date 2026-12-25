@@ -2,6 +2,7 @@ post:
   operationId: publishConnection
   x-zitadel-cli: connection create
   x-zitadel-availability: both
+  x-zitadel-asks: true
   summary: Publish a connection
   description: |
     Creates or revises a connection, an external sign-in such as

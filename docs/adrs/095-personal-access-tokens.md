@@ -250,7 +250,9 @@ policy later.
   cannot is served because its token carries the scope. It does so now,
   ahead of ADR 094 §12 step 5, for this one operation, which the spec marks
   `x-zitadel-asks`: a PAT leaves the audience of the token that created it
-  (see Risks), so the person is asked where they can be.
+  (see Risks), so the person is asked where they can be. Since 2026-12-25 the
+  calls that give somebody else access carry the mark too
+  ([ADR 092](092-mcp-server.md) §6).
 - **Listed and revoked by the owner** with any credential of theirs that
   carries the scope: a Console session, a person's token, or a PAT (a PAT may
   revoke itself). Listing asks `personal_access_token.read`, revoking
