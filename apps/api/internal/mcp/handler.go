@@ -1135,6 +1135,9 @@ func unsafePathValue(value string) bool {
 // use from the first. The client still speaks for its user; a client that
 // answers yes without asking is outside what a server can see.
 func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.CallToolRequest, now time.Time) (*sdk.CallToolResult, metrics.MCPConfirmation) {
+	if len(req.Params.Arguments) > maxAskedArguments {
+		return tooLongToAsk(op), metrics.MCPConfirmationCannotAsk
+	}
 	credential := outer.Header.Get("Authorization")
 	answer, answered := req.Params.InputResponses[confirmation]
 	if answered && confirmationStands(req.Params.RequestState, credential, inner, req.Params.Arguments, now) {
@@ -1154,10 +1157,7 @@ func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.Ca
 	}
 	asked := question(op, inner, req.Params.Arguments)
 	if len(asked) > maxQuestion {
-		return failure(map[string]any{
-			"message": op.id + " needs its user's yes, and its arguments are too long to show them in full, so it was not sent",
-			"hint":    "Send the call with fewer or shorter arguments, or ask the user to make it themselves in the Console.",
-		}), metrics.MCPConfirmationCannotAsk
+		return tooLongToAsk(op), metrics.MCPConfirmationCannotAsk
 	}
 	return &sdk.CallToolResult{
 		InputRequests: sdk.InputRequestMap{
@@ -1175,6 +1175,14 @@ func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.Ca
 		},
 		RequestState: confirmationState(credential, inner, req.Params.Arguments, now),
 	}, metrics.MCPConfirmationAsked
+}
+
+// tooLongToAsk answers a call whose question could not show its arguments.
+func tooLongToAsk(op operation) *sdk.CallToolResult {
+	return failure(map[string]any{
+		"message": op.id + " needs its user's yes, and its arguments are too long to show them in full, so it was not sent",
+		"hint":    "Send the call with fewer or shorter arguments, or ask the user to make it themselves in the Console.",
+	})
 }
 
 // cannotAsk answers a call that needs its user's yes from a client on a
@@ -1225,22 +1233,29 @@ func cannotAskNote(version string) string {
 // takes a secret.
 const hiddenSecretBody = "(not shown: it holds a secret)"
 
-// maxShownText bounds each text a question shows, in bytes: long enough for
-// any id and for an origin with the longest host name, so only free text, such
-// as a deployment's message, is ever cut.
-const maxShownText = 300
+// freeTextField is the one body field a question cuts, at [maxShownText]
+// bytes: a deployment's message, which says something and decides nothing.
+// Every other argument is shown whole.
+const (
+	freeTextField = "message"
+	maxShownText  = 300
+)
+
+// maxAskedArguments bounds the arguments of a call that is asked about, in
+// bytes as the client sent them: more than any call [maxQuestion] can show.
+const maxAskedArguments = 64 << 10
 
 // maxQuestion bounds a whole question, in bytes. A call whose question is
 // longer is refused rather than cut, so a question always names every
-// argument of its call.
-const maxQuestion = 3000
+// argument of its call. It fits a deployment to the 50 targets the API takes.
+const maxQuestion = 8000
 
 // question is what the person is asked before a destructive call: the
 // operation, the request it sends, and the arguments as given, since the
 // path alone does not say which project, release or target a call names.
 // The arguments are the client's text, so they are shown as JSON in ASCII
 // (a control or bidirectional character cannot rearrange the question). Every
-// argument is shown, and only a text longer than [maxShownText] is cut.
+// argument is shown, and only a long [freeTextField] is cut.
 func question(op operation, inner *http.Request, arguments json.RawMessage) string {
 	shown := shownArguments(arguments, op.takesSecret)
 	if shown == "" {
@@ -1267,28 +1282,22 @@ func shownArguments(arguments json.RawMessage, takesSecret bool) string {
 	if len(canonical) == 0 {
 		return ""
 	}
-	return asciiJSON(cutTexts(canonical))
+	if body, ok := canonical[bodyArgument].(map[string]any); ok {
+		if text, ok := body[freeTextField].(string); ok {
+			body[freeTextField] = cutText(text)
+		}
+	}
+	return asciiJSON(canonical)
 }
 
-// cutTexts is a decoded JSON value with each text in it cut at
-// [maxShownText], which says how much it left out.
-func cutTexts(value any) any {
-	switch value := value.(type) {
-	case map[string]any:
-		for name, held := range value {
-			value[name] = cutTexts(held)
-		}
-	case []any:
-		for i, held := range value {
-			value[i] = cutTexts(held)
-		}
-	case string:
-		shown := 0
-		for i, r := range value {
-			shown += len(asciiJSON(string(r))) - len(`""`)
-			if shown > maxShownText {
-				return fmt.Sprintf("%s... (cut: %d more characters)", value[:i], utf8.RuneCountInString(value[i:]))
-			}
+// cutText is a text as a question shows it, cut at [maxShownText], which says
+// how much it left out.
+func cutText(value string) string {
+	shown := 0
+	for i, r := range value {
+		shown += len(asciiJSON(string(r))) - len(`""`)
+		if shown > maxShownText {
+			return fmt.Sprintf("%s... (cut: %d more characters)", value[:i], utf8.RuneCountInString(value[i:]))
 		}
 	}
 	return value

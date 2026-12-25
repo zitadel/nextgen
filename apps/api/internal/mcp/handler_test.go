@@ -905,7 +905,7 @@ func TestToolCallIsSentOnTheContextOfTheRequestThatCarriedIt(t *testing.T) {
 }
 
 // The arguments are the client's text. They are shown in ASCII, so nothing
-// in them rearranges the question, and a long text is cut.
+// in them rearranges the question, and only a long message is cut.
 func TestQuestionShowsArgumentsSafely(t *testing.T) {
 	t.Parallel()
 	op := operation{id: "deleteUser", method: http.MethodDelete}
@@ -920,9 +920,11 @@ func TestQuestionShowsArgumentsSafely(t *testing.T) {
 		require.GreaterOrEqual(t, r, rune(0x20), "the question holds %q", r)
 	}
 
-	long := question(op, inner, json.RawMessage(`{"user_id":"`+strings.Repeat("a", 5000)+`"}`))
-	assert.Less(t, len(long), 1000)
-	assert.Contains(t, long, strings.Repeat("a", maxShownText)+"... (cut: 4700 more characters)")
+	text := strings.Repeat("a", 1000)
+	long := question(op, inner, json.RawMessage(`{"user_id":"`+text+`","body":{"message":"`+text+`","ttl":"`+text+`"}}`))
+	assert.Contains(t, long, `"message":"`+strings.Repeat("a", maxShownText)+`... (cut: 700 more characters)"`)
+	assert.Contains(t, long, `"user_id":"`+text+`"`)
+	assert.Contains(t, long, `"ttl":"`+text+`"`)
 
 	assert.NotContains(t, question(op, inner, nil), " with ")
 	assert.NotContains(t, question(op, inner, json.RawMessage(`{}`)), " with ")
@@ -1898,8 +1900,8 @@ func TestEndpointReadsOneMessage(t *testing.T) {
 	}
 }
 
-// A long text is cut on its own, and the ids and targets beside it are shown
-// whole.
+// A long message is cut on its own, and the ids and targets beside it are
+// shown whole.
 func TestQuestionShowsWhatStandsBesideALongText(t *testing.T) {
 	t.Parallel()
 	for name, filler := range map[string]string{
@@ -1926,19 +1928,49 @@ func TestQuestionShowsWhatStandsBesideALongText(t *testing.T) {
 	}
 }
 
+// A deployment to as many targets as the API takes still fits its question.
+func TestQuestionFitsTheMostTargetsADeploymentTakes(t *testing.T) {
+	t.Parallel()
+	op := operationNamed(t, embeddedCatalog(t), "createDeployment")
+	inner := httptest.NewRequest(http.MethodPost, apiPrefix+"/projects/proj_01KX3RG8A7F0N9WD3P2E4YM5C1/deployments", nil)
+	targets := make([]string, 50)
+	for i := range targets {
+		targets[i] = fmt.Sprintf("https://%s-%d.example.com", strings.Repeat("a", 100), i)
+	}
+	arguments, err := json.Marshal(map[string]any{bodyArgument: map[string]any{
+		"release_id": "rel_01KX3RG8A7F0N9WD3P2E4YM5C1", "targets": targets, "message": strings.Repeat("a", 1024),
+	}})
+	require.NoError(t, err)
+	assert.LessOrEqual(t, len(question(op, inner, arguments)), maxQuestion)
+}
+
+// A yes counts for the whole message, the part the question cut included.
+func TestConfirmationCoversTheCutPartOfAText(t *testing.T) {
+	t.Parallel()
+	inner := httptest.NewRequest(http.MethodPost, apiPrefix+"/projects/proj_1/deployments", nil)
+	message := func(end string) json.RawMessage {
+		return json.RawMessage(`{"body":{"message":"` + strings.Repeat("a", 2*maxShownText) + end + `"}}`)
+	}
+	now := time.Now()
+	state := confirmationState("Bearer "+testSecret, inner, message("1"), now)
+	assert.True(t, confirmationStands(state, "Bearer "+testSecret, inner, message("1"), now))
+	assert.False(t, confirmationStands(state, "Bearer "+testSecret, inner, message("2"), now))
+}
+
 // A call whose question could not show every argument is refused.
 func TestCallTooLongToShowIsRefused(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusOK, body: `{}`}
 	at := &person{answer: "accept"}
 	session := newEndpoint(t, everyScope, api).connect(t, at)
-	targets := make([]any, 200)
+	targets := make([]any, 400)
 	for i := range targets {
 		targets[i] = fmt.Sprintf("https://app-%d.example.com", i)
 	}
 	for _, params := range []*sdk.CallToolParams{
 		{Name: "createDeployment", Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"release_id": "rel_1", "targets": targets}}},
 		{Name: "deleteUser", Arguments: map[string]any{"project_id": "proj_9", "user_id": strings.Repeat("a", 5000)}},
+		{Name: "createDeployment", Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"release_id": "rel_1", "message": strings.Repeat("a", maxAskedArguments)}}},
 	} {
 		result, err := session.CallTool(t.Context(), params)
 		require.NoError(t, err)
@@ -1986,7 +2018,7 @@ func TestAPanicBehindAToolCallEndsThatCallAlone(t *testing.T) {
 			_, err = session.CallTool(t.Context(), call)
 			require.ErrorContains(t, err, errPanicked.Error())
 			// The API has logged the fault it aborts a started response for.
-			assert.Equal(t, value != http.ErrAbortHandler, strings.Contains(logged.String(), "boom"))
+			assert.Equal(t, value != http.ErrAbortHandler, strings.Contains(logged.String(), "a request panicked"), logged.String())
 
 			_, err = session.CallTool(t.Context(), call)
 			assert.NoError(t, err)

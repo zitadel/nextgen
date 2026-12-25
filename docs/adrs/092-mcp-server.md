@@ -439,10 +439,10 @@ sets one can sign in as that user.
   target a call names. The arguments are the client's text: they are shown
   as JSON in ASCII, so no character in them rearranges the question. A
   number is shown, and bound to the question, as it was written.
-  Since 2026-12-25 every argument is shown, and only a single text is cut,
-  at 300 bytes, which leaves any id and any origin whole. Before, the
-  arguments were cut as one text at 600 bytes. A call whose question would
-  still be longer than 3,000 bytes is refused and not sent.
+  Since 2026-12-25 every argument is shown whole except a deployment's
+  `message`, which is cut at 300 bytes. Before, the arguments were cut as one
+  text at 600 bytes. A call whose question would be longer than 8,000 bytes
+  is refused and not sent.
 - The question travels with a state that only this call's request, arguments
   and credential produce, keyed by the credential as the CSRF token is keyed
   by the session cookie. A yes counts for the call that was asked about and
@@ -481,7 +481,8 @@ sets one can sign in as that user.
 
 - **Streamable HTTP without sessions, answering JSON.** A request holds no
   connection open, which a serverless host can serve, and it is where the
-  protocol is heading. `GET` and `DELETE` answer 405.
+  protocol is heading. `GET` and `DELETE` answer 405. A request holds one
+  message: a batch, which MCP removed in revision 2025-06-18, answers 400.
 - **The credential is a bearer on every request.** A request without one gets
   `401` and a `Bearer` challenge. A credential the server refuses gets `401`.
   A server that could not check it answers `500` with words of its own: a
