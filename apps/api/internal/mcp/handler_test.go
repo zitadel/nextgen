@@ -589,13 +589,12 @@ func TestToolHintsClaimOnlyWhatTheSpecSays(t *testing.T) {
 		hints[tool.Name] = tool.Annotations
 	}
 
-	t.Run("a read changes nothing and stays inside the server", func(t *testing.T) {
+	t.Run("a read changes nothing, and may answer text a stranger wrote", func(t *testing.T) {
 		t.Parallel()
 		read := hints["getUser"]
 		require.NotNil(t, read)
 		assert.True(t, read.ReadOnlyHint)
-		require.NotNil(t, read.OpenWorldHint)
-		assert.False(t, *read.OpenWorldHint)
+		assert.Nil(t, read.OpenWorldHint)
 	})
 	t.Run("a write the spec marks destructive says so", func(t *testing.T) {
 		t.Parallel()
@@ -1154,6 +1153,65 @@ func TestCallMarkedAsksIsAskedWhereTheClientCan(t *testing.T) {
 	assert.Empty(t, api.requests())
 }
 
+// A client on the newest revision that says it cannot ask its user is served
+// as one that is too old to ask. A destructive call it cannot send.
+func TestCallMarkedAsksIsSentFromAClientThatDeclaresNoQuestions(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusCreated, body: `{}`}
+	client := sdk.NewClient(&sdk.Implementation{Name: "headless", Version: "0"}, nil)
+	session, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{
+		Endpoint:   newEndpoint(t, everyScope, api).url,
+		HTTPClient: &http.Client{Transport: bearer{token: testSecret}},
+	}, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = session.Close() })
+
+	result, err := session.CallTool(t.Context(), createPAT)
+	require.NoError(t, err)
+	assert.False(t, result.IsError)
+	assert.Len(t, api.requests(), 1)
+
+	_, err = session.CallTool(t.Context(), &sdk.CallToolParams{Name: "deleteUser", Arguments: map[string]any{"user_id": "user_1"}})
+	require.Error(t, err)
+	assert.Len(t, api.requests(), 1)
+}
+
+func TestDeclaresNoQuestions(t *testing.T) {
+	t.Parallel()
+	for declared, want := range map[string]bool{
+		``: false,
+		`"io.modelcontextprotocol/clientCapabilities":{}`:                          true,
+		`"io.modelcontextprotocol/clientCapabilities":{"elicitation":{}}`:          false,
+		`"io.modelcontextprotocol/clientCapabilities":{"elicitation":{"form":{}}}`: false,
+		`"io.modelcontextprotocol/clientCapabilities":{"elicitation":{"url":{}}}`:  true,
+	} {
+		var params sdk.CallToolParamsRaw
+		require.NoError(t, json.Unmarshal([]byte(`{"name":"getUser","_meta":{`+declared+`}}`), &params))
+		assert.Equal(t, want, declaresNoQuestions(&sdk.CallToolRequest{Params: &params}), declared)
+	}
+}
+
+// A role is given once the person said yes to who gets which.
+func TestCallThatGivesARoleAsksWithWhoGetsWhich(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusCreated, body: `{}`}
+	at := &person{answer: "accept"}
+
+	_, err := newEndpoint(t, everyScope, api).connect(t, at).CallTool(t.Context(), &sdk.CallToolParams{
+		Name: "createRoleAssignment",
+		Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{
+			"user": map[string]any{"user_id": "user_7"}, "role": "project.admin",
+		}},
+	})
+
+	require.NoError(t, err)
+	require.Len(t, at.questions(), 1)
+	for _, shown := range []string{"proj_9", `"user_id":"user_7"`, `"role":"project.admin"`} {
+		assert.Contains(t, at.questions()[0], shown)
+	}
+	assert.Len(t, api.requests(), 1)
+}
+
 // From a client that cannot ask, the same call is sent: the scope that
 // creates a PAT, which the person ticked on purpose, is its gate
 // (ADR 094 §5). Its tool says the user is asked only where the client can.
@@ -1706,7 +1764,7 @@ func TestFieldsAreNoArgumentOfAnOperationWithoutAResource(t *testing.T) {
 func TestFieldsLeaveAnEmptyAnswerAsItCame(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{status: http.StatusAccepted}
-	session := newEndpoint(t, everyScope, api).connect(t, &person{})
+	session := newEndpoint(t, everyScope, api).connect(t, &person{answer: "accept"})
 
 	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
 		Name:      "createRoleAssignment",

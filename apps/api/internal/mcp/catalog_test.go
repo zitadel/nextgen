@@ -147,9 +147,10 @@ func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
 
 // A call that is not destructive is asked about where the client can ask
 // only when the spec marks it x-zitadel-asks. Which those are is a decision:
-// createMyPersonalAccessToken hands out a credential that leaves the
-// audience of the token that created it, so the person is asked where the
-// client can ask them (ADR 094 §5, ADR 095 §5).
+// each gives somebody access. createMyPersonalAccessToken hands out a
+// credential that leaves the audience of the token that created it (ADR 094
+// §5, ADR 095 §5), and the others give a role, a membership or a link to one
+// (ADR 092 §6).
 func TestCatalogMarksWhatIsAskedWhereTheClientCan(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
@@ -161,7 +162,15 @@ func TestCatalogMarksWhatIsAskedWhereTheClientCan(t *testing.T) {
 			assert.True(t, op.asks(), op.id)
 		}
 	}
-	assert.Equal(t, []string{"createMyPersonalAccessToken"}, marked)
+	assert.ElementsMatch(t, []string{
+		"createInvitation",
+		"createMyPersonalAccessToken",
+		"createPlatformTeamMembership",
+		"createProjectClaim",
+		"createRoleAssignment",
+		"createTeamMembership",
+		"setPlatformTeamRole",
+	}, marked)
 }
 
 func TestInputSchemaNamesParametersAndBody(t *testing.T) {

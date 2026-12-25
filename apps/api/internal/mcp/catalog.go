@@ -58,9 +58,9 @@ type operation struct {
 	unasked bool
 	// asksWhereItCan says the endpoint asks the person before this call
 	// where the client can answer, and sends it unasked where it cannot
-	// (x-zitadel-asks): a call that is not destructive but hands out a
-	// credential under a scope of its own, which the person ticked on
-	// purpose (ADR 094 §5, ADR 095 §5).
+	// (x-zitadel-asks): a call that is not destructive but gives somebody
+	// access, such as a role, or a credential under a scope of its own
+	// (ADR 092 §6, ADR 094 §5).
 	asksWhereItCan bool
 	returnsSecret  bool
 	takesSecret    bool

@@ -748,9 +748,11 @@ const (
 // tool is an operation as a client lists it: named by its operationId, with
 // the hints a client decides by whether to ask before a call.
 //
-// A hint claims only what the spec says. A read changes nothing and stays
-// inside the one server. The spec marks the writes that destroy. For every
-// other write no destructive or open-world hint is sent, so the protocol's
+// A hint claims only what the spec says. A read changes nothing. No tool
+// claims a closed world: a read answers text that a project's users and the
+// clients they sign in with wrote, and nothing in the spec says which reads do
+// not. The spec marks the writes that destroy. For every other write no
+// destructive hint is sent either, so the protocol's
 // defaults stand: it may overwrite, and it may reach a person outside. The
 // protocol reads "not destructive" as "only adds", which an update is not,
 // and nothing in the spec says which writes only add. A PUT or DELETE may be
@@ -779,10 +781,7 @@ func tool(op operation, schema map[string]any) *sdk.Tool {
 		description += " " + takesSecretNote
 	}
 	annotations := &sdk.ToolAnnotations{Title: op.summary, ReadOnlyHint: op.readOnly}
-	if op.readOnly {
-		closedWorld := false
-		annotations.OpenWorldHint = &closedWorld
-	} else {
+	if !op.readOnly {
 		if op.destructive {
 			destroys := true
 			annotations.DestructiveHint = &destroys
@@ -1146,13 +1145,14 @@ func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.Ca
 		}
 		return failure(map[string]any{"message": op.id + " was not confirmed, so it was not sent"}), metrics.MCPConfirmationDeclined
 	}
-	if version := outer.Header.Get(protocolVersionHeader); version < multiRoundTripVersion {
-		// A call the spec marks x-zitadel-asks is asked about where the
-		// client can ask, and sent where it cannot: its own scope, which the
-		// person ticked, is the gate (ADR 094 §5).
-		if op.asksWhereItCan {
-			return nil, metrics.MCPConfirmationUnasked
-		}
+	version := outer.Header.Get(protocolVersionHeader)
+	// A call the spec marks x-zitadel-asks is asked about where the client can
+	// ask, and sent where it cannot: its scope and the API's own checks are the
+	// gate (ADR 092 §6, ADR 094 §5).
+	if op.asksWhereItCan && (version < multiRoundTripVersion || declaresNoQuestions(req)) {
+		return nil, metrics.MCPConfirmationUnasked
+	}
+	if version < multiRoundTripVersion {
 		return cannotAsk(op, version), metrics.MCPConfirmationCannotAsk
 	}
 	asked := question(op, inner, req.Params.Arguments)
@@ -1175,6 +1175,17 @@ func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.Ca
 		},
 		RequestState: confirmationState(credential, inner, req.Params.Arguments, now),
 	}, metrics.MCPConfirmationAsked
+}
+
+// declaresNoQuestions reports a client that says what it can do and does not
+// name asking its user with a form among it, as one that runs with nobody at
+// it does. An elicitation capability that names no mode means a form.
+func declaresNoQuestions(req *sdk.CallToolRequest) bool {
+	can := req.ClientCapabilities()
+	if can == nil {
+		return false
+	}
+	return can.Elicitation == nil || (can.Elicitation.Form == nil && can.Elicitation.URL != nil)
 }
 
 // tooLongToAsk answers a call whose question could not show its arguments.
