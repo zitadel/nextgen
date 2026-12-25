@@ -971,8 +971,8 @@ func (UnimplementedHandler) CreatePlatformSession(ctx context.Context, req *Crea
 // `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 // on the platform project, a person signed in to it creates a team without a role there and becomes
 // its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-// server gives a personal team is refused with `400 team.name_invalid`.
+// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+// the server gives a personal team is refused with `400 team.name_invalid`.
 //
 // The platform's own `createTeam`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -1241,8 +1241,8 @@ func (UnimplementedHandler) CreateSession(ctx context.Context, req *CreateSessio
 // `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 // on the platform project, a person signed in to it creates a team without a role there and becomes
 // its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-// server gives a personal team is refused with `400 team.name_invalid`.
+// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+// the server gives a personal team is refused with `400 team.name_invalid`.
 //
 // POST /projects/{project_id}/teams
 func (UnimplementedHandler) CreateTeam(ctx context.Context, req *CreateTeamRequest, params CreateTeamParams) (r CreateTeamRes, _ error) {
