@@ -1514,6 +1514,44 @@ func (c *MockAllStatementsCreateProjectCall) DoAndReturn(f func(context.Context,
 	return c
 }
 
+// CreateProjectDomain mocks base method.
+func (m *MockAllStatements) CreateProjectDomain(ctx context.Context, projectDomain *domain.ProjectDomain) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateProjectDomain", ctx, projectDomain)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateProjectDomain indicates an expected call of CreateProjectDomain.
+func (mr *MockAllStatementsMockRecorder) CreateProjectDomain(ctx, projectDomain any) *MockAllStatementsCreateProjectDomainCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateProjectDomain", reflect.TypeOf((*MockAllStatements)(nil).CreateProjectDomain), ctx, projectDomain)
+	return &MockAllStatementsCreateProjectDomainCall{Call: call}
+}
+
+// MockAllStatementsCreateProjectDomainCall wrap *gomock.Call
+type MockAllStatementsCreateProjectDomainCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsCreateProjectDomainCall) Return(arg0 error) *MockAllStatementsCreateProjectDomainCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsCreateProjectDomainCall) Do(f func(context.Context, *domain.ProjectDomain) error) *MockAllStatementsCreateProjectDomainCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsCreateProjectDomainCall) DoAndReturn(f func(context.Context, *domain.ProjectDomain) error) *MockAllStatementsCreateProjectDomainCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // CreateRefreshGrant mocks base method.
 func (m *MockAllStatements) CreateRefreshGrant(ctx context.Context, grant *domain.RefreshGrant) error {
 	m.ctrl.T.Helper()
@@ -2738,6 +2776,45 @@ func (c *MockAllStatementsDeleteProjectByIDCall) Do(f func(context.Context, stri
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsDeleteProjectByIDCall) DoAndReturn(f func(context.Context, string) (bool, error)) *MockAllStatementsDeleteProjectByIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// DeleteProjectDomain mocks base method.
+func (m *MockAllStatements) DeleteProjectDomain(ctx context.Context, projectID, id string) (*domain.ProjectDomain, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteProjectDomain", ctx, projectID, id)
+	ret0, _ := ret[0].(*domain.ProjectDomain)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteProjectDomain indicates an expected call of DeleteProjectDomain.
+func (mr *MockAllStatementsMockRecorder) DeleteProjectDomain(ctx, projectID, id any) *MockAllStatementsDeleteProjectDomainCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteProjectDomain", reflect.TypeOf((*MockAllStatements)(nil).DeleteProjectDomain), ctx, projectID, id)
+	return &MockAllStatementsDeleteProjectDomainCall{Call: call}
+}
+
+// MockAllStatementsDeleteProjectDomainCall wrap *gomock.Call
+type MockAllStatementsDeleteProjectDomainCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeleteProjectDomainCall) Return(arg0 *domain.ProjectDomain, arg1 error) *MockAllStatementsDeleteProjectDomainCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeleteProjectDomainCall) Do(f func(context.Context, string, string) (*domain.ProjectDomain, error)) *MockAllStatementsDeleteProjectDomainCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeleteProjectDomainCall) DoAndReturn(f func(context.Context, string, string) (*domain.ProjectDomain, error)) *MockAllStatementsDeleteProjectDomainCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -5499,6 +5576,45 @@ func (c *MockAllStatementsGetProjectByIDCall) Do(f func(context.Context, string)
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsGetProjectByIDCall) DoAndReturn(f func(context.Context, string) (*domain.Project, error)) *MockAllStatementsGetProjectByIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// GetProjectDomain mocks base method.
+func (m *MockAllStatements) GetProjectDomain(ctx context.Context, projectID, id string) (*domain.ProjectDomain, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetProjectDomain", ctx, projectID, id)
+	ret0, _ := ret[0].(*domain.ProjectDomain)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetProjectDomain indicates an expected call of GetProjectDomain.
+func (mr *MockAllStatementsMockRecorder) GetProjectDomain(ctx, projectID, id any) *MockAllStatementsGetProjectDomainCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetProjectDomain", reflect.TypeOf((*MockAllStatements)(nil).GetProjectDomain), ctx, projectID, id)
+	return &MockAllStatementsGetProjectDomainCall{Call: call}
+}
+
+// MockAllStatementsGetProjectDomainCall wrap *gomock.Call
+type MockAllStatementsGetProjectDomainCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetProjectDomainCall) Return(arg0 *domain.ProjectDomain, arg1 error) *MockAllStatementsGetProjectDomainCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetProjectDomainCall) Do(f func(context.Context, string, string) (*domain.ProjectDomain, error)) *MockAllStatementsGetProjectDomainCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetProjectDomainCall) DoAndReturn(f func(context.Context, string, string) (*domain.ProjectDomain, error)) *MockAllStatementsGetProjectDomainCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -8305,6 +8421,45 @@ func (c *MockAllStatementsListPreviewsCall) Do(f func(context.Context, *database
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsListPreviewsCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.PreviewField]) (*database.ListResult[*domain.Preview], error)) *MockAllStatementsListPreviewsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListProjectDomains mocks base method.
+func (m *MockAllStatements) ListProjectDomains(ctx context.Context, opts *database.ListOptions[domain.ProjectDomainField]) (*database.ListResult[*domain.ProjectDomain], error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListProjectDomains", ctx, opts)
+	ret0, _ := ret[0].(*database.ListResult[*domain.ProjectDomain])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListProjectDomains indicates an expected call of ListProjectDomains.
+func (mr *MockAllStatementsMockRecorder) ListProjectDomains(ctx, opts any) *MockAllStatementsListProjectDomainsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListProjectDomains", reflect.TypeOf((*MockAllStatements)(nil).ListProjectDomains), ctx, opts)
+	return &MockAllStatementsListProjectDomainsCall{Call: call}
+}
+
+// MockAllStatementsListProjectDomainsCall wrap *gomock.Call
+type MockAllStatementsListProjectDomainsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListProjectDomainsCall) Return(arg0 *database.ListResult[*domain.ProjectDomain], arg1 error) *MockAllStatementsListProjectDomainsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListProjectDomainsCall) Do(f func(context.Context, *database.ListOptions[domain.ProjectDomainField]) (*database.ListResult[*domain.ProjectDomain], error)) *MockAllStatementsListProjectDomainsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListProjectDomainsCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.ProjectDomainField]) (*database.ListResult[*domain.ProjectDomain], error)) *MockAllStatementsListProjectDomainsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -11521,6 +11676,46 @@ func (c *MockAllStatementsUserExistsCall) Do(f func(context.Context, string, str
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsUserExistsCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAllStatementsUserExistsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// VerifyProjectDomain mocks base method.
+func (m *MockAllStatements) VerifyProjectDomain(ctx context.Context, projectID, id string, now time.Time) (*domain.ProjectDomain, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "VerifyProjectDomain", ctx, projectID, id, now)
+	ret0, _ := ret[0].(*domain.ProjectDomain)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// VerifyProjectDomain indicates an expected call of VerifyProjectDomain.
+func (mr *MockAllStatementsMockRecorder) VerifyProjectDomain(ctx, projectID, id, now any) *MockAllStatementsVerifyProjectDomainCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "VerifyProjectDomain", reflect.TypeOf((*MockAllStatements)(nil).VerifyProjectDomain), ctx, projectID, id, now)
+	return &MockAllStatementsVerifyProjectDomainCall{Call: call}
+}
+
+// MockAllStatementsVerifyProjectDomainCall wrap *gomock.Call
+type MockAllStatementsVerifyProjectDomainCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsVerifyProjectDomainCall) Return(arg0 *domain.ProjectDomain, arg1 bool, arg2 error) *MockAllStatementsVerifyProjectDomainCall {
+	c.Call = c.Call.Return(arg0, arg1, arg2)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsVerifyProjectDomainCall) Do(f func(context.Context, string, string, time.Time) (*domain.ProjectDomain, bool, error)) *MockAllStatementsVerifyProjectDomainCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsVerifyProjectDomainCall) DoAndReturn(f func(context.Context, string, string, time.Time) (*domain.ProjectDomain, bool, error)) *MockAllStatementsVerifyProjectDomainCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

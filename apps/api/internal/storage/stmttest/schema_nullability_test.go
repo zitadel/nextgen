@@ -21,6 +21,7 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/oauthsettings"
 	"github.com/zitadel/nextgen/internal/storage/policystore"
 	"github.com/zitadel/nextgen/internal/storage/preview"
+	"github.com/zitadel/nextgen/internal/storage/project"
 	"github.com/zitadel/nextgen/internal/storage/release"
 	"github.com/zitadel/nextgen/internal/storage/teammembership"
 	"github.com/zitadel/nextgen/internal/storage/user"
@@ -133,6 +134,7 @@ func sharedSchemaColumns(t *testing.T) []schematest.ColumnNullability {
 	cols = append(cols, schematest.Columns("user_totp", usertotp.Schema)...)
 	cols = append(cols, schematest.Columns("team_memberships", teammembership.Schema)...)
 	cols = append(cols, schematest.Columns("branding", branding.Schema)...)
+	cols = append(cols, schematest.Columns("project_domains", project.DomainSchema)...)
 	cols = append(cols, schematest.Columns("oauth_settings", oauthsettings.Schema)...)
 	cols = append(cols, schematest.Columns("releases", release.Schema)...)
 	cols = append(cols, schematest.Columns("invitations", invitation.Schema)...)

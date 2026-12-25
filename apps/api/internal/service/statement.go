@@ -32,6 +32,7 @@ type AllStatements interface {
 	SignupProtectionStatements
 	ProjectStatements
 	OriginStatements
+	ProjectDomainStatements
 	FlowDefinitionStatements
 	CryptoKeyStatements
 	JSONSchemaStatements
@@ -72,6 +73,30 @@ type AllStatements interface {
 	EventStatements
 	JobStatements
 	Statements
+}
+
+// ProjectDomainStatements persists the hostnames projects serve their login on
+// (ADR 103).
+type ProjectDomainStatements interface {
+	Statements
+	// CreateProjectDomain inserts the pending domain, generates its id when
+	// empty, and sets created_at. A hostname the project already has is a
+	// [database.UniqueError].
+	CreateProjectDomain(ctx context.Context, projectDomain *domain.ProjectDomain) error
+	// GetProjectDomain returns the domain, or a [database.NoRowFoundError].
+	GetProjectDomain(ctx context.Context, projectID, id string) (*domain.ProjectDomain, error)
+	// ListProjectDomains returns a page of the domains that match opts. The
+	// caller scopes it to a project with a project_id filter.
+	ListProjectDomains(ctx context.Context, opts *database.ListOptions[domain.ProjectDomainField]) (*database.ListResult[*domain.ProjectDomain], error)
+	// VerifyProjectDomain marks the domain verified at now and returns it as
+	// it is afterwards, and whether this call verified it: one already
+	// verified keeps its time. One the project does not have is a
+	// [database.NoRowFoundError], and a hostname another project has verified
+	// a [database.UniqueError].
+	VerifyProjectDomain(ctx context.Context, projectID, id string, now time.Time) (*domain.ProjectDomain, bool, error)
+	// DeleteProjectDomain deletes the domain and returns it as it was, or a
+	// [database.NoRowFoundError].
+	DeleteProjectDomain(ctx context.Context, projectID, id string) (*domain.ProjectDomain, error)
 }
 
 // AssertionJTIStatements remember the identity assertions (ID-JAG) used:

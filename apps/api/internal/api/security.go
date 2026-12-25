@@ -727,6 +727,12 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.RemoveProjectOriginOperation: true,
 	api.ListVariablesOperation:       true,
 	api.GetVariableOperation:         true,
+	// A project admin manages the hostnames the project serves its login on.
+	api.ListProjectDomainsOperation:  true,
+	api.AddProjectDomainOperation:    true,
+	api.GetProjectDomainOperation:    true,
+	api.VerifyProjectDomainOperation: true,
+	api.RemoveProjectDomainOperation: true,
 	// The Project settings page shows the password policy and the release
 	// detail a pinned policy revision.
 	api.ListPoliciesOperation:        true,

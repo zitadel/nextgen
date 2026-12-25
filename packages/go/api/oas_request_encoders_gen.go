@@ -38,6 +38,20 @@ func encodeAddPlatformOriginRequest(
 	return nil
 }
 
+func encodeAddProjectDomainRequest(
+	req *AddProjectDomainRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeAddProjectOriginRequest(
 	req *ProjectOrigin,
 	r *http.Request,

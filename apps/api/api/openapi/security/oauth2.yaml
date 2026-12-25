@@ -48,14 +48,14 @@ flows:
       events.read: Permission to list and get project audit events
       variable.read: Permission to read project variables (a secret's value is never returned)
       variable.write: Permission to set and remove project variables and secrets
-      domain.read: Permission to read project domains (reserved; endpoints not yet available)
-      domain.write: Permission to create and manage project domains (reserved; endpoints not yet available)
-      domain.delete: Permission to delete project domains (reserved; endpoints not yet available)
       feature.read: Permission to read project feature configuration (reserved; endpoints not yet available)
       feature.write: Permission to change project feature configuration (reserved; endpoints not yet available)
       origin.read: Permission to read project origins
       origin.write: Permission to add project origins
       origin.delete: Permission to remove project origins
+      domain.read: Permission to read project custom domains
+      domain.write: Permission to add and verify project custom domains
+      domain.delete: Permission to remove project custom domains
       signing_key.create: Permission to create signing keys (reserved; endpoints not yet available)
       signing_key.read: Permission to read signing keys (reserved; endpoints not yet available)
       signing_key.delete: Permission to delete signing keys (reserved; endpoints not yet available)
@@ -115,14 +115,14 @@ flows:
       events.read: Permission to list and get project audit events
       variable.read: Permission to read project variables (a secret's value is never returned)
       variable.write: Permission to set and remove project variables and secrets
-      domain.read: Permission to read project domains (reserved; endpoints not yet available)
-      domain.write: Permission to create and manage project domains (reserved; endpoints not yet available)
-      domain.delete: Permission to delete project domains (reserved; endpoints not yet available)
       feature.read: Permission to read project feature configuration (reserved; endpoints not yet available)
       feature.write: Permission to change project feature configuration (reserved; endpoints not yet available)
       origin.read: Permission to read project origins
       origin.write: Permission to add project origins
       origin.delete: Permission to remove project origins
+      domain.read: Permission to read project custom domains
+      domain.write: Permission to add and verify project custom domains
+      domain.delete: Permission to remove project custom domains
       signing_key.create: Permission to create signing keys (reserved; endpoints not yet available)
       signing_key.read: Permission to read signing keys (reserved; endpoints not yet available)
       signing_key.delete: Permission to delete signing keys (reserved; endpoints not yet available)

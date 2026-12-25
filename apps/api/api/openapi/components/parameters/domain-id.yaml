@@ -1,0 +1,9 @@
+name: domain_id
+in: path
+required: true
+description: |
+  The domain ID (`dom_<opaque>`): the `id` that `listProjectDomains`
+  (`GET /projects/{project_id}/domains`) lists.
+schema:
+  $ref: '../schemas/domain-id.yaml'
+example: dom_01KWH9D4R2V7F0N9WD3P2E4YM8

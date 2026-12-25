@@ -151,6 +151,14 @@ session:
   default_ttl: 24h
   max_ttl: 720h # 30 days
 
+# Custom domains of projects (ADR 103).
+domains:
+  # A project proves a hostname with a TXT record that the server looks up.
+  # Set false only where the server has no public DNS and everyone who may add
+  # a domain is trusted with every hostname.
+  # Env: NEXTGEN_DOMAINS_REQUIRE_DNS_PROOF.
+  require_dns_proof: true
+
 # The OAuth 2.0 authorization server of each project: RFC 8414 metadata at
 # /.well-known/oauth-authorization-server/oauth/<project_id> and the endpoints
 # under /oauth/<project_id>. A project's issuer answers only once the release

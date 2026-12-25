@@ -1,0 +1,56 @@
+post:
+  operationId: verifyProjectDomain
+  x-zitadel-cli: domain verify
+  x-zitadel-availability: project
+  summary: Verify a custom domain
+  description: |
+    Looks up the DNS record of a custom domain and marks the domain verified if it is there.
+
+    The record is the `TXT` one in the domain's `dns_records`. When DNS does
+    not hold it, the request is refused with `dom.not_proven`, and `details`
+    names the record that was looked for. A new record can take a few minutes
+    to be visible, so try again then. When DNS does not answer at all, the
+    request answers `503`.
+
+    A verified hostname belongs to one project. If another project verified
+    it before, the request is refused with `dom.taken`. A domain that becomes
+    verified records a `domain.verified` event; verifying it again changes
+    nothing and answers it as it is.
+  tags:
+    - Projects
+  parameters:
+    - $ref: ../../../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../../../components/parameters/domain-id.yaml
+  security:
+    - oauth2:
+        - domain.write
+    - sessionCookie: []
+  responses:
+    '200':
+      description: The custom domain, verified.
+      content:
+        application/json:
+          schema:
+            $ref: ../../project-domain.yaml
+    '401':
+      $ref: ../../../../../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: ../../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../../components/responses/service-unavailable-response.yaml
+    '400':
+      $ref: errors/verifyProjectDomain-bad-request.yaml
+    '403':
+      $ref: errors/verifyProjectDomain-forbidden.yaml
+    '404':
+      $ref: errors/verifyProjectDomain-not-found.yaml
+    '409':
+      $ref: errors/verifyProjectDomain-conflict.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../../components/error-details.yaml

@@ -9,6 +9,11 @@
 > **Amends if accepted:** [ADR 077](077-api-path-prefix.md)'s reason that
 > OIDC endpoints want the server's root, and the documents under
 > [Documentation impact](#documentation-impact).
+> **Proposed amendment (2026-12-25):**
+> [ADR 103](103-hosted-login-and-custom-domains.md) proposes a login that
+> Zitadel serves on a hostname of the customer, beside the one in the app. It
+> would amend §1, §3 and the rejected alternative "Zitadel renders the login on
+> a custom domain".
 > **Related:** [ADR 021](021-ordered-arrays-for-step-fields-actions-gates.md),
 > [ADR 024](024-user-team-lifecycle-ownership.md),
 > [ADR 035](035-configuration-environments.md),

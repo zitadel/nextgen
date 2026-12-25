@@ -18,6 +18,8 @@ A project is a tenant / deployment. One project is reserved as the **platform pr
 /projects
 /projects/{id}
 /projects/{id}/domains
+/projects/{id}/domains/{domain_id}
+/projects/{id}/domains/{domain_id}/verify
 /projects/{id}/features
 /projects/{id}/origins
 /projects/{id}/origins/remove

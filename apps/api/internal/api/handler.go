@@ -36,6 +36,7 @@ type Handler struct {
 	invitationService     *service.InvitationService
 	consentService        service.ConsentService
 	delegationService     service.DelegationService
+	projectDomainService  service.ProjectDomainService
 	variableService       service.VariableService
 	// personalAccessTokens serves the /users/me/personal_access_tokens
 	// operations (see WithPersonalAccessTokenService); nil answers them as on
@@ -91,6 +92,7 @@ func NewHandler(
 	return &Handler{
 		consentService:        service.NewConsentService(pool),
 		delegationService:     service.NewDelegationService(pool),
+		projectDomainService:  service.NewProjectDomainService(pool, service.ProjectDomainConfig{}),
 		flowService:           flowService,
 		authAttemptService:    authAttemptService,
 		sessionService:        sessionService,
@@ -145,6 +147,14 @@ func (h *Handler) WithBuiltinSchemaBases(bases domain.BuiltinSchemaBases) *Handl
 // API refuses every change to it, its own included (see refuseRoot).
 func (h *Handler) WithRootAccount(root domain.RootAccount) *Handler {
 	h.root = root
+	return h
+}
+
+// WithProjectDomainService replaces the custom domains service with one under
+// the deployment's own policy. Same chainable shape as
+// WithPersonalTeamEnsurer, for the same reason.
+func (h *Handler) WithProjectDomainService(s service.ProjectDomainService) *Handler {
+	h.projectDomainService = s
 	return h
 }
 

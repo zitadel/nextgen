@@ -56,6 +56,12 @@ type OriginPayload struct {
 	Kind    OriginKind `json:"kind"`
 }
 
+// DomainPayload is the allowlisted body for domain.added, domain.verified and
+// domain.removed.
+type DomainPayload struct {
+	Hostname string `json:"hostname"`
+}
+
 // ProjectCreatedPayload is an alias kept for call-site clarity.
 type ProjectCreatedPayload = ProjectPayload
 

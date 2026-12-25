@@ -765,6 +765,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithBuiltinSchemaBases(builtinBases).
 			WithRuntimeResolver(runtimeResolver).
 			WithPolicyService(policyService).
+			WithProjectDomainService(service.NewProjectDomainService(serviceDBPool, service.ProjectDomainConfig{
+				TrustUnproven:   !cfg.Domains.RequireDNSProof,
+				ReservedOrigins: consoleHosts,
+			})).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
 			WithRootAccount(cfg.Platform.RootAccount()).
@@ -1245,6 +1249,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// origins.shared_hosts is not SetDefault'd: viper merges map defaults with
 	// overrides, which would break replace-defaults. Nil after unmarshal means
 	// "use DefaultSharedHosts"; an explicit empty map disables the checks.
+	v.SetDefault("domains.require_dns_proof", true)
 	// default_ttl is the lifetime of a signed-in session, not of the
 	// anonymous shell POST /sessions mints (domain.SessionAnonymousTTL).
 	v.SetDefault("session.default_ttl", domain.SessionDefaultTTL)

@@ -62,7 +62,7 @@ The platform design is built on four primitives:
 1. **Project Secret** — a bearer token. Authenticates SDK/CLI calls to Zitadel's backend. Pre-claim, the only authentication. Post-claim, rotated and bound to the team that claimed. Not a user identity, not an account — just a secret.
 2. **Configuration Surface** — `zitadel.json` plus `.zitadel/` subdirectories. Flow definitions, IDPs, schemas, branding, policies, per-environment declared issuers. Source-controlled, versioned by the repo. `npx zitadel push` is the canonical sync.
 3. **Claim** — an atomic transaction that attaches ownership and capabilities. `project_id` has been stable since creation; users, factors, sessions, config are bound to it from day one. Claim does not move them. It attaches a team, rotates the project secret, and unlocks the post-claim capability surface.
-4. **Declared Issuers** — per-environment origin declarations (`"issuer": "https://acme.com"` or `"issuer_pattern": "https://*.vercel.app"`). Both a security allowlist (Origin validation on every request) and context (`iss` in tokens, hostnames in magic-link emails). Zitadel does not manage domains as infrastructure — only as context.
+4. **Declared Issuers** — per-environment origin declarations (`"issuer": "https://acme.com"` or `"issuer_pattern": "https://*.vercel.app"`). Both a security allowlist (Origin validation on every request) and context (`iss` in tokens, hostnames in magic-link emails). An origin is context, not infrastructure. A hostname the project owns and Zitadel is to serve its login on is a [custom domain](../../adrs/103-hosted-login-and-custom-domains.md), a resource of its own.
 
 ## Separation of concerns
 

@@ -338,6 +338,11 @@ func TestHandleSessionCookie(t *testing.T) {
 			// answered with the resource's not found before they were listed.
 			api.AddProjectOriginOperation,
 			api.RemoveProjectOriginOperation,
+			api.ListProjectDomainsOperation,
+			api.AddProjectDomainOperation,
+			api.GetProjectDomainOperation,
+			api.VerifyProjectDomainOperation,
+			api.RemoveProjectDomainOperation,
 			api.ListVariablesOperation,
 			api.GetVariableOperation,
 			api.ListPoliciesOperation,

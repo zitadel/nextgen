@@ -290,6 +290,12 @@ paths:
     $ref: endpoints/projects/by_id/origins/methods.yaml
   /projects/{project_id}/origins/remove:
     $ref: endpoints/projects/by_id/origins/remove/methods.yaml
+  /projects/{project_id}/domains:
+    $ref: endpoints/projects/by_id/domains/methods.yaml
+  /projects/{project_id}/domains/{domain_id}:
+    $ref: endpoints/projects/by_id/domains/by_id/methods.yaml
+  /projects/{project_id}/domains/{domain_id}/verify:
+    $ref: endpoints/projects/by_id/domains/by_id/verify/methods.yaml
   /projects/{project_id}/previews:
     $ref: endpoints/projects/by_id/previews/methods.yaml
   /projects/{project_id}/previews/remove:
@@ -642,6 +648,12 @@ webhooks:
     $ref: endpoints/events/webhooks/claim-completed.yaml
   deployment.created:
     $ref: endpoints/events/webhooks/deployment-created.yaml
+  domain.added:
+    $ref: endpoints/events/webhooks/domain-added.yaml
+  domain.removed:
+    $ref: endpoints/events/webhooks/domain-removed.yaml
+  domain.verified:
+    $ref: endpoints/events/webhooks/domain-verified.yaml
   flowdef.created:
     $ref: endpoints/events/webhooks/flowdef-created.yaml
   flowdef.deleted:

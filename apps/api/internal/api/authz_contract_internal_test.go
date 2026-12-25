@@ -138,6 +138,7 @@ var (
 	applicationCodes = gateCodes{domain.ErrApplicationPermissionDenied().Code, domain.ErrApplicationNotFound().Code, domain.ErrApplicationNotFound().Code}
 	idpCodes         = gateCodes{domain.ErrIDPConnectionPermissionDenied().Code, domain.ErrIDPConnectionNotFound().Code, domain.ErrIDPConnectionNotFound().Code}
 	invitationCodes  = gateCodes{domain.ErrInvitationPermissionDenied().Code, domain.ErrInvitationNotFound().Code, domain.ErrInvitationNotFound().Code}
+	domainCodes      = gateCodes{domain.ErrProjectDomainPermissionDenied().Code, domain.ErrProjectDomainNotFound().Code, domain.ErrProjectDomainNotFound().Code}
 	originCodes      = gateCodes{domain.ErrOriginPermissionDenied().Code, domain.ErrOriginNotFound().Code, domain.ErrOriginNotFound().Code}
 	policyCodes      = gateCodes{domain.ErrPolicyPermissionDenied().Code, domain.ErrPolicyNotFound().Code, domain.ErrPolicyInvalid(nil, nil).Code}
 	projectCodes     = gateCodes{domain.ErrProjectPermissionDenied().Code, domain.ErrProjectNotFound().Code, domain.ErrProjectNotFound().Code}
@@ -277,6 +278,11 @@ var gateRows = []gateRow{
 	{op: "GetProjectClaimStatus", relation: viewer, target: onProject, denied: projectCodes.denied, miss: projectCodes.readMiss},
 	{op: "AddProjectOrigin", cookie: true, relation: editor, target: onProject, denied: originCodes.denied, miss: originCodes.writeMiss},
 	{op: "RemoveProjectOrigin", cookie: true, relation: admin, target: onProject, denied: originCodes.denied, miss: originCodes.readMiss},
+	{op: "ListProjectDomains", cookie: true, relation: viewer, target: onProject, denied: domainCodes.denied, miss: domainCodes.readMiss},
+	{op: "AddProjectDomain", cookie: true, relation: editor, target: onProject, denied: domainCodes.denied, miss: domainCodes.writeMiss},
+	{op: "GetProjectDomain", cookie: true, relation: viewer, target: onProject, denied: domainCodes.denied, miss: domainCodes.readMiss},
+	{op: "VerifyProjectDomain", cookie: true, relation: editor, target: onProject, denied: domainCodes.denied, miss: domainCodes.writeMiss},
+	{op: "RemoveProjectDomain", cookie: true, relation: admin, target: onProject, denied: domainCodes.denied, miss: domainCodes.readMiss},
 
 	// Releases.
 	{op: "ListReleases", cookie: true, relation: viewer, target: onProject, list: true, miss: releaseCodes.readMiss},

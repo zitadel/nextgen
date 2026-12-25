@@ -9,6 +9,10 @@ type AddPlatformOriginRes interface {
 	addPlatformOriginRes()
 }
 
+type AddProjectDomainRes interface {
+	addProjectDomainRes()
+}
+
 type AddProjectOriginRes interface {
 	addProjectOriginRes()
 }
@@ -357,6 +361,18 @@ type DeploymentCreatedRes interface {
 	deploymentCreatedRes()
 }
 
+type DomainAddedRes interface {
+	domainAddedRes()
+}
+
+type DomainRemovedRes interface {
+	domainRemovedRes()
+}
+
+type DomainVerifiedRes interface {
+	domainVerifiedRes()
+}
+
 type EvaluatePlatformPolicyRes interface {
 	evaluatePlatformPolicyRes()
 }
@@ -597,6 +613,10 @@ type GetProjectClaimWindowRes interface {
 	getProjectClaimWindowRes()
 }
 
+type GetProjectDomainRes interface {
+	getProjectDomainRes()
+}
+
 type GetProjectRes interface {
 	getProjectRes()
 }
@@ -801,6 +821,10 @@ type ListPolicyRevisionsRes interface {
 	listPolicyRevisionsRes()
 }
 
+type ListProjectDomainsRes interface {
+	listProjectDomainsRes()
+}
+
 type ListProjectMembersRes interface {
 	listProjectMembersRes()
 }
@@ -1003,6 +1027,10 @@ type RemovePlatformOriginRes interface {
 
 type RemovePlatformPreviewRes interface {
 	removePlatformPreviewRes()
+}
+
+type RemoveProjectDomainRes interface {
+	removeProjectDomainRes()
 }
 
 type RemoveProjectOriginRes interface {
@@ -1239,4 +1267,8 @@ type VerifyAuthAttemptChallengeRes interface {
 
 type VerifyPlatformAuthAttemptChallengeRes interface {
 	verifyPlatformAuthAttemptChallengeRes()
+}
+
+type VerifyProjectDomainRes interface {
+	verifyProjectDomainRes()
 }

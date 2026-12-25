@@ -18,6 +18,10 @@
 > and the customer's origin is where the session cookie and passkeys live.
 > The decision below names two presentation models; page chrome exists only
 > in the customer's application.
+>
+> **Proposed amendment (2026-12-25):**
+> [ADR 103](103-hosted-login-and-custom-domains.md) proposes to bring a login
+> served by Zitadel back, on a hostname the customer owns.
 > **Context:** Where each kind of login customization is authored, stored, and
 > applied across the presentation models in
 > [#678](https://github.com/zitadel/nextgen/issues/678). First visual

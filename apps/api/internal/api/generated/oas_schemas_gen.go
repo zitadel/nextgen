@@ -426,6 +426,392 @@ func (s *AddOriginResponseKind) UnmarshalText(data []byte) error {
 	}
 }
 
+// AddProjectDomainBadRequest represents sum type.
+type AddProjectDomainBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        AddProjectDomainBadRequestType
+	EvtInvalid  EvtInvalid
+	DomInvalid  DomInvalid
+	DomReserved DomReserved
+	ReqInvalid  ReqInvalid
+}
+
+// AddProjectDomainBadRequestType is oneOf type of AddProjectDomainBadRequest.
+type AddProjectDomainBadRequestType string
+
+// Possible values for AddProjectDomainBadRequestType.
+const (
+	EvtInvalidAddProjectDomainBadRequest  AddProjectDomainBadRequestType = "evt.invalid"
+	DomInvalidAddProjectDomainBadRequest  AddProjectDomainBadRequestType = "dom.invalid"
+	DomReservedAddProjectDomainBadRequest AddProjectDomainBadRequestType = "dom.reserved"
+	ReqInvalidAddProjectDomainBadRequest  AddProjectDomainBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether AddProjectDomainBadRequest is EvtInvalid.
+func (s AddProjectDomainBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidAddProjectDomainBadRequest
+}
+
+// IsDomInvalid reports whether AddProjectDomainBadRequest is DomInvalid.
+func (s AddProjectDomainBadRequest) IsDomInvalid() bool {
+	return s.Type == DomInvalidAddProjectDomainBadRequest
+}
+
+// IsDomReserved reports whether AddProjectDomainBadRequest is DomReserved.
+func (s AddProjectDomainBadRequest) IsDomReserved() bool {
+	return s.Type == DomReservedAddProjectDomainBadRequest
+}
+
+// IsReqInvalid reports whether AddProjectDomainBadRequest is ReqInvalid.
+func (s AddProjectDomainBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidAddProjectDomainBadRequest
+}
+
+// SetEvtInvalid sets AddProjectDomainBadRequest to EvtInvalid.
+func (s *AddProjectDomainBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidAddProjectDomainBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if AddProjectDomainBadRequest is EvtInvalid.
+func (s AddProjectDomainBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidAddProjectDomainBadRequest returns new AddProjectDomainBadRequest from EvtInvalid.
+func NewEvtInvalidAddProjectDomainBadRequest(v EvtInvalid) AddProjectDomainBadRequest {
+	var s AddProjectDomainBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetDomInvalid sets AddProjectDomainBadRequest to DomInvalid.
+func (s *AddProjectDomainBadRequest) SetDomInvalid(v DomInvalid) {
+	s.Type = DomInvalidAddProjectDomainBadRequest
+	s.DomInvalid = v
+}
+
+// GetDomInvalid returns DomInvalid and true boolean if AddProjectDomainBadRequest is DomInvalid.
+func (s AddProjectDomainBadRequest) GetDomInvalid() (v DomInvalid, ok bool) {
+	if !s.IsDomInvalid() {
+		return v, false
+	}
+	return s.DomInvalid, true
+}
+
+// NewDomInvalidAddProjectDomainBadRequest returns new AddProjectDomainBadRequest from DomInvalid.
+func NewDomInvalidAddProjectDomainBadRequest(v DomInvalid) AddProjectDomainBadRequest {
+	var s AddProjectDomainBadRequest
+	s.SetDomInvalid(v)
+	return s
+}
+
+// SetDomReserved sets AddProjectDomainBadRequest to DomReserved.
+func (s *AddProjectDomainBadRequest) SetDomReserved(v DomReserved) {
+	s.Type = DomReservedAddProjectDomainBadRequest
+	s.DomReserved = v
+}
+
+// GetDomReserved returns DomReserved and true boolean if AddProjectDomainBadRequest is DomReserved.
+func (s AddProjectDomainBadRequest) GetDomReserved() (v DomReserved, ok bool) {
+	if !s.IsDomReserved() {
+		return v, false
+	}
+	return s.DomReserved, true
+}
+
+// NewDomReservedAddProjectDomainBadRequest returns new AddProjectDomainBadRequest from DomReserved.
+func NewDomReservedAddProjectDomainBadRequest(v DomReserved) AddProjectDomainBadRequest {
+	var s AddProjectDomainBadRequest
+	s.SetDomReserved(v)
+	return s
+}
+
+// SetReqInvalid sets AddProjectDomainBadRequest to ReqInvalid.
+func (s *AddProjectDomainBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidAddProjectDomainBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if AddProjectDomainBadRequest is ReqInvalid.
+func (s AddProjectDomainBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidAddProjectDomainBadRequest returns new AddProjectDomainBadRequest from ReqInvalid.
+func NewReqInvalidAddProjectDomainBadRequest(v ReqInvalid) AddProjectDomainBadRequest {
+	var s AddProjectDomainBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*AddProjectDomainBadRequest) addProjectDomainRes() {}
+
+// AddProjectDomainConflict represents sum type.
+type AddProjectDomainConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type            AddProjectDomainConflictType
+	DomLimitReached DomLimitReached
+}
+
+// AddProjectDomainConflictType is oneOf type of AddProjectDomainConflict.
+type AddProjectDomainConflictType string
+
+// Possible values for AddProjectDomainConflictType.
+const (
+	DomLimitReachedAddProjectDomainConflict AddProjectDomainConflictType = "dom.limit_reached"
+)
+
+// IsDomLimitReached reports whether AddProjectDomainConflict is DomLimitReached.
+func (s AddProjectDomainConflict) IsDomLimitReached() bool {
+	return s.Type == DomLimitReachedAddProjectDomainConflict
+}
+
+// SetDomLimitReached sets AddProjectDomainConflict to DomLimitReached.
+func (s *AddProjectDomainConflict) SetDomLimitReached(v DomLimitReached) {
+	s.Type = DomLimitReachedAddProjectDomainConflict
+	s.DomLimitReached = v
+}
+
+// GetDomLimitReached returns DomLimitReached and true boolean if AddProjectDomainConflict is DomLimitReached.
+func (s AddProjectDomainConflict) GetDomLimitReached() (v DomLimitReached, ok bool) {
+	if !s.IsDomLimitReached() {
+		return v, false
+	}
+	return s.DomLimitReached, true
+}
+
+// NewDomLimitReachedAddProjectDomainConflict returns new AddProjectDomainConflict from DomLimitReached.
+func NewDomLimitReachedAddProjectDomainConflict(v DomLimitReached) AddProjectDomainConflict {
+	var s AddProjectDomainConflict
+	s.SetDomLimitReached(v)
+	return s
+}
+
+func (*AddProjectDomainConflict) addProjectDomainRes() {}
+
+// AddProjectDomainForbidden represents sum type.
+type AddProjectDomainForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  AddProjectDomainForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	DomPermissionDenied   DomPermissionDenied
+}
+
+// AddProjectDomainForbiddenType is oneOf type of AddProjectDomainForbidden.
+type AddProjectDomainForbiddenType string
+
+// Possible values for AddProjectDomainForbiddenType.
+const (
+	AuthCsrfInvalidAddProjectDomainForbidden       AddProjectDomainForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchAddProjectDomainForbidden   AddProjectDomainForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientAddProjectDomainForbidden AddProjectDomainForbiddenType = "auth.scope_insufficient"
+	DomPermissionDeniedAddProjectDomainForbidden   AddProjectDomainForbiddenType = "dom.permission_denied"
+)
+
+// IsAuthCsrfInvalid reports whether AddProjectDomainForbidden is AuthCsrfInvalid.
+func (s AddProjectDomainForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidAddProjectDomainForbidden
+}
+
+// IsAuthProjectMismatch reports whether AddProjectDomainForbidden is AuthProjectMismatch.
+func (s AddProjectDomainForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchAddProjectDomainForbidden
+}
+
+// IsAuthScopeInsufficient reports whether AddProjectDomainForbidden is AuthScopeInsufficient.
+func (s AddProjectDomainForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientAddProjectDomainForbidden
+}
+
+// IsDomPermissionDenied reports whether AddProjectDomainForbidden is DomPermissionDenied.
+func (s AddProjectDomainForbidden) IsDomPermissionDenied() bool {
+	return s.Type == DomPermissionDeniedAddProjectDomainForbidden
+}
+
+// SetAuthCsrfInvalid sets AddProjectDomainForbidden to AuthCsrfInvalid.
+func (s *AddProjectDomainForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidAddProjectDomainForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if AddProjectDomainForbidden is AuthCsrfInvalid.
+func (s AddProjectDomainForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidAddProjectDomainForbidden returns new AddProjectDomainForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidAddProjectDomainForbidden(v AuthCsrfInvalid) AddProjectDomainForbidden {
+	var s AddProjectDomainForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets AddProjectDomainForbidden to AuthProjectMismatch.
+func (s *AddProjectDomainForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchAddProjectDomainForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if AddProjectDomainForbidden is AuthProjectMismatch.
+func (s AddProjectDomainForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchAddProjectDomainForbidden returns new AddProjectDomainForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchAddProjectDomainForbidden(v AuthProjectMismatch) AddProjectDomainForbidden {
+	var s AddProjectDomainForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets AddProjectDomainForbidden to AuthScopeInsufficient.
+func (s *AddProjectDomainForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientAddProjectDomainForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if AddProjectDomainForbidden is AuthScopeInsufficient.
+func (s AddProjectDomainForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientAddProjectDomainForbidden returns new AddProjectDomainForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientAddProjectDomainForbidden(v AuthScopeInsufficient) AddProjectDomainForbidden {
+	var s AddProjectDomainForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetDomPermissionDenied sets AddProjectDomainForbidden to DomPermissionDenied.
+func (s *AddProjectDomainForbidden) SetDomPermissionDenied(v DomPermissionDenied) {
+	s.Type = DomPermissionDeniedAddProjectDomainForbidden
+	s.DomPermissionDenied = v
+}
+
+// GetDomPermissionDenied returns DomPermissionDenied and true boolean if AddProjectDomainForbidden is DomPermissionDenied.
+func (s AddProjectDomainForbidden) GetDomPermissionDenied() (v DomPermissionDenied, ok bool) {
+	if !s.IsDomPermissionDenied() {
+		return v, false
+	}
+	return s.DomPermissionDenied, true
+}
+
+// NewDomPermissionDeniedAddProjectDomainForbidden returns new AddProjectDomainForbidden from DomPermissionDenied.
+func NewDomPermissionDeniedAddProjectDomainForbidden(v DomPermissionDenied) AddProjectDomainForbidden {
+	var s AddProjectDomainForbidden
+	s.SetDomPermissionDenied(v)
+	return s
+}
+
+func (*AddProjectDomainForbidden) addProjectDomainRes() {}
+
+// AddProjectDomainNotFound represents sum type.
+type AddProjectDomainNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         AddProjectDomainNotFoundType
+	DomNotFound  DomNotFound
+	ProjNotFound ProjNotFound
+}
+
+// AddProjectDomainNotFoundType is oneOf type of AddProjectDomainNotFound.
+type AddProjectDomainNotFoundType string
+
+// Possible values for AddProjectDomainNotFoundType.
+const (
+	DomNotFoundAddProjectDomainNotFound  AddProjectDomainNotFoundType = "dom.not_found"
+	ProjNotFoundAddProjectDomainNotFound AddProjectDomainNotFoundType = "proj.not_found"
+)
+
+// IsDomNotFound reports whether AddProjectDomainNotFound is DomNotFound.
+func (s AddProjectDomainNotFound) IsDomNotFound() bool {
+	return s.Type == DomNotFoundAddProjectDomainNotFound
+}
+
+// IsProjNotFound reports whether AddProjectDomainNotFound is ProjNotFound.
+func (s AddProjectDomainNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundAddProjectDomainNotFound
+}
+
+// SetDomNotFound sets AddProjectDomainNotFound to DomNotFound.
+func (s *AddProjectDomainNotFound) SetDomNotFound(v DomNotFound) {
+	s.Type = DomNotFoundAddProjectDomainNotFound
+	s.DomNotFound = v
+}
+
+// GetDomNotFound returns DomNotFound and true boolean if AddProjectDomainNotFound is DomNotFound.
+func (s AddProjectDomainNotFound) GetDomNotFound() (v DomNotFound, ok bool) {
+	if !s.IsDomNotFound() {
+		return v, false
+	}
+	return s.DomNotFound, true
+}
+
+// NewDomNotFoundAddProjectDomainNotFound returns new AddProjectDomainNotFound from DomNotFound.
+func NewDomNotFoundAddProjectDomainNotFound(v DomNotFound) AddProjectDomainNotFound {
+	var s AddProjectDomainNotFound
+	s.SetDomNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets AddProjectDomainNotFound to ProjNotFound.
+func (s *AddProjectDomainNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundAddProjectDomainNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if AddProjectDomainNotFound is ProjNotFound.
+func (s AddProjectDomainNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundAddProjectDomainNotFound returns new AddProjectDomainNotFound from ProjNotFound.
+func NewProjNotFoundAddProjectDomainNotFound(v ProjNotFound) AddProjectDomainNotFound {
+	var s AddProjectDomainNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+func (*AddProjectDomainNotFound) addProjectDomainRes() {}
+
+// The custom domain to add.
+// Ref: #
+type AddProjectDomainRequest struct {
+	// A hostname of at least two labels, such as `auth.example.com`, with no scheme, port, path or
+	// wildcard. Write a name with other letters in its `xn--` form.
+	Hostname string `json:"hostname"`
+}
+
+// GetHostname returns the value of Hostname.
+func (s *AddProjectDomainRequest) GetHostname() string {
+	return s.Hostname
+}
+
+// SetHostname sets the value of Hostname.
+func (s *AddProjectDomainRequest) SetHostname(val string) {
+	s.Hostname = val
+}
+
 // AddProjectOriginBadRequest represents sum type.
 type AddProjectOriginBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -15697,6 +16083,7 @@ func (*BadRequestResponse) getPolicyRes()                       {}
 func (*BadRequestResponse) getPolicyRevisionRes()               {}
 func (*BadRequestResponse) getProjectClaimStatusRes()           {}
 func (*BadRequestResponse) getProjectClaimWindowRes()           {}
+func (*BadRequestResponse) getProjectDomainRes()                {}
 func (*BadRequestResponse) getProjectRes()                      {}
 func (*BadRequestResponse) getReadyRes()                        {}
 func (*BadRequestResponse) getReleaseRes()                      {}
@@ -15738,6 +16125,7 @@ func (*BadRequestResponse) listPlatformUserTeamsRes()           {}
 func (*BadRequestResponse) listPlatformVariablesRes()           {}
 func (*BadRequestResponse) listPoliciesRes()                    {}
 func (*BadRequestResponse) listPolicyRevisionsRes()             {}
+func (*BadRequestResponse) listProjectDomainsRes()              {}
 func (*BadRequestResponse) listProjectPreviewsRes()             {}
 func (*BadRequestResponse) listReleasesRes()                    {}
 func (*BadRequestResponse) listSchemasRes()                     {}
@@ -40536,6 +40924,1945 @@ func (s *DlgPermissionDeniedDetails) init() DlgPermissionDeniedDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type DomInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDomInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DomInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DomInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DomInvalid) GetDetails() OptDomInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DomInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DomInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DomInvalid) SetDetails(val OptDomInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DomInvalidDetails map[string]jx.Raw
+
+func (s *DomInvalidDetails) init() DomInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DomLimitReached struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDomLimitReachedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DomLimitReached) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DomLimitReached) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DomLimitReached) GetDetails() OptDomLimitReachedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DomLimitReached) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DomLimitReached) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DomLimitReached) SetDetails(val OptDomLimitReachedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DomLimitReachedDetails map[string]jx.Raw
+
+func (s *DomLimitReachedDetails) init() DomLimitReachedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DomNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDomNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DomNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DomNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DomNotFound) GetDetails() OptDomNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DomNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DomNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DomNotFound) SetDetails(val OptDomNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DomNotFoundDetails map[string]jx.Raw
+
+func (s *DomNotFoundDetails) init() DomNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DomNotProven struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDomNotProvenDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DomNotProven) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DomNotProven) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DomNotProven) GetDetails() OptDomNotProvenDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DomNotProven) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DomNotProven) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DomNotProven) SetDetails(val OptDomNotProvenDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DomNotProvenDetails map[string]jx.Raw
+
+func (s *DomNotProvenDetails) init() DomNotProvenDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DomPermissionDenied struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDomPermissionDeniedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DomPermissionDenied) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DomPermissionDenied) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DomPermissionDenied) GetDetails() OptDomPermissionDeniedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DomPermissionDenied) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DomPermissionDenied) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DomPermissionDenied) SetDetails(val OptDomPermissionDeniedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DomPermissionDeniedDetails map[string]jx.Raw
+
+func (s *DomPermissionDeniedDetails) init() DomPermissionDeniedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DomReserved struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDomReservedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DomReserved) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DomReserved) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DomReserved) GetDetails() OptDomReservedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DomReserved) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DomReserved) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DomReserved) SetDetails(val OptDomReservedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DomReservedDetails map[string]jx.Raw
+
+func (s *DomReservedDetails) init() DomReservedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DomTaken struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDomTakenDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DomTaken) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DomTaken) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DomTaken) GetDetails() OptDomTakenDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DomTaken) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DomTaken) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DomTaken) SetDetails(val OptDomTakenDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DomTakenDetails map[string]jx.Raw
+
+func (s *DomTakenDetails) init() DomTakenDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DomainAddedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category DomainAddedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilDomainAddedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptDomainAddedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                         `json:"delegation_id"`
+	Grantor        OptString                         `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString     `json:"correlation_id"`
+	Metadata      OptEventMetadata `json:"metadata"`
+	Payload       DomainPayload    `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *DomainAddedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *DomainAddedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *DomainAddedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *DomainAddedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *DomainAddedEvent) GetCategory() DomainAddedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *DomainAddedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *DomainAddedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *DomainAddedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *DomainAddedEvent) GetActorType() OptNilDomainAddedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *DomainAddedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *DomainAddedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *DomainAddedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *DomainAddedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *DomainAddedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *DomainAddedEvent) GetDelegationType() OptDomainAddedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *DomainAddedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *DomainAddedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *DomainAddedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *DomainAddedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *DomainAddedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *DomainAddedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *DomainAddedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *DomainAddedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *DomainAddedEvent) GetPayload() DomainPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *DomainAddedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *DomainAddedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *DomainAddedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *DomainAddedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *DomainAddedEvent) SetCategory(val DomainAddedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *DomainAddedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *DomainAddedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *DomainAddedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *DomainAddedEvent) SetActorType(val OptNilDomainAddedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *DomainAddedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *DomainAddedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *DomainAddedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *DomainAddedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *DomainAddedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *DomainAddedEvent) SetDelegationType(val OptDomainAddedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *DomainAddedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *DomainAddedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *DomainAddedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *DomainAddedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *DomainAddedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *DomainAddedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *DomainAddedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *DomainAddedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *DomainAddedEvent) SetPayload(val DomainPayload) {
+	s.Payload = val
+}
+
+type DomainAddedEventActorType string
+
+const (
+	DomainAddedEventActorTypeHuman   DomainAddedEventActorType = "human"
+	DomainAddedEventActorTypeService DomainAddedEventActorType = "service"
+	DomainAddedEventActorTypeSystem  DomainAddedEventActorType = "system"
+	DomainAddedEventActorTypeAgent   DomainAddedEventActorType = "agent"
+)
+
+// AllValues returns all DomainAddedEventActorType values.
+func (DomainAddedEventActorType) AllValues() []DomainAddedEventActorType {
+	return []DomainAddedEventActorType{
+		DomainAddedEventActorTypeHuman,
+		DomainAddedEventActorTypeService,
+		DomainAddedEventActorTypeSystem,
+		DomainAddedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DomainAddedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case DomainAddedEventActorTypeHuman:
+		return []byte(s), nil
+	case DomainAddedEventActorTypeService:
+		return []byte(s), nil
+	case DomainAddedEventActorTypeSystem:
+		return []byte(s), nil
+	case DomainAddedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DomainAddedEventActorType) UnmarshalText(data []byte) error {
+	switch DomainAddedEventActorType(data) {
+	case DomainAddedEventActorTypeHuman:
+		*s = DomainAddedEventActorTypeHuman
+		return nil
+	case DomainAddedEventActorTypeService:
+		*s = DomainAddedEventActorTypeService
+		return nil
+	case DomainAddedEventActorTypeSystem:
+		*s = DomainAddedEventActorTypeSystem
+		return nil
+	case DomainAddedEventActorTypeAgent:
+		*s = DomainAddedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type DomainAddedEventCategory string
+
+const (
+	DomainAddedEventCategoryRequest DomainAddedEventCategory = "request"
+	DomainAddedEventCategoryAuth    DomainAddedEventCategory = "auth"
+	DomainAddedEventCategorySession DomainAddedEventCategory = "session"
+	DomainAddedEventCategoryAdmin   DomainAddedEventCategory = "admin"
+	DomainAddedEventCategoryEntity  DomainAddedEventCategory = "entity"
+	DomainAddedEventCategorySignal  DomainAddedEventCategory = "signal"
+	DomainAddedEventCategoryPolicy  DomainAddedEventCategory = "policy"
+	DomainAddedEventCategoryAuthz   DomainAddedEventCategory = "authz"
+)
+
+// AllValues returns all DomainAddedEventCategory values.
+func (DomainAddedEventCategory) AllValues() []DomainAddedEventCategory {
+	return []DomainAddedEventCategory{
+		DomainAddedEventCategoryRequest,
+		DomainAddedEventCategoryAuth,
+		DomainAddedEventCategorySession,
+		DomainAddedEventCategoryAdmin,
+		DomainAddedEventCategoryEntity,
+		DomainAddedEventCategorySignal,
+		DomainAddedEventCategoryPolicy,
+		DomainAddedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DomainAddedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case DomainAddedEventCategoryRequest:
+		return []byte(s), nil
+	case DomainAddedEventCategoryAuth:
+		return []byte(s), nil
+	case DomainAddedEventCategorySession:
+		return []byte(s), nil
+	case DomainAddedEventCategoryAdmin:
+		return []byte(s), nil
+	case DomainAddedEventCategoryEntity:
+		return []byte(s), nil
+	case DomainAddedEventCategorySignal:
+		return []byte(s), nil
+	case DomainAddedEventCategoryPolicy:
+		return []byte(s), nil
+	case DomainAddedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DomainAddedEventCategory) UnmarshalText(data []byte) error {
+	switch DomainAddedEventCategory(data) {
+	case DomainAddedEventCategoryRequest:
+		*s = DomainAddedEventCategoryRequest
+		return nil
+	case DomainAddedEventCategoryAuth:
+		*s = DomainAddedEventCategoryAuth
+		return nil
+	case DomainAddedEventCategorySession:
+		*s = DomainAddedEventCategorySession
+		return nil
+	case DomainAddedEventCategoryAdmin:
+		*s = DomainAddedEventCategoryAdmin
+		return nil
+	case DomainAddedEventCategoryEntity:
+		*s = DomainAddedEventCategoryEntity
+		return nil
+	case DomainAddedEventCategorySignal:
+		*s = DomainAddedEventCategorySignal
+		return nil
+	case DomainAddedEventCategoryPolicy:
+		*s = DomainAddedEventCategoryPolicy
+		return nil
+	case DomainAddedEventCategoryAuthz:
+		*s = DomainAddedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type DomainAddedEventDelegationType string
+
+const (
+	DomainAddedEventDelegationTypeDirect    DomainAddedEventDelegationType = "direct"
+	DomainAddedEventDelegationTypeDelegated DomainAddedEventDelegationType = "delegated"
+	DomainAddedEventDelegationTypePatShared DomainAddedEventDelegationType = "pat_shared"
+	DomainAddedEventDelegationTypeExchanged DomainAddedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all DomainAddedEventDelegationType values.
+func (DomainAddedEventDelegationType) AllValues() []DomainAddedEventDelegationType {
+	return []DomainAddedEventDelegationType{
+		DomainAddedEventDelegationTypeDirect,
+		DomainAddedEventDelegationTypeDelegated,
+		DomainAddedEventDelegationTypePatShared,
+		DomainAddedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DomainAddedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case DomainAddedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case DomainAddedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case DomainAddedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case DomainAddedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DomainAddedEventDelegationType) UnmarshalText(data []byte) error {
+	switch DomainAddedEventDelegationType(data) {
+	case DomainAddedEventDelegationTypeDirect:
+		*s = DomainAddedEventDelegationTypeDirect
+		return nil
+	case DomainAddedEventDelegationTypeDelegated:
+		*s = DomainAddedEventDelegationTypeDelegated
+		return nil
+	case DomainAddedEventDelegationTypePatShared:
+		*s = DomainAddedEventDelegationTypePatShared
+		return nil
+	case DomainAddedEventDelegationTypeExchanged:
+		*s = DomainAddedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A DNS record to create at the hostname's DNS provider.
+// Ref: #
+type DomainDNSRecord struct {
+	// The kind of record.
+	Type DomainDNSRecordType `json:"type"`
+	// The full name of the record.
+	Name string `json:"name"`
+	// What the record has to hold.
+	Value string `json:"value"`
+}
+
+// GetType returns the value of Type.
+func (s *DomainDNSRecord) GetType() DomainDNSRecordType {
+	return s.Type
+}
+
+// GetName returns the value of Name.
+func (s *DomainDNSRecord) GetName() string {
+	return s.Name
+}
+
+// GetValue returns the value of Value.
+func (s *DomainDNSRecord) GetValue() string {
+	return s.Value
+}
+
+// SetType sets the value of Type.
+func (s *DomainDNSRecord) SetType(val DomainDNSRecordType) {
+	s.Type = val
+}
+
+// SetName sets the value of Name.
+func (s *DomainDNSRecord) SetName(val string) {
+	s.Name = val
+}
+
+// SetValue sets the value of Value.
+func (s *DomainDNSRecord) SetValue(val string) {
+	s.Value = val
+}
+
+// The kind of record.
+type DomainDNSRecordType string
+
+const (
+	DomainDNSRecordTypeTXT DomainDNSRecordType = "TXT"
+)
+
+// AllValues returns all DomainDNSRecordType values.
+func (DomainDNSRecordType) AllValues() []DomainDNSRecordType {
+	return []DomainDNSRecordType{
+		DomainDNSRecordTypeTXT,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DomainDNSRecordType) MarshalText() ([]byte, error) {
+	switch s {
+	case DomainDNSRecordTypeTXT:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DomainDNSRecordType) UnmarshalText(data []byte) error {
+	switch DomainDNSRecordType(data) {
+	case DomainDNSRecordTypeTXT:
+		*s = DomainDNSRecordTypeTXT
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type DomainID string
+
+// Payload for `domain.added`, `domain.verified` and `domain.removed`. The domain ID is the event's
+// `entity_id`.
+// Ref: #
+type DomainPayload struct {
+	Hostname string `json:"hostname"`
+}
+
+// GetHostname returns the value of Hostname.
+func (s *DomainPayload) GetHostname() string {
+	return s.Hostname
+}
+
+// SetHostname sets the value of Hostname.
+func (s *DomainPayload) SetHostname(val string) {
+	s.Hostname = val
+}
+
+// Merged schema.
+// Ref: #
+type DomainRemovedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category DomainRemovedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilDomainRemovedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptDomainRemovedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                           `json:"delegation_id"`
+	Grantor        OptString                           `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString     `json:"correlation_id"`
+	Metadata      OptEventMetadata `json:"metadata"`
+	Payload       DomainPayload    `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *DomainRemovedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *DomainRemovedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *DomainRemovedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *DomainRemovedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *DomainRemovedEvent) GetCategory() DomainRemovedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *DomainRemovedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *DomainRemovedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *DomainRemovedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *DomainRemovedEvent) GetActorType() OptNilDomainRemovedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *DomainRemovedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *DomainRemovedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *DomainRemovedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *DomainRemovedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *DomainRemovedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *DomainRemovedEvent) GetDelegationType() OptDomainRemovedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *DomainRemovedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *DomainRemovedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *DomainRemovedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *DomainRemovedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *DomainRemovedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *DomainRemovedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *DomainRemovedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *DomainRemovedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *DomainRemovedEvent) GetPayload() DomainPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *DomainRemovedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *DomainRemovedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *DomainRemovedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *DomainRemovedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *DomainRemovedEvent) SetCategory(val DomainRemovedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *DomainRemovedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *DomainRemovedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *DomainRemovedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *DomainRemovedEvent) SetActorType(val OptNilDomainRemovedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *DomainRemovedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *DomainRemovedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *DomainRemovedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *DomainRemovedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *DomainRemovedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *DomainRemovedEvent) SetDelegationType(val OptDomainRemovedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *DomainRemovedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *DomainRemovedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *DomainRemovedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *DomainRemovedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *DomainRemovedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *DomainRemovedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *DomainRemovedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *DomainRemovedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *DomainRemovedEvent) SetPayload(val DomainPayload) {
+	s.Payload = val
+}
+
+type DomainRemovedEventActorType string
+
+const (
+	DomainRemovedEventActorTypeHuman   DomainRemovedEventActorType = "human"
+	DomainRemovedEventActorTypeService DomainRemovedEventActorType = "service"
+	DomainRemovedEventActorTypeSystem  DomainRemovedEventActorType = "system"
+	DomainRemovedEventActorTypeAgent   DomainRemovedEventActorType = "agent"
+)
+
+// AllValues returns all DomainRemovedEventActorType values.
+func (DomainRemovedEventActorType) AllValues() []DomainRemovedEventActorType {
+	return []DomainRemovedEventActorType{
+		DomainRemovedEventActorTypeHuman,
+		DomainRemovedEventActorTypeService,
+		DomainRemovedEventActorTypeSystem,
+		DomainRemovedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DomainRemovedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case DomainRemovedEventActorTypeHuman:
+		return []byte(s), nil
+	case DomainRemovedEventActorTypeService:
+		return []byte(s), nil
+	case DomainRemovedEventActorTypeSystem:
+		return []byte(s), nil
+	case DomainRemovedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DomainRemovedEventActorType) UnmarshalText(data []byte) error {
+	switch DomainRemovedEventActorType(data) {
+	case DomainRemovedEventActorTypeHuman:
+		*s = DomainRemovedEventActorTypeHuman
+		return nil
+	case DomainRemovedEventActorTypeService:
+		*s = DomainRemovedEventActorTypeService
+		return nil
+	case DomainRemovedEventActorTypeSystem:
+		*s = DomainRemovedEventActorTypeSystem
+		return nil
+	case DomainRemovedEventActorTypeAgent:
+		*s = DomainRemovedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type DomainRemovedEventCategory string
+
+const (
+	DomainRemovedEventCategoryRequest DomainRemovedEventCategory = "request"
+	DomainRemovedEventCategoryAuth    DomainRemovedEventCategory = "auth"
+	DomainRemovedEventCategorySession DomainRemovedEventCategory = "session"
+	DomainRemovedEventCategoryAdmin   DomainRemovedEventCategory = "admin"
+	DomainRemovedEventCategoryEntity  DomainRemovedEventCategory = "entity"
+	DomainRemovedEventCategorySignal  DomainRemovedEventCategory = "signal"
+	DomainRemovedEventCategoryPolicy  DomainRemovedEventCategory = "policy"
+	DomainRemovedEventCategoryAuthz   DomainRemovedEventCategory = "authz"
+)
+
+// AllValues returns all DomainRemovedEventCategory values.
+func (DomainRemovedEventCategory) AllValues() []DomainRemovedEventCategory {
+	return []DomainRemovedEventCategory{
+		DomainRemovedEventCategoryRequest,
+		DomainRemovedEventCategoryAuth,
+		DomainRemovedEventCategorySession,
+		DomainRemovedEventCategoryAdmin,
+		DomainRemovedEventCategoryEntity,
+		DomainRemovedEventCategorySignal,
+		DomainRemovedEventCategoryPolicy,
+		DomainRemovedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DomainRemovedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case DomainRemovedEventCategoryRequest:
+		return []byte(s), nil
+	case DomainRemovedEventCategoryAuth:
+		return []byte(s), nil
+	case DomainRemovedEventCategorySession:
+		return []byte(s), nil
+	case DomainRemovedEventCategoryAdmin:
+		return []byte(s), nil
+	case DomainRemovedEventCategoryEntity:
+		return []byte(s), nil
+	case DomainRemovedEventCategorySignal:
+		return []byte(s), nil
+	case DomainRemovedEventCategoryPolicy:
+		return []byte(s), nil
+	case DomainRemovedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DomainRemovedEventCategory) UnmarshalText(data []byte) error {
+	switch DomainRemovedEventCategory(data) {
+	case DomainRemovedEventCategoryRequest:
+		*s = DomainRemovedEventCategoryRequest
+		return nil
+	case DomainRemovedEventCategoryAuth:
+		*s = DomainRemovedEventCategoryAuth
+		return nil
+	case DomainRemovedEventCategorySession:
+		*s = DomainRemovedEventCategorySession
+		return nil
+	case DomainRemovedEventCategoryAdmin:
+		*s = DomainRemovedEventCategoryAdmin
+		return nil
+	case DomainRemovedEventCategoryEntity:
+		*s = DomainRemovedEventCategoryEntity
+		return nil
+	case DomainRemovedEventCategorySignal:
+		*s = DomainRemovedEventCategorySignal
+		return nil
+	case DomainRemovedEventCategoryPolicy:
+		*s = DomainRemovedEventCategoryPolicy
+		return nil
+	case DomainRemovedEventCategoryAuthz:
+		*s = DomainRemovedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type DomainRemovedEventDelegationType string
+
+const (
+	DomainRemovedEventDelegationTypeDirect    DomainRemovedEventDelegationType = "direct"
+	DomainRemovedEventDelegationTypeDelegated DomainRemovedEventDelegationType = "delegated"
+	DomainRemovedEventDelegationTypePatShared DomainRemovedEventDelegationType = "pat_shared"
+	DomainRemovedEventDelegationTypeExchanged DomainRemovedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all DomainRemovedEventDelegationType values.
+func (DomainRemovedEventDelegationType) AllValues() []DomainRemovedEventDelegationType {
+	return []DomainRemovedEventDelegationType{
+		DomainRemovedEventDelegationTypeDirect,
+		DomainRemovedEventDelegationTypeDelegated,
+		DomainRemovedEventDelegationTypePatShared,
+		DomainRemovedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DomainRemovedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case DomainRemovedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case DomainRemovedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case DomainRemovedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case DomainRemovedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DomainRemovedEventDelegationType) UnmarshalText(data []byte) error {
+	switch DomainRemovedEventDelegationType(data) {
+	case DomainRemovedEventDelegationTypeDirect:
+		*s = DomainRemovedEventDelegationTypeDirect
+		return nil
+	case DomainRemovedEventDelegationTypeDelegated:
+		*s = DomainRemovedEventDelegationTypeDelegated
+		return nil
+	case DomainRemovedEventDelegationTypePatShared:
+		*s = DomainRemovedEventDelegationTypePatShared
+		return nil
+	case DomainRemovedEventDelegationTypeExchanged:
+		*s = DomainRemovedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type DomainVerifiedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category DomainVerifiedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilDomainVerifiedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptDomainVerifiedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                            `json:"delegation_id"`
+	Grantor        OptString                            `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString     `json:"correlation_id"`
+	Metadata      OptEventMetadata `json:"metadata"`
+	Payload       DomainPayload    `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *DomainVerifiedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *DomainVerifiedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *DomainVerifiedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *DomainVerifiedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *DomainVerifiedEvent) GetCategory() DomainVerifiedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *DomainVerifiedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *DomainVerifiedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *DomainVerifiedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *DomainVerifiedEvent) GetActorType() OptNilDomainVerifiedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *DomainVerifiedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *DomainVerifiedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *DomainVerifiedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *DomainVerifiedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *DomainVerifiedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *DomainVerifiedEvent) GetDelegationType() OptDomainVerifiedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *DomainVerifiedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *DomainVerifiedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *DomainVerifiedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *DomainVerifiedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *DomainVerifiedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *DomainVerifiedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *DomainVerifiedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *DomainVerifiedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *DomainVerifiedEvent) GetPayload() DomainPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *DomainVerifiedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *DomainVerifiedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *DomainVerifiedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *DomainVerifiedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *DomainVerifiedEvent) SetCategory(val DomainVerifiedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *DomainVerifiedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *DomainVerifiedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *DomainVerifiedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *DomainVerifiedEvent) SetActorType(val OptNilDomainVerifiedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *DomainVerifiedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *DomainVerifiedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *DomainVerifiedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *DomainVerifiedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *DomainVerifiedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *DomainVerifiedEvent) SetDelegationType(val OptDomainVerifiedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *DomainVerifiedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *DomainVerifiedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *DomainVerifiedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *DomainVerifiedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *DomainVerifiedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *DomainVerifiedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *DomainVerifiedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *DomainVerifiedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *DomainVerifiedEvent) SetPayload(val DomainPayload) {
+	s.Payload = val
+}
+
+type DomainVerifiedEventActorType string
+
+const (
+	DomainVerifiedEventActorTypeHuman   DomainVerifiedEventActorType = "human"
+	DomainVerifiedEventActorTypeService DomainVerifiedEventActorType = "service"
+	DomainVerifiedEventActorTypeSystem  DomainVerifiedEventActorType = "system"
+	DomainVerifiedEventActorTypeAgent   DomainVerifiedEventActorType = "agent"
+)
+
+// AllValues returns all DomainVerifiedEventActorType values.
+func (DomainVerifiedEventActorType) AllValues() []DomainVerifiedEventActorType {
+	return []DomainVerifiedEventActorType{
+		DomainVerifiedEventActorTypeHuman,
+		DomainVerifiedEventActorTypeService,
+		DomainVerifiedEventActorTypeSystem,
+		DomainVerifiedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DomainVerifiedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case DomainVerifiedEventActorTypeHuman:
+		return []byte(s), nil
+	case DomainVerifiedEventActorTypeService:
+		return []byte(s), nil
+	case DomainVerifiedEventActorTypeSystem:
+		return []byte(s), nil
+	case DomainVerifiedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DomainVerifiedEventActorType) UnmarshalText(data []byte) error {
+	switch DomainVerifiedEventActorType(data) {
+	case DomainVerifiedEventActorTypeHuman:
+		*s = DomainVerifiedEventActorTypeHuman
+		return nil
+	case DomainVerifiedEventActorTypeService:
+		*s = DomainVerifiedEventActorTypeService
+		return nil
+	case DomainVerifiedEventActorTypeSystem:
+		*s = DomainVerifiedEventActorTypeSystem
+		return nil
+	case DomainVerifiedEventActorTypeAgent:
+		*s = DomainVerifiedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type DomainVerifiedEventCategory string
+
+const (
+	DomainVerifiedEventCategoryRequest DomainVerifiedEventCategory = "request"
+	DomainVerifiedEventCategoryAuth    DomainVerifiedEventCategory = "auth"
+	DomainVerifiedEventCategorySession DomainVerifiedEventCategory = "session"
+	DomainVerifiedEventCategoryAdmin   DomainVerifiedEventCategory = "admin"
+	DomainVerifiedEventCategoryEntity  DomainVerifiedEventCategory = "entity"
+	DomainVerifiedEventCategorySignal  DomainVerifiedEventCategory = "signal"
+	DomainVerifiedEventCategoryPolicy  DomainVerifiedEventCategory = "policy"
+	DomainVerifiedEventCategoryAuthz   DomainVerifiedEventCategory = "authz"
+)
+
+// AllValues returns all DomainVerifiedEventCategory values.
+func (DomainVerifiedEventCategory) AllValues() []DomainVerifiedEventCategory {
+	return []DomainVerifiedEventCategory{
+		DomainVerifiedEventCategoryRequest,
+		DomainVerifiedEventCategoryAuth,
+		DomainVerifiedEventCategorySession,
+		DomainVerifiedEventCategoryAdmin,
+		DomainVerifiedEventCategoryEntity,
+		DomainVerifiedEventCategorySignal,
+		DomainVerifiedEventCategoryPolicy,
+		DomainVerifiedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DomainVerifiedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case DomainVerifiedEventCategoryRequest:
+		return []byte(s), nil
+	case DomainVerifiedEventCategoryAuth:
+		return []byte(s), nil
+	case DomainVerifiedEventCategorySession:
+		return []byte(s), nil
+	case DomainVerifiedEventCategoryAdmin:
+		return []byte(s), nil
+	case DomainVerifiedEventCategoryEntity:
+		return []byte(s), nil
+	case DomainVerifiedEventCategorySignal:
+		return []byte(s), nil
+	case DomainVerifiedEventCategoryPolicy:
+		return []byte(s), nil
+	case DomainVerifiedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DomainVerifiedEventCategory) UnmarshalText(data []byte) error {
+	switch DomainVerifiedEventCategory(data) {
+	case DomainVerifiedEventCategoryRequest:
+		*s = DomainVerifiedEventCategoryRequest
+		return nil
+	case DomainVerifiedEventCategoryAuth:
+		*s = DomainVerifiedEventCategoryAuth
+		return nil
+	case DomainVerifiedEventCategorySession:
+		*s = DomainVerifiedEventCategorySession
+		return nil
+	case DomainVerifiedEventCategoryAdmin:
+		*s = DomainVerifiedEventCategoryAdmin
+		return nil
+	case DomainVerifiedEventCategoryEntity:
+		*s = DomainVerifiedEventCategoryEntity
+		return nil
+	case DomainVerifiedEventCategorySignal:
+		*s = DomainVerifiedEventCategorySignal
+		return nil
+	case DomainVerifiedEventCategoryPolicy:
+		*s = DomainVerifiedEventCategoryPolicy
+		return nil
+	case DomainVerifiedEventCategoryAuthz:
+		*s = DomainVerifiedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type DomainVerifiedEventDelegationType string
+
+const (
+	DomainVerifiedEventDelegationTypeDirect    DomainVerifiedEventDelegationType = "direct"
+	DomainVerifiedEventDelegationTypeDelegated DomainVerifiedEventDelegationType = "delegated"
+	DomainVerifiedEventDelegationTypePatShared DomainVerifiedEventDelegationType = "pat_shared"
+	DomainVerifiedEventDelegationTypeExchanged DomainVerifiedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all DomainVerifiedEventDelegationType values.
+func (DomainVerifiedEventDelegationType) AllValues() []DomainVerifiedEventDelegationType {
+	return []DomainVerifiedEventDelegationType{
+		DomainVerifiedEventDelegationTypeDirect,
+		DomainVerifiedEventDelegationTypeDelegated,
+		DomainVerifiedEventDelegationTypePatShared,
+		DomainVerifiedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DomainVerifiedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case DomainVerifiedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case DomainVerifiedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case DomainVerifiedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case DomainVerifiedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DomainVerifiedEventDelegationType) UnmarshalText(data []byte) error {
+	switch DomainVerifiedEventDelegationType(data) {
+	case DomainVerifiedEventDelegationTypeDirect:
+		*s = DomainVerifiedEventDelegationTypeDirect
+		return nil
+	case DomainVerifiedEventDelegationTypeDelegated:
+		*s = DomainVerifiedEventDelegationTypeDelegated
+		return nil
+	case DomainVerifiedEventDelegationTypePatShared:
+		*s = DomainVerifiedEventDelegationTypePatShared
+		return nil
+	case DomainVerifiedEventDelegationTypeExchanged:
+		*s = DomainVerifiedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Empty payload for event types with no typed fields, for example `project.deleted`, `user.deleted`
 // and `session.expired`.
 // Ref: #
@@ -40901,6 +43228,7 @@ func (s *ErrorDetailsStatusCode) SetResponse(val ErrorDetails) {
 
 func (*ErrorDetailsStatusCode) acceptInvitationRes()                        {}
 func (*ErrorDetailsStatusCode) addPlatformOriginRes()                       {}
+func (*ErrorDetailsStatusCode) addProjectDomainRes()                        {}
 func (*ErrorDetailsStatusCode) addProjectOriginRes()                        {}
 func (*ErrorDetailsStatusCode) buildPlatformReleaseRes()                    {}
 func (*ErrorDetailsStatusCode) buildReleaseRes()                            {}
@@ -41012,6 +43340,7 @@ func (*ErrorDetailsStatusCode) getPolicyRes()                               {}
 func (*ErrorDetailsStatusCode) getPolicyRevisionRes()                       {}
 func (*ErrorDetailsStatusCode) getProjectClaimStatusRes()                   {}
 func (*ErrorDetailsStatusCode) getProjectClaimWindowRes()                   {}
+func (*ErrorDetailsStatusCode) getProjectDomainRes()                        {}
 func (*ErrorDetailsStatusCode) getProjectRes()                              {}
 func (*ErrorDetailsStatusCode) getReadyRes()                                {}
 func (*ErrorDetailsStatusCode) getReleaseRes()                              {}
@@ -41059,6 +43388,7 @@ func (*ErrorDetailsStatusCode) listPlatformUserTeamsRes()                   {}
 func (*ErrorDetailsStatusCode) listPlatformVariablesRes()                   {}
 func (*ErrorDetailsStatusCode) listPoliciesRes()                            {}
 func (*ErrorDetailsStatusCode) listPolicyRevisionsRes()                     {}
+func (*ErrorDetailsStatusCode) listProjectDomainsRes()                      {}
 func (*ErrorDetailsStatusCode) listProjectMembersRes()                      {}
 func (*ErrorDetailsStatusCode) listProjectPreviewsRes()                     {}
 func (*ErrorDetailsStatusCode) listReleasesRes()                            {}
@@ -41097,6 +43427,7 @@ func (*ErrorDetailsStatusCode) queryUsersRes()                              {}
 func (*ErrorDetailsStatusCode) rejectInvitationRes()                        {}
 func (*ErrorDetailsStatusCode) removePlatformOriginRes()                    {}
 func (*ErrorDetailsStatusCode) removePlatformPreviewRes()                   {}
+func (*ErrorDetailsStatusCode) removeProjectDomainRes()                     {}
 func (*ErrorDetailsStatusCode) removeProjectOriginRes()                     {}
 func (*ErrorDetailsStatusCode) removeProjectPreviewRes()                    {}
 func (*ErrorDetailsStatusCode) revokeDelegationRes()                        {}
@@ -41138,6 +43469,7 @@ func (*ErrorDetailsStatusCode) updateTeamRes()                              {}
 func (*ErrorDetailsStatusCode) updateUserRes()                              {}
 func (*ErrorDetailsStatusCode) verifyAuthAttemptChallengeRes()              {}
 func (*ErrorDetailsStatusCode) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*ErrorDetailsStatusCode) verifyProjectDomainRes()                     {}
 
 // EvaluatePolicyBadRequest represents sum type.
 type EvaluatePolicyBadRequest struct {
@@ -41621,6 +43953,9 @@ type Event struct {
 	ConnectionIdentityLinkDeletedEvent      ConnectionIdentityLinkDeletedEvent
 	ConnectionUpdatedEvent                  ConnectionUpdatedEvent
 	DeploymentCreatedEvent                  DeploymentCreatedEvent
+	DomainAddedEvent                        DomainAddedEvent
+	DomainRemovedEvent                      DomainRemovedEvent
+	DomainVerifiedEvent                     DomainVerifiedEvent
 	FlowSignupChallengeConsumedEvent        FlowSignupChallengeConsumedEvent
 	FlowSignupChallengeIssuedEvent          FlowSignupChallengeIssuedEvent
 	FlowdefCreatedEvent                     FlowdefCreatedEvent
@@ -41699,6 +44034,9 @@ const (
 	ConnectionIdentityLinkDeletedEventEvent      EventType = "connection.identity_link.deleted"
 	ConnectionUpdatedEventEvent                  EventType = "connection.updated"
 	DeploymentCreatedEventEvent                  EventType = "deployment.created"
+	DomainAddedEventEvent                        EventType = "domain.added"
+	DomainRemovedEventEvent                      EventType = "domain.removed"
+	DomainVerifiedEventEvent                     EventType = "domain.verified"
 	FlowSignupChallengeConsumedEventEvent        EventType = "flow.signup_challenge.consumed"
 	FlowSignupChallengeIssuedEventEvent          EventType = "flow.signup_challenge.issued"
 	FlowdefCreatedEventEvent                     EventType = "flowdef.created"
@@ -41857,6 +44195,15 @@ func (s Event) IsConnectionUpdatedEvent() bool { return s.Type == ConnectionUpda
 
 // IsDeploymentCreatedEvent reports whether Event is DeploymentCreatedEvent.
 func (s Event) IsDeploymentCreatedEvent() bool { return s.Type == DeploymentCreatedEventEvent }
+
+// IsDomainAddedEvent reports whether Event is DomainAddedEvent.
+func (s Event) IsDomainAddedEvent() bool { return s.Type == DomainAddedEventEvent }
+
+// IsDomainRemovedEvent reports whether Event is DomainRemovedEvent.
+func (s Event) IsDomainRemovedEvent() bool { return s.Type == DomainRemovedEventEvent }
+
+// IsDomainVerifiedEvent reports whether Event is DomainVerifiedEvent.
+func (s Event) IsDomainVerifiedEvent() bool { return s.Type == DomainVerifiedEventEvent }
 
 // IsFlowSignupChallengeConsumedEvent reports whether Event is FlowSignupChallengeConsumedEvent.
 func (s Event) IsFlowSignupChallengeConsumedEvent() bool {
@@ -42630,6 +44977,69 @@ func (s Event) GetDeploymentCreatedEvent() (v DeploymentCreatedEvent, ok bool) {
 func NewDeploymentCreatedEventEvent(v DeploymentCreatedEvent) Event {
 	var s Event
 	s.SetDeploymentCreatedEvent(v)
+	return s
+}
+
+// SetDomainAddedEvent sets Event to DomainAddedEvent.
+func (s *Event) SetDomainAddedEvent(v DomainAddedEvent) {
+	s.Type = DomainAddedEventEvent
+	s.DomainAddedEvent = v
+}
+
+// GetDomainAddedEvent returns DomainAddedEvent and true boolean if Event is DomainAddedEvent.
+func (s Event) GetDomainAddedEvent() (v DomainAddedEvent, ok bool) {
+	if !s.IsDomainAddedEvent() {
+		return v, false
+	}
+	return s.DomainAddedEvent, true
+}
+
+// NewDomainAddedEventEvent returns new Event from DomainAddedEvent.
+func NewDomainAddedEventEvent(v DomainAddedEvent) Event {
+	var s Event
+	s.SetDomainAddedEvent(v)
+	return s
+}
+
+// SetDomainRemovedEvent sets Event to DomainRemovedEvent.
+func (s *Event) SetDomainRemovedEvent(v DomainRemovedEvent) {
+	s.Type = DomainRemovedEventEvent
+	s.DomainRemovedEvent = v
+}
+
+// GetDomainRemovedEvent returns DomainRemovedEvent and true boolean if Event is DomainRemovedEvent.
+func (s Event) GetDomainRemovedEvent() (v DomainRemovedEvent, ok bool) {
+	if !s.IsDomainRemovedEvent() {
+		return v, false
+	}
+	return s.DomainRemovedEvent, true
+}
+
+// NewDomainRemovedEventEvent returns new Event from DomainRemovedEvent.
+func NewDomainRemovedEventEvent(v DomainRemovedEvent) Event {
+	var s Event
+	s.SetDomainRemovedEvent(v)
+	return s
+}
+
+// SetDomainVerifiedEvent sets Event to DomainVerifiedEvent.
+func (s *Event) SetDomainVerifiedEvent(v DomainVerifiedEvent) {
+	s.Type = DomainVerifiedEventEvent
+	s.DomainVerifiedEvent = v
+}
+
+// GetDomainVerifiedEvent returns DomainVerifiedEvent and true boolean if Event is DomainVerifiedEvent.
+func (s Event) GetDomainVerifiedEvent() (v DomainVerifiedEvent, ok bool) {
+	if !s.IsDomainVerifiedEvent() {
+		return v, false
+	}
+	return s.DomainVerifiedEvent, true
+}
+
+// NewDomainVerifiedEventEvent returns new Event from DomainVerifiedEvent.
+func NewDomainVerifiedEventEvent(v DomainVerifiedEvent) Event {
+	var s Event
+	s.SetDomainVerifiedEvent(v)
 	return s
 }
 
@@ -55286,6 +57696,148 @@ func NewClaimChallengeNotFoundGetProjectClaimWindowNotFound(v ClaimChallengeNotF
 
 func (*GetProjectClaimWindowNotFound) getProjectClaimWindowRes() {}
 
+// GetProjectDomainForbidden represents sum type.
+type GetProjectDomainForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  GetProjectDomainForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	DomPermissionDenied   DomPermissionDenied
+}
+
+// GetProjectDomainForbiddenType is oneOf type of GetProjectDomainForbidden.
+type GetProjectDomainForbiddenType string
+
+// Possible values for GetProjectDomainForbiddenType.
+const (
+	AuthProjectMismatchGetProjectDomainForbidden   GetProjectDomainForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientGetProjectDomainForbidden GetProjectDomainForbiddenType = "auth.scope_insufficient"
+	DomPermissionDeniedGetProjectDomainForbidden   GetProjectDomainForbiddenType = "dom.permission_denied"
+)
+
+// IsAuthProjectMismatch reports whether GetProjectDomainForbidden is AuthProjectMismatch.
+func (s GetProjectDomainForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetProjectDomainForbidden
+}
+
+// IsAuthScopeInsufficient reports whether GetProjectDomainForbidden is AuthScopeInsufficient.
+func (s GetProjectDomainForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetProjectDomainForbidden
+}
+
+// IsDomPermissionDenied reports whether GetProjectDomainForbidden is DomPermissionDenied.
+func (s GetProjectDomainForbidden) IsDomPermissionDenied() bool {
+	return s.Type == DomPermissionDeniedGetProjectDomainForbidden
+}
+
+// SetAuthProjectMismatch sets GetProjectDomainForbidden to AuthProjectMismatch.
+func (s *GetProjectDomainForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetProjectDomainForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetProjectDomainForbidden is AuthProjectMismatch.
+func (s GetProjectDomainForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetProjectDomainForbidden returns new GetProjectDomainForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetProjectDomainForbidden(v AuthProjectMismatch) GetProjectDomainForbidden {
+	var s GetProjectDomainForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets GetProjectDomainForbidden to AuthScopeInsufficient.
+func (s *GetProjectDomainForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetProjectDomainForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetProjectDomainForbidden is AuthScopeInsufficient.
+func (s GetProjectDomainForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetProjectDomainForbidden returns new GetProjectDomainForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetProjectDomainForbidden(v AuthScopeInsufficient) GetProjectDomainForbidden {
+	var s GetProjectDomainForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetDomPermissionDenied sets GetProjectDomainForbidden to DomPermissionDenied.
+func (s *GetProjectDomainForbidden) SetDomPermissionDenied(v DomPermissionDenied) {
+	s.Type = DomPermissionDeniedGetProjectDomainForbidden
+	s.DomPermissionDenied = v
+}
+
+// GetDomPermissionDenied returns DomPermissionDenied and true boolean if GetProjectDomainForbidden is DomPermissionDenied.
+func (s GetProjectDomainForbidden) GetDomPermissionDenied() (v DomPermissionDenied, ok bool) {
+	if !s.IsDomPermissionDenied() {
+		return v, false
+	}
+	return s.DomPermissionDenied, true
+}
+
+// NewDomPermissionDeniedGetProjectDomainForbidden returns new GetProjectDomainForbidden from DomPermissionDenied.
+func NewDomPermissionDeniedGetProjectDomainForbidden(v DomPermissionDenied) GetProjectDomainForbidden {
+	var s GetProjectDomainForbidden
+	s.SetDomPermissionDenied(v)
+	return s
+}
+
+func (*GetProjectDomainForbidden) getProjectDomainRes() {}
+
+// GetProjectDomainNotFound represents sum type.
+type GetProjectDomainNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        GetProjectDomainNotFoundType
+	DomNotFound DomNotFound
+}
+
+// GetProjectDomainNotFoundType is oneOf type of GetProjectDomainNotFound.
+type GetProjectDomainNotFoundType string
+
+// Possible values for GetProjectDomainNotFoundType.
+const (
+	DomNotFoundGetProjectDomainNotFound GetProjectDomainNotFoundType = "dom.not_found"
+)
+
+// IsDomNotFound reports whether GetProjectDomainNotFound is DomNotFound.
+func (s GetProjectDomainNotFound) IsDomNotFound() bool {
+	return s.Type == DomNotFoundGetProjectDomainNotFound
+}
+
+// SetDomNotFound sets GetProjectDomainNotFound to DomNotFound.
+func (s *GetProjectDomainNotFound) SetDomNotFound(v DomNotFound) {
+	s.Type = DomNotFoundGetProjectDomainNotFound
+	s.DomNotFound = v
+}
+
+// GetDomNotFound returns DomNotFound and true boolean if GetProjectDomainNotFound is DomNotFound.
+func (s GetProjectDomainNotFound) GetDomNotFound() (v DomNotFound, ok bool) {
+	if !s.IsDomNotFound() {
+		return v, false
+	}
+	return s.DomNotFound, true
+}
+
+// NewDomNotFoundGetProjectDomainNotFound returns new GetProjectDomainNotFound from DomNotFound.
+func NewDomNotFoundGetProjectDomainNotFound(v DomNotFound) GetProjectDomainNotFound {
+	var s GetProjectDomainNotFound
+	s.SetDomNotFound(v)
+	return s
+}
+
+func (*GetProjectDomainNotFound) getProjectDomainRes() {}
+
 // GetProjectForbidden represents sum type.
 type GetProjectForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -56929,6 +59481,7 @@ func NewInternalInternalServerErrorResponse(v Internal) InternalServerErrorRespo
 
 func (*InternalServerErrorResponse) acceptInvitationRes()                        {}
 func (*InternalServerErrorResponse) addPlatformOriginRes()                       {}
+func (*InternalServerErrorResponse) addProjectDomainRes()                        {}
 func (*InternalServerErrorResponse) addProjectOriginRes()                        {}
 func (*InternalServerErrorResponse) cancelInvitationRes()                        {}
 func (*InternalServerErrorResponse) completeMyPasskeyRegistrationRes()           {}
@@ -57023,6 +59576,7 @@ func (*InternalServerErrorResponse) getPolicyRes()                              
 func (*InternalServerErrorResponse) getPolicyRevisionRes()                       {}
 func (*InternalServerErrorResponse) getProjectClaimStatusRes()                   {}
 func (*InternalServerErrorResponse) getProjectClaimWindowRes()                   {}
+func (*InternalServerErrorResponse) getProjectDomainRes()                        {}
 func (*InternalServerErrorResponse) getProjectRes()                              {}
 func (*InternalServerErrorResponse) getReadyRes()                                {}
 func (*InternalServerErrorResponse) getReleaseRes()                              {}
@@ -57070,6 +59624,7 @@ func (*InternalServerErrorResponse) listPlatformUserTeamsRes()                  
 func (*InternalServerErrorResponse) listPlatformVariablesRes()                   {}
 func (*InternalServerErrorResponse) listPoliciesRes()                            {}
 func (*InternalServerErrorResponse) listPolicyRevisionsRes()                     {}
+func (*InternalServerErrorResponse) listProjectDomainsRes()                      {}
 func (*InternalServerErrorResponse) listProjectMembersRes()                      {}
 func (*InternalServerErrorResponse) listProjectPreviewsRes()                     {}
 func (*InternalServerErrorResponse) listReleasesRes()                            {}
@@ -57106,6 +59661,7 @@ func (*InternalServerErrorResponse) queryUsersRes()                             
 func (*InternalServerErrorResponse) rejectInvitationRes()                        {}
 func (*InternalServerErrorResponse) removePlatformOriginRes()                    {}
 func (*InternalServerErrorResponse) removePlatformPreviewRes()                   {}
+func (*InternalServerErrorResponse) removeProjectDomainRes()                     {}
 func (*InternalServerErrorResponse) removeProjectOriginRes()                     {}
 func (*InternalServerErrorResponse) removeProjectPreviewRes()                    {}
 func (*InternalServerErrorResponse) revokeDelegationRes()                        {}
@@ -57141,6 +59697,7 @@ func (*InternalServerErrorResponse) updateTeamRes()                             
 func (*InternalServerErrorResponse) updateUserRes()                              {}
 func (*InternalServerErrorResponse) verifyAuthAttemptChallengeRes()              {}
 func (*InternalServerErrorResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*InternalServerErrorResponse) verifyProjectDomainRes()                     {}
 
 // Merged schema.
 // Ref: #
@@ -65726,6 +68283,179 @@ func (s *ListPreviewsResponse) SetNextPageToken(val OptNilPageToken) {
 func (*ListPreviewsResponse) listPlatformPreviewsRes() {}
 func (*ListPreviewsResponse) listProjectPreviewsRes()  {}
 
+// ListProjectDomainsForbidden represents sum type.
+type ListProjectDomainsForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  ListProjectDomainsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	DomPermissionDenied   DomPermissionDenied
+}
+
+// ListProjectDomainsForbiddenType is oneOf type of ListProjectDomainsForbidden.
+type ListProjectDomainsForbiddenType string
+
+// Possible values for ListProjectDomainsForbiddenType.
+const (
+	AuthProjectMismatchListProjectDomainsForbidden   ListProjectDomainsForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientListProjectDomainsForbidden ListProjectDomainsForbiddenType = "auth.scope_insufficient"
+	DomPermissionDeniedListProjectDomainsForbidden   ListProjectDomainsForbiddenType = "dom.permission_denied"
+)
+
+// IsAuthProjectMismatch reports whether ListProjectDomainsForbidden is AuthProjectMismatch.
+func (s ListProjectDomainsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListProjectDomainsForbidden
+}
+
+// IsAuthScopeInsufficient reports whether ListProjectDomainsForbidden is AuthScopeInsufficient.
+func (s ListProjectDomainsForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListProjectDomainsForbidden
+}
+
+// IsDomPermissionDenied reports whether ListProjectDomainsForbidden is DomPermissionDenied.
+func (s ListProjectDomainsForbidden) IsDomPermissionDenied() bool {
+	return s.Type == DomPermissionDeniedListProjectDomainsForbidden
+}
+
+// SetAuthProjectMismatch sets ListProjectDomainsForbidden to AuthProjectMismatch.
+func (s *ListProjectDomainsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListProjectDomainsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListProjectDomainsForbidden is AuthProjectMismatch.
+func (s ListProjectDomainsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListProjectDomainsForbidden returns new ListProjectDomainsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListProjectDomainsForbidden(v AuthProjectMismatch) ListProjectDomainsForbidden {
+	var s ListProjectDomainsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets ListProjectDomainsForbidden to AuthScopeInsufficient.
+func (s *ListProjectDomainsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListProjectDomainsForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListProjectDomainsForbidden is AuthScopeInsufficient.
+func (s ListProjectDomainsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListProjectDomainsForbidden returns new ListProjectDomainsForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListProjectDomainsForbidden(v AuthScopeInsufficient) ListProjectDomainsForbidden {
+	var s ListProjectDomainsForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetDomPermissionDenied sets ListProjectDomainsForbidden to DomPermissionDenied.
+func (s *ListProjectDomainsForbidden) SetDomPermissionDenied(v DomPermissionDenied) {
+	s.Type = DomPermissionDeniedListProjectDomainsForbidden
+	s.DomPermissionDenied = v
+}
+
+// GetDomPermissionDenied returns DomPermissionDenied and true boolean if ListProjectDomainsForbidden is DomPermissionDenied.
+func (s ListProjectDomainsForbidden) GetDomPermissionDenied() (v DomPermissionDenied, ok bool) {
+	if !s.IsDomPermissionDenied() {
+		return v, false
+	}
+	return s.DomPermissionDenied, true
+}
+
+// NewDomPermissionDeniedListProjectDomainsForbidden returns new ListProjectDomainsForbidden from DomPermissionDenied.
+func NewDomPermissionDeniedListProjectDomainsForbidden(v DomPermissionDenied) ListProjectDomainsForbidden {
+	var s ListProjectDomainsForbidden
+	s.SetDomPermissionDenied(v)
+	return s
+}
+
+func (*ListProjectDomainsForbidden) listProjectDomainsRes() {}
+
+// ListProjectDomainsNotFound represents sum type.
+type ListProjectDomainsNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        ListProjectDomainsNotFoundType
+	DomNotFound DomNotFound
+}
+
+// ListProjectDomainsNotFoundType is oneOf type of ListProjectDomainsNotFound.
+type ListProjectDomainsNotFoundType string
+
+// Possible values for ListProjectDomainsNotFoundType.
+const (
+	DomNotFoundListProjectDomainsNotFound ListProjectDomainsNotFoundType = "dom.not_found"
+)
+
+// IsDomNotFound reports whether ListProjectDomainsNotFound is DomNotFound.
+func (s ListProjectDomainsNotFound) IsDomNotFound() bool {
+	return s.Type == DomNotFoundListProjectDomainsNotFound
+}
+
+// SetDomNotFound sets ListProjectDomainsNotFound to DomNotFound.
+func (s *ListProjectDomainsNotFound) SetDomNotFound(v DomNotFound) {
+	s.Type = DomNotFoundListProjectDomainsNotFound
+	s.DomNotFound = v
+}
+
+// GetDomNotFound returns DomNotFound and true boolean if ListProjectDomainsNotFound is DomNotFound.
+func (s ListProjectDomainsNotFound) GetDomNotFound() (v DomNotFound, ok bool) {
+	if !s.IsDomNotFound() {
+		return v, false
+	}
+	return s.DomNotFound, true
+}
+
+// NewDomNotFoundListProjectDomainsNotFound returns new ListProjectDomainsNotFound from DomNotFound.
+func NewDomNotFoundListProjectDomainsNotFound(v DomNotFound) ListProjectDomainsNotFound {
+	var s ListProjectDomainsNotFound
+	s.SetDomNotFound(v)
+	return s
+}
+
+func (*ListProjectDomainsNotFound) listProjectDomainsRes() {}
+
+// The project's custom domains, oldest first.
+// Ref: #
+type ListProjectDomainsResponse struct {
+	Domains []ProjectDomain `json:"domains"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
+	// no more results.
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetDomains returns the value of Domains.
+func (s *ListProjectDomainsResponse) GetDomains() []ProjectDomain {
+	return s.Domains
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *ListProjectDomainsResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetDomains sets the value of Domains.
+func (s *ListProjectDomainsResponse) SetDomains(val []ProjectDomain) {
+	s.Domains = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *ListProjectDomainsResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+func (*ListProjectDomainsResponse) listProjectDomainsRes() {}
+
 // ListProjectMembersBadRequest represents sum type.
 type ListProjectMembersBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -67719,6 +70449,7 @@ func NewNotImplementedNotImplementedResponse(v NotImplemented) NotImplementedRes
 
 func (*NotImplementedResponse) acceptInvitationRes()                        {}
 func (*NotImplementedResponse) addPlatformOriginRes()                       {}
+func (*NotImplementedResponse) addProjectDomainRes()                        {}
 func (*NotImplementedResponse) addProjectOriginRes()                        {}
 func (*NotImplementedResponse) buildPlatformReleaseRes()                    {}
 func (*NotImplementedResponse) buildReleaseRes()                            {}
@@ -67827,6 +70558,7 @@ func (*NotImplementedResponse) getPlatformVariableRes()                     {}
 func (*NotImplementedResponse) getPolicyRes()                               {}
 func (*NotImplementedResponse) getPolicyRevisionRes()                       {}
 func (*NotImplementedResponse) getProjectClaimStatusRes()                   {}
+func (*NotImplementedResponse) getProjectDomainRes()                        {}
 func (*NotImplementedResponse) getProjectRes()                              {}
 func (*NotImplementedResponse) getReleaseRes()                              {}
 func (*NotImplementedResponse) getRoleAssignmentRes()                       {}
@@ -67873,6 +70605,7 @@ func (*NotImplementedResponse) listPlatformUserTeamsRes()                   {}
 func (*NotImplementedResponse) listPlatformVariablesRes()                   {}
 func (*NotImplementedResponse) listPoliciesRes()                            {}
 func (*NotImplementedResponse) listPolicyRevisionsRes()                     {}
+func (*NotImplementedResponse) listProjectDomainsRes()                      {}
 func (*NotImplementedResponse) listProjectMembersRes()                      {}
 func (*NotImplementedResponse) listProjectPreviewsRes()                     {}
 func (*NotImplementedResponse) listReleasesRes()                            {}
@@ -67911,6 +70644,7 @@ func (*NotImplementedResponse) queryUsersRes()                              {}
 func (*NotImplementedResponse) rejectInvitationRes()                        {}
 func (*NotImplementedResponse) removePlatformOriginRes()                    {}
 func (*NotImplementedResponse) removePlatformPreviewRes()                   {}
+func (*NotImplementedResponse) removeProjectDomainRes()                     {}
 func (*NotImplementedResponse) removeProjectOriginRes()                     {}
 func (*NotImplementedResponse) removeProjectPreviewRes()                    {}
 func (*NotImplementedResponse) revokeDelegationRes()                        {}
@@ -67952,6 +70686,7 @@ func (*NotImplementedResponse) updateTeamRes()                              {}
 func (*NotImplementedResponse) updateUserRes()                              {}
 func (*NotImplementedResponse) verifyAuthAttemptChallengeRes()              {}
 func (*NotImplementedResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*NotImplementedResponse) verifyProjectDomainRes()                     {}
 
 type OAuth2 struct {
 	Token  string
@@ -73960,6 +76695,466 @@ func (o OptDlgPermissionDeniedDetails) Get() (v DlgPermissionDeniedDetails, ok b
 
 // Or returns value if set, or given parameter if does not.
 func (o OptDlgPermissionDeniedDetails) Or(d DlgPermissionDeniedDetails) DlgPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDomInvalidDetails returns new OptDomInvalidDetails with value set to v.
+func NewOptDomInvalidDetails(v DomInvalidDetails) OptDomInvalidDetails {
+	return OptDomInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDomInvalidDetails is optional DomInvalidDetails.
+type OptDomInvalidDetails struct {
+	Value DomInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDomInvalidDetails was set.
+func (o OptDomInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDomInvalidDetails) Reset() {
+	var v DomInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDomInvalidDetails) SetTo(v DomInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDomInvalidDetails) Get() (v DomInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDomInvalidDetails) Or(d DomInvalidDetails) DomInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDomLimitReachedDetails returns new OptDomLimitReachedDetails with value set to v.
+func NewOptDomLimitReachedDetails(v DomLimitReachedDetails) OptDomLimitReachedDetails {
+	return OptDomLimitReachedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDomLimitReachedDetails is optional DomLimitReachedDetails.
+type OptDomLimitReachedDetails struct {
+	Value DomLimitReachedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDomLimitReachedDetails was set.
+func (o OptDomLimitReachedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDomLimitReachedDetails) Reset() {
+	var v DomLimitReachedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDomLimitReachedDetails) SetTo(v DomLimitReachedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDomLimitReachedDetails) Get() (v DomLimitReachedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDomLimitReachedDetails) Or(d DomLimitReachedDetails) DomLimitReachedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDomNotFoundDetails returns new OptDomNotFoundDetails with value set to v.
+func NewOptDomNotFoundDetails(v DomNotFoundDetails) OptDomNotFoundDetails {
+	return OptDomNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDomNotFoundDetails is optional DomNotFoundDetails.
+type OptDomNotFoundDetails struct {
+	Value DomNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDomNotFoundDetails was set.
+func (o OptDomNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDomNotFoundDetails) Reset() {
+	var v DomNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDomNotFoundDetails) SetTo(v DomNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDomNotFoundDetails) Get() (v DomNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDomNotFoundDetails) Or(d DomNotFoundDetails) DomNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDomNotProvenDetails returns new OptDomNotProvenDetails with value set to v.
+func NewOptDomNotProvenDetails(v DomNotProvenDetails) OptDomNotProvenDetails {
+	return OptDomNotProvenDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDomNotProvenDetails is optional DomNotProvenDetails.
+type OptDomNotProvenDetails struct {
+	Value DomNotProvenDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDomNotProvenDetails was set.
+func (o OptDomNotProvenDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDomNotProvenDetails) Reset() {
+	var v DomNotProvenDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDomNotProvenDetails) SetTo(v DomNotProvenDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDomNotProvenDetails) Get() (v DomNotProvenDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDomNotProvenDetails) Or(d DomNotProvenDetails) DomNotProvenDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDomPermissionDeniedDetails returns new OptDomPermissionDeniedDetails with value set to v.
+func NewOptDomPermissionDeniedDetails(v DomPermissionDeniedDetails) OptDomPermissionDeniedDetails {
+	return OptDomPermissionDeniedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDomPermissionDeniedDetails is optional DomPermissionDeniedDetails.
+type OptDomPermissionDeniedDetails struct {
+	Value DomPermissionDeniedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDomPermissionDeniedDetails was set.
+func (o OptDomPermissionDeniedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDomPermissionDeniedDetails) Reset() {
+	var v DomPermissionDeniedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDomPermissionDeniedDetails) SetTo(v DomPermissionDeniedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDomPermissionDeniedDetails) Get() (v DomPermissionDeniedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDomPermissionDeniedDetails) Or(d DomPermissionDeniedDetails) DomPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDomReservedDetails returns new OptDomReservedDetails with value set to v.
+func NewOptDomReservedDetails(v DomReservedDetails) OptDomReservedDetails {
+	return OptDomReservedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDomReservedDetails is optional DomReservedDetails.
+type OptDomReservedDetails struct {
+	Value DomReservedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDomReservedDetails was set.
+func (o OptDomReservedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDomReservedDetails) Reset() {
+	var v DomReservedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDomReservedDetails) SetTo(v DomReservedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDomReservedDetails) Get() (v DomReservedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDomReservedDetails) Or(d DomReservedDetails) DomReservedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDomTakenDetails returns new OptDomTakenDetails with value set to v.
+func NewOptDomTakenDetails(v DomTakenDetails) OptDomTakenDetails {
+	return OptDomTakenDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDomTakenDetails is optional DomTakenDetails.
+type OptDomTakenDetails struct {
+	Value DomTakenDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDomTakenDetails was set.
+func (o OptDomTakenDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDomTakenDetails) Reset() {
+	var v DomTakenDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDomTakenDetails) SetTo(v DomTakenDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDomTakenDetails) Get() (v DomTakenDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDomTakenDetails) Or(d DomTakenDetails) DomTakenDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDomainAddedEventDelegationType returns new OptDomainAddedEventDelegationType with value set to v.
+func NewOptDomainAddedEventDelegationType(v DomainAddedEventDelegationType) OptDomainAddedEventDelegationType {
+	return OptDomainAddedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDomainAddedEventDelegationType is optional DomainAddedEventDelegationType.
+type OptDomainAddedEventDelegationType struct {
+	Value DomainAddedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptDomainAddedEventDelegationType was set.
+func (o OptDomainAddedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDomainAddedEventDelegationType) Reset() {
+	var v DomainAddedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDomainAddedEventDelegationType) SetTo(v DomainAddedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDomainAddedEventDelegationType) Get() (v DomainAddedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDomainAddedEventDelegationType) Or(d DomainAddedEventDelegationType) DomainAddedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDomainRemovedEventDelegationType returns new OptDomainRemovedEventDelegationType with value set to v.
+func NewOptDomainRemovedEventDelegationType(v DomainRemovedEventDelegationType) OptDomainRemovedEventDelegationType {
+	return OptDomainRemovedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDomainRemovedEventDelegationType is optional DomainRemovedEventDelegationType.
+type OptDomainRemovedEventDelegationType struct {
+	Value DomainRemovedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptDomainRemovedEventDelegationType was set.
+func (o OptDomainRemovedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDomainRemovedEventDelegationType) Reset() {
+	var v DomainRemovedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDomainRemovedEventDelegationType) SetTo(v DomainRemovedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDomainRemovedEventDelegationType) Get() (v DomainRemovedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDomainRemovedEventDelegationType) Or(d DomainRemovedEventDelegationType) DomainRemovedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDomainVerifiedEventDelegationType returns new OptDomainVerifiedEventDelegationType with value set to v.
+func NewOptDomainVerifiedEventDelegationType(v DomainVerifiedEventDelegationType) OptDomainVerifiedEventDelegationType {
+	return OptDomainVerifiedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDomainVerifiedEventDelegationType is optional DomainVerifiedEventDelegationType.
+type OptDomainVerifiedEventDelegationType struct {
+	Value DomainVerifiedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptDomainVerifiedEventDelegationType was set.
+func (o OptDomainVerifiedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDomainVerifiedEventDelegationType) Reset() {
+	var v DomainVerifiedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDomainVerifiedEventDelegationType) SetTo(v DomainVerifiedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDomainVerifiedEventDelegationType) Get() (v DomainVerifiedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDomainVerifiedEventDelegationType) Or(d DomainVerifiedEventDelegationType) DomainVerifiedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -81054,6 +84249,210 @@ func (o OptNilDeploymentMetadataDeployedByType) Get() (v DeploymentMetadataDeplo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilDeploymentMetadataDeployedByType) Or(d DeploymentMetadataDeployedByType) DeploymentMetadataDeployedByType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilDomainAddedEventActorType returns new OptNilDomainAddedEventActorType with value set to v.
+func NewOptNilDomainAddedEventActorType(v DomainAddedEventActorType) OptNilDomainAddedEventActorType {
+	return OptNilDomainAddedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilDomainAddedEventActorType is optional nullable DomainAddedEventActorType.
+type OptNilDomainAddedEventActorType struct {
+	Value DomainAddedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilDomainAddedEventActorType was set.
+func (o OptNilDomainAddedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilDomainAddedEventActorType) Reset() {
+	var v DomainAddedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilDomainAddedEventActorType) SetTo(v DomainAddedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilDomainAddedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilDomainAddedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v DomainAddedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilDomainAddedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilDomainAddedEventActorType) Get() (v DomainAddedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilDomainAddedEventActorType) Or(d DomainAddedEventActorType) DomainAddedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilDomainRemovedEventActorType returns new OptNilDomainRemovedEventActorType with value set to v.
+func NewOptNilDomainRemovedEventActorType(v DomainRemovedEventActorType) OptNilDomainRemovedEventActorType {
+	return OptNilDomainRemovedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilDomainRemovedEventActorType is optional nullable DomainRemovedEventActorType.
+type OptNilDomainRemovedEventActorType struct {
+	Value DomainRemovedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilDomainRemovedEventActorType was set.
+func (o OptNilDomainRemovedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilDomainRemovedEventActorType) Reset() {
+	var v DomainRemovedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilDomainRemovedEventActorType) SetTo(v DomainRemovedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilDomainRemovedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilDomainRemovedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v DomainRemovedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilDomainRemovedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilDomainRemovedEventActorType) Get() (v DomainRemovedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilDomainRemovedEventActorType) Or(d DomainRemovedEventActorType) DomainRemovedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilDomainVerifiedEventActorType returns new OptNilDomainVerifiedEventActorType with value set to v.
+func NewOptNilDomainVerifiedEventActorType(v DomainVerifiedEventActorType) OptNilDomainVerifiedEventActorType {
+	return OptNilDomainVerifiedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilDomainVerifiedEventActorType is optional nullable DomainVerifiedEventActorType.
+type OptNilDomainVerifiedEventActorType struct {
+	Value DomainVerifiedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilDomainVerifiedEventActorType was set.
+func (o OptNilDomainVerifiedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilDomainVerifiedEventActorType) Reset() {
+	var v DomainVerifiedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilDomainVerifiedEventActorType) SetTo(v DomainVerifiedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilDomainVerifiedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilDomainVerifiedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v DomainVerifiedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilDomainVerifiedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilDomainVerifiedEventActorType) Get() (v DomainVerifiedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilDomainVerifiedEventActorType) Or(d DomainVerifiedEventActorType) DomainVerifiedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -101763,6 +105162,132 @@ func (*ProjectDetailResponse) getProjectRes()     {}
 func (*ProjectDetailResponse) updatePlatformRes() {}
 func (*ProjectDetailResponse) updateProjectRes()  {}
 
+// A custom domain of a project: a hostname the project proves is its own, for its login to be served
+// on. A verified hostname belongs to one project.
+// Ref: #
+type ProjectDomain struct {
+	ID DomainID `json:"id"`
+	// The hostname, in lower case and without a port.
+	Hostname string `json:"hostname"`
+	// `pending` until `verifyProjectDomain` (`POST /projects/{project_id}/domains/{domain_id}/verify`)
+	// finds the DNS record, `verified` from then on.
+	Status ProjectDomainStatus `json:"status"`
+	// The records to create at the hostname's DNS provider. The `TXT` record proves that the hostname is
+	// yours.
+	DNSRecords []DomainDNSRecord `json:"dns_records"`
+	// When the domain was added.
+	CreatedAt time.Time `json:"created_at"`
+	// When the domain was verified. Absent while it is pending.
+	VerifiedAt OptNilDateTime `json:"verified_at"`
+}
+
+// GetID returns the value of ID.
+func (s *ProjectDomain) GetID() DomainID {
+	return s.ID
+}
+
+// GetHostname returns the value of Hostname.
+func (s *ProjectDomain) GetHostname() string {
+	return s.Hostname
+}
+
+// GetStatus returns the value of Status.
+func (s *ProjectDomain) GetStatus() ProjectDomainStatus {
+	return s.Status
+}
+
+// GetDNSRecords returns the value of DNSRecords.
+func (s *ProjectDomain) GetDNSRecords() []DomainDNSRecord {
+	return s.DNSRecords
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ProjectDomain) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetVerifiedAt returns the value of VerifiedAt.
+func (s *ProjectDomain) GetVerifiedAt() OptNilDateTime {
+	return s.VerifiedAt
+}
+
+// SetID sets the value of ID.
+func (s *ProjectDomain) SetID(val DomainID) {
+	s.ID = val
+}
+
+// SetHostname sets the value of Hostname.
+func (s *ProjectDomain) SetHostname(val string) {
+	s.Hostname = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ProjectDomain) SetStatus(val ProjectDomainStatus) {
+	s.Status = val
+}
+
+// SetDNSRecords sets the value of DNSRecords.
+func (s *ProjectDomain) SetDNSRecords(val []DomainDNSRecord) {
+	s.DNSRecords = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ProjectDomain) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetVerifiedAt sets the value of VerifiedAt.
+func (s *ProjectDomain) SetVerifiedAt(val OptNilDateTime) {
+	s.VerifiedAt = val
+}
+
+func (*ProjectDomain) addProjectDomainRes()    {}
+func (*ProjectDomain) getProjectDomainRes()    {}
+func (*ProjectDomain) verifyProjectDomainRes() {}
+
+// `pending` until `verifyProjectDomain` (`POST /projects/{project_id}/domains/{domain_id}/verify`)
+// finds the DNS record, `verified` from then on.
+type ProjectDomainStatus string
+
+const (
+	ProjectDomainStatusPending  ProjectDomainStatus = "pending"
+	ProjectDomainStatusVerified ProjectDomainStatus = "verified"
+)
+
+// AllValues returns all ProjectDomainStatus values.
+func (ProjectDomainStatus) AllValues() []ProjectDomainStatus {
+	return []ProjectDomainStatus{
+		ProjectDomainStatusPending,
+		ProjectDomainStatusVerified,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProjectDomainStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ProjectDomainStatusPending:
+		return []byte(s), nil
+	case ProjectDomainStatusVerified:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProjectDomainStatus) UnmarshalText(data []byte) error {
+	switch ProjectDomainStatus(data) {
+	case ProjectDomainStatusPending:
+		*s = ProjectDomainStatusPending
+		return nil
+	case ProjectDomainStatusVerified:
+		*s = ProjectDomainStatusVerified
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ProjectID string
 
 // One person with a role on the project: their strongest role, and every way they hold it.
@@ -110306,6 +113831,252 @@ func (s *RemovePreviewRequest) SetOrigin(val Origin) {
 	s.Origin = val
 }
 
+// RemoveProjectDomainBadRequest represents sum type.
+type RemoveProjectDomainBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       RemoveProjectDomainBadRequestType
+	EvtInvalid EvtInvalid
+	ReqInvalid ReqInvalid
+}
+
+// RemoveProjectDomainBadRequestType is oneOf type of RemoveProjectDomainBadRequest.
+type RemoveProjectDomainBadRequestType string
+
+// Possible values for RemoveProjectDomainBadRequestType.
+const (
+	EvtInvalidRemoveProjectDomainBadRequest RemoveProjectDomainBadRequestType = "evt.invalid"
+	ReqInvalidRemoveProjectDomainBadRequest RemoveProjectDomainBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether RemoveProjectDomainBadRequest is EvtInvalid.
+func (s RemoveProjectDomainBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidRemoveProjectDomainBadRequest
+}
+
+// IsReqInvalid reports whether RemoveProjectDomainBadRequest is ReqInvalid.
+func (s RemoveProjectDomainBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidRemoveProjectDomainBadRequest
+}
+
+// SetEvtInvalid sets RemoveProjectDomainBadRequest to EvtInvalid.
+func (s *RemoveProjectDomainBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidRemoveProjectDomainBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if RemoveProjectDomainBadRequest is EvtInvalid.
+func (s RemoveProjectDomainBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidRemoveProjectDomainBadRequest returns new RemoveProjectDomainBadRequest from EvtInvalid.
+func NewEvtInvalidRemoveProjectDomainBadRequest(v EvtInvalid) RemoveProjectDomainBadRequest {
+	var s RemoveProjectDomainBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets RemoveProjectDomainBadRequest to ReqInvalid.
+func (s *RemoveProjectDomainBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidRemoveProjectDomainBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if RemoveProjectDomainBadRequest is ReqInvalid.
+func (s RemoveProjectDomainBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidRemoveProjectDomainBadRequest returns new RemoveProjectDomainBadRequest from ReqInvalid.
+func NewReqInvalidRemoveProjectDomainBadRequest(v ReqInvalid) RemoveProjectDomainBadRequest {
+	var s RemoveProjectDomainBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*RemoveProjectDomainBadRequest) removeProjectDomainRes() {}
+
+// RemoveProjectDomainForbidden represents sum type.
+type RemoveProjectDomainForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  RemoveProjectDomainForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	DomPermissionDenied   DomPermissionDenied
+}
+
+// RemoveProjectDomainForbiddenType is oneOf type of RemoveProjectDomainForbidden.
+type RemoveProjectDomainForbiddenType string
+
+// Possible values for RemoveProjectDomainForbiddenType.
+const (
+	AuthCsrfInvalidRemoveProjectDomainForbidden       RemoveProjectDomainForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchRemoveProjectDomainForbidden   RemoveProjectDomainForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientRemoveProjectDomainForbidden RemoveProjectDomainForbiddenType = "auth.scope_insufficient"
+	DomPermissionDeniedRemoveProjectDomainForbidden   RemoveProjectDomainForbiddenType = "dom.permission_denied"
+)
+
+// IsAuthCsrfInvalid reports whether RemoveProjectDomainForbidden is AuthCsrfInvalid.
+func (s RemoveProjectDomainForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidRemoveProjectDomainForbidden
+}
+
+// IsAuthProjectMismatch reports whether RemoveProjectDomainForbidden is AuthProjectMismatch.
+func (s RemoveProjectDomainForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRemoveProjectDomainForbidden
+}
+
+// IsAuthScopeInsufficient reports whether RemoveProjectDomainForbidden is AuthScopeInsufficient.
+func (s RemoveProjectDomainForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientRemoveProjectDomainForbidden
+}
+
+// IsDomPermissionDenied reports whether RemoveProjectDomainForbidden is DomPermissionDenied.
+func (s RemoveProjectDomainForbidden) IsDomPermissionDenied() bool {
+	return s.Type == DomPermissionDeniedRemoveProjectDomainForbidden
+}
+
+// SetAuthCsrfInvalid sets RemoveProjectDomainForbidden to AuthCsrfInvalid.
+func (s *RemoveProjectDomainForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidRemoveProjectDomainForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if RemoveProjectDomainForbidden is AuthCsrfInvalid.
+func (s RemoveProjectDomainForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidRemoveProjectDomainForbidden returns new RemoveProjectDomainForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidRemoveProjectDomainForbidden(v AuthCsrfInvalid) RemoveProjectDomainForbidden {
+	var s RemoveProjectDomainForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets RemoveProjectDomainForbidden to AuthProjectMismatch.
+func (s *RemoveProjectDomainForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRemoveProjectDomainForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RemoveProjectDomainForbidden is AuthProjectMismatch.
+func (s RemoveProjectDomainForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRemoveProjectDomainForbidden returns new RemoveProjectDomainForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRemoveProjectDomainForbidden(v AuthProjectMismatch) RemoveProjectDomainForbidden {
+	var s RemoveProjectDomainForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets RemoveProjectDomainForbidden to AuthScopeInsufficient.
+func (s *RemoveProjectDomainForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientRemoveProjectDomainForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RemoveProjectDomainForbidden is AuthScopeInsufficient.
+func (s RemoveProjectDomainForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientRemoveProjectDomainForbidden returns new RemoveProjectDomainForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientRemoveProjectDomainForbidden(v AuthScopeInsufficient) RemoveProjectDomainForbidden {
+	var s RemoveProjectDomainForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetDomPermissionDenied sets RemoveProjectDomainForbidden to DomPermissionDenied.
+func (s *RemoveProjectDomainForbidden) SetDomPermissionDenied(v DomPermissionDenied) {
+	s.Type = DomPermissionDeniedRemoveProjectDomainForbidden
+	s.DomPermissionDenied = v
+}
+
+// GetDomPermissionDenied returns DomPermissionDenied and true boolean if RemoveProjectDomainForbidden is DomPermissionDenied.
+func (s RemoveProjectDomainForbidden) GetDomPermissionDenied() (v DomPermissionDenied, ok bool) {
+	if !s.IsDomPermissionDenied() {
+		return v, false
+	}
+	return s.DomPermissionDenied, true
+}
+
+// NewDomPermissionDeniedRemoveProjectDomainForbidden returns new RemoveProjectDomainForbidden from DomPermissionDenied.
+func NewDomPermissionDeniedRemoveProjectDomainForbidden(v DomPermissionDenied) RemoveProjectDomainForbidden {
+	var s RemoveProjectDomainForbidden
+	s.SetDomPermissionDenied(v)
+	return s
+}
+
+func (*RemoveProjectDomainForbidden) removeProjectDomainRes() {}
+
+// RemoveProjectDomainNoContent is response for RemoveProjectDomain operation.
+type RemoveProjectDomainNoContent struct{}
+
+func (*RemoveProjectDomainNoContent) removeProjectDomainRes() {}
+
+// RemoveProjectDomainNotFound represents sum type.
+type RemoveProjectDomainNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        RemoveProjectDomainNotFoundType
+	DomNotFound DomNotFound
+}
+
+// RemoveProjectDomainNotFoundType is oneOf type of RemoveProjectDomainNotFound.
+type RemoveProjectDomainNotFoundType string
+
+// Possible values for RemoveProjectDomainNotFoundType.
+const (
+	DomNotFoundRemoveProjectDomainNotFound RemoveProjectDomainNotFoundType = "dom.not_found"
+)
+
+// IsDomNotFound reports whether RemoveProjectDomainNotFound is DomNotFound.
+func (s RemoveProjectDomainNotFound) IsDomNotFound() bool {
+	return s.Type == DomNotFoundRemoveProjectDomainNotFound
+}
+
+// SetDomNotFound sets RemoveProjectDomainNotFound to DomNotFound.
+func (s *RemoveProjectDomainNotFound) SetDomNotFound(v DomNotFound) {
+	s.Type = DomNotFoundRemoveProjectDomainNotFound
+	s.DomNotFound = v
+}
+
+// GetDomNotFound returns DomNotFound and true boolean if RemoveProjectDomainNotFound is DomNotFound.
+func (s RemoveProjectDomainNotFound) GetDomNotFound() (v DomNotFound, ok bool) {
+	if !s.IsDomNotFound() {
+		return v, false
+	}
+	return s.DomNotFound, true
+}
+
+// NewDomNotFoundRemoveProjectDomainNotFound returns new RemoveProjectDomainNotFound from DomNotFound.
+func NewDomNotFoundRemoveProjectDomainNotFound(v DomNotFound) RemoveProjectDomainNotFound {
+	var s RemoveProjectDomainNotFound
+	s.SetDomNotFound(v)
+	return s
+}
+
+func (*RemoveProjectDomainNotFound) removeProjectDomainRes() {}
+
 // RemoveProjectOriginBadRequest represents sum type.
 type RemoveProjectOriginBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -118585,6 +122356,7 @@ func NewUnavailableServiceUnavailableResponse(v Unavailable) ServiceUnavailableR
 
 func (*ServiceUnavailableResponse) acceptInvitationRes()                        {}
 func (*ServiceUnavailableResponse) addPlatformOriginRes()                       {}
+func (*ServiceUnavailableResponse) addProjectDomainRes()                        {}
 func (*ServiceUnavailableResponse) addProjectOriginRes()                        {}
 func (*ServiceUnavailableResponse) buildPlatformReleaseRes()                    {}
 func (*ServiceUnavailableResponse) buildReleaseRes()                            {}
@@ -118694,6 +122466,7 @@ func (*ServiceUnavailableResponse) getPlatformVariableRes()                     
 func (*ServiceUnavailableResponse) getPolicyRes()                               {}
 func (*ServiceUnavailableResponse) getPolicyRevisionRes()                       {}
 func (*ServiceUnavailableResponse) getProjectClaimStatusRes()                   {}
+func (*ServiceUnavailableResponse) getProjectDomainRes()                        {}
 func (*ServiceUnavailableResponse) getProjectRes()                              {}
 func (*ServiceUnavailableResponse) getReleaseRes()                              {}
 func (*ServiceUnavailableResponse) getRoleAssignmentRes()                       {}
@@ -118740,6 +122513,7 @@ func (*ServiceUnavailableResponse) listPlatformUserTeamsRes()                   
 func (*ServiceUnavailableResponse) listPlatformVariablesRes()                   {}
 func (*ServiceUnavailableResponse) listPoliciesRes()                            {}
 func (*ServiceUnavailableResponse) listPolicyRevisionsRes()                     {}
+func (*ServiceUnavailableResponse) listProjectDomainsRes()                      {}
 func (*ServiceUnavailableResponse) listProjectMembersRes()                      {}
 func (*ServiceUnavailableResponse) listProjectPreviewsRes()                     {}
 func (*ServiceUnavailableResponse) listReleasesRes()                            {}
@@ -118778,6 +122552,7 @@ func (*ServiceUnavailableResponse) queryUsersRes()                              
 func (*ServiceUnavailableResponse) rejectInvitationRes()                        {}
 func (*ServiceUnavailableResponse) removePlatformOriginRes()                    {}
 func (*ServiceUnavailableResponse) removePlatformPreviewRes()                   {}
+func (*ServiceUnavailableResponse) removeProjectDomainRes()                     {}
 func (*ServiceUnavailableResponse) removeProjectOriginRes()                     {}
 func (*ServiceUnavailableResponse) removeProjectPreviewRes()                    {}
 func (*ServiceUnavailableResponse) revokeDelegationRes()                        {}
@@ -118819,6 +122594,7 @@ func (*ServiceUnavailableResponse) updateTeamRes()                              
 func (*ServiceUnavailableResponse) updateUserRes()                              {}
 func (*ServiceUnavailableResponse) verifyAuthAttemptChallengeRes()              {}
 func (*ServiceUnavailableResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*ServiceUnavailableResponse) verifyProjectDomainRes()                     {}
 
 // Merged schema.
 // Ref: #
@@ -128048,6 +131824,7 @@ func NewAuthUnauthorizedUnauthorizedResponse(v AuthUnauthorized) UnauthorizedRes
 
 func (*UnauthorizedResponse) acceptInvitationRes()                        {}
 func (*UnauthorizedResponse) addPlatformOriginRes()                       {}
+func (*UnauthorizedResponse) addProjectDomainRes()                        {}
 func (*UnauthorizedResponse) addProjectOriginRes()                        {}
 func (*UnauthorizedResponse) buildPlatformReleaseRes()                    {}
 func (*UnauthorizedResponse) buildReleaseRes()                            {}
@@ -128144,6 +131921,7 @@ func (*UnauthorizedResponse) getPlatformVariableRes()                     {}
 func (*UnauthorizedResponse) getPolicyRes()                               {}
 func (*UnauthorizedResponse) getPolicyRevisionRes()                       {}
 func (*UnauthorizedResponse) getProjectClaimStatusRes()                   {}
+func (*UnauthorizedResponse) getProjectDomainRes()                        {}
 func (*UnauthorizedResponse) getProjectRes()                              {}
 func (*UnauthorizedResponse) getReleaseRes()                              {}
 func (*UnauthorizedResponse) getRoleAssignmentRes()                       {}
@@ -128179,6 +131957,7 @@ func (*UnauthorizedResponse) listPlatformUserTeamsRes()                   {}
 func (*UnauthorizedResponse) listPlatformVariablesRes()                   {}
 func (*UnauthorizedResponse) listPoliciesRes()                            {}
 func (*UnauthorizedResponse) listPolicyRevisionsRes()                     {}
+func (*UnauthorizedResponse) listProjectDomainsRes()                      {}
 func (*UnauthorizedResponse) listProjectMembersRes()                      {}
 func (*UnauthorizedResponse) listProjectPreviewsRes()                     {}
 func (*UnauthorizedResponse) listReleasesRes()                            {}
@@ -128217,6 +131996,7 @@ func (*UnauthorizedResponse) queryUsersRes()                              {}
 func (*UnauthorizedResponse) rejectInvitationRes()                        {}
 func (*UnauthorizedResponse) removePlatformOriginRes()                    {}
 func (*UnauthorizedResponse) removePlatformPreviewRes()                   {}
+func (*UnauthorizedResponse) removeProjectDomainRes()                     {}
 func (*UnauthorizedResponse) removeProjectOriginRes()                     {}
 func (*UnauthorizedResponse) removeProjectPreviewRes()                    {}
 func (*UnauthorizedResponse) revokeDelegationRes()                        {}
@@ -128249,6 +132029,7 @@ func (*UnauthorizedResponse) updateTeamRes()                              {}
 func (*UnauthorizedResponse) updateUserRes()                              {}
 func (*UnauthorizedResponse) verifyAuthAttemptChallengeRes()              {}
 func (*UnauthorizedResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*UnauthorizedResponse) verifyProjectDomainRes()                     {}
 
 // Merged schema.
 // Ref: #
@@ -137518,6 +141299,318 @@ func NewPasskeyProofVerifyChallengeRequestSum(v PasskeyProof) VerifyChallengeReq
 	return s
 }
 
+// VerifyProjectDomainBadRequest represents sum type.
+type VerifyProjectDomainBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       VerifyProjectDomainBadRequestType
+	EvtInvalid EvtInvalid
+	ReqInvalid ReqInvalid
+}
+
+// VerifyProjectDomainBadRequestType is oneOf type of VerifyProjectDomainBadRequest.
+type VerifyProjectDomainBadRequestType string
+
+// Possible values for VerifyProjectDomainBadRequestType.
+const (
+	EvtInvalidVerifyProjectDomainBadRequest VerifyProjectDomainBadRequestType = "evt.invalid"
+	ReqInvalidVerifyProjectDomainBadRequest VerifyProjectDomainBadRequestType = "req.invalid"
+)
+
+// IsEvtInvalid reports whether VerifyProjectDomainBadRequest is EvtInvalid.
+func (s VerifyProjectDomainBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidVerifyProjectDomainBadRequest
+}
+
+// IsReqInvalid reports whether VerifyProjectDomainBadRequest is ReqInvalid.
+func (s VerifyProjectDomainBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidVerifyProjectDomainBadRequest
+}
+
+// SetEvtInvalid sets VerifyProjectDomainBadRequest to EvtInvalid.
+func (s *VerifyProjectDomainBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidVerifyProjectDomainBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if VerifyProjectDomainBadRequest is EvtInvalid.
+func (s VerifyProjectDomainBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidVerifyProjectDomainBadRequest returns new VerifyProjectDomainBadRequest from EvtInvalid.
+func NewEvtInvalidVerifyProjectDomainBadRequest(v EvtInvalid) VerifyProjectDomainBadRequest {
+	var s VerifyProjectDomainBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets VerifyProjectDomainBadRequest to ReqInvalid.
+func (s *VerifyProjectDomainBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidVerifyProjectDomainBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if VerifyProjectDomainBadRequest is ReqInvalid.
+func (s VerifyProjectDomainBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidVerifyProjectDomainBadRequest returns new VerifyProjectDomainBadRequest from ReqInvalid.
+func NewReqInvalidVerifyProjectDomainBadRequest(v ReqInvalid) VerifyProjectDomainBadRequest {
+	var s VerifyProjectDomainBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*VerifyProjectDomainBadRequest) verifyProjectDomainRes() {}
+
+// VerifyProjectDomainConflict represents sum type.
+type VerifyProjectDomainConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         VerifyProjectDomainConflictType
+	DomNotProven DomNotProven
+	DomTaken     DomTaken
+}
+
+// VerifyProjectDomainConflictType is oneOf type of VerifyProjectDomainConflict.
+type VerifyProjectDomainConflictType string
+
+// Possible values for VerifyProjectDomainConflictType.
+const (
+	DomNotProvenVerifyProjectDomainConflict VerifyProjectDomainConflictType = "dom.not_proven"
+	DomTakenVerifyProjectDomainConflict     VerifyProjectDomainConflictType = "dom.taken"
+)
+
+// IsDomNotProven reports whether VerifyProjectDomainConflict is DomNotProven.
+func (s VerifyProjectDomainConflict) IsDomNotProven() bool {
+	return s.Type == DomNotProvenVerifyProjectDomainConflict
+}
+
+// IsDomTaken reports whether VerifyProjectDomainConflict is DomTaken.
+func (s VerifyProjectDomainConflict) IsDomTaken() bool {
+	return s.Type == DomTakenVerifyProjectDomainConflict
+}
+
+// SetDomNotProven sets VerifyProjectDomainConflict to DomNotProven.
+func (s *VerifyProjectDomainConflict) SetDomNotProven(v DomNotProven) {
+	s.Type = DomNotProvenVerifyProjectDomainConflict
+	s.DomNotProven = v
+}
+
+// GetDomNotProven returns DomNotProven and true boolean if VerifyProjectDomainConflict is DomNotProven.
+func (s VerifyProjectDomainConflict) GetDomNotProven() (v DomNotProven, ok bool) {
+	if !s.IsDomNotProven() {
+		return v, false
+	}
+	return s.DomNotProven, true
+}
+
+// NewDomNotProvenVerifyProjectDomainConflict returns new VerifyProjectDomainConflict from DomNotProven.
+func NewDomNotProvenVerifyProjectDomainConflict(v DomNotProven) VerifyProjectDomainConflict {
+	var s VerifyProjectDomainConflict
+	s.SetDomNotProven(v)
+	return s
+}
+
+// SetDomTaken sets VerifyProjectDomainConflict to DomTaken.
+func (s *VerifyProjectDomainConflict) SetDomTaken(v DomTaken) {
+	s.Type = DomTakenVerifyProjectDomainConflict
+	s.DomTaken = v
+}
+
+// GetDomTaken returns DomTaken and true boolean if VerifyProjectDomainConflict is DomTaken.
+func (s VerifyProjectDomainConflict) GetDomTaken() (v DomTaken, ok bool) {
+	if !s.IsDomTaken() {
+		return v, false
+	}
+	return s.DomTaken, true
+}
+
+// NewDomTakenVerifyProjectDomainConflict returns new VerifyProjectDomainConflict from DomTaken.
+func NewDomTakenVerifyProjectDomainConflict(v DomTaken) VerifyProjectDomainConflict {
+	var s VerifyProjectDomainConflict
+	s.SetDomTaken(v)
+	return s
+}
+
+func (*VerifyProjectDomainConflict) verifyProjectDomainRes() {}
+
+// VerifyProjectDomainForbidden represents sum type.
+type VerifyProjectDomainForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  VerifyProjectDomainForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	DomPermissionDenied   DomPermissionDenied
+}
+
+// VerifyProjectDomainForbiddenType is oneOf type of VerifyProjectDomainForbidden.
+type VerifyProjectDomainForbiddenType string
+
+// Possible values for VerifyProjectDomainForbiddenType.
+const (
+	AuthCsrfInvalidVerifyProjectDomainForbidden       VerifyProjectDomainForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchVerifyProjectDomainForbidden   VerifyProjectDomainForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientVerifyProjectDomainForbidden VerifyProjectDomainForbiddenType = "auth.scope_insufficient"
+	DomPermissionDeniedVerifyProjectDomainForbidden   VerifyProjectDomainForbiddenType = "dom.permission_denied"
+)
+
+// IsAuthCsrfInvalid reports whether VerifyProjectDomainForbidden is AuthCsrfInvalid.
+func (s VerifyProjectDomainForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidVerifyProjectDomainForbidden
+}
+
+// IsAuthProjectMismatch reports whether VerifyProjectDomainForbidden is AuthProjectMismatch.
+func (s VerifyProjectDomainForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchVerifyProjectDomainForbidden
+}
+
+// IsAuthScopeInsufficient reports whether VerifyProjectDomainForbidden is AuthScopeInsufficient.
+func (s VerifyProjectDomainForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientVerifyProjectDomainForbidden
+}
+
+// IsDomPermissionDenied reports whether VerifyProjectDomainForbidden is DomPermissionDenied.
+func (s VerifyProjectDomainForbidden) IsDomPermissionDenied() bool {
+	return s.Type == DomPermissionDeniedVerifyProjectDomainForbidden
+}
+
+// SetAuthCsrfInvalid sets VerifyProjectDomainForbidden to AuthCsrfInvalid.
+func (s *VerifyProjectDomainForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidVerifyProjectDomainForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if VerifyProjectDomainForbidden is AuthCsrfInvalid.
+func (s VerifyProjectDomainForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidVerifyProjectDomainForbidden returns new VerifyProjectDomainForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidVerifyProjectDomainForbidden(v AuthCsrfInvalid) VerifyProjectDomainForbidden {
+	var s VerifyProjectDomainForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets VerifyProjectDomainForbidden to AuthProjectMismatch.
+func (s *VerifyProjectDomainForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchVerifyProjectDomainForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if VerifyProjectDomainForbidden is AuthProjectMismatch.
+func (s VerifyProjectDomainForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchVerifyProjectDomainForbidden returns new VerifyProjectDomainForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchVerifyProjectDomainForbidden(v AuthProjectMismatch) VerifyProjectDomainForbidden {
+	var s VerifyProjectDomainForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets VerifyProjectDomainForbidden to AuthScopeInsufficient.
+func (s *VerifyProjectDomainForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientVerifyProjectDomainForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if VerifyProjectDomainForbidden is AuthScopeInsufficient.
+func (s VerifyProjectDomainForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientVerifyProjectDomainForbidden returns new VerifyProjectDomainForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientVerifyProjectDomainForbidden(v AuthScopeInsufficient) VerifyProjectDomainForbidden {
+	var s VerifyProjectDomainForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetDomPermissionDenied sets VerifyProjectDomainForbidden to DomPermissionDenied.
+func (s *VerifyProjectDomainForbidden) SetDomPermissionDenied(v DomPermissionDenied) {
+	s.Type = DomPermissionDeniedVerifyProjectDomainForbidden
+	s.DomPermissionDenied = v
+}
+
+// GetDomPermissionDenied returns DomPermissionDenied and true boolean if VerifyProjectDomainForbidden is DomPermissionDenied.
+func (s VerifyProjectDomainForbidden) GetDomPermissionDenied() (v DomPermissionDenied, ok bool) {
+	if !s.IsDomPermissionDenied() {
+		return v, false
+	}
+	return s.DomPermissionDenied, true
+}
+
+// NewDomPermissionDeniedVerifyProjectDomainForbidden returns new VerifyProjectDomainForbidden from DomPermissionDenied.
+func NewDomPermissionDeniedVerifyProjectDomainForbidden(v DomPermissionDenied) VerifyProjectDomainForbidden {
+	var s VerifyProjectDomainForbidden
+	s.SetDomPermissionDenied(v)
+	return s
+}
+
+func (*VerifyProjectDomainForbidden) verifyProjectDomainRes() {}
+
+// VerifyProjectDomainNotFound represents sum type.
+type VerifyProjectDomainNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        VerifyProjectDomainNotFoundType
+	DomNotFound DomNotFound
+}
+
+// VerifyProjectDomainNotFoundType is oneOf type of VerifyProjectDomainNotFound.
+type VerifyProjectDomainNotFoundType string
+
+// Possible values for VerifyProjectDomainNotFoundType.
+const (
+	DomNotFoundVerifyProjectDomainNotFound VerifyProjectDomainNotFoundType = "dom.not_found"
+)
+
+// IsDomNotFound reports whether VerifyProjectDomainNotFound is DomNotFound.
+func (s VerifyProjectDomainNotFound) IsDomNotFound() bool {
+	return s.Type == DomNotFoundVerifyProjectDomainNotFound
+}
+
+// SetDomNotFound sets VerifyProjectDomainNotFound to DomNotFound.
+func (s *VerifyProjectDomainNotFound) SetDomNotFound(v DomNotFound) {
+	s.Type = DomNotFoundVerifyProjectDomainNotFound
+	s.DomNotFound = v
+}
+
+// GetDomNotFound returns DomNotFound and true boolean if VerifyProjectDomainNotFound is DomNotFound.
+func (s VerifyProjectDomainNotFound) GetDomNotFound() (v DomNotFound, ok bool) {
+	if !s.IsDomNotFound() {
+		return v, false
+	}
+	return s.DomNotFound, true
+}
+
+// NewDomNotFoundVerifyProjectDomainNotFound returns new VerifyProjectDomainNotFound from DomNotFound.
+func NewDomNotFoundVerifyProjectDomainNotFound(v DomNotFound) VerifyProjectDomainNotFound {
+	var s VerifyProjectDomainNotFound
+	s.SetDomNotFound(v)
+	return s
+}
+
+func (*VerifyProjectDomainNotFound) verifyProjectDomainRes() {}
+
 // Ref: #
 type WebhookDelivered struct {
 	StatusCode int
@@ -137564,6 +141657,9 @@ func (*WebhookDelivered) connectionIdentityLinkCreatedRes()      {}
 func (*WebhookDelivered) connectionIdentityLinkDeletedRes()      {}
 func (*WebhookDelivered) connectionUpdatedRes()                  {}
 func (*WebhookDelivered) deploymentCreatedRes()                  {}
+func (*WebhookDelivered) domainAddedRes()                        {}
+func (*WebhookDelivered) domainRemovedRes()                      {}
+func (*WebhookDelivered) domainVerifiedRes()                     {}
 func (*WebhookDelivered) flowSignupChallengeConsumedRes()        {}
 func (*WebhookDelivered) flowSignupChallengeIssuedRes()          {}
 func (*WebhookDelivered) flowdefCreatedRes()                     {}
@@ -137651,6 +141747,9 @@ func (*WebhookNotDelivered) connectionIdentityLinkCreatedRes()      {}
 func (*WebhookNotDelivered) connectionIdentityLinkDeletedRes()      {}
 func (*WebhookNotDelivered) connectionUpdatedRes()                  {}
 func (*WebhookNotDelivered) deploymentCreatedRes()                  {}
+func (*WebhookNotDelivered) domainAddedRes()                        {}
+func (*WebhookNotDelivered) domainRemovedRes()                      {}
+func (*WebhookNotDelivered) domainVerifiedRes()                     {}
 func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()        {}
 func (*WebhookNotDelivered) flowSignupChallengeIssuedRes()          {}
 func (*WebhookNotDelivered) flowdefCreatedRes()                     {}

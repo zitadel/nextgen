@@ -60,6 +60,7 @@ Sign-in
 Project settings
   project                Create, view and update projects
   env                    Show and bind environments
+  domain                 Manage the project's custom domains
   origin                 Manage the project's allowed origins
   variable               Manage project variables
   upgrade                Upgrade this project to the latest Zitadel release

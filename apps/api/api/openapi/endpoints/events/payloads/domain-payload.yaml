@@ -1,0 +1,10 @@
+title: DomainPayload
+type: object
+description: |
+  Payload for `domain.added`, `domain.verified` and `domain.removed`. The
+  domain ID is the event's `entity_id`.
+required:
+  - hostname
+properties:
+  hostname:
+    type: string

@@ -48,6 +48,8 @@ type Config struct {
 	HTTPClient httputil.ClientConfig `mapstructure:"httpclient"`
 	// Origins configures write validation for project origin patterns.
 	Origins OriginsConfig `mapstructure:"origins"`
+	// Domains configures the custom domains of projects (ADR 103).
+	Domains DomainsConfig `mapstructure:"domains"`
 	// ServicePing reports the deployment's version and dialect to Vercel
 	// Web Analytics, and to Mixpanel given a token (off by default).
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
@@ -74,6 +76,16 @@ type ConsoleAnalyticsConfig struct {
 // config decode hook compiles them into *regexp.Regexp.
 type OriginsConfig struct {
 	SharedHosts map[string]*regexp.Regexp `mapstructure:"shared_hosts"`
+}
+
+// DomainsConfig is the deployment's policy for the hostnames projects serve
+// their login on (ADR 103).
+type DomainsConfig struct {
+	// RequireDNSProof asks a project for a TXT record before a hostname is
+	// its own. On by default. Off, a project has any hostname it names first,
+	// which is for a deployment where the operator points every hostname at
+	// the server and trusts everyone who may change a project.
+	RequireDNSProof bool `mapstructure:"require_dns_proof"`
 }
 
 // PersonalAccessTokensConfig configures the credential a person of the

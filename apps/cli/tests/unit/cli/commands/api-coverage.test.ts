@@ -246,6 +246,9 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // have no `/origins/query` grammar; the hand-written commands add, list (off
   // the project) and remove one pattern at a time.
   origin: ["origin/add", "origin/list", "origin/rm"],
+  // A custom domain is listed, read and removed by the registry; `domain add`
+  // shows the DNS record to create, and `domain verify` has it looked up.
+  domain: ["domain/add", "domain/verify"],
   // A release is built from `.zitadel/` and posted as one bundle (`deploy`,
   // `release create`), looked up and revoked by id. The registry serves
   // `release list`/`get`; the acts of building and revoking are these.
@@ -360,6 +363,7 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
   /** The services a group of commands reaches the API through, instead of calling it themselves. */
   const SERVICES: Readonly<Record<string, readonly string[]>> = {
     origin: ["services/origin.ts"],
+    domain: ["services/domain.ts"],
     variables: ["services/variable.ts", "services/deployment.ts", "services/origin.ts"],
     previews: ["services/preview.ts", "services/origin.ts"],
     invitations: ["services/invitation.ts"],

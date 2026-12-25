@@ -57,6 +57,24 @@ func (UnimplementedHandler) AddPlatformOrigin(ctx context.Context, req *ProjectO
 	return r, ht.ErrNotImplemented
 }
 
+// AddProjectDomain implements addProjectDomain operation.
+//
+// Adds a custom domain to the project, `pending` until its DNS record is found.
+//
+// The answer names the `TXT` record to create at the hostname's DNS provider. Create it, then call
+// `verifyProjectDomain` (`POST /projects/{project_id}/domains/{domain_id}/verify`) with the `id` from
+// the answer. A pending domain reserves nothing: another project may add the same hostname, and the
+// first to prove it has it.
+//
+// Adding a hostname the project already has answers `201` with the stored domain and the same DNS
+// record. A project may have up to 10 domains; one more is refused with `dom.limit_reached`. A new
+// domain records a `domain.added` event.
+//
+// POST /projects/{project_id}/domains
+func (UnimplementedHandler) AddProjectDomain(ctx context.Context, req *AddProjectDomainRequest, params AddProjectDomainParams) (r AddProjectDomainRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AddProjectOrigin implements addProjectOrigin operation.
 //
 // Adds an origin pattern, a `pattern` and its `kind`, to the project's origins.
@@ -2842,6 +2860,18 @@ func (UnimplementedHandler) GetProjectClaimWindow(ctx context.Context, params Ge
 	return r, ht.ErrNotImplemented
 }
 
+// GetProjectDomain implements getProjectDomain operation.
+//
+// Returns a custom domain with its DNS records.
+//
+// It answers what is stored and asks DNS nothing: to have a new record looked up, call
+// `verifyProjectDomain` (`POST /projects/{project_id}/domains/{domain_id}/verify`).
+//
+// GET /projects/{project_id}/domains/{domain_id}
+func (UnimplementedHandler) GetProjectDomain(ctx context.Context, params GetProjectDomainParams) (r GetProjectDomainRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetReady implements getReady operation.
 //
 // Answers `ok` when the server can serve requests, which takes its database answering within a second,
@@ -3683,6 +3713,18 @@ func (UnimplementedHandler) ListPolicyRevisions(ctx context.Context, params List
 	return r, ht.ErrNotImplemented
 }
 
+// ListProjectDomains implements listProjectDomains operation.
+//
+// Lists the project's custom domains, oldest first by `created_at`.
+//
+// Pending and verified domains are both listed; `status` says which one is which. Each comes with the
+// DNS records that prove it.
+//
+// GET /projects/{project_id}/domains
+func (UnimplementedHandler) ListProjectDomains(ctx context.Context, params ListProjectDomainsParams) (r ListProjectDomainsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListProjectMembers implements listProjectMembers operation.
 //
 // Lists the people who have a role on a project, with each person's strongest role and how they hold
@@ -4475,6 +4517,19 @@ func (UnimplementedHandler) RemovePlatformOrigin(ctx context.Context, req *Remov
 //
 // POST /platform/previews/remove
 func (UnimplementedHandler) RemovePlatformPreview(ctx context.Context, req *RemovePreviewRequest) (r RemovePlatformPreviewRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RemoveProjectDomain implements removeProjectDomain operation.
+//
+// Removes a custom domain from the project, verified or not.
+//
+// Another project can verify the hostname afterwards. Adding it back starts over with a new DNS
+// record. Removing a domain the project does not have answers `204` too. A removed domain records a
+// `domain.removed` event. Requires the admin role on the project.
+//
+// DELETE /projects/{project_id}/domains/{domain_id}
+func (UnimplementedHandler) RemoveProjectDomain(ctx context.Context, params RemoveProjectDomainParams) (r RemoveProjectDomainRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5721,5 +5776,23 @@ func (UnimplementedHandler) VerifyAuthAttemptChallenge(ctx context.Context, req 
 //
 // POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 func (UnimplementedHandler) VerifyPlatformAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (r VerifyPlatformAuthAttemptChallengeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// VerifyProjectDomain implements verifyProjectDomain operation.
+//
+// Looks up the DNS record of a custom domain and marks the domain verified if it is there.
+//
+// The record is the `TXT` one in the domain's `dns_records`. When DNS does not hold it, the request is
+// refused with `dom.not_proven`, and `details` names the record that was looked for. A new record can
+// take a few minutes to be visible, so try again then. When DNS does not answer at all, the request
+// answers `503`.
+//
+// A verified hostname belongs to one project. If another project verified it before, the request is
+// refused with `dom.taken`. A domain that becomes verified records a `domain.verified` event;
+// verifying it again changes nothing and answers it as it is.
+//
+// POST /projects/{project_id}/domains/{domain_id}/verify
+func (UnimplementedHandler) VerifyProjectDomain(ctx context.Context, params VerifyProjectDomainParams) (r VerifyProjectDomainRes, _ error) {
 	return r, ht.ErrNotImplemented
 }

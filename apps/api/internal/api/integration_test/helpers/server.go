@@ -190,6 +190,10 @@ func (h *Harness) EnsureAPIServers(t testing.TB) api.Servers {
 // gate admits it to open any project's flow.
 const ConsoleOrigin = "https://console.invalid"
 
+// ReservedDomainOrigin is a further origin the test server answers on, whose
+// host no project may have as a custom domain.
+const ReservedDomainOrigin = "https://login.zitadel.example"
+
 func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 	t.Helper()
 	h.handler.mutex.Lock()
@@ -229,6 +233,10 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithBuiltinSchemaBases(BuiltinSchemaBases()).
 			WithRuntimeResolver(h.EnsureRuntimeResolver(t)).
 			WithPolicyService(h.EnsurePolicyService(t)).
+			WithProjectDomainService(service.NewProjectDomainService(db, service.ProjectDomainConfig{
+				ReservedOrigins: []string{ConsoleOrigin, ReservedDomainOrigin},
+				Resolver:        &h.DNS,
+			})).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
 			WithRootAccount(h.RootAccount(t)).
