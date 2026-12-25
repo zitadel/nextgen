@@ -93,13 +93,13 @@ func (c *Consent) Answered(requested []string, never func(string) bool) (granted
 	return granted, true
 }
 
-// Withdraws reports whether an answer of the step that offered offered and
-// granted granted takes back a scope the consent grants. It reads what the
-// consent holds, not whether it still counts: a refresh grant outlives an
-// expired consent, and the client's document changing.
-func (c *Consent) Withdraws(offered, granted []string) bool {
-	return c != nil && slices.ContainsFunc(offered, func(scope string) bool {
-		return !slices.Contains(granted, scope) && slices.Contains(c.Scopes, scope)
+// Withdraws reports whether an answer that leaves the client scopes takes
+// back one the consent grants. It reads what the consent holds, not whether
+// it still counts: a refresh grant outlives an expired consent, and the
+// client's document changing.
+func (c *Consent) Withdraws(scopes []string) bool {
+	return c != nil && slices.ContainsFunc(c.Scopes, func(scope string) bool {
+		return !slices.Contains(scopes, scope)
 	})
 }
 

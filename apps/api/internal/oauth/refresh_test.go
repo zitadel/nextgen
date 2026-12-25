@@ -241,14 +241,13 @@ func (d declaredRefresher) AuthenticateClient(_ context.Context, _, deploymentID
 	return &service.ServedApplicationClient{Document: d.document()}, nil
 }
 
-// A client the project shut out, or that withdrew its document, loses its
-// grant with the refusal: admitted again, it asks the person again. What may
-// pass keeps the grant, and so does a request that names another client than
+// A client the project does not admit any more loses its grant with the
+// refusal: admitted again, it asks the person again. A document that is gone
+// or broken may return and keeps the grant, and so does a request that names another client than
 // the token's.
 func TestTokenEndsTheGrantOfAClientShutOut(t *testing.T) {
 	t.Parallel()
 	const documentClient = "https://client.example.com/oauth/client-metadata.json"
-	gone := domain.ErrClientDocumentInvalid("the document's host answered 404, not 200").WithParent(service.ErrClientDocumentGone)
 	unauthorized := tokenError{Error: "invalid_client", Description: "client authentication failed"}
 	tests := []struct {
 		name string
@@ -263,13 +262,13 @@ func TestTokenEndsTheGrantOfAClientShutOut(t *testing.T) {
 	}{
 		{name: "not admitted", clientID: documentClient, err: domain.ErrClientDocumentNotAdmitted(), wantStatus: http.StatusUnauthorized, want: unauthorized, wantEnded: true},
 		{name: "documents not served", clientID: documentClient, err: domain.ErrApplicationClientNotFound(), wantStatus: http.StatusUnauthorized, want: unauthorized, wantEnded: true},
-		{name: "document gone", clientID: documentClient, err: gone, wantStatus: http.StatusUnauthorized, want: unauthorized, wantEnded: true},
+		{name: "document gone", clientID: documentClient, err: domain.ErrClientDocumentInvalid("the document's host answered 404, not 200"), wantStatus: http.StatusUnauthorized, want: unauthorized},
 		{name: "document broken", clientID: documentClient, err: domain.ErrClientDocumentInvalid("it is no JSON"), wantStatus: http.StatusUnauthorized, want: unauthorized},
 		{name: "document unavailable", clientID: documentClient, err: domain.ErrClientDocumentUnavailable("its host does not answer"), wantStatus: http.StatusServiceUnavailable, want: tokenError{Error: "temporarily_unavailable"}},
 		{name: "application's client not served", clientID: "native", err: domain.ErrApplicationClientNotFound(), wantStatus: http.StatusUnauthorized, want: tokenError{Error: "invalid_client", Description: "the client must authenticate with its client secret"}},
 		{name: "another client's token", holder: "native", clientID: documentClient, err: domain.ErrClientDocumentNotAdmitted(), wantStatus: http.StatusUnauthorized, want: unauthorized},
-		{name: "ending unavailable", clientID: documentClient, err: gone, revokeErr: domain.ErrUnavailable(), wantStatus: http.StatusServiceUnavailable, want: tokenError{Error: "temporarily_unavailable"}},
-		{name: "ending fails", clientID: documentClient, err: gone, revokeErr: domain.ErrInternal(errors.New("boom")), wantStatus: http.StatusInternalServerError, want: tokenError{Error: "server_error"}},
+		{name: "ending unavailable", clientID: documentClient, err: domain.ErrClientDocumentNotAdmitted(), revokeErr: domain.ErrUnavailable(), wantStatus: http.StatusServiceUnavailable, want: tokenError{Error: "temporarily_unavailable"}},
+		{name: "ending fails", clientID: documentClient, err: domain.ErrClientDocumentNotAdmitted(), revokeErr: domain.ErrInternal(errors.New("boom")), wantStatus: http.StatusInternalServerError, want: tokenError{Error: "server_error"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

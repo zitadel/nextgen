@@ -214,11 +214,11 @@ func TestOAuthClientWithADocument(t *testing.T) {
 		require.Equal(t, http.StatusUnauthorized, resp.StatusCode, body)
 		assert.Equal(t, "invalid_client", body["error"])
 
-		// The grant ended with that refusal: the document coming back does
-		// not bring it back.
+		// Its host may have lost the document for a moment only: the grant
+		// is renewed once it is back.
 		require.Equal(t, client.clientID, host.Publish(t, path, document()))
 		resp, body = client.token(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refreshTokenOf(t, renewed)}})
-		requireInvalidGrant(t, resp, body)
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
 	})
 
 	// The person unticks staying connected: the allow names the scopes it

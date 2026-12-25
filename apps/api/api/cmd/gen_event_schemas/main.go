@@ -196,7 +196,7 @@ var webhookByEventType = map[string]webhookDoc{
 		"and a payload with the `reason`, the `type` and the `count` of tokens that ended. Disconnecting one " +
 		"app names it in `client_id`, with the `reason` `app_disconnected`. An app also loses its access when the " +
 		"person declines a scope they had granted it, with the `reason` `scopes_declined`, and when it refreshes " +
-		"after its metadata document is gone or the project stopped admitting it, with `client_not_admitted`."},
+		"after the project stopped admitting it, with `client_not_admitted`."},
 
 	"session.established": {description: "A session was established, by a sign-in or by exchanging a session."},
 	"session.deleted": {description: "A session ended before it expired: it was revoked, through the API or by the removal of a passkey of its user, or its user was deleted. " +

@@ -177,14 +177,13 @@ const AuthTokenRevokedReasonClientRevoked = "client_revoked"
 const AuthTokenRevokedReasonUserDeleted = "user_deleted"
 
 // AuthTokenRevokedReasonScopesDeclined is the reason of the event that ends
-// the refresh grants an app holds for a person when they decline a scope on
-// the consent step that they had granted it before.
+// the refresh grants an app holds for a person when their answer on the
+// consent step leaves it without a scope they had granted it before.
 const AuthTokenRevokedReasonScopesDeclined = "scopes_declined"
 
 // AuthTokenRevokedReasonClientNotAdmitted is the reason of the event that
-// ends a refresh grant when its client refreshes it and is no client of the
-// project any more: its metadata document is gone, or the project does not
-// admit it.
+// ends a refresh grant when its client refreshes it and the project does not
+// admit it any more.
 const AuthTokenRevokedReasonClientNotAdmitted = "client_not_admitted"
 
 type SessionEstablishedPayload struct {

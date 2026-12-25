@@ -213,10 +213,10 @@ func clientIdentityAssured(client *RequestClient, target *url.URL) bool {
 
 // remember stores the person's answer on the consent step: per scope the
 // step offered, granted or declined, over what they answered before. An
-// answer that takes back a scope they had granted the client ends the refresh
-// grants and codes the client holds for them, which would otherwise keep it:
-// a grant's row records neither its scopes nor its API, so all of them end,
-// and the client starts again from the code of this answer.
+// answer that leaves the client without a scope they had granted it ends the
+// refresh grants and codes the client holds for them, which would otherwise
+// keep it: a grant's row records neither its scopes nor its API, so all of
+// them end, and the client starts again from the code of this answer.
 func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthRequestInput, request *domain.AuthRequest) error {
 	client, err := requestingClient(ctx, a.clients, request)
 	if err != nil {
@@ -229,19 +229,18 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 	if err != nil {
 		return err
 	}
-	withdraws := stored.Withdraws(request.Scopes, in.Scopes)
 	// The client changed while the step showed: the person answered for the
 	// client they saw, and a later request of this one starts from nothing.
 	// A flow that holds no shown client, sealed before the flow kept it, is
 	// answered but not remembered either. What the answer takes back ends all
 	// the same: a client must not keep it by changing its document.
 	remembers := in.ShownDigest != "" && in.ShownDigest == client.Digest
-	if !remembers && !withdraws {
-		return nil
-	}
 	now := a.now().UTC()
+	// A consent that expired, or was given to the client as it was before,
+	// carries no answer over. What it granted and the new one does not name
+	// ends with it, or the client would hold scopes no consent shows.
 	previous := stored
-	if !previous.Live(now) || previous.ClientDigest != client.Digest {
+	if remembers && (!previous.Live(now) || previous.ClientDigest != client.Digest) {
 		previous = nil
 	}
 	consent := &domain.Consent{
@@ -255,30 +254,23 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 		ExpiresAt:    now.Add(domain.ConsentTTL),
 	}
 	consent.Scopes, consent.Declined = domain.RememberConsent(previous, request.Scopes, in.Scopes)
+	withdraws := stored.Withdraws(consent.Scopes)
+	if !remembers && !withdraws {
+		return nil
+	}
 	audit.JoinCorrelation(ctx, request.CorrelationID)
 	if err := a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		if withdraws {
-			if err := endClientGrants(ctx, tx.Statements(), consent); err != nil {
+		// The consent before the grants, in the order a revoke takes them,
+		// so the two never wait for each other.
+		if remembers {
+			if err := putConsent(ctx, tx.Statements(), request, consent); err != nil {
 				return err
 			}
 		}
-		if !remembers {
-			return nil
+		if withdraws {
+			return endClientGrants(ctx, tx.Statements(), consent)
 		}
-		if err := tx.Statements().PutConsent(ctx, consent); err != nil {
-			return err
-		}
-		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
-			Type:       domain.EventTypeAuthConsentGranted,
-			Category:   domain.EventCategoryAuth,
-			ProjectID:  consent.ProjectID,
-			EntityType: "auth_request",
-			EntityID:   request.ID,
-			UserID:     consent.UserID,
-			SessionID:  optionalString(consent.SessionID),
-			ClientID:   consent.ClientID,
-			Payload:    domain.AuthConsentGrantedPayload{Scopes: consent.Scopes, Declined: consent.Declined},
-		})
+		return nil
 	}); err != nil {
 		err = mapStorageError(err)
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -287,6 +279,24 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 		return domain.ErrInternal(err).WithMessage("failed to store the consent")
 	}
 	return nil
+}
+
+// putConsent stores consent, the person's answer to request, with its event.
+func putConsent(ctx context.Context, stmts AllStatements, request *domain.AuthRequest, consent *domain.Consent) error {
+	if err := stmts.PutConsent(ctx, consent); err != nil {
+		return err
+	}
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthConsentGranted,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  consent.ProjectID,
+		EntityType: "auth_request",
+		EntityID:   request.ID,
+		UserID:     consent.UserID,
+		SessionID:  optionalString(consent.SessionID),
+		ClientID:   consent.ClientID,
+		Payload:    domain.AuthConsentGrantedPayload{Scopes: consent.Scopes, Declined: consent.Declined},
+	})
 }
 
 // endClientGrants ends what consent's client holds for its person, and

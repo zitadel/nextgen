@@ -42,24 +42,13 @@ func TestRememberConsent(t *testing.T) {
 func TestConsentWithdraws(t *testing.T) {
 	// Expired, which its client's refresh grants need not be.
 	consent := &Consent{Scopes: []string{"session.write", "user.read"}, Declined: []string{"user.delete"}}
-	tests := []struct {
-		name             string
-		offered, granted []string
-		want             bool
-	}{
-		{name: "the same answer", offered: []string{"user.read", "user.delete"}, granted: []string{"user.read"}},
-		{name: "a granted scope unticked", offered: []string{"user.read", "user.write"}, granted: []string{"user.write"}, want: true},
-		{name: "a granted scope asked about every time unticked", offered: []string{"session.write", "user.read"}, granted: []string{"user.read"}, want: true},
-		{name: "a granted scope not offered", offered: []string{"user.write"}, granted: []string{"user.write"}},
-		{name: "a scope never granted unticked", offered: []string{"user.read", "user.write"}, granted: []string{"user.read"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, consent.Withdraws(tt.offered, tt.granted))
-		})
-	}
+	assert.False(t, consent.Withdraws([]string{"user.read", "session.write"}), "the same scopes")
+	assert.False(t, consent.Withdraws([]string{"session.write", "user.delete", "user.read"}), "more")
+	assert.True(t, consent.Withdraws([]string{"user.read"}), "fewer")
+	assert.True(t, consent.Withdraws([]string{"user.read", "user.write"}), "others")
+	assert.True(t, consent.Withdraws(nil), "none")
 	var none *Consent
-	assert.False(t, none.Withdraws([]string{"user.read"}, nil))
+	assert.False(t, none.Withdraws(nil))
 }
 
 func TestConsentAnswered(t *testing.T) {

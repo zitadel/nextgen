@@ -172,6 +172,8 @@ func TestFlowAuthRequests_DecliningAGrantedScopeEndsTheClientsGrants(t *testing.
 	all := []string{"user.read", "project.read", "user.write", "session.write", "offline_access"}
 	tests := []struct {
 		name string
+		// asked is what the client asks for now; everything when unset.
+		asked []string
 		// change is what became of the stored consent, and of the client the
 		// step showed, since the person granted everything.
 		change  func(stored *domain.Consent)
@@ -189,6 +191,12 @@ func TestFlowAuthRequests_DecliningAGrantedScopeEndsTheClientsGrants(t *testing.
 		{name: "the client changed since", change: func(c *domain.Consent) { c.ClientDigest = "before" },
 			granted: []string{"user.read"}, held: 1, ends: true, wantPut: true},
 		{name: "the client changed while the step showed", shown: "before", granted: []string{"user.read"}, held: 1, ends: true},
+		{name: "the consent expired, and names a scope the client no longer asks", change: func(c *domain.Consent) { c.ExpiresAt = time.Now().Add(-time.Hour) },
+			asked: []string{"user.read"}, granted: []string{"user.read"}, held: 1, ends: true, wantPut: true},
+		{name: "the client changed since, and asks less", change: func(c *domain.Consent) { c.ClientDigest = "before" },
+			asked: []string{"user.read"}, granted: []string{"user.read"}, held: 1, ends: true, wantPut: true},
+		{name: "the client asks less", asked: []string{"user.read"}, granted: []string{"user.read"}, held: 1, wantPut: true},
+		{name: "the client changed while the step showed, and asks less", shown: "before", asked: []string{"user.read"}, granted: []string{"user.read"}, held: 1},
 		{name: "the same answer", granted: all, held: 1, wantPut: true},
 		{name: "declined before", change: func(c *domain.Consent) { c.Scopes, c.Declined = []string{"user.read"}, all[1:] },
 			granted: []string{"user.read"}, held: 1, wantPut: true},
@@ -206,7 +214,11 @@ func TestFlowAuthRequests_DecliningAGrantedScopeEndsTheClientsGrants(t *testing.
 			}
 			w := newFlowAuthRequestWorld(t)
 			w.remembered, w.held = stored, tt.held
-			w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(rememberingRequest(redirect), nil)
+			request := rememberingRequest(redirect)
+			if tt.asked != nil {
+				request.Scopes = tt.asked
+			}
+			w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(request, nil)
 			w.client(webClient)
 			w.requests.issues("dep_1.the-code", nil)
 			in := flowAuthRequestInput
@@ -237,6 +249,30 @@ func TestFlowAuthRequests_DecliningAGrantedScopeEndsTheClientsGrants(t *testing.
 			assert.JSONEq(t, fmt.Sprintf(`{"reason":"scopes_declined","count":%d}`, tt.held), string(revoked[0].Payload))
 		})
 	}
+}
+
+// The step never starts a scope that deletes ticked for a client on the
+// person's device. An allow that leaves it so grants the client no deleting,
+// and what the client holds from before must not either.
+func TestFlowAuthRequests_AllowingWhatTheStepTicksCanEndGrants(t *testing.T) {
+	t.Parallel()
+	request := rememberingRequest("http://127.0.0.1:4000/callback")
+	request.Scopes = []string{"user.read", "user.delete"}
+	stored := remembers(t, webClient, request, request.Scopes...)
+	consent := asks(t, webClient, request, stored)
+	require.Equal(t, []string{"user.read"}, consent.Selected)
+
+	w := newFlowAuthRequestWorld(t)
+	w.remembered, w.held = stored, 1
+	w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(request, nil)
+	w.client(webClient)
+	w.requests.issues("dep_1.the-code", nil)
+	in := flowAuthRequestInput
+	in.Scopes, in.Answered, in.ShownDigest = consent.Selected, true, consent.Digest
+	_, err := w.sut.Answer(t.Context(), in)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"client_1"}, w.ended)
+	assert.Equal(t, []string{"user.delete"}, w.put.Declined)
 }
 
 // A scope that returns a credential is recorded as granted, and still shows

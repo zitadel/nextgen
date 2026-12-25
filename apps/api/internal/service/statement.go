@@ -1079,13 +1079,11 @@ type VariableSetStatements interface {
 
 // AuthRequestStatements persists the authorization requests the endpoint
 // hands to the login (ADR 081 §8). A row is updated once, when the login
-// issues its code, and deleted when the code is redeemed, or by a later
-// request once it has long expired.
+// issues its code, and deleted when the code is redeemed.
 type AuthRequestStatements interface {
 	Statements
 	// CreateAuthRequest inserts request, generates its id when empty, and sets
-	// created_at. It also deletes up to 100 of the project's requests that
-	// expired more than a day ago, with or without a code.
+	// created_at.
 	CreateAuthRequest(ctx context.Context, request *domain.AuthRequest) error
 	// GetAuthRequest returns the request, expired or not, or a
 	// [database.NoRowFoundError].

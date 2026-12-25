@@ -36,11 +36,11 @@ properties:
       grant. `user_deleted`: the user was deleted, which ended their
       sessions, refresh grants and personal access tokens. `identity_unlinked`:
       the person unlinked a provider account, which ended their personal access
-      tokens for the project that issues them. `scopes_declined`: the person
-      declined a scope they had granted an app before, which ended every
-      refresh grant the app (`client_id`) held for them; `count` says how many.
-      `client_not_admitted`: an app refreshed its grant, but its metadata
-      document is gone or the project does not admit it any more. Absent for a
+      tokens for the project that issues them. `scopes_declined`: the person's
+      answer on the consent step leaves an app without a scope they had granted
+      it before, which ended every refresh grant the app (`client_id`) held for
+      them; `count` says how many. `client_not_admitted`: an app refreshed its
+      grant, but the project does not admit it any more. Absent for a
       token that ended otherwise.
   type:
     type: string

@@ -12,8 +12,8 @@ post:
     of tokens that ended. Disconnecting one app names it in `client_id`,
     with the `reason` `app_disconnected`. An app also loses its access when
     the person declines a scope they had granted it, with the `reason`
-    `scopes_declined`, and when it refreshes after its metadata document is
-    gone or the project stopped admitting it, with `client_not_admitted`.
+    `scopes_declined`, and when it refreshes after the project stopped
+    admitting it, with `client_not_admitted`.
 
     The body is the event as `GET /events` returns it.
   tags:

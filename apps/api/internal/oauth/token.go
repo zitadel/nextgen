@@ -151,14 +151,13 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	return c, nil
 }
 
-// shutOut reports whether err refuses a client with a metadata document for
-// good: the project does not admit it, or its document is gone. A document
-// that is broken or cannot be fetched may be mended, and a client of an
-// application that the release does not serve may be served by the next one:
-// both are refused and keep their grants.
+// shutOut reports whether err says the project does not admit a client with
+// a metadata document. A document that is gone, broken or cannot be fetched
+// may return, and a client of an application that the release does not serve
+// may be served by the next one: both are refused and keep their grants.
 func shutOut(clientID string, err error) bool {
-	return domain.IsClientDocumentID(clientID) && (errors.Is(err, domain.ErrClientDocumentNotAdmitted()) ||
-		errors.Is(err, domain.ErrApplicationClientNotFound()) || errors.Is(err, service.ErrClientDocumentGone))
+	return domain.IsClientDocumentID(clientID) &&
+		(errors.Is(err, domain.ErrClientDocumentNotAdmitted()) || errors.Is(err, domain.ErrApplicationClientNotFound()))
 }
 
 // tokenClientDocument resolves the client of a token request once. Without

@@ -1036,7 +1036,11 @@ answered without interaction unless the client's identity can be assured.
   its API, so every grant of the client ends, as with a revoke: the client goes
   on from the code of the new answer, and the same client on another device
   signs in again. An expired consent, and one given to the client before its
-  document changed, still say what was granted.
+  document changed, still say what was granted: such a consent carries no
+  answer over, so what it granted and the new answer does not is taken back
+  too. The same holds for a scope the step never starts ticked (one that
+  returns a credential, or one that deletes for a client on the person's
+  device): allowing the step without ticking it declines it.
 - **A client whose identity is assured skips the step** when the person has
   answered for every scope the request names, for that API, granted at
   least one of its API scopes, and the request names no scope that is
@@ -1134,8 +1138,8 @@ answered without interaction unless the client's identity can be assured.
   users list and revoke through the same me operations. The connected-apps
   component of §8 is not built.
 - **Before the skip is on for the hosted cloud,** a person must reach
-  revoking from the Console; today only the API reaches it, and no Console
-  page or CLI command calls it.
+  revoking from the Console. The Console's connected apps now offer it
+  (2026-12-25); the skip is still off there.
 
 Open, to decide with the policy work: how long a consent lasts, whether
 using it renews it, and whether that becomes a policy setting
@@ -1192,12 +1196,12 @@ gets a refresh token (§2).
     already has it: that is how a person takes back an account someone else
     held, who may have consented a client of their own;
   - its client is deleted, or a refresh finds the client no longer
-    admitted (§9) or its metadata document gone (its host answers 404 or
-    410). The grant is deleted then, rather than refused and kept,
-    so a client that returns to the list asks again. A document that is
-    broken, or whose host does not answer, only refuses the refresh: its
-    host may mend it;
-  - the person declines a scope they had granted its client
+    admitted (§9). The grant is deleted then, rather than refused and kept,
+    so a client that returns to the list asks again. A metadata document
+    that is gone, broken or cannot be fetched only refuses the refresh: its
+    host may have lost it for a moment;
+  - the person's answer on the consent step leaves its client without a
+    scope they had granted it
     ([remembered consent](#amendment-2026-12-02-remembered-consent)).
 - **What ends no grant:** the session ending, expiring or being revoked; the
   person signing out; the person changing their own password; a factor
