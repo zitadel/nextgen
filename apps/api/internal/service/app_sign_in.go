@@ -785,11 +785,8 @@ func (s *signInService) provePassword(ctx context.Context, attempt *domain.AuthA
 		}
 	}
 	if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) {
-		// Spend what checking a password costs, so the time to answer does
-		// not tell an unknown identifier, or one whose user schema turned
-		// passwords off, from a wrong password.
-		if hasher, hashErr := s.hashers.HasherForProject(ctx, attempt.ProjectID); hashErr == nil {
-			_, _ = hasher.Hash(ctx, proof.Password)
+		if busy := spendPasswordCheck(ctx, s.hashers, attempt.ProjectID, proof.Password); busy != nil {
+			return nil, busy
 		}
 		return nil, err
 	}
