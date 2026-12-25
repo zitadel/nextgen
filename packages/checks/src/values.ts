@@ -22,20 +22,30 @@ export interface AskedField {
     enum?: unknown[];
     const?: unknown;
   };
+  /** What an `object` or a `list` holds at least: one of its properties, or an item. */
+  holds?: AskedField;
 }
+
+/** How a field asks for what is not typed as text. */
+const FIELD_TYPES: Record<string, string> = {
+  boolean: "checkbox",
+  number: "number",
+  integer: "number",
+  object: "object",
+  array: "list",
+};
 
 /** What a login that asks for `property` asks, read off its definition in the user schema. */
 export function fieldFor(property: string, definition: SchemaProperty = {}): AskedField {
+  const type = [definition.type ?? (definition.properties ? "object" : "string")]
+    .flat()
+    .find((name) => name !== "null");
+  const [inside] = Object.entries(definition.properties ?? {});
+  const holds = inside ? fieldFor(...inside) : definition.items && fieldFor("", definition.items);
   return {
     name: property,
-    type:
-      definition.format === "email"
-        ? "email"
-        : definition.type === "boolean"
-          ? "checkbox"
-          : definition.type === "number" || definition.type === "integer"
-            ? "number"
-            : "text",
+    type: definition.format === "email" ? "email" : (FIELD_TYPES[type ?? ""] ?? "text"),
+    ...(holds ? { holds } : {}),
     validation: {
       format: definition.format,
       enum: definition.enum,
@@ -45,6 +55,31 @@ export function fieldFor(property: string, definition: SchemaProperty = {}): Ask
     },
   };
 }
+
+/** A user's attributes from their values by path, where a dot in a path is a level. */
+export function attributesOf(values: Iterable<[string, unknown]>): Record<string, unknown> {
+  const attributes: Record<string, unknown> = {};
+  for (const [path, value] of values) {
+    const levels = path.split(".");
+    const last = levels.pop() as string;
+    let level = attributes;
+    for (const name of levels) {
+      level[name] ??= {};
+      level = level[name] as Record<string, unknown>;
+    }
+    level[last] = value;
+  }
+  return attributes;
+}
+
+/** The value a user has at a path. */
+export const valueAt = (attributes: Record<string, unknown>, path: string): unknown =>
+  path
+    .split(".")
+    .reduce<unknown>(
+      (level, name) => (level as Record<string, unknown> | null | undefined)?.[name],
+      attributes,
+    );
 
 /**
  * A made-up person the checks sign up and sign in as. Every value a step asks
@@ -183,6 +218,10 @@ export function generate(
       return "2026-01-31T10:00:00Z";
     case "tel":
       return `+4179${digits(tag, 7)}`;
+    case "object":
+      return field.holds ? { [field.holds.name]: generate(field.holds, { email, tag }) } : {};
+    case "list":
+      return field.holds ? [generate(field.holds, { email, tag })] : [];
     default:
       break;
   }

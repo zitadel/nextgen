@@ -1,4 +1,4 @@
-import { chooseAction, describeLack, lacking, type Screen } from "../choose";
+import { chooseAction, describeLack, lacking, leavesPassword, type Screen } from "../choose";
 import type { IdpDouble } from "../idp";
 import type {
   Credential,
@@ -11,7 +11,7 @@ import type {
 import { solveSignupPow } from "../pow";
 import { visitProvider } from "../provider";
 import { readSession } from "../session";
-import { fieldFor, isCredentialField, type AskedField } from "../values";
+import { attributesOf, fieldFor, isCredentialField, type AskedField } from "../values";
 import {
   SignInCallError,
   type SignInAction,
@@ -35,6 +35,12 @@ const SIGN_IN = "sign-in";
 const SIGN_UP = "sign-up";
 const NEW_PASSKEY = "new passkey";
 const SECOND_FACTOR = "second factor";
+
+/** The action that lets somebody new sign up with a credential. */
+const SIGNS_UP: Record<Credential, string> = {
+  password: "password",
+  passkey: "passkey_register",
+};
 
 /**
  * Walk one person through the sign-in calls, on a page that shows what the
@@ -88,8 +94,12 @@ export async function walkCalls(
   /** Types a value into every field, as the person. */
   const fill = (): Map<AskedField, unknown> => {
     const hadPassword = person.hasPassword();
+    const leaves = leavesPassword(screen, person.holds(), intent);
     const typed = new Map<AskedField, unknown>();
     for (const field of screen.fields) {
+      if (leaves && isCredentialField(field)) {
+        continue;
+      }
       if (!field.read_only && field.value === undefined && !asked.has(field.name)) {
         asked.set(field.name, screen.name);
       }
@@ -136,7 +146,7 @@ export async function walkCalls(
         skippedAt = name;
         trail.push(`${name} → go on without it`);
         const again = await calls.verify(answer.attempt_id, proven).catch((error: unknown) => {
-          if (error instanceof SignInCallError && !error.broken) {
+          if (error instanceof SignInCallError && NOT_LET_IN.has(error.code)) {
             return undefined;
           }
           throw error;
@@ -146,6 +156,20 @@ export async function walkCalls(
           continue;
         }
         return fail("the server gives no session for the first factor alone", "refused");
+      }
+
+      // The answer lists every way to sign up, so one it leaves out is not there.
+      if (
+        name === SIGN_UP &&
+        intent.by &&
+        !answer.actions.some(({ type }) => intent.by && type === SIGNS_UP[intent.by])
+      ) {
+        trail.push(`${name} ✗`);
+        return fail(
+          `${name} takes no ${intent.by} (it offers ${answer.actions.map(({ type }) => type).join(", ") || "nothing"})`,
+          "stuck",
+          { stuck: stuckAt("nothing") },
+        );
       }
 
       const choice = chooseAction(screen, person.holds(), intent);
@@ -185,7 +209,7 @@ export async function walkCalls(
         answer = await calls.createAccount({
           schema: facts.userType,
           attempt_id: answer.attempt_id,
-          attributes: attributes(typed),
+          attributes: entered(typed),
           password,
           captcha: captcha?.challenge && (await solveSignupPow(captcha.challenge, target.signal)),
         });
@@ -194,7 +218,7 @@ export async function walkCalls(
       }
       trail.push(`${name} → ${choice.action}`);
       if (choice.action === "collect") {
-        answer = await calls.verify(answer.attempt_id, { attributes: attributes(typed) });
+        answer = await calls.verify(answer.attempt_id, { attributes: entered(typed) });
       } else {
         proven = { identifier: loginName(typed, facts), password: secret(typed) };
         answer = await calls.verify(answer.attempt_id, proven);
@@ -270,24 +294,13 @@ const secret = (typed: Map<AskedField, unknown>): string | undefined =>
 const loginName = (typed: Map<AskedField, unknown>, facts: UserFacts): string | undefined =>
   [...typed].find(([field]) => field.name === facts.identifier)?.[1] as string | undefined;
 
-/** What the person entered as the user's content, where a dot in a name is a level. */
-function attributes(typed: Map<AskedField, unknown>): Record<string, unknown> {
-  const content: Record<string, unknown> = {};
-  for (const [field, value] of typed) {
-    if (isCredentialField(field)) {
-      continue;
-    }
-    const path = field.name.split(".");
-    const last = path.pop() as string;
-    let level = content;
-    for (const key of path) {
-      level[key] ??= {};
-      level = level[key] as Record<string, unknown>;
-    }
-    level[last] = value;
-  }
-  return content;
-}
+/** What the person entered as the user's content. */
+const entered = (typed: Map<AskedField, unknown>): Record<string, unknown> =>
+  attributesOf(
+    [...typed]
+      .filter(([field]) => !isCredentialField(field))
+      .map(([field, value]) => [field.name, value]),
+  );
 
 /** Leaves for the provider and comes back, as the browser the app's server answers does. */
 async function throughProvider(

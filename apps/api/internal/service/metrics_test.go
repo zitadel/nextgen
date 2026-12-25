@@ -162,11 +162,12 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 			stmts := mocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(newAttempt(), nil)
 			password := &domain.UserPassword{EncodedHash: domaintest.Hashed(t, "encoded")}
+			hashers.EXPECT().HasherForProject(gomock.Any(), gomock.Any()).Return(projectHasher, nil)
 			if tc.passwordErr != nil {
 				stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, tc.passwordErr)
+				projectHasher.EXPECT().Hash(gomock.Any(), "pw").Return("", nil)
 			} else {
 				stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(password, nil)
-				hashers.EXPECT().HasherForProject(gomock.Any(), gomock.Any()).Return(projectHasher, nil)
 				projectHasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "pw").Return(tc.updated, tc.verifyErr)
 			}
 			if tc.updated != "" {

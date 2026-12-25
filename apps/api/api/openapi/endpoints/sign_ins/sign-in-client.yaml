@@ -3,7 +3,8 @@ type: object
 additionalProperties: false
 description: |
   The visitor your server speaks for. The call comes from your server, so
-  without this the project's events name your server as the client.
+  without this the project's events have only your server's address and user
+  agent. They keep what you send in `metadata.visitor`.
 properties:
   ip:
     type: string

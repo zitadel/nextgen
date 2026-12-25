@@ -1244,6 +1244,9 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			database.Equal(database.Col(domain.UserPasswordFieldUserID), userFactor.UserID),
 		))
 		if err != nil {
+			if busy := spendPasswordCheck(ctx, s.hashers, attempt.ProjectID, p.Password); busy != nil {
+				return nil, nil, nil, busy
+			}
 			return passwordChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
 		}
 		// Verifying with the project's hasher moves an outdated hash to the

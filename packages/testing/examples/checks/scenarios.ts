@@ -410,6 +410,13 @@ const FIRST_NAME_FROM_GOOGLE = {
   from_provider: ["first_name"],
 };
 const TWO_FACTORS = { name: "two-factors", who: "everyone", factors: 2 };
+const NO_PASSWORDS = {
+  name: "no-passwords",
+  who: "new",
+  does: "sign_up",
+  with: "password",
+  ends: "refused",
+};
 export const NO_SELF_REGISTRATION = {
   name: "no-self-registration",
   who: "new",
@@ -737,6 +744,49 @@ const overlooked: Scenario[] = [
       ],
     },
   },
+  {
+    id: "29",
+    change: "Turn passwords off, so that everybody signs up and in with a passkey",
+    before: (dir) => removeGoogle(dir),
+    edit: (dir) => passkeysOnly(dir),
+    fails: [
+      "A new person can sign up with a password",
+      "Someone who signed up with a password before the change",
+      "Someone who holds only a password can still sign in",
+    ],
+    passes: ["A new person can sign up with a passkey"],
+    overCalls: {
+      passes: [
+        "A new person can sign up with a passkey",
+        "Someone who holds only a passkey can still sign in",
+      ],
+    },
+  },
+  {
+    id: "29a",
+    change: "Promise that nobody signs up with a password where there are only passkeys",
+    alone: true,
+    edit: async (dir) => {
+      await passkeysOnly(dir);
+      await promise(dir, [NO_PASSWORDS]);
+    },
+    fails: [],
+    passes: ["A new person can sign up with a passkey", "Promised (no-passwords)"],
+  },
+  {
+    id: "30",
+    change: "Keep the email address people sign in with inside an account object",
+    alone: true,
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await emailInAccount(dir);
+    },
+    fails: [],
+    passes: [
+      "A new person can sign up with a password",
+      "Someone who holds only a password can sign in",
+    ],
+  },
 ];
 
 /** The project as it is, for a test that is not about a change. */
@@ -990,6 +1040,57 @@ export async function passkeySignUp(dir: string): Promise<void> {
         text_key: "register.action.passkey",
       });
       step.transitions.passkey_register = { target: "done" };
+    }
+  });
+}
+
+/** No passwords and no Google: people sign up with a passkey and sign in with it. */
+async function passkeysOnly(dir: string): Promise<void> {
+  await removeGoogle(dir);
+  await edit(dir, "schemas/default-human-user.json", (schema) => {
+    schema["x-auth-methods"].password.enabled = false;
+  });
+  await edit(dir, "flows/default-login.json", (flow) => {
+    const action = (name: string, kind: string, text: string) => ({
+      name,
+      kind,
+      primary: kind !== "navigate",
+      text_key: text,
+    });
+    flow.steps = [
+      {
+        ...stepOf(flow, "identifier"),
+        fields: [],
+        actions: [
+          action("passkey", "passkey", "identifier.action.passkey"),
+          action("register", "navigate", "identifier.action.register"),
+        ],
+        transitions: { passkey: { target: "done" }, register: { purpose: "register" } },
+      },
+      {
+        ...stepOf(flow, "register"),
+        actions: [action("passkey_register", "passkey_register", "register.action.passkey")],
+        transitions: { passkey_register: { target: "done" } },
+      },
+      stepOf(flow, "done"),
+    ];
+  });
+}
+
+/** The same address, held by an object the schema requires. */
+async function emailInAccount(dir: string): Promise<void> {
+  await edit(dir, "schemas/default-human-user.json", (schema) => {
+    schema.properties = {
+      account: { type: "object", properties: schema.properties, required: schema.required },
+    };
+    schema.required = ["account"];
+    schema["x-identifier"] = "account.email";
+  });
+  await edit(dir, "flows/default-login.json", (flow) => {
+    for (const step of flow.steps as Json[]) {
+      step.fields = step.fields?.map((field: string) =>
+        field === "email" ? "account.email" : field,
+      );
     }
   });
 }

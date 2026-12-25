@@ -7,7 +7,8 @@ get:
     it starts with `auth.request.created` or `auth.attempt.created`, a failed
     check is `auth.check.failed`, and it ends with `session.established` or
     `auth.token.issued`. Only `request.api` events carry the caller's IP and
-    user agent, in `metadata.client`.
+    user agent, in `metadata.client`, and the visitor a sign-in call named, in
+    `metadata.visitor`.
   summary: List events
   # Pages are keyset-paginated on (created_at, id) (ADR 027 / ADR 049). The
   # event types are catalogued in docs/design/api/events-catalog.md.
@@ -31,6 +32,8 @@ get:
     `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends
     with `session.established` or `auth.token.issued`. Only `request.api`
     events carry the caller's IP address and user agent, in `metadata.client`.
+    When an app's server makes a sign-in call, the visitor it named is in
+    `metadata.visitor`.
 
     Filters combine. These are answered from an index and fill their pages: no
     filter, `category`, `event_type`, `status_class`, `operation_id` with or

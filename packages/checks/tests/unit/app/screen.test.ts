@@ -25,6 +25,7 @@ const facts: UserFacts = {
     ["given_name", { type: "string", maxLength: 40 }],
     ["plan", { type: "string", enum: ["free", "pro"] }],
     ["terms", { type: "boolean", const: true }],
+    ["address.city", { type: "string" }],
   ]),
 };
 
@@ -109,6 +110,16 @@ describe("readScreen", () => {
       { name: "plan", validation: { enum: ["pro"] } },
       { name: "terms", type: "checkbox" },
     ]);
+  });
+
+  it("knows a property inside another one by its own name", () => {
+    const { fields } = readScreen(
+      page([email, field({ at: 3, name: "city" })], []),
+      facts,
+      signUp,
+      me,
+    );
+    expect(fields.map(({ name }) => name)).toEqual(["email", "address.city"]);
   });
 
   it("takes a field no property explains by what the form calls it", () => {

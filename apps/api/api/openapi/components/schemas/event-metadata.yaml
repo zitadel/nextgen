@@ -110,3 +110,28 @@ properties:
       origin:
         type: string
         description: The `Origin` header, when present.
+  # ADR 103 §2: what an application's server says about its visitor.
+  visitor:
+    description: |
+      The visitor an application's server signs in, as that server named them
+      in the sign-in call, set only on events from an API request
+      (`request.api`). Nothing verifies it: the request itself came from
+      `client`, which is the server.
+    type: object
+    additionalProperties: false
+    properties:
+      ip:
+        type: string
+        description: |
+          The visitor's IP address, when the call sent one. Answered only to an
+          admin of the event's project, as `client.ip` is; absent for anyone
+          else.
+      user_agent:
+        type: string
+        description: |
+          The visitor's user agent, when the call sent one. Answered only to an
+          admin of the event's project, as `client.user_agent` is; absent for
+          anyone else.
+      origin:
+        type: string
+        description: The origin the login page runs on, as the call named it.

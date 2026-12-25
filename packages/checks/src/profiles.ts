@@ -115,13 +115,15 @@ export interface FlowShape {
 }
 
 /**
- * Whether sign-up lets a person finish holding a passkey and no password: a
- * step that creates a passkey can be reached from the start of sign-up
- * without passing one that asks for a password. Only what the person does
- * counts, so a provider sign-in on the way is not followed: whoever takes it
- * holds a provider account as well.
+ * What a flow's sign-up asks people to come by. `password`: some way through
+ * it asks for one. `alone`: another lets a person finish holding a passkey and
+ * no password, since a step that creates a passkey can be reached from the
+ * start without passing one that asks for a password. Only what the person
+ * does counts, so a provider sign-in on the way is not followed: whoever takes
+ * it holds a provider account as well.
  */
-export function signUpWithoutPassword(flow: FlowShape): boolean {
+export function signUpAsks(flow: FlowShape): { password: boolean; alone: boolean } {
+  const asks = { password: false, alone: false };
   const steps = new Map((flow.steps ?? []).map((step) => [step.name, step]));
   const queue = [flow.purposes?.register];
   const seen = new Set<string>();
@@ -133,11 +135,12 @@ export function signUpWithoutPassword(flow: FlowShape): boolean {
     }
     seen.add(name);
     if ((step.fields ?? []).some(isPasswordField)) {
+      asks.password = true;
       continue;
     }
     const actions = step.actions ?? [];
     if (actions.some((action) => action.kind === "passkey_register")) {
-      return true;
+      asks.alone = true;
     }
     for (const action of actions) {
       const transition = action.name ? step.transitions?.[action.name] : undefined;
@@ -147,7 +150,7 @@ export function signUpWithoutPassword(flow: FlowShape): boolean {
       }
     }
   }
-  return false;
+  return asks;
 }
 
 function isPasswordField(field: unknown): boolean {

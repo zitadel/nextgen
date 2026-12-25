@@ -1,7 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
-import { CHECKS_FILE, ConfigurationError, notJson } from "../configuration";
+import { CHECKS_FILE, ConfigurationError, notJson, readText } from "../configuration";
 
 /**
  * An app that draws its own login, as `"app"` in `.zitadel/checks.json` names
@@ -42,13 +39,8 @@ const KEYS: readonly string[] = ["command", ...PATHS];
  * @throws {ConfigurationError} When the file names an app the checks could not start or walk.
  */
 export async function readApp(configDir: string): Promise<AppSettings | undefined> {
-  let raw: string;
-  try {
-    raw = await readFile(join(configDir, CHECKS_FILE), "utf8");
-  } catch {
-    return undefined;
-  }
-  return parseApp(raw);
+  const raw = await readText(configDir, CHECKS_FILE);
+  return raw === undefined ? undefined : parseApp(raw);
 }
 
 /** Read `"app"` out of a `checks.json`. As strict as the promises beside it. */

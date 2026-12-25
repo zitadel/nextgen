@@ -62,19 +62,20 @@ the user schemas and the policies.
 
 The calls take the permission `auth_attempt.write`, which only a project
 secret or a delegated service holds. The server passes the visitor's address
-and user agent on in `client`; the events carry them in place of the server's
-own. They are the app's claim about its visitor, so no limit may trust them
-alone.
+and user agent on in `client`. The request's event keeps them in
+`metadata.visitor`, beside the server's own in `metadata.client`: they are the
+app's claim about its visitor, so an event never shows them as observed, and no
+limit may trust them alone.
 
 A call from the browser needs a credential made for browsers and limits per
 visitor. That is a later decision ([#560](https://github.com/zitadel/nextgen/issues/560)).
 
 ### 3. An answer tells a stranger nothing
 
-A wrong password and an unknown identifier get the same `403`, and take about
-as long. Before a first proof, the answer is the same for everyone: `actions`
-lists what the project offers, never what this person has set up. Only after a
-proof succeeded does it depend on the person.
+A wrong password, an unknown identifier and an account without a password get
+the same `403`, and take about as long. Before a first proof, the answer is the
+same for everyone: `actions` lists what the project offers, never what this
+person has set up. Only after a proof succeeded does it depend on the person.
 
 One exception stays: a sign-up with a taken email says so, as the flow does,
 and only after the captcha is solved.
@@ -93,7 +94,9 @@ The captcha is the one the `sign_up` policy names:
 - `turnstile` is the customer's own Cloudflare Turnstile. The widget and the
   account are theirs, Zitadel checks the token with the secret key in the
   project variable `TURNSTILE_SECRET_KEY`. Without that key every sign-up is
-  refused: a missing setting never opens the door.
+  refused: a missing setting never opens the door. When Cloudflare fails to
+  check a token, the answer is a server error, because the visitor did nothing
+  wrong.
 
 A flow cannot show the Turnstile widget, so a release that has both is refused.
 

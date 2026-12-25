@@ -1,7 +1,7 @@
 import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 import type { Browser, BrowserContext } from "@playwright/test";
 
-import { chooseAction, describeLack, lacking } from "../choose";
+import { chooseAction, describeLack, lacking, leavesPassword } from "../choose";
 import { CHECKS_FILE } from "../configuration";
 import type { IdpDouble } from "../idp";
 import type {
@@ -333,10 +333,15 @@ class Visit {
   private async fill(tab: Tab, screen: PageScreen): Promise<boolean> {
     const { person, intent } = this;
     const hadPassword = person.hasPassword();
+    const leaves = leavesPassword(screen, person.holds(), intent);
     let filled = false;
     for (const input of screen.inputs) {
       const { asked, from } = input;
-      if (from.readOnly || (!hadPassword && asksForHeldPassword(asked, intent.purpose))) {
+      if (
+        from.readOnly ||
+        (!hadPassword && asksForHeldPassword(asked, intent.purpose)) ||
+        (leaves && isCredentialField(asked))
+      ) {
         continue;
       }
       // Who they are is theirs to say, whatever a page has filled in for them.

@@ -61,6 +61,22 @@ export function chooseAction(
   }
   const passkey = byKind("passkey");
   const register = byKind("passkey_register");
+  const detour = screen.actions.find(
+    (action) =>
+      action.kind === "navigate" &&
+      action !== skip &&
+      !LEAVES.test(action.name) &&
+      !detours.has(`${screen.name}:${action.name}`),
+  );
+  if (register && intent.by && !holds[intent.by]) {
+    if (intent.by === "passkey") {
+      return { action: register.name };
+    }
+    // A password may be behind the link beside the passkey.
+    if (detour && !byKind("submit")) {
+      return { action: detour.name, detour: true };
+    }
+  }
   const lacksPassword =
     !holds.password && screen.fields.some((field) => asksForHeldPassword(field, intent.purpose));
   if (passkey && holds.passkey && (screen.fields.length === 0 || !holds.password)) {
@@ -83,12 +99,6 @@ export function chooseAction(
   if (skip) {
     return { action: skip.name };
   }
-  const detour = screen.actions.find(
-    (action) =>
-      action.kind === "navigate" &&
-      !LEAVES.test(action.name) &&
-      !detours.has(`${screen.name}:${action.name}`),
-  );
   if (detour) {
     return { action: detour.name, detour: true };
   }
@@ -100,6 +110,16 @@ export function chooseAction(
         : `${called(screen)} offers nothing this person can do (${describeActions(screen)})`,
   };
 }
+
+/**
+ * Whether someone leaves the password on a screen empty: they sign up with a
+ * passkey, and it lets them create one instead.
+ */
+export const leavesPassword = (screen: Screen, holds: Holds, intent: JourneyIntent): boolean =>
+  intent.by === "passkey" &&
+  !holds.password &&
+  (screen.challenge?.method === "passkey_register" ||
+    screen.actions.some((action) => action.kind === "passkey_register"));
 
 /**
  * What a screen asks for that the person does not have: a password it checks,

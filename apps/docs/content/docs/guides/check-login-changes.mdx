@@ -50,7 +50,7 @@ The checks ran on a local server started for them and stopped again. Your projec
 Each line is one check:
 
 - **Apply the change** deploys a copy of `.zitadel/` to a project the run creates, the way `deploy` does. A configuration that `deploy` refuses fails this check with the message `deploy` gives.
-- **A new person** signs up through every way in: with a password, and through each identity provider (IdP) that has a connection file under `.zitadel/connections/`. Then the same person signs in again. Every required property must end up on the user. Every claim a connection maps must arrive in its property.
+- **A new person** signs up through every way in: with a password, or with a passkey where sign-up asks for no password, and through each identity provider (IdP) that has a connection file under `.zitadel/connections/`. Then the same person signs in again. Every required property must end up on the user. Every claim a connection maps must arrive in its property.
 - **Someone who holds only a password** is a returning user. The run creates one user for each set of credentials the configuration allows, and each must get in ([Returning users](#returning-users-by-what-they-hold)).
 - **Nobody gets in on one factor when MFA is on** appears when the authentication policy sets `mfa_enforced` ([Policies](/docs/concepts/policies)). Someone who tries to go on without a second factor must be refused by the server: with the skip link of a flow, or over the sign-in calls with the same password again.
 
@@ -266,6 +266,7 @@ The run marks an accepted check with `~` and still says what it found. Repeat `-
 - Turning MFA off fails as `mfa-off`. Removing a connection fails as `connection-off:<slug>`, and removing a user schema as `schema-off:<objectType>`. The change removed the check that tested each, so the run reports the removal itself.
 - Accepting a removed connection or user schema also accepts the checks of the users who can no longer sign in because of it. It accepts nobody else.
 - The ID of a check names a connection by its slug: `signup:google`. A connection whose slug is `password`, `passkey`, `new` or `everyone` is `connection:<slug>`: `signup:connection:password` is the connection, and `signup:password` the password.
+- When a change moves sign-up from passwords to passkeys, a run with a baseline tries both. `signup:password` fails until you accept it, and `signup:passkey` shows whether the new way works.
 
 ## Check that you can go back
 
@@ -316,7 +317,7 @@ Derived checks prove that the configuration is consistent. They cannot know what
 | `name` | What the check is called: `promise:<name>` | Lowercase letters, digits, `-` and `_` |
 | `who` | Whom it is about | `new` (no account yet), `everyone`, a returning user who holds exactly `password`, `password+passkey` or `passkey`, or a connection's slug, which stands for a user who signed up with it |
 | `does` | What a new person does | `sign_up` (the default) or `sign_in` (again, after signing up) |
-| `with` | The way in a new person takes | `password` or a connection's slug. Every way in when left out. A connection called `password` is `connection:password`, here and in `who` |
+| `with` | The way in a new person takes | `password`, `passkey` or a connection's slug. Every way in when left out. A connection called `password` is `connection:password`, here and in `who` |
 | `ends` | How it must end | `signed_in` or `refused` |
 | `enrolls` | What the person must create on the way in | `passkey` or `password` |
 | `from_provider` | Properties the IdP must fill without a step asking for them | Property names |
@@ -331,7 +332,8 @@ A promise states at least one of `ends`, `enrolls`, `from_provider` and `factors
 - A promise about returning users who hold `password`, `password+passkey` or `passkey` covers the users of every user schema.
 - A promise that someone is refused turns the derived check around. Where the baseline promises sign-up closed, `signup:password` passes because the server refuses it.
 - Only a refusal keeps that promise. It fails when a new person gets an account or a session, also when the sign-up page then shows an error or your app loses the session. New people try more than the sign-up page: they also start at the sign-in, and follow its link to sign up. The promise is unverified when something else stopped them, such as a user name that is taken, HTTP status 429 or a page that does not say why it goes no further.
-- To close sign-up, set `"open": false` in `.zitadel/policies/sign_up.json` ([Policies](/docs/concepts/policies)). It holds for every login. Taking the `register` purpose out of a flow closes that flow only: over the sign-in calls new people still get an account, and the promise `no-self-registration` fails there.
+- A promise can refuse one way to sign up: `"who": "new", "with": "password", "ends": "refused"`. It also holds when the login lets new people in with a passkey instead.
+- To close sign-up, set `"open": false` in `.zitadel/policies/sign_up.json` ([Policies](/docs/concepts/policies)). It holds for every login. Taking the `register` purpose out of a flow does not. The flow still signs up new people when its sign-in leads to the sign-up steps, as `user_not_found` does in the flow `project create` writes. The sign-in calls read no flow, so they create accounts too. The promise `no-self-registration` fails in both cases.
 - A promise about `password`, `password+passkey` or `passkey` tells the run that the project has users in that state. That profile is tried even where the configuration no longer produces it.
 
 `deploy` ignores `.zitadel/checks.json`. Keep the file in source control.
@@ -396,7 +398,7 @@ These refusals stop the command before any check runs. Each exits with 3 and `E_
 
 - "This directory holds no .zitadel/ folder to check": run the command in your app's directory, or name it with `--cwd <dir>`. Without a configuration, start with `project create`.
 - "The baseline cannot be read": the message says why. The folder holds no `.zitadel/`, the directory is in no git repository, or the commit does not exist or holds no `.zitadel/`. Name a commit that has the folder, such as `git:HEAD`.
-- "The checks cannot read `<file>`": the file is not valid JSON, or `.zitadel/checks.json` breaks a rule above. Fix the file the message names.
+- "The checks cannot read `<file>`": the file or folder cannot be opened, the file is not valid JSON, or `.zitadel/checks.json` breaks a rule above. Fix what the message names. A run never goes on without a file that is there.
 - "The checks could not open your app's login": your app did not start, or Playwright is not installed. The message holds the line your app printed about it. With `--json`, `details.output` holds the end of what it printed.
 - "The checks run only on a server of this machine": you passed `--server` with a remote URL. Leave `--server` out.
 - "The checks could not start a server to run on" (`E_NETWORK`): the local runtime did not come up. With `--json`, `details.log_tail` holds the end of its log. Run `start` to see the problem on its own, then `check --server local`.
