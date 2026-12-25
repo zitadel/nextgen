@@ -337,9 +337,9 @@ func TestLoadConfigDefaultsToArgon2id(t *testing.T) {
 	assert.True(t, strings.HasPrefix(rehashed, argon2.Prefix), "bcrypt hash should rehash to argon2id, got %q", rehashed)
 }
 
-// What a project may choose for its passwords ends where one hash takes about
-// half a second of one CPU and 128 MiB. An operator who moves one limit keeps
-// the others.
+// What a project may choose for its passwords ends where one hash takes about a
+// second of one CPU and 128 MiB. An operator who moves one limit keeps the
+// others.
 func TestLoadConfigBoundsAProjectsHashingCost(t *testing.T) {
 	type choice = crypto.HasherConfig
 	argon2id := func(time, memory int) choice {
@@ -354,17 +354,22 @@ func TestLoadConfigBoundsAProjectsHashingCost(t *testing.T) {
 	rounds := func(algorithm crypto.HashName, rounds int) choice {
 		return choice{Algorithm: algorithm, Params: map[string]any{"rounds": rounds, "hash": "sha512"}}
 	}
-	within := []choice{argon2id(4, 128*1024), bcrypt(13), scrypt(17), rounds(crypto.HashNamePBKDF2, 1_400_000), rounds(crypto.HashNameSha2, 500_000)}
-	above := []choice{argon2id(5, 64*1024), argon2id(3, 128*1024+1), scrypt(18), rounds(crypto.HashNamePBKDF2, 1_400_001), rounds(crypto.HashNameSha2, 500_001)}
+	within := []choice{argon2id(4, 128*1024), bcrypt(14), scrypt(17), rounds(crypto.HashNamePBKDF2, 1_500_000), rounds(crypto.HashNameSha2, 656_000)}
+	above := []choice{argon2id(5, 64*1024), argon2id(3, 128*1024+1), scrypt(18), rounds(crypto.HashNamePBKDF2, 1_500_001), rounds(crypto.HashNameSha2, 656_001)}
+	withinRaised, aboveRaised := append(within, bcrypt(15)), append(above, bcrypt(16), bcrypt(9))
 
 	for name, tt := range map[string]struct {
-		config        string
+		config, env   string
 		within, above []choice
 	}{
-		"default":    {within: within, above: append(above, bcrypt(14))},
-		"one raised": {config: "password_hasher:\n  limits:\n    bcrypt:\n      max_cost: 14\n", within: append(within, bcrypt(14)), above: append(above, bcrypt(15), bcrypt(9))},
+		"default":                       {within: within, above: append(above, bcrypt(15))},
+		"one raised in the file":        {config: "password_hasher:\n  limits:\n    bcrypt:\n      max_cost: 15\n", within: withinRaised, above: aboveRaised},
+		"one raised in the environment": {env: "15", within: withinRaised, above: aboveRaised},
 	} {
 		t.Run(name, func(t *testing.T) {
+			if tt.env != "" {
+				t.Setenv("NEXTGEN_PASSWORD_HASHER_LIMITS_BCRYPT_MAX_COST", tt.env)
+			}
 			configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
 			require.NoError(t, os.WriteFile(configPath, []byte(tt.config), 0o600))
 			cfg, err := loadConfig(configPath)

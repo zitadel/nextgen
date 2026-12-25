@@ -78,15 +78,18 @@ password_hasher:
     # algorithm: bcrypt
     # cost: 10
   # What a project may choose for its own passwords, and what a stored or
-  # imported hash may cost: by default up to about half a second of one CPU and
-  # 128 MiB. A password whose hash is above a limit no longer signs in. A limit
-  # that is not set keeps its default.
+  # imported hash may cost: by default up to about a second of one CPU and
+  # 128 MiB. The hasher above has to stay within the maximums, and a password
+  # whose hash is above one no longer signs in. A limit that is not set keeps its
+  # default.
   # limits:
   #   argon2: {max_time: 4, max_memory: 131072, max_threads: 16} # memory in KiB
-  #   bcrypt: {max_cost: 13}
+  #   bcrypt: {max_cost: 14}
   #   scrypt: {max_ln: 17}
-  #   pbkdf2: {max_rounds: 1400000}
-  #   sha2: {max_sha256_rounds: 500000, max_sha512_rounds: 500000}
+  #   pbkdf2: {max_rounds: 1500000}
+  #   sha2: {max_sha256_rounds: 656000, max_sha512_rounds: 656000}
+  #   phpass: {max_rounds: 20} # powers of two
+  #   drupal7: {max_iterations: 500000}
   # How much hashing runs at once in each server process. A hash is the one
   # request that is expensive by design, so a burst of sign-ins is bounded
   # here instead of by the container's memory limit; every replica or

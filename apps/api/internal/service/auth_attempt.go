@@ -1279,8 +1279,8 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			if errors.Is(verifyErr, crypto.ErrBoundsError) {
 				// Answered like a wrong password, so only the log tells.
 				getLoggingContext(ctx, "auth_attempt").WarnContext(ctx, "the stored password hash is above password_hasher.limits, so it was not checked",
-					slog.String("project_id", attempt.ProjectID),
-					slog.String("user_id", userFactor.UserID),
+					slog.String("project_id", password.ProjectID),
+					slog.String("user_id", password.UserID),
 					slog.Any("error", verifyErr),
 				)
 			}

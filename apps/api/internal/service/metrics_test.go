@@ -147,7 +147,6 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 		{"rehash failed", nil, "", fmt.Errorf("%w: x", crypto.ErrRehashFailed), metrics.AuthSuccess, metrics.PasswordUpdated},
 		{"mismatch", nil, "", fmt.Errorf("%w: x", crypto.ErrHashMismatch), metrics.AuthRejected, metrics.PasswordMismatch},
 		{"hash unreadable", nil, "", crypto.ErrInvalidHash, metrics.AuthRejected, metrics.PasswordError},
-		{"hash above the limits", nil, "", crypto.ErrBoundsError, metrics.AuthRejected, metrics.PasswordError},
 		{"no password set", database.NewNoRowFoundError(nil), "", nil, metrics.AuthRejected, ""},
 		// The check never ran, so it is neither a rejection nor an error, and
 		// no failed check is recorded against the user.

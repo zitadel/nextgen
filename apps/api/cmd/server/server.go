@@ -1194,24 +1194,27 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// protecting anything, too dear and it holds up everything else that hashes
 	// in this process. They apply to hashes arriving from an import and to a
 	// hashing method a project picks for itself (ADR 029 §Hashing) -- the
-	// deployment says what is acceptable, a project chooses inside it. An
-	// algorithm left at zero here accepts nothing, which is why every algorithm
-	// with a verifier a project may hash with carries a range. Each spans
-	// passwap's recommended parameters (bcrypt 12, argon2id t=3/m=64MiB/p=4,
-	// scrypt ln=15, pbkdf2 290k rounds, sha2 5k rounds) and ends where one hash
-	// takes about half a second of one CPU and 128 MiB. Each has a default of
-	// its own, so a configuration that sets one keeps the others.
+	// deployment says what is acceptable, a project chooses inside it. A maximum
+	// of zero leaves a project no choice, and an imported or stored hash the
+	// library's own maximum. Each range spans passwap's recommended parameters
+	// (bcrypt 12, argon2id t=3/m=64MiB/p=4, scrypt ln=15, pbkdf2 290k rounds,
+	// sha2 5k rounds) and what is commonly imported (bcrypt 14 from classic
+	// Zitadel, 1.5M rounds of pbkdf2 from Django, 656k of sha2 from passlib). It
+	// ends where one hash takes about a second of one CPU and 128 MiB. Each limit
+	// has a default of its own, so a configuration that sets one keeps the others.
 	for limit, value := range map[string]int{
-		"bcrypt.min_cost": 10, "bcrypt.max_cost": 13,
+		"bcrypt.min_cost": 10, "bcrypt.max_cost": 14,
 		"argon2.min_time": 1, "argon2.max_time": 4,
 		"argon2.min_memory": 8 * 1024, "argon2.max_memory": 128 * 1024, // KiB
 		"argon2.min_threads": 1, "argon2.max_threads": 16,
 		"scrypt.min_ln": 12, "scrypt.max_ln": 17,
 		"scrypt.min_r": 8, "scrypt.max_r": 8,
 		"scrypt.min_p": 1, "scrypt.max_p": 4,
-		"pbkdf2.min_rounds": 100_000, "pbkdf2.max_rounds": 1_400_000,
-		"sha2.min_sha256_rounds": 5_000, "sha2.max_sha256_rounds": 500_000,
-		"sha2.min_sha512_rounds": 5_000, "sha2.max_sha512_rounds": 500_000,
+		"pbkdf2.min_rounds": 100_000, "pbkdf2.max_rounds": 1_500_000,
+		"sha2.min_sha256_rounds": 5_000, "sha2.max_sha256_rounds": 656_000,
+		"sha2.min_sha512_rounds": 5_000, "sha2.max_sha512_rounds": 656_000,
+		"phpass.min_rounds": 7, "phpass.max_rounds": 20, // powers of two
+		"drupal7.min_iterations": 1_000, "drupal7.max_iterations": 500_000,
 	} {
 		v.SetDefault("password_hasher.limits."+limit, value)
 	}
