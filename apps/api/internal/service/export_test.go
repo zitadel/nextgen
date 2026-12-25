@@ -109,11 +109,3 @@ func FlowAuthAttemptsWithRoot(a *FlowAuthAttempts, root domain.RootAccount) *Flo
 func WithRequestAttemptCache(ctx context.Context) context.Context {
 	return withRequestAttemptCache(ctx)
 }
-
-// ProvePassword proves a login name and its password in a sign-in that just
-// started.
-func ProvePassword(ctx context.Context, attempts AuthAttemptService, hashers ProjectHasherResolver, proof SignInProof) error {
-	s := &signInService{attempts: attempts, hashers: hashers}
-	_, err := s.provePassword(ctx, &domain.AuthAttempt{ProjectID: "proj"}, proof, []string{SignInMethodPassword})
-	return err
-}
