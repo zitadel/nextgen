@@ -246,7 +246,7 @@ func (r *Runtime) provisionSSOIdentity(ctx context.Context, state *State, step *
 	if ssoBoundUser(state, parked) != "" {
 		return "", domain.ErrFlowRestartRequired()
 	}
-	if ssoVerifiedClaimRejected(schema, parked.Verified, claims) {
+	if ssoVerifiedClaimRejected(domain.NewAttributeCheck(), schema, parked.Verified, claims) {
 		return "", errSSOClaimRejected
 	}
 	if !ssoClaimsComplete(schema, parked, claims, uniqueClaims) {
@@ -312,7 +312,7 @@ func ssoBoundUser(state *State, parked *SSOParkedIdentity) string {
 // does not define are left out. An object with no shown field below it must
 // also satisfy its own property, so an optional object the provider sent
 // incomplete is left out instead of blocking the creation.
-func ssoHiddenClaim(prop domain.SchemaReader, path domain.AttributeKey, value any, fields []domain.FlowField) (any, bool) {
+func ssoHiddenClaim(check *domain.AttributeCheck, prop domain.SchemaReader, path domain.AttributeKey, value any, fields []domain.FlowField) (any, bool) {
 	var shown, below bool
 	for _, f := range fields {
 		shown = shown || f.Name == string(path)
@@ -325,7 +325,7 @@ func ssoHiddenClaim(prop domain.SchemaReader, path domain.AttributeKey, value an
 	if !ok || !prop.HasProperties() {
 		// A shown field below a value that is no object: the claim does not
 		// have the shape the step collects.
-		if below || prop.Schema.ValidateWithOpts(value, domain.AttributeValidation) != nil {
+		if below || check.Validate(prop.Schema, value) != nil {
 			return nil, false
 		}
 		return value, true
@@ -336,11 +336,11 @@ func ssoHiddenClaim(prop domain.SchemaReader, path domain.AttributeKey, value an
 		if !ok {
 			continue
 		}
-		if v, ok := ssoHiddenClaim(sub, path.AppendNode(key), v, fields); ok {
+		if v, ok := ssoHiddenClaim(check, sub, path.AppendNode(key), v, fields); ok {
 			kept[key] = v
 		}
 	}
-	if len(kept) == 0 || (!below && prop.Schema.ValidateWithOpts(kept, domain.AttributeValidation) != nil) {
+	if len(kept) == 0 || (!below && check.Validate(prop.Schema, kept) != nil) {
 		return nil, false
 	}
 	return kept, true
@@ -366,12 +366,12 @@ func mergeSSOClaim(collected, kept any) any {
 // fails its own property. A leaf is unique by its own x-unique, as the
 // unique claims read it ([domain.CreateAttributes]). Keys the schema does not define are
 // skipped: the collection step leaves them out.
-func ssoVerifiedClaimRejected(schema *jsonschema.Schema, verified map[string]bool, claims map[string]any) bool {
+func ssoVerifiedClaimRejected(check *domain.AttributeCheck, schema *jsonschema.Schema, verified map[string]bool, claims map[string]any) bool {
 	var rejected func(prop domain.SchemaReader, value any) bool
 	rejected = func(prop domain.SchemaReader, value any) bool {
 		object, ok := value.(map[string]any)
 		if !ok {
-			return domain.DeriveUnique(prop) != domain.AttributeUniquenessUnspecified && prop.Schema.ValidateWithOpts(value, domain.AttributeValidation) != nil
+			return domain.DeriveUnique(prop) != domain.AttributeUniquenessUnspecified && check.Validate(prop.Schema, value) != nil
 		}
 		for key, v := range object {
 			if sub, ok := prop.Property(key); ok && rejected(sub, v) {
@@ -773,17 +773,18 @@ func (createUserWithSSOHandler) run(r *Runtime, pc *processCtx, resolved domain.
 		attributes = map[string]any{}
 	}
 	root := domain.NewSchemaReader(schema)
+	check := domain.NewAttributeCheck()
 	for name, value := range claims {
 		prop, _ := root.Property(name)
-		if kept, ok := ssoHiddenClaim(prop, domain.AttributeKey(name), value, resolved.Fields); ok {
+		if kept, ok := ssoHiddenClaim(check, prop, domain.AttributeKey(name), value, resolved.Fields); ok {
 			attributes[name] = mergeSSOClaim(attributes[name], kept)
 		}
 	}
 
-	// The callback refuses such a claim before the step; the schema may have
-	// changed since.
-	if ssoVerifiedClaimRejected(schema, collected.Verified, claims) {
-		return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorSSOUserCannotBeCreated, nil))
+	// The callback refuses a rejected claim before the step; the schema may have
+	// changed since. A check that ended left out claims it knows nothing about.
+	if ssoVerifiedClaimRejected(check, schema, collected.Verified, claims) || check.Err() != nil {
+		return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorSSOUserCannotBeCreated, check.Err()))
 	}
 	// A shown unique leaf of a verified claim must keep the claimed value. The
 	// step prefills only strings, so any value typed for a number claim is

@@ -283,9 +283,9 @@ func ValidationErrAttributeKey(ve *types.ValidationError, doc map[string]any) (k
 // out of the location, so this validates doc again with the array keywords
 // checking every item. It changes schema, and only what its failures report:
 // the wrapped keywords accept and refuse what the library's do.
-func locateItemFailures(schema *jsonschema.Schema, doc map[string]any, failure error) error {
+func locateItemFailures(check *AttributeCheck, schema *jsonschema.Schema, doc map[string]any, failure error) error {
 	reportEveryItem(schema, make(map[*jsonschema.Schema]bool))
-	located := schema.Validate(doc)
+	located := check.validate(schema, doc, nil)
 	if !jsonschema.IsValidationError(located) {
 		return failure
 	}
