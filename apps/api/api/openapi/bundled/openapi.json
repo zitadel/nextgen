@@ -27383,7 +27383,7 @@
       "post": {
         "operationId": "authTokenRevoked",
         "summary": "auth.token.revoked",
-        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`, and the\n`reason` `passkey_removed` when a removed passkey ended the session.\nSetting a person's password or removing a passkey ends their personal\naccess tokens: that event carries the person's `user_id`, no\n`entity_id`, and a payload with the `reason`, the `type` and the `count`\nof tokens that ended. Disconnecting one app names it in `client_id`,\nwith the `reason` `app_disconnected`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`, and the\n`reason` `passkey_removed` when a removed passkey ended the session.\nSetting a person's password or removing a passkey ends their personal\naccess tokens: that event carries the person's `user_id`, no\n`entity_id`, and a payload with the `reason`, the `type` and the `count`\nof tokens that ended. Disconnecting one app names it in `client_id`,\nwith the `reason` `app_disconnected`. An app also loses its access when\nthe person declines a scope they had granted it, with the `reason`\n`scopes_declined`, and when it refreshes after its metadata document is\ngone or the project stopped admitting it, with `client_not_admitted`.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -30519,7 +30519,7 @@
           },
           "scopes": {
             "type": "array",
-            "description": "The scopes the user granted.",
+            "description": "The scopes the user granted, those included that the consent step asks\nabout every time, such as a scope that returns a credential.\n",
             "items": {
               "type": "string"
             },
@@ -30530,7 +30530,7 @@
           },
           "declined_scopes": {
             "type": "array",
-            "description": "The scopes the user was offered and left unticked. A client that asks\nfor no other scopes is answered without the consent step.\n",
+            "description": "The scopes the user was offered and left unticked. A client on the web\nthat asks only for scopes the user answered for is answered without the\nconsent step, unless the step asks about one of them every time.\n",
             "items": {
               "type": "string"
             },
@@ -41943,14 +41943,14 @@
             "items": {
               "type": "string"
             },
-            "description": "The scopes the consent grants, remembered for the next request."
+            "description": "The scopes the consent grants. They are remembered for the next request,\nexcept a scope that returns a credential or needs consent every time:\nthe app is asked about again.\n"
           },
           "declined": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The scopes the person declined, remembered as declined."
+            "description": "The scopes the person declined, remembered by the same rule.\n"
           }
         }
       },
@@ -42418,9 +42418,11 @@
               "admin_revoked",
               "client_revoked",
               "user_deleted",
-              "identity_unlinked"
+              "identity_unlinked",
+              "scopes_declined",
+              "client_not_admitted"
             ],
-            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `passkey_removed`: a passkey of the person was\nremoved (`deleteMyPasskey` or `deleteUserPasskey`), which ended their\npersonal access tokens and their sessions, all but the one that made a\n`deleteMyPasskey` request.\n`apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. `identity_unlinked`:\nthe person unlinked a provider account, which ended their personal access\ntokens for the project that issues them. Absent for a token that ended\notherwise.\n"
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `passkey_removed`: a passkey of the person was\nremoved (`deleteMyPasskey` or `deleteUserPasskey`), which ended their\npersonal access tokens and their sessions, all but the one that made a\n`deleteMyPasskey` request.\n`apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. `identity_unlinked`:\nthe person unlinked a provider account, which ended their personal access\ntokens for the project that issues them. `scopes_declined`: the person\ndeclined a scope they had granted an app before, which ended every\nrefresh grant the app (`client_id`) held for them; `count` says how many.\n`client_not_admitted`: an app refreshed its grant, but its metadata\ndocument is gone or the project does not admit it any more. Absent for a\ntoken that ended otherwise.\n"
           },
           "type": {
             "type": "string",

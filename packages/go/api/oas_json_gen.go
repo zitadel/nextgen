@@ -21714,6 +21714,10 @@ func (s *AuthTokenRevokedPayloadReason) Decode(d *jx.Decoder) error {
 		*s = AuthTokenRevokedPayloadReasonUserDeleted
 	case AuthTokenRevokedPayloadReasonIdentityUnlinked:
 		*s = AuthTokenRevokedPayloadReasonIdentityUnlinked
+	case AuthTokenRevokedPayloadReasonScopesDeclined:
+		*s = AuthTokenRevokedPayloadReasonScopesDeclined
+	case AuthTokenRevokedPayloadReasonClientNotAdmitted:
+		*s = AuthTokenRevokedPayloadReasonClientNotAdmitted
 	default:
 		*s = AuthTokenRevokedPayloadReason(v)
 	}

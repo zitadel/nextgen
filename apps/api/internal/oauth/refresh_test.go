@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -27,6 +28,7 @@ type refreshes struct {
 	opened     []string
 	got        []service.RefreshInput
 	revoked    []domain.RefreshToken
+	reasons    []string
 }
 
 func (f *refreshes) Open(_ context.Context, projectID, sealed string) (*domain.RefreshToken, error) {
@@ -46,7 +48,8 @@ func (f *refreshes) Refresh(_ context.Context, input service.RefreshInput) (serv
 	return f.tokens, nil
 }
 
-func (f *refreshes) Revoke(_ context.Context, token *domain.RefreshToken) error {
+func (f *refreshes) Revoke(_ context.Context, token *domain.RefreshToken, reason string) error {
+	f.reasons = append(f.reasons, reason)
 	f.revoked = append(f.revoked, *token)
 	return f.revokeErr
 }
@@ -236,6 +239,59 @@ func (d declaredRefresher) AuthenticateClient(_ context.Context, _, deploymentID
 		return nil, domain.ErrApplicationClientSecretInvalid()
 	}
 	return &service.ServedApplicationClient{Document: d.document()}, nil
+}
+
+// A client the project shut out, or that withdrew its document, loses its
+// grant with the refusal: admitted again, it asks the person again. What may
+// pass keeps the grant, and so does a request that names another client than
+// the token's.
+func TestTokenEndsTheGrantOfAClientShutOut(t *testing.T) {
+	t.Parallel()
+	const documentClient = "https://client.example.com/oauth/client-metadata.json"
+	gone := domain.ErrClientDocumentInvalid("the document's host answered 404, not 200").WithParent(service.ErrClientDocumentGone)
+	unauthorized := tokenError{Error: "invalid_client", Description: "client authentication failed"}
+	tests := []struct {
+		name string
+		// holder is the client the token was issued to; the one that sends
+		// it when unset.
+		holder, clientID string
+		err              error
+		revokeErr        error
+		wantStatus       int
+		want             tokenError
+		wantEnded        bool
+	}{
+		{name: "not admitted", clientID: documentClient, err: domain.ErrClientDocumentNotAdmitted(), wantStatus: http.StatusUnauthorized, want: unauthorized, wantEnded: true},
+		{name: "documents not served", clientID: documentClient, err: domain.ErrApplicationClientNotFound(), wantStatus: http.StatusUnauthorized, want: unauthorized, wantEnded: true},
+		{name: "document gone", clientID: documentClient, err: gone, wantStatus: http.StatusUnauthorized, want: unauthorized, wantEnded: true},
+		{name: "document broken", clientID: documentClient, err: domain.ErrClientDocumentInvalid("it is no JSON"), wantStatus: http.StatusUnauthorized, want: unauthorized},
+		{name: "document unavailable", clientID: documentClient, err: domain.ErrClientDocumentUnavailable("its host does not answer"), wantStatus: http.StatusServiceUnavailable, want: tokenError{Error: "temporarily_unavailable"}},
+		{name: "application's client not served", clientID: "native", err: domain.ErrApplicationClientNotFound(), wantStatus: http.StatusUnauthorized, want: tokenError{Error: "invalid_client", Description: "the client must authenticate with its client secret"}},
+		{name: "another client's token", holder: "native", clientID: documentClient, err: domain.ErrClientDocumentNotAdmitted(), wantStatus: http.StatusUnauthorized, want: unauthorized},
+		{name: "ending unavailable", clientID: documentClient, err: gone, revokeErr: domain.ErrUnavailable(), wantStatus: http.StatusServiceUnavailable, want: tokenError{Error: "temporarily_unavailable"}},
+		{name: "ending fails", clientID: documentClient, err: gone, revokeErr: domain.ErrInternal(errors.New("boom")), wantStatus: http.StatusInternalServerError, want: tokenError{Error: "server_error"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			holder := cmp.Or(tt.holder, tt.clientID)
+			granted := domain.RefreshToken{ClientID: holder, Issuer: "https://app.example.com/oauth/proj_123", Scopes: []string{"offline_access"}}
+			store := &refreshes{granted: granted, revokeErr: tt.revokeErr, tokens: refreshed}
+			mux := newMux(t, Config{PlatformEnabled: true, Settings: deployed, Clients: failing{err: tt.err}, RefreshTokens: store})
+
+			rec := postToken(t, mux, http.MethodPost, tokenPath, refreshForm(map[string]string{"client_id": tt.clientID}), "", "")
+
+			require.Equal(t, tt.wantStatus, rec.Code, rec.Body.String())
+			assert.Equal(t, tt.want, decodeTokenError(t, rec))
+			assert.Empty(t, store.got)
+			if tt.wantEnded {
+				assert.Equal(t, []domain.RefreshToken{granted}, store.revoked)
+				assert.Equal(t, []string{domain.AuthTokenRevokedReasonClientNotAdmitted}, store.reasons)
+			} else if tt.revokeErr == nil {
+				assert.Empty(t, store.revoked)
+			}
+		})
+	}
 }
 
 // Whatever ended a grant, the client learns one thing: it must ask the user
@@ -435,6 +491,7 @@ func TestTokenRefusesTheRefresh(t *testing.T) {
 
 			require.Equal(t, tt.wantStatus, rec.Code, rec.Body.String())
 			assert.Equal(t, tt.want, decodeTokenError(t, rec))
+			assert.Empty(t, store.revoked, "a refused refresh ends no grant")
 			if tt.wantRefreshed {
 				assert.Len(t, store.got, 1)
 			} else {

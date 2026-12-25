@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -104,7 +105,7 @@ func TestFlowAuthRequests_AnswerRemembersTheConsent(t *testing.T) {
 	assert.Equal(t, "client_1", consent.ClientID)
 	assert.Equal(t, "https://api.example.test/api/v1", consent.Resource)
 	assert.Equal(t, "sess_1", consent.SessionID)
-	assert.Equal(t, []string{"offline_access", "user.read"}, consent.Scopes, "a scope that returns a credential is never remembered")
+	assert.Equal(t, []string{"offline_access", "session.write", "user.read"}, consent.Scopes, "a scope that returns a credential is recorded with the rest")
 	assert.Equal(t, []string{"project.read", "user.write"}, consent.Declined, "what the person left unticked is an answer too")
 	assert.NotEmpty(t, consent.ClientDigest)
 	assert.WithinDuration(t, before.Add(domain.ConsentTTL), consent.ExpiresAt, time.Minute)
@@ -126,7 +127,7 @@ func TestFlowAuthRequests_AnswerRecordsTheConsent(t *testing.T) {
 	assert.Equal(t, "client_1", granted.ClientID)
 	assert.Equal(t, "user_1", *granted.UserID)
 	assert.Equal(t, "sess_1", *granted.SessionID)
-	assert.JSONEq(t, `{"scopes":["offline_access","user.read"],"declined":["project.read","user.write"]}`, string(granted.Payload))
+	assert.JSONEq(t, `{"scopes":["offline_access","user.read"],"declined":["project.read","session.write","user.write"]}`, string(granted.Payload))
 }
 
 // An answer that is not remembered records no consent.
@@ -158,7 +159,97 @@ func TestFlowAuthRequests_AnswerKeepsWhatTheStepDidNotOffer(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{"project.read", "user.write"}, w.put.Scopes, "user.read was unticked; project.read was not offered")
-	assert.Equal(t, []string{"offline_access", "user.read"}, w.put.Declined)
+	assert.Equal(t, []string{"offline_access", "session.write", "user.read"}, w.put.Declined)
+}
+
+// Declining a scope the client was granted ends what the client holds for the
+// person: its older refresh grants would keep the scope. It ends whatever
+// became of the consent since, and an answer that takes nothing back ends
+// nothing.
+func TestFlowAuthRequests_DecliningAGrantedScopeEndsTheClientsGrants(t *testing.T) {
+	t.Parallel()
+	redirect := "https://client.example.test/callback"
+	all := []string{"user.read", "project.read", "user.write", "session.write", "offline_access"}
+	tests := []struct {
+		name string
+		// change is what became of the stored consent, and of the client the
+		// step showed, since the person granted everything.
+		change  func(stored *domain.Consent)
+		shown   string
+		granted []string
+		held    int64
+		ends    bool
+		wantPut bool
+	}{
+		{name: "a scope unticked", granted: []string{"user.read", "session.write", "offline_access"}, held: 2, ends: true, wantPut: true},
+		{name: "a scope asked about every time unticked", granted: []string{"user.read", "project.read", "user.write", "offline_access"}, held: 1, ends: true, wantPut: true},
+		{name: "the client holds no grant", granted: []string{"user.read"}, ends: true, wantPut: true},
+		{name: "the consent expired", change: func(c *domain.Consent) { c.ExpiresAt = time.Now().Add(-time.Hour) },
+			granted: []string{"user.read"}, held: 1, ends: true, wantPut: true},
+		{name: "the client changed since", change: func(c *domain.Consent) { c.ClientDigest = "before" },
+			granted: []string{"user.read"}, held: 1, ends: true, wantPut: true},
+		{name: "the client changed while the step showed", shown: "before", granted: []string{"user.read"}, held: 1, ends: true},
+		{name: "the same answer", granted: all, held: 1, wantPut: true},
+		{name: "declined before", change: func(c *domain.Consent) { c.Scopes, c.Declined = []string{"user.read"}, all[1:] },
+			granted: []string{"user.read"}, held: 1, wantPut: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			stored := remembers(t, webClient, rememberingRequest(redirect), all...)
+			shown := stored.ClientDigest
+			if tt.shown != "" {
+				shown = tt.shown
+			}
+			if tt.change != nil {
+				tt.change(stored)
+			}
+			w := newFlowAuthRequestWorld(t)
+			w.remembered, w.held = stored, tt.held
+			w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(rememberingRequest(redirect), nil)
+			w.client(webClient)
+			w.requests.issues("dep_1.the-code", nil)
+			in := flowAuthRequestInput
+			in.Scopes, in.Answered, in.ShownDigest = tt.granted, true, shown
+			_, err := w.sut.Answer(t.Context(), in)
+			require.NoError(t, err)
+
+			assert.Equal(t, tt.wantPut, w.put != nil, "the answer is remembered")
+			var revoked []*domain.Event
+			for _, event := range w.events {
+				if event.EventType == domain.EventTypeAuthTokenRevoked {
+					revoked = append(revoked, event)
+				}
+			}
+			if !tt.ends {
+				assert.Empty(t, w.ended)
+				assert.Empty(t, revoked)
+				return
+			}
+			assert.Equal(t, []string{"client_1"}, w.ended)
+			if tt.held == 0 {
+				assert.Empty(t, revoked, "ending no grant is not recorded")
+				return
+			}
+			require.Len(t, revoked, 1)
+			assert.Equal(t, "client_1", revoked[0].ClientID)
+			assert.Equal(t, "user_1", *revoked[0].UserID)
+			assert.JSONEq(t, fmt.Sprintf(`{"reason":"scopes_declined","count":%d}`, tt.held), string(revoked[0].Payload))
+		})
+	}
+}
+
+// A scope that returns a credential is recorded as granted, and still shows
+// the step each time, unticked.
+func TestFlowAuthRequests_ARecordedSecretScopeIsAskedAboutAgain(t *testing.T) {
+	t.Parallel()
+	request := rememberingRequest("https://client.example.test/callback")
+	stored := remembers(t, webClient, request, request.Scopes...)
+	require.Contains(t, stored.Scopes, "session.write")
+
+	consent := asks(t, webClient, request, stored)
+	assert.False(t, consent.Remembered)
+	assert.Equal(t, []string{"user.read", "project.read", "user.write", "offline_access"}, consent.Selected)
 }
 
 // withoutSecretScopes is request without the scope that returns a
@@ -291,7 +382,7 @@ func TestFlowAuthRequests_AScopeGrantedOnlyOnTheStepShowsIt(t *testing.T) {
 	request := rememberingRequest("https://client.example.test/callback")
 	request.Scopes = []string{"user.read", domain.ScopePersonalAccessTokenCreate}
 	remembered := remembers(t, confidential, request, "user.read", domain.ScopePersonalAccessTokenCreate)
-	assert.Equal(t, []string{"user.read"}, remembered.Scopes, "never remembered")
+	assert.Equal(t, []string{domain.ScopePersonalAccessTokenCreate, "user.read"}, remembered.Scopes, "the consent says what was granted")
 	assert.Empty(t, remembered.Declined)
 
 	consent := asks(t, confidential, request, remembered)

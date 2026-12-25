@@ -296,6 +296,7 @@ func TestClientDocuments_GetFallsBackOnWhatItReadBefore(t *testing.T) {
 	host.answer = func(w http.ResponseWriter, _ *http.Request, _ string) { w.WriteHeader(http.StatusNotFound) }
 	_, err = documents.Get(t.Context(), host.clientID())
 	assert.ErrorIs(t, err, domain.ErrClientDocumentInvalid(""), "a document its host withdrew describes no client")
+	assert.ErrorIs(t, err, ErrClientDocumentGone)
 
 	// Withdrawn stays withdrawn: an outage after that does not bring the
 	// document back.
@@ -308,6 +309,31 @@ func TestClientDocuments_GetFallsBackOnWhatItReadBefore(t *testing.T) {
 	again, err := documents.Get(t.Context(), host.clientID())
 	require.NoError(t, err)
 	assert.Equal(t, first, again)
+}
+
+// Only a host that says the document is not there says it is gone. Any other
+// answer may be the host's fault and pass, and ends nothing a client holds.
+func TestClientDocuments_SaysWhichDocumentIsGone(t *testing.T) {
+	t.Parallel()
+	for status, gone := range map[int]bool{
+		http.StatusNotFound:            true,
+		http.StatusGone:                true,
+		http.StatusUnauthorized:        false,
+		http.StatusForbidden:           false,
+		http.StatusTooManyRequests:     false,
+		http.StatusInternalServerError: false,
+		http.StatusServiceUnavailable:  false,
+	} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			t.Parallel()
+			host := newDocumentHost(t)
+			host.answer = func(w http.ResponseWriter, _ *http.Request, _ string) { w.WriteHeader(status) }
+			now := time.Now()
+			_, err := host.documents(&now).Get(t.Context(), host.clientID())
+			require.Error(t, err)
+			assert.Equal(t, gone, errors.Is(err, ErrClientDocumentGone))
+		})
+	}
 }
 
 // A redirect, and a body announced as larger than a document may be, are

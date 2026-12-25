@@ -864,9 +864,9 @@ func render(daemon bool) (*rendered, error) {
 		// a caller names, on the cloud's own egress.
 		"NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS": strings.Join(clientDocumentHosts, ","),
 		// A remembered consent skips no step (ADR 082, amendment of
-		// 2026-12-02): a person reaches revoking a consent only through the
-		// API until the Console offers it. The step is still shown, with the
-		// person's last answer ticked.
+		// 2026-12-02): the step is still shown, with the person's last answer
+		// ticked. The Console revokes a consent, so turning the skip on is a
+		// choice about how often people are asked.
 		"NEXTGEN_OAUTH_CONSENT_SKIP": "false",
 	} {
 		if err := setDefault(key, value); err != nil {

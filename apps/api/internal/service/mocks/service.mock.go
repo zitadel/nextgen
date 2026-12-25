@@ -3276,6 +3276,45 @@ func (c *MockAllStatementsDeleteVariableCall) DoAndReturn(f func(context.Context
 	return c
 }
 
+// EndClientGrants mocks base method.
+func (m *MockAllStatements) EndClientGrants(ctx context.Context, projectID, userID, clientID string) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EndClientGrants", ctx, projectID, userID, clientID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EndClientGrants indicates an expected call of EndClientGrants.
+func (mr *MockAllStatementsMockRecorder) EndClientGrants(ctx, projectID, userID, clientID any) *MockAllStatementsEndClientGrantsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EndClientGrants", reflect.TypeOf((*MockAllStatements)(nil).EndClientGrants), ctx, projectID, userID, clientID)
+	return &MockAllStatementsEndClientGrantsCall{Call: call}
+}
+
+// MockAllStatementsEndClientGrantsCall wrap *gomock.Call
+type MockAllStatementsEndClientGrantsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsEndClientGrantsCall) Return(grants int64, err error) *MockAllStatementsEndClientGrantsCall {
+	c.Call = c.Call.Return(grants, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsEndClientGrantsCall) Do(f func(context.Context, string, string, string) (int64, error)) *MockAllStatementsEndClientGrantsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsEndClientGrantsCall) DoAndReturn(f func(context.Context, string, string, string) (int64, error)) *MockAllStatementsEndClientGrantsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // EndUserGrants mocks base method.
 func (m *MockAllStatements) EndUserGrants(ctx context.Context, projectID, userID string) (int64, error) {
 	m.ctrl.T.Helper()

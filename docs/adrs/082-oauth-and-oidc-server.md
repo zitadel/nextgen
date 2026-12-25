@@ -578,9 +578,9 @@ for that user.
   ([catalog](../design/policies/catalog.md#client_admission)). Built is its
   list of admitted hosts, `document_hosts`: the server asks it before it
   fetches a document, so a host it does not name is never contacted, and
-  again at every refresh, so a client it stops naming is refused there
-  (its grant is not deleted, and is answered again if the host returns to
-  the list before the session ends). The
+  again at every refresh, so a client it stops naming is refused there and
+  its grant ends
+  ([amendment of 2026-12-03](#amendment-2026-12-03-what-ends-a-grant)). The
   platform project's policy is the server's `oauth.client_document_hosts`,
   deployed with the platform's release at start. Loopback clients and
   scopes are not settings yet.
@@ -1028,6 +1028,15 @@ answered without interaction unless the client's identity can be assured.
   the person's answer to it, yes or no; a scope it did not offer keeps the
   answer remembered. Unticking a scope declines it; asking for less changes
   no answer.
+- **Declining a scope takes it back (2026-12-25).** When the person declines
+  a scope the consent held as granted, the client's refresh grants for that
+  person and its unredeemed codes end with the answer. A grant keeps the
+  scopes it was given as long as it is renewed, and the answer is about the
+  client, not about one grant. A grant's row records neither its scopes nor
+  its API, so every grant of the client ends, as with a revoke: the client goes
+  on from the code of the new answer, and the same client on another device
+  signs in again. An expired consent, and one given to the client before its
+  document changed, still say what was granted.
 - **A client whose identity is assured skips the step** when the person has
   answered for every scope the request names, for that API, granted at
   least one of its API scopes, and the request names no scope that is
@@ -1078,7 +1087,9 @@ answered without interaction unless the client's identity can be assured.
   that an operation marked `x-zitadel-returns-secret` names (ADR 094 §5),
   and a scope granted only on the consent step
   (`personal_access_token.create`, ADR 095 §5), is never remembered,
-  granted or declined, and never starts ticked. A request that names one
+  granted or declined, and never starts ticked. The consent still records
+  the answer (2026-12-25), so `listMyConsents` and `auth.consent.granted`
+  name everything the client was granted. A request that names one
   shows the step, with the rest ticked as answered: a skip never leaves
   out a scope the request named. A scope granted only on the step shows
   it to a first-party client too. The list is read from the API's document,
@@ -1181,8 +1192,13 @@ gets a refresh token (§2).
     already has it: that is how a person takes back an account someone else
     held, who may have consented a client of their own;
   - its client is deleted, or a refresh finds the client no longer
-    admitted (§9). The grant is deleted then, rather than refused and kept,
-    so a client that returns to the list asks again.
+    admitted (§9) or its metadata document gone (its host answers 404 or
+    410). The grant is deleted then, rather than refused and kept,
+    so a client that returns to the list asks again. A document that is
+    broken, or whose host does not answer, only refuses the refresh: its
+    host may mend it;
+  - the person declines a scope they had granted its client
+    ([remembered consent](#amendment-2026-12-02-remembered-consent)).
 - **What ends no grant:** the session ending, expiring or being revoked; the
   person signing out; the person changing their own password; a factor
   added or removed, a passkey, or an identity link. A release revoked, OAuth

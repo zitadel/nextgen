@@ -141,6 +141,16 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 // its document changed (another digest) is none: neither its ticks nor its
 // answers carry over to the client it is now.
 func (a *FlowAuthRequests) remembered(ctx context.Context, in flowengine.AuthRequestInput, request *domain.AuthRequest, digest string) (*domain.Consent, error) {
+	consent, err := a.stored(ctx, in, request)
+	if err != nil || !consent.Live(a.now()) || consent.ClientDigest != digest {
+		return nil, err
+	}
+	return consent, nil
+}
+
+// stored is the person's consent for the request's client and API, whether
+// it still counts or not, or nil when there is none.
+func (a *FlowAuthRequests) stored(ctx context.Context, in flowengine.AuthRequestInput, request *domain.AuthRequest) (*domain.Consent, error) {
 	if in.UserID == "" {
 		return nil, nil
 	}
@@ -154,13 +164,11 @@ func (a *FlowAuthRequests) remembered(ctx context.Context, in flowengine.AuthReq
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the consent")
 	}
-	if !consent.Live(a.now()) || consent.ClientDigest != digest {
-		return nil, nil
-	}
 	return consent, nil
 }
 
-// never reports the scopes of resource a consent never remembers.
+// never reports the scopes of resource whose answers are never remembered:
+// the consent records them, but they tick nothing and skip no step.
 // A scope granted only on the consent step (ADR 095 §5) is never remembered
 // either, whatever the API's document marks.
 func (a *FlowAuthRequests) never(resource string) (func(string) bool, error) {
@@ -204,7 +212,11 @@ func clientIdentityAssured(client *RequestClient, target *url.URL) bool {
 }
 
 // remember stores the person's answer on the consent step: per scope the
-// step offered, granted or declined, over what they answered before.
+// step offered, granted or declined, over what they answered before. An
+// answer that takes back a scope they had granted the client ends the refresh
+// grants and codes the client holds for them, which would otherwise keep it:
+// a grant's row records neither its scopes nor its API, so all of them end,
+// and the client starts again from the code of this answer.
 func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthRequestInput, request *domain.AuthRequest) error {
 	client, err := requestingClient(ctx, a.clients, request)
 	if err != nil {
@@ -213,22 +225,25 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 	if client.FirstParty {
 		return nil
 	}
+	stored, err := a.stored(ctx, in, request)
+	if err != nil {
+		return err
+	}
+	withdraws := stored.Withdraws(request.Scopes, in.Scopes)
 	// The client changed while the step showed: the person answered for the
 	// client they saw, and a later request of this one starts from nothing.
 	// A flow that holds no shown client, sealed before the flow kept it, is
-	// answered but not remembered either.
-	if in.ShownDigest == "" || in.ShownDigest != client.Digest {
+	// answered but not remembered either. What the answer takes back ends all
+	// the same: a client must not keep it by changing its document.
+	remembers := in.ShownDigest != "" && in.ShownDigest == client.Digest
+	if !remembers && !withdraws {
 		return nil
 	}
-	never, err := a.never(request.Resource)
-	if err != nil {
-		return err
-	}
-	previous, err := a.remembered(ctx, in, request, client.Digest)
-	if err != nil {
-		return err
-	}
 	now := a.now().UTC()
+	previous := stored
+	if !previous.Live(now) || previous.ClientDigest != client.Digest {
+		previous = nil
+	}
 	consent := &domain.Consent{
 		ProjectID:    in.ProjectID,
 		UserID:       in.UserID,
@@ -239,9 +254,17 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 		UpdatedAt:    now,
 		ExpiresAt:    now.Add(domain.ConsentTTL),
 	}
-	consent.Scopes, consent.Declined = domain.RememberConsent(previous, request.Scopes, in.Scopes, never)
+	consent.Scopes, consent.Declined = domain.RememberConsent(previous, request.Scopes, in.Scopes)
 	audit.JoinCorrelation(ctx, request.CorrelationID)
 	if err := a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if withdraws {
+			if err := endClientGrants(ctx, tx.Statements(), consent); err != nil {
+				return err
+			}
+		}
+		if !remembers {
+			return nil
+		}
 		if err := tx.Statements().PutConsent(ctx, consent); err != nil {
 			return err
 		}
@@ -264,6 +287,25 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 		return domain.ErrInternal(err).WithMessage("failed to store the consent")
 	}
 	return nil
+}
+
+// endClientGrants ends what consent's client holds for its person, and
+// writes one auth.token.revoked with the number of refresh grants that ended.
+// Ending none writes nothing.
+func endClientGrants(ctx context.Context, stmts AllStatements, consent *domain.Consent) error {
+	ended, err := stmts.EndClientGrants(ctx, consent.ProjectID, consent.UserID, consent.ClientID)
+	if err != nil || ended == 0 {
+		return err
+	}
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthTokenRevoked,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  consent.ProjectID,
+		EntityType: refreshGrantEntity,
+		UserID:     consent.UserID,
+		ClientID:   consent.ClientID,
+		Payload:    domain.AuthTokenRevokedPayload{Reason: domain.AuthTokenRevokedReasonScopesDeclined, Count: ended},
+	})
 }
 
 // Answer implements [flowengine.AuthRequestService]. A request that expired

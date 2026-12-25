@@ -132,7 +132,8 @@ type AuthTokenIssuedPayload struct {
 type AuthTokenRevokedPayload struct {
 	// Reason is why the tokens ended: "password_set", "passkey_removed",
 	// "apps_disconnected", "app_disconnected", "admin_revoked",
-	// "client_revoked" or "user_deleted".
+	// "client_revoked", "user_deleted", "identity_unlinked",
+	// "scopes_declined" or "client_not_admitted".
 	Reason string `json:"reason,omitempty"`
 	// Type is the kind of token that ended: "personal_access_token".
 	Type string `json:"type,omitempty"`
@@ -174,6 +175,17 @@ const AuthTokenRevokedReasonClientRevoked = "client_revoked"
 // AuthTokenRevokedReasonUserDeleted is the reason of the events that end a
 // deleted user's tokens, sessions and refresh grants with them.
 const AuthTokenRevokedReasonUserDeleted = "user_deleted"
+
+// AuthTokenRevokedReasonScopesDeclined is the reason of the event that ends
+// the refresh grants an app holds for a person when they decline a scope on
+// the consent step that they had granted it before.
+const AuthTokenRevokedReasonScopesDeclined = "scopes_declined"
+
+// AuthTokenRevokedReasonClientNotAdmitted is the reason of the event that
+// ends a refresh grant when its client refreshes it and is no client of the
+// project any more: its metadata document is gone, or the project does not
+// admit it.
+const AuthTokenRevokedReasonClientNotAdmitted = "client_not_admitted"
 
 type SessionEstablishedPayload struct {
 	UserID string `json:"user_id,omitempty"`

@@ -1079,11 +1079,13 @@ type VariableSetStatements interface {
 
 // AuthRequestStatements persists the authorization requests the endpoint
 // hands to the login (ADR 081 §8). A row is updated once, when the login
-// issues its code, and deleted when the code is redeemed.
+// issues its code, and deleted when the code is redeemed, or by a later
+// request once it has long expired.
 type AuthRequestStatements interface {
 	Statements
 	// CreateAuthRequest inserts request, generates its id when empty, and sets
-	// created_at.
+	// created_at. It also deletes up to 100 of the project's requests that
+	// expired more than a day ago, with or without a code.
 	CreateAuthRequest(ctx context.Context, request *domain.AuthRequest) error
 	// GetAuthRequest returns the request, expired or not, or a
 	// [database.NoRowFoundError].
@@ -1172,6 +1174,11 @@ type ConsentStatements interface {
 	// unknown or another person's is left as it is and returns a
 	// [database.NoRowFoundError].
 	RevokeConsent(ctx context.Context, projectID, userID, id string) (*domain.Consent, error)
+	// EndClientGrants deletes every refresh grant clientID holds for userID,
+	// and every authorization request of the client for userID whose code is
+	// not redeemed yet, and returns how many refresh grants ended. The
+	// consent stays. A client that holds nothing is no error.
+	EndClientGrants(ctx context.Context, projectID, userID, clientID string) (grants int64, err error)
 	// EndUserGrants deletes every consent and refresh grant of userID, and
 	// every authorization request for userID whose code is not redeemed
 	// yet, whichever client holds it: a client that never asked for consent

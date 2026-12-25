@@ -59,6 +59,11 @@ type ClientDocuments struct {
 	now    func() time.Time
 }
 
+// ErrClientDocumentGone is the parent of the [domain.ErrClientDocumentInvalid]
+// of a document its host says is not there (404 or 410): the client withdrew
+// it, where any other failure may be its host's fault and pass.
+var ErrClientDocumentGone = errors.New("the client's metadata document is gone")
+
 // NewClientDocuments builds the reader. client must refuse private
 // addresses and follow no redirect (httputil.ClientConfig with MaxRedirects
 // 0); documents is where a read document is kept.
@@ -143,6 +148,8 @@ func (d *ClientDocuments) fetch(ctx context.Context, clientID string, target *ur
 	// The host says it may answer later.
 	case response.StatusCode >= http.StatusInternalServerError, response.StatusCode == http.StatusTooManyRequests:
 		return none, 0, true, domain.ErrClientDocumentUnavailable(fmt.Sprintf("the document's host answered %d", response.StatusCode))
+	case response.StatusCode == http.StatusNotFound, response.StatusCode == http.StatusGone:
+		return none, 0, true, domain.ErrClientDocumentInvalid(fmt.Sprintf("the document's host answered %d, not 200", response.StatusCode)).WithParent(ErrClientDocumentGone)
 	// A redirect too: the document is at the client_id or nowhere.
 	default:
 		return none, 0, true, domain.ErrClientDocumentInvalid(fmt.Sprintf("the document's host answered %d, not 200", response.StatusCode))
