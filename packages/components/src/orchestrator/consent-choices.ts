@@ -49,6 +49,3 @@ export function consentChoiceAttributes(scopes: unknown, locale: Locale): Record
       locale["consent.required"] ?? "Tick at least one permission to allow, or deny.",
   };
 }
-
-/** The attributes of {@link consentChoiceAttributes} that are the step's own, not words. */
-export const CONSENT_CHOICE_DATA_ATTRIBUTES = ["name", "choices"] as const;

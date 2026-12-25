@@ -119,6 +119,8 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	// A secret acts on its own project only: a path naming another is
 	// refused here, before any lookup could answer from the secret's own.
 	if pathProject, ok := PathProject(ctx); ok && pathProject != payload.ProjectID {
+		// The refused request is an event of the project whose secret it is.
+		withActorFromToken(ctx, payload)
 		return nil, domain.ErrAuthProjectMismatch()
 	}
 

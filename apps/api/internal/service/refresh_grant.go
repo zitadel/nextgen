@@ -47,13 +47,14 @@ type RefreshService interface {
 	// caller did not prove, which is [ErrRefreshTokenKeyNotProven]. Both
 	// change nothing.
 	Refresh(ctx context.Context, input RefreshInput) (IssuedTokens, error)
-	// Revoke ends the grant token belongs to, at the request of the client
-	// it was issued to (RFC 7009), writing auth.token.revoked with reason
-	// client_revoked. Any token of the grant ends it, the current one or one
+	// Revoke ends the grant token belongs to, writing auth.token.revoked with
+	// reason: client_revoked at the request of the client it was issued to
+	// (RFC 7009), client_not_admitted when that client is no client of the
+	// project any more. Any token of the grant ends it, the current one or one
 	// a rotation replaced, since only the server sealed it. A grant that is
 	// gone, or that token names another client, user or session than, ends
 	// nothing and is no error: the client holds no live token of it.
-	Revoke(ctx context.Context, token *domain.RefreshToken) error
+	Revoke(ctx context.Context, token *domain.RefreshToken, reason string) error
 }
 
 // RefreshInput is a refresh token and what the caller may do with it.
@@ -170,7 +171,7 @@ func (s *refreshService) Refresh(ctx context.Context, input RefreshInput) (_ Iss
 }
 
 // Revoke implements [RefreshService].
-func (s *refreshService) Revoke(ctx context.Context, token *domain.RefreshToken) (err error) {
+func (s *refreshService) Revoke(ctx context.Context, token *domain.RefreshToken, reason string) (err error) {
 	ctx, end := startSpan(ctx, "RefreshService.Revoke")
 	defer end(&err)
 
@@ -189,7 +190,7 @@ func (s *refreshService) Revoke(ctx context.Context, token *domain.RefreshToken)
 		if grant.ClientID != token.ClientID || grant.UserID != token.UserID || grant.SessionID != token.SessionID {
 			return nil
 		}
-		return endRefreshGrant(ctx, stmts, grant, domain.AuthTokenRevokedReasonClientRevoked)
+		return endRefreshGrant(ctx, stmts, grant, reason)
 	})
 	if err != nil {
 		if _, ok := errors.AsType[*database.UnavailableError](err); ok {
