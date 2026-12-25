@@ -76,7 +76,7 @@ func ErrJSONSchemaFetchDenied() Error {
 }
 
 func ErrJSONSchemaFetchTooLarge() Error {
-	return newError(PrefixJSONSchema.ErrorCodePrefix("fetch_too_large"), "the fetched schema document exceeds the configured size limit", nil, nil)
+	return newError(PrefixJSONSchema.ErrorCodePrefix("fetch_too_large"), "the schema or a document it refers to is too large", nil, nil)
 }
 
 func ErrJSONSchemaFetchTooManyRedirects() Error {
@@ -406,7 +406,13 @@ func (r *JSONSchemaResolver) resolveRecursively(
 	count := func(url string, data []byte) error {
 		documents++
 		size += len(data)
-		return CheckSchemaSize(url, documents, size)
+		err := CheckSchemaSize(url, documents, size)
+		if err != nil && r.httpClient == nil {
+			// Stored before there was a limit: the request that uses it is not at
+			// fault.
+			return ErrInternal(err).WithMessage("the stored schema is too large")
+		}
+		return err
 	}
 	if len(schemaData) > 0 {
 		if err := count(schemaURL, schemaData); err != nil {

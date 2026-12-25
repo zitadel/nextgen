@@ -35958,7 +35958,7 @@
         ]
       },
       "sch-fetch_too_large": {
-        "description": "The fetched schema document exceeds the configured size limit\n\nError code: sch.fetch_too_large\n",
+        "description": "The schema or a document it refers to is too large\n\nError code: sch.fetch_too_large\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -47024,7 +47024,7 @@
         "summary": "sch.fetch_too_large",
         "value": {
           "code": "sch.fetch_too_large",
-          "message": "the fetched schema document exceeds the configured size limit"
+          "message": "the schema or a document it refers to is too large"
         }
       },
       "sch-fetch_too_many_redirects": {

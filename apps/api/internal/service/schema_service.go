@@ -87,7 +87,7 @@ func (s *SchemaService) CreateSchema(ctx context.Context, input CreateSchemaInpu
 		return nil, err
 	}
 
-	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+	err = s.storingTransaction(ctx, pending, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		if err := s.createSchema(ctx, tx.Statements(), model); err != nil {
 			return err
 		}
@@ -217,15 +217,9 @@ func (s *SchemaService) CreateSchemaByUrl(ctx context.Context, input CreateSchem
 	if err := s.fetchSchema(ctx, pending, input.ProjectID, strURI, nil); err != nil {
 		return nil, err
 	}
-	store := func(ctx context.Context, tx Statementer[AllStatements]) error {
+	err = s.storingTransaction(ctx, pending, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		return s.storeFetched(ctx, tx.Statements(), pending)
-	}
-	err = s.v2Pool.Transaction(ctx, store)
-	if _, ok := errors.AsType[*database.IntegrityViolationError](err); ok {
-		// Another request stored one of the documents at the same moment. The
-		// second time it is found.
-		err = s.v2Pool.Transaction(ctx, store)
-	}
+	})
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {
 			return nil, de
@@ -285,6 +279,18 @@ func (s *SchemaService) fetchSchema(ctx context.Context, pending *pendingSchemas
 		return resolveSchemaError(err)
 	}
 	return nil
+}
+
+// storingTransaction runs a transaction that calls [SchemaService.storeFetched],
+// and runs it again if a row it writes was taken: another request may have
+// stored one of the documents at the same moment, and the second time it is
+// found.
+func (s *SchemaService) storingTransaction(ctx context.Context, pending *pendingSchemas, fn func(context.Context, Statementer[AllStatements]) error) error {
+	err := s.v2Pool.Transaction(ctx, fn)
+	if _, taken := errors.AsType[*database.UniqueError](err); taken && len(pending.fetched) > 0 {
+		err = s.v2Pool.Transaction(ctx, fn)
+	}
+	return err
 }
 
 // storeFetched writes the documents that were fetched into pending. One that

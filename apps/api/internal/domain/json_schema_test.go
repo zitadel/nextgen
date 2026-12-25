@@ -704,6 +704,17 @@ func TestJSONSchemaResolver_EgressGuards(t *testing.T) {
 		assert.EqualValues(t, 4, requests.Load(), "nothing is fetched after the limit")
 	})
 
+	t.Run("a stored schema that is too large is the server's fault", func(t *testing.T) {
+		store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
+		store.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, "https://example.test/stored.json").Return(&domain.JSONSchema{
+			Schema: []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","$comment":"` + strings.Repeat("x", 256<<10) + `"}`),
+		}, nil)
+
+		_, err := newTestResolver(t, nil).Resolve(ctx, store, projectID, "https://example.test/stored.json", nil)
+		require.ErrorIs(t, err, domain.ErrInternal(nil))
+		assert.ErrorContains(t, err, "too large")
+	})
+
 	t.Run("slow origin yields fetch_timeout", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

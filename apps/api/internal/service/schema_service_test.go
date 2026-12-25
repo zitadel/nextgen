@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -421,7 +422,7 @@ func TestResolveSchemaError_MapsUnavailable(t *testing.T) {
 // The documents of a schema are fetched first and stored in one transaction
 // after that. Another request may store one of them in between, which is fine
 // when it is the same document.
-func TestSchemaService_CreateSchemaByUrlFetchesBeforeTheTransaction(t *testing.T) {
+func TestSchemaService_FetchesBeforeTheTransaction(t *testing.T) {
 	t.Parallel()
 
 	const projectID = "proj_1"
@@ -451,7 +452,7 @@ func TestSchemaService_CreateSchemaByUrlFetchesBeforeTheTransaction(t *testing.T
 			stored, announced = nil, nil
 			if conflicts > 0 {
 				conflicts--
-				return new(database.IntegrityViolationError)
+				return database.NewUniqueError("json_schemas", "", errors.New("duplicate key"))
 			}
 			inTransaction.Store(true)
 			defer inTransaction.Store(false)
@@ -479,21 +480,33 @@ func TestSchemaService_CreateSchemaByUrlFetchesBeforeTheTransaction(t *testing.T
 		}).AnyTimes()
 
 	resolver := domain.NewJSONSchemaResolver(nil, 0, 0, origin.Client(), nil)
-	svc := service.NewSchemaService(service.NewPool(pool), resolver, nil, testSchemaBases)
-	publish := func() (*domain.JSONSchema, error) {
-		return svc.CreateSchemaByUrl(t.Context(), service.CreateSchemaByURLInput{ProjectID: projectID, URL: mustURL(t, origin.URL+"/root.json")})
-	}
-	for conflicts = range 2 {
-		stored = nil
-		schema, err := publish()
-		require.NoError(t, err)
-		assert.Equal(t, origin.URL+"/root.json", schema.URL)
-		assert.Equal(t, []string{origin.URL + "/root.json", origin.URL + "/new.json"}, stored)
-		assert.Equal(t, stored, announced)
-	}
+	validator, err := domain.NewSchemaValidator(conflictSchemaBase)
+	require.NoError(t, err)
+	svc := service.NewSchemaService(service.NewPool(pool), resolver, validator, testSchemaBases)
+	const inlineURL = conflictSchemaBase + "/inline.json"
+	inlineDocument := bytes.Replace(conflictSchemaDocument(inlineURL), []byte(`{ "type": "string" }`),
+		fmt.Appendf(nil, `{ "allOf": [{ "$ref": "%[1]s/new.json" }, { "$ref": "%[1]s/raced.json" }] }`, origin.URL), 1)
+	for rootURL, publish := range map[string]func() (*domain.JSONSchema, error){
+		origin.URL + "/root.json": func() (*domain.JSONSchema, error) {
+			return svc.CreateSchemaByUrl(t.Context(), service.CreateSchemaByURLInput{ProjectID: projectID, URL: mustURL(t, origin.URL+"/root.json")})
+		},
+		inlineURL: func() (*domain.JSONSchema, error) {
+			return svc.CreateSchema(t.Context(), service.CreateSchemaInput{ProjectID: projectID, Schema: inlineDocument})
+		},
+	} {
+		racedDocument = document
+		for conflicts = range 2 {
+			stored = nil
+			schema, err := publish()
+			require.NoError(t, err)
+			assert.Equal(t, rootURL, schema.URL)
+			assert.Equal(t, []string{rootURL, origin.URL + "/new.json"}, stored)
+			assert.Equal(t, stored, announced)
+		}
 
-	stored, conflicts = nil, 0
-	racedDocument = `{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}`
-	_, err := publish()
-	require.ErrorIs(t, err, domain.ErrJSONSchemaAlreadyExists())
+		stored, conflicts = nil, 0
+		racedDocument = `{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}`
+		_, err := publish()
+		require.ErrorIs(t, err, domain.ErrJSONSchemaAlreadyExists())
+	}
 }
