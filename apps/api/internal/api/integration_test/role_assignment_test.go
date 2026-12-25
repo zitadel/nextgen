@@ -336,6 +336,7 @@ func TestRoleAssignmentCreateLocators(t *testing.T) {
 			Name:      helpers.TeamName(),
 		})
 		require.NoError(t, err)
+		cleanupPlatformTeam(t, platform.ID, team.ID)
 		publishSchemaWithID(t, team.ID)
 
 		createResp, err := client.CreateRoleAssignment(t.Context(), teamIDRoleAssignment(team.ID, api.CreateRoleAssignmentRequestRoleViewer), params)
