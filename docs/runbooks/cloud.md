@@ -433,7 +433,8 @@ curl -fsS -H "Authorization: Bearer $CRON_SECRET" \
 
 A retention purge deletes in batches of 10,000 events, each committed on its
 own. One that exceeds 4½ minutes answers 500 and keeps what it deleted
-(`deleted` on the log line); the next run goes on from there. For repeated
+(`deleted` on the log line); the next run goes on from there. Of two
+purges at once, one can answer 200 while the other still deletes. For repeated
 timeouts, verify the target and
 [retention window](../quick-start/configuration.md#audit-event-retention).
 

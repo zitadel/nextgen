@@ -701,22 +701,32 @@ func TestEventStatements_DeleteOlderThan(t *testing.T) {
 }
 
 func TestEventStatements_DeleteOlderThan_Limit(t *testing.T) {
-	// It deletes events older than an hour from now, of any project.
+	// It deletes events of any project.
 	forEachDialectAlone(t, func(t *testing.T, d dialect) {
 		projectID, _ := uniqueEventIDs(t)
 		ensureEventProject(t, d.stmts, projectID)
-		cutoff := time.Now().UTC().Add(time.Hour)
-		_, err := d.stmts.DeleteEventsOlderThan(t.Context(), cutoff, 1_000_000)
+		_, err := d.stmts.DeleteEventsOlderThan(t.Context(), time.Now().UTC().Add(time.Hour), 1_000_000)
 		require.NoError(t, err)
-		for range 3 {
-			require.NoError(t, d.stmts.InsertEvent(t.Context(), sampleEvent(projectID, "")))
+		var stored []*domain.Event
+		for range 4 {
+			ev := sampleEvent(projectID, "")
+			require.NoError(t, d.stmts.InsertEvent(t.Context(), ev))
+			got, err := d.stmts.GetEventByID(t.Context(), projectID, ev.ID)
+			require.NoError(t, err)
+			stored = append(stored, got)
+			time.Sleep(2 * time.Millisecond)
 		}
+		// The last event is as old as the cutoff, not older.
+		kept := stored[3]
+		cutoff := kept.CreatedAt
 
 		for _, want := range []int64{2, 1, 0} {
 			n, err := d.stmts.DeleteEventsOlderThan(t.Context(), cutoff, 2)
 			require.NoError(t, err)
 			assert.Equal(t, want, n)
 		}
+		_, err = d.stmts.GetEventByID(t.Context(), projectID, kept.ID)
+		require.NoError(t, err)
 	})
 }
 

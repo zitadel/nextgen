@@ -153,12 +153,15 @@ FROM zitadel_nextgen.events`
 	eventScanFrom   = `
 FROM zitadel_nextgen.events`
 
-	// The rows are named by ctid, which finds them without an index or a second
-	// scan. An event is never updated, and the statement's snapshot keeps a
-	// row it sees from being vacuumed, so a ctid names the same event throughout.
+	// No index leads with created_at, so the inner select scans. The rows it
+	// picks are named by ctid, which finds them without another scan. An event
+	// is never updated, and the statement's snapshot keeps a row it sees from
+	// being vacuumed, so a ctid names the same event throughout. The delete
+	// checks the age too: a ctid is unique within one partition only, should
+	// the table get any.
 	deleteEventsOlderThanStmt = `
 DELETE FROM zitadel_nextgen.events
-WHERE ctid = ANY (ARRAY(
+WHERE created_at < $1 AND ctid = ANY (ARRAY(
     SELECT ctid FROM zitadel_nextgen.events WHERE created_at < $1 LIMIT $2
 ))`
 
