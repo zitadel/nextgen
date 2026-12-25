@@ -149,8 +149,8 @@ func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
 // only when the spec marks it x-zitadel-asks. Which those are is a decision:
 // each gives somebody access. createMyPersonalAccessToken hands out a
 // credential that leaves the audience of the token that created it (ADR 094
-// §5, ADR 095 §5), and the others give a role, a membership or a link to one
-// (ADR 092 §6).
+// §5, ADR 095 §5), a connection lets a provider's people in, and the others
+// give a role, a membership or a link to one (ADR 092 §6).
 func TestCatalogMarksWhatIsAskedWhereTheClientCan(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
@@ -169,8 +169,42 @@ func TestCatalogMarksWhatIsAskedWhereTheClientCan(t *testing.T) {
 		"createProjectClaim",
 		"createRoleAssignment",
 		"createTeamMembership",
+		"publishConnection",
+		"publishPlatformConnection",
 		"setPlatformTeamRole",
 	}, marked)
+}
+
+// Only these are asked about with a question longer than [maxQuestion].
+func TestLongQuestions(t *testing.T) {
+	t.Parallel()
+	var long []string
+	for _, op := range embeddedCatalog(t).operations {
+		if op.asks() && op.longBody {
+			long = append(long, op.id)
+		}
+	}
+	assert.ElementsMatch(t, []string{
+		"createDeployment", "createPlatformDeployment", "createMyPersonalAccessToken",
+		"publishConnection", "publishPlatformConnection",
+	}, long)
+}
+
+// A question cuts one body field, message, because it decides nothing. That
+// holds for the operations that take one today: a new one has to be read
+// before it joins the list.
+func TestOnlyDeploymentsAreAskedAboutWithAMessage(t *testing.T) {
+	t.Parallel()
+	c := embeddedCatalog(t)
+	var taking []string
+	for _, op := range c.operations {
+		if op.asks() && c.bodyHas(op, freeTextField) {
+			taking = append(taking, op.id)
+		}
+	}
+	assert.ElementsMatch(t, []string{
+		"createDeployment", "createPlatformDeployment", "rollbackDeployment", "rollbackPlatformDeployment",
+	}, taking)
 }
 
 func TestInputSchemaNamesParametersAndBody(t *testing.T) {

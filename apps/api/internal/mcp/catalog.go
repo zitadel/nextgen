@@ -62,9 +62,12 @@ type operation struct {
 	// access, such as a role, or a credential under a scope of its own
 	// (ADR 092 §6, ADR 094 §5).
 	asksWhereItCan bool
-	returnsSecret  bool
-	takesSecret    bool
-	appPlane       bool
+	// longBody says the body holds one of [longFields], so the question
+	// before the call may be long too.
+	longBody      bool
+	returnsSecret bool
+	takesSecret   bool
+	appPlane      bool
 	// platformOf is, for one of the platform's own operations generated from
 	// a project operation (x-zitadel-platform-of), that operation's ID. The
 	// API serves and authorizes the platform's as that one, so a
@@ -237,6 +240,7 @@ func readCatalog(r io.Reader) (*catalog, error) {
 				return nil, err
 			}
 			op.bodyPages = c.bodyHas(op, pageToken)
+			op.longBody = slices.ContainsFunc(longFields, func(field string) bool { return c.bodyHas(op, field) })
 			op.answers = c.answerOf(declared.Responses, doc.Components.Responses)
 			if declared.Lists != "" {
 				listed, err := c.listedBy(op, declared.Lists, declared.Responses, doc.Components.Responses)
@@ -324,6 +328,10 @@ const (
 	pageToken     = "page_token"
 	nextPageToken = "next_page_token"
 )
+
+// longFields are the body fields that run long by nature: a deployment's
+// targets, a personal access token's scopes, a connection's document.
+var longFields = []string{"targets", "scopes", "connection"}
 
 // bodyHas reports whether an operation's JSON body declares a property, on
 // the body's own schema or the component schema it refers to.

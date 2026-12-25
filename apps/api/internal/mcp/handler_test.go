@@ -1171,8 +1171,11 @@ func TestCallMarkedAsksIsSentFromAClientThatDeclaresNoQuestions(t *testing.T) {
 	assert.False(t, result.IsError)
 	assert.Len(t, api.requests(), 1)
 
-	_, err = session.CallTool(t.Context(), &sdk.CallToolParams{Name: "deleteUser", Arguments: map[string]any{"user_id": "user_1"}})
-	require.Error(t, err)
+	result, err = session.CallTool(t.Context(), &sdk.CallToolParams{Name: "deleteUser", Arguments: map[string]any{"user_id": "user_1"}})
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.Contains(t, textOf(t, result), "cannot ask its user")
+	assert.NotContains(t, textOf(t, result), "required_protocol_version")
 	assert.Len(t, api.requests(), 1)
 }
 
@@ -1986,8 +1989,9 @@ func TestQuestionShowsWhatStandsBesideALongText(t *testing.T) {
 	}
 }
 
-// A deployment to as many targets as the API takes still fits its question.
-func TestQuestionFitsTheMostTargetsADeploymentTakes(t *testing.T) {
+// A deployment to as many targets as the API takes fits its question, with
+// addresses of 120 bytes and the longest message.
+func TestQuestionFitsFiftyLongTargets(t *testing.T) {
 	t.Parallel()
 	op := operationNamed(t, embeddedCatalog(t), "createDeployment")
 	inner := httptest.NewRequest(http.MethodPost, apiPrefix+"/projects/proj_01KX3RG8A7F0N9WD3P2E4YM5C1/deployments", nil)
@@ -1999,7 +2003,7 @@ func TestQuestionFitsTheMostTargetsADeploymentTakes(t *testing.T) {
 		"release_id": "rel_01KX3RG8A7F0N9WD3P2E4YM5C1", "targets": targets, "message": strings.Repeat("a", 1024),
 	}})
 	require.NoError(t, err)
-	assert.LessOrEqual(t, len(question(op, inner, arguments)), maxQuestion)
+	assert.LessOrEqual(t, len(question(op, inner, arguments)), maxLongQuestion)
 }
 
 // A yes counts for the whole message, the part the question cut included.
@@ -2027,7 +2031,10 @@ func TestCallTooLongToShowIsRefused(t *testing.T) {
 	}
 	for _, params := range []*sdk.CallToolParams{
 		{Name: "createDeployment", Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"release_id": "rel_1", "targets": targets}}},
-		{Name: "deleteUser", Arguments: map[string]any{"project_id": "proj_9", "user_id": strings.Repeat("a", 5000)}},
+		{Name: "deleteUser", Arguments: map[string]any{"project_id": "proj_9", "user_id": strings.Repeat("a", 1000)}},
+		{Name: "createRoleAssignment", Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{
+			"about": strings.Repeat("a", maxQuestion), "user": map[string]any{"user_id": "user_7"}, "role": "project.admin",
+		}}},
 		{Name: "createDeployment", Arguments: map[string]any{"project_id": "proj_9", bodyArgument: map[string]any{"release_id": "rel_1", "message": strings.Repeat("a", maxAskedArguments)}}},
 	} {
 		result, err := session.CallTool(t.Context(), params)

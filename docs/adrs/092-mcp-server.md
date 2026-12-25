@@ -436,14 +436,17 @@ sets one can sign in as that user.
 - A call that gives somebody access is asked about where the client can ask,
   and sent where it cannot, by the owner's decision of 2026-12-25:
   `createRoleAssignment`, `setPlatformTeamRole`, `createTeamMembership` and
-  its platform twin, `createInvitation` and `createProjectClaim`, marked
+  its platform twin, `createInvitation`, `createProjectClaim`, and
+  `publishConnection` and its platform twin (a connection lets the people of
+  a provider sign in, and its `id_jag` block trusts an issuer at once), marked
   `x-zitadel-asks` as `createMyPersonalAccessToken` is
   ([ADR 095](095-personal-access-tokens.md) §5). Such a call destroys
   nothing, but an agent misled by text in a result could make it. A client
   cannot ask on a revision before `2026-07-28`, or when the capabilities it
   sends leave out `elicitation` with a form. Refusing it
   where the client cannot ask would keep most callers and every machine from
-  the operation (§4).
+  the operation (§4). A destructive call from a client whose capabilities
+  leave the form out is refused as from one on an earlier revision.
 - The server answers the call with a question, and the client sends the call
   again with the answer (the protocol's multi round-trip requests, revision
   `2026-07-28`). On yes the request is sent. On no it answers with an error
@@ -455,8 +458,10 @@ sets one can sign in as that user.
   number is shown, and bound to the question, as it was written.
   Since 2026-12-25 every argument is shown whole except a deployment's
   `message`, which is cut at 300 bytes. Before, the arguments were cut as one
-  text at 600 bytes. A call whose question would be longer than 8,000 bytes
-  is refused and not sent.
+  text at 600 bytes. A call whose question would be longer than 2,000 bytes,
+  or 8,000 where the body takes a deployment's targets, a token's scopes or a
+  connection's document, is refused and not sent: text the API ignores cannot
+  push what decides out of a person's sight.
 - The question travels with a state that only this call's request, arguments
   and credential produce, keyed by the credential as the CSRF token is keyed
   by the session cookie. A yes counts for the call that was asked about and

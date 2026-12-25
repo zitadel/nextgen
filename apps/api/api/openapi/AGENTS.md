@@ -154,7 +154,7 @@ no command answers to.
 ## Calls asked about where the client can — `x-zitadel-asks`
 
 - A write that destroys nothing but gives somebody access (a role, a membership, an invitation,
-  a claim, a credential under a scope of its own) says so with `x-zitadel-asks: true`: the MCP
+  a claim, a sign-in connection, a credential under a scope of its own) says so with `x-zitadel-asks: true`: the MCP
   endpoint asks the person where the client can ask them, and sends the call where it cannot,
   its scope and the API's checks being its gate (ADR 092 §6, ADR 094 §5).
 - Which calls those are is decided one by one: `TestCatalogMarksWhatIsAskedWhereTheClientCan`
