@@ -180,6 +180,23 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 	return r, ht.ErrNotImplemented
 }
 
+// CancelPlatformInvitation implements cancelPlatformInvitation operation.
+//
+// Deletes a pending, expired or rejected invitation, with its metadata. A pending invitation's link
+// can no longer be redeemed. An accepted invitation answers the same opaque `404` as a miss.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
+// Cancelling needs the same project `admin` check as `createRoleAssignment`
+// (`POST /role_assignments`). Cookie requests follow that scheme's CSRF rules.
+//
+// The platform's own `cancelInvitation`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// DELETE /platform/invitations/{invitation_id}
+func (UnimplementedHandler) CancelPlatformInvitation(ctx context.Context, params CancelPlatformInvitationParams) (r CancelPlatformInvitationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CompleteMyPasskeyRegistration implements completeMyPasskeyRegistration operation.
 //
 // Verifies the browser's answer and stores the new passkey for the signed-in user. `registration_id`
@@ -508,14 +525,17 @@ func (UnimplementedHandler) CreateFlow(ctx context.Context, req *CreateFlowReque
 //
 // Send `type` and the object named after it. `project_member` takes `role` (`viewer`, `editor` or
 // `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
-// invitations ship. Optional `metadata.name` (1–200 characters) labels who the link is for. Optional
-// `replaces_invitation_id` replaces that invitation: the new row keeps the original's `journey_id`,
-// and the original is deleted in the same transaction. An accepted original cannot be replaced: the
-// request answers `404`.
+// invitations ship. `user_activation` takes `user_id` for an existing user with no durable sign-in
+// method yet, and needs the project's `invitation_login_url`. Optional `metadata.name` (1–200
+// characters) labels who the link is for. Optional `replaces_invitation_id` replaces that invitation:
+// the new row keeps the original's `journey_id`, and the original is deleted in the same transaction.
+// An accepted original cannot be replaced: the request answers `404`.
 //
-// The `link` appears only in this response. Send it to the recipient yourself; whoever opens it and is
-// signed in can redeem the role. It expires in 72 hours. Refused for an unclaimed project, on a server
-// without a platform project, and when the project already has 100 pending unexpired invitations.
+// The `link` appears only in this response. Send it to the recipient yourself. A `project_member` link
+// is redeemed by a signed-in user on the console accept page. A `user_activation` link opens the
+// project's invitation login URL with `purpose=invite` so the invited user can set a password or
+// passkey. It expires in 72 hours. Refused for an unclaimed project, on a server without a platform
+// project, and when the project already has 100 pending unexpired invitations.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
 // Creation needs the same project `admin` check as `createRoleAssignment` (`POST /role_assignments`),
@@ -880,6 +900,40 @@ func (UnimplementedHandler) CreatePlatformDeployment(ctx context.Context, req *C
 //
 // POST /platform/flows
 func (UnimplementedHandler) CreatePlatformFlow(ctx context.Context, req *CreateFlowRequest, params CreatePlatformFlowParams) (r CreatePlatformFlowRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreatePlatformInvitation implements createPlatformInvitation operation.
+//
+// Creates an invitation for a project, or replaces an existing one, and returns the invitation and its
+// one-shot link.
+//
+// Send `type` and the object named after it. `project_member` takes `role` (`viewer`, `editor` or
+// `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
+// invitations ship. `user_activation` takes `user_id` for an existing user with no durable sign-in
+// method yet, and needs the project's `invitation_login_url`. Optional `metadata.name` (1–200
+// characters) labels who the link is for. Optional `replaces_invitation_id` replaces that invitation:
+// the new row keeps the original's `journey_id`, and the original is deleted in the same transaction.
+// An accepted original cannot be replaced: the request answers `404`.
+//
+// The `link` appears only in this response. Send it to the recipient yourself. A `project_member` link
+// is redeemed by a signed-in user on the console accept page. A `user_activation` link opens the
+// project's invitation login URL with `purpose=invite` so the invited user can set a password or
+// passkey. It expires in 72 hours. Refused for an unclaimed project, on a server without a platform
+// project, and when the project already has 100 pending unexpired invitations.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
+// Creation needs the same project `admin` check as `createRoleAssignment` (`POST /role_assignments`),
+// and of a token its scope, `role_assignment.create`: an invitation ends in a role assignment. A
+// replace also needs `role_assignment.delete` of an access token issued for a person, since it deletes
+// the original, and `role_assignment.read` when it sends no `metadata`, since the answer then holds
+// the original's. Cookie requests follow that scheme's CSRF rules.
+//
+// The platform's own `createInvitation`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/invitations
+func (UnimplementedHandler) CreatePlatformInvitation(ctx context.Context, req CreateInvitationRequest) (r CreatePlatformInvitationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2557,6 +2611,22 @@ func (UnimplementedHandler) GetPlatformFlowStep(ctx context.Context, params GetP
 	return r, ht.ErrNotImplemented
 }
 
+// GetPlatformInvitation implements getPlatformInvitation operation.
+//
+// Returns one invitation by ID for the project named by `project_id`.
+//
+// The response never includes the redeem token or the create-time `link`. Authenticate with a project
+// secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
+// `admin` check as `createRoleAssignment` (`POST /role_assignments`).
+//
+// The platform's own `getInvitation`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/invitations/{invitation_id}
+func (UnimplementedHandler) GetPlatformInvitation(ctx context.Context, params GetPlatformInvitationParams) (r GetPlatformInvitationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetPlatformOAuthSettings implements getPlatformOAuthSettings operation.
 //
 // Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
@@ -3498,6 +3568,25 @@ func (UnimplementedHandler) ListPlatformEvents(ctx context.Context, params ListP
 //
 // GET /platform/flow_definitions
 func (UnimplementedHandler) ListPlatformFlowDefinitions(ctx context.Context, params ListPlatformFlowDefinitionsParams) (r ListPlatformFlowDefinitionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListPlatformInvitations implements listPlatformInvitations operation.
+//
+// Lists a project's invitations, newest first, in any status, paginated with `limit` and `page_token`.
+//
+// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
+// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
+// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
+// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
+// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createRoleAssignment`
+// (`POST /role_assignments`).
+//
+// The platform's own `listInvitations`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/invitations
+func (UnimplementedHandler) ListPlatformInvitations(ctx context.Context, params ListPlatformInvitationsParams) (r ListPlatformInvitationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

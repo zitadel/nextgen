@@ -20,12 +20,15 @@ VALUES (?, ?, ?, ?, ?) RETURNING id, created_at, updated_at`
 	deleteByIDProjectStmt = `DELETE FROM projects WHERE id = ?`
 
 	updateProjectStmt = `UPDATE projects SET name = ?, updated_at = ? WHERE id = ?
-RETURNING id, name, password_hash_policy, created_at, updated_at`
+RETURNING id, name, password_hash_policy, invitation_login_url, created_at, updated_at`
 
 	setProjectPasswordHashPolicyStmt = `UPDATE projects SET password_hash_policy = ?, updated_at = ? WHERE id = ?
 RETURNING id`
 
-	projectQuery = `SELECT id, name, password_hash_policy, created_at, updated_at, ` + projectOriginsColumn + ` FROM projects`
+	setProjectInvitationLoginURLStmt = `UPDATE projects SET invitation_login_url = ?, updated_at = ? WHERE id = ?
+RETURNING id`
+
+	projectQuery = `SELECT id, name, password_hash_policy, invitation_login_url, created_at, updated_at, ` + projectOriginsColumn + ` FROM projects`
 
 	// projectOriginsColumn reads a project's origins in the same statement as
 	// its row, ordered as ListOrigins orders them, so a project read is one
@@ -37,7 +40,7 @@ FROM project_origins o WHERE o.project_id = projects.id), '[]')`
 	// projectWithOwningTeamSelect and projectWithOwningTeamFrom frame a
 	// project read with its owning team as an extra column: the owning-team
 	// subquery goes between them, the project id after.
-	projectWithOwningTeamSelect = `SELECT id, name, password_hash_policy, created_at, updated_at, ` + projectOriginsColumn + `, (`
+	projectWithOwningTeamSelect = `SELECT id, name, password_hash_policy, invitation_login_url, created_at, updated_at, ` + projectOriginsColumn + `, (`
 	projectWithOwningTeamFrom   = `) FROM projects WHERE id = `
 
 	// No FOR UPDATE: the dialect begins every transaction with
@@ -141,12 +144,23 @@ func (ps projectStatements) SetProjectPasswordHashPolicy(ctx context.Context, pr
 	return wrapError(ps.client.QueryRow(ctx, setProjectPasswordHashPolicyStmt, nullBytesArg(encoded), nowUnixNano(), projectID).Scan(&id))
 }
 
+// SetProjectInvitationLoginURL implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectInvitationLoginURL(ctx context.Context, projectID string, loginURL string) error {
+	var value any
+	if loginURL != "" {
+		value = loginURL
+	}
+	var id string
+	return wrapError(ps.client.QueryRow(ctx, setProjectInvitationLoginURLStmt, value, nowUnixNano(), projectID).Scan(&id))
+}
+
 func (ps projectStatements) scanProjectRow(row *sql.Row, project *domain.Project) error {
 	var (
 		policyStr            sql.NullString
+		loginURL             sql.NullString
 		createdNano, updNano int64
 	)
-	if err := row.Scan(&project.ID, &project.Name, &policyStr, &createdNano, &updNano); err != nil {
+	if err := row.Scan(&project.ID, &project.Name, &policyStr, &loginURL, &createdNano, &updNano); err != nil {
 		return err
 	}
 	policy, err := storageproject.UnmarshalPasswordHashPolicy([]byte(policyStr.String))
@@ -154,6 +168,7 @@ func (ps projectStatements) scanProjectRow(row *sql.Row, project *domain.Project
 		return err
 	}
 	project.PasswordHashPolicy = policy
+	project.InvitationLoginURL = loginURL.String
 	project.Origins = []domain.Origin{}
 	project.CreatedAt = timeFromUnixNano(createdNano)
 	project.UpdatedAt = timeFromUnixNano(updNano)
@@ -211,10 +226,11 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 	project := new(domain.Project)
 	var (
 		policyStr            sql.NullString
+		loginURL             sql.NullString
 		originsStr           string
 		createdNano, updNano int64
 	)
-	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &createdNano, &updNano, &originsStr}, extra...)...); err != nil {
+	if err := rows.Scan(append([]any{&project.ID, &project.Name, &policyStr, &loginURL, &createdNano, &updNano, &originsStr}, extra...)...); err != nil {
 		return nil, err
 	}
 	policy, err := storageproject.UnmarshalPasswordHashPolicy([]byte(policyStr.String))
@@ -222,6 +238,7 @@ func scanProjectWith(rows *sql.Rows, extra ...any) (*domain.Project, error) {
 		return nil, fmt.Errorf("decode password_hash_policy: %w", err)
 	}
 	project.PasswordHashPolicy = policy
+	project.InvitationLoginURL = loginURL.String
 	if project.Origins, err = storageproject.DecodeOrigins([]byte(originsStr)); err != nil {
 		return nil, err
 	}

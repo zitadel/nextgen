@@ -11,6 +11,14 @@ func ErrProjectPasswordHashInvalid() Error {
 	return newError(PrefixProject.ErrorCodePrefix("password_hash_invalid"), "the password hashing method is invalid", nil, nil)
 }
 
+// ErrProjectInvitationLoginURLInvalid refuses a PATCH that sets an
+// invitation_login_url that is not a safe redirect target or whose origin the
+// project does not admit. Create uses inv.login_url_invalid (409) when the
+// stored URL is stale; this project code stays 400 for a bad request body.
+func ErrProjectInvitationLoginURLInvalid() Error {
+	return newError(PrefixProject.ErrorCodePrefix("invitation_login_url_invalid"), "the invitation login URL is not allowed for this project", nil, nil)
+}
+
 // PasswordHashPolicy is the method a project's passwords are written with
 // (ADR 029 §Hashing: "A project admin should be able to configure which hashing
 // method should be used… so that a tenant can have specific requirements such

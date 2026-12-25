@@ -124,8 +124,8 @@ func TestCatalogMarksWhatDestroys(t *testing.T) {
 
 // The endpoint asks before every destructive call but the ones the spec marks
 // x-zitadel-unasked. Which those are is a decision, so they are named here:
-// cancelInvitation ends an invitation's link, and a client that cannot ask
-// its user must still be able to end one (ADR 092 §6).
+// cancelInvitation and cancelPlatformInvitation end an invitation's link, and
+// a client that cannot ask its user must still be able to end one (ADR 092 §6).
 func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
@@ -142,7 +142,7 @@ func TestCatalogMarksWhatIsSentUnasked(t *testing.T) {
 		assert.True(t, op.destructive, "%s is marked unasked, which only a destructive operation can be", op.id)
 		assert.False(t, op.asks(), op.id)
 	}
-	assert.Equal(t, []string{"cancelInvitation"}, unasked)
+	assert.Equal(t, []string{"cancelPlatformInvitation", "cancelInvitation"}, unasked)
 }
 
 // A call that is not destructive is asked about where the client can ask
@@ -513,7 +513,7 @@ func TestToolsThatAnswerWithACredentialSaySo(t *testing.T) {
 		}
 	}
 	slices.Sort(saying)
-	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "publishApplication", "publishPlatformApplication", "rotateApplicationClientSecret", "rotatePlatformApplicationClientSecret"}, saying)
+	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createPlatformInvitation", "createProject", "createProjectClaim", "publishApplication", "publishPlatformApplication", "rotateApplicationClientSecret", "rotatePlatformApplicationClientSecret"}, saying)
 	for _, op := range c.operations {
 		if op.returnsSecret && op.appPlane {
 			assert.False(t, op.offered(), "%s is an application's, and no tool", op.id)

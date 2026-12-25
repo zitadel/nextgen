@@ -189,6 +189,67 @@ func TestProjectStatements_PasswordHashPolicy(t *testing.T) {
 	})
 }
 
+// invitation_login_url is the projects table's absolute login page for
+// user_activation links. NULL means unset; empty is rejected by the CHECK, so
+// clear writes NULL. The round trip has to prove set, clear, missing-project,
+// and that rename/list keep the value.
+func TestProjectStatements_InvitationLoginURL(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		const loginURL = "https://app.example.com/login"
+
+		t.Run("a new project carries no login URL", func(t *testing.T) {
+			project := newTestProject(uniqueProjectID(t))
+			t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+			require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+
+			stored, err := d.stmts.GetProjectByID(t.Context(), project.ID)
+			require.NoError(t, err)
+			assert.Empty(t, stored.InvitationLoginURL)
+		})
+
+		t.Run("round-trips a login URL and clears it again", func(t *testing.T) {
+			project := newTestProject(uniqueProjectID(t))
+			t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+			require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+
+			require.NoError(t, d.stmts.SetProjectInvitationLoginURL(t.Context(), project.ID, loginURL))
+			stored, err := d.stmts.GetProjectByID(t.Context(), project.ID)
+			require.NoError(t, err)
+			assert.Equal(t, loginURL, stored.InvitationLoginURL)
+
+			// A rename must not disturb the URL: the two are written by
+			// different statements and read back by the same one.
+			stored.Name = "project-" + rand.Text()
+			require.NoError(t, d.stmts.UpdateProject(t.Context(), stored))
+			assert.Equal(t, loginURL, stored.InvitationLoginURL, "a rename reads the login URL back with the row")
+
+			require.NoError(t, d.stmts.SetProjectInvitationLoginURL(t.Context(), project.ID, ""))
+			cleared, err := d.stmts.GetProjectByID(t.Context(), project.ID)
+			require.NoError(t, err)
+			assert.Empty(t, cleared.InvitationLoginURL, "a cleared login URL is NULL, not an empty string")
+		})
+
+		t.Run("not found returns NoRowFoundError", func(t *testing.T) {
+			err := d.stmts.SetProjectInvitationLoginURL(t.Context(), uniqueProjectID(t), loginURL)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+		})
+
+		t.Run("listing carries the login URL", func(t *testing.T) {
+			project := newTestProject(uniqueProjectID(t))
+			t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+			require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+			require.NoError(t, d.stmts.SetProjectInvitationLoginURL(t.Context(), project.ID, loginURL))
+
+			listed, err := d.stmts.ListProjects(t.Context(), &database.ListOptions[domain.ProjectField]{
+				Filter: database.Equal(database.Col(domain.ProjectFieldID), project.ID),
+			})
+			require.NoError(t, err)
+			require.Len(t, listed.Items, 1)
+			assert.Equal(t, loginURL, listed.Items[0].InvitationLoginURL)
+		})
+	})
+}
+
 func TestProjectStatements_Get(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		t.Run("returns project by ID", func(t *testing.T) {

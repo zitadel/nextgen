@@ -13,3 +13,15 @@ properties:
     oneOf:
       - $ref: ../password-hash-policy.yaml
       - type: 'null'
+  invitation_login_url:
+    description: |
+      Absolute URL of the app login page for `user_activation` invitation
+      links. Send `null` to clear it. Leave the field out to keep whatever the
+      project has. The host must match a project origin pattern, or be
+      loopback.
+    oneOf:
+      - type: string
+        format: uri
+        maxLength: 2048
+        example: http://localhost:3000/login
+      - type: 'null'

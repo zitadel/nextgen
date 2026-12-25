@@ -37,6 +37,8 @@ var platformRoutes = []platformRoute{
 	{Platform: "/platform/flows", Project: "/flows"},
 	{Platform: "/platform/flows/{flow_id}", Project: "/flows/{flow_id}"},
 	{Platform: "/platform/flows/{flow_id}/submit", Project: "/flows/{flow_id}/submit"},
+	{Platform: "/platform/invitations", Project: "/invitations"},
+	{Platform: "/platform/invitations/{invitation_id}", Project: "/invitations/{invitation_id}"},
 	{Platform: "/platform/oauth_settings/{oauth_settings_id}", Project: "/oauth_settings/{oauth_settings_id}"},
 	{Platform: "/platform/origins", Project: "/origins"},
 	{Platform: "/platform/origins/remove", Project: "/origins/remove"},

@@ -6,8 +6,10 @@ description: |
 oneOf:
   - $ref: invitation-project-member.yaml
   - $ref: invitation-team-member.yaml
+  - $ref: invitation-user-activation.yaml
 discriminator:
   propertyName: type
   mapping:
     project_member: invitation-project-member.yaml
     team_member: invitation-team-member.yaml
+    user_activation: invitation-user-activation.yaml

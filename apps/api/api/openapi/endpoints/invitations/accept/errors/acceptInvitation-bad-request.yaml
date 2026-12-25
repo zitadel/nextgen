@@ -5,14 +5,18 @@ content:
     schema:
       oneOf:
         - $ref: '../../../../components/schemas/errors/evt-invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/inv-redeem_via_flow.yaml'
         - $ref: '../../../../components/schemas/errors/req-invalid.yaml'
       discriminator:
         propertyName: code
         mapping:
           evt.invalid: '../../../../components/schemas/errors/evt-invalid.yaml'
+          inv.redeem_via_flow: '../../../../components/schemas/errors/inv-redeem_via_flow.yaml'
           req.invalid: '../../../../components/schemas/errors/req-invalid.yaml'
     examples:
       evt.invalid:
         $ref: '../../../../components/examples/errors/evt-invalid.yaml'
+      inv.redeem_via_flow:
+        $ref: '../../../../components/examples/errors/inv-redeem_via_flow.yaml'
       req.invalid:
         $ref: '../../../../components/examples/errors/req-invalid.yaml'

@@ -119,8 +119,9 @@ tools, one tool per operation ([ADR 092](../adrs/092-mcp-server.md)).
 - A tool that deletes, revokes, rolls back or deploys asks the person at the
   client to confirm first. A client that speaks a protocol revision before
   `2026-07-28` cannot be asked, and gets an error result that says nothing was
-  sent. `cancelInvitation` is the exception: it is sent without the question,
-  so that any client can end an invitation's link.
+  sent. `cancelInvitation` and `cancelPlatformInvitation` are the exception:
+  they are sent without the question, so that any client can end an
+  invitation's link.
 - The tools are built on the first request that carries a credential the
   server accepts, so a server no agent connects to pays nothing for them.
 - With `oauth.enabled` on a server with a platform project, the endpoint
