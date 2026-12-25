@@ -9,7 +9,16 @@ import type { ClaimOutcome } from "@/features/claim/api";
  * The screen for one completion outcome. Every branch is a state the contract
  * enumerates (`claim/complete` in the OpenAPI source), not an exception.
  */
-export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; retry: () => void }) {
+export function ClaimOutcomeCard({
+  outcome,
+  projectId,
+  retry,
+}: {
+  outcome: ClaimOutcome;
+  /** The project the link claims: the console opens on it. */
+  projectId: string;
+  retry: () => void;
+}) {
   switch (outcome.kind) {
     case "claimed":
       return (
@@ -19,7 +28,9 @@ export function ClaimOutcomeCard({ outcome, retry }: { outcome: ClaimOutcome; re
             with your team.
           </p>
           <Button asChild className="mx-auto w-fit">
-            <Link to="/">Open the console</Link>
+            <Link to="/" search={{ project: projectId }}>
+              Open the console
+            </Link>
           </Button>
         </StandaloneMessage>
       );

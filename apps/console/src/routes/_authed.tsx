@@ -39,13 +39,13 @@ import {
  * Settings, the profile) always hold the root, so going up never leaves a
  * project selected that the bar does not name. For anyone without the
  * platform, a screen opened without a selection is redirected to itself with
- * the default one, so a single-project person gets it wherever they arrive.
- * With no default — several projects to choose from — an unscoped screen
- * renders as it is, and one declaring `staticData.scope: "project"` goes to
- * Projects, carrying the requested location in `?next=` so choosing a project
- * ends there. The landing, `/`, is a project's Overview, and the root's home
- * is Projects: arriving at the root goes on as with nothing selected, so a
- * single project is still opened, and otherwise Projects.
+ * the default one: their only project, or with several the one they opened
+ * last in this browser. With no default an unscoped screen renders as it is,
+ * and one declaring `staticData.scope: "project"` goes to Projects, carrying
+ * the requested location in `?next=` so choosing a project ends there. The
+ * landing, `/`, is a project's Overview, and the root's home is Projects:
+ * arriving at the root goes on as with nothing selected, so the default
+ * project is still opened, and otherwise Projects.
  *
  * The layout also renders the `AppShell` (moved here from `__root` so the
  * login screen stays shell-less) and feeds it the signed-in identity from the
@@ -99,7 +99,11 @@ export const Route = createFileRoute("/_authed")({
       if (!landing && root && knownPlatformAccess() === root) {
         throw redirect({ ...here, search: leaf.search });
       }
-      const project = await resolveDefaultProjectScope();
+      // Someone who may act on the platform lands at its root: the project
+      // they opened last is theirs to pick from the bar.
+      const project = await resolveDefaultProjectScope(
+        root ? undefined : (session.user_id ?? undefined),
+      );
       if (project) {
         throw redirect({ ...here, search: { ...leaf.search, project } });
       }
