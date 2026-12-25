@@ -245,7 +245,7 @@ func TestRequestEvent_NamesTheTargetProject(t *testing.T) {
 				SessionID: new("session-1"),
 			}, nil).AnyTimes()
 			pool := servicemocks.NewMockPool(ctrl)
-			pool.EXPECT().Statements().Return(gateStatements{stubAuthzStmts: stubAuthzStmts{allowCheck: new(false), foothold: new(false), operator: true}}).AnyTimes()
+			pool.EXPECT().Statements().Return(gateStatements{allowCheck: new(false), foothold: new(false), operator: true}).AnyTimes()
 			projects := servicemocks.NewMockProjectService(ctrl)
 			projects.EXPECT().Get(gomock.Any(), "proj_customer", gomock.Any()).Return(&domain.Project{ID: "proj_customer"}, nil).AnyTimes()
 			srv, err := api.NewServer(&Handler{pool: service.NewPool(pool), projectService: projects},
