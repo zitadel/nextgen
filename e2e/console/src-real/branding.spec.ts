@@ -30,6 +30,34 @@ test("previews the project's own login beside the settings", async ({ page, zita
   await expectNoErrorBoundary(page);
 });
 
+test("keeps a template that fills the window inside the preview", async ({
+  page,
+  zitadel,
+  seed,
+}) => {
+  await signIn(page, zitadel, await seed.user());
+  // The template comes with the flow, so it goes into that answer and the instance stays as it was.
+  await page.route(/\/flows$/, async (route) => {
+    const response = await route.fetch();
+    const flow = await response.json();
+    const liquid_template =
+      '<div style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 9999">Everywhere</div>{% mandatory_gates %}';
+    await route.fulfill({ response, json: { ...flow, branding: { liquid_template } } });
+  });
+
+  await page.goto("/branding");
+  await expect(page.locator("zitadel-login").getByText("Everywhere")).toBeVisible();
+
+  // A trial click checks that nothing lies over the element, and does not click.
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  await nav.getByRole("link", { name: "Branding" }).click({ trial: true });
+  await page.getByRole("heading", { name: "Branding", level: 1 }).click({ trial: true });
+  await page.getByLabel("Previewed state").click({ trial: true });
+  await page.getByRole("region", { name: "Branding" }).getByText("Radius").click({ trial: true });
+
+  await expectNoErrorBoundary(page);
+});
+
 test("is reached from the sidebar, beside the flows it brands", async ({ page, zitadel, seed }) => {
   await signIn(page, zitadel, await seed.user());
 
