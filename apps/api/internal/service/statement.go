@@ -1180,6 +1180,11 @@ type ConsentStatements interface {
 	// unknown or another person's is left as it is and returns a
 	// [database.NoRowFoundError].
 	RevokeConsent(ctx context.Context, projectID, userID, id string) (*domain.Consent, error)
+	// EndClientGrants deletes every refresh grant clientID holds for userID,
+	// and every authorization request of the client for userID whose code is
+	// not redeemed yet, and returns how many refresh grants ended. The
+	// consent stays. A client that holds nothing is no error.
+	EndClientGrants(ctx context.Context, projectID, userID, clientID string) (grants int64, err error)
 	// EndUserGrants deletes every consent and refresh grant of userID, and
 	// every authorization request for userID whose code is not redeemed
 	// yet, whichever client holds it: a client that never asked for consent

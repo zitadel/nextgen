@@ -30,7 +30,7 @@ const maxDeploymentIDLength = 64
 type RefreshStore interface {
 	Open(ctx context.Context, projectID, sealed string) (*domain.RefreshToken, error)
 	Refresh(ctx context.Context, input service.RefreshInput) (service.IssuedTokens, error)
-	Revoke(ctx context.Context, token *domain.RefreshToken) error
+	Revoke(ctx context.Context, token *domain.RefreshToken, reason string) error
 }
 
 // VerifyClient finds the client of a token request and authenticates it: a
@@ -131,6 +131,17 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	}
 	doc, err := s.tokenClientDocument(ctx, projectID, deploymentID, r.Data.ClientID, r.Data.ClientSecret, refused)
 	if err != nil {
+		// ADR 082 (amendment of 2026-12-03): the grant ends with the refusal,
+		// so a client that is admitted again asks the person again.
+		if grantType == oidc.GrantTypeRefreshToken && refreshing != nil && refreshing.ClientID == r.Data.ClientID && shutOut(r.Data.ClientID, err) {
+			// The request changes the project's data, so its request.api is
+			// written to the project, as an authenticated client's is.
+			audit.BindPublicRequest(ctx, projectID, "", "")
+			audit.BindPublicClient(ctx, r.Data.ClientID)
+			if err := s.endGrant(ctx, refreshing, domain.AuthTokenRevokedReasonClientNotAdmitted); err != nil {
+				return nil, err
+			}
+		}
 		return nil, err
 	}
 	c := newClient(r.Data.ClientID, doc)
@@ -142,6 +153,15 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	audit.BindPublicClient(ctx, r.Data.ClientID)
 	c.refreshing = refreshing
 	return c, nil
+}
+
+// shutOut reports whether err says the project does not admit a client with
+// a metadata document. A document that is gone, broken or cannot be fetched
+// may return, and a client of an application that the release does not serve
+// may be served by the next one: both are refused and keep their grants.
+func shutOut(clientID string, err error) bool {
+	return domain.IsClientDocumentID(clientID) &&
+		(errors.Is(err, domain.ErrClientDocumentNotAdmitted()) || errors.Is(err, domain.ErrApplicationClientNotFound()))
 }
 
 // tokenClientDocument resolves the client of a token request once. Without
