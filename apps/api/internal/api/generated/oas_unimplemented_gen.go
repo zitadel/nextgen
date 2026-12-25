@@ -3113,7 +3113,8 @@ func (UnimplementedHandler) ListDeployments(ctx context.Context, params ListDepl
 // One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 // sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 // `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -3504,7 +3505,8 @@ func (UnimplementedHandler) ListPlatformDeployments(ctx context.Context, params 
 // One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 // sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 // `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,

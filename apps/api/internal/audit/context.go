@@ -40,10 +40,9 @@ type ActorContext struct {
 	SessionID      *string
 	RequestID      *string
 	Authenticated  bool
-	// Client is the visitor an application's server signs in, when it named
-	// one ([BindClient]). It replaces the request's own client, which is that
-	// server.
-	Client *domain.EventClientMetadata
+	// Visitor is whom an application's server signs in, as that server named
+	// them ([BindVisitor]).
+	Visitor *domain.EventClientMetadata
 }
 
 // authorizationMark holds the path that authorized a request when it was not
@@ -117,21 +116,21 @@ func BindPublicClient(ctx context.Context, clientID string) {
 	slot.ClientID = clientID
 }
 
-// BindClient names the visitor an application's server acts for, whose address
-// and browser the request event then carries in place of the server's. The
-// caller proved it is the project, so the values are its own claim about its
-// own visitor. No-op when all are empty or there is no slot.
-func BindClient(ctx context.Context, ip, userAgent, origin string) {
-	client := domain.EventClientMetadata{
+// BindVisitor names the visitor an application's server acts for. The request
+// event carries them beside its client, which is that server: the caller proved
+// it is the project, but what it says about its visitor stays its own claim.
+// No-op when all are empty or there is no slot.
+func BindVisitor(ctx context.Context, ip, userAgent, origin string) {
+	visitor := domain.EventClientMetadata{
 		IP:        printable(ip),
 		UserAgent: boundHeader(printable(userAgent), maxEventUserAgentBytes),
 		Origin:    boundHeader(origin, maxEventOriginBytes),
 	}
 	slot, ok := ActorSlotFromContext(ctx)
-	if !ok || client == (domain.EventClientMetadata{}) {
+	if !ok || visitor == (domain.EventClientMetadata{}) {
 		return
 	}
-	slot.Client = &client
+	slot.Visitor = &visitor
 }
 
 // BindFlow names the login flow of a request that names none itself: the

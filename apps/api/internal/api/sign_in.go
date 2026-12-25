@@ -90,8 +90,8 @@ func (h Handler) CreateSignUp(ctx context.Context, req *api.CreateSignUpRequest,
 }
 
 // beginAppSignIn holds the call to the secret's project, puts the release that
-// serves the login page's origin on the context, and names the visitor, not
-// the application's server, as the client of the request's event.
+// serves the login page's origin on the context, and names the visitor on the
+// request's event.
 func (h Handler) beginAppSignIn(ctx context.Context, projectID api.ProjectID, rawOrigin api.AppOrigin, client api.OptSignInClient) (context.Context, string, error) {
 	scopeCtx, ok := GetScopeContext(ctx)
 	if !ok {
@@ -113,7 +113,7 @@ func (h Handler) beginAppSignIn(ctx context.Context, projectID api.ProjectID, ra
 	if err != nil {
 		return ctx, "", err
 	}
-	audit.BindClient(ctx, client.Value.IP.Or(""), client.Value.UserAgent.Or(""), origin)
+	audit.BindVisitor(ctx, client.Value.IP.Or(""), client.Value.UserAgent.Or(""), origin)
 	ctx, err = h.resolveRuntime(ctx, string(projectID), origin)
 	return ctx, origin, err
 }
