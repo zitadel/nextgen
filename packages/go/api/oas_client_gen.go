@@ -321,8 +321,8 @@ type Invoker interface {
 	// `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 	// returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 	//
-	// These calls run on your server: they take the project secret, and answer the publishable key with
-	// `401`.
+	// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+	// publishable key with `401`. `exchangeHandoff` takes either key.
 	//
 	// The project comes from the project secret. A body `project_id` that names another project answers
 	// `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
@@ -661,8 +661,8 @@ type Invoker interface {
 	// `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 	// returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 	//
-	// These calls run on your server: they take the project secret, and answer the publishable key with
-	// `401`.
+	// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+	// publishable key with `401`. `exchangeHandoff` takes either key.
 	//
 	// The project comes from the project secret. A body `project_id` that names another project answers
 	// `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
@@ -6964,8 +6964,8 @@ func (c *Client) sendCompleteUserPasskeyRegistration(ctx context.Context, reques
 // `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 // returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 //
-// These calls run on your server: they take the project secret, and answer the publishable key with
-// `401`.
+// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+// publishable key with `401`. `exchangeHandoff` takes either key.
 //
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
@@ -8736,8 +8736,8 @@ func (c *Client) sendCreatePlatformAdmin(ctx context.Context, request *CreatePla
 // `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 // returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 //
-// These calls run on your server: they take the project secret, and answer the publishable key with
-// `401`.
+// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+// publishable key with `401`. `exchangeHandoff` takes either key.
 //
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
