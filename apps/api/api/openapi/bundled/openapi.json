@@ -58895,6 +58895,9 @@
                   "$ref": "#/components/schemas/conn-issuer_taken"
                 },
                 {
+                  "$ref": "#/components/schemas/sch-already_exists"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 }
               ],
@@ -58904,6 +58907,7 @@
                   "app.registered": "#/components/schemas/app-registered",
                   "app.revision_conflict": "#/components/schemas/app-revision_conflict",
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
+                  "sch.already_exists": "#/components/schemas/sch-already_exists",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict"
                 }
               }
@@ -58917,6 +58921,9 @@
               },
               "conn.issuer_taken": {
                 "$ref": "#/components/examples/conn-issuer_taken"
+              },
+              "sch.already_exists": {
+                "$ref": "#/components/examples/sch-already_exists"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"

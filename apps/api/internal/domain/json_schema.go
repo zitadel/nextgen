@@ -207,6 +207,15 @@ const (
 	// client's per-request timeout into sequential waits (#1114).
 	DefaultJSONSchemaResolveTimeout = 30 * time.Second
 
+	// maxSchemaDocuments and maxSchemaBytes are the limits of [CheckSchemaSize].
+	maxSchemaDocuments = 50
+	maxSchemaBytes     = 256 << 10
+
+	// The cache counts schemas, whatever their size, so those of more than
+	// largeSchemaBytes have one of their own with room for cachedLargeSchemas.
+	largeSchemaBytes   = 8 << 10
+	cachedLargeSchemas = 16
+
 	// jsonSchemaResolverCacheKeySep separates project ID and schema URL in [JSONSchemaResolverCacheKey].
 	// Project IDs must not contain this rune (true for typical IDs).
 	jsonSchemaResolverCacheKeySep = "\x00"
@@ -244,12 +253,15 @@ func jsonSchemaResolverCacheKey(projectID, schemaURL string) string {
 
 // JSONSchemaResolver retrieves JSON schemas by their URL recursively,
 // starting from the given schema URL and following all references in the schema.
-// It caches resolved schemas in memory and uses a [JSONSchemaStore] to load and
-// persist them for future use.
+// It uses a [JSONSchemaStore] to load and persist them, and may keep resolved
+// schemas in memory.
 type JSONSchemaResolver struct {
 	// cache of fully resolved JSON schemas,
-	// keyed by projectID and schemaURL
-	cache           *lru.TwoQueueCache[string, *jsonschema.Schema]
+	// keyed by projectID and schemaURL; nil for a resolver that ingests, whose
+	// schemas are not stored yet
+	cache *lru.TwoQueueCache[string, *jsonschema.Schema]
+	// largeCache is the cache of schemas of more than largeSchemaBytes.
+	largeCache      *lru.Cache[string, *jsonschema.Schema]
 	maxResolveDepth int
 	resolveTimeout  time.Duration
 	httpClient      *http.Client
@@ -259,17 +271,19 @@ type JSONSchemaResolver struct {
 	builtinBases BuiltinSchemaBases
 }
 
-// NewJSONSchemaResolver wires a resolver with an LRU cache, resolve limits,
+// NewJSONSchemaResolver wires a resolver with an optional LRU cache, resolve limits,
 // an optional HTTP client for ingestion, and an optional builtinPublicBase URL.
+// Without a cache it compiles a schema each time, as a resolver must whose
+// schemas may not be stored in the end.
 // When builtinPublicBase is non-nil, schema URLs under that prefix, or under one
 // of the other [KnownBuiltinSchemaBases], are loaded from embedded templates
 // instead of the database; they are not persisted via [JSONSchemaStore.CreateJSONSchema].
 // No URL under those bases is ever fetched over HTTP.
 // Persistence is supplied per [JSONSchemaResolver.Resolve] call via [JSONSchemaStore].
 // resolveTimeout bounds one whole [JSONSchemaResolver.Resolve] call including
-// every $ref fetch; 0 means [DefaultJSONSchemaResolveTimeout]. Response size
-// limits are the httpClient's job (MaxBodySize when built from
-// [httputil.ClientConfig]).
+// every $ref fetch; 0 means [DefaultJSONSchemaResolveTimeout]. [CheckSchemaSize]
+// limits a schema with everything it refers to; the size of one response is the
+// httpClient's job (MaxBodySize when built from [httputil.ClientConfig]).
 func NewJSONSchemaResolver(
 	cache *lru.TwoQueueCache[string, *jsonschema.Schema],
 	maxResolveDepth int,
@@ -277,9 +291,6 @@ func NewJSONSchemaResolver(
 	httpClient *http.Client,
 	builtinPublicBase *url.URL,
 ) *JSONSchemaResolver {
-	if cache == nil {
-		panic("cache is required")
-	}
 	if maxResolveDepth == 0 {
 		maxResolveDepth = DefaultMaxJSONSchemaResolveDepth
 	}
@@ -290,8 +301,13 @@ func NewJSONSchemaResolver(
 	if builtinPublicBase != nil {
 		bases = BuiltinSchemaBasesFor(builtinPublicBase.String())
 	}
+	largeCache, err := lru.New[string, *jsonschema.Schema](cachedLargeSchemas)
+	if err != nil {
+		panic(err)
+	}
 	return &JSONSchemaResolver{
 		cache:           cache,
+		largeCache:      largeCache,
 		maxResolveDepth: maxResolveDepth,
 		resolveTimeout:  resolveTimeout,
 		httpClient:      httpClient,
@@ -312,8 +328,13 @@ func (r *JSONSchemaResolver) Resolve(
 	rootSchema []byte,
 ) (*jsonschema.Schema, error) {
 	cacheKey := jsonSchemaResolverCacheKey(projectID, schemaURL)
-	if schema, ok := r.cache.Get(cacheKey); ok {
-		return schema, nil
+	if r.cache != nil {
+		if schema, ok := r.cache.Get(cacheKey); ok {
+			return schema, nil
+		}
+		if schema, ok := r.largeCache.Get(cacheKey); ok {
+			return schema, nil
+		}
 	}
 	// One envelope over the whole $ref chain: without it, resolve depth
 	// multiplies the egress client's per-request timeout into sequential
@@ -324,7 +345,7 @@ func (r *JSONSchemaResolver) Resolve(
 		ctx, cancel = context.WithTimeout(ctx, r.resolveTimeout)
 		defer cancel()
 	}
-	schema, err := r.resolveRecursively(ctx, store, projectID, schemaURL, 0, rootSchema, nil)
+	schema, size, err := r.resolveRecursively(ctx, store, projectID, schemaURL, 0, rootSchema, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -343,10 +364,24 @@ func (r *JSONSchemaResolver) Resolve(
 	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= 0 {
 		return nil, context.DeadlineExceeded
 	}
-	r.cache.Add(cacheKey, schema)
+	switch {
+	case r.cache == nil:
+	case size > largeSchemaBytes:
+		r.largeCache.Add(cacheKey, schema)
+	default:
+		r.cache.Add(cacheKey, schema)
+	}
 	return schema, nil
 }
 
+// Timeout is how long one [JSONSchemaResolver.Resolve] may take to fetch. A
+// caller that resolves several schemas for one request gives them this long
+// together.
+func (r *JSONSchemaResolver) Timeout() time.Duration {
+	return r.resolveTimeout
+}
+
+// resolveRecursively also returns the size of all documents it compiled.
 func (r *JSONSchemaResolver) resolveRecursively(
 	ctx context.Context,
 	store JSONSchemaStore,
@@ -355,7 +390,7 @@ func (r *JSONSchemaResolver) resolveRecursively(
 	depth int,
 	schemaData []byte,
 	cache map[string]*jsonschema.Schema,
-) (*jsonschema.Schema, error) {
+) (_ *jsonschema.Schema, size int, _ error) {
 	// this cache is used for resolved schemas during recursive resolution;
 	// if a schema is referenced again or self-referenced,
 	// the already-resolved schema is returned, preventing infinite recursion.
@@ -364,32 +399,57 @@ func (r *JSONSchemaResolver) resolveRecursively(
 	}
 	// The jsonschema library flattens loader errors into strings, so a typed
 	// fetch error (fetch_denied, fetch_timeout, ...) raised while chasing a
-	// $ref would not survive schema.Resolve. Capture the first one and prefer
-	// it over the flattened wrapper.
+	// $ref would not survive schema.Resolve. Capture the first one, prefer it
+	// over the flattened wrapper, and load nothing after it.
 	var loadErr error
-	loader := func(url string) ([]byte, error) {
-		data, err := r.loadSchemaPayload(ctx, store, projectID, url)
-		if err != nil && loadErr == nil {
-			loadErr = err
+	documents := 0
+	count := func(url string, data []byte) error {
+		documents++
+		size += len(data)
+		return CheckSchemaSize(url, documents, size)
+	}
+	if len(schemaData) > 0 {
+		if err := count(schemaURL, schemaData); err != nil {
+			return nil, 0, err
 		}
-		return data, err
+	}
+	loader := func(url string) (data []byte, _ error) {
+		if loadErr == nil {
+			data, loadErr = r.loadSchemaPayload(ctx, store, projectID, url)
+		}
+		if loadErr == nil {
+			loadErr = count(url, data)
+		}
+		return data, loadErr
 	}
 	schema, err := compileSchema(schemaURL, schemaData, depth, r.maxResolveDepth, cache, loader)
 	if err != nil {
 		if loadErr != nil {
 			if domErr, ok := errors.AsType[Error](loadErr); ok {
-				return nil, domErr
+				return nil, 0, domErr
 			}
 			// A nested lookup that observed the envelope's deadline must
 			// stay recognizable too, or the service reports internal
 			// instead of a timeout.
 			if errors.Is(loadErr, context.DeadlineExceeded) {
-				return nil, loadErr
+				return nil, 0, loadErr
 			}
 		}
-		return nil, err
+		return nil, 0, err
 	}
-	return schema, nil
+	return schema, size, nil
+}
+
+// CheckSchemaSize limits a schema together with every document it refers to,
+// and what one request fetches. schemaURL is the document that went over the
+// limit.
+func CheckSchemaSize(schemaURL string, documents, size int) error {
+	if documents <= maxSchemaDocuments && size <= maxSchemaBytes {
+		return nil
+	}
+	return ErrJSONSchemaFetchTooLarge().
+		WithMessage(fmt.Sprintf("a schema and the documents it refers to may be at most %d documents and %d bytes together", maxSchemaDocuments, maxSchemaBytes)).
+		WithDetails(SchemaFetchDetails{URL: redactSchemaURL(schemaURL)})
 }
 
 func (r *JSONSchemaResolver) loadSchemaPayload(ctx context.Context, store JSONSchemaStore, projectID, schemaURL string) ([]byte, error) {

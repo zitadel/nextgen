@@ -4,8 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"go.uber.org/mock/gomock"
@@ -33,7 +37,8 @@ func newMockedSchemaServiceWithPool(
 	pool := servicemocks.NewMockStatementPool(ctrl)
 	statements := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(statements).AnyTimes()
-	return service.NewSchemaService(service.NewPool(pool), nil, validator, testSchemaBases), statements, pool
+	resolver := domain.NewJSONSchemaResolver(nil, 0, 0, nil, nil)
+	return service.NewSchemaService(service.NewPool(pool), resolver, validator, testSchemaBases), statements, pool
 }
 
 // testSchemaBases is the built-in schema namespace the schema service tests
@@ -413,28 +418,82 @@ func TestResolveSchemaError_MapsUnavailable(t *testing.T) {
 	require.ErrorIs(t, err, domain.ErrUnavailable())
 }
 
-func TestRecordingSchemaStore_EmitsSchemaCreated(t *testing.T) {
+// The documents of a schema are fetched first and stored in one transaction
+// after that. Another request may store one of them in between, which is fine
+// when it is the same document.
+func TestSchemaService_CreateSchemaByUrlFetchesBeforeTheTransaction(t *testing.T) {
 	t.Parallel()
-	ctrl := gomock.NewController(t)
-	stmts := servicemocks.NewMockAllStatements(ctrl)
-	objectType := "human-user"
-	schema := &domain.JSONSchema{
-		ProjectID:  "proj_1",
-		URL:        "https://schemas.example.com/schemas/user.json",
-		Kind:       domain.JSONSchemaKindUserSchema,
-		ObjectType: &objectType,
-		Schema:     []byte(`{}`),
-	}
-	var events []*domain.Event
-	stmts.EXPECT().CreateJSONSchema(gomock.Any(), schema).Return(nil)
-	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
-		events = append(events, ev)
-		return nil
-	})
 
-	require.NoError(t, service.EmitThroughRecordingSchemaStoreForTest(t.Context(), stmts, schema))
-	require.Len(t, events, 1)
-	assert.Equal(t, domain.EventTypeSchemaCreated, events[0].EventType)
-	require.NotNil(t, events[0].EntityID)
-	assert.Equal(t, schema.URL, *events[0].EntityID)
+	const projectID = "proj_1"
+	const document = `{"$schema":"https://json-schema.org/draft/2020-12/schema"}`
+	var inTransaction atomic.Bool
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.False(t, inTransaction.Load(), "%s was fetched inside the transaction", r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/root.json" {
+			_, _ = fmt.Fprintf(w, `{"$schema":"https://json-schema.org/draft/2020-12/schema","allOf":[{"$ref":"http://%[1]s/new.json"},{"$ref":"http://%[1]s/raced.json"}]}`, r.Host)
+			return
+		}
+		_, _ = w.Write([]byte(document))
+	}))
+	t.Cleanup(origin.Close)
+
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockStatementPool(ctrl)
+	statements := servicemocks.NewMockAllStatements(ctrl)
+	tx := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+	pool.EXPECT().Statements().Return(statements).AnyTimes()
+	tx.EXPECT().Statements().Return(statements).AnyTimes()
+	var stored, announced []string
+	racedDocument, conflicts := document, 0
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+			stored, announced = nil, nil
+			if conflicts > 0 {
+				conflicts--
+				return new(database.IntegrityViolationError)
+			}
+			inTransaction.Store(true)
+			defer inTransaction.Store(false)
+			return fn(ctx, tx)
+		}).AnyTimes()
+	statements.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, schemaURL string) (*domain.JSONSchema, error) {
+			// Another request stored this one while the documents were fetched.
+			raced := inTransaction.Load() && schemaURL == origin.URL+"/raced.json"
+			if raced || slices.Contains(stored, schemaURL) {
+				return &domain.JSONSchema{ProjectID: projectID, URL: schemaURL, Schema: []byte(racedDocument)}, nil
+			}
+			return nil, database.NewNoRowFoundError(nil)
+		}).AnyTimes()
+	statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, schema *domain.JSONSchema) error {
+			stored = append(stored, schema.URL)
+			return nil
+		}).AnyTimes()
+	statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, event *domain.Event) error {
+			assert.Equal(t, domain.EventTypeSchemaCreated, event.EventType)
+			announced = append(announced, *event.EntityID)
+			return nil
+		}).AnyTimes()
+
+	resolver := domain.NewJSONSchemaResolver(nil, 0, 0, origin.Client(), nil)
+	svc := service.NewSchemaService(service.NewPool(pool), resolver, nil, testSchemaBases)
+	publish := func() (*domain.JSONSchema, error) {
+		return svc.CreateSchemaByUrl(t.Context(), service.CreateSchemaByURLInput{ProjectID: projectID, URL: mustURL(t, origin.URL+"/root.json")})
+	}
+	for conflicts = range 2 {
+		stored = nil
+		schema, err := publish()
+		require.NoError(t, err)
+		assert.Equal(t, origin.URL+"/root.json", schema.URL)
+		assert.Equal(t, []string{origin.URL + "/root.json", origin.URL + "/new.json"}, stored)
+		assert.Equal(t, stored, announced)
+	}
+
+	stored, conflicts = nil, 0
+	racedDocument = `{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}`
+	_, err := publish()
+	require.ErrorIs(t, err, domain.ErrJSONSchemaAlreadyExists())
 }

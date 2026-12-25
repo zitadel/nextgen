@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
-	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -82,9 +82,16 @@ func (s *SchemaService) CreateSchema(ctx context.Context, input CreateSchemaInpu
 	if err != nil {
 		return nil, err
 	}
+	pending := &pendingSchemas{JSONSchemaStore: s.v2Pool.Statements()}
+	if err := s.fetchSchema(ctx, pending, model.ProjectID, model.URL, model.Schema); err != nil {
+		return nil, err
+	}
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		return s.createSchema(ctx, tx.Statements(), model)
+		if err := s.createSchema(ctx, tx.Statements(), model); err != nil {
+			return err
+		}
+		return s.storeFetched(ctx, tx.Statements(), pending)
 	})
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -124,9 +131,9 @@ func (s *SchemaService) prepareSchema(input CreateSchemaInput) (*domain.JSONSche
 	return model, nil
 }
 
-// createSchema inserts a prepared schema and emits its event on stmts.
-// Callers that open their own transaction (CreateSchema, ReleaseService.Build)
-// share this write path.
+// createSchema inserts a schema and emits its event on stmts. Callers that open
+// their own transaction (CreateSchema, ReleaseService.Build) share this write
+// path, and store what the schema refers to beside it ([SchemaService.storeFetched]).
 func (s *SchemaService) createSchema(ctx context.Context, stmts AllStatements, model *domain.JSONSchema) error {
 	if err := stmts.CreateJSONSchema(ctx, model); err != nil {
 		if _, ok := errors.AsType[*database.IntegrityViolationError](err); ok {
@@ -137,20 +144,7 @@ func (s *SchemaService) createSchema(ctx context.Context, stmts AllStatements, m
 		return domain.ErrInternal(err).WithMessage("failed to create schema in database")
 	}
 
-	// Pass the just-created payload so Resolve does not re-load (or HTTP-refetch
-	// and re-insert) the same URL inside this transaction — Spanner can surface
-	// the duplicate as a commit-time AlreadyExists otherwise.
-	if _, err := s.schemaResolver.Resolve(ctx, recordingSchemaStore{stmts}, model.ProjectID, model.URL, model.Schema); err != nil {
-		return resolveSchemaError(err)
-	}
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
-		Type:       domain.EventTypeSchemaCreated,
-		Category:   domain.EventCategoryAdmin,
-		ProjectID:  model.ProjectID,
-		EntityType: "json_schema",
-		EntityID:   model.URL,
-		Payload:    domain.SchemaCreatedPayloadSnapshot(model),
-	})
+	return emitSchemaCreated(ctx, stmts, model)
 }
 
 // classifyCreateConflict tells the two unique constraints on json_schemas apart.
@@ -185,7 +179,7 @@ func resolveSchemaError(err error) error {
 	case domain.ErrJSONSchemaFetchDenied().Code:
 		return domain.ErrJSONSchemaFetchDenied().WithDetails(de.Details).WithParent(de.Parent)
 	case domain.ErrJSONSchemaFetchTooLarge().Code:
-		return domain.ErrJSONSchemaFetchTooLarge().WithDetails(de.Details).WithParent(de.Parent)
+		return domain.ErrJSONSchemaFetchTooLarge().WithMessage(de.Message).WithDetails(de.Details).WithParent(de.Parent)
 	case domain.ErrJSONSchemaFetchTooManyRedirects().Code:
 		return domain.ErrJSONSchemaFetchTooManyRedirects().WithDetails(de.Details).WithParent(de.Parent)
 	case domain.ErrJSONSchemaFetchDowngrade().Code:
@@ -219,9 +213,19 @@ func (s *SchemaService) CreateSchemaByUrl(ctx context.Context, input CreateSchem
 		return nil, domain.ErrInternal(err).WithMessage("failed to get schema from database")
 	}
 
-	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		return s.createSchemaByURL(ctx, tx.Statements(), input.ProjectID, strURI)
-	})
+	pending := &pendingSchemas{JSONSchemaStore: s.v2Pool.Statements()}
+	if err := s.fetchSchema(ctx, pending, input.ProjectID, strURI, nil); err != nil {
+		return nil, err
+	}
+	store := func(ctx context.Context, tx Statementer[AllStatements]) error {
+		return s.storeFetched(ctx, tx.Statements(), pending)
+	}
+	err = s.v2Pool.Transaction(ctx, store)
+	if _, ok := errors.AsType[*database.IntegrityViolationError](err); ok {
+		// Another request stored one of the documents at the same moment. The
+		// second time it is found.
+		err = s.v2Pool.Transaction(ctx, store)
+	}
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {
 			return nil, de
@@ -232,31 +236,89 @@ func (s *SchemaService) CreateSchemaByUrl(ctx context.Context, input CreateSchem
 	return s.v2Pool.Statements().GetJSONSchemaByID(ctx, input.ProjectID, strURI)
 }
 
-// createSchemaByURL resolves and stores a schema-url entry on stmts.
-func (s *SchemaService) createSchemaByURL(ctx context.Context, stmts AllStatements, projectID, schemaURL string) error {
-	_, err := s.schemaResolver.Resolve(ctx, recordingSchemaStore{stmts}, projectID, schemaURL, nil)
-	if err != nil {
+// pendingSchemas is the store that a request's schemas are fetched into before
+// the transaction that writes them. It reads what was fetched and what the
+// project holds.
+type pendingSchemas struct {
+	domain.JSONSchemaStore
+	fetched []*domain.JSONSchema
+	// fetchedBytes is the size of the fetched documents.
+	fetchedBytes int
+	// full is the refusal once they are over the limit: nothing more is
+	// fetched for the request.
+	full error
+	// deadline is when fetching ends, set by the first fetch.
+	deadline time.Time
+}
+
+// GetJSONSchemaByID implements [domain.JSONSchemaStore].
+func (p *pendingSchemas) GetJSONSchemaByID(ctx context.Context, projectID, schemaID string) (*domain.JSONSchema, error) {
+	for _, schema := range p.fetched {
+		if schema.URL == schemaID {
+			return schema, nil
+		}
+	}
+	return p.JSONSchemaStore.GetJSONSchemaByID(ctx, projectID, schemaID)
+}
+
+// CreateJSONSchema implements [domain.JSONSchemaStore].
+func (p *pendingSchemas) CreateJSONSchema(_ context.Context, schema *domain.JSONSchema) error {
+	p.fetched = append(p.fetched, schema)
+	p.fetchedBytes += len(schema.Schema)
+	p.full = domain.CheckSchemaSize(schema.URL, len(p.fetched), p.fetchedBytes)
+	return p.full
+}
+
+// fetchSchema fetches into pending what the project does not hold yet of a
+// schema: its document, unless the caller has it, and every document it refers
+// to. It must run outside a transaction.
+func (s *SchemaService) fetchSchema(ctx context.Context, pending *pendingSchemas, projectID, schemaURL string, document []byte) error {
+	if pending.full != nil {
+		return resolveSchemaError(pending.full)
+	}
+	if pending.deadline.IsZero() {
+		pending.deadline = time.Now().Add(s.schemaResolver.Timeout())
+	}
+	ctx, cancel := context.WithDeadline(ctx, pending.deadline)
+	defer cancel()
+	if _, err := s.schemaResolver.Resolve(ctx, pending, projectID, schemaURL, document); err != nil {
 		return resolveSchemaError(err)
+	}
+	return nil
+}
+
+// storeFetched writes the documents that were fetched into pending. One that
+// another request stored in the meantime must be the same document, because
+// the schema was checked with the fetched one.
+func (s *SchemaService) storeFetched(ctx context.Context, stmts AllStatements, pending *pendingSchemas) error {
+	for _, schema := range pending.fetched {
+		stored, err := stmts.GetJSONSchemaByID(ctx, schema.ProjectID, schema.URL)
+		if err == nil {
+			if same, err := domain.JSONEqual(stored.Schema, schema.Schema); err != nil || !same {
+				return domain.ErrJSONSchemaAlreadyExists().WithParent(err).WithDetails(fmt.Sprintf("another document was stored as %q in the meantime", schema.URL))
+			}
+			continue
+		}
+		if _, missing := errors.AsType[*database.NoRowFoundError](err); !missing {
+			return domain.ErrInternal(err).WithMessage("failed to look up a fetched schema")
+		}
+		if err := s.createSchema(ctx, stmts, schema); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 // resolveOrCreateSchema reuses any existing revision of objectType whose
 // document matches (ignoring $id; preferring the newest match), otherwise
-// inserts the prepared model. When schemaURL is set, the project's copy of
-// that URL is reused or fetched.
+// inserts the prepared model.
 func (s *SchemaService) resolveOrCreateSchema(
 	ctx context.Context,
 	stmts AllStatements,
 	projectID string,
 	document []byte,
 	prepared *domain.JSONSchema,
-	schemaURL string,
 ) (*domain.JSONSchema, error) {
-	if schemaURL != "" {
-		return s.resolveOrCreateSchemaURL(ctx, stmts, projectID, schemaURL)
-	}
-
 	handle := ""
 	if prepared.ObjectType != nil {
 		handle = *prepared.ObjectType
@@ -274,12 +336,13 @@ func (s *SchemaService) resolveOrCreateSchema(
 	return prepared, nil
 }
 
-func (s *SchemaService) resolveOrCreateSchemaURL(
+// schemaByURL is the project's copy of schemaURL.
+func (s *SchemaService) schemaByURL(
 	ctx context.Context,
-	stmts AllStatements,
+	store domain.JSONSchemaGetter,
 	projectID, schemaURL string,
 ) (*domain.JSONSchema, error) {
-	existing, err := s.builtinBases.GetJSONSchema(ctx, stmts, projectID, schemaURL)
+	existing, err := s.builtinBases.GetJSONSchema(ctx, store, projectID, schemaURL)
 	if err == nil {
 		return existing, nil
 	}
@@ -289,10 +352,7 @@ func (s *SchemaService) resolveOrCreateSchemaURL(
 	if _, inNamespace := s.builtinBases.RelPath(schemaURL); inNamespace {
 		return nil, domain.ErrJSONSchemaNotFound().WithDetails(fmt.Sprintf("no schema %q in this project; URLs under the built-in schema namespace are never fetched", schemaURL))
 	}
-	if err := s.createSchemaByURL(ctx, stmts, projectID, schemaURL); err != nil {
-		return nil, err
-	}
-	return stmts.GetJSONSchemaByID(ctx, projectID, schemaURL)
+	return nil, domain.ErrJSONSchemaNotFound().WithDetails(fmt.Sprintf("no schema %q in this project", schemaURL))
 }
 
 // matchingSchemaByObjectType returns the newest revision of objectType whose
@@ -465,20 +525,4 @@ func revisionsCursor(pageToken string, latest bool) ([]byte, error) {
 		return nil, domain.ErrRequestInvalid().WithDetails("page token was issued for a different revisions mode")
 	}
 	return []byte(cursor), nil
-}
-
-// recordingSchemaStore is the store a resolve writes through: every schema
-// it stores, a document fetched by its URL or a remote $ref the document
-// names, is a schema the project did not hold before, so each writes
-// schema.created in the same transaction.
-type recordingSchemaStore struct {
-	AllStatements
-}
-
-// CreateJSONSchema implements [domain.JSONSchemaStore].
-func (s recordingSchemaStore) CreateJSONSchema(ctx context.Context, schema *domain.JSONSchema) error {
-	if err := s.AllStatements.CreateJSONSchema(ctx, schema); err != nil {
-		return err
-	}
-	return emitSchemaCreated(ctx, s.AllStatements, schema)
 }
