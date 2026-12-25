@@ -532,6 +532,7 @@ func checkLimits(limits HashLimitsConfig, cfg HasherConfig, check func(HashName,
 		}
 		return check(cfg.Algorithm,
 			bound{"cost", cost, limits.Bcrypt.MinCost, limits.Bcrypt.MaxCost},
+			bound{"cost", writtenBcryptCost(cost), limits.Bcrypt.MinCost, limits.Bcrypt.MaxCost},
 		)
 	case HashNameScrypt:
 		// r and p are not the caller's to set -- they come from passwap's
@@ -562,10 +563,12 @@ func checkLimits(limits HashLimitsConfig, cfg HasherConfig, check func(HashName,
 		if use512 {
 			return check(cfg.Algorithm,
 				bound{"rounds", rounds, limits.Sha2.MinSha512Rounds, limits.Sha2.MaxSha512Rounds},
+				bound{"rounds", writtenSha2Rounds(rounds), limits.Sha2.MinSha512Rounds, limits.Sha2.MaxSha512Rounds},
 			)
 		}
 		return check(cfg.Algorithm,
 			bound{"rounds", rounds, limits.Sha2.MinSha256Rounds, limits.Sha2.MaxSha256Rounds},
+			bound{"rounds", writtenSha2Rounds(rounds), limits.Sha2.MinSha256Rounds, limits.Sha2.MaxSha256Rounds},
 		)
 	default:
 		// buildHasher ran first and rejects everything else, so reaching here
@@ -573,6 +576,23 @@ func checkLimits(limits HashLimitsConfig, cfg HasherConfig, check func(HashName,
 		return fmt.Errorf("password hash config invalid: %w: %q has no configured limits",
 			ErrAlgorithmNotSupported, cfg.Algorithm)
 	}
+}
+
+// writtenBcryptCost is the cost of the hash that the library writes when it is
+// asked for cost: one that is too low becomes its default.
+func writtenBcryptCost(cost int) int {
+	if cost < bcrypt.DefaultMinCost {
+		return bcrypt.DefaultCost
+	}
+	return cost
+}
+
+// writtenSha2Rounds is [writtenBcryptCost] for SHA-crypt.
+func writtenSha2Rounds(rounds int) int {
+	if rounds == 0 {
+		return sha2.RoundsDefault
+	}
+	return max(rounds, sha2.RoundsMin)
 }
 
 func checkBounds(algorithm HashName, bounds ...bound) error {

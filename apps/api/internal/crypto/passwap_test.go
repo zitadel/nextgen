@@ -619,6 +619,24 @@ func TestHashConfig_NewHasherFactory_HasherAboveTheLimits(t *testing.T) {
 	}
 }
 
+// Asked for less than its minimum, the library writes its default or its
+// minimum instead, and that has to be within the limits too.
+func TestHashConfig_NewHasherFactory_HasherWritesAboveTheLimits(t *testing.T) {
+	limits := HashLimitsConfig{
+		Bcrypt: BcryptLimitsConfig{MaxCost: 9},
+		Sha2:   Sha2LimitsConfig{MaxSha256Rounds: 4_999, MaxSha512Rounds: 999},
+	}
+	for want, hasher := range map[string]HasherConfig{
+		"bcrypt cost is 10, above the maximum of 9":      {Algorithm: HashNameBcrypt, Params: map[string]any{"cost": 0}},
+		"sha2 rounds is 5000, above the maximum of 4999": {Algorithm: HashNameSha2, Params: map[string]any{"rounds": 0, "hash": "sha256"}},
+		"sha2 rounds is 1000, above the maximum of 999":  {Algorithm: HashNameSha2, Params: map[string]any{"rounds": 1, "hash": "sha512"}},
+	} {
+		_, err := (&HashConfig{Hasher: hasher, Limits: limits}).NewHasherFactory()
+		assert.ErrorIs(t, err, ErrBoundsError)
+		assert.ErrorContains(t, err, want)
+	}
+}
+
 func TestHasher_ValidateEncodedHash(t *testing.T) {
 	cfg := &HashConfig{
 		Hasher: HasherConfig{
