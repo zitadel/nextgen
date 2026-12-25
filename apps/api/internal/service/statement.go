@@ -1226,10 +1226,6 @@ type ClaimStatements interface {
 	// MarkChallengeCompleted flips pending -> completed; a challenge that is
 	// absent, in another project, or already completed returns NoRowFoundError.
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
-	// DeleteChallengesExpiredBefore deletes up to limit challenges of any
-	// project, completed or not, that expired before before, the first
-	// expired first, and returns how many.
-	DeleteChallengesExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error)
 	// GetPersonalTeamForUser resolves the user's personal team: the team
 	// sign-in made for them ([domain.Team.PersonalOwnerUserID]). Roles do not
 	// decide it, so no team someone else adds the user to, or makes them admin

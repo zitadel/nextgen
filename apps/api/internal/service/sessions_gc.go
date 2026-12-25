@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -20,8 +21,8 @@ const JobNameSessionsGC = "sessions.gc"
 // wrap to an unbounded page.
 const maxSessionsGCBatchSize = math.MaxUint32
 
-// expiredRowRetention keeps an expired row for a while, so that who comes back
-// a little late still learns that their request expired, not that it never was.
+// expiredRowRetention keeps an expired row for a while: a code or refresh token
+// presented soon after it expired still leaves its event.
 const expiredRowRetention = 24 * time.Hour
 
 // SessionsGCConfig controls the sessions.gc sweeper (ADR 065).
@@ -72,9 +73,9 @@ func (c SessionsGCConfig) Validate() error {
 
 // SessionsGC is the sessions.gc Perform handler: filter-delete expired
 // sessions, emit session.expired (system actor), and delete the authorization
-// requests, refresh grants and claim challenges that expired, draining batches
-// until a short page or the context ends. A refresh grant outlives the session
-// (ADR 082) and goes by its own expiry.
+// requests and refresh grants that expired, draining batches until a short page
+// or the context ends. A refresh grant outlives the session (ADR 082) and goes
+// by its own expiry.
 //
 // It does not import internal/jobs (jobs already imports service); the server
 // wraps Perform as a jobs.Handler at RegisterWorker.
@@ -91,25 +92,15 @@ func NewSessionsGC(pool StatementPool, cfg SessionsGCConfig) *SessionsGC {
 }
 
 // Perform deletes what expired: the sessions, then the sign-in rows nothing
-// reads any more. Idempotent under at-least-once.
+// reads any more. A step that fails does not stop the others. Idempotent under
+// at-least-once.
 func (g *SessionsGC) Perform(ctx context.Context) error {
-	if err := g.expireSessions(ctx); err != nil {
-		return err
-	}
 	stmts := g.pool.Statements()
-	for _, rows := range []struct {
-		name   string
-		delete func(ctx context.Context, before time.Time, limit uint32) (int64, error)
-	}{
-		{"authorization requests", stmts.DeleteAuthRequestsExpiredBefore},
-		{"refresh grants", stmts.DeleteRefreshGrantsExpiredBefore},
-		{"claim challenges", stmts.DeleteChallengesExpiredBefore},
-	} {
-		if err := g.dropExpired(ctx, rows.name, rows.delete); err != nil {
-			return err
-		}
-	}
-	return nil
+	return errors.Join(
+		g.expireSessions(ctx),
+		g.dropExpired(ctx, "authorization requests", stmts.DeleteAuthRequestsExpiredBefore),
+		g.dropExpired(ctx, "refresh grants", stmts.DeleteRefreshGrantsExpiredBefore),
+	)
 }
 
 // dropExpired deletes the rows that expired longer than expiredRowRetention

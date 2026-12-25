@@ -50,19 +50,6 @@ func TestDeleteExpiredBefore(t *testing.T) {
 				},
 				delete: d.stmts.DeleteRefreshGrantsExpiredBefore,
 			},
-			{
-				name: "claim challenges",
-				create: func(t *testing.T, expiresAt time.Time) func() error {
-					challenge := newTestChallenge(t, ensureProject(t, d.stmts))
-					challenge.ExpiresAt = expiresAt
-					require.NoError(t, d.stmts.CreateChallenge(t.Context(), challenge))
-					return func() error {
-						_, err := d.stmts.GetChallengeByID(t.Context(), challenge.ProjectID, challenge.ID)
-						return err
-					}
-				},
-				delete: d.stmts.DeleteChallengesExpiredBefore,
-			},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				now := time.Now().UTC()

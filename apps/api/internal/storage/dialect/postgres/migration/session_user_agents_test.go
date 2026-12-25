@@ -49,7 +49,9 @@ func TestSessionUserAgentsAreDeleted(t *testing.T) {
 		return ids
 	}
 
-	_, err = p.UpTo(ctx, 88)
+	// To the newest: a later migration that rebuilds sessions must keep the
+	// trigger.
+	_, err = p.Up(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"kept", "signed-out", "user-deleted"}, left(), "the migration deletes the orphan")
 

@@ -3,7 +3,6 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -165,14 +164,6 @@ func scanClaimChallengeRow(row *sql.Row) (*domain.ClaimChallenge, error) {
 	challenge.ExpiresAt = timeFromUnixNano(expiresNano)
 	challenge.CreatedAt = timeFromUnixNano(createdNano)
 	return &challenge, nil
-}
-
-const deleteClaimChallengesExpiredBeforeStmt = `DELETE FROM claim_challenges WHERE id IN (` +
-	`SELECT id FROM claim_challenges WHERE expires_at < ? ORDER BY expires_at LIMIT ?)`
-
-// DeleteChallengesExpiredBefore implements [service.ClaimStatements].
-func (s claimStatements) DeleteChallengesExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
-	return execAffected(ctx, s.client, deleteClaimChallengesExpiredBeforeStmt, before.UnixNano(), limit)
 }
 
 var _ service.ClaimStatements = (*claimStatements)(nil)

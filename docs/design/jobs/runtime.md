@@ -126,9 +126,9 @@ short batch or ctx cancel (ADR 065: N deletes belong in the handler). Read-time
 expiry stays. The session's user agent, which holds the person's IP address,
 goes with it: a database trigger deletes it however the session ends.
 
-The same run then deletes authorization requests, refresh grants and claim
-challenges a day after they expired, in the same batches and without an event.
-Delegations stay: they record who gave which app access.
+The same run then deletes authorization requests and refresh grants a day after
+they expired, in the same batches and without an event. Delegations stay: they
+record who gave which app access.
 
 **Local check:** short TTL exchange (or insert already-expired row) → wait →
 `RunDueOnce` → session gone + event present.

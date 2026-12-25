@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -170,17 +169,6 @@ func scanClaimChallenge(row pgx.CollectableRow) (*domain.ClaimChallenge, error) 
 	}
 	challenge.Status = domain.ClaimChallengeStatus(status)
 	return challenge, nil
-}
-
-// deleteClaimChallengesExpiredBeforeStmt names its rows by ctid, which leaves the
-// planner no join of the whole table with the few rows to delete.
-const deleteClaimChallengesExpiredBeforeStmt = `DELETE FROM zitadel_nextgen.claim_challenges WHERE ctid = ANY(ARRAY(` +
-	`SELECT ctid FROM zitadel_nextgen.claim_challenges WHERE expires_at < $1 ORDER BY expires_at LIMIT $2))`
-
-// DeleteChallengesExpiredBefore implements [service.ClaimStatements].
-func (s claimStatements) DeleteChallengesExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
-	tag, err := s.client.Exec(ctx, deleteClaimChallengesExpiredBeforeStmt, before, limit)
-	return tag.RowsAffected(), wrapError(err)
 }
 
 var _ service.ClaimStatements = (*claimStatements)(nil)
