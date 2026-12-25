@@ -164,7 +164,7 @@ func ParseClientDocument(clientID string, body []byte) (ApplicationClientDocumen
 	// type is: a custom scheme, or plain http to another machine.
 	var redirectURIs []string
 	for _, uri := range metadata.RedirectURIs {
-		if len(uri) > maxRedirectURILength || validateRedirectURI(uri) != nil || slices.Contains(redirectURIs, uri) {
+		if len(uri) > maxRedirectURILength || ValidateRedirectURI(uri) != nil || slices.Contains(redirectURIs, uri) {
 			continue
 		}
 		redirectURIs = append(redirectURIs, uri)

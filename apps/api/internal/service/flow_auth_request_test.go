@@ -177,6 +177,32 @@ func TestFlowAuthRequests_Consent(t *testing.T) {
 		assert.Nil(t, consent)
 	})
 
+	// Any program on the person's device can present a first-party client
+	// that holds no secret and returns there (RFC 8252 §8.6).
+	t.Run("a first-party client on the person's device is asked for", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowAuthRequestWorld(t)
+		request := storedFlowAuthRequest()
+		request.RedirectURI = "http://127.0.0.1:4000/callback"
+		w.stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").Return(request, nil)
+		w.client(domain.ApplicationClientDocument{Type: "public", IsFirstParty: true})
+		consent, err := w.sut.Consent(t.Context(), flowAuthRequestInput)
+		require.NoError(t, err)
+		require.NotNil(t, consent)
+		assert.True(t, consent.Client.Loopback)
+		assert.Equal(t, request.Scopes, consent.Scopes)
+	})
+
+	t.Run("a first-party client without a secret that returns to the web needs none", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowAuthRequestWorld(t)
+		w.stored()
+		w.client(domain.ApplicationClientDocument{Type: "public", IsFirstParty: true})
+		consent, err := w.sut.Consent(t.Context(), flowAuthRequestInput)
+		require.NoError(t, err)
+		assert.Nil(t, consent)
+	})
+
 	t.Run("a first-party client whose request says prompt=consent is asked for", func(t *testing.T) {
 		t.Parallel()
 		w := newFlowAuthRequestWorld(t)

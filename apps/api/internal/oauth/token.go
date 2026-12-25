@@ -357,8 +357,9 @@ func (s opServer) CodeExchange(ctx context.Context, r *op.ClientRequest[oidc.Acc
 		CodeVerifier: r.Data.CodeVerifier,
 		// Read as the authorization request's was, which only the platform
 		// project's issuer narrows.
-		Resource: s.resourceFor(c, r.Form.Get("resource")),
-		Key:      key,
+		Resource:     s.resourceFor(c, r.Form.Get("resource")),
+		Confidential: !c.public,
+		Key:          key,
 	})
 	if err != nil {
 		return nil, codeError(err)
@@ -391,11 +392,12 @@ func (s opServer) RefreshToken(ctx context.Context, r *op.ClientRequest[oidc.Ref
 		return nil, err
 	}
 	tokens, err := s.refreshTokens.Refresh(ctx, service.RefreshInput{
-		Token:     token,
-		ClientID:  c.id,
-		Defined:   defined,
-		Requested: r.Data.Scopes,
-		Key:       key,
+		Token:        token,
+		ClientID:     c.id,
+		Confidential: !c.public,
+		Defined:      defined,
+		Requested:    r.Data.Scopes,
+		Key:          key,
 	})
 	if err != nil {
 		return nil, refreshError(err)

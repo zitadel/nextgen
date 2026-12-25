@@ -4616,6 +4616,8 @@ func (s *ApplicationClientType) Decode(d *jx.Decoder) error {
 	switch ApplicationClientType(v) {
 	case ApplicationClientTypeConfidential:
 		*s = ApplicationClientTypeConfidential
+	case ApplicationClientTypePublic:
+		*s = ApplicationClientTypePublic
 	default:
 		*s = ApplicationClientType(v)
 	}

@@ -331,7 +331,8 @@ client created before OpenID Connect ships needs no migration.
 
 The party is a field of each client. A declared application's clients are
 **first-party** unless the file says otherwise, and skip consent unless the
-request asks for it. On the platform project's issuer the deployment's
+request asks for it or the client's identity is not assured
+([amendment of 2026-12-02](#amendment-2026-12-02-remembered-consent)). On the platform project's issuer the deployment's
 configuration names the clients that skip consent instead
 (`oauth.first_party_clients`, [ADR 094](094-project-permission-model.md) §8). A registered application's clients are **third-party**
 unless the role that registers them says otherwise. A client that registers
@@ -1101,9 +1102,13 @@ answered without interaction unless the client's identity can be assured.
   personal access token (ADR 095, proposed in #3548), joins it by its
   mark. An API of a customer's application declares no marks yet, and none
   of its scopes is held back.
-- **A first-party client is unchanged.** It is asked nothing (§3, and the
-  platform issuer's `oauth.first_party_clients`); remembering never makes a
-  client first-party, nor gives a client a scope it was not granted.
+- **A first-party client is asked nothing only when it is assured.** An
+  assured one is asked nothing (§3, and the platform issuer's
+  `oauth.first_party_clients`), and its answer is not remembered. One that
+  holds no secret and returns to the person's device is asked as any other
+  client there: being first-party assures nothing about who presents it
+  (RFC 8252 §8.6). Remembering never makes a client first-party, nor gives
+  a client a scope it was not granted.
 - **A person lists and revokes their consents.** `listMyConsents`
   (`GET /users/me/consents`) and `revokeMyConsent`
   (`DELETE /users/me/consents/{consent_id}`) are a person's own

@@ -595,6 +595,8 @@ func (s ApplicationClientType) Validate() error {
 	switch s {
 	case "confidential":
 		return nil
+	case "public":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
