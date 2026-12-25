@@ -12,6 +12,7 @@
 package mcp
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/hmac"
@@ -25,14 +26,15 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -239,10 +241,9 @@ type Credential struct {
 	// lists a tool only to a credential that covers its operation. Nil covers
 	// nothing.
 	Covers func(operationID string, scopes []string) bool
-	// Enrich, when set, attaches verified credential state to the first
-	// in-process API request context of an HTTP request so the API skips
-	// re-verifying the same bearer. Subsequent tool calls in a JSON-RPC batch
-	// re-verify so revocation or disablement earlier in the batch takes effect.
+	// Enrich, when set, attaches verified credential state to a tool call's
+	// in-process API request context, so the API skips verifying again the
+	// bearer the endpoint verified for the same HTTP request.
 	Enrich func(ctx context.Context) context.Context
 }
 
@@ -278,10 +279,6 @@ type contextKey struct{}
 type caller struct {
 	request    *http.Request
 	credential Credential
-	// enriched limits credential.Enrich to the first tool call of an HTTP
-	// request so a JSON-RPC batch (older protocol revisions) re-verifies on
-	// subsequent calls in case an earlier call revoked or disabled the bearer.
-	enriched *atomic.Bool
 	// chosen is what the URL the client connects to lists.
 	chosen selection
 }
@@ -335,6 +332,11 @@ func New(cfg Config) (http.Handler, error) {
 		if !ok {
 			return
 		}
+		body, batch := readsBatch(http.MaxBytesReader(w, r.Body, sdk.DefaultMaxRequestBodyBytes))
+		if batch {
+			http.Error(w, "the endpoint takes one JSON-RPC message per request, not a batch", http.StatusBadRequest)
+			return
+		}
 		s.build.Do(func() { s.tools, s.failed = s.buildTools() })
 		if s.failed != nil {
 			s.cfg.Logger.ErrorContext(r.Context(), "mcp: could not build the tools", "error", s.failed)
@@ -346,9 +348,38 @@ func New(cfg Config) (http.Handler, error) {
 			http.Error(w, err.Error(), http.StatusNotFound)
 			return
 		}
-		ctx := context.WithValue(r.Context(), contextKey{}, caller{request: r, credential: credential, enriched: new(atomic.Bool), chosen: chosen})
-		s.tools.ServeHTTP(w, r.WithContext(ctx))
+		ctx := context.WithValue(r.Context(), contextKey{}, caller{request: r, credential: credential, chosen: chosen})
+		one := r.WithContext(ctx)
+		one.Body = body
+		s.tools.ServeHTTP(w, one)
 	}), nil
+}
+
+// readsBatch reports whether a request's body is a JSON-RPC batch, and
+// returns the body to read on, without the white space it began with.
+//
+// MCP removed batches in revision 2025-06-18. The endpoint takes one message
+// per request from a client on any revision, so a request is one call to
+// authenticate, limit and record, as it is on the API.
+func readsBatch(body io.ReadCloser) (io.ReadCloser, bool) {
+	buffered := bufio.NewReader(body)
+	rest := struct {
+		io.Reader
+		io.Closer
+	}{buffered, body}
+	for {
+		first, err := buffered.ReadByte()
+		switch {
+		case err != nil:
+			// The library reads the same error, and answers it.
+			return rest, false
+		case first == ' ' || first == '\t' || first == '\r' || first == '\n':
+		default:
+			// It never fails right after a byte was read.
+			_ = buffered.UnreadByte()
+			return rest, first == '['
+		}
+	}
 }
 
 // names are the set names a URL may choose: every tag's, and every heavy
@@ -411,7 +442,7 @@ func (s *server) buildTools() (http.Handler, error) {
 	}
 	slices.Sort(s.sets)
 	slices.Sort(s.heavy)
-	mcpServer.AddReceivingMiddleware(s.listing(offered))
+	mcpServer.AddReceivingMiddleware(s.recovering, s.listing(offered))
 	return sdk.NewStreamableHTTPHandler(
 		func(*http.Request) *sdk.Server { return mcpServer },
 		&sdk.StreamableHTTPOptions{
@@ -426,6 +457,29 @@ func (s *server) buildTools() (http.Handler, error) {
 			OnRequestSummary:           tagMethod,
 		},
 	), nil
+}
+
+// errPanicked answers a message whose handling panicked.
+var errPanicked = errors.New("the server failed on this request, and may have carried out a part of it")
+
+// recovering answers a panic with an error, as net/http's recover ends one
+// request alone: the library handles a message on a goroutine of its own. The
+// API logs a fault before it panics with [http.ErrAbortHandler], so that one
+// is not logged again.
+func (s *server) recovering(next sdk.MethodHandler) sdk.MethodHandler {
+	return func(ctx context.Context, method string, req sdk.Request) (result sdk.Result, err error) {
+		defer func() {
+			p := recover()
+			if p == nil {
+				return
+			}
+			if p != http.ErrAbortHandler {
+				s.cfg.Logger.ErrorContext(ctx, "mcp: a request panicked", "panic", p, "stack", string(debug.Stack()))
+			}
+			result, err = nil, errPanicked
+		}()
+		return next(ctx, method, req)
+	}
 }
 
 // methodNameKey is the attribute the OpenTelemetry conventions for MCP name
@@ -809,7 +863,7 @@ func (s *server) handler(op operation) sdk.ToolHandler {
 			}
 			confirmed = outcome == metrics.MCPConfirmationAccepted
 		}
-		if from.credential.Enrich != nil && from.enriched != nil && from.enriched.CompareAndSwap(false, true) {
+		if from.credential.Enrich != nil {
 			inner = inner.WithContext(from.credential.Enrich(inner.Context()))
 		}
 		if s.cfg.Annotate != nil {
@@ -1081,6 +1135,9 @@ func unsafePathValue(value string) bool {
 // use from the first. The client still speaks for its user; a client that
 // answers yes without asking is outside what a server can see.
 func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.CallToolRequest, now time.Time) (*sdk.CallToolResult, metrics.MCPConfirmation) {
+	if len(req.Params.Arguments) > maxAskedArguments {
+		return tooLongToAsk(op), metrics.MCPConfirmationCannotAsk
+	}
 	credential := outer.Header.Get("Authorization")
 	answer, answered := req.Params.InputResponses[confirmation]
 	if answered && confirmationStands(req.Params.RequestState, credential, inner, req.Params.Arguments, now) {
@@ -1098,11 +1155,15 @@ func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.Ca
 		}
 		return cannotAsk(op, version), metrics.MCPConfirmationCannotAsk
 	}
+	asked := question(op, inner, req.Params.Arguments)
+	if len(asked) > maxQuestion {
+		return tooLongToAsk(op), metrics.MCPConfirmationCannotAsk
+	}
 	return &sdk.CallToolResult{
 		InputRequests: sdk.InputRequestMap{
 			confirmation: &sdk.ElicitParams{
 				Mode:    "form",
-				Message: question(op, inner, req.Params.Arguments),
+				Message: asked,
 				RequestedSchema: map[string]any{
 					"type": "object",
 					"properties": map[string]any{
@@ -1114,6 +1175,14 @@ func confirm(op operation, inner *http.Request, outer *http.Request, req *sdk.Ca
 		},
 		RequestState: confirmationState(credential, inner, req.Params.Arguments, now),
 	}, metrics.MCPConfirmationAsked
+}
+
+// tooLongToAsk answers a call whose question could not show its arguments.
+func tooLongToAsk(op operation) *sdk.CallToolResult {
+	return failure(map[string]any{
+		"message": op.id + " needs its user's yes, and its arguments are too long to show them in full, so it was not sent",
+		"hint":    "Send the call with fewer or shorter arguments, or ask the user to make it themselves in the Console.",
+	})
 }
 
 // cannotAsk answers a call that needs its user's yes from a client on a
@@ -1164,15 +1233,29 @@ func cannotAskNote(version string) string {
 // takes a secret.
 const hiddenSecretBody = "(not shown: it holds a secret)"
 
-// maxShownArguments bounds the arguments a question shows, in bytes.
-const maxShownArguments = 600
+// freeTextField is the one body field a question cuts, at [maxShownText]
+// bytes: a deployment's message, which says something and decides nothing.
+// Every other argument is shown whole.
+const (
+	freeTextField = "message"
+	maxShownText  = 300
+)
+
+// maxAskedArguments bounds the arguments of a call that is asked about, in
+// bytes as the client sent them: more than any call [maxQuestion] can show.
+const maxAskedArguments = 64 << 10
+
+// maxQuestion bounds a whole question, in bytes. A call whose question is
+// longer is refused rather than cut, so a question always names every
+// argument of its call. It fits a deployment to the 50 targets the API takes.
+const maxQuestion = 8000
 
 // question is what the person is asked before a destructive call: the
 // operation, the request it sends, and the arguments as given, since the
 // path alone does not say which project, release or target a call names.
 // The arguments are the client's text, so they are shown as JSON in ASCII
-// (a control or bidirectional character cannot rearrange the question) and
-// cut at [maxShownArguments].
+// (a control or bidirectional character cannot rearrange the question). Every
+// argument is shown, and only a long [freeTextField] is cut.
 func question(op operation, inner *http.Request, arguments json.RawMessage) string {
 	shown := shownArguments(arguments, op.takesSecret)
 	if shown == "" {
@@ -1199,7 +1282,30 @@ func shownArguments(arguments json.RawMessage, takesSecret bool) string {
 	if len(canonical) == 0 {
 		return ""
 	}
-	encoded, err := json.Marshal(canonical)
+	if body, ok := canonical[bodyArgument].(map[string]any); ok {
+		if text, ok := body[freeTextField].(string); ok {
+			body[freeTextField] = cutText(text)
+		}
+	}
+	return asciiJSON(canonical)
+}
+
+// cutText is a text as a question shows it, cut at [maxShownText], which says
+// how much it left out.
+func cutText(value string) string {
+	shown := 0
+	for i, r := range value {
+		shown += len(asciiJSON(string(r))) - len(`""`)
+		if shown > maxShownText {
+			return fmt.Sprintf("%s... (cut: %d more characters)", value[:i], utf8.RuneCountInString(value[i:]))
+		}
+	}
+	return value
+}
+
+// asciiJSON is a value as JSON in printable ASCII, empty when it has none.
+func asciiJSON(value any) string {
+	encoded, err := json.Marshal(value)
 	if err != nil {
 		return ""
 	}
@@ -1215,11 +1321,7 @@ func shownArguments(arguments json.RawMessage, takesSecret bool) string {
 			fmt.Fprintf(&ascii, `\u%04x`, r)
 		}
 	}
-	shown := ascii.String()
-	if len(shown) > maxShownArguments {
-		return shown[:maxShownArguments] + "... (cut: the call has more arguments than fit here)"
-	}
-	return shown
+	return ascii.String()
 }
 
 // confirmationValidity is how long a yes counts after its question was
