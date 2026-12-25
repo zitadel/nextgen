@@ -11,6 +11,7 @@ export type {
 export {
   HOP_BY_HOP,
   INTERNAL_HEADERS,
+  matchesProtectedRoutes,
   matchesRoutes,
   filterResponseHeaders,
   requiresProjectSecret,

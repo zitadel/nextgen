@@ -23,6 +23,7 @@ import {
   INTERNAL_HEADERS,
   filterResponseHeaders,
   loginRedirectUrl,
+  matchesProtectedRoutes,
   matchesRoutes,
   proxyRoute,
   proxySessionCookies,
@@ -463,7 +464,7 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
   // The backend could not say whether the session is live. The user may well
   // be signed in, so a protected route answers 503 rather than send them to
   // the login page.
-  if (undecided && matchesRoutes(pathname, protectedRoutes)) {
+  if (undecided && matchesProtectedRoutes(pathname, protectedRoutes)) {
     setResponseStatus(event, 503);
     return "Service Unavailable";
   }
@@ -480,7 +481,7 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
     setResponseHeader(event, "cache-control", SESSION_COOKIE_CACHE_CONTROL);
   }
 
-  if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
+  if (!auth.isAuthenticated && matchesProtectedRoutes(pathname, protectedRoutes)) {
     await sendRedirect(
       event,
       loginRedirectUrl(loginPath, getRequestURL(event), signInOptions).toString(),

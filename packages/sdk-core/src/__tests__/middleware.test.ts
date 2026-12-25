@@ -17,6 +17,7 @@ import {
   decideEnsureAuthenticated,
   decideEnsureUnauthenticated,
   loginRedirectUrl,
+  matchesProtectedRoutes,
   matchesRoutes,
   jwtNamesProject,
   proxyRoute,
@@ -226,6 +227,76 @@ describe("matchesRoutes", () => {
     const started = performance.now();
 
     expect(matchesRoutes(pathname, ["/profile"])).toBe(false);
+    expect(performance.now() - started).toBeLessThan(250);
+  });
+});
+
+describe("matchesProtectedRoutes", () => {
+  it.each([
+    ["/profile", ["/profile"]],
+    ["/profile/", ["/profile"]],
+    ["/%E0%A4%A", ["/%E0%A4%A"]],
+    ["/anything", ["*"]],
+  ])("matches %s against %j, as matchesRoutes does", (pathname, routes) => {
+    expect(matchesRoutes(pathname, routes)).toBe(true);
+    expect(matchesProtectedRoutes(pathname, routes)).toBe(true);
+  });
+
+  it.each([
+    ["another case", "/PROFILE", ["/profile"]],
+    ["another case in the pattern", "/profile", ["/Profile"]],
+    ["an escaped capital", "/%50rofile", ["/profile"]],
+    ["another case under a wildcard", "/ADMIN/users", ["/admin*"]],
+    ["another case under a wildcard with a slash", "/ADMIN/", ["/admin/*"]],
+    ["another case beyond ASCII", "/%C3%9Cber", ["/\u00fcber"]],
+    ["an escaped question mark", "/profile%3F", ["/profile"]],
+    ["an escaped query", "/profile%3Fx=1", ["/profile"]],
+    ["an escaped fragment", "/profile%23x", ["/profile"]],
+    ["an escaped space at the end", "/profile%20", ["/profile"]],
+    ["an escaped tab", "/pro%09file", ["/profile"]],
+    ["an escaped null", "/pro%00file", ["/profile"]],
+    ["an escaped slash", "/admin%2Fusers", ["/admin/*"]],
+    ["an escaped slash in front", "/%2Fprofile", ["/profile"]],
+    ["an escaped backslash", "/%5Cprofile", ["/profile"]],
+    ["two slashes", "/admin//users", ["/admin/users"]],
+    ["an escaped parent segment", "/login/..%2Fprofile", ["/profile"]],
+    ["a malformed escape behind the match", "/%41dmin/%FF", ["/admin*"]],
+    ["a segment that Next.js prefetches", "/profile.segments/_full.segment", ["/profile"]],
+    ["a segment of the index page", "/index.segments/_tree.segment.rsc", ["/"]],
+    ["the payload of a cached page of Nuxt", "/profile/_payload.json", ["/profile"]],
+    ["the payload of the index page", "/_payload.json", ["/"]],
+  ])("matches %s: %s against %j", (_name, pathname, routes) => {
+    expect(matchesProtectedRoutes(pathname, routes)).toBe(true);
+  });
+
+  it.each([
+    ["/", ["/profile"]],
+    ["/profiles", ["/profile"]],
+    ["/PROFILES", ["/profile"]],
+    ["/profile/edit", ["/profile"]],
+    ["/Admin", ["/admin/*"]],
+    ["/blog/what%3F", ["/blog"]],
+    ["/blog/what%3Fprofile", ["/profile"]],
+    ["/search%20profile", ["/profile"]],
+    ["/profile", ["/"]],
+    ["/profile", ["profile"]],
+    ["/", [""]],
+    ["/profile", []],
+  ])("does not match %s against %j", (pathname, routes) => {
+    expect(matchesProtectedRoutes(pathname, routes)).toBe(false);
+  });
+
+  it.each([
+    ["slashes", "/"],
+    ["escaped slashes", "%2F"],
+    ["parent segments", "..%2F"],
+    ["malformed escapes", "%F"],
+    ["prefetched segments", ".segments/"],
+  ])("matches a pathname of many %s in linear time", (_name, part) => {
+    const pathname = `/${part.repeat(50_000)}x`;
+    const started = performance.now();
+
+    expect(matchesProtectedRoutes(pathname, ["/profile"])).toBe(false);
     expect(performance.now() - started).toBeLessThan(250);
   });
 });
