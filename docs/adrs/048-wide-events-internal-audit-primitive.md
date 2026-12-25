@@ -800,7 +800,11 @@ met the batch's own rows and logged it as dropped.
 - **A duplicate after a failed attempt is a written batch.** An event keeps
   the id its first insert minted and a batch is one transaction, so the
   failed attempt was committed and only its answer was lost. A duplicate on
-  the first attempt is dropped without a retry.
+  the first attempt ends the batch's attempts.
+- **A batch of several events that is given up on is written one event at a
+  time**, after three attempts or a duplicate on the first, so an event the
+  database refuses costs no other. The single writes share ten seconds; what
+  is not written by then is dropped.
 
 ## Amendment (2026-11-10): the resource type, and API requests by operation and status
 

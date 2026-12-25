@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -204,6 +205,7 @@ func (r *refusingInserter) InsertEvents(ctx context.Context, events []*domain.Ev
 
 // A batch that fails is written one event at a time.
 func TestRequestBuffer_AFailedBatchIsWrittenOneByOne(t *testing.T) {
+	logs := captureLogs(t)
 	ins := &refusingInserter{project: "proj_refused"}
 	buf := NewRequestBuffer(ins, RequestBufferConfig{BatchSize: 5, Capacity: 100, MaxAge: time.Hour})
 	defer buf.Close()
@@ -221,11 +223,14 @@ func TestRequestBuffer_AFailedBatchIsWrittenOneByOne(t *testing.T) {
 	assert.Equal(t, uint64(4), buf.Flushed())
 	_, stored := ins.state()
 	assert.Equal(t, 4, stored)
+	require.Eventually(t, func() bool { return strings.Contains(logs.String(), "dropping after retries") }, 2*time.Second, 10*time.Millisecond)
+	assert.NotContains(t, logs.String(), "no event was lost")
 }
 
 // The last attempt for the batch may be the one the database committed: each
 // event then meets its own row, which is no loss.
 func TestRequestBuffer_DuplicatesAfterTheLastAttemptAreWritten(t *testing.T) {
+	logs := captureLogs(t)
 	ins := &lastAttemptInserter{}
 	buf := NewRequestBuffer(ins, RequestBufferConfig{BatchSize: 2, Capacity: 100, MaxAge: time.Hour})
 	defer buf.Close()
@@ -237,6 +242,8 @@ func TestRequestBuffer_DuplicatesAfterTheLastAttemptAreWritten(t *testing.T) {
 	assert.Equal(t, uint64(0), buf.Dropped())
 	_, stored := ins.state()
 	assert.Equal(t, 2, stored)
+	require.Eventually(t, func() bool { return strings.Contains(logs.String(), "no event was lost") }, 2*time.Second, 10*time.Millisecond)
+	assert.Contains(t, logs.String(), `"first_error":"connection reset"`)
 }
 
 // lastAttemptInserter stores nothing on the first two attempts and loses the
@@ -456,13 +463,20 @@ func (l *lockedBuffer) String() string {
 	return l.buf.String()
 }
 
-// The last error of a batch that was given up on is often what the first
-// attempt left behind, so the line names the first one too.
-func TestRequestBuffer_GivingUpLogsTheFirstError(t *testing.T) {
+// captureLogs makes the default logger write to the buffer it returns.
+func captureLogs(t *testing.T) *lockedBuffer {
+	t.Helper()
 	logs := &lockedBuffer{}
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewJSONHandler(logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
+	return logs
+}
+
+// The last error of a batch that was given up on is often what the first
+// attempt left behind, so the line names the first one too.
+func TestRequestBuffer_GivingUpLogsTheFirstError(t *testing.T) {
+	logs := captureLogs(t)
 
 	ins := &sequenceInserter{errs: []error{errors.New("connection reset"), errors.New("still unreachable")}}
 	buf := NewRequestBuffer(ins, RequestBufferConfig{BatchSize: 1, Capacity: 100, MaxAge: time.Hour})
