@@ -100,6 +100,11 @@ export interface JourneyIntent {
    * these open.
    */
   from?: "form" | "link";
+  /**
+   * What someone new means to sign up with, where a login lets people choose.
+   * They take the other one only where there is nothing else to do.
+   */
+  by?: Credential;
   /** Take a skip link on a second-factor step: what someone dodging MFA does. */
   skipSecondFactor?: boolean;
   /** Sign in through this connection when a step offers it. */

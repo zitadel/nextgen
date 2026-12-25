@@ -3,8 +3,27 @@ import { createHash, createPublicKey, pbkdf2Sync, verify } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { SoftwareAuthenticator } from "../../src/authenticator";
+import type { SchemaProperty } from "../../src/configuration";
 import { solveSignupPow } from "../../src/pow";
-import { Persona, generate, makePassword } from "../../src/values";
+import { Persona, attributesOf, fieldFor, generate, makePassword, valueAt } from "../../src/values";
+
+describe("attributes by path", () => {
+  it("puts a value where its path says, beside what is there", () => {
+    const attributes = attributesOf([
+      ["name", "Ada"],
+      ["account.email", "ada@example.com"],
+      ["account.contact.phone", "+41"],
+    ]);
+
+    expect(attributes).toEqual({
+      name: "Ada",
+      account: { email: "ada@example.com", contact: { phone: "+41" } },
+    });
+    expect(valueAt(attributes, "account.contact.phone")).toBe("+41");
+    expect(valueAt(attributes, "account.address.city")).toBeUndefined();
+    expect(valueAt({ account: null }, "account.email")).toBeUndefined();
+  });
+});
 
 describe("generate", () => {
   const persona = { email: "ada@outcome.example.com", tag: "00ff00ff00" };
@@ -25,6 +44,18 @@ describe("generate", () => {
         ),
       ),
     ).toHaveLength(20);
+  });
+
+  it("answers what a schema's property allows, also one that holds others", () => {
+    const answer = (definition: SchemaProperty) => generate(fieldFor("it", definition), persona);
+
+    expect(answer({ type: ["null", "integer"] })).toBe(42);
+    expect(answer({ type: "object", properties: { terms: { type: "boolean" } } })).toEqual({
+      terms: true,
+    });
+    expect(answer({ type: "object" })).toEqual({});
+    expect(answer({ type: "array", items: { type: "string", enum: ["a"] } })).toEqual(["a"]);
+    expect(answer({ type: "array" })).toEqual([]);
   });
 
   it("gives no two people the same answer where one may have to be the only one with it", () => {

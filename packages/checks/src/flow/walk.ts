@@ -1,6 +1,6 @@
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
-import { chooseAction, describeLack, lacking } from "../choose";
+import { chooseAction, describeLack, lacking, leavesPassword } from "../choose";
 import type { IdpDouble } from "../idp";
 import type {
   CheckTarget,
@@ -59,8 +59,12 @@ export async function walkFlow(
   const detours = new Set<string>();
   const fill = (step: FlowStep): Record<string, unknown> => {
     const hadPassword = person.hasPassword();
+    const leaves = leavesPassword(step, person.holds(), intent);
     const fields: Record<string, unknown> = {};
     for (const field of step.fields) {
+      if (leaves && isCredentialField(field)) {
+        continue;
+      }
       if (!field.read_only && field.value === undefined && !asked.has(field.name)) {
         asked.set(field.name, step.name);
       }

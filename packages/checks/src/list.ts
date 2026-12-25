@@ -42,6 +42,7 @@ import {
   promisesInForce,
   readPromises,
   subjectsOf,
+  triedWith,
   type DeclaredPromise,
 } from "./promises";
 import { sendsOnlyItsOwnClaims } from "./checks";
@@ -115,16 +116,26 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
   }
   listed.push(applied("apply:change"));
 
-  listed.push({
-    ...signUpName("password"),
-    asserts: walked(facts, { proven: "with a password" }),
-    notes: login.kind === "calls" ? [LEFT_BEHIND] : [OTHER_DOORS, LEFT_BEHIND],
-  });
-  listed.push({
-    ...signInAgainName("password"),
-    asserts: walked(facts, { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
-    notes: [AFTER_SIGN_UP],
-  });
+  const ways = triedWith(
+    [facts, before],
+    promises.map(({ promise }) => promise),
+  );
+  for (const way of ways) {
+    listed.push({
+      ...signUpName(way),
+      asserts: walked(facts, { proven: howOf(way) }),
+      notes: [
+        ...(way === facts.signsUpWith ? [] : [ANOTHER_WAY]),
+        ...(login.kind === "calls" ? [] : [OTHER_DOORS]),
+        LEFT_BEHIND,
+      ],
+    });
+    listed.push({
+      ...signInAgainName(way),
+      asserts: walked(facts, { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
+      notes: [AFTER_SIGN_UP],
+    });
+  }
   for (const connection of facts.connections) {
     const way = wayThrough(connection.slug);
     listed.push({
@@ -141,13 +152,18 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
 
   if (before) {
     const under = factsFor(facts, before);
+    const own = existingName(before.signsUpWith);
     listed.push({
-      ...existingName("password"),
+      ...own,
       asserts: returning(under, { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
       notes: [
-        "They sign up under the configuration before the change, with the shortest password its policy allows, and sign in under the change.",
+        `They sign up under the configuration before the change, with ${
+          before.signsUpWith === "password"
+            ? "the shortest password its policy allows"
+            : "a passkey and no password"
+        }, and sign in under the change.`,
         NOBODY_BEFORE,
-        ...coveredBy(removed, existingName("password")),
+        ...coveredBy(removed, own),
         ...missingProperty(under),
       ],
     });
@@ -196,7 +212,9 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
             : `Someone who takes every skip link gets no session on one factor type: they end with two all the same, or the server refuses them (${MFA_REFUSAL}).`,
       ],
       notes: [
-        "Someone new tries it while signing up. Where sign-up does not reach a second factor, someone who holds only a password tries it at sign-in.",
+        `Someone new tries it while signing up. Where sign-up does not reach a second factor, someone who holds only a ${
+          facts.methods.password ? "password" : "passkey"
+        } tries it at sign-in.`,
         "Not verified when the sign-in stops for any other reason.",
       ],
     });
@@ -223,9 +241,12 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
     const kept = new Set(before.connections.map((connection) => connection.slug));
     const back = "once the configuration before the change is applied again";
     listed.push({
-      ...revertExistingName("password"),
+      ...revertExistingName(before.signsUpWith),
       asserts: walked(before, { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
-      notes: [`The person of existing:password signs in ${back}.`, IF_SIGNED_UP_BEFORE],
+      notes: [
+        `The person of existing:${before.signsUpWith} signs in ${back}.`,
+        IF_SIGNED_UP_BEFORE,
+      ],
     });
     for (const connection of before.connections) {
       const way = wayThrough(connection.slug);
@@ -246,11 +267,16 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
         ],
       });
     }
-    listed.push({
-      ...revertNewName("password"),
-      asserts: walked(factsFor(before, facts), { proven: OWN_CREDENTIAL, sameAccount: SIGNED_UP }),
-      notes: [`The person of signup:password signs in ${back}.`, AFTER_SIGN_UP_UNDER_CHANGE],
-    });
+    for (const way of ways) {
+      listed.push({
+        ...revertNewName(way),
+        asserts: walked(factsFor(before, facts), {
+          proven: OWN_CREDENTIAL,
+          sameAccount: SIGNED_UP,
+        }),
+        notes: [`The person of signup:${way} signs in ${back}.`, AFTER_SIGN_UP_UNDER_CHANGE],
+      });
+    }
     for (const connection of facts.connections) {
       const way = wayThrough(connection.slug);
       listed.push({
@@ -276,17 +302,17 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
   // check around, as in a run.
   const refusals = expectedRefusals(promisesInForce(promisedBefore, promisedNow), listed);
   for (const check of listed) {
-    const name = refusals.get(check.id);
-    if (name) {
+    const promise = refusals.get(check.id);
+    if (promise) {
       check.notes.push(
-        `The promise "${name}" says they must be refused. Refused, this check passes under a title that says so. When they get in, the promise fails.`,
+        `The promise "${promise.name}" says they must be refused. Refused, this check passes under a title that says so. When they get in, the promise fails.`,
       );
     }
     const [, way] = /^existing:(.+)$/.exec(check.id) ?? [];
     const closed = way ? refusals.get(`signup:${way}`) : undefined;
     if (closed) {
       check.notes.push(
-        `Left out when nobody could sign up that way before the change: the promise "${closed}" says sign-up is closed.`,
+        `Left out when nobody could sign up that way before the change: the promise "${closed.name}" says sign-up is closed.`,
       );
     }
   }
@@ -307,6 +333,8 @@ const MADE = "the run made for them";
 const AFTER_SIGN_UP = "Runs when the sign-up before it got in.";
 const AFTER_SIGN_UP_UNDER_CHANGE = "Runs when their sign-up under the change got in.";
 const IF_SIGNED_UP_BEFORE = "Runs when they could sign up before the change.";
+const ANOTHER_WAY =
+  "This is not how the configuration has new people sign up. They try because a promise names it, or because it was the way before the change.";
 const OTHER_DOORS =
   "Where that does not get them in, someone new also starts at the sign-in, as somebody it does not know. That does not make this check pass, and a promise that sign-up is closed is read against it.";
 const AT_SIGN_UP =

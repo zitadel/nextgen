@@ -1,7 +1,10 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
-import { CHECKS_FILE, ConfigurationError, notJson } from "./configuration";
+import {
+  CHECKS_FILE,
+  ConfigurationError,
+  notJson,
+  readText,
+  type ConfigFacts,
+} from "./configuration";
 import {
   explainPromiseBreak,
   explainPromiseUnread,
@@ -14,7 +17,7 @@ import {
 import type { Credential, StuckStep } from "./login";
 import { PROFILE_PHRASES } from "./profiles";
 import type { CheckStatus, Verdict } from "./rules";
-import { connectionOf, howOf } from "./ways";
+import { connectionOf, howOf, isOwnWay, OWN_WAYS } from "./ways";
 
 /**
  * What a walk came to, read on its own: before `accept`, and before a
@@ -81,7 +84,10 @@ export interface CheckPromise {
   who: string;
   /** What a new person does; `sign_up` when left out. Returning users sign in. */
   does?: "sign_up" | "sign_in";
-  /** The way a new person takes: `password`, or a connection's slug. Every way when left out. */
+  /**
+   * The way a new person takes: `password`, `passkey`, or a connection's slug.
+   * Every way when left out.
+   */
   with?: string;
   /** Read the promise after the way back (`--revert`) instead of under the change. */
   after?: "revert";
@@ -171,7 +177,7 @@ export function parsePromises(raw: string, path: string): CheckPromise[] {
     oneOf(promise.enrolls, ["password", "passkey"], "enrolls", at);
     oneOf(promise.factors, [1, 2], "factors", at);
     if (promise.with !== undefined && (typeof promise.with !== "string" || promise.with === "")) {
-      at('"with" must be "password" or a connection\'s slug');
+      at('"with" must be "password", "passkey" or a connection\'s slug');
     }
     const provided = promise.from_provider;
     if (
@@ -209,13 +215,8 @@ export function parsePromises(raw: string, path: string): CheckPromise[] {
  * @param configDir - The folder that holds `.zitadel/`.
  */
 export async function readPromises(configDir: string): Promise<CheckPromise[]> {
-  let raw: string;
-  try {
-    raw = await readFile(join(configDir, CHECKS_FILE), "utf8");
-  } catch {
-    return [];
-  }
-  return parsePromises(raw, CHECKS_FILE);
+  const raw = await readText(configDir, CHECKS_FILE);
+  return raw === undefined ? [] : parsePromises(raw, CHECKS_FILE);
 }
 
 function oneOf(
@@ -309,6 +310,24 @@ export function promisedProfiles(promises: readonly CheckPromise[]): string[] {
   return [...new Set(promises.map((promise) => promise.who).filter(isProfile))];
 }
 
+/**
+ * What new people try to sign up with beside the connections: what the
+ * configuration has them choose, what the one before it did, since a change
+ * that takes that away has to say so, and what a promise names.
+ *
+ * @param facts - The configuration, and the one before the change where there is one.
+ */
+export function triedWith(
+  facts: readonly (Pick<ConfigFacts, "signsUpWith"> | undefined)[],
+  promises: readonly CheckPromise[],
+): Credential[] {
+  const tried = new Set<string | undefined>([
+    ...facts.map((each) => each?.signsUpWith),
+    ...promises.filter(({ who }) => isNew(who)).map((promise) => promise.with),
+  ]);
+  return OWN_WAYS.filter((way) => tried.has(way));
+}
+
 /** How a promise must end, when it says so or implies it. */
 export function endOf(promise: CheckPromise): CheckPromise["ends"] {
   return (
@@ -366,12 +385,33 @@ export function subjectsOf(
  * turned away, for a reason that is about them, and left nothing behind.
  * Anything else that kept them from a session keeps no promise.
  */
-export const stayedOut = (outcome: Outcome): boolean =>
+const stayedOut = (outcome: Outcome): boolean =>
   !outcome.signedIn &&
   !outcome.created &&
   outcome.stuck?.why !== "lost" &&
   outcome.stopped !== "broken" &&
   !outcome.inconclusive;
+
+/**
+ * Whether what a walk came to keeps a promise that people are refused. One
+ * about signing up with a credential also holds where the login let them in
+ * with another one: nobody signs up with a password where all they get is a
+ * passkey.
+ */
+export function refusalHolds(promise: CheckPromise, outcome: Outcome): boolean {
+  const { signedIn, methods, enrolled } = outcome;
+  const way = promise.with;
+  return (
+    stayedOut(outcome) ||
+    (isOwnWay(way) &&
+      promise.does !== "sign_in" &&
+      promise.after === undefined &&
+      signedIn &&
+      methods.length > 0 &&
+      !methods.includes(way) &&
+      !enrolled.includes(way))
+  );
+}
 
 /** A check of the run, as far as judging a promise needs it. */
 export interface PromiseSubject {
@@ -524,6 +564,9 @@ function readSubject(
   }
   const session = outcome.methods.join(" + ") || "no factor";
   if (ends === "refused") {
+    if (refusalHolds(promise, outcome)) {
+      return { broken: [], held: true };
+    }
     const by = outcome.by ? ` ${outcome.by}` : "";
     if (outcome.signedIn) {
       return {
@@ -534,9 +577,6 @@ function readSubject(
           },
         ],
       };
-    }
-    if (stayedOut(outcome)) {
-      return { broken: [], held: true };
     }
     const why = outcome.problems.join("; ") || "no reason given";
     if (outcome.stuck?.why === "lost") {
@@ -702,12 +742,12 @@ export function refusedTitle(id: string, name: string): string | undefined {
 export function expectedRefusals(
   promises: readonly CheckPromise[],
   results: readonly Pick<PromiseSubject, "id" | "outcome">[],
-): Map<string, string> {
-  const expected = new Map<string, string>();
+): Map<string, CheckPromise> {
+  const expected = new Map<string, CheckPromise>();
   for (const promise of promises) {
     if (endOf(promise) === "refused") {
       for (const id of subjectsOf(promise, results)) {
-        expected.set(id, promise.name);
+        expected.set(id, promise);
       }
     }
   }

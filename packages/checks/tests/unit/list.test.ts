@@ -13,6 +13,10 @@ interface Shape {
   required?: string[];
   /** Connections, by slug, each with what it maps and the template it comes from. */
   connections?: Record<string, { template?: string; mapping?: Record<string, string> }>;
+  /** What people can sign in with; a password and a passkey when left out. */
+  methods?: ("password" | "passkey")[];
+  /** Leaves out the flow, so that the sign-in calls are walked. */
+  calls?: true;
   /** Whether the authentication policy turns MFA on. */
   mfa?: boolean;
   /** A step that lets people create a passkey. */
@@ -39,9 +43,11 @@ async function configuration(shape: Shape = {}): Promise<string> {
     properties: { email: { type: "string", format: "email" }, first_name: { type: "string" } },
     required: shape.required ?? ["email"],
     "x-identifier": "email",
-    "x-auth-methods": { password: { enabled: true }, passkey: { enabled: true } },
+    "x-auth-methods": Object.fromEntries(
+      (shape.methods ?? ["password", "passkey"]).map((method) => [method, { enabled: true }]),
+    ),
   });
-  await put("flows/login.json", {
+  const flow = {
     user_schema: "human-user",
     purposes: { login: "identifier", register: "register" },
     steps: [
@@ -54,7 +60,10 @@ async function configuration(shape: Shape = {}): Promise<string> {
           : [{ name: "next", kind: "submit" }],
       },
     ],
-  });
+  };
+  if (!shape.calls) {
+    await put("flows/login.json", flow);
+  }
   for (const [slug, connection] of Object.entries(shape.connections ?? {})) {
     await put(`connections/${slug}.json`, {
       slug,
@@ -106,6 +115,49 @@ describe("listChecks", () => {
     expect(named(checks, "profile:password").title).toBe(
       "Someone who holds only a password can sign in",
     );
+  });
+
+  it("has new people sign up with a passkey where there are no passwords", async () => {
+    const change = await configuration({ calls: true, methods: ["passkey"] });
+
+    const checks = await listChecks({ configDir: change, baselineDir: change, revert: true });
+
+    expect(ids(checks)).toEqual([
+      "apply:before",
+      "apply:change",
+      "signup:passkey",
+      "signin:passkey",
+      "existing:passkey",
+      "profile:passkey",
+      "apply:revert",
+      "revert:existing:passkey",
+      "revert:profile:passkey",
+      "revert:new:passkey",
+    ]);
+    expect(named(checks, "signup:passkey")).toMatchObject({
+      title: "A new person can sign up with a passkey",
+      asserts: expect.arrayContaining(["They get a session, proven with a passkey."]),
+    });
+    expect(named(checks, "existing:passkey").notes[0]).toContain("with a passkey and no password");
+  });
+
+  it("still tries a password that a change takes away, or that a promise names", async () => {
+    const before = await configuration({ calls: true });
+    const change = await configuration({ calls: true, methods: ["passkey"] });
+    const promising = await configuration({
+      calls: true,
+      methods: ["passkey"],
+      promises: [{ name: "no-passwords", who: "new", with: "password", ends: "refused" }],
+    });
+
+    for (const options of [{ configDir: change, baselineDir: before }, { configDir: promising }]) {
+      const checks = await listChecks(options);
+      const signUps = ids(checks).filter((id) => id.startsWith("signup:"));
+      expect(signUps).toEqual(["signup:password", "signup:passkey"]);
+      expect(named(checks, "signup:password").notes[0]).toContain(
+        "not how the configuration has new people sign up",
+      );
+    }
   });
 
   it("says that nobody signs in again unless the sign-up before it got in", async () => {

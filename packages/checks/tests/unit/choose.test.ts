@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseAction, lacking } from "../../src/choose";
+import { chooseAction, lacking, leavesPassword } from "../../src/choose";
 import type { FlowAction, FlowStep } from "../../src/flow/driver";
 import { Person, type Holds } from "../../src/login";
 import { asksForHeldPassword, type AskedField } from "../../src/values";
@@ -105,6 +105,36 @@ describe("chooseAction", () => {
       stuck:
         'step "passkey-first": it asks for a passkey, which this person does not have and the step offers no way to create (actions passkey:passkey, email_fallback:navigate, register:navigate)',
     });
+  });
+
+  it("has somebody new take the way they mean to sign up", () => {
+    const usePassword: FlowAction = { name: "use_password", kind: "navigate" };
+    const either = step("register", [email, newPassword], [submit, createPasskey]);
+    const passkeyFirst = step("register", [], [createPasskey, usePassword]);
+    const byPassword = { ...signUp, by: "password" } as const;
+    const byPasskey = { ...signUp, by: "passkey" } as const;
+
+    expect(chooseAction(either, nothing, byPassword)).toEqual({ action: "submit" });
+    expect(chooseAction(either, nothing, byPasskey)).toEqual({ action: "passkey_register" });
+    expect(chooseAction(passkeyFirst, nothing, byPasskey)).toEqual({ action: "passkey_register" });
+    expect(chooseAction(passkeyFirst, nothing, byPassword)).toEqual({
+      action: "use_password",
+      detour: true,
+    });
+    // Once they have it, or where nothing leads to it, they go on as anybody would.
+    expect(chooseAction(passkeyFirst, passwordOnly, byPassword)).toEqual({
+      action: "passkey_register",
+    });
+    const passkeyOnlyStep = step("register", [], [createPasskey]);
+    expect(chooseAction(passkeyOnlyStep, nothing, byPassword)).toEqual({
+      action: "passkey_register",
+    });
+
+    expect(leavesPassword(either, nothing, byPasskey)).toBe(true);
+    expect(leavesPassword(either, nothing, byPassword)).toBe(false);
+    expect(leavesPassword(step("password", [newPassword], [submit]), nothing, byPasskey)).toBe(
+      false,
+    );
   });
 
   it("says a step offers nothing when it asks for nothing the person lacks", () => {

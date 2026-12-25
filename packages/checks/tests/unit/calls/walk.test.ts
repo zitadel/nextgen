@@ -37,6 +37,14 @@ interface Asked {
 /** What the server says to one request: an answer, or a refusal with its status. */
 type Said = object | { status: number; code?: string; message?: string; location?: string };
 
+/** What a browser needs to create a passkey. */
+const created = {
+  challenge: "Y2hhbGxlbmdl",
+  rp: { id: "localhost", name: "Shop" },
+  user: { id: "dXNlcg", name: "someone", displayName: "Someone" },
+  pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+};
+
 const running: Server[] = [];
 
 afterEach(async () => {
@@ -168,6 +176,43 @@ describe("walkCalls", () => {
     expect([...result.asked.keys()]).toEqual(["email", "password"]);
   });
 
+  it("signs somebody up with the passkey they came for, and types no password", async () => {
+    const server = await serve(({ body }) =>
+      body.attributes
+        ? asks({ type: "passkey_register", options: created })
+        : body.passkey
+          ? done
+          : asks({ type: "password" }, { type: "passkey_register" }),
+    );
+    const person = new Person("someone", origin);
+
+    const result = await server.walk(person, { purpose: "register", by: "passkey" });
+
+    expect(result).toMatchObject({
+      ok: true,
+      enrolled: ["passkey"],
+      trail: ["sign-up → passkey_register", "new passkey → create passkey"],
+    });
+    expect(server.requests[1]?.body).not.toHaveProperty("password");
+    expect(person.holds()).toEqual({ password: false, passkey: true });
+  });
+
+  it("gives nobody a passkey who came for a password", async () => {
+    const server = await serve(() => asks({ type: "passkey_register" }));
+    const person = new Person("someone", origin);
+
+    const result = await server.walk(person, { purpose: "register", by: "password" });
+
+    expect(result).toMatchObject({
+      ok: false,
+      stopped: "stuck",
+      failure: "sign-up takes no password (it offers passkey_register)",
+      trail: ["sign-up ✗"],
+    });
+    expect(result.inconclusive).toBeUndefined();
+    expect(server.requests).toHaveLength(1);
+  });
+
   it("says that sign-up is closed when the server creates nobody", async () => {
     const server = await serve(() => ({
       status: 403,
@@ -275,6 +320,27 @@ describe("walkCalls", () => {
       });
       const [, first, again] = server.requests;
       expect(again).toMatchObject({ path: first?.path, body: first?.body });
+    });
+
+    it.each([
+      ["sign_in.refused", undefined],
+      ["request.invalid", true],
+    ])("goes by a refusal of the first one only when it is one: %s", async (code, inconclusive) => {
+      const server = await serve(({ path }, count) =>
+        count === 3
+          ? { status: 400, code, message: "No" }
+          : path.endsWith("/verify")
+            ? secondFactor
+            : asks({ type: "password" }),
+      );
+
+      const result = await server.walk(withPassword(), {
+        purpose: "login",
+        skipSecondFactor: true,
+      });
+
+      expect(result).toMatchObject({ ok: false, stopped: "refused", skippedAt: "second factor" });
+      expect(result.inconclusive).toBe(inconclusive);
     });
 
     it("gets in where the server gives a session for the same proof twice", async () => {

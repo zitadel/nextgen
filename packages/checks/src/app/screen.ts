@@ -264,12 +264,16 @@ function asAsked(field: PageField, facts: UserFacts, passwords: number): AskedFi
 /** The property of the user a field is for, by whatever the form calls it. */
 function propertyOf(field: PageField, facts: UserFacts): string | undefined {
   const names = [...facts.properties.keys()];
+  const called = (name: string, said: string): boolean =>
+    plain(name) === said || SYNONYMS[plain(name)]?.includes(said) === true;
   const tokens = field.autocomplete.split(/\s+/).filter((token) => token && token !== "off");
   for (const said of [field.name, field.id, ...tokens, field.label].map(plain)) {
     const found =
       said === ""
         ? undefined
-        : names.find((name) => plain(name) === said || SYNONYMS[plain(name)]?.includes(said));
+        : (names.find((name) => called(name, said)) ??
+          // One inside an object goes by its own name on a page.
+          names.find((name) => called(name.split(".").at(-1) ?? name, said)));
     if (found) {
       return found;
     }

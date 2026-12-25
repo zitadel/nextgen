@@ -11,6 +11,7 @@ import {
   promisesInForce,
   refusedTitle,
   subjectsOf,
+  triedWith,
   type CheckPromise,
   type Outcome,
   type PromiseSubject,
@@ -553,7 +554,49 @@ describe("expectedRefusals", () => {
       ],
       results,
     );
-    expect([...expected]).toEqual([["signup:password", "closed"]]);
+    expect([...expected].map(([id, { name }]) => [id, name])).toEqual([
+      ["signup:password", "closed"],
+    ]);
+  });
+});
+
+describe("a refusal of one way to sign up", () => {
+  const promise = { name: "no-passwords", who: "new", with: "password", ends: "refused" } as const;
+  const judged = (results: PromiseSubject[], more: Partial<CheckPromise> = {}) =>
+    judgePromise({ promise: { ...promise, ...more }, results, revert: false }).status;
+  const byPasskey = gotIn({ methods: ["passkey"], enrolled: ["passkey"] });
+
+  it("is kept where the login lets people in with the other one", () => {
+    expect(judged([check("signup:password", byPasskey)])).toBe("passed");
+    expect(judged([check("signup:password", gotIn())])).toBe("failed");
+  });
+
+  it("is broken where nobody can say what the session was proven with", () => {
+    expect(judged([check("signup:password", gotIn({ methods: [] }))])).toBe("failed");
+  });
+
+  it("is broken by any way in where the promise names none", () => {
+    expect(judged([check("signup:password", byPasskey)], { with: undefined })).toBe("failed");
+  });
+
+  it("is broken by a way in for people who have an account already", () => {
+    expect(judged([check("signin:password", byPasskey)], { does: "sign_in" })).toBe("failed");
+  });
+});
+
+describe("triedWith", () => {
+  const facts = (signsUpWith: "password" | "passkey") => ({ signsUpWith });
+  const named = (way: string, who = "new") =>
+    [{ name: "p", who, with: way, ends: "signed_in" }] as CheckPromise[];
+
+  it("tries what the configuration and the one before it have people choose", () => {
+    expect(triedWith([facts("passkey"), undefined], [])).toEqual(["passkey"]);
+    expect(triedWith([facts("passkey"), facts("password")], [])).toEqual(["password", "passkey"]);
+  });
+
+  it("tries what a promise names, and leaves connections to their own checks", () => {
+    expect(triedWith([facts("password")], named("passkey"))).toEqual(["password", "passkey"]);
+    expect(triedWith([facts("password")], named("connection:passkey"))).toEqual(["password"]);
   });
 });
 

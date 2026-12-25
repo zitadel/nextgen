@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  comparedWithBefore,
-  deriveProfiles,
-  signUpWithoutPassword,
-  waysIn,
-} from "../../src/profiles";
+import { comparedWithBefore, deriveProfiles, signUpAsks, waysIn } from "../../src/profiles";
 
 describe("deriveProfiles", () => {
   const keys = (methods: { password: boolean; passkey: boolean; passkeyAlone: boolean }) =>
@@ -42,14 +37,14 @@ describe("deriveProfiles", () => {
   });
 });
 
-describe("signUpWithoutPassword", () => {
+describe("signUpAsks", () => {
   const submit = { name: "submit", kind: "submit" };
   const createPasskey = { name: "passkey_register", kind: "passkey_register" };
   const password = "x-auth-methods#password";
 
-  it("is false where sign-up chooses a password before it offers a passkey", () => {
+  it("finds a password where sign-up has people choose one before it offers a passkey", () => {
     expect(
-      signUpWithoutPassword({
+      signUpAsks({
         purposes: { login: "identifier", register: "register" },
         steps: [
           {
@@ -67,12 +62,12 @@ describe("signUpWithoutPassword", () => {
           { name: "register-passkey", fields: [], actions: [createPasskey] },
         ],
       }),
-    ).toBe(false);
+    ).toEqual({ password: true, alone: false });
   });
 
-  it("is true where a sign-up step creates a passkey beside the way to a password", () => {
+  it("finds both where a sign-up step creates a passkey beside the way to a password", () => {
     expect(
-      signUpWithoutPassword({
+      signUpAsks({
         purposes: { register: "register" },
         steps: [
           {
@@ -87,13 +82,13 @@ describe("signUpWithoutPassword", () => {
           { name: "register-password", fields: [password], actions: [submit] },
         ],
       }),
-    ).toBe(true);
+    ).toEqual({ password: true, alone: true });
   });
 
   it("follows the steps a person takes, not a provider sign-in or a link out of sign-up", () => {
     const passkeyStep = { name: "passkey", fields: [], actions: [createPasskey] };
     expect(
-      signUpWithoutPassword({
+      signUpAsks({
         purposes: { register: "register" },
         steps: [
           {
@@ -111,20 +106,23 @@ describe("signUpWithoutPassword", () => {
           passkeyStep,
         ],
       }),
-    ).toBe(false);
+    ).toEqual({ password: true, alone: false });
   });
 
-  it("is false for a flow without sign-up, and does not loop", () => {
-    expect(signUpWithoutPassword({ purposes: { login: "identifier" }, steps: [] })).toBe(false);
+  it("finds nothing in a flow without sign-up, and does not loop", () => {
+    expect(signUpAsks({ purposes: { login: "identifier" }, steps: [] })).toEqual({
+      password: false,
+      alone: false,
+    });
     expect(
-      signUpWithoutPassword({
+      signUpAsks({
         purposes: { register: "a" },
         steps: [
           { name: "a", actions: [submit], transitions: { submit: { target: "b" } } },
           { name: "b", actions: [submit], transitions: { submit: { target: "a" } } },
         ],
       }),
-    ).toBe(false);
+    ).toEqual({ password: false, alone: false });
   });
 });
 

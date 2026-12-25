@@ -9,9 +9,12 @@ import {
   externalReferencedFiles,
   factsFor,
   fromBaseline,
+  hasFlows,
   readConfigFacts,
   readJson,
 } from "../../src/configuration";
+import { readApp } from "../../src/app/settings";
+import { readPromises } from "../../src/promises";
 
 describe("readJson", () => {
   let dir: string;
@@ -102,6 +105,116 @@ describe("readConfigFacts", () => {
     expect([...facts.required]).toEqual(["email"]);
     expect([...facts.properties.keys()]).toEqual(["email"]);
     expect(facts.places.schema).toBe(".zitadel/schemas/02-consumer.json");
+  });
+
+  it("names a property inside an object by its path, and what a user has to have among them", async () => {
+    await writeFile(
+      join(dir, ".zitadel", "schemas", "user.json"),
+      JSON.stringify({
+        objectType: "human-user",
+        "x-identifier": "account.email",
+        "x-auth-methods": { password: { enabled: true } },
+        required: ["account", "address"],
+        properties: {
+          account: {
+            type: "object",
+            required: ["email", "contact"],
+            properties: {
+              email: { type: "string", format: "email" },
+              nickname: { type: "string" },
+              contact: {
+                type: "object",
+                required: ["phone"],
+                properties: { phone: { type: "string" } },
+              },
+            },
+          },
+          // Any of its properties will do.
+          address: { type: "object", properties: { city: { type: "string" } } },
+          // Nobody has to have one, whatever it requires of who does.
+          company: { type: "object", required: ["name"], properties: { name: {} } },
+        },
+      }),
+    );
+
+    const { identifier, properties, required } = await readConfigFacts(dir, { kind: "calls" });
+
+    expect(identifier).toBe("account.email");
+    expect(properties.get("account.email")).toEqual({ type: "string", format: "email" });
+    expect([...properties.keys()].sort()).toEqual([
+      "account.contact.phone",
+      "account.email",
+      "account.nickname",
+      "address",
+      "address.city",
+      "company.name",
+    ]);
+    expect([...required].sort()).toEqual(["account.contact.phone", "account.email", "address"]);
+  });
+
+  it("has new people sign up with a password, or with a passkey where there are none", async () => {
+    const schema = (password: boolean, passkey: boolean) =>
+      writeFile(
+        join(dir, ".zitadel", "schemas", "user.json"),
+        JSON.stringify({
+          objectType: "human-user",
+          "x-auth-methods": { password: { enabled: password }, passkey: { enabled: passkey } },
+        }),
+      );
+    const flow = (...fields: string[]) =>
+      writeFile(
+        join(dir, ".zitadel", "flows", "login.json"),
+        JSON.stringify({
+          purposes: { register: "register" },
+          steps: [
+            { name: "register", fields, actions: [{ name: "go", kind: "passkey_register" }] },
+          ],
+        }),
+      );
+    const signsUpWith = async (kind: "calls" | "flow") =>
+      (await readConfigFacts(dir, { kind })).signsUpWith;
+
+    await schema(true, true);
+    expect(await signsUpWith("calls")).toBe("password");
+    await schema(false, true);
+    expect(await signsUpWith("calls")).toBe("passkey");
+    await schema(false, false);
+    expect(await signsUpWith("calls")).toBe("password");
+
+    // A stored flow may give people less than the schema lets them have.
+    await schema(true, true);
+    await flow("email");
+    expect(await signsUpWith("flow")).toBe("passkey");
+    await flow("email", "x-auth-methods#password");
+    expect(await signsUpWith("flow")).toBe("password");
+  });
+
+  it.each([
+    ["checks.json", ".zitadel/checks.json"],
+    ["policies/authentication.json", ".zitadel/policies/authentication.json"],
+    ["schemas/user.json", ".zitadel/schemas/user.json"],
+  ])("does not take a %s it cannot read for one that is not there", async (name, file) => {
+    // A folder in place of the file, since no mode keeps root from reading one.
+    await mkdir(join(dir, ".zitadel", name), { recursive: true });
+
+    const readings = [readPromises(dir), readApp(dir), readConfigFacts(dir)];
+    const refusals = (await Promise.allSettled(readings)).flatMap((reading) =>
+      reading.status === "rejected" ? [reading.reason] : [],
+    );
+
+    expect(refusals).toHaveLength(name === "checks.json" ? 2 : 1);
+    for (const refusal of refusals) {
+      expect(refusal).toBeInstanceOf(ConfigurationError);
+      expect(refusal).toMatchObject({ file, problem: expect.stringContaining("cannot be read") });
+    }
+  });
+
+  it("does not take a folder it cannot read for one that is not there", async () => {
+    await rm(join(dir, ".zitadel", "flows"), { recursive: true });
+    await expect(hasFlows(dir)).resolves.toBe(false);
+
+    await writeFile(join(dir, ".zitadel", "flows"), "");
+    await expect(hasFlows(dir)).rejects.toMatchObject({ file: ".zitadel/flows" });
   });
 
   it("goes by the schema alone for an app that draws its own login", async () => {

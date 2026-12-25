@@ -18,8 +18,10 @@ describe("the way in through a connection", () => {
   });
 
   it("reads as what it is", () => {
-    expect([howOf("password"), howOf("google"), howOf(wayThrough("password"))]).toEqual([
+    const ways = ["password", "passkey", "google", wayThrough("password")];
+    expect(ways.map(howOf)).toEqual([
       "with a password",
+      "with a passkey",
       "with google",
       "with the password connection",
     ]);
