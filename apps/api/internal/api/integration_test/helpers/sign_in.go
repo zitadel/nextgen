@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -21,9 +22,10 @@ const (
 	TurnstileToken = "human-"
 )
 
-// newSignInService builds the sign-in an application's own server makes. Its
-// captcha tokens are checked by a stand-in for Cloudflare that spends them.
-func (h *Harness) newSignInService(t testing.TB) service.SignInService {
+// NewSignInService builds the sign-in an application's own server makes, in a
+// deployment with this root account. Its captcha tokens are checked by a
+// stand-in for Cloudflare that spends them.
+func (h *Harness) NewSignInService(t testing.TB, root domain.RootAccount) service.SignInService {
 	t.Helper()
 	var mutex sync.Mutex
 	spent := map[string]bool{}
@@ -64,6 +66,6 @@ func (h *Harness) newSignInService(t testing.TB) service.SignInService {
 			service.NewAuthRequestService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
 			h.EnsureClientDirectory(t), h.EnsureServiceDB(t), nil),
 		Requirements: h.newAuthenticationPolicy(t),
-		Root:         h.RootAccount(t),
+		Root:         root,
 	})
 }
