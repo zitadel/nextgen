@@ -374,7 +374,7 @@ func TestFlowDefinitionTransition_EmptyTargetRejected(t *testing.T) {
 }
 
 // A request to start a flow names its project on the request event once the
-// project is found.
+// project serves it.
 func TestCreateFlow_BindsTheResolvedProject(t *testing.T) {
 	t.Parallel()
 
@@ -404,7 +404,25 @@ func TestCreateFlow_BindsTheResolvedProject(t *testing.T) {
 		assert.Empty(t, slot.ProjectID)
 	})
 
-	t.Run("a found project is bound", func(t *testing.T) {
+	t.Run("a project without a deployment is not bound", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		pool := servicemocks.NewMockPool(ctrl)
+		statements := servicemocks.NewMockAllStatements(ctrl)
+		pool.EXPECT().Statements().Return(statements).AnyTimes()
+		statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(&domain.Project{ID: projectID}, nil, nil, nil)
+		h := &Handler{runtime: service.NewRuntimeResolver(service.NewPool(pool))}
+		ctx := audit.WithActorSlot(t.Context())
+
+		_, err := h.CreateFlow(ctx, req, apigen.CreateFlowParams{ProjectID: projectID})
+
+		require.ErrorIs(t, err, domain.ErrReleaseNoDefault())
+		slot, ok := audit.ActorSlotFromContext(ctx)
+		require.True(t, ok)
+		assert.Empty(t, slot.ProjectID)
+	})
+
+	t.Run("a project that serves the request is bound", func(t *testing.T) {
 		t.Parallel()
 		pool, _ := newPrimaryRuntimePool(t, projectID, &domain.Release{ID: "rel_1", ProjectID: projectID})
 		h := &Handler{runtime: service.NewRuntimeResolver(service.NewPool(pool))}

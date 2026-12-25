@@ -310,6 +310,10 @@ func (b *RequestBuffer) flush(batch []bufferedEvent) {
 		b.recordFlushed(ctx, written)
 		dropped -= len(written)
 		if dropped == 0 {
+			slog.Warn("request audit event batch failed; its events were written one at a time",
+				slog.Int("batch_size", len(events)),
+				slog.String("first_error", firstErr.Error()),
+			)
 			return
 		}
 	}

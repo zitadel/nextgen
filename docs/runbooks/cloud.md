@@ -361,7 +361,7 @@ activates **all** staged changes. `discard` drops the draft.
 | --- | --- |
 | 502 on a POST | Vercel's proxy sent it on a connection the server was closing. Keep `server.idle_timeout` at `0` |
 | `content security policy violation` | Read the page, directive and blocked source from `/csp-report` logs. Check [page hashes and 404s](../design/cloud/csp-docs-and-website.md) |
-| `failed to flush request audit event batch` | The batch was lost. Check `first_error`. A warning that a failed attempt wrote the batch means the database stored it |
+| `failed to flush request audit event batch` | `dropped` of the `batch_size` events were lost. Check `first_error`. The warnings `written by an attempt that reported a failure` and `written one at a time` mean that none was |
 | Slow requests | Subtract handler duration from the request log time. Compare with the Unix milliseconds in the Vercel ID. A gap of 0.5–2 s suggests a new container. Long handler times can mean CPU or pool contention |
 
 Each instance shares one vCPU and four pooled connections across concurrent

@@ -37,7 +37,8 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if err != nil {
 		return nil, err
 	}
-	// Bound once the project is found, as on the other public calls.
+	// Bound once the project serves the request: one it refuses, for its
+	// origin or for want of a deployment, is no event of the project.
 	audit.BindPublicRequest(ctx, string(params.ProjectID), "", "")
 
 	// An authorization request already carries the client's registered
