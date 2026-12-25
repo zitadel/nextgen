@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/zitadel/nextgen/api/openapi/endpoints/flow_definitions"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	configdefaults "github.com/zitadel/nextgen/packages/config/defaults"
@@ -123,18 +124,9 @@ func cloudConfigFiles(t *testing.T, bundle service.BuildReleaseInput) map[string
 	add("schemas/platform-human-user.json", schema)
 
 	require.Len(t, bundle.FlowDefinitions, 1, "the default login flow; a flow the platform project adds needs its file here")
-	flow := configdefaults.DefaultLoginFlowDefinition()
-	var shipped struct {
-		Name       string            `json:"name"`
-		UserSchema string            `json:"user_schema"`
-		Purposes   map[string]string `json:"purposes"`
-	}
-	require.NoError(t, json.Unmarshal(flow, &shipped))
-	request := bundle.FlowDefinitions[0].Request
-	require.Equal(t, request.Name, shipped.Name, "the platform project's login flow is no longer the shipped default")
-	require.Equal(t, request.UserSchema, shipped.UserSchema)
-	require.Equal(t, request.Purposes, shipped.Purposes)
-	files["flows/"+shipped.Name+".json"] = flow
+	flow := bundle.FlowDefinitions[0].Request
+	require.Equal(t, shippedLoginFlow(t), flow, "the platform project no longer deploys the shipped default as its login flow, so the folder has to hold what it deploys instead")
+	files["flows/"+flow.Name+".json"] = configdefaults.DefaultLoginFlowDefinition()
 
 	for _, policy := range bundle.Policies {
 		add("policies/"+policy.Name+".json", struct {
@@ -150,6 +142,27 @@ func cloudConfigFiles(t *testing.T, bundle service.BuildReleaseInput) map[string
 	require.Empty(t, bundle.IDPs, "a connection the platform project deploys needs its file here")
 	require.Empty(t, bundle.Applications, "an application the platform project deploys needs its file here")
 	return files
+}
+
+// shippedLoginFlow is the server's default login flow as a release build
+// takes it: every step, not only what the flow is called.
+func shippedLoginFlow(t *testing.T) service.FlowDefinitionRequest {
+	t.Helper()
+	flows, err := flow_definitions.DefaultLoginFlowDefinitions(configdefaults.DefaultBuiltinSchemaBase, domain.PlatformProjectID)
+	require.NoError(t, err)
+	require.Len(t, flows, 1)
+	purposes := map[string]string{}
+	for purpose, step := range flows[0].Purposes {
+		purposes[purpose.String()] = step
+	}
+	return service.FlowDefinitionRequest{
+		Name:          flows[0].Name,
+		SchemaVersion: "1.0.0",
+		UserSchema:    flows[0].UserSchema,
+		Purposes:      purposes,
+		Audience:      flows[0].Audience,
+		Steps:         flows[0].Steps,
+	}
 }
 
 // writeCloudConfig replaces the folder's generated files with want, keeping
