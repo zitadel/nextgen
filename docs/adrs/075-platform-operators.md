@@ -158,7 +158,8 @@ Mutations land in the protected project's own event stream, as they do for
 any actor, so a customer can tell an operator's change from their own team's.
 The request's `request.api` event lands in the operator's home project and
 carries the same block. Operator reads are not yet recorded in the customer's
-stream.
+stream. Until they are, `metadata.target_project_id` of the `request.api`
+event names the project a request from another project's user acted on.
 
 ### 6. Discovery is access-based enumeration
 

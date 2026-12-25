@@ -304,6 +304,10 @@ type EventMetadata struct {
 	// context, as Client is: the client names itself (ADR 092 §2).
 	MCP           *EventMCPMetadata           `json:"mcp,omitempty"`
 	Authorization *EventAuthorizationMetadata `json:"authorization,omitempty"`
+	// TargetProjectID is the project a request.api event's request acted on,
+	// when that is not the event's own: a request is an event of its actor's
+	// project (ADR 075 §5).
+	TargetProjectID string `json:"target_project_id,omitempty"`
 }
 
 // EventMCPMetadata is events.metadata.mcp: the MCP client behind a tool call.

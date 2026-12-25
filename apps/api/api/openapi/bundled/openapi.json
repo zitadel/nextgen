@@ -41448,6 +41448,10 @@
               }
             }
           },
+          "target_project_id": {
+            "type": "string",
+            "description": "The project the request acted on, set only on events from an API request\n(`request.api`) whose caller belongs to another project. Such an event\nis in the caller's own project, so this names whose data it was about.\n"
+          },
           "trace_id": {
             "type": "string",
             "description": "The OpenTelemetry trace ID of the request, set only on events from an\nAPI request (`request.api`) whose trace was sampled. It leads from the\nevent to the request's trace in the operator's tracing backend. It is\nobserved context, not a filter: `correlation_id` and `request_id`\ncorrelate events.\n"

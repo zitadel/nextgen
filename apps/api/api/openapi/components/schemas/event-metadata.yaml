@@ -33,6 +33,13 @@ properties:
       actor_home_project_id:
         type: string
         description: The project the actor's user belongs to.
+  # ADR 075 §5.
+  target_project_id:
+    type: string
+    description: |
+      The project the request acted on, set only on events from an API request
+      (`request.api`) whose caller belongs to another project. Such an event
+      is in the caller's own project, so this names whose data it was about.
   # ADR 048, amendment of 2026-11-26. The trust of an incoming trace context is ADR 080.
   trace_id:
     type: string

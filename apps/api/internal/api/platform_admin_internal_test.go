@@ -2,6 +2,9 @@ package api
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -151,6 +154,64 @@ func TestCheckProjectAccess_PlatformAdmin(t *testing.T) {
 		assertDomainCode(t, err, domain.ErrProjectNotFound().Code)
 		assert.Empty(t, asked)
 	})
+}
+
+// insertedEvents receives what a request buffer writes.
+type insertedEvents chan *domain.Event
+
+func (c insertedEvents) InsertEvents(_ context.Context, events []*domain.Event) error {
+	for _, ev := range events {
+		c <- ev
+	}
+	return nil
+}
+
+// requestEventMetadata is the metadata of the request.api event of a request
+// whose handler does do.
+func requestEventMetadata(t *testing.T, do func(ctx context.Context)) domain.EventMetadata {
+	t.Helper()
+	ins := make(insertedEvents, 1)
+	buf := audit.NewRequestBuffer(ins, audit.RequestBufferConfig{BatchSize: 1, Capacity: 1})
+	t.Cleanup(buf.Close)
+	audit.WithRequestEventMiddleware(buf, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		do(audit.WithActorContext(r.Context(), audit.ActorContext{ProjectID: testPlatformProject}))
+	})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+
+	var meta domain.EventMetadata
+	require.NoError(t, json.Unmarshal((<-ins).Metadata, &meta))
+	return meta
+}
+
+// TestCheckAccess_NamesTheTargetProject: a request is an event of its caller's
+// project, and names the one it acted on when that is another.
+func TestCheckAccess_NamesTheTargetProject(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name        string
+		stmts       stubAuthzStmts
+		pathProject string
+		projectID   string
+		want        string
+	}{
+		{"by a grant", stubAuthzStmts{allowCheck: new(true), foothold: new(true)}, "proj_customer", "proj_customer", "proj_customer"},
+		{"as a platform admin", stubAuthzStmts{allowCheck: new(false), foothold: new(false), operator: true}, "proj_customer", "proj_customer", "proj_customer"},
+		{"refused, on a project the caller may know", stubAuthzStmts{allowCheck: new(false), foothold: new(true)}, "proj_customer", "proj_customer", "proj_customer"},
+		{"not on a project hidden from the caller", stubAuthzStmts{allowCheck: new(false), foothold: new(false)}, "proj_customer", "proj_customer", ""},
+		{"not on the caller's own project", stubAuthzStmts{allowCheck: new(true), foothold: new(true)}, testPlatformProject, testPlatformProject, ""},
+		{"not on a project the path does not name", stubAuthzStmts{allowCheck: new(true), foothold: new(true)}, "", "proj_customer", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			meta := requestEventMetadata(t, func(ctx context.Context) {
+				if tc.pathProject != "" {
+					ctx = withPathProject(ctx, tc.pathProject)
+				}
+				_ = requireProjectAccess(WithScopeContext(ctx, operatorScope), tc.stmts, tc.projectID, projectAccess, opRead)
+			})
+			assert.Equal(t, tc.want, meta.TargetProjectID)
+		})
+	}
 }
 
 // operatorHandler is a Handler whose statements answer the platform admin

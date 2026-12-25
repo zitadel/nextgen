@@ -740,6 +740,13 @@ func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzR
 	if path == resolver.PathPlatformAdmin {
 		markPlatformAdmin(ctx, scope)
 	}
+	// Any decision but NotFound says the project exists and the caller may
+	// know it: a list goes on from Forbidden to what they do reach.
+	if dec != resolver.DecisionNotFound && projectID != scope.ProjectID {
+		if pathProject, ok := PathProject(ctx); ok && pathProject == projectID {
+			audit.MarkTargetProject(ctx, projectID)
+		}
+	}
 	return dec, nil
 }
 
