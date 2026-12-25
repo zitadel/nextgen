@@ -327,7 +327,7 @@ func TestBuildRelease_LimitsWhatTheBundleFetches(t *testing.T) {
 
 	pool, statements := mockedBuildPool(t)
 	statements.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", gomock.Any()).Return(nil, new(database.NoRowFoundError)).AnyTimes()
-	statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
+	statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any()).Return(nil).Times(allowed)
 	resolver := domain.NewJSONSchemaResolver(nil, 0, 0, origin.Client(), nil)
 	svc := service.NewReleaseService(pool, service.NewSchemaService(pool, resolver, nil, testBuiltinBases), nil, nil, nil, nil, nil, nil, testBuiltinBases)
 

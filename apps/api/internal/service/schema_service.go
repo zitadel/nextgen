@@ -238,8 +238,8 @@ type pendingSchemas struct {
 	fetched []*domain.JSONSchema
 	// fetchedBytes is the size of the fetched documents.
 	fetchedBytes int
-	// full is the refusal once they are over the limit: nothing more is
-	// fetched for the request.
+	// full is the refusal of the document that would take them over the limit:
+	// nothing more is fetched for the request.
 	full error
 	// deadline is when fetching ends, set by the first fetch.
 	deadline time.Time
@@ -257,10 +257,13 @@ func (p *pendingSchemas) GetJSONSchemaByID(ctx context.Context, projectID, schem
 
 // CreateJSONSchema implements [domain.JSONSchemaStore].
 func (p *pendingSchemas) CreateJSONSchema(_ context.Context, schema *domain.JSONSchema) error {
+	size := p.fetchedBytes + len(schema.Schema)
+	if p.full = domain.CheckSchemaSize(schema.URL, len(p.fetched)+1, size); p.full != nil {
+		return p.full
+	}
 	p.fetched = append(p.fetched, schema)
-	p.fetchedBytes += len(schema.Schema)
-	p.full = domain.CheckSchemaSize(schema.URL, len(p.fetched), p.fetchedBytes)
-	return p.full
+	p.fetchedBytes = size
+	return nil
 }
 
 // fetchSchema fetches into pending what the project does not hold yet of a
