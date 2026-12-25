@@ -21,6 +21,7 @@ func TestOriginErrorResponseStatuses(t *testing.T) {
 		{domain.ErrOriginPrimaryNotExact(), http.StatusBadRequest},
 		{domain.ErrOriginUnbounded(), http.StatusBadRequest},
 		{domain.ErrOriginKindConflict(), http.StatusConflict},
+		{domain.ErrOriginUsedByLinkTarget(), http.StatusConflict},
 	}
 	for _, tc := range cases {
 		t.Run(tc.err.Code, func(t *testing.T) {

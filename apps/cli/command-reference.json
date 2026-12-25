@@ -4025,6 +4025,12 @@
           "helpGroup": "PASSWORD HASH FIELD"
         },
         {
+          "name": "link-target",
+          "description": "The URL of the login page that a link opens when the server creates the link outside a browser request.",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
           "name": "data",
           "description": "Whole body as a JSON object. Field flags and --set apply over it.",
           "type": "option",

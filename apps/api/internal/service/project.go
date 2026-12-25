@@ -455,6 +455,11 @@ type UpdateProjectRequest struct {
 	// pointer. Wire null is how an admin says "stop choosing", and that is a
 	// different instruction from saying nothing.
 	PasswordHashPolicy **domain.PasswordHashPolicy
+	// LinkTarget has the same three states as PasswordHashPolicy: absent,
+	// present, and present-but-nil, which removes the link target. A present
+	// value is the URL the caller sent: Update checks it against the project's
+	// origins before it is stored.
+	LinkTarget **string
 }
 
 func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
@@ -462,7 +467,7 @@ func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
 		return domain.ErrProjectMissingID()
 	}
 
-	if req.Name == nil && req.PasswordHashPolicy == nil {
+	if req.Name == nil && req.PasswordHashPolicy == nil && req.LinkTarget == nil {
 		// Unchanged from when the name was the only field there was to patch: a
 		// body that names nothing to write is a bad request rather than a no-op,
 		// and it is the name it is missing.
@@ -474,6 +479,14 @@ func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
 			return domain.ErrProjectNameInvalid()
 		}
 		req.Name = new(name)
+	}
+
+	// The server replaces the platform project's primary origin when its public
+	// base changes. A link target there would block that at start-up.
+	if req.ID == domain.PlatformProjectID && req.LinkTarget != nil && *req.LinkTarget != nil {
+		return domain.ErrProjectLinkTargetInvalid().
+			WithMessage("the platform project cannot have a link target").
+			WithDetails(domain.RequestInvalidFieldDetails{Field: "link_target"})
 	}
 
 	if req.PasswordHashPolicy != nil && *req.PasswordHashPolicy != nil {
@@ -499,6 +512,23 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 
 	project := &domain.Project{ID: req.ID}
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if req.LinkTarget != nil {
+			var target *domain.LinkTarget
+			if url := *req.LinkTarget; url != nil {
+				// RemoveOrigin takes the same lock, so the origin cannot be
+				// removed between this check and the write.
+				locked, err := tx.Statements().LockAndGetProject(ctx, req.ID)
+				if err != nil {
+					return err
+				}
+				if target, err = domain.NewLinkTarget(*url, locked.Origins); err != nil {
+					return err
+				}
+			}
+			if err := tx.Statements().SetProjectLinkTarget(ctx, req.ID, target); err != nil {
+				return err
+			}
+		}
 		if req.PasswordHashPolicy != nil {
 			if err := tx.Statements().SetProjectPasswordHashPolicy(ctx, req.ID, *req.PasswordHashPolicy); err != nil {
 				return err
@@ -516,7 +546,7 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 			return err
 		}
 		*project = *updated
-		return emitProjectUpdated(ctx, tx.Statements(), project.ID, updateProjectPayload(req))
+		return emitProjectUpdated(ctx, tx.Statements(), project.ID, updateProjectPayload(req, project.LinkTarget))
 	})
 	if err != nil {
 		return nil, s.mapUpdateError(err)
@@ -548,7 +578,9 @@ func emitProjectUpdated(ctx context.Context, stmts EventStatements, projectID st
 	})
 }
 
-func updateProjectPayload(req UpdateProjectRequest) domain.ProjectUpdatedPayload {
+// stored is the link target the project holds after the update: the payload
+// records the checked value, not the caller's input.
+func updateProjectPayload(req UpdateProjectRequest, stored *domain.LinkTarget) domain.ProjectUpdatedPayload {
 	payload := domain.ProjectUpdatedPayload{}
 	if req.Name != nil {
 		payload.Name = *req.Name
@@ -561,6 +593,13 @@ func updateProjectPayload(req UpdateProjectRequest) domain.ProjectUpdatedPayload
 			algorithm = string((*req.PasswordHashPolicy).Algorithm)
 		}
 		payload.PasswordHashAlgorithm = &algorithm
+	}
+	if req.LinkTarget != nil {
+		url := ""
+		if stored != nil {
+			url = stored.Origin + stored.Path
+		}
+		payload.LinkTarget = &url
 	}
 	return payload
 }

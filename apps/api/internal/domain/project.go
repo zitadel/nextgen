@@ -105,6 +105,9 @@ type Project struct {
 	// written with. Nil means the deployment default, which is what a project
 	// runs on until an admin chooses otherwise. See [PasswordHashPolicy].
 	PasswordHashPolicy *PasswordHashPolicy
+	// LinkTarget is the link target stored on the project. Nil means none
+	// was set: a project has no default link target.
+	LinkTarget *LinkTarget
 	// OwningTeamID is the team that owns the project (ADR 054 §2), empty
 	// while none does. Read only when a project read asks for it.
 	OwningTeamID string

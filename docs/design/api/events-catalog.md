@@ -63,7 +63,7 @@ same TX (shared `request_id`).
 
 | Resource | Allowlisted in payload | Intentionally omitted |
 |----------|------------------------|------------------------|
-| **Project** | `name`, `origins` (full array as stored) | Secrets, key material |
+| **Project** | `name`, `origins` (full array as stored), `link_target` (its URL) | Secrets, key material |
 | **Origin** | `pattern`, `kind` | — |
 | **Team** | `name` | — |
 | **Flow definition** | `name`, `user_schema`, `purposes`, `audience` | Full `steps` graph |
@@ -231,7 +231,7 @@ tracked below.
 | Statement / operation | `event_type` | `category` | `entity_type` | Payload properties |
 |----------------------|--------------|------------|---------------|--------------------|
 | `CreateProject` | `project.created` | `entity` | `project` | `name`, `origins[]` |
-| `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default) |
+| `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default), `link_target` (when the request sent `link_target`: its URL; empty when it was removed) |
 | `DeleteProjectByID` (when a row was deleted) | `project.deleted` | `entity` | `project` | _(empty)_ |
 | `AddOrigin` | `origin.added` | `entity` | `origin` | `pattern`, `kind` |
 | `RemoveOrigin` | `origin.removed` | `entity` | `origin` | `pattern`, `kind` |

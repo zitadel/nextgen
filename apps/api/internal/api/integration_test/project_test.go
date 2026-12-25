@@ -5,6 +5,7 @@ package integration_test
 import (
 	"cmp"
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -582,6 +583,82 @@ func TestPatchProjectPasswordHash(t *testing.T) {
 				assert.Equal(t, invalid.Code, string(bad.Type))
 			})
 		}
+	})
+}
+
+// The subtests run in order: each one starts from the state the last one left.
+func TestPatchProjectLinkTarget(t *testing.T) {
+	t.Parallel()
+
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), []domain.Origin{
+		{Pattern: "https://app.example.com", Kind: domain.OriginKindPrimary},
+		{Pattern: "https://admin.example.com", Kind: domain.OriginKindPrimary},
+	}, false)
+	require.NoError(t, err)
+	harness.CleanupProject(t, project.ID)
+
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, project)
+
+	params := api.UpdateProjectParams{ProjectID: api.ProjectID(project.ID)}
+	const adminOrigin = "https://admin.example.com"
+	target := api.LinkTarget(adminOrigin + "/sign-in")
+	removeAdminOrigin := func(t *testing.T) api.RemoveProjectOriginRes {
+		t.Helper()
+		got, err := client.RemoveProjectOrigin(t.Context(), &api.RemoveProjectOriginReq{Pattern: adminOrigin},
+			api.RemoveProjectOriginParams{ProjectID: api.ProjectID(project.ID)})
+		require.NoError(t, err)
+		return got
+	}
+
+	t.Run("sets a link target and reads it back", func(t *testing.T) {
+		got, err := client.UpdateProject(t.Context(), &api.PatchProjectRequest{
+			LinkTarget: api.NewOptNilLinkTarget(target),
+		}, params)
+		require.NoError(t, err)
+		patched, ok := got.(*api.ProjectDetailResponse)
+		require.True(t, ok, helpers.MustMarshal(t, got))
+		assert.Equal(t, api.NewOptNilLinkTarget(target), patched.LinkTarget)
+
+		read, err := client.GetProject(t.Context(), api.GetProjectParams{ProjectID: api.ProjectID(project.ID)})
+		require.NoError(t, err)
+		reread, ok := read.(*api.ProjectDetailResponse)
+		require.True(t, ok, helpers.MustMarshal(t, read))
+		assert.Equal(t, patched.LinkTarget, reread.LinkTarget, "a GET reads back what the PATCH set")
+	})
+
+	t.Run("refuses an origin the project does not have", func(t *testing.T) {
+		got, err := client.UpdateProject(t.Context(), &api.PatchProjectRequest{
+			LinkTarget: api.NewOptNilLinkTarget("https://other.example.com/sign-in"),
+		}, params)
+		require.NoError(t, err)
+		status, code, _, ok := errorResponseParts(t, got)
+		require.True(t, ok, helpers.MustMarshal(t, got))
+		assert.Equal(t, http.StatusBadRequest, status)
+		assert.Equal(t, domain.ErrProjectLinkTargetInvalid().Code, code)
+	})
+
+	t.Run("refuses to remove the origin the link target uses", func(t *testing.T) {
+		got := removeAdminOrigin(t)
+		status, code, _, ok := errorResponseParts(t, got)
+		require.True(t, ok, helpers.MustMarshal(t, got))
+		assert.Equal(t, http.StatusConflict, status)
+		assert.Equal(t, domain.ErrOriginUsedByLinkTarget().Code, code)
+	})
+
+	t.Run("null removes the link target, and then the origin can be removed", func(t *testing.T) {
+		got, err := client.UpdateProject(t.Context(), &api.PatchProjectRequest{
+			LinkTarget: api.OptNilLinkTarget{Set: true, Null: true},
+		}, params)
+		require.NoError(t, err)
+		cleared, ok := got.(*api.ProjectDetailResponse)
+		require.True(t, ok, helpers.MustMarshal(t, got))
+		assert.True(t, cleared.LinkTarget.IsNull())
+
+		removed := removeAdminOrigin(t)
+		_, ok = removed.(*api.RemoveProjectOriginNoContent)
+		require.True(t, ok, helpers.MustMarshal(t, removed))
 	})
 }
 

@@ -238,7 +238,11 @@ connected to it always reads the ones that match the server.
   where the app is served, a `preview` pattern (it may hold a `*`) is where
   pull-request builds run. They need the project secret, not the preview token.
   An empty list admits no origin except a loopback origin; `origin rm` asks
-  first and needs `--force` when non-interactive. Removing a preview pattern
+  first and needs `--force` when non-interactive. `origin rm` fails with
+  `E_CONFLICT` (`details.body.code` is `origin.used_by_link_target`) for the
+  primary origin the project's link target is set to: set the link target to
+  another primary origin or remove it (see *Link target*), then run
+  `origin rm` again. Removing a preview pattern
   leaves its live previews served until they expire. A caller with no `Origin`,
   and the server's own origin when the project does not list it, run the
   newest primary deployment. Any other origin runs only what is deployed to
@@ -256,6 +260,19 @@ connected to it always reads the ones that match the server.
   non-interactive, pass `--force` too, or `warnings` says the repair waited.
   The repair deploys the newest primary release to it when there is one;
   otherwise `warnings` says to `deploy`.
+- **Link target.** The link target is the login page a link opens when the
+  server creates the link outside a browser request. `project get <project_id>`
+  returns it as `link_target`, a URL, or `null` when the project has none. A
+  project has no default link target. Set a link target with
+  `project update <project_id> --link-target <url>`: the URL is a `primary`
+  origin of the project followed by a path, such as
+  `https://app.acme.com/login`, with no query and no fragment. Otherwise the
+  command fails with `E_VALIDATION` (`details.body.code` is
+  `proj.link_target_invalid`, and `details.body.message` says which part was
+  refused).
+  Remove it with `project update <project_id> --set link_target:=null`, which
+  asks first and needs `--force` when non-interactive. `project update` acts
+  as the signed-in person.
 - **Applications.** `zitadel application create` declares a confidential **web**
   Application under `.zitadel/applications/<slug>.json` (local project config;
   not `POST /projects/{project_id}/applications`). It takes `--env` / `--env-file` for
@@ -1094,7 +1111,8 @@ To move an app to another dev port, add the new origin
 (`origin add http://localhost:<port> --kind primary`), set `ZITADEL_ISSUER` in
 `.env.local` and `.env.development.local` to it, `deploy` so the new origin
 serves the release, then remove the old origin with `origin rm` (which asks
-first). A social sign-in provider still redirects to the old port: add the new
+first, and fails while the link target is set to the old origin: see
+*Link target*). A social sign-in provider still redirects to the old port: add the new
 redirect URI at each provider. Restart the dev server afterwards.
 
 To change how users sign in, use the `sign-in` and `connection` commands.

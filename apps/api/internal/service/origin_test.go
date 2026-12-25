@@ -114,7 +114,11 @@ func TestProjectService_RemoveOrigin(t *testing.T) {
 	t.Run("deletes and emits", func(t *testing.T) {
 		t.Parallel()
 		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
-		statements.EXPECT().LockProject(gomock.Any(), project.ID).Return(nil)
+		// A link target on another origin does not block the removal.
+		statements.EXPECT().LockAndGetProject(gomock.Any(), project.ID).Return(&domain.Project{
+			ID:         project.ID,
+			LinkTarget: &domain.LinkTarget{Origin: "https://app.example.com", Path: "/login"},
+		}, nil)
 		statements.EXPECT().DeleteOriginByPattern(gomock.Any(), project.ID, origin.Pattern).
 			Return(true, &origin, nil)
 
@@ -124,11 +128,24 @@ func TestProjectService_RemoveOrigin(t *testing.T) {
 	t.Run("idempotent when missing", func(t *testing.T) {
 		t.Parallel()
 		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
-		statements.EXPECT().LockProject(gomock.Any(), project.ID).Return(nil)
+		statements.EXPECT().LockAndGetProject(gomock.Any(), project.ID).Return(project, nil)
 		statements.EXPECT().DeleteOriginByPattern(gomock.Any(), project.ID, origin.Pattern).
 			Return(false, nil, nil)
 
 		require.NoError(t, svc.RemoveOrigin(context.Background(), project.ID, origin.Pattern))
+	})
+
+	t.Run("refused while the link target uses the origin", func(t *testing.T) {
+		t.Parallel()
+		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
+		// No DeleteOriginByPattern: the origin stays.
+		statements.EXPECT().LockAndGetProject(gomock.Any(), project.ID).Return(&domain.Project{
+			ID:         project.ID,
+			LinkTarget: &domain.LinkTarget{Origin: origin.Pattern, Path: "/login"},
+		}, nil)
+
+		err := svc.RemoveOrigin(context.Background(), project.ID, origin.Pattern)
+		require.ErrorIs(t, err, domain.ErrOriginUsedByLinkTarget())
 	})
 
 	t.Run("empty pattern", func(t *testing.T) {

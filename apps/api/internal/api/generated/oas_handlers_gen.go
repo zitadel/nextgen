@@ -18768,7 +18768,8 @@ func (s *Server) handleGetOAuthSettingsRequest(args [2]string, argsEscaped bool,
 
 // handleGetPlatformRequest handles getPlatform operation.
 //
-// Returns a project's current state: its name, origins, password hashing method and owning team.
+// Returns a project's current state: its name, origins, password hashing method, link target and
+// owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
@@ -23999,7 +24000,8 @@ func (s *Server) handleGetPolicyRevisionRequest(args [2]string, argsEscaped bool
 
 // handleGetProjectRequest handles getProject operation.
 //
-// Returns a project's current state: its name, origins, password hashing method and owning team.
+// Returns a project's current state: its name, origins, password hashing method, link target and
+// owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
@@ -42571,6 +42573,10 @@ func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool,
 // history are untouched. Removing the last pattern leaves an empty list, which admits no origin except
 // a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
 //
+// A pattern that the project's link target uses is refused with `origin.used_by_link_target`. Change
+// the link target or remove it with `updateProject` (`PATCH /projects/{project_id}`), then remove the
+// pattern.
+//
 // The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 //
 // The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
@@ -42981,6 +42987,10 @@ func (s *Server) handleRemovePlatformPreviewRequest(args [0]string, argsEscaped 
 // Requests from URLs only that pattern admitted are refused from then on. Live previews and deployment
 // history are untouched. Removing the last pattern leaves an empty list, which admits no origin except
 // a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
+//
+// A pattern that the project's link target uses is refused with `origin.used_by_link_target`. Change
+// the link target or remove it with `updateProject` (`PATCH /projects/{project_id}`), then remove the
+// pattern.
 //
 // The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 //
@@ -50361,11 +50371,16 @@ func (s *Server) handleUpdateMyUserRequest(args [1]string, argsEscaped bool, w h
 
 // handleUpdatePlatformRequest handles updatePlatform operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or link target.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the
 // new method when its owner next signs in or sets a new password.
+//
+// Sending `link_target: null` removes the project's link target. A link target is rejected with
+// `proj.link_target_invalid` when it is not a `primary` origin of the project followed by a path. Add
+// the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform
+// project cannot have a link target, and a request that sets one is rejected with the same code.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.
@@ -51052,11 +51067,16 @@ func (s *Server) handleUpdatePlatformUserRequest(args [1]string, argsEscaped boo
 
 // handleUpdateProjectRequest handles updateProject operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or link target.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the
 // new method when its owner next signs in or sets a new password.
+//
+// Sending `link_target: null` removes the project's link target. A link target is rejected with
+// `proj.link_target_invalid` when it is not a `primary` origin of the project followed by a path. Add
+// the origin with `addProjectOrigin` (`POST /projects/{project_id}/origins`) first. The platform
+// project cannot have a link target, and a request that sets one is rejected with the same code.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.

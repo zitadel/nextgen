@@ -1844,40 +1844,51 @@ describe("nested bodies", () => {
     );
   });
 
-  it("sets a project's hashing method through its nested fields", async ({ server, dir: cwd }) => {
-    const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: join(cwd, ".config") }) ?? "";
-    await new SignInStore(signInsPath(configDir)).write(SERVER, aSignIn());
-    const bodies: unknown[] = [];
-    server.use(
-      http.patch(`${SERVER}/api/v1/projects/prj_1`, async ({ request }) => {
-        bodies.push(await request.json());
-        return HttpResponse.json({ id: "prj_1", name: "p" });
-      }),
-    );
+  it.for([
+    {
+      field: "hashing method",
+      flags: ["--password-hash-algorithm", "bcrypt", "--password-hash-params-cost", "12"],
+      body: { password_hash: { algorithm: "bcrypt", params: { cost: 12 } } },
+    },
+    {
+      field: "link target",
+      flags: ["--link-target", "https://app.acme.com/sign-in"],
+      body: { link_target: "https://app.acme.com/sign-in" },
+    },
+  ])(
+    "sets a project's $field through its field flags",
+    async ({ flags, body }, { server, dir: cwd }) => {
+      const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: join(cwd, ".config") }) ?? "";
+      await new SignInStore(signInsPath(configDir)).write(SERVER, aSignIn());
+      const bodies: unknown[] = [];
+      server.use(
+        http.patch(`${SERVER}/api/v1/projects/prj_1`, async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json({ id: "prj_1", name: "p" });
+        }),
+      );
 
-    // A project is updated as you, as every project command of yours is.
-    const res = await runCliForTest(
-      [
-        "project",
-        "update",
-        "prj_1",
-        "--password-hash-algorithm",
-        "bcrypt",
-        "--password-hash-params-cost",
-        "12",
-        "--cwd",
-        cwd,
-        "--server",
-        SERVER,
-        "--json",
-        "--non-interactive",
-      ],
-      { XDG_CONFIG_HOME: join(cwd, ".config") },
-    );
+      // A project is updated as you, as every project command of yours is.
+      const res = await runCliForTest(
+        [
+          "project",
+          "update",
+          "prj_1",
+          ...flags,
+          "--cwd",
+          cwd,
+          "--server",
+          SERVER,
+          "--json",
+          "--non-interactive",
+        ],
+        { XDG_CONFIG_HOME: join(cwd, ".config") },
+      );
 
-    expect(res.exitCode).toBe(0);
-    expect(bodies.at(-1)).toEqual({ password_hash: { algorithm: "bcrypt", params: { cost: 12 } } });
-  });
+      expect(res.exitCode).toBe(0);
+      expect(bodies.at(-1)).toEqual(body);
+    },
+  );
 
   it("previews a connection with its reference and its fixed values shown", async ({
     dir: cwd,
