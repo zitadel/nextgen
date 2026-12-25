@@ -196,7 +196,7 @@ without pool parameters.
 | Sensitive variable | Connection | Production role | Preview role |
 | --- | --- | --- | --- |
 | `CLOUD_DATABASE_URL` | PgBouncer 6432 for serving and seeding | Server | Preview migrator |
-| `CLOUD_MIGRATOR_DATABASE_URL` | Direct 5432 for migrations and session locks | Migrator | Preview migrator |
+| `CLOUD_MIGRATOR_DATABASE_URL` | Direct 5432 for migrations and session locks; the launcher unsets it before the server or the daemon starts | Migrator | Preview migrator |
 
 The [launcher](../../apps/api/cmd/cloud-launcher/database.go) substitutes a
 `preview_<branch>_<hash>` database in both preview URLs. It stamps the database

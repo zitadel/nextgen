@@ -206,4 +206,12 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 	return &request, nil
 }
 
+const deleteAuthRequestsExpiredBeforeStmt = `DELETE FROM auth_requests WHERE (project_id, id) IN (` +
+	`SELECT project_id, id FROM auth_requests WHERE expires_at < ? ORDER BY expires_at LIMIT ?)`
+
+// DeleteAuthRequestsExpiredBefore implements [service.AuthRequestStatements].
+func (s authRequestStatements) DeleteAuthRequestsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	return execAffected(ctx, s.client, deleteAuthRequestsExpiredBeforeStmt, before.UnixNano(), limit)
+}
+
 var _ service.AuthRequestStatements = (*authRequestStatements)(nil)

@@ -1102,6 +1102,10 @@ type AuthRequestStatements interface {
 	// RedeemAuthRequestCode deletes the request whose code has codeHash and
 	// returns it, expired or not, or a [database.NoRowFoundError].
 	RedeemAuthRequestCode(ctx context.Context, projectID string, codeHash domain.Hashed) (*domain.AuthRequest, error)
+	// DeleteAuthRequestsExpiredBefore deletes up to limit requests of any
+	// project that expired before before, the first expired first, and
+	// returns how many.
+	DeleteAuthRequestsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error)
 }
 
 // RefreshGrantVerification carries the row state AccessTokenVerifier needs to
@@ -1144,6 +1148,10 @@ type RefreshGrantStatements interface {
 	DeleteRefreshGrant(ctx context.Context, projectID, id string) (deleted bool, err error)
 	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
 	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
+	// DeleteRefreshGrantsExpiredBefore deletes up to limit grants of any
+	// project that expired before before, the first expired first, and
+	// returns how many.
+	DeleteRefreshGrantsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error)
 }
 
 // ConsentStatements persists what people consented to clients doing (ADR 082

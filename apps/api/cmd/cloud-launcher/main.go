@@ -922,6 +922,9 @@ func prepareServing(extra []string, daemon bool) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Only the build steps migrate, seed and drop databases, so the server
+	// does not carry the login that can.
+	_ = os.Unsetenv(migratorDatabaseURLVar)
 	if r.dsn != "" {
 		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s, commit %s\n", describeEnv(r.env), r.database, buildCommit())
 	}

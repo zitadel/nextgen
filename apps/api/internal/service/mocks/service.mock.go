@@ -2162,6 +2162,45 @@ func (c *MockAllStatementsDeleteAuthAttemptByIDCall) DoAndReturn(f func(context.
 	return c
 }
 
+// DeleteAuthRequestsExpiredBefore mocks base method.
+func (m *MockAllStatements) DeleteAuthRequestsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteAuthRequestsExpiredBefore", ctx, before, limit)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteAuthRequestsExpiredBefore indicates an expected call of DeleteAuthRequestsExpiredBefore.
+func (mr *MockAllStatementsMockRecorder) DeleteAuthRequestsExpiredBefore(ctx, before, limit any) *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteAuthRequestsExpiredBefore", reflect.TypeOf((*MockAllStatements)(nil).DeleteAuthRequestsExpiredBefore), ctx, before, limit)
+	return &MockAllStatementsDeleteAuthRequestsExpiredBeforeCall{Call: call}
+}
+
+// MockAllStatementsDeleteAuthRequestsExpiredBeforeCall wrap *gomock.Call
+type MockAllStatementsDeleteAuthRequestsExpiredBeforeCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall) Return(arg0 int64, arg1 error) *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall) Do(f func(context.Context, time.Time, uint32) (int64, error)) *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall) DoAndReturn(f func(context.Context, time.Time, uint32) (int64, error)) *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // DeleteAuthzMembershipEdges mocks base method.
 func (m *MockAllStatements) DeleteAuthzMembershipEdges(ctx context.Context, filter database.Filter[domain.AuthzMembershipEdgeField]) error {
 	m.ctrl.T.Helper()
@@ -2776,6 +2815,45 @@ func (c *MockAllStatementsDeleteRefreshGrantsBySessionIDCall) Do(f func(context.
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsDeleteRefreshGrantsBySessionIDCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsDeleteRefreshGrantsBySessionIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// DeleteRefreshGrantsExpiredBefore mocks base method.
+func (m *MockAllStatements) DeleteRefreshGrantsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteRefreshGrantsExpiredBefore", ctx, before, limit)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteRefreshGrantsExpiredBefore indicates an expected call of DeleteRefreshGrantsExpiredBefore.
+func (mr *MockAllStatementsMockRecorder) DeleteRefreshGrantsExpiredBefore(ctx, before, limit any) *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteRefreshGrantsExpiredBefore", reflect.TypeOf((*MockAllStatements)(nil).DeleteRefreshGrantsExpiredBefore), ctx, before, limit)
+	return &MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall{Call: call}
+}
+
+// MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall wrap *gomock.Call
+type MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall) Return(arg0 int64, arg1 error) *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall) Do(f func(context.Context, time.Time, uint32) (int64, error)) *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall) DoAndReturn(f func(context.Context, time.Time, uint32) (int64, error)) *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
