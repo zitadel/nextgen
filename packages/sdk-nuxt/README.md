@@ -119,7 +119,7 @@ A signed-out visitor is redirected with `303` to `loginPath` (default: the `logi
 
 ### Cached routes
 
-A route with the route rule `swr`, `cache` or `isr` has one stored answer for every visitor, and so has a handler that you wrap in `defineCachedEventHandler`. `useAuth()`, `getAuth(event)`, `getMe(event)` and `ensureAuthenticated(event)` therefore read as signed out there. A visitor who goes on from a cached page without a full page load keeps the signed-out `useAuth()`. To show who is signed in on a cached page, use `useSession` or `ZitadelSignedIn` from `@zitadel/sdk-nuxt/components`, which read the session in the browser.
+A route with the route rule `swr`, `cache` or `isr` has one stored answer for every visitor, and so has a handler that you wrap in `defineCachedEventHandler`. `useAuth()`, `getAuth(event)`, `getMe(event)` and `ensureAuthenticated(event)` therefore read as signed out there. A route rule stores only the answer to a `GET` or a `HEAD`, so a `POST` to such a route still reads the visitor's session. A visitor who goes on from a cached page without a full page load keeps the signed-out `useAuth()`. To show who is signed in on a cached page, use `useSession` or `ZitadelSignedIn` from `@zitadel/sdk-nuxt/components`, which read the session in the browser.
 
 - To cache data per user, read the session in a handler that is not cached and pass the user id to a `defineCachedFunction`.
 - Do not cache a route in `protectedRoutes`: a CDN or hosting platform that stored the page sends it without asking the app.
