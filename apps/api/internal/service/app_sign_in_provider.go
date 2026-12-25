@@ -515,8 +515,8 @@ func (a *claimProviderAnswer) Apply(ctx context.Context, stmts AllStatements) er
 }
 
 // bindProviderAction ties the person a provider named to the attempt. It takes
-// the place of a login name that was typed before and proves nothing; storage
-// refuses to replace a person who proved who they are.
+// the place of one whom nothing proved; storage refuses to replace a person who
+// proved who they are.
 type bindProviderAction struct {
 	attempt *domain.AuthAttempt
 	checkID string
@@ -528,7 +528,7 @@ type bindProviderAction struct {
 	authTime    time.Time
 	userCreated bool
 	// collision marks an account that only has the same data. It proves
-	// nothing, as a typed login name does.
+	// nothing.
 	collision *domain.SSOCallbackResult
 }
 

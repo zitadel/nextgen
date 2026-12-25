@@ -198,9 +198,8 @@ func TestBrowserSignIn(t *testing.T) {
 		// as one sign-in.
 		assert.ElementsMatch(t, []domain.EventType{
 			domain.EventTypeAuthAttemptCreated,
-			domain.EventTypeAuthCheckSucceeded, // the address, beside the guess
-			domain.EventTypeAuthCheckFailed,
-			domain.EventTypeAuthCheckSucceeded, // the address again
+			domain.EventTypeAuthCheckFailed,    // the guess
+			domain.EventTypeAuthCheckSucceeded, // the address
 			domain.EventTypeAuthCheckSucceeded, // the password
 			domain.EventTypeAuthAttemptHandedOff,
 			domain.EventTypeSessionEstablished,

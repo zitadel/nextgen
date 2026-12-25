@@ -233,6 +233,7 @@ func TestAppSignIn(t *testing.T) {
 		require.Len(t, start.Actions, 2)
 		require.Equal(t, api.SignInActionTypePassword, start.Actions[0].Type)
 		require.Equal(t, api.SignInActionTypePasskey, start.Actions[1].Type)
+		app.refused(t, app.prove(t, start.AttemptID.Value, email, "a typo"), "sign_in.refused")
 		step := app.asks(t, app.prove(t, start.AttemptID.Value, email, password), api.SignInActionTypePasskeyRegister)
 		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
 		require.NoError(t, err)
@@ -379,6 +380,50 @@ func TestAppSignIn(t *testing.T) {
 		attempt, res = bobSignsIn()
 		app.refused(t, res, "sign_in.refused")
 		app.refused(t, app.verify(t, attempt, ""), "sign_in.refused")
+	})
+
+	t.Run("a wrong password does not tell whether somebody has the login name", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
+		signUp := func(email string, password api.OptString) any {
+			page := app.askSignUp(t)
+			return app.createSignUp(t, &api.CreateSignUpRequest{
+				AttemptID:  page.AttemptID,
+				Attributes: signUpEmail(email),
+				Password:   password,
+				Captcha:    api.NewOptString(solveCaptcha(t, page)),
+			})
+		}
+		app.done(t, signUp(email, api.NewOptString(password)))
+		// Eve guesses login names, and has an account with a passkey.
+		rp := virtualwebauthn.RelyingParty{ID: "shop.example.com", Name: "Shop", Origin: app.origin}
+		authenticator, credential := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+		step := app.asks(t, signUp("eve@example.com", api.OptString{}), api.SignInActionTypePasskeyRegister)
+		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
+		require.NoError(t, err)
+		app.done(t, app.verify(t, step.AttemptID.Value, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
+		authenticator.AddCredential(credential)
+		authenticator.Options.UserHandle = []byte(app.users(t, "eve@example.com")[0])
+
+		for name, identifier := range map[string]string{"somebody has it": email, "nobody has it": "nobody@example.com"} {
+			t.Run(name, func(t *testing.T) {
+				attempt := app.startSignIn(t).AttemptID.Value
+				app.refused(t, app.prove(t, attempt, identifier, "a guess"), "sign_in.refused")
+
+				// What comes next on the same sign-in goes as if there had been
+				// no guess.
+				app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{
+					AttemptID: api.NewOptAttemptID(attempt), Attributes: signUpEmail("new@example.com"), Password: api.NewOptString(password),
+				}), "sign_up.captcha_refused")
+				res := app.verify(t, attempt, "")
+				require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
+				actions := res.(*api.SignInResponse).Actions
+				require.Len(t, actions, 2)
+				request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, actions[1].Options))
+				require.NoError(t, err)
+				app.done(t, app.verify(t, attempt, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *request)))
+			})
+		}
 	})
 
 	t.Run("the users of a schema the release leaves out are refused", func(t *testing.T) {

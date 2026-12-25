@@ -119,9 +119,8 @@ func TestListEventsByUser(t *testing.T) {
 		events := list(t, api.ListEventsParams{ProjectID: api.ProjectID(project.ID), UserID: api.NewOptString(ada)})
 		// The order of two events of one transaction is the dialect's.
 		assert.ElementsMatch(t, []string{
-			"auth.check.succeeded", // the identifier resolved to the user
 			"auth.check.failed",    // the rejected password
-			"auth.check.succeeded", // the identifier again
+			"auth.check.succeeded", // the identifier
 			"auth.check.succeeded", // the accepted password
 			"auth.attempt.handed_off",
 			"session.established",

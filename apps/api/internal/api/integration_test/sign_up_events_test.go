@@ -58,7 +58,7 @@ func TestUnknownIdentifierEvents(t *testing.T) {
 		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
 		app.refused(t, app.signIn(t, "ghost-events@example.com", "super-secret-password-1"), "sign_in.refused")
 		failed, succeeded := checks(t, app)
-		assert.Equal(t, []string{"User"}, failed)
+		assert.Equal(t, []string{"Password"}, failed)
 		assert.Empty(t, succeeded)
 	})
 }

@@ -139,8 +139,8 @@ func personProven(attempt *domain.AuthAttempt) bool {
 	return attempt.IsCompleted() || attempt.RequirementsUnmet
 }
 
-// personKnown reports that the attempt's user is more than a typed login name:
-// a check proved it, or a provider named an account that exists.
+// personKnown reports that the sign-in knows who signs in: a check proved it, or
+// a provider named an account that exists.
 func personKnown(attempt *domain.AuthAttempt) bool {
 	return personProven(attempt) || collision(attempt) != nil
 }

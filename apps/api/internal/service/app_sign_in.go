@@ -749,7 +749,7 @@ func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *doma
 		if !methods.password {
 			return nil, domain.ErrSignInMethodNotAllowed()
 		}
-		attempt, err = s.provePassword(ctx, attempt, proof)
+		attempt, err = s.provePassword(ctx, attempt, proof, schemas)
 	}
 	if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) {
 		return nil, domain.ErrSignInRefused(err)
@@ -760,40 +760,66 @@ func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *doma
 	return s.advance(ctx, in.SignInPage, attempt, schemas)
 }
 
-func (s *signInService) provePassword(ctx context.Context, attempt *domain.AuthAttempt, proof SignInProof) (_ *domain.AuthAttempt, err error) {
-	continued := attempt.SessionID != nil && attempt.ResolvedUserID() != ""
+// provePassword checks the password of the person the identifier names, or of
+// the one the sign-in already knows: an earlier check, the session or a provider
+// said who signs in, and the page may send the name it showed back with the
+// password.
+func (s *signInService) provePassword(ctx context.Context, attempt *domain.AuthAttempt, proof SignInProof, schemas []signInSchema) (*domain.AuthAttempt, error) {
+	known := personKnown(attempt) || (attempt.SessionID != nil && attempt.ResolvedUserID() != "")
+	owner := &passwordOwner{userID: attempt.ResolvedUserID()}
+	var err error
 	switch {
-	case proof.Identifier != "" && (continued || personKnown(attempt)):
-		// An earlier check, or the session, says who signs in, and the page
-		// sends the name it showed back with the password.
-		var named *domain.User
-		named, err = resolveDesignatedUser(ctx, s.db.Statements(), attempt.ProjectID, proof.Identifier, false, "sign_in")
-		if errors.Is(err, errIdentifierUnresolved) || (err == nil && named.ID != attempt.ResolvedUserID()) {
-			err = domain.ErrAuthAttemptProofRejected(nil)
-		}
 	case proof.Identifier != "":
-		attempt, err = s.answer(ctx, attempt, UserChallenge{}, UserProof{LoginName: proof.Identifier})
-	case !personKnown(attempt):
-		// Not told apart from a login name that was typed before and is still on
-		// the attempt: that would say whether somebody has it.
-		return nil, domain.ErrRequestInvalid().WithMessage("a password needs the identifier it belongs to")
-	}
-	if err == nil && attempt.ResolvedUserID() != "" {
+		owner, err = s.ownerOf(ctx, attempt.ProjectID, proof.Identifier, schemas)
+	case known:
 		var own signInWays
-		if own, err = s.ownMethods(ctx, attempt); err == nil && !own.password {
-			err = domain.ErrAuthAttemptProofRejected(nil)
-		}
-	}
-	if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) {
-		if busy := spendPasswordCheck(ctx, s.hashers, attempt.ProjectID, proof.Password); busy != nil {
-			return nil, busy
-		}
-		return nil, err
+		own, err = s.ownMethods(ctx, attempt)
+		owner.refused = !own.password
+	default:
+		return nil, domain.ErrRequestInvalid().WithMessage("a password needs the identifier it belongs to")
 	}
 	if err != nil {
 		return nil, err
 	}
+	if !known {
+		return s.answer(ctx, attempt, PasswordChallenge{withOwner: true}, PasswordProof{Password: proof.Password, owner: owner})
+	}
+	if owner.refused || owner.userID != attempt.ResolvedUserID() {
+		if busy := spendPasswordCheck(ctx, s.hashers, attempt.ProjectID, proof.Password); busy != nil {
+			return nil, busy
+		}
+		return nil, domain.ErrAuthAttemptProofRejected(nil)
+	}
 	return s.answer(ctx, attempt, PasswordChallenge{}, PasswordProof{Password: proof.Password})
+}
+
+// ownerOf is who the identifier names, and whether they may sign in with a
+// password. It reads the same for every identifier, so the time a refusal takes
+// does not tell whether somebody has it.
+func (s *signInService) ownerOf(ctx context.Context, projectID, identifier string, schemas []signInSchema) (*passwordOwner, error) {
+	stmts := s.db.Statements()
+	var revisions []string
+	for _, schema := range schemas {
+		if !schema.password {
+			continue
+		}
+		urls, err := userSchemaRevisionURLs(ctx, stmts, projectID, schema.id)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to list the revisions of a user schema")
+		}
+		revisions = append(revisions, urls...)
+	}
+	user, err := resolveDesignatedUser(ctx, stmts, projectID, identifier, false, "sign_in")
+	if errors.Is(err, errIdentifierUnresolved) {
+		return &passwordOwner{}, nil
+	}
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to look up the user")
+	}
+	return &passwordOwner{
+		userID:  user.ID,
+		refused: user.Metadata.Status != domain.UserStatusActive || !slices.Contains(revisions, user.SchemaURL),
+	}, nil
 }
 
 // provePasskey answers the ceremony the sign-in last asked for: a passkey the
@@ -919,8 +945,7 @@ func (s *signInService) judge(ctx context.Context, attempt *domain.AuthAttempt, 
 		return signInWays{}, err
 	}
 	methods := enabledMethods(schemas)
-	// Before that, a login name alone proves nothing: narrowing on it would
-	// tell a stranger that somebody has it.
+	// Before that, the answer is the same for everyone.
 	if personKnown(attempt) {
 		var err error
 		if methods, err = s.ownMethods(ctx, attempt); err != nil {

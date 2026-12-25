@@ -60,24 +60,22 @@ For Dana, who signed up with a password and later mistyped it twice:
   2026-11-30T19:53:02.461Z   auth.token.issued
   2026-11-30T19:53:02.457Z   auth.attempt.handed_off
   2026-11-30T19:53:02.455Z   auth.check.succeeded       Password
-  2026-11-30T19:53:02.399Z   auth.check.succeeded       User
+  2026-11-30T19:53:02.454Z   auth.check.succeeded       User
   2026-11-30T19:53:00.442Z   auth.check.failed          Password
-  2026-11-30T19:53:00.385Z   auth.check.succeeded       User
   2026-11-30T19:52:54.255Z   auth.check.failed          Password
-  2026-11-30T19:52:54.199Z   auth.check.succeeded       User
   2026-11-30T19:52:42.162Z   auth.token.revoked
   2026-11-30T19:52:36.389Z   auth.token.issued
   2026-11-30T19:52:36.382Z   auth.attempt.handed_off
   2026-11-30T19:52:36.38Z    auth.check.succeeded       User
   2026-11-30T19:52:36.38Z    auth.factor.password.set
 
-Found 13 events · project proj_01M8Q06XGXCBGQDKYVPYBMVTP7 on localhost:8080
+Found 11 events · project proj_01M8Q06XGXCBGQDKYVPYBMVTP7 on localhost:8080
 ```
 
 Read it from the bottom up:
 
 - `auth.factor.password.set` is the password Dana chose at sign-up.
-- `auth.check.succeeded` with `User` means Zitadel found her account by her email. Each try looks it up again.
+- `auth.check.succeeded` with `User` says whose account the sign-in is for. It comes with the right password, not before.
 - Each `auth.check.failed` with `Password` is a password that did not match.
 - `auth.attempt.handed_off` and `auth.token.issued` mean the sign-in finished and your app got its token. `auth.token.revoked` is a sign-out.
 
@@ -129,13 +127,11 @@ npx @zitadel/cli@latest event list --filter correlation_id=<correlation-id> --so
  ────────────────────────────────────────────────────────────────────────────────────────────
   2026-11-30T19:52:44.466Z   auth.attempt.created
   2026-11-30T19:52:44.465Z   request.api                            createSignIn      200
-  2026-11-30T19:52:54.199Z   auth.check.succeeded      User
   2026-11-30T19:52:54.255Z   auth.check.failed         Password
   2026-11-30T19:52:54.197Z   request.api                            verifySignIn      403
-  2026-11-30T19:53:00.385Z   auth.check.succeeded      User
   2026-11-30T19:53:00.442Z   auth.check.failed         Password
   2026-11-30T19:53:00.383Z   request.api                            verifySignIn      403
-  2026-11-30T19:53:02.399Z   auth.check.succeeded      User
+  2026-11-30T19:53:02.454Z   auth.check.succeeded      User
   2026-11-30T19:53:02.455Z   auth.check.succeeded      Password
   2026-11-30T19:53:02.457Z   auth.attempt.handed_off
   2026-11-30T19:53:02.461Z   session.established
@@ -143,7 +139,7 @@ npx @zitadel/cli@latest event list --filter correlation_id=<correlation-id> --so
   2026-11-30T19:53:02.398Z   request.api                            verifySignIn      200
   2026-11-30T19:53:02.461Z   request.api                            exchangeHandoff   200
 
-Found 15 events · project proj_01M8Q06XGXCBGQDKYVPYBMVTP7 on localhost:8080
+Found 13 events · project proj_01M8Q06XGXCBGQDKYVPYBMVTP7 on localhost:8080
 ```
 
 Each `request.api` event is one API request of the sign-in, with its operation and HTTP status. Its `occurred_at` is when the request arrived, and it is stored when the request ends, so it can sit a row away from the events it caused. Opening the login is one `createSignIn` request, and each answer from the person one `verifySignIn` request. The two that answered `403` are the wrong passwords.
