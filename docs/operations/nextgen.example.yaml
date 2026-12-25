@@ -77,6 +77,16 @@ password_hasher:
     # To keep bcrypt as the hashing algorithm instead:
     # algorithm: bcrypt
     # cost: 10
+  # What a project may choose for its own passwords, and what a stored or
+  # imported hash may cost: by default up to about half a second of one CPU and
+  # 128 MiB. A password whose hash is above a limit no longer signs in. A limit
+  # that is not set keeps its default.
+  # limits:
+  #   argon2: {max_time: 4, max_memory: 131072, max_threads: 16} # memory in KiB
+  #   bcrypt: {max_cost: 13}
+  #   scrypt: {max_ln: 17}
+  #   pbkdf2: {max_rounds: 1400000}
+  #   sha2: {max_sha256_rounds: 500000, max_sha512_rounds: 500000}
   # How much hashing runs at once in each server process. A hash is the one
   # request that is expensive by design, so a burst of sign-ins is bounded
   # here instead of by the container's memory limit; every replica or

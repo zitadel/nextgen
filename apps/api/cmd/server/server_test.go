@@ -337,6 +337,50 @@ func TestLoadConfigDefaultsToArgon2id(t *testing.T) {
 	assert.True(t, strings.HasPrefix(rehashed, argon2.Prefix), "bcrypt hash should rehash to argon2id, got %q", rehashed)
 }
 
+// What a project may choose for its passwords ends where one hash takes about
+// half a second of one CPU and 128 MiB. An operator who moves one limit keeps
+// the others.
+func TestLoadConfigBoundsAProjectsHashingCost(t *testing.T) {
+	type choice = crypto.HasherConfig
+	argon2id := func(time, memory int) choice {
+		return choice{Algorithm: crypto.HashNameArgon2id, Params: map[string]any{"time": time, "memory": memory, "threads": 4}}
+	}
+	bcrypt := func(cost int) choice {
+		return choice{Algorithm: crypto.HashNameBcrypt, Params: map[string]any{"cost": cost}}
+	}
+	scrypt := func(cost int) choice {
+		return choice{Algorithm: crypto.HashNameScrypt, Params: map[string]any{"cost": cost}}
+	}
+	rounds := func(algorithm crypto.HashName, rounds int) choice {
+		return choice{Algorithm: algorithm, Params: map[string]any{"rounds": rounds, "hash": "sha512"}}
+	}
+	within := []choice{argon2id(4, 128*1024), bcrypt(13), scrypt(17), rounds(crypto.HashNamePBKDF2, 1_400_000), rounds(crypto.HashNameSha2, 500_000)}
+	above := []choice{argon2id(5, 64*1024), argon2id(3, 128*1024+1), scrypt(18), rounds(crypto.HashNamePBKDF2, 1_400_001), rounds(crypto.HashNameSha2, 500_001)}
+
+	for name, tt := range map[string]struct {
+		config        string
+		within, above []choice
+	}{
+		"default":    {within: within, above: append(above, bcrypt(14))},
+		"one raised": {config: "password_hasher:\n  limits:\n    bcrypt:\n      max_cost: 14\n", within: append(within, bcrypt(14)), above: append(above, bcrypt(15), bcrypt(9))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+			require.NoError(t, os.WriteFile(configPath, []byte(tt.config), 0o600))
+			cfg, err := loadConfig(configPath)
+			require.NoError(t, err)
+			hashers, err := cfg.PasswordHasher.NewHasherFactory()
+			require.NoError(t, err)
+			for _, choice := range tt.within {
+				require.NoError(t, hashers.Check(choice), choice)
+			}
+			for _, choice := range tt.above {
+				require.ErrorIs(t, hashers.Check(choice), crypto.ErrBoundsError, choice)
+			}
+		})
+	}
+}
+
 // TestLoadConfigAcceptsDocumentedStringValues covers #1102: the enumer-generated
 // types under instrumentation.log used to decode from integers only, because
 // viper's decode hook has no encoding.TextUnmarshaler support by default. It

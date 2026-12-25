@@ -522,6 +522,39 @@ func TestPasswordHasher_Argon2idRehashesBcrypt(t *testing.T) {
 	assert.Empty(t, again, "the rehash should be written at the target params")
 }
 
+// A stored hash above the limits is refused before it costs anything. A
+// cheaper one than they allow is verified and replaced.
+func TestPasswapHasher_StoredHashOutsideTheLimits(t *testing.T) {
+	const password = "Passw0rd!"
+	hasher, err := (&HashConfig{
+		Verifiers: []HashName{HashNameArgon2},
+		Hasher:    HasherConfig{Algorithm: HashNameBcrypt, Params: map[string]any{"cost": 5}},
+		Limits:    HashLimitsConfig{Bcrypt: BcryptLimitsConfig{MinCost: 5, MaxCost: 6}}, // none for argon2
+	}).NewHasher()
+	require.NoError(t, err)
+	stored := func(h interface{ Hash(string) (string, error) }) string {
+		encoded, err := h.Hash(password)
+		require.NoError(t, err)
+		return encoded
+	}
+
+	above := stored(bcrypt.New(7, nil))
+	assert.ErrorIs(t, hasher.VerifyHash(t.Context(), above, password), ErrBoundsError)
+	_, err = hasher.VerifyAndRehash(t.Context(), above, password)
+	assert.ErrorIs(t, err, ErrBoundsError)
+
+	for name, encoded := range map[string]string{
+		"at the limit":     stored(bcrypt.New(6, nil)),
+		"below the limits": stored(bcrypt.New(4, nil)),
+		"no limit set":     stored(argon2.NewArgon2id(argon2.Params{Time: 1, Memory: 8 * 1024, Threads: 1, KeyLen: 32, SaltLen: 16}, nil)),
+	} {
+		assert.NoError(t, hasher.VerifyHash(t.Context(), encoded, password), name)
+		updated, err := hasher.VerifyAndRehash(t.Context(), encoded, password)
+		assert.NoError(t, err, name)
+		assert.NotEmpty(t, updated, name)
+	}
+}
+
 func TestHasher_ValidateEncodedHash(t *testing.T) {
 	cfg := &HashConfig{
 		Hasher: HasherConfig{

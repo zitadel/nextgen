@@ -82,7 +82,11 @@ func (h *PasswapHasher) hash(password string) (string, error) {
 
 // VerifyHash checks target against encoded. It never computes a new hash, so
 // it suits callers that do not store one back, such as the password history.
+// An encoded hash that costs more than the limits allow is [ErrBoundsError].
 func (h *PasswapHasher) VerifyHash(ctx context.Context, encoded string, target string) error {
+	if err := h.checkCost(encoded); err != nil {
+		return err
+	}
 	release, err := h.limiter.acquire(ctx, h.verifyMemory(encoded))
 	if err != nil {
 		return err
@@ -96,6 +100,9 @@ func (h *PasswapHasher) VerifyHash(ctx context.Context, encoded string, target s
 // also returns a new hash of target when encoded was not written by this
 // hasher with its current parameters, and an empty string otherwise.
 func (h *PasswapHasher) VerifyAndRehash(ctx context.Context, encoded string, target string) (updated string, err error) {
+	if err := h.checkCost(encoded); err != nil {
+		return "", err
+	}
 	// The rehash runs with this hasher's parameters inside the same call, so
 	// the slot has to fit whichever of the two hashes is larger.
 	release, err := h.limiter.acquire(ctx, max(h.verifyMemory(encoded), h.hashMemory))
@@ -112,6 +119,17 @@ func (h *PasswapHasher) VerifyAndRehash(ctx context.Context, encoded string, tar
 		return "", fmt.Errorf("%w: %w", ErrRehashFailed, err)
 	}
 	return updated, nil
+}
+
+// checkCost refuses an encoded hash that costs more to verify than the limits
+// allow. One that costs less is verified, since a match replaces it. A maximum
+// of zero is a limit that was never set.
+func (h *PasswapHasher) checkCost(encoded string) error {
+	bounds, ok := errors.AsType[*verifier.BoundsError](h.swapper.Validate(encoded))
+	if ok && bounds.Max > 0 && bounds.Actual > bounds.Max {
+		return fmt.Errorf("%w: %w", ErrBoundsError, bounds)
+	}
+	return nil
 }
 
 // verifyMemory is what verifying encoded is estimated to need. Without a
@@ -235,8 +253,8 @@ type HashLimitsConfig struct {
 }
 
 type BcryptLimitsConfig struct {
-	MinCost int
-	MaxCost int
+	MinCost int `mapstructure:"min_cost"`
+	MaxCost int `mapstructure:"max_cost"`
 }
 
 func (l BcryptLimitsConfig) validationOpts() *bcrypt.ValidationOpts {
@@ -247,12 +265,12 @@ func (l BcryptLimitsConfig) validationOpts() *bcrypt.ValidationOpts {
 }
 
 type Argon2LimitsConfig struct {
-	MinTime    uint32
-	MaxTime    uint32
-	MinMemory  uint32
-	MaxMemory  uint32
-	MinThreads uint8
-	MaxThreads uint8
+	MinTime    uint32 `mapstructure:"min_time"`
+	MaxTime    uint32 `mapstructure:"max_time"`
+	MinMemory  uint32 `mapstructure:"min_memory"`
+	MaxMemory  uint32 `mapstructure:"max_memory"`
+	MinThreads uint8  `mapstructure:"min_threads"`
+	MaxThreads uint8  `mapstructure:"max_threads"`
 }
 
 func (l Argon2LimitsConfig) validationOpts() *argon2.ValidationOpts {
@@ -267,12 +285,12 @@ func (l Argon2LimitsConfig) validationOpts() *argon2.ValidationOpts {
 }
 
 type ScryptLimitsConfig struct {
-	MinLN int
-	MaxLN int
-	MinR  int
-	MaxR  int
-	MinP  int
-	MaxP  int
+	MinLN int `mapstructure:"min_ln"`
+	MaxLN int `mapstructure:"max_ln"`
+	MinR  int `mapstructure:"min_r"`
+	MaxR  int `mapstructure:"max_r"`
+	MinP  int `mapstructure:"min_p"`
+	MaxP  int `mapstructure:"max_p"`
 }
 
 func (l ScryptLimitsConfig) validationOpts() *scrypt.ValidationOpts {
@@ -287,8 +305,8 @@ func (l ScryptLimitsConfig) validationOpts() *scrypt.ValidationOpts {
 }
 
 type PBKDF2LimitsConfig struct {
-	MinRounds uint32
-	MaxRounds uint32
+	MinRounds uint32 `mapstructure:"min_rounds"`
+	MaxRounds uint32 `mapstructure:"max_rounds"`
 }
 
 func (l PBKDF2LimitsConfig) validationOpts() *pbkdf2.ValidationOpts {
@@ -299,10 +317,10 @@ func (l PBKDF2LimitsConfig) validationOpts() *pbkdf2.ValidationOpts {
 }
 
 type Sha2LimitsConfig struct {
-	MinSha256Rounds int
-	MaxSha256Rounds int
-	MinSha512Rounds int
-	MaxSha512Rounds int
+	MinSha256Rounds int `mapstructure:"min_sha256_rounds"`
+	MaxSha256Rounds int `mapstructure:"max_sha256_rounds"`
+	MinSha512Rounds int `mapstructure:"min_sha512_rounds"`
+	MaxSha512Rounds int `mapstructure:"max_sha512_rounds"`
 }
 
 func (l Sha2LimitsConfig) validationOpts() *sha2.ValidationOpts {
@@ -315,8 +333,8 @@ func (l Sha2LimitsConfig) validationOpts() *sha2.ValidationOpts {
 }
 
 type PHPassLimitsConfig struct {
-	MinRounds int
-	MaxRounds int
+	MinRounds int `mapstructure:"min_rounds"`
+	MaxRounds int `mapstructure:"max_rounds"`
 }
 
 func (l PHPassLimitsConfig) validationOpts() *phpass.ValidationOpts {
@@ -327,8 +345,8 @@ func (l PHPassLimitsConfig) validationOpts() *phpass.ValidationOpts {
 }
 
 type Drupal7LimitsConfig struct {
-	MinIterations int
-	MaxIterations int
+	MinIterations int `mapstructure:"min_iterations"`
+	MaxIterations int `mapstructure:"max_iterations"`
 }
 
 func (l Drupal7LimitsConfig) validationOpts() *drupal7.ValidationOpts {

@@ -183,6 +183,8 @@ func (f *historyFixture) kept(historyReads, verifications int, current string, p
 			return nil
 		case "unreadable":
 			return errors.New("no verifier for this hash")
+		case "above the limits":
+			return crypto.ErrBoundsError
 		case "busy":
 			return crypto.ErrHashingBusy
 		}
@@ -244,6 +246,13 @@ func TestPasswordPolicy_History(t *testing.T) {
 		derr, ok := errors.AsType[domain.Error](checkErr(t, f.gate, selfService))
 		require.True(t, ok)
 		assert.Equal(t, domain.ErrInternal(nil).Code, derr.Code)
+	})
+
+	t.Run("a hash above the limits is no match", func(t *testing.T) {
+		f := newHistoryFixture(t, 2)
+		f.kept(1, 2, "above the limits", "b")
+		_, err := f.gate.CheckPassword(t.Context(), selfService)
+		require.NoError(t, err)
 	})
 
 	t.Run("a storage error fails closed", func(t *testing.T) {
