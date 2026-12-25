@@ -3777,8 +3777,8 @@ USAGE
     [--dry-run] [-f] [--telemetry] [--name <value>] [--password-hash-algorithm
     argon2i|argon2id|bcrypt|scrypt|pbkdf2|sha2] [--password-hash-params-time <value>] [--password-hash-params-memory
     <value>] [--password-hash-params-threads <value>] [--password-hash-params-cost <value>]
-    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512] [--data
-    <value> | --file <value>] [--set <value>...]
+    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512]
+    [--passkey-domain <value>] [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  project id
@@ -3807,7 +3807,8 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 OPTIONAL FIELD FLAGS
-  --name=<value>  The name of the project.
+  --name=<value>            The name of the project.
+  --passkey-domain=<value>  The domain this project's passkeys belong to, such as `example.com`.
 
 PASSWORD HASH FIELD FLAGS
   --password-hash-algorithm=<option>      (required with password_hash.*) The hashing algorithm.

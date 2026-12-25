@@ -4904,7 +4904,7 @@ type Invoker interface {
 	UpdateMyUser(ctx context.Context, request *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error)
 	// UpdatePlatform invokes updatePlatform operation.
 	//
-	// Updates a project's name or password hashing method.
+	// Updates a project's name, password hashing method or passkey domain.
 	//
 	// Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 	// and returns to the server default. A change of method rewrites no stored password: each moves to the
@@ -4968,7 +4968,7 @@ type Invoker interface {
 	UpdatePlatformUser(ctx context.Context, request *PatchUserRequest, params UpdatePlatformUserParams) (UpdatePlatformUserRes, error)
 	// UpdateProject invokes updateProject operation.
 	//
-	// Updates a project's name or password hashing method.
+	// Updates a project's name, password hashing method or passkey domain.
 	//
 	// Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 	// and returns to the server default. A change of method rewrites no stored password: each moves to the
@@ -46494,7 +46494,7 @@ func (c *Client) sendUpdateMyUser(ctx context.Context, request *PatchMyUserReque
 
 // UpdatePlatform invokes updatePlatform operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or passkey domain.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the
@@ -46993,7 +46993,7 @@ func (c *Client) sendUpdatePlatformUser(ctx context.Context, request *PatchUserR
 
 // UpdateProject invokes updateProject operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or passkey domain.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the

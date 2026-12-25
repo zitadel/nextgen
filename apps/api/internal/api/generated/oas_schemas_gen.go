@@ -90655,6 +90655,52 @@ func (o OptProjOriginNotAllowedDetails) Or(d ProjOriginNotAllowedDetails) ProjOr
 	return d
 }
 
+// NewOptProjPasskeyDomainInvalidDetails returns new OptProjPasskeyDomainInvalidDetails with value set to v.
+func NewOptProjPasskeyDomainInvalidDetails(v ProjPasskeyDomainInvalidDetails) OptProjPasskeyDomainInvalidDetails {
+	return OptProjPasskeyDomainInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjPasskeyDomainInvalidDetails is optional ProjPasskeyDomainInvalidDetails.
+type OptProjPasskeyDomainInvalidDetails struct {
+	Value ProjPasskeyDomainInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjPasskeyDomainInvalidDetails was set.
+func (o OptProjPasskeyDomainInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjPasskeyDomainInvalidDetails) Reset() {
+	var v ProjPasskeyDomainInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjPasskeyDomainInvalidDetails) SetTo(v ProjPasskeyDomainInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjPasskeyDomainInvalidDetails) Get() (v ProjPasskeyDomainInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjPasskeyDomainInvalidDetails) Or(d ProjPasskeyDomainInvalidDetails) ProjPasskeyDomainInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptProjPasswordHashInvalidDetails returns new OptProjPasswordHashInvalidDetails with value set to v.
 func NewOptProjPasswordHashInvalidDetails(v ProjPasswordHashInvalidDetails) OptProjPasswordHashInvalidDetails {
 	return OptProjPasswordHashInvalidDetails{
@@ -99754,6 +99800,15 @@ type PatchProjectRequest struct {
 	// The method this project's passwords are hashed with. Send `null` to drop the project's own method
 	// and go back to the server default. Leave the field out to keep whatever the project has.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
+	// The domain this project's passkeys belong to, such as `example.com`. A passkey then works on every
+	// page on that domain and under it. One of the project's origins or verified domains must be on or
+	// under it.
+	//
+	// Without one, a passkey works only on the hostname of the page it was made on. Set it before people
+	// make passkeys: a passkey cannot move to another domain, so after a change those made under another
+	// domain stop working on the pages it covers. Someone who has only such passkeys can add a new one
+	// once an administrator has removed them (`deleteUserPasskey`). Send `null` to clear it.
+	PasskeyDomain OptNilString `json:"passkey_domain"`
 }
 
 // GetName returns the value of Name.
@@ -99766,6 +99821,11 @@ func (s *PatchProjectRequest) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
+// GetPasskeyDomain returns the value of PasskeyDomain.
+func (s *PatchProjectRequest) GetPasskeyDomain() OptNilString {
+	return s.PasskeyDomain
+}
+
 // SetName sets the value of Name.
 func (s *PatchProjectRequest) SetName(val OptNilString) {
 	s.Name = val
@@ -99774,6 +99834,11 @@ func (s *PatchProjectRequest) SetName(val OptNilString) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *PatchProjectRequest) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
+}
+
+// SetPasskeyDomain sets the value of PasskeyDomain.
+func (s *PatchProjectRequest) SetPasskeyDomain(val OptNilString) {
+	s.PasskeyDomain = val
 }
 
 // A partial update, merged into the user's current state. At least one of `schema` and `attributes`
@@ -103923,6 +103988,59 @@ func (s *ProjOriginNotAllowedDetails) init() ProjOriginNotAllowedDetails {
 
 // Merged schema.
 // Ref: #
+type ProjPasskeyDomainInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjPasskeyDomainInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjPasskeyDomainInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjPasskeyDomainInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjPasskeyDomainInvalid) GetDetails() OptProjPasskeyDomainInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjPasskeyDomainInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjPasskeyDomainInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjPasskeyDomainInvalid) SetDetails(val OptProjPasskeyDomainInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjPasskeyDomainInvalidDetails map[string]jx.Raw
+
+func (s *ProjPasskeyDomainInvalidDetails) init() ProjPasskeyDomainInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type ProjPasswordHashInvalid struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -105078,6 +105196,9 @@ type ProjectDetailResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
+	// The domain this project's passkeys belong to. Null when a passkey belongs to the hostname of the
+	// page it was made on.
+	PasskeyDomain OptNilString `json:"passkey_domain"`
 	// The team that owns the project, which is how its members administer it. Null when no team owns the
 	// project, for example before it is claimed.
 	//
@@ -105117,6 +105238,11 @@ func (s *ProjectDetailResponse) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
+// GetPasskeyDomain returns the value of PasskeyDomain.
+func (s *ProjectDetailResponse) GetPasskeyDomain() OptNilString {
+	return s.PasskeyDomain
+}
+
 // GetOwningTeamID returns the value of OwningTeamID.
 func (s *ProjectDetailResponse) GetOwningTeamID() NilTeamID {
 	return s.OwningTeamID
@@ -105150,6 +105276,11 @@ func (s *ProjectDetailResponse) SetUpdatedAt(val time.Time) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *ProjectDetailResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
+}
+
+// SetPasskeyDomain sets the value of PasskeyDomain.
+func (s *ProjectDetailResponse) SetPasskeyDomain(val OptNilString) {
+	s.PasskeyDomain = val
 }
 
 // SetOwningTeamID sets the value of OwningTeamID.
@@ -105689,6 +105820,9 @@ type ProjectPayload struct {
 	// The password hashing algorithm the project switched to. The empty string means it was handed back to
 	// the server default. Absent when the update did not touch hashing.
 	PasswordHashAlgorithm OptString `json:"password_hash_algorithm"`
+	// The domain the project's passkeys now belong to. The empty string means it was cleared. Absent when
+	// the update did not touch it.
+	PasskeyDomain OptString `json:"passkey_domain"`
 }
 
 // GetName returns the value of Name.
@@ -105706,6 +105840,11 @@ func (s *ProjectPayload) GetPasswordHashAlgorithm() OptString {
 	return s.PasswordHashAlgorithm
 }
 
+// GetPasskeyDomain returns the value of PasskeyDomain.
+func (s *ProjectPayload) GetPasskeyDomain() OptString {
+	return s.PasskeyDomain
+}
+
 // SetName sets the value of Name.
 func (s *ProjectPayload) SetName(val OptString) {
 	s.Name = val
@@ -105719,6 +105858,11 @@ func (s *ProjectPayload) SetOrigins(val []ProjectOrigin) {
 // SetPasswordHashAlgorithm sets the value of PasswordHashAlgorithm.
 func (s *ProjectPayload) SetPasswordHashAlgorithm(val OptString) {
 	s.PasswordHashAlgorithm = val
+}
+
+// SetPasskeyDomain sets the value of PasskeyDomain.
+func (s *ProjectPayload) SetPasskeyDomain(val OptString) {
+	s.PasskeyDomain = val
 }
 
 // The current state of a project.
@@ -105737,6 +105881,9 @@ type ProjectResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
+	// The domain this project's passkeys belong to. Null when a passkey belongs to the hostname of the
+	// page it was made on.
+	PasskeyDomain OptNilString `json:"passkey_domain"`
 }
 
 // GetID returns the value of ID.
@@ -105769,6 +105916,11 @@ func (s *ProjectResponse) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
+// GetPasskeyDomain returns the value of PasskeyDomain.
+func (s *ProjectResponse) GetPasskeyDomain() OptNilString {
+	return s.PasskeyDomain
+}
+
 // SetID sets the value of ID.
 func (s *ProjectResponse) SetID(val string) {
 	s.ID = val
@@ -105797,6 +105949,11 @@ func (s *ProjectResponse) SetUpdatedAt(val time.Time) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *ProjectResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
+}
+
+// SetPasskeyDomain sets the value of PasskeyDomain.
+func (s *ProjectResponse) SetPasskeyDomain(val OptNilString) {
+	s.PasskeyDomain = val
 }
 
 // Merged schema.
@@ -132649,12 +132806,13 @@ func (*UpdateMyUserForbidden) updateMyUserRes()         {}
 // UpdateProjectBadRequest represents sum type.
 type UpdateProjectBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                    UpdateProjectBadRequestType
-	EvtInvalid              EvtInvalid
-	ProjMissingID           ProjMissingID
-	ProjNameInvalid         ProjNameInvalid
-	ProjPasswordHashInvalid ProjPasswordHashInvalid
-	ReqInvalid              ReqInvalid
+	Type                     UpdateProjectBadRequestType
+	EvtInvalid               EvtInvalid
+	ProjMissingID            ProjMissingID
+	ProjNameInvalid          ProjNameInvalid
+	ProjPasskeyDomainInvalid ProjPasskeyDomainInvalid
+	ProjPasswordHashInvalid  ProjPasswordHashInvalid
+	ReqInvalid               ReqInvalid
 }
 
 // UpdateProjectBadRequestType is oneOf type of UpdateProjectBadRequest.
@@ -132662,11 +132820,12 @@ type UpdateProjectBadRequestType string
 
 // Possible values for UpdateProjectBadRequestType.
 const (
-	EvtInvalidUpdateProjectBadRequest              UpdateProjectBadRequestType = "evt.invalid"
-	ProjMissingIDUpdateProjectBadRequest           UpdateProjectBadRequestType = "proj.missing_id"
-	ProjNameInvalidUpdateProjectBadRequest         UpdateProjectBadRequestType = "proj.name_invalid"
-	ProjPasswordHashInvalidUpdateProjectBadRequest UpdateProjectBadRequestType = "proj.password_hash_invalid"
-	ReqInvalidUpdateProjectBadRequest              UpdateProjectBadRequestType = "req.invalid"
+	EvtInvalidUpdateProjectBadRequest               UpdateProjectBadRequestType = "evt.invalid"
+	ProjMissingIDUpdateProjectBadRequest            UpdateProjectBadRequestType = "proj.missing_id"
+	ProjNameInvalidUpdateProjectBadRequest          UpdateProjectBadRequestType = "proj.name_invalid"
+	ProjPasskeyDomainInvalidUpdateProjectBadRequest UpdateProjectBadRequestType = "proj.passkey_domain_invalid"
+	ProjPasswordHashInvalidUpdateProjectBadRequest  UpdateProjectBadRequestType = "proj.password_hash_invalid"
+	ReqInvalidUpdateProjectBadRequest               UpdateProjectBadRequestType = "req.invalid"
 )
 
 // IsEvtInvalid reports whether UpdateProjectBadRequest is EvtInvalid.
@@ -132682,6 +132841,11 @@ func (s UpdateProjectBadRequest) IsProjMissingID() bool {
 // IsProjNameInvalid reports whether UpdateProjectBadRequest is ProjNameInvalid.
 func (s UpdateProjectBadRequest) IsProjNameInvalid() bool {
 	return s.Type == ProjNameInvalidUpdateProjectBadRequest
+}
+
+// IsProjPasskeyDomainInvalid reports whether UpdateProjectBadRequest is ProjPasskeyDomainInvalid.
+func (s UpdateProjectBadRequest) IsProjPasskeyDomainInvalid() bool {
+	return s.Type == ProjPasskeyDomainInvalidUpdateProjectBadRequest
 }
 
 // IsProjPasswordHashInvalid reports whether UpdateProjectBadRequest is ProjPasswordHashInvalid.
@@ -132754,6 +132918,27 @@ func (s UpdateProjectBadRequest) GetProjNameInvalid() (v ProjNameInvalid, ok boo
 func NewProjNameInvalidUpdateProjectBadRequest(v ProjNameInvalid) UpdateProjectBadRequest {
 	var s UpdateProjectBadRequest
 	s.SetProjNameInvalid(v)
+	return s
+}
+
+// SetProjPasskeyDomainInvalid sets UpdateProjectBadRequest to ProjPasskeyDomainInvalid.
+func (s *UpdateProjectBadRequest) SetProjPasskeyDomainInvalid(v ProjPasskeyDomainInvalid) {
+	s.Type = ProjPasskeyDomainInvalidUpdateProjectBadRequest
+	s.ProjPasskeyDomainInvalid = v
+}
+
+// GetProjPasskeyDomainInvalid returns ProjPasskeyDomainInvalid and true boolean if UpdateProjectBadRequest is ProjPasskeyDomainInvalid.
+func (s UpdateProjectBadRequest) GetProjPasskeyDomainInvalid() (v ProjPasskeyDomainInvalid, ok bool) {
+	if !s.IsProjPasskeyDomainInvalid() {
+		return v, false
+	}
+	return s.ProjPasskeyDomainInvalid, true
+}
+
+// NewProjPasskeyDomainInvalidUpdateProjectBadRequest returns new UpdateProjectBadRequest from ProjPasskeyDomainInvalid.
+func NewProjPasskeyDomainInvalidUpdateProjectBadRequest(v ProjPasskeyDomainInvalid) UpdateProjectBadRequest {
+	var s UpdateProjectBadRequest
+	s.SetProjPasskeyDomainInvalid(v)
 	return s
 }
 

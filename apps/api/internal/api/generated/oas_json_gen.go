@@ -138607,6 +138607,40 @@ func (s *OptProjOriginNotAllowedDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ProjPasskeyDomainInvalidDetails as json.
+func (o OptProjPasskeyDomainInvalidDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ProjPasskeyDomainInvalidDetails from json.
+func (o *OptProjPasskeyDomainInvalidDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptProjPasskeyDomainInvalidDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(ProjPasskeyDomainInvalidDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptProjPasskeyDomainInvalidDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptProjPasskeyDomainInvalidDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ProjPasswordHashInvalidDetails as json.
 func (o OptProjPasswordHashInvalidDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -148414,11 +148448,18 @@ func (s *PatchProjectRequest) encodeFields(e *jx.Encoder) {
 			s.PasswordHash.Encode(e)
 		}
 	}
+	{
+		if s.PasskeyDomain.Set {
+			e.FieldStart("passkey_domain")
+			s.PasskeyDomain.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfPatchProjectRequest = [2]string{
+var jsonFieldsNameOfPatchProjectRequest = [3]string{
 	0: "name",
 	1: "password_hash",
+	2: "passkey_domain",
 }
 
 // Decode decodes PatchProjectRequest from json.
@@ -148448,6 +148489,16 @@ func (s *PatchProjectRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash\"")
+			}
+		case "passkey_domain":
+			if err := func() error {
+				s.PasskeyDomain.Reset()
+				if err := s.PasskeyDomain.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"passkey_domain\"")
 			}
 		default:
 			return d.Skip()
@@ -156656,6 +156707,194 @@ func (s *ProjOriginNotAllowedDetails) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *ProjPasskeyDomainInvalid) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProjPasskeyDomainInvalid) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("proj.passkey_domain_invalid")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfProjPasskeyDomainInvalid = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes ProjPasskeyDomainInvalid from json.
+func (s *ProjPasskeyDomainInvalid) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProjPasskeyDomainInvalid to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProjPasskeyDomainInvalid")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfProjPasskeyDomainInvalid) {
+					name = jsonFieldsNameOfProjPasskeyDomainInvalid[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProjPasskeyDomainInvalid) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProjPasskeyDomainInvalid) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s ProjPasskeyDomainInvalidDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s ProjPasskeyDomainInvalidDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes ProjPasskeyDomainInvalidDetails from json.
+func (s *ProjPasskeyDomainInvalidDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProjPasskeyDomainInvalidDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProjPasskeyDomainInvalidDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProjPasskeyDomainInvalidDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProjPasskeyDomainInvalidDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *ProjPasswordHashInvalid) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -158505,19 +158744,26 @@ func (s *ProjectDetailResponse) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.PasskeyDomain.Set {
+			e.FieldStart("passkey_domain")
+			s.PasskeyDomain.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("owning_team_id")
 		s.OwningTeamID.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfProjectDetailResponse = [7]string{
+var jsonFieldsNameOfProjectDetailResponse = [8]string{
 	0: "id",
 	1: "name",
 	2: "origins",
 	3: "created_at",
 	4: "updated_at",
 	5: "password_hash",
-	6: "owning_team_id",
+	6: "passkey_domain",
+	7: "owning_team_id",
 }
 
 // Decode decodes ProjectDetailResponse from json.
@@ -158605,8 +158851,18 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash\"")
 			}
+		case "passkey_domain":
+			if err := func() error {
+				s.PasskeyDomain.Reset()
+				if err := s.PasskeyDomain.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"passkey_domain\"")
+			}
 		case "owning_team_id":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.OwningTeamID.Decode(d); err != nil {
 					return err
@@ -158625,7 +158881,7 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01011111,
+		0b10011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -159719,12 +159975,19 @@ func (s *ProjectPayload) encodeFields(e *jx.Encoder) {
 			s.PasswordHashAlgorithm.Encode(e)
 		}
 	}
+	{
+		if s.PasskeyDomain.Set {
+			e.FieldStart("passkey_domain")
+			s.PasskeyDomain.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfProjectPayload = [3]string{
+var jsonFieldsNameOfProjectPayload = [4]string{
 	0: "name",
 	1: "origins",
 	2: "password_hash_algorithm",
+	3: "passkey_domain",
 }
 
 // Decode decodes ProjectPayload from json.
@@ -159771,6 +160034,16 @@ func (s *ProjectPayload) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash_algorithm\"")
+			}
+		case "passkey_domain":
+			if err := func() error {
+				s.PasskeyDomain.Reset()
+				if err := s.PasskeyDomain.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"passkey_domain\"")
 			}
 		default:
 			return d.Skip()
@@ -159835,15 +160108,22 @@ func (s *ProjectResponse) encodeFields(e *jx.Encoder) {
 			s.PasswordHash.Encode(e)
 		}
 	}
+	{
+		if s.PasskeyDomain.Set {
+			e.FieldStart("passkey_domain")
+			s.PasskeyDomain.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfProjectResponse = [6]string{
+var jsonFieldsNameOfProjectResponse = [7]string{
 	0: "id",
 	1: "name",
 	2: "origins",
 	3: "created_at",
 	4: "updated_at",
 	5: "password_hash",
+	6: "passkey_domain",
 }
 
 // Decode decodes ProjectResponse from json.
@@ -159930,6 +160210,16 @@ func (s *ProjectResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash\"")
+			}
+		case "passkey_domain":
+			if err := func() error {
+				s.PasskeyDomain.Reset()
+				if err := s.PasskeyDomain.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"passkey_domain\"")
 			}
 		default:
 			return d.Skip()
@@ -207306,6 +207596,22 @@ func (s UpdateProjectBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjPasskeyDomainInvalidUpdateProjectBadRequest:
+		e.FieldStart("code")
+		e.Str("proj.passkey_domain_invalid")
+		{
+			s := s.ProjPasskeyDomainInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjPasswordHashInvalidUpdateProjectBadRequest:
 		e.FieldStart("code")
 		e.Str("proj.password_hash_invalid")
@@ -207373,6 +207679,9 @@ func (s *UpdateProjectBadRequest) Decode(d *jx.Decoder) error {
 				case "proj.name_invalid":
 					s.Type = ProjNameInvalidUpdateProjectBadRequest
 					found = true
+				case "proj.passkey_domain_invalid":
+					s.Type = ProjPasskeyDomainInvalidUpdateProjectBadRequest
+					found = true
 				case "proj.password_hash_invalid":
 					s.Type = ProjPasswordHashInvalidUpdateProjectBadRequest
 					found = true
@@ -207403,6 +207712,10 @@ func (s *UpdateProjectBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case ProjNameInvalidUpdateProjectBadRequest:
 		if err := s.ProjNameInvalid.Decode(d); err != nil {
+			return err
+		}
+	case ProjPasskeyDomainInvalidUpdateProjectBadRequest:
+		if err := s.ProjPasskeyDomainInvalid.Decode(d); err != nil {
 			return err
 		}
 	case ProjPasswordHashInvalidUpdateProjectBadRequest:

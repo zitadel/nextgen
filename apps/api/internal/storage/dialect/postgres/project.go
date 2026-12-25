@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -56,7 +57,7 @@ func (ps projectStatements) CreateProject(ctx context.Context, project *domain.P
 
 const (
 	deleteByIDProjectStmt = `DELETE FROM zitadel_nextgen.projects WHERE id = $1`
-	projectQuery          = "SELECT id, name, password_hash_policy, created_at, updated_at, " + projectOriginsColumn + " FROM zitadel_nextgen.projects"
+	projectQuery          = "SELECT id, name, password_hash_policy, passkey_domain, created_at, updated_at, " + projectOriginsColumn + " FROM zitadel_nextgen.projects"
 
 	// projectOriginsColumn reads a project's origins in the same statement as
 	// its row, ordered as ListOrigins orders them, so a project read is one
@@ -68,7 +69,7 @@ FROM zitadel_nextgen.project_origins o WHERE o.project_id = projects.id), '[]')`
 	// projectWithOwningTeamSelect and projectWithOwningTeamFrom frame a
 	// project read with its owning team as an extra column: the owning-team
 	// subquery goes between them, the project id after.
-	projectWithOwningTeamSelect = `SELECT id, name, password_hash_policy, created_at, updated_at, ` + projectOriginsColumn + `, (`
+	projectWithOwningTeamSelect = `SELECT id, name, password_hash_policy, passkey_domain, created_at, updated_at, ` + projectOriginsColumn + `, (`
 	projectWithOwningTeamFrom   = `) FROM zitadel_nextgen.projects WHERE id = `
 
 	// FOR NO KEY UPDATE holds the project row until the transaction ends. A
@@ -109,17 +110,21 @@ func (ps projectStatements) GetProjectByID(ctx context.Context, id string) (*dom
 }
 
 const (
-	updateProjectStmt                = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, created_at, updated_at`
+	updateProjectStmt                = `UPDATE zitadel_nextgen.projects SET name = $2, updated_at = now() WHERE id = $1 RETURNING id, name, password_hash_policy, passkey_domain, created_at, updated_at`
 	setProjectPasswordHashPolicyStmt = `UPDATE zitadel_nextgen.projects SET password_hash_policy = $2, updated_at = now() WHERE id = $1 RETURNING updated_at`
+	setProjectPasskeyDomainStmt      = `UPDATE zitadel_nextgen.projects SET passkey_domain = NULLIF($2, ''), updated_at = now() WHERE id = $1 RETURNING updated_at`
 )
 
 // UpdateProject implements [service.ProjectStatements].
 // Only the name is updated; origins are left untouched. The whole row is
 // read back onto the project.
 func (ps projectStatements) UpdateProject(ctx context.Context, project *domain.Project) error {
-	var policy []byte
+	var (
+		policy        []byte
+		passkeyDomain pgtype.Text
+	)
 	if err := wrapError(ps.client.QueryRow(ctx, updateProjectStmt, project.ID, project.Name).
-		Scan(&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt)); err != nil {
+		Scan(&project.ID, &project.Name, &policy, &passkeyDomain, &project.CreatedAt, &project.UpdatedAt)); err != nil {
 		return err
 	}
 	decoded, err := storageproject.UnmarshalPasswordHashPolicy(policy)
@@ -127,6 +132,7 @@ func (ps projectStatements) UpdateProject(ctx context.Context, project *domain.P
 		return err
 	}
 	project.PasswordHashPolicy = decoded
+	project.PasskeyDomain = passkeyDomain.String
 	return ps.hydrateOrigins(ctx, project)
 }
 
@@ -140,6 +146,12 @@ func (ps projectStatements) SetProjectPasswordHashPolicy(ctx context.Context, pr
 	}
 	var updatedAt time.Time
 	return wrapError(ps.client.QueryRow(ctx, setProjectPasswordHashPolicyStmt, projectID, encoded).Scan(&updatedAt))
+}
+
+// SetProjectPasskeyDomain implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectPasskeyDomain(ctx context.Context, projectID, passkeyDomain string) error {
+	var updatedAt time.Time
+	return wrapError(ps.client.QueryRow(ctx, setProjectPasskeyDomainStmt, projectID, passkeyDomain).Scan(&updatedAt))
 }
 
 // ListProjects implements [service.ProjectStatements].
@@ -196,8 +208,11 @@ func (ps projectStatements) scanProject(row pgx.CollectableRow) (*domain.Project
 // followed by the extra columns.
 func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any) (*domain.Project, error) {
 	project := new(domain.Project)
-	var policy, origins []byte
-	if err := row.Scan(append([]any{&project.ID, &project.Name, &policy, &project.CreatedAt, &project.UpdatedAt, &origins}, extra...)...); err != nil {
+	var (
+		policy, origins []byte
+		passkeyDomain   pgtype.Text
+	)
+	if err := row.Scan(append([]any{&project.ID, &project.Name, &policy, &passkeyDomain, &project.CreatedAt, &project.UpdatedAt, &origins}, extra...)...); err != nil {
 		return nil, err
 	}
 	decoded, err := storageproject.UnmarshalPasswordHashPolicy(policy)
@@ -205,6 +220,7 @@ func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any
 		return nil, err
 	}
 	project.PasswordHashPolicy = decoded
+	project.PasskeyDomain = passkeyDomain.String
 	if project.Origins, err = storageproject.DecodeOrigins(origins); err != nil {
 		return nil, err
 	}

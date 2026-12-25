@@ -7,6 +7,7 @@ content:
         - $ref: '../../../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../../../components/schemas/errors/proj-missing_id.yaml'
         - $ref: '../../../../components/schemas/errors/proj-name_invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/proj-passkey_domain_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/proj-password_hash_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/req-invalid.yaml'
       discriminator:
@@ -15,6 +16,7 @@ content:
           evt.invalid: '../../../../components/schemas/errors/evt-invalid.yaml'
           proj.missing_id: '../../../../components/schemas/errors/proj-missing_id.yaml'
           proj.name_invalid: '../../../../components/schemas/errors/proj-name_invalid.yaml'
+          proj.passkey_domain_invalid: '../../../../components/schemas/errors/proj-passkey_domain_invalid.yaml'
           proj.password_hash_invalid: '../../../../components/schemas/errors/proj-password_hash_invalid.yaml'
           req.invalid: '../../../../components/schemas/errors/req-invalid.yaml'
     examples:
@@ -24,6 +26,8 @@ content:
         $ref: '../../../../components/examples/errors/proj-missing_id.yaml'
       proj.name_invalid:
         $ref: '../../../../components/examples/errors/proj-name_invalid.yaml'
+      proj.passkey_domain_invalid:
+        $ref: '../../../../components/examples/errors/proj-passkey_domain_invalid.yaml'
       proj.password_hash_invalid:
         $ref: '../../../../components/examples/errors/proj-password_hash_invalid.yaml'
       req.invalid:

@@ -4883,7 +4883,7 @@ type Handler interface {
 	UpdateMyUser(ctx context.Context, req *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error)
 	// UpdatePlatform implements updatePlatform operation.
 	//
-	// Updates a project's name or password hashing method.
+	// Updates a project's name, password hashing method or passkey domain.
 	//
 	// Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 	// and returns to the server default. A change of method rewrites no stored password: each moves to the
@@ -4947,7 +4947,7 @@ type Handler interface {
 	UpdatePlatformUser(ctx context.Context, req *PatchUserRequest, params UpdatePlatformUserParams) (UpdatePlatformUserRes, error)
 	// UpdateProject implements updateProject operation.
 	//
-	// Updates a project's name or password hashing method.
+	// Updates a project's name, password hashing method or passkey domain.
 	//
 	// Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 	// and returns to the server default. A change of method rewrites no stored password: each moves to the

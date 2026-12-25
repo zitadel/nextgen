@@ -176,6 +176,10 @@ type ProjectStatements interface {
 	// the project to the deployment default. Returns a [database.NoRowFoundError]
 	// when no project carries the id.
 	SetProjectPasswordHashPolicy(ctx context.Context, projectID string, policy *domain.PasswordHashPolicy) error
+	// SetProjectPasskeyDomain writes the domain the project's passkeys belong
+	// to; the empty string clears it. Returns a [database.NoRowFoundError]
+	// when no project carries the id.
+	SetProjectPasskeyDomain(ctx context.Context, projectID, passkeyDomain string) error
 	ListProjects(ctx context.Context, filter *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error)
 	// DeleteProjectByID removes the project. changed is false when no row matched.
 	DeleteProjectByID(ctx context.Context, id string) (changed bool, err error)

@@ -1194,6 +1194,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "input",
     "name",
     "non-interactive",
+    "passkey-domain",
     "password-hash-algorithm",
     "password-hash-params-cost",
     "password-hash-params-hash",

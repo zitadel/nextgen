@@ -25,8 +25,11 @@
   record.
 - On such a hostname only the login answers, so it can be the login-only
   issuer ADR 082 §9 asks for.
-- Built so far: adding, proving and removing hostnames (§2 to §4), and the
-  hosted page in the server (§5, §6), which is off by default.
+- A project can say which domain its passkeys belong to, so that one passkey
+  works in the app and on the hosted login.
+- Built so far: adding, proving and removing hostnames (§2 to §4), the hosted
+  page in the server (§5, §6), which is off by default, and the passkey domain
+  (§7).
 
 ## Context
 
@@ -145,13 +148,29 @@ nobody started ends at `/`, which shows who is signed in and signs them out.
 
 ### 7. The passkey domain is a setting
 
-A passkey belongs to a domain for good. Today that is the hostname of the
-page, so a passkey made on `app.acme.com` does not work on `auth.acme.com`.
-The project gets a setting for it
-([#4135](https://github.com/zitadel/nextgen/issues/4135)): a hostname, or a
-parent of it such as `acme.com`. A parent works on every subdomain. The
-setting accepts only a name that the project's origins or verified domains
-are under, and no public suffix.
+A passkey belongs to a domain for good. Without a setting that is the hostname
+of the page, so a passkey made on `app.acme.com` does not work on
+`auth.acme.com`. The project has a field for it, `passkey_domain`
+([#4135](https://github.com/zitadel/nextgen/issues/4135)).
+
+- It is a hostname, or a parent such as `acme.com`, and applies to every page
+  on it or under it. A page elsewhere, such as a preview on a shared host or
+  `localhost`, keeps passkeys of its own, because a browser refuses any other
+  domain there.
+- It is accepted only when one of the project's origins or verified domains is
+  on it or under it. A public suffix such as `co.uk` or `vercel.app` is
+  refused, as browsers refuse it.
+- It is project configuration written through the API, like a domain: a
+  rollback of a release must not change which passkeys work.
+- It widens nothing else. The origins that may run a ceremony stay the ones the
+  project admits.
+- It is to be set before people make passkeys. A passkey made under another
+  domain stops working on the pages the setting covers. Its owner cannot
+  replace it alone, because adding or removing a passkey asks for one that
+  works: an administrator removes it first. The server does not record a
+  passkey's domain, so it cannot tell who is affected (open question 5).
+- A caller that names the relying party itself, with the project secret, still
+  does.
 
 ### 8. Default addresses
 
@@ -226,3 +245,7 @@ that service. The field is a list for this reason.
    every plan?
 4. A deployment to `primary` needs a primary origin. Should a verified domain
    count as one, so that a project with no app can deploy its login?
+5. Changing the passkey domain of a project whose users have passkeys can lock
+   out who has no other way to sign in. Should the server record the domain of
+   each passkey, so that it can say how many are affected and let their owners
+   replace them?

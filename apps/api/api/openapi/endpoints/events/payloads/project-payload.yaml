@@ -16,3 +16,8 @@ properties:
       The password hashing algorithm the project switched to. The empty string
       means it was handed back to the server default. Absent when the update
       did not touch hashing.
+  passkey_domain:
+    type: string
+    description: |
+      The domain the project's passkeys now belong to. The empty string means
+      it was cleared. Absent when the update did not touch it.

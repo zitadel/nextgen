@@ -51231,7 +51231,7 @@ func (s *Server) handleUpdateMyUserRequest(args [1]string, argsEscaped bool, w h
 
 // handleUpdatePlatformRequest handles updatePlatform operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or passkey domain.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the
@@ -51922,7 +51922,7 @@ func (s *Server) handleUpdatePlatformUserRequest(args [1]string, argsEscaped boo
 
 // handleUpdateProjectRequest handles updateProject operation.
 //
-// Updates a project's name or password hashing method.
+// Updates a project's name, password hashing method or passkey domain.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
 // and returns to the server default. A change of method rewrites no stored password: each moves to the

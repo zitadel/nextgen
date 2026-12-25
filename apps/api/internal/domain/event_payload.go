@@ -48,6 +48,9 @@ type ProjectPayload struct {
 	// stay out of the audit trail -- the algorithm is what a reader is checking,
 	// and the full method is readable from the project.
 	PasswordHashAlgorithm *string `json:"password_hash_algorithm,omitempty"`
+	// PasskeyDomain records a change of the domain the project's passkeys
+	// belong to: absent when untouched, empty when cleared.
+	PasskeyDomain *string `json:"passkey_domain,omitempty"`
 }
 
 // OriginPayload is the allowlisted body for origin.added and origin.removed.

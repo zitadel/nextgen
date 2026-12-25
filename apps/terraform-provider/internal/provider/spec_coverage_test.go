@@ -49,6 +49,9 @@ var apiCoverage = map[string]operationCoverage{
 			"password_hash.params.time", "password_hash.params.memory", "password_hash.params.threads",
 			"password_hash.params.cost", "password_hash.params.rounds", "password_hash.params.hash",
 		},
+		skips: map[string]string{
+			"passkey_domain": "it needs an origin or domain on it, and those are created after the project",
+		},
 	},
 	"getProject":          {},
 	"getMyPlatformUser":   {},

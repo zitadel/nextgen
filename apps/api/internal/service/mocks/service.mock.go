@@ -10862,6 +10862,44 @@ func (c *MockAllStatementsSetPeriodicCall) DoAndReturn(f func(context.Context, s
 	return c
 }
 
+// SetProjectPasskeyDomain mocks base method.
+func (m *MockAllStatements) SetProjectPasskeyDomain(ctx context.Context, projectID, passkeyDomain string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetProjectPasskeyDomain", ctx, projectID, passkeyDomain)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetProjectPasskeyDomain indicates an expected call of SetProjectPasskeyDomain.
+func (mr *MockAllStatementsMockRecorder) SetProjectPasskeyDomain(ctx, projectID, passkeyDomain any) *MockAllStatementsSetProjectPasskeyDomainCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetProjectPasskeyDomain", reflect.TypeOf((*MockAllStatements)(nil).SetProjectPasskeyDomain), ctx, projectID, passkeyDomain)
+	return &MockAllStatementsSetProjectPasskeyDomainCall{Call: call}
+}
+
+// MockAllStatementsSetProjectPasskeyDomainCall wrap *gomock.Call
+type MockAllStatementsSetProjectPasskeyDomainCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsSetProjectPasskeyDomainCall) Return(arg0 error) *MockAllStatementsSetProjectPasskeyDomainCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsSetProjectPasskeyDomainCall) Do(f func(context.Context, string, string) error) *MockAllStatementsSetProjectPasskeyDomainCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsSetProjectPasskeyDomainCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsSetProjectPasskeyDomainCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // SetProjectPasswordHashPolicy mocks base method.
 func (m *MockAllStatements) SetProjectPasswordHashPolicy(ctx context.Context, projectID string, policy *domain.PasswordHashPolicy) error {
 	m.ctrl.T.Helper()
@@ -12086,6 +12124,44 @@ func (c *MockProjectStatementsLockProjectCall) Do(f func(context.Context, string
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockProjectStatementsLockProjectCall) DoAndReturn(f func(context.Context, string) error) *MockProjectStatementsLockProjectCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// SetProjectPasskeyDomain mocks base method.
+func (m *MockProjectStatements) SetProjectPasskeyDomain(ctx context.Context, projectID, passkeyDomain string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetProjectPasskeyDomain", ctx, projectID, passkeyDomain)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetProjectPasskeyDomain indicates an expected call of SetProjectPasskeyDomain.
+func (mr *MockProjectStatementsMockRecorder) SetProjectPasskeyDomain(ctx, projectID, passkeyDomain any) *MockProjectStatementsSetProjectPasskeyDomainCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetProjectPasskeyDomain", reflect.TypeOf((*MockProjectStatements)(nil).SetProjectPasskeyDomain), ctx, projectID, passkeyDomain)
+	return &MockProjectStatementsSetProjectPasskeyDomainCall{Call: call}
+}
+
+// MockProjectStatementsSetProjectPasskeyDomainCall wrap *gomock.Call
+type MockProjectStatementsSetProjectPasskeyDomainCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectStatementsSetProjectPasskeyDomainCall) Return(arg0 error) *MockProjectStatementsSetProjectPasskeyDomainCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectStatementsSetProjectPasskeyDomainCall) Do(f func(context.Context, string, string) error) *MockProjectStatementsSetProjectPasskeyDomainCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectStatementsSetProjectPasskeyDomainCall) DoAndReturn(f func(context.Context, string, string) error) *MockProjectStatementsSetProjectPasskeyDomainCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

@@ -4630,7 +4630,7 @@
         "x-zitadel-cli": "project update",
         "x-zitadel-availability": "both",
         "summary": "Update a project",
-        "description": "Updates a project's name or password hashing method.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
+        "description": "Updates a project's name, password hashing method or passkey domain.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
         "tags": [
           "Projects"
         ],
@@ -18607,7 +18607,7 @@
         "operationId": "updatePlatform",
         "x-zitadel-availability": "platform",
         "summary": "Update the platform",
-        "description": "Updates a project's name or password hashing method.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n\nThe platform's own `updateProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Updates a project's name, password hashing method or passkey domain.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n\nThe platform's own `updateProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -31635,6 +31635,17 @@
                 "type": "null"
               }
             ]
+          },
+          "passkey_domain": {
+            "description": "The domain this project's passkeys belong to. Null when a passkey belongs\nto the hostname of the page it was made on.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -35048,8 +35059,41 @@
                 "type": "null"
               }
             ]
+          },
+          "passkey_domain": {
+            "description": "The domain this project's passkeys belong to, such as `example.com`. A\npasskey then works on every page on that domain and under it. One of the\nproject's origins or verified domains must be on or under it.\n\nWithout one, a passkey works only on the hostname of the page it was\nmade on. Set it before people make passkeys: a passkey cannot move to\nanother domain, so after a change those made under another domain stop\nworking on the pages it covers. Someone who has only such passkeys can\nadd a new one once an administrator has removed them\n(`deleteUserPasskey`). Send `null` to clear it.\n",
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 253
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
+      },
+      "proj-passkey_domain_invalid": {
+        "description": "The passkey domain is invalid\n\nError code: proj.passkey_domain_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.passkey_domain_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "proj-password_hash_invalid": {
         "description": "The password hashing method is invalid\n\nError code: proj.password_hash_invalid\n",
@@ -44607,6 +44651,10 @@
           "password_hash_algorithm": {
             "type": "string",
             "description": "The password hashing algorithm the project switched to. The empty string\nmeans it was handed back to the server default. Absent when the update\ndid not touch hashing.\n"
+          },
+          "passkey_domain": {
+            "type": "string",
+            "description": "The domain the project's passkeys now belong to. The empty string means\nit was cleared. Absent when the update did not touch it.\n"
           }
         }
       },
@@ -47408,6 +47456,13 @@
         "value": {
           "code": "proj.permission_denied",
           "message": "the project management API requires the project secret"
+        }
+      },
+      "proj-passkey_domain_invalid": {
+        "summary": "proj.passkey_domain_invalid",
+        "value": {
+          "code": "proj.passkey_domain_invalid",
+          "message": "the passkey domain is invalid"
         }
       },
       "proj-password_hash_invalid": {
@@ -54258,6 +54313,9 @@
                   "$ref": "#/components/schemas/proj-name_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-passkey_domain_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/proj-password_hash_invalid"
                 },
                 {
@@ -54270,6 +54328,7 @@
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "proj.missing_id": "#/components/schemas/proj-missing_id",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
+                  "proj.passkey_domain_invalid": "#/components/schemas/proj-passkey_domain_invalid",
                   "proj.password_hash_invalid": "#/components/schemas/proj-password_hash_invalid",
                   "req.invalid": "#/components/schemas/req-invalid"
                 }
@@ -54284,6 +54343,9 @@
               },
               "proj.name_invalid": {
                 "$ref": "#/components/examples/proj-name_invalid"
+              },
+              "proj.passkey_domain_invalid": {
+                "$ref": "#/components/examples/proj-passkey_domain_invalid"
               },
               "proj.password_hash_invalid": {
                 "$ref": "#/components/examples/proj-password_hash_invalid"
