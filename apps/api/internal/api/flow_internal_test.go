@@ -5,11 +5,17 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 
 	apigen "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
+	"github.com/zitadel/nextgen/internal/service"
+	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 func TestToFlowField_OmitsValidationWhenAbsent(t *testing.T) {
@@ -365,4 +371,50 @@ func TestFlowDefinitionTransition_EmptyTargetRejected(t *testing.T) {
 	purpose := apigen.NewOptNilFlowDefinitionStepTransitionsItemPurpose(apigen.FlowDefinitionStepTransitionsItemPurposeRegister)
 	require.Error(t, (&apigen.FlowDefinitionStepTransitionsItem{Target: apigen.NewOptString(""), Purpose: purpose}).Validate())
 	require.NoError(t, (&apigen.FlowDefinitionStepTransitionsItem{Purpose: purpose}).Validate())
+}
+
+// A request to start a flow names its project on the request event once the
+// project is found.
+func TestCreateFlow_BindsTheResolvedProject(t *testing.T) {
+	t.Parallel()
+
+	const projectID = "proj_1"
+	// Refused once the project is resolved, before a flow is started.
+	req := &apigen.CreateFlowRequest{
+		Purpose:       apigen.CreateFlowRequestPurposeLogin,
+		RedirectURI:   apigen.NewOptString("https://app.example.test"),
+		AuthRequestID: apigen.NewOptString("areq_1"),
+	}
+
+	t.Run("an unknown project is not bound", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		pool := servicemocks.NewMockPool(ctrl)
+		statements := servicemocks.NewMockAllStatements(ctrl)
+		pool.EXPECT().Statements().Return(statements).AnyTimes()
+		statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(nil, nil, nil, database.NewNoRowFoundError(nil))
+		h := &Handler{runtime: service.NewRuntimeResolver(service.NewPool(pool))}
+		ctx := audit.WithActorSlot(t.Context())
+
+		_, err := h.CreateFlow(ctx, req, apigen.CreateFlowParams{ProjectID: projectID})
+
+		require.ErrorIs(t, err, domain.ErrProjectNotFound())
+		slot, ok := audit.ActorSlotFromContext(ctx)
+		require.True(t, ok)
+		assert.Empty(t, slot.ProjectID)
+	})
+
+	t.Run("a found project is bound", func(t *testing.T) {
+		t.Parallel()
+		pool, _ := newPrimaryRuntimePool(t, projectID, &domain.Release{ID: "rel_1", ProjectID: projectID})
+		h := &Handler{runtime: service.NewRuntimeResolver(service.NewPool(pool))}
+		ctx := audit.WithActorSlot(t.Context())
+
+		_, err := h.CreateFlow(ctx, req, apigen.CreateFlowParams{ProjectID: projectID})
+
+		require.ErrorIs(t, err, domain.ErrRequestInvalid())
+		slot, ok := audit.ActorSlotFromContext(ctx)
+		require.True(t, ok)
+		assert.Equal(t, projectID, slot.ProjectID)
+	})
 }
