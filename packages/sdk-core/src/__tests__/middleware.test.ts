@@ -64,6 +64,12 @@ const REFUSED_OPTIONS: [string, ZitadelEnsureAuthenticatedOptions][] = [
   ["a team id of 129 characters", { teamId: `secret-${"t".repeat(122)}` }],
 ];
 
+/** The CPU time since `started`: a busy machine stretches wall-clock time, and not this. */
+function cpuMilliseconds(started: NodeJS.CpuUsage): number {
+  const { user, system } = process.threadCpuUsage(started);
+  return (user + system) / 1000;
+}
+
 /** The upstream response headers for one proxied call. */
 function upstream(entries: Record<string, string>): Headers {
   return new Headers(entries);
@@ -224,10 +230,10 @@ describe("matchesRoutes", () => {
   // takes quadratic time on a long run of slashes; this must stay linear.
   it("matches a pathname of many slashes in linear time", () => {
     const pathname = `/${"/".repeat(200_000)}x`;
-    const started = performance.now();
+    const started = process.threadCpuUsage();
 
     expect(matchesRoutes(pathname, ["/profile"])).toBe(false);
-    expect(performance.now() - started).toBeLessThan(250);
+    expect(cpuMilliseconds(started)).toBeLessThan(250);
   });
 });
 
@@ -294,10 +300,10 @@ describe("matchesProtectedRoutes", () => {
     ["prefetched segments", ".segments/"],
   ])("matches a pathname of many %s in linear time", (_name, part) => {
     const pathname = `/${part.repeat(50_000)}x`;
-    const started = performance.now();
+    const started = process.threadCpuUsage();
 
     expect(matchesProtectedRoutes(pathname, ["/profile"])).toBe(false);
-    expect(performance.now() - started).toBeLessThan(250);
+    expect(cpuMilliseconds(started)).toBeLessThan(250);
   });
 });
 
