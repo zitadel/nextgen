@@ -110,6 +110,41 @@ func TestAuthRequestStatements_CreateAndGet(t *testing.T) {
 	})
 }
 
+// Storing a request deletes its project's requests that expired more than a
+// day ago, whether they got a code or not. One that expired since then stays,
+// so an answer that comes late is still told why, and so does another
+// project's.
+func TestAuthRequestStatements_CreateDeletesLongExpired(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		now := authRequestNow()
+		stale := now.Add(-25 * time.Hour)
+		recent := createAuthRequestIn(t, d, projectID)
+		other := createAuthRequestIn(t, d, ensureProject(t, d.stmts))
+		abandoned := createAuthRequestIn(t, d, projectID)
+		withCode := createAuthRequestIn(t, d, projectID)
+		withCode.ID, withCode.ExpiresAt = "", stale
+		require.NoError(t, d.stmts.CreateAuthRequest(t.Context(), &withCode))
+		setCode(&withCode, "code_never_redeemed")
+		require.NoError(t, d.stmts.SetAuthRequestCode(t.Context(), &withCode, stale.Add(-time.Minute)))
+		// Moved only now: each create above would have deleted them.
+		require.NoError(t, d.stmts.ExpireAuthRequest(t.Context(), projectID, recent.ID, now.Add(-23*time.Hour)))
+		require.NoError(t, d.stmts.ExpireAuthRequest(t.Context(), other.ProjectID, other.ID, stale))
+		require.NoError(t, d.stmts.ExpireAuthRequest(t.Context(), projectID, abandoned.ID, stale))
+
+		created := createAuthRequestIn(t, d, projectID)
+
+		for name, deleted := range map[string]domain.AuthRequest{"nobody finished it": abandoned, "nobody redeemed its code": withCode} {
+			_, err := d.stmts.GetAuthRequest(t.Context(), projectID, deleted.ID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError), name)
+		}
+		for name, kept := range map[string]domain.AuthRequest{"expired within the day": recent, "another project's": other, "the new one": created} {
+			_, err := d.stmts.GetAuthRequest(t.Context(), kept.ProjectID, kept.ID)
+			assert.NoError(t, err, name)
+		}
+	})
+}
+
 func TestAuthRequestStatements_GetUnknownIsNoRowFound(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)

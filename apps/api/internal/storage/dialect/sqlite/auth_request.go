@@ -18,6 +18,9 @@ const (
 	authRequestColumns       = createAuthRequestColumns + `, code_hash, user_id, session_id, code_expires_at`
 	createAuthRequestStmt    = `INSERT INTO auth_requests (` + createAuthRequestColumns + `)` +
 		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	// pruneAuthRequestsStmt: see the postgres peer (createAuthRequestStmt).
+	pruneAuthRequestsStmt = `DELETE FROM auth_requests WHERE project_id = ? AND id IN (` +
+		`SELECT id FROM auth_requests WHERE project_id = ? AND expires_at < ? ORDER BY expires_at LIMIT 100)`
 	getAuthRequestStmt     = `SELECT ` + authRequestColumns + ` FROM auth_requests WHERE project_id = ? AND id = ?`
 	setAuthRequestCodeStmt = `UPDATE auth_requests SET code_hash = ?, user_id = ?, session_id = ?, code_expires_at = ?, scopes = ?` +
 		` WHERE project_id = ? AND id = ? AND code_hash IS NULL AND expires_at > ?`
@@ -46,6 +49,9 @@ func (s authRequestStatements) CreateAuthRequest(ctx context.Context, request *d
 		maxAgeSeconds = new(int64(request.MaxAge.Seconds()))
 	}
 	now := nowUnixNano()
+	if _, err := s.client.Exec(ctx, pruneAuthRequestsStmt, request.ProjectID, request.ProjectID, now-int64(24*time.Hour)); err != nil {
+		return wrapError(err)
+	}
 	if _, err := s.client.Exec(ctx, createAuthRequestStmt,
 		request.ProjectID,
 		request.ID,

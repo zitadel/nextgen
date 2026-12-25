@@ -15,8 +15,18 @@ import (
 )
 
 const (
-	authRequestColumns    = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, code_hash, user_id, session_id, code_expires_at, correlation_id, resource, prompt, max_age, login_hint, idp_hint`
-	createAuthRequestStmt = `INSERT INTO zitadel_nextgen.auth_requests` +
+	authRequestColumns = `project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, created_at, expires_at, code_hash, user_id, session_id, code_expires_at, correlation_id, resource, prompt, max_age, login_hint, idp_hint`
+	// createAuthRequestStmt also deletes the project's requests that expired
+	// longer than a day ago: nothing else deletes one that nobody finished. A
+	// request's code expires minutes after it, so the day covers both, and
+	// lets a late answer or redemption still read why it is refused. It
+	// deletes a bounded number, and passes over rows another create deletes,
+	// so no request waits for the clean-up of the ones before it.
+	createAuthRequestStmt = `WITH pruned AS (` +
+		`DELETE FROM zitadel_nextgen.auth_requests WHERE project_id = $1 AND id IN (` +
+		`SELECT id FROM zitadel_nextgen.auth_requests WHERE project_id = $1 AND expires_at < now() - INTERVAL '1 day'` +
+		` ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED)` +
+		`) INSERT INTO zitadel_nextgen.auth_requests` +
 		` (project_id, id, client_id, redirect_uri, state, scopes, code_challenge, issuer, deployment_id, release_id, binding_hash, expires_at, correlation_id, resource, prompt, max_age, login_hint, idp_hint)` +
 		` VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING created_at`
 	getAuthRequestStmt     = `SELECT ` + authRequestColumns + ` FROM zitadel_nextgen.auth_requests WHERE project_id = $1 AND id = $2`
