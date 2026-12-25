@@ -437,9 +437,12 @@ sets one can sign in as that user.
 - The question names the operation, the request it sends and the arguments
   as given, since the path alone does not say which project, release or
   target a call names. The arguments are the client's text: they are shown
-  as JSON in ASCII, so no character in them rearranges the question, and cut
-  at 600 bytes. A number is shown, and bound to the question, as it was
-  written.
+  as JSON in ASCII, so no character in them rearranges the question. A
+  number is shown, and bound to the question, as it was written.
+  Since 2026-12-25 every argument is shown, and only a single text is cut,
+  at 300 bytes, which leaves any id and any origin whole. Before, the
+  arguments were cut as one text at 600 bytes. A call whose question would
+  still be longer than 3,000 bytes is refused and not sent.
 - The question travels with a state that only this call's request, arguments
   and credential produce, keyed by the credential as the CSRF token is keyed
   by the session cookie. A yes counts for the call that was asked about and
