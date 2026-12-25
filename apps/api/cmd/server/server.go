@@ -1630,8 +1630,16 @@ func buildHTTPMux(
 	api.MountAPI(mux, chain, observe, apiServers)
 	// Each request's server span is named after the pattern that takes it,
 	// but for the API's catch-alls, where an operation names it or nothing.
-	return securityheaders.Middleware(middleware.WithMuxRoute(mux, "/", client.PathPrefix, client.PathPrefix+"/")), nil
+	return http.MaxBytesHandler(
+		securityheaders.Middleware(middleware.WithMuxRoute(mux, "/", client.PathPrefix, client.PathPrefix+"/")),
+		maxRequestBody,
+	), nil
 }
+
+// maxRequestBody is how many bytes of a request's body the server reads. The
+// largest requests are release bundles, whose login template has 128 KiB, and
+// patches of a project's variables, which a client can split.
+const maxRequestBody = 4 << 20
 
 // platformLoginPath is the path of the Console's sign-in page on the public
 // base's origin, which is where the platform project's issuer sends a browser

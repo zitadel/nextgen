@@ -186,6 +186,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, e)
 	case e.Code == domain.ErrRequestMethodNotAllowed().Code:
 		return errorResponseWithStatusCode(http.StatusMethodNotAllowed, e)
+	case e.Code == domain.ErrRequestTooLarge().Code:
+		return errorResponseWithStatusCode(http.StatusRequestEntityTooLarge, e)
 	default:
 		return internalErrorResponse(err)
 	}
@@ -349,6 +351,14 @@ func apiError(err error) (status int, logged domain.Error, details api.ErrorDeta
 	if isSecurity {
 		logged = securityError(err)
 		return http.StatusUnauthorized, logged, domainErrorDetails(logged)
+	}
+
+	// The decoder was still reading a body that is longer than the server takes.
+	if tooLarge, ok := errors.Into[*http.MaxBytesError](err); ok {
+		logged = domain.ErrRequestTooLarge().
+			WithMessage(fmt.Sprintf("The body of the request is too large. It can have at most %d bytes.", tooLarge.Limit))
+		resp := errorResponse(logged)
+		return resp.StatusCode, logged, resp.Response
 	}
 
 	if isDecodeError(err) {
