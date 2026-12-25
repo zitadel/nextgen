@@ -526,6 +526,29 @@ describe("local server binary helpers", () => {
     expect(kill).toHaveBeenCalledWith(12345, "SIGTERM");
   });
 
+  it("reports a server seen gone as stopped, though its group answers once more", async () => {
+    // A zombie collected while it is looked at: its group answers the signal, and `/proc` no
+    // longer shows a member.
+    const looks: number[] = [];
+    vi.spyOn(process, "kill").mockImplementation((pid: number, signal?: string | number) => {
+      if (signal === "SIGTERM") {
+        return true;
+      }
+      if (pid === -12345) {
+        looks.push(pid);
+        if (looks.length === 2) {
+          return true;
+        }
+      }
+      throw errno("ESRCH");
+    });
+
+    await expect(BinaryLauncher.stopPid(12345)).resolves.toMatchObject({
+      status: "stopped",
+      signal: "SIGTERM",
+    });
+  });
+
   it("sends SIGKILL to the process group when SIGTERM does not stop it", async ({ clock }) => {
     const kill = vi
       .spyOn(process, "kill")

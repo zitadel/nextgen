@@ -120,12 +120,7 @@ func scanStoredClient(row pgx.CollectableRow) (*domain.StoredClient, error) {
 	return &client, nil
 }
 
-// RevokeConsent implements [service.ConsentStatements]. The client's codes
-// end before its grants, each in its own statement: a redemption that has
-// taken a code but not yet committed its grant holds that code's row, so the
-// code delete waits for it, and the grant delete after it reads afresh and
-// ends the grant the redemption made. One statement reads with one snapshot,
-// taken before the wait, and would leave that grant behind.
+// RevokeConsent implements [service.ConsentStatements].
 func (s consentStatements) RevokeConsent(ctx context.Context, projectID, userID, id string) (*domain.Consent, error) {
 	var revoked *domain.Consent
 	err := withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
@@ -137,16 +132,39 @@ func (s consentStatements) RevokeConsent(ctx context.Context, projectID, userID,
 		if err != nil {
 			return wrapError(err)
 		}
-		if _, err := tx.Exec(ctx, deleteUnredeemedCodesByClientStmt, projectID, userID, revoked.ClientID); err != nil {
-			return wrapError(err)
-		}
-		_, err = tx.Exec(ctx, deleteRefreshGrantsByClientStmt, projectID, userID, revoked.ClientID)
-		return wrapError(err)
+		_, err = endClientGrants(ctx, tx, projectID, userID, revoked.ClientID)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return revoked, nil
+}
+
+// EndClientGrants implements [service.ConsentStatements].
+func (s consentStatements) EndClientGrants(ctx context.Context, projectID, userID, clientID string) (grants int64, err error) {
+	err = withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+		grants, err = endClientGrants(ctx, tx, projectID, userID, clientID)
+		return err
+	})
+	return grants, err
+}
+
+// endClientGrants ends the client's codes before its grants, each in its own
+// statement: a redemption that has taken a code but not yet committed its
+// grant holds that code's row, so the code delete waits for it, and the
+// grant delete after it reads afresh and ends the grant the redemption made.
+// One statement reads with one snapshot, taken before the wait, and would
+// leave that grant behind.
+func endClientGrants(ctx context.Context, tx queryExecutor, projectID, userID, clientID string) (int64, error) {
+	if _, err := tx.Exec(ctx, deleteUnredeemedCodesByClientStmt, projectID, userID, clientID); err != nil {
+		return 0, wrapError(err)
+	}
+	tag, err := tx.Exec(ctx, deleteRefreshGrantsByClientStmt, projectID, userID, clientID)
+	if err != nil {
+		return 0, wrapError(err)
+	}
+	return tag.RowsAffected(), nil
 }
 
 // EndUserGrants implements [service.ConsentStatements].

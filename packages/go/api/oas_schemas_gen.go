@@ -6717,9 +6717,10 @@ func (s *AuthConsentGrantedEventDelegationType) UnmarshalText(data []byte) error
 // answered, and `user_id` the person.
 // Ref: #
 type AuthConsentGrantedPayload struct {
-	// The scopes the consent grants, remembered for the next request.
+	// The scopes the consent grants. They are remembered for the next request, except a scope that returns
+	// a credential or needs consent every time: the app is asked about again.
 	Scopes []string `json:"scopes"`
-	// The scopes the person declined, remembered as declined.
+	// The scopes the person declined, remembered by the same rule.
 	Declined []string `json:"declined"`
 }
 
@@ -13799,8 +13800,11 @@ type AuthTokenRevokedPayload struct {
 	// (`revokeUserConsents`). `client_revoked`: the client revoked its refresh token at the revocation
 	// endpoint (RFC 7009), which ended its grant. `user_deleted`: the user was deleted, which ended their
 	// sessions, refresh grants and personal access tokens. `identity_unlinked`: the person unlinked a
-	// provider account, which ended their personal access tokens for the project that issues them. Absent
-	// for a token that ended otherwise.
+	// provider account, which ended their personal access tokens for the project that issues them.
+	// `scopes_declined`: the person's answer on the consent step leaves an app without a scope they had
+	// granted it before, which ended every refresh grant the app (`client_id`) held for them; `count` says
+	// how many. `client_not_admitted`: an app refreshed its grant, but the project does not admit it any
+	// more. Absent for a token that ended otherwise.
 	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
 	// The kind of token that ended, with `reason`.
 	Type OptAuthTokenRevokedPayloadType `json:"type"`
@@ -13847,19 +13851,24 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 // (`revokeUserConsents`). `client_revoked`: the client revoked its refresh token at the revocation
 // endpoint (RFC 7009), which ended its grant. `user_deleted`: the user was deleted, which ended their
 // sessions, refresh grants and personal access tokens. `identity_unlinked`: the person unlinked a
-// provider account, which ended their personal access tokens for the project that issues them. Absent
-// for a token that ended otherwise.
+// provider account, which ended their personal access tokens for the project that issues them.
+// `scopes_declined`: the person's answer on the consent step leaves an app without a scope they had
+// granted it before, which ended every refresh grant the app (`client_id`) held for them; `count` says
+// how many. `client_not_admitted`: an app refreshed its grant, but the project does not admit it any
+// more. Absent for a token that ended otherwise.
 type AuthTokenRevokedPayloadReason string
 
 const (
-	AuthTokenRevokedPayloadReasonPasswordSet      AuthTokenRevokedPayloadReason = "password_set"
-	AuthTokenRevokedPayloadReasonPasskeyRemoved   AuthTokenRevokedPayloadReason = "passkey_removed"
-	AuthTokenRevokedPayloadReasonAppsDisconnected AuthTokenRevokedPayloadReason = "apps_disconnected"
-	AuthTokenRevokedPayloadReasonAppDisconnected  AuthTokenRevokedPayloadReason = "app_disconnected"
-	AuthTokenRevokedPayloadReasonAdminRevoked     AuthTokenRevokedPayloadReason = "admin_revoked"
-	AuthTokenRevokedPayloadReasonClientRevoked    AuthTokenRevokedPayloadReason = "client_revoked"
-	AuthTokenRevokedPayloadReasonUserDeleted      AuthTokenRevokedPayloadReason = "user_deleted"
-	AuthTokenRevokedPayloadReasonIdentityUnlinked AuthTokenRevokedPayloadReason = "identity_unlinked"
+	AuthTokenRevokedPayloadReasonPasswordSet       AuthTokenRevokedPayloadReason = "password_set"
+	AuthTokenRevokedPayloadReasonPasskeyRemoved    AuthTokenRevokedPayloadReason = "passkey_removed"
+	AuthTokenRevokedPayloadReasonAppsDisconnected  AuthTokenRevokedPayloadReason = "apps_disconnected"
+	AuthTokenRevokedPayloadReasonAppDisconnected   AuthTokenRevokedPayloadReason = "app_disconnected"
+	AuthTokenRevokedPayloadReasonAdminRevoked      AuthTokenRevokedPayloadReason = "admin_revoked"
+	AuthTokenRevokedPayloadReasonClientRevoked     AuthTokenRevokedPayloadReason = "client_revoked"
+	AuthTokenRevokedPayloadReasonUserDeleted       AuthTokenRevokedPayloadReason = "user_deleted"
+	AuthTokenRevokedPayloadReasonIdentityUnlinked  AuthTokenRevokedPayloadReason = "identity_unlinked"
+	AuthTokenRevokedPayloadReasonScopesDeclined    AuthTokenRevokedPayloadReason = "scopes_declined"
+	AuthTokenRevokedPayloadReasonClientNotAdmitted AuthTokenRevokedPayloadReason = "client_not_admitted"
 )
 
 // AllValues returns all AuthTokenRevokedPayloadReason values.
@@ -13873,6 +13882,8 @@ func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason
 		AuthTokenRevokedPayloadReasonClientRevoked,
 		AuthTokenRevokedPayloadReasonUserDeleted,
 		AuthTokenRevokedPayloadReasonIdentityUnlinked,
+		AuthTokenRevokedPayloadReasonScopesDeclined,
+		AuthTokenRevokedPayloadReasonClientNotAdmitted,
 	}
 }
 
@@ -13894,6 +13905,10 @@ func (s AuthTokenRevokedPayloadReason) MarshalText() ([]byte, error) {
 	case AuthTokenRevokedPayloadReasonUserDeleted:
 		return []byte(s), nil
 	case AuthTokenRevokedPayloadReasonIdentityUnlinked:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonScopesDeclined:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonClientNotAdmitted:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -13926,6 +13941,12 @@ func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case AuthTokenRevokedPayloadReasonIdentityUnlinked:
 		*s = AuthTokenRevokedPayloadReasonIdentityUnlinked
+		return nil
+	case AuthTokenRevokedPayloadReasonScopesDeclined:
+		*s = AuthTokenRevokedPayloadReasonScopesDeclined
+		return nil
+	case AuthTokenRevokedPayloadReasonClientNotAdmitted:
+		*s = AuthTokenRevokedPayloadReasonClientNotAdmitted
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -25687,10 +25708,12 @@ type Consent struct {
 	// The API the consent is for, by the identifier the client's request named as its `resource`. Absent
 	// when the request named none.
 	Resource OptString `json:"resource"`
-	// The scopes the user granted.
+	// The scopes the user granted, those included that the consent step asks about every time, such as a
+	// scope that returns a credential.
 	Scopes []string `json:"scopes"`
-	// The scopes the user was offered and left unticked. A client that asks for no other scopes is
-	// answered without the consent step.
+	// The scopes the user was offered and left unticked. A client on the web that asks only for scopes the
+	// user answered for is answered without the consent step, unless the step asks about one of them every
+	// time.
 	DeclinedScopes []string `json:"declined_scopes"`
 	// When the user first answered the client's consent step.
 	CreatedAt time.Time `json:"created_at"`
@@ -45990,6 +46013,10 @@ type EventMetadata struct {
 	// What authorized the request, when it was not a role on the event's project. Every event of such a
 	// request carries it.
 	Authorization OptEventMetadataAuthorization `json:"authorization"`
+	// The project the request named, set only on events from an API request (`request.api`) whose caller
+	// belongs to another project and may know that this one exists. The event is in the caller's own
+	// project, so this says which project's data it was about. A search over several projects names none.
+	TargetProjectID OptString `json:"target_project_id"`
 	// The OpenTelemetry trace ID of the request, set only on events from an API request (`request.api`)
 	// whose trace was sampled. It leads from the event to the request's trace in the operator's tracing
 	// backend. It is observed context, not a filter: `correlation_id` and `request_id` correlate events.
@@ -46017,6 +46044,11 @@ type EventMetadata struct {
 // GetAuthorization returns the value of Authorization.
 func (s *EventMetadata) GetAuthorization() OptEventMetadataAuthorization {
 	return s.Authorization
+}
+
+// GetTargetProjectID returns the value of TargetProjectID.
+func (s *EventMetadata) GetTargetProjectID() OptString {
+	return s.TargetProjectID
 }
 
 // GetTraceID returns the value of TraceID.
@@ -46052,6 +46084,11 @@ func (s *EventMetadata) GetAdditionalProps() EventMetadataAdditional {
 // SetAuthorization sets the value of Authorization.
 func (s *EventMetadata) SetAuthorization(val OptEventMetadataAuthorization) {
 	s.Authorization = val
+}
+
+// SetTargetProjectID sets the value of TargetProjectID.
+func (s *EventMetadata) SetTargetProjectID(val OptString) {
+	s.TargetProjectID = val
 }
 
 // SetTraceID sets the value of TraceID.

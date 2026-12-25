@@ -25,8 +25,6 @@ import (
 )
 
 func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, params api.CreateFlowParams) (api.CreateFlowRes, error) {
-	audit.BindPublicRequest(ctx, string(params.ProjectID), "", "")
-
 	purpose, err := domain.FlowDefinitionPurposeString(string(req.Purpose))
 	if err != nil {
 		return nil, domain.ErrFlowInvalidPurpose().WithMessage(fmt.Sprintf("unknown purpose %q", req.Purpose))
@@ -40,6 +38,9 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if err != nil {
 		return nil, err
 	}
+	// Bound once the project serves the request: one it refuses, for its
+	// origin or for want of a deployment, is no event of the project.
+	audit.BindPublicRequest(ctx, string(params.ProjectID), "", "")
 
 	// An authorization request already carries the client's registered
 	// redirect URI, so a caller cannot replace it.

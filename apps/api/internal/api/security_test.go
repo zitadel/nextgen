@@ -115,6 +115,29 @@ func TestHandleOAuth2(t *testing.T) {
 		require.Empty(t, got.SecretHash)
 	})
 
+	t.Run("a path naming another project is refused as the secret's own project", func(t *testing.T) {
+		t.Parallel()
+
+		mock := gomock.NewController(t)
+		tokenService := mocks.NewMockTokenService(mock)
+		tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(&domain.Token{
+			ProjectID: "project-1",
+			TokenID:   "token-1",
+			Type:      domain.TokenTypeProjectToken,
+			Scope:     []string{"project.write", "project.read"},
+		}, nil)
+
+		reqCtx := withPathProject(audit.WithActorSlot(t.Context()), "project-2")
+		_, err := NewSecurityHandler(tokenService).HandleOAuth2(reqCtx, api.GetProjectOperation, api.OAuth2{Token: "raw-bearer"})
+		require.ErrorIs(t, err, domain.ErrAuthProjectMismatch())
+
+		// The request event is written from the slot.
+		actor, ok := audit.ActorSlotFromContext(reqCtx)
+		require.True(t, ok)
+		require.Equal(t, "project-1", actor.ProjectID)
+		require.Equal(t, "token-1", actor.TokenID)
+	})
+
 	t.Run("empty token is an unsatisfied requirement", func(t *testing.T) {
 		t.Parallel()
 

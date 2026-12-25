@@ -902,21 +902,26 @@ function signalRuntime(
 /**
  * Waits for a stopped server to be gone. It polls: the server is not this
  * process's child, so there is no exit event to wait on.
+ *
+ * One look that finds it gone is the answer, and it is not looked for again: a
+ * zombie collected between the signal and the read of `/proc` leaves a group
+ * that answered and has no members, which counts as running.
  */
 async function waitForExit(pid: number, timeoutMs: number): Promise<boolean> {
-  const gone = () => {
-    return !BinaryLauncher.isRunning(pid);
-  };
-  await pWaitFor(gone, {
-    interval: 200,
-    timeout: {
-      milliseconds: timeoutMs,
-      fallback: () => {
-        return undefined;
+  return pWaitFor<boolean>(
+    () => {
+      return !BinaryLauncher.isRunning(pid) && pWaitFor.resolveWith(true);
+    },
+    {
+      interval: 200,
+      timeout: {
+        milliseconds: timeoutMs,
+        fallback: () => {
+          return !BinaryLauncher.isRunning(pid);
+        },
       },
     },
-  });
-  return gone();
+  );
 }
 
 /**

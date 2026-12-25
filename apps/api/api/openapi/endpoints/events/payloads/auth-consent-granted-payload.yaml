@@ -8,9 +8,13 @@ properties:
     type: array
     items:
       type: string
-    description: The scopes the consent grants, remembered for the next request.
+    description: |
+      The scopes the consent grants. They are remembered for the next request,
+      except a scope that returns a credential or needs consent every time:
+      the app is asked about again.
   declined:
     type: array
     items:
       type: string
-    description: The scopes the person declined, remembered as declined.
+    description: |
+      The scopes the person declined, remembered by the same rule.
