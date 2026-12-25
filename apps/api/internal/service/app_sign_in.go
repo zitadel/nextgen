@@ -130,6 +130,7 @@ type signInService struct {
 	variables VariableService
 	keys      KeyService
 	turnstile *TurnstileVerifier
+	root      domain.RootAccount
 }
 
 var _ SignInService = (*signInService)(nil)
@@ -149,6 +150,9 @@ type SignInDeps struct {
 	Variables   VariableService
 	Keys        KeyService
 	Turnstile   *TurnstileVerifier
+	// Root is the deployment's root account, which no sign-in enrolls a
+	// passkey for (ADR 098 §2).
+	Root domain.RootAccount
 }
 
 func NewSignInService(deps SignInDeps) SignInService {
@@ -165,6 +169,7 @@ func NewSignInService(deps SignInDeps) SignInService {
 		variables: deps.Variables,
 		keys:      deps.Keys,
 		turnstile: deps.Turnstile,
+		root:      deps.Root,
 	}
 }
 
@@ -659,6 +664,11 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 			}
 		}
 		if len(methods) == 0 {
+			if s.root.Is(attempt.ProjectID, attempt.ResolvedUserID()) {
+				// Only the deployment's configuration gives this account a way
+				// to sign in. Whoever has its password must not add one.
+				return nil, domain.ErrUserRootProtected()
+			}
 			// Nothing the person has set up is enough: they set up a passkey
 			// now, which counts for this sign-in.
 			methods = []string{SignInMethodPasskey}

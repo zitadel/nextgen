@@ -10,6 +10,7 @@ content:
         - $ref: '../../../components/schemas/errors/proj-preview_not_live.yaml'
         - $ref: '../../../components/schemas/errors/sign_in-method_not_allowed.yaml'
         - $ref: '../../../components/schemas/errors/sign_in-refused.yaml'
+        - $ref: '../../../components/schemas/errors/user-root_protected.yaml'
       discriminator:
         propertyName: code
         mapping:
@@ -19,6 +20,7 @@ content:
           proj.preview_not_live: '../../../components/schemas/errors/proj-preview_not_live.yaml'
           sign_in.method_not_allowed: '../../../components/schemas/errors/sign_in-method_not_allowed.yaml'
           sign_in.refused: '../../../components/schemas/errors/sign_in-refused.yaml'
+          user.root_protected: '../../../components/schemas/errors/user-root_protected.yaml'
     examples:
       auth.project_mismatch:
         $ref: '../../../components/examples/errors/auth-project_mismatch.yaml'
@@ -32,3 +34,5 @@ content:
         $ref: '../../../components/examples/errors/sign_in-method_not_allowed.yaml'
       sign_in.refused:
         $ref: '../../../components/examples/errors/sign_in-refused.yaml'
+      user.root_protected:
+        $ref: '../../../components/examples/errors/user-root_protected.yaml'

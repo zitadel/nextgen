@@ -187,6 +187,32 @@ func TestAppSignIn(t *testing.T) {
 		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *creation)))
 	})
 
+	t.Run("the root account sets up no passkey in a sign-in", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})
+		page := app.askSignUp(t)
+		app.done(t, app.createSignUp(t, &api.CreateSignUpRequest{
+			AttemptID:  api.NewOptAttemptID(page.AttemptID),
+			Attributes: signUpEmail(email),
+			Password:   api.NewOptString(password),
+			Captcha:    api.NewOptString(solveCaptcha(t, page)),
+		}))
+		publishMFAPolicies(t, app.project)
+		deployPrimary(t, app.project.ID)
+		users := app.users(t, email)
+		require.Len(t, users, 1)
+		resolution, err := harness.EnsureRuntimeResolver(t).Resolve(t.Context(), app.project.ID, app.origin)
+		require.NoError(t, err)
+
+		signIns := harness.NewSignInService(t, domain.RootAccount{ProjectID: app.project.ID, UserID: users[0]})
+		_, err = signIns.Start(service.WithRuntimeResolution(t.Context(), resolution), service.SignInInput{
+			ProjectID: app.project.ID,
+			Origin:    app.origin,
+			Proof:     service.SignInProof{Identifier: email, Password: password},
+		})
+		require.ErrorIs(t, err, domain.ErrUserRootProtected())
+	})
+
 	t.Run("the password follows a passkey that did not check who holds it", func(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)})

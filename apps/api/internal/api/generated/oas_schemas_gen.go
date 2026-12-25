@@ -34332,6 +34332,7 @@ type CreateSignInForbidden struct {
 	ProjPreviewNotLive     ProjPreviewNotLive
 	SignInMethodNotAllowed SignInMethodNotAllowed
 	SignInRefused          SignInRefused
+	UserRootProtected      UserRootProtected
 }
 
 // CreateSignInForbiddenType is oneOf type of CreateSignInForbidden.
@@ -34345,6 +34346,7 @@ const (
 	ProjPreviewNotLiveCreateSignInForbidden     CreateSignInForbiddenType = "proj.preview_not_live"
 	SignInMethodNotAllowedCreateSignInForbidden CreateSignInForbiddenType = "sign_in.method_not_allowed"
 	SignInRefusedCreateSignInForbidden          CreateSignInForbiddenType = "sign_in.refused"
+	UserRootProtectedCreateSignInForbidden      CreateSignInForbiddenType = "user.root_protected"
 )
 
 // IsAuthProjectMismatch reports whether CreateSignInForbidden is AuthProjectMismatch.
@@ -34375,6 +34377,11 @@ func (s CreateSignInForbidden) IsSignInMethodNotAllowed() bool {
 // IsSignInRefused reports whether CreateSignInForbidden is SignInRefused.
 func (s CreateSignInForbidden) IsSignInRefused() bool {
 	return s.Type == SignInRefusedCreateSignInForbidden
+}
+
+// IsUserRootProtected reports whether CreateSignInForbidden is UserRootProtected.
+func (s CreateSignInForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedCreateSignInForbidden
 }
 
 // SetAuthProjectMismatch sets CreateSignInForbidden to AuthProjectMismatch.
@@ -34500,6 +34507,27 @@ func (s CreateSignInForbidden) GetSignInRefused() (v SignInRefused, ok bool) {
 func NewSignInRefusedCreateSignInForbidden(v SignInRefused) CreateSignInForbidden {
 	var s CreateSignInForbidden
 	s.SetSignInRefused(v)
+	return s
+}
+
+// SetUserRootProtected sets CreateSignInForbidden to UserRootProtected.
+func (s *CreateSignInForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedCreateSignInForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if CreateSignInForbidden is UserRootProtected.
+func (s CreateSignInForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedCreateSignInForbidden returns new CreateSignInForbidden from UserRootProtected.
+func NewUserRootProtectedCreateSignInForbidden(v UserRootProtected) CreateSignInForbidden {
+	var s CreateSignInForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -35646,6 +35674,7 @@ type CreateSignUpForbidden struct {
 	SignInRefused          SignInRefused
 	SignUpCaptchaRefused   SignUpCaptchaRefused
 	SignUpClosed           SignUpClosed
+	UserRootProtected      UserRootProtected
 }
 
 // CreateSignUpForbiddenType is oneOf type of CreateSignUpForbidden.
@@ -35661,6 +35690,7 @@ const (
 	SignInRefusedCreateSignUpForbidden          CreateSignUpForbiddenType = "sign_in.refused"
 	SignUpCaptchaRefusedCreateSignUpForbidden   CreateSignUpForbiddenType = "sign_up.captcha_refused"
 	SignUpClosedCreateSignUpForbidden           CreateSignUpForbiddenType = "sign_up.closed"
+	UserRootProtectedCreateSignUpForbidden      CreateSignUpForbiddenType = "user.root_protected"
 )
 
 // IsAuthProjectMismatch reports whether CreateSignUpForbidden is AuthProjectMismatch.
@@ -35701,6 +35731,11 @@ func (s CreateSignUpForbidden) IsSignUpCaptchaRefused() bool {
 // IsSignUpClosed reports whether CreateSignUpForbidden is SignUpClosed.
 func (s CreateSignUpForbidden) IsSignUpClosed() bool {
 	return s.Type == SignUpClosedCreateSignUpForbidden
+}
+
+// IsUserRootProtected reports whether CreateSignUpForbidden is UserRootProtected.
+func (s CreateSignUpForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedCreateSignUpForbidden
 }
 
 // SetAuthProjectMismatch sets CreateSignUpForbidden to AuthProjectMismatch.
@@ -35868,6 +35903,27 @@ func (s CreateSignUpForbidden) GetSignUpClosed() (v SignUpClosed, ok bool) {
 func NewSignUpClosedCreateSignUpForbidden(v SignUpClosed) CreateSignUpForbidden {
 	var s CreateSignUpForbidden
 	s.SetSignUpClosed(v)
+	return s
+}
+
+// SetUserRootProtected sets CreateSignUpForbidden to UserRootProtected.
+func (s *CreateSignUpForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedCreateSignUpForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if CreateSignUpForbidden is UserRootProtected.
+func (s CreateSignUpForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedCreateSignUpForbidden returns new CreateSignUpForbidden from UserRootProtected.
+func NewUserRootProtectedCreateSignUpForbidden(v UserRootProtected) CreateSignUpForbidden {
+	var s CreateSignUpForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -142186,6 +142242,7 @@ type VerifySignInForbidden struct {
 	ProjPreviewNotLive     ProjPreviewNotLive
 	SignInMethodNotAllowed SignInMethodNotAllowed
 	SignInRefused          SignInRefused
+	UserRootProtected      UserRootProtected
 }
 
 // VerifySignInForbiddenType is oneOf type of VerifySignInForbidden.
@@ -142199,6 +142256,7 @@ const (
 	ProjPreviewNotLiveVerifySignInForbidden     VerifySignInForbiddenType = "proj.preview_not_live"
 	SignInMethodNotAllowedVerifySignInForbidden VerifySignInForbiddenType = "sign_in.method_not_allowed"
 	SignInRefusedVerifySignInForbidden          VerifySignInForbiddenType = "sign_in.refused"
+	UserRootProtectedVerifySignInForbidden      VerifySignInForbiddenType = "user.root_protected"
 )
 
 // IsAuthProjectMismatch reports whether VerifySignInForbidden is AuthProjectMismatch.
@@ -142229,6 +142287,11 @@ func (s VerifySignInForbidden) IsSignInMethodNotAllowed() bool {
 // IsSignInRefused reports whether VerifySignInForbidden is SignInRefused.
 func (s VerifySignInForbidden) IsSignInRefused() bool {
 	return s.Type == SignInRefusedVerifySignInForbidden
+}
+
+// IsUserRootProtected reports whether VerifySignInForbidden is UserRootProtected.
+func (s VerifySignInForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedVerifySignInForbidden
 }
 
 // SetAuthProjectMismatch sets VerifySignInForbidden to AuthProjectMismatch.
@@ -142354,6 +142417,27 @@ func (s VerifySignInForbidden) GetSignInRefused() (v SignInRefused, ok bool) {
 func NewSignInRefusedVerifySignInForbidden(v SignInRefused) VerifySignInForbidden {
 	var s VerifySignInForbidden
 	s.SetSignInRefused(v)
+	return s
+}
+
+// SetUserRootProtected sets VerifySignInForbidden to UserRootProtected.
+func (s *VerifySignInForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedVerifySignInForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if VerifySignInForbidden is UserRootProtected.
+func (s VerifySignInForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedVerifySignInForbidden returns new VerifySignInForbidden from UserRootProtected.
+func NewUserRootProtectedVerifySignInForbidden(v UserRootProtected) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
