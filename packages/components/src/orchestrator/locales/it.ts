@@ -285,6 +285,8 @@ export const it: Locale = {
   "notice.user_already_exists": "Esiste già un account con questi dati. Accedi per continuare.",
   "notice.sso_user_not_found":
     "Non esiste ancora un account per questo accesso: puoi crearne uno ora.",
+  "notice.no_sign_in_method":
+    "Nessun metodo di accesso è disponibile qui. Usa il link di accesso della tua organizzazione.",
 
   // --- Errori campo / modulo ---
   "error.email_required": "Inserisci un indirizzo e-mail",

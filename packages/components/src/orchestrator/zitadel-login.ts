@@ -1768,8 +1768,18 @@ export class ZitadelLogin extends ZitadelSurface {
       identifier: step.identifier ?? null,
       consent: step.consent ?? null,
       client,
-      messages:
-        notice && !translations.isHidden(notice) ? [{ level: "info", text_key: notice }] : [],
+      messages: [
+        notice && !translations.isHidden(notice) ? notice : "",
+        // One text for every reason (no Team, unknown Team, no connection), so it reveals none.
+        !step.complete &&
+        !step.challenge &&
+        !step.error &&
+        !fields.length &&
+        !actions.length &&
+        !step.sso_providers?.length
+          ? "notice.no_sign_in_method"
+          : "",
+      ].flatMap((text_key) => (text_key ? [{ level: "info" as const, text_key }] : [])),
       identity: this.deriveIdentity(),
       errors,
       branding: this.brandingForTemplate(),

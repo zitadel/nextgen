@@ -295,6 +295,8 @@ export const de: Locale = {
     "Ein Konto mit diesen Angaben existiert bereits. Melde dich an, um fortzufahren.",
   "notice.sso_user_not_found":
     "Für diese Anmeldung gibt es noch kein Konto. Du kannst jetzt eins erstellen.",
+  "notice.no_sign_in_method":
+    "Hier ist keine Anmeldemethode verfügbar. Nutze den Anmeldelink deiner Organisation.",
 
   // --- Feld- / Formularfehler ---
   "error.email_required": "Bitte gib eine E-Mail-Adresse ein",

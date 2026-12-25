@@ -313,6 +313,9 @@ export const en: Record<string, string> = {
     "An account with these details already exists. Sign in to continue.",
   "notice.sso_user_not_found":
     "There's no account for this sign-in yet, so you can create one now.",
+  // On a step that offers no field, no action and no provider.
+  "notice.no_sign_in_method":
+    "No sign-in method is available here. Use the sign-in link from your organization.",
 
   // --- Field / form errors ---
   "error.email_required": "Please enter an email address",

@@ -19,6 +19,8 @@ const MAYA = { username: "maya", email: "maya@acme.example", password: "acme-dem
 // The mock provider's client: fixed demo values, not a real credential.
 const MOCK_CLIENT = { id: "acme-demo", secret: "acme-demo-secret" };
 const SLUG = "acme-okta";
+// Raise it when the setup changes, so an older saved setup is not reused.
+const STATE_VERSION = 2;
 
 const children = [];
 let stopping = false;
@@ -34,6 +36,11 @@ if (process.argv[2] === "reset") {
 async function up() {
   checkTools();
   const saved = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : null;
+  if (saved && saved.version !== STATE_VERSION) {
+    fail(
+      `The saved setup in ${stateDir} is from an older version of the demo. Delete that folder and run the demo again.`,
+    );
+  }
   // A saved setup keeps its ports: the connection and the project's origin name them.
   const ports = saved?.ports ?? {
     app: Number(process.env.DEMO_APP_PORT ?? 3020),
@@ -146,7 +153,6 @@ async function setUp(ports, appUrl, issuer) {
 
   log(`registering the connection ${SLUG}`);
   const flows = join(stateDir, ".zitadel/flows");
-  const defaultFlow = readFileSync(join(flows, "default-login.json"), "utf8");
   cli(
     [
       "connection",
@@ -164,13 +170,40 @@ async function setUp(ports, appUrl, issuer) {
     MOCK_CLIENT.secret,
   );
   // Stands in for a Team connection: `connection add` put the provider into
-  // the default flow. Move that flow to one only the Acme Team gets, and put
-  // the default flow back as `project create` wrote it.
-  const acmeFlow = JSON.parse(readFileSync(join(flows, "default-login.json"), "utf8"));
-  acmeFlow.name = "acme-login";
-  acmeFlow.audience = { team_ids: [team.id] };
+  // the default flow. Cut that flow down to sign-in through a provider only:
+  // the Acme Team's flow offers Acme Okta, the default flow offers nothing.
+  const written = JSON.parse(readFileSync(join(flows, "default-login.json"), "utf8"));
+  // A provider sign-in that collides with an existing account returns to the entry step.
+  const collision = { user_already_exists: { target: "identifier" } };
+  const ssoOnly = (entry) => ({
+    ...written,
+    purposes: { login: "identifier" },
+    steps: [
+      {
+        name: "identifier",
+        fields: [],
+        actions: [],
+        ...entry,
+        transitions: {
+          sso_authenticated: { target: "done" },
+          sso_user_not_found: { target: "register-sso" },
+          ...collision,
+        },
+      },
+      ...written.steps
+        .filter((step) => step.name === "register-sso" || step.name === "done")
+        .map((step) =>
+          step.transitions ? { ...step, transitions: { ...step.transitions, ...collision } } : step,
+        ),
+    ],
+  });
+  const acmeFlow = {
+    ...ssoOnly({ sso_providers: [SLUG] }),
+    name: "acme-login",
+    audience: { team_ids: [team.id] },
+  };
   writeFileSync(join(flows, "acme-login.json"), `${JSON.stringify(acmeFlow, null, 2)}\n`);
-  writeFileSync(join(flows, "default-login.json"), defaultFlow);
+  writeFileSync(join(flows, "default-login.json"), `${JSON.stringify(ssoOnly({}), null, 2)}\n`);
 
   log("deploying");
   cli(["deploy", "--message", "Acme Okta for the Acme Team"]);
@@ -180,7 +213,13 @@ async function setUp(ports, appUrl, issuer) {
   if (!connectionId) {
     fail(`The server lists no connection ${SLUG} after the deploy.`);
   }
-  const state = { ports, projectId: project.project_id, teamId: team.id, connectionId };
+  const state = {
+    version: STATE_VERSION,
+    ports,
+    projectId: project.project_id,
+    teamId: team.id,
+    connectionId,
+  };
   writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`);
   return state;
 }
