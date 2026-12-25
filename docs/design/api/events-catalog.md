@@ -193,8 +193,9 @@ a policy decision at sign-up.
 `occurred_at` is request **start** so a `request_id` group sorts
 `request.api` first, then in-TX Path B mutations. `created_at` is flush time.
 Login/flow HTTP and `POST /projects` emit when the handler stamps `project_id`
-(actor/token empty). A request with a project secret on another project's path
-is refused with 403 and emits in the secret's own project. Path B copies `request_id` from the HTTP request even
+(actor/token empty). A project secret refused with 403 on another project's
+path, or on a `/platform` one, emits in the secret's own project, without the
+project it was used on. Path B copies `request_id` from the HTTP request even
 without AuthGate. `createFlow` mints `flow_id` before `CreateAuthAttempt` so
 Path B `auth.attempt.created` shares `flow_id` / `session_id` columns with
 Path A `request.api`. The attempt stores that `flow_id`: the handoff exchange
