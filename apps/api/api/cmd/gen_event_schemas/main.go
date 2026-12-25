@@ -159,8 +159,8 @@ type webhookDoc struct {
 var webhookByEventType = map[string]webhookDoc{
 	"request.api": {description: "An API request in the project completed. One event per request; " +
 		"the health, liveness, and readiness probes send none. Only this event carries `metadata.client`, " +
-		"the requester's IP, user agent and origin; other events of the same request join to it through " +
-		"`request_id`."},
+		"the requester's IP, user agent and origin, and `metadata.visitor`, the visitor an application's " +
+		"server named in a sign-in call; other events of the same request join to it through `request_id`."},
 
 	"project.created": {description: "A project was created."},
 	"project.updated": {description: "A project was updated. The payload holds the fields that changed, " +

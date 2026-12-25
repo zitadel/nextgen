@@ -1776,8 +1776,8 @@ type Handler interface {
 	// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 	// can complete the attempt.
 	//
-	// Use it to poll during long-running factor verifications, for example waiting for a federated
-	// identity provider (IdP) callback.
+	// An attempt that `createSignIn` or `createSignUp` started answers `404`: continue it with
+	// `verifySignIn`.
 	//
 	// GET /projects/{project_id}/auth_attempts/{attempt_id}
 	GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (GetAuthAttemptRes, error)
@@ -2065,8 +2065,8 @@ type Handler interface {
 	// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 	// can complete the attempt.
 	//
-	// Use it to poll during long-running factor verifications, for example waiting for a federated
-	// identity provider (IdP) callback.
+	// An attempt that `createSignIn` or `createSignUp` started answers `404`: continue it with
+	// `verifySignIn`.
 	//
 	// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
@@ -2582,7 +2582,8 @@ type Handler interface {
 	// One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 	// sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 	// `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+	// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 	//
 	// Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 	// `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
@@ -2902,7 +2903,8 @@ type Handler interface {
 	// One sign-in writes several events, which share a `correlation_id`: filter by it to read that
 	// sign-in. It starts with `auth.request.created` or `auth.attempt.created`, a failed check is
 	// `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only
-	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`.
+	// `request.api` events carry the caller's IP address and user agent, in `metadata.client`. When an
+	// app's server makes a sign-in call, the visitor it named is in `metadata.visitor`.
 	//
 	// Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 	// `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,

@@ -12,8 +12,8 @@ get:
     verified factors, `required_factors` names the methods that can complete
     the attempt.
 
-    Use it to poll during long-running factor verifications, for example waiting
-    for a federated identity provider (IdP) callback.
+    An attempt that `createSignIn` or `createSignUp` started answers `404`:
+    continue it with `verifySignIn`.
 
     The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in
     the people who use the console, the CLI and other clients of the platform.

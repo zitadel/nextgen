@@ -116,8 +116,8 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		ev.OperationID, ev.StatusClass = request.Indexed()
 		invokedBy := middleware.InvokedByFromContext(r.Context())
 		mcp := mcpFromRequest(r)
-		if c := clientFromRequest(r); c != nil || traceID != "" || invokedBy != "" || mcp != nil {
-			if meta, err := withObserved(ev.Metadata, c, traceID, invokedBy, mcp); err == nil {
+		if c := clientFromRequest(r); c != nil || ac.Visitor != nil || traceID != "" || invokedBy != "" || mcp != nil {
+			if meta, err := withObserved(ev.Metadata, c, ac.Visitor, traceID, invokedBy, mcp); err == nil {
 				ev.Metadata = meta
 			}
 		}
@@ -135,14 +135,16 @@ func isAPIMount(pattern string) bool {
 }
 
 // withObserved merges what the middleware observed of the request, its
-// requestor context, its trace and what invoked it, into the
-// metadata FromContext wrote, so every metadata field has one writer.
-func withObserved(raw json.RawMessage, client *domain.EventClientMetadata, traceID, invokedBy string, mcp *domain.EventMCPMetadata) (json.RawMessage, error) {
+// requestor context, the visitor its caller named, its trace and what invoked
+// it, into the metadata FromContext wrote, so every metadata field has one
+// writer.
+func withObserved(raw json.RawMessage, client, visitor *domain.EventClientMetadata, traceID, invokedBy string, mcp *domain.EventMCPMetadata) (json.RawMessage, error) {
 	var meta domain.EventMetadata
 	if err := json.Unmarshal(raw, &meta); err != nil {
 		return nil, err
 	}
 	meta.Client = client
+	meta.Visitor = visitor
 	meta.TraceID = traceID
 	meta.InvokedBy = invokedBy
 	meta.MCP = mcp
@@ -167,9 +169,6 @@ func mcpFromRequest(r *http.Request) *domain.EventMCPMetadata {
 }
 
 func clientFromRequest(r *http.Request) *domain.EventClientMetadata {
-	if slot, ok := ActorSlotFromContext(r.Context()); ok && slot.Client != nil {
-		return slot.Client
-	}
 	var c domain.EventClientMetadata
 	if ua, ok := middleware.UserAgentFromContext(r.Context()); ok {
 		c.IP = ua.IP

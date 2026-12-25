@@ -3948,7 +3948,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-plane": "app",
         "summary": "Get an authentication attempt by ID",
-        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nUse it to poll during long-running factor verifications, for example waiting\nfor a federated identity provider (IdP) callback.\n",
+        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nAn attempt that `createSignIn` or `createSignUp` started answers `404`:\ncontinue it with `verifySignIn`.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -12219,9 +12219,9 @@
         "operationId": "listEvents",
         "x-zitadel-cli": "event list",
         "x-zitadel-availability": "both",
-        "x-zitadel-agent-note": "To read one sign-in, filter by the `correlation_id` of any of its events: it starts with `auth.request.created` or `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only `request.api` events carry the caller's IP and user agent, in `metadata.client`.",
+        "x-zitadel-agent-note": "To read one sign-in, filter by the `correlation_id` of any of its events: it starts with `auth.request.created` or `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only `request.api` events carry the caller's IP and user agent, in `metadata.client`, and the visitor a sign-in call named, in `metadata.visitor`.",
         "summary": "List events",
-        "description": "Lists a project's audit events, newest first. Pass `order=asc` for oldest\nfirst. Requires `events.read`.\n\nA project that is not claimed yet returns an empty list: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform admins read them from the start.\n\nTeam-scoped credentials see only the events whose `team_id` matches the\ncredential's team. Team-scoped credentials are not issued today.\n\nEach item carries an `event_type` that says which type of event it is, and\nthe matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).\n\nOne sign-in writes several events, which share a `correlation_id`: filter\nby it to read that sign-in. It starts with `auth.request.created` or\n`auth.attempt.created`, a failed check is `auth.check.failed`, and it ends\nwith `session.established` or `auth.token.issued`. Only `request.api`\nevents carry the caller's IP address and user agent, in `metadata.client`.\n\nFilters combine. These are answered from an index and fill their pages: no\nfilter, `category`, `event_type`, `status_class`, `operation_id` with or\nwithout `status_class`, `request_id`, `correlation_id`, and `session_id`,\n`entity_id`, `user_id`, `actor_id` or `entity_type` with or without\n`category`, each with or without the time bounds. Any other filter or combination is\nmatched event by event, over at most a few thousand events per request.\nSuch a page can hold fewer events than `limit`, or none, and still carry\n`next_page_token`: keep passing the token until a response has none.\n",
+        "description": "Lists a project's audit events, newest first. Pass `order=asc` for oldest\nfirst. Requires `events.read`.\n\nA project that is not claimed yet returns an empty list: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform admins read them from the start.\n\nTeam-scoped credentials see only the events whose `team_id` matches the\ncredential's team. Team-scoped credentials are not issued today.\n\nEach item carries an `event_type` that says which type of event it is, and\nthe matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).\n\nOne sign-in writes several events, which share a `correlation_id`: filter\nby it to read that sign-in. It starts with `auth.request.created` or\n`auth.attempt.created`, a failed check is `auth.check.failed`, and it ends\nwith `session.established` or `auth.token.issued`. Only `request.api`\nevents carry the caller's IP address and user agent, in `metadata.client`.\nWhen an app's server makes a sign-in call, the visitor it named is in\n`metadata.visitor`.\n\nFilters combine. These are answered from an index and fill their pages: no\nfilter, `category`, `event_type`, `status_class`, `operation_id` with or\nwithout `status_class`, `request_id`, `correlation_id`, and `session_id`,\n`entity_id`, `user_id`, `actor_id` or `entity_type` with or without\n`category`, each with or without the time bounds. Any other filter or combination is\nmatched event by event, over at most a few thousand events per request.\nSuch a page can hold fewer events than `limit`, or none, and still carry\n`next_page_token`: keep passing the token until a response has none.\n",
         "tags": [
           "Events"
         ],
@@ -16654,7 +16654,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-plane": "app",
         "summary": "Get an authentication attempt by ID on the platform",
-        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nUse it to poll during long-running factor verifications, for example waiting\nfor a federated identity provider (IdP) callback.\n\nThe platform's own `getAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nAn attempt that `createSignIn` or `createSignUp` started answers `404`:\ncontinue it with `verifySignIn`.\n\nThe platform's own `getAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -22963,9 +22963,9 @@
       "get": {
         "operationId": "listPlatformEvents",
         "x-zitadel-availability": "platform",
-        "x-zitadel-agent-note": "To read one sign-in, filter by the `correlation_id` of any of its events: it starts with `auth.request.created` or `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only `request.api` events carry the caller's IP and user agent, in `metadata.client`.",
+        "x-zitadel-agent-note": "To read one sign-in, filter by the `correlation_id` of any of its events: it starts with `auth.request.created` or `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only `request.api` events carry the caller's IP and user agent, in `metadata.client`, and the visitor a sign-in call named, in `metadata.visitor`.",
         "summary": "List events on the platform",
-        "description": "Lists a project's audit events, newest first. Pass `order=asc` for oldest\nfirst. Requires `events.read`.\n\nA project that is not claimed yet returns an empty list: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform admins read them from the start.\n\nTeam-scoped credentials see only the events whose `team_id` matches the\ncredential's team. Team-scoped credentials are not issued today.\n\nEach item carries an `event_type` that says which type of event it is, and\nthe matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).\n\nOne sign-in writes several events, which share a `correlation_id`: filter\nby it to read that sign-in. It starts with `auth.request.created` or\n`auth.attempt.created`, a failed check is `auth.check.failed`, and it ends\nwith `session.established` or `auth.token.issued`. Only `request.api`\nevents carry the caller's IP address and user agent, in `metadata.client`.\n\nFilters combine. These are answered from an index and fill their pages: no\nfilter, `category`, `event_type`, `status_class`, `operation_id` with or\nwithout `status_class`, `request_id`, `correlation_id`, and `session_id`,\n`entity_id`, `user_id`, `actor_id` or `entity_type` with or without\n`category`, each with or without the time bounds. Any other filter or combination is\nmatched event by event, over at most a few thousand events per request.\nSuch a page can hold fewer events than `limit`, or none, and still carry\n`next_page_token`: keep passing the token until a response has none.\n\nThe platform's own `listEvents`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Lists a project's audit events, newest first. Pass `order=asc` for oldest\nfirst. Requires `events.read`.\n\nA project that is not claimed yet returns an empty list: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform admins read them from the start.\n\nTeam-scoped credentials see only the events whose `team_id` matches the\ncredential's team. Team-scoped credentials are not issued today.\n\nEach item carries an `event_type` that says which type of event it is, and\nthe matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).\n\nOne sign-in writes several events, which share a `correlation_id`: filter\nby it to read that sign-in. It starts with `auth.request.created` or\n`auth.attempt.created`, a failed check is `auth.check.failed`, and it ends\nwith `session.established` or `auth.token.issued`. Only `request.api`\nevents carry the caller's IP address and user agent, in `metadata.client`.\nWhen an app's server makes a sign-in call, the visitor it named is in\n`metadata.visitor`.\n\nFilters combine. These are answered from an index and fill their pages: no\nfilter, `category`, `event_type`, `status_class`, `operation_id` with or\nwithout `status_class`, `request_id`, `correlation_id`, and `session_id`,\n`entity_id`, `user_id`, `actor_id` or `entity_type` with or without\n`category`, each with or without the time bounds. Any other filter or combination is\nmatched event by event, over at most a few thousand events per request.\nSuch a page can hold fewer events than `limit`, or none, and still carry\n`next_page_token`: keep passing the token until a response has none.\n\nThe platform's own `listEvents`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -26139,7 +26139,7 @@
       "post": {
         "operationId": "requestApi",
         "summary": "request.api",
-        "description": "An API request in the project completed. One event per request; the\nhealth, liveness, and readiness probes send none. Only this event\ncarries `metadata.client`, the requester's IP, user agent and origin;\nother events of the same request join to it through `request_id`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "An API request in the project completed. One event per request; the\nhealth, liveness, and readiness probes send none. Only this event\ncarries `metadata.client`, the requester's IP, user agent and origin,\nand `metadata.visitor`, the visitor an application's server named in a\nsign-in call; other events of the same request join to it through\n`request_id`.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -30092,7 +30092,7 @@
         "title": "SignInClient",
         "type": "object",
         "additionalProperties": false,
-        "description": "The visitor your server speaks for. The call comes from your server, so\nwithout this the project's events name your server as the client.\n",
+        "description": "The visitor your server speaks for. The call comes from your server, so\nwithout this the project's events have only your server's address and user\nagent. They keep what you send in `metadata.visitor`.\n",
         "properties": {
           "ip": {
             "type": "string",
@@ -38491,6 +38491,25 @@
               "origin": {
                 "type": "string",
                 "description": "The `Origin` header, when present."
+              }
+            }
+          },
+          "visitor": {
+            "description": "The visitor an application's server signs in, as that server named them\nin the sign-in call, set only on events from an API request\n(`request.api`). Nothing verifies it: the request itself came from\n`client`, which is the server.\n",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "ip": {
+                "type": "string",
+                "description": "The visitor's IP address, when the call sent one. Answered only to an\nadmin of the event's project, as `client.ip` is; absent for anyone\nelse.\n"
+              },
+              "user_agent": {
+                "type": "string",
+                "description": "The visitor's user agent, when the call sent one. Answered only to an\nadmin of the event's project, as `client.user_agent` is; absent for\nanyone else.\n"
+              },
+              "origin": {
+                "type": "string",
+                "description": "The origin the login page runs on, as the call named it."
               }
             }
           }

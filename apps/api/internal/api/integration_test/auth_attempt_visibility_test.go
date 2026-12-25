@@ -1,0 +1,46 @@
+//go:build postgres_integration || sqlite_integration
+
+package integration_test
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
+)
+
+// The attempt operations know no attempt that a sign-in call opened: those
+// calls hold it to the browser that started it, and complete it themselves.
+func TestAuthAttemptOperations(t *testing.T) {
+	t.Parallel()
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	attempt, err := harness.EnsureAuthAttemptService(t).Create(t.Context(), service.CreateAuthAttemptInput{
+		ProjectID: project.ID,
+		SignIn:    &domain.AttemptSignIn{},
+	})
+	require.NoError(t, err)
+	publishable, err := harness.EnsureTokenService(t).GenerateJWE(t.Context(), project.PreviewToken())
+	require.NoError(t, err)
+
+	base := "/projects/" + project.ID + "/auth_attempts/" + attempt.ID
+	for name, call := range map[string]struct{ method, path, body string }{
+		"read":      {http.MethodGet, "", ""},
+		"challenge": {http.MethodPost, "/challenges", `{"method":"password"}`},
+		"verify":    {http.MethodPost, "/challenges/ch_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C/verify", `{"password":"a password"}`},
+		"handoff":   {http.MethodPost, "/handoff", ""},
+	} {
+		for credential, bearer := range map[string]string{
+			"the project secret":  harness.ProjectSecret(t, project),
+			"the publishable key": publishable,
+		} {
+			status, body := bearerCall(t, bearer, call.method, base+call.path, call.body)
+			assert.Equal(t, http.StatusNotFound, status, "%s with %s: %s", name, credential, body)
+		}
+	}
+}

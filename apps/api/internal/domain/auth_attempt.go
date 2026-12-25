@@ -125,7 +125,8 @@ type AuthAttempt struct {
 	CorrelationID string
 
 	// SignIn is what the sign-in calls keep between two calls; nil for an
-	// attempt another surface started, which those calls do not continue.
+	// attempt another surface started, which those calls do not continue. The
+	// attempt API continues none that has it.
 	SignIn *AttemptSignIn
 }
 

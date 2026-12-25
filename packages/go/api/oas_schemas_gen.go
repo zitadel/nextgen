@@ -45118,7 +45118,11 @@ type EventMetadata struct {
 	// `invoked_by` is `mcp`. The client names itself, and nothing verifies what it says.
 	Mcp OptEventMetadataMcp `json:"mcp"`
 	// The observed HTTP requestor context, set only on events from an API request (`request.api`).
-	Client          OptEventMetadataClient `json:"client"`
+	Client OptEventMetadataClient `json:"client"`
+	// The visitor an application's server signs in, as that server named them in the sign-in call, set
+	// only on events from an API request (`request.api`). Nothing verifies it: the request itself came
+	// from `client`, which is the server.
+	Visitor         OptEventMetadataVisitor `json:"visitor"`
 	AdditionalProps EventMetadataAdditional
 }
 
@@ -45145,6 +45149,11 @@ func (s *EventMetadata) GetMcp() OptEventMetadataMcp {
 // GetClient returns the value of Client.
 func (s *EventMetadata) GetClient() OptEventMetadataClient {
 	return s.Client
+}
+
+// GetVisitor returns the value of Visitor.
+func (s *EventMetadata) GetVisitor() OptEventMetadataVisitor {
+	return s.Visitor
 }
 
 // GetAdditionalProps returns the value of AdditionalProps.
@@ -45175,6 +45184,11 @@ func (s *EventMetadata) SetMcp(val OptEventMetadataMcp) {
 // SetClient sets the value of Client.
 func (s *EventMetadata) SetClient(val OptEventMetadataClient) {
 	s.Client = val
+}
+
+// SetVisitor sets the value of Visitor.
+func (s *EventMetadata) SetVisitor(val OptEventMetadataVisitor) {
+	s.Visitor = val
 }
 
 // SetAdditionalProps sets the value of AdditionalProps.
@@ -45372,6 +45386,50 @@ func (s *EventMetadataMcp) SetProtocolVersion(val OptString) {
 // SetConfirmed sets the value of Confirmed.
 func (s *EventMetadataMcp) SetConfirmed(val OptBool) {
 	s.Confirmed = val
+}
+
+// The visitor an application's server signs in, as that server named them in the sign-in call, set
+// only on events from an API request (`request.api`). Nothing verifies it: the request itself came
+// from `client`, which is the server.
+type EventMetadataVisitor struct {
+	// The visitor's IP address, when the call sent one. Answered only to an admin of the event's project,
+	// as `client.ip` is; absent for anyone else.
+	IP OptString `json:"ip"`
+	// The visitor's user agent, when the call sent one. Answered only to an admin of the event's project,
+	// as `client.user_agent` is; absent for anyone else.
+	UserAgent OptString `json:"user_agent"`
+	// The origin the login page runs on, as the call named it.
+	Origin OptString `json:"origin"`
+}
+
+// GetIP returns the value of IP.
+func (s *EventMetadataVisitor) GetIP() OptString {
+	return s.IP
+}
+
+// GetUserAgent returns the value of UserAgent.
+func (s *EventMetadataVisitor) GetUserAgent() OptString {
+	return s.UserAgent
+}
+
+// GetOrigin returns the value of Origin.
+func (s *EventMetadataVisitor) GetOrigin() OptString {
+	return s.Origin
+}
+
+// SetIP sets the value of IP.
+func (s *EventMetadataVisitor) SetIP(val OptString) {
+	s.IP = val
+}
+
+// SetUserAgent sets the value of UserAgent.
+func (s *EventMetadataVisitor) SetUserAgent(val OptString) {
+	s.UserAgent = val
+}
+
+// SetOrigin sets the value of Origin.
+func (s *EventMetadataVisitor) SetOrigin(val OptString) {
+	s.Origin = val
 }
 
 // Merged schema.
@@ -70712,6 +70770,52 @@ func (o OptEventMetadataMcp) Get() (v EventMetadataMcp, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptEventMetadataMcp) Or(d EventMetadataMcp) EventMetadataMcp {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEventMetadataVisitor returns new OptEventMetadataVisitor with value set to v.
+func NewOptEventMetadataVisitor(v EventMetadataVisitor) OptEventMetadataVisitor {
+	return OptEventMetadataVisitor{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEventMetadataVisitor is optional EventMetadataVisitor.
+type OptEventMetadataVisitor struct {
+	Value EventMetadataVisitor
+	Set   bool
+}
+
+// IsSet returns true if OptEventMetadataVisitor was set.
+func (o OptEventMetadataVisitor) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEventMetadataVisitor) Reset() {
+	var v EventMetadataVisitor
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEventMetadataVisitor) SetTo(v EventMetadataVisitor) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEventMetadataVisitor) Get() (v EventMetadataVisitor, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEventMetadataVisitor) Or(d EventMetadataVisitor) EventMetadataVisitor {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -117815,7 +117919,8 @@ func (s *SignInAuthRequestInvalidDetails) init() SignInAuthRequestInvalidDetails
 type SignInCan []SignInActionType
 
 // The visitor your server speaks for. The call comes from your server, so without this the project's
-// events name your server as the client.
+// events have only your server's address and user agent. They keep what you send in
+// `metadata.visitor`.
 // Ref: #
 type SignInClient struct {
 	// The visitor's IP address. A captcha provider gets it as well.

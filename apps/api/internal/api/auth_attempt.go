@@ -80,9 +80,11 @@ func (h Handler) visibleAuthAttempt(ctx context.Context, projectID, attemptID st
 	if err != nil {
 		return nil, err
 	}
-	if attempt.Internal {
-		// A server-orchestrated ceremony's attempt is a state carrier, not an
-		// attempt-surface resource: it stays invisible here.
+	if attempt.Internal || attempt.SignIn != nil {
+		// The attempt of a server-orchestrated ceremony or of a sign-in call is
+		// a state carrier, not an attempt-surface resource: it stays invisible
+		// here. The sign-in calls hold it to its browser and hand it off
+		// themselves (ADR 104 §2).
 		return nil, domain.ErrAuthAttemptNotFound()
 	}
 	return attempt, nil
@@ -161,6 +163,9 @@ func (h Handler) CreateAuthAttemptHandoff(ctx context.Context, params api.Create
 	}
 	if key, ok := params.IdempotencyKey.Get(); ok {
 		input.IdempotencyKey = new(key)
+	}
+	if _, err := h.visibleAuthAttempt(ctx, input.ProjectID, input.AttemptID); err != nil {
+		return nil, err
 	}
 	attempt, err := h.authAttemptService.Handoff(ctx, input)
 	if err != nil {

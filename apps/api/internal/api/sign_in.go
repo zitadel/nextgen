@@ -293,8 +293,7 @@ func signInCaller(ctx context.Context, projectID api.ProjectID, header string, s
 		}
 		page := service.SignInPage{Origin: origin}
 		ip, userAgent := said.client.Value.IP.Or(""), said.client.Value.UserAgent.Or("")
-		// The events name the visitor, not the application's server.
-		audit.BindClient(ctx, ip, userAgent, origin)
+		audit.BindVisitor(ctx, ip, userAgent, origin)
 		if ip != "" || userAgent != "" {
 			page.UserAgent = &domain.UserAgent{IP: ip}
 		}

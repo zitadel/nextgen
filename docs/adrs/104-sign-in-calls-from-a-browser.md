@@ -61,8 +61,8 @@ field or an answer that a server would not get.
    except on `http://localhost`. It is named after the attempt and holds the
    attempt's and the project's id, sealed with the project's cookie key.
    Without the matching cookie the attempt does not exist
-   (`404`). So an attempt's id is no credential: seen in a log or a URL, it
-   opens nothing.
+   (`404`), and to the attempt operations it never does. So an attempt's id is
+   no credential: seen in a log or a URL, it opens nothing.
 3. **The number of cookies.** A browser keeps at most three; starting a fourth
    sign-in ends the oldest, as with flows.
 4. **The captcha.** Before a sign-up says that an email is taken, the captcha

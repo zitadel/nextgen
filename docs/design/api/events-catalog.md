@@ -91,7 +91,9 @@ Event **columns** carry correlation: `request_id`, `session_id`, `correlation_id
 `client_id`, `token_id`, `actor_id`, `entity_id`, `user_id`.
 
 Path A `request.api` may also carry observed requestor context on metadata
-(`ip`, `user_agent`, `origin` under `client`), and `invoked_by: "mcp"` when
+(`ip`, `user_agent`, `origin` under `client`), the visitor an application's
+server named in a sign-in call (the same fields under `visitor`, which nothing
+verifies), and `invoked_by: "mcp"` when
 the MCP endpoint made the request for a tool call, with `mcp`
 (`client_name`, `client_version`, `protocol_version`, `confirmed`) naming
 the client as it names itself

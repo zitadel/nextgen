@@ -62,9 +62,10 @@ the user schemas and the policies.
 
 The calls take the permission `auth_attempt.write`, which only a project
 secret or a delegated service holds. The server passes the visitor's address
-and user agent on in `client`; the events carry them in place of the server's
-own. They are the app's claim about its visitor, so no limit may trust them
-alone.
+and user agent on in `client`. The request's event keeps them in
+`metadata.visitor`, beside the server's own in `metadata.client`: they are the
+app's claim about its visitor, so an event never shows them as observed, and no
+limit may trust them alone.
 
 A call from the browser follows rules of its own
 ([ADR 104](104-sign-in-calls-from-a-browser.md)).
