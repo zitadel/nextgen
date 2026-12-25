@@ -72,10 +72,12 @@ visitor. That is a later decision ([#560](https://github.com/zitadel/nextgen/iss
 
 ### 3. An answer tells a stranger nothing
 
-A wrong password, an unknown identifier and an account without a password get
-the same `403`, and take about as long. Before a first proof, the answer is the
-same for everyone: `actions` lists what the project offers, never what this
-person has set up. Only after a proof succeeded does it depend on the person.
+A wrong password, an unknown identifier, an account without a password and a
+deactivated one get the same `403`, and take about as long. The sign-in keeps
+an identifier only once its password is right, so no later call on it tells
+them apart either. Before a first proof, the answer is the same for everyone:
+`actions` lists what the project offers, never what this person has set up.
+Only after a proof succeeded does it depend on the person.
 
 One exception stays: a sign-up with a taken email says so, as the flow does,
 and only after the captcha is solved.

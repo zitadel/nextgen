@@ -53108,6 +53108,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/sign_in-refused"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -53118,7 +53121,8 @@
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
-                  "sign_in.refused": "#/components/schemas/sign_in-refused"
+                  "sign_in.refused": "#/components/schemas/sign_in-refused",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -53140,6 +53144,9 @@
               },
               "sign_in.refused": {
                 "$ref": "#/components/examples/sign_in-refused"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -53496,6 +53503,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/sign_in-refused"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -53506,7 +53516,8 @@
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
-                  "sign_in.refused": "#/components/schemas/sign_in-refused"
+                  "sign_in.refused": "#/components/schemas/sign_in-refused",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -53528,6 +53539,9 @@
               },
               "sign_in.refused": {
                 "$ref": "#/components/examples/sign_in-refused"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -53890,6 +53904,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/sign_up-closed"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -53902,7 +53919,8 @@
                   "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
                   "sign_in.refused": "#/components/schemas/sign_in-refused",
                   "sign_up.captcha_refused": "#/components/schemas/sign_up-captcha_refused",
-                  "sign_up.closed": "#/components/schemas/sign_up-closed"
+                  "sign_up.closed": "#/components/schemas/sign_up-closed",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -53930,6 +53948,9 @@
               },
               "sign_up.closed": {
                 "$ref": "#/components/examples/sign_up-closed"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }

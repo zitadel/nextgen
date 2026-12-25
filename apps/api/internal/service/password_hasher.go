@@ -39,11 +39,16 @@ func (r FixedProjectHasherResolver) HasherForProject(context.Context, string) (c
 
 // spendPasswordCheck costs what checking password costs, for a sign-in that is
 // refused without a check: an unknown identifier, an account without a
-// password, a user schema that turned passwords off. The time to answer then
-// tells none of them from a wrong password, and a server too busy to check
-// answers all of them with [domain.ErrUserPasswordHashingBusy].
+// password, a deactivated one, a user schema that turned passwords off. The
+// time to answer then tells none of them from a wrong password, and a server
+// too busy to check answers all of them with
+// [domain.ErrUserPasswordHashingBusy].
 func spendPasswordCheck(ctx context.Context, hashers ProjectHasherResolver, projectID, password string) error {
 	hasher, err := hashers.HasherForProject(ctx, projectID)
+	if err != nil {
+		// The default checks a password then, so it spends the check too.
+		hasher, err = hashers.HasherForProject(ctx, "")
+	}
 	if err == nil {
 		// bcrypt checks a password of any length, but hashes none above 72 bytes.
 		_, err = hasher.Hash(ctx, password[:min(len(password), 72)])

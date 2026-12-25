@@ -268,8 +268,11 @@ type UserChallenge struct{}
 
 func (UserChallenge) ChallengeCheckType() domain.AuthCheckType { return domain.AuthCheckTypeUser }
 
-// PasswordChallenge carries the plaintext password for verification.
-type PasswordChallenge struct{}
+// PasswordChallenge asks for the password of the user the attempt identified.
+type PasswordChallenge struct {
+	// withOwner is set when the [PasswordProof] brings the user along.
+	withOwner bool
+}
 
 func (PasswordChallenge) ChallengeCheckType() domain.AuthCheckType {
 	return domain.AuthCheckTypePassword
@@ -349,6 +352,20 @@ func (UserProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheck
 // PasswordProof carries the plaintext password for verification.
 type PasswordProof struct {
 	Password string
+	// owner is whose password it is, when the login name came together with it.
+	// The attempt keeps the user only once the password is right: one kept after
+	// a wrong password would tell whoever continues the attempt that somebody
+	// has the login name.
+	owner *passwordOwner
+}
+
+// passwordOwner is who a login name names.
+type passwordOwner struct {
+	// userID is empty when the login name names nobody.
+	userID string
+	// refused is set for a user who may not sign in with a password. The proof
+	// is then rejected whatever the password is, at the cost of a wrong one.
+	refused bool
 }
 
 func (PasswordProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheckTypePassword }
@@ -875,10 +892,11 @@ func (s *authAttemptService) Handoff(ctx context.Context, input HandoffInput) (_
 // recordDirectAuthFactor upserts a proof-equivalent factor on the attempt and
 // emits its auth.check.succeeded event, inside the caller's transaction. A
 // direct write is legitimate only when the fact was just established by other
-// verified means in the same transaction: a created user during sign-up, or a
-// user resolved cryptographically from a discoverable assertion. userID is
-// the user the factor belongs to; storage refuses the write with a
-// [*database.GuardError] when the attempt's user does not allow it.
+// verified means in the same transaction: a created user during sign-up, a
+// user resolved cryptographically from a discoverable assertion, or one whose
+// password was right. userID is the user the factor belongs to; storage refuses
+// the write with a [*database.GuardError] when the attempt's user does not allow
+// it.
 func recordDirectAuthFactor(ctx context.Context, stmts AllStatements, attempt *domain.AuthAttempt, factor domain.AuthFactor, userID string) (string, error) {
 	invalidateRequestAttemptCache(ctx)
 	checkID, err := stmts.SetAuthAttemptFactor(ctx, attempt.ProjectID, attempt.ID, factor, userID)
@@ -886,6 +904,15 @@ func recordDirectAuthFactor(ctx context.Context, stmts AllStatements, attempt *d
 		return "", err
 	}
 	return checkID, emitDirectAuthFactor(ctx, stmts, attempt, factor, checkID)
+}
+
+// bindUser is the write that records the user a verified proof names, for the
+// transaction that records the proof's success.
+func bindUser(attempt *domain.AuthAttempt, user *domain.AuthFactorUser) func(context.Context, AllStatements) error {
+	return func(ctx context.Context, stmts AllStatements) error {
+		_, err := recordDirectAuthFactor(ctx, stmts, attempt, user, user.UserID)
+		return err
+	}
 }
 
 // attemptUserGuardError answers a factor write storage refused because the
@@ -1082,7 +1109,11 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		return attempt.SetUserChallenge(), nil
 
 	case PasswordChallenge:
-		if err := attempt.PreparePasswordChallenge(); err != nil {
+		prepare := attempt.PreparePasswordChallenge
+		if typ.withOwner {
+			prepare = attempt.PrepareUserChallenge
+		}
+		if err := prepare(); err != nil {
 			return nil, err
 		}
 		return attempt.SetPasswordChallenge(), nil
@@ -1235,6 +1266,19 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		return userChallenge, attempt.SetUserFactor(user), nil, nil
 
 	case PasswordProof:
+		var (
+			refused bool
+			txExtra func(context.Context, AllStatements) error
+		)
+		if p.owner != nil {
+			if err := attempt.PrepareUserChallenge(); err != nil {
+				return nil, nil, nil, err
+			}
+			refused = p.owner.refused
+			// Set in memory at once, because the event of a wrong password names
+			// the user too.
+			txExtra = bindUser(attempt, attempt.SetUserFactor(&domain.User{ID: p.owner.userID}))
+		}
 		passwordChallenge, userFactor, err := attempt.PreparePasswordVerification(challengeID)
 		if err != nil {
 			return nil, nil, nil, err
@@ -1243,7 +1287,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			database.Equal(database.Col(domain.UserPasswordFieldProjectID), attempt.ProjectID),
 			database.Equal(database.Col(domain.UserPasswordFieldUserID), userFactor.UserID),
 		))
-		if err != nil {
+		if err != nil || refused {
 			if busy := spendPasswordCheck(ctx, s.hashers, attempt.ProjectID, p.Password); busy != nil {
 				return nil, nil, nil, busy
 			}
@@ -1305,7 +1349,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 				)
 			}
 		}
-		return passwordChallenge, attempt.SetPasswordFactor(), nil, nil
+		return passwordChallenge, attempt.SetPasswordFactor(), txExtra, nil
 
 	case PasskeyProof:
 		challenge, userFactor, err := attempt.PreparePasskeyVerification(challengeID)
@@ -1359,11 +1403,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		// login the user factor is already present and unchanged.
 		var txExtra func(context.Context, AllStatements) error
 		if userFactor == nil && verification.UserID != "" {
-			resolvedUser := attempt.SetUserFactor(&domain.User{ID: verification.UserID})
-			txExtra = func(ctx context.Context, stmts AllStatements) error {
-				_, err := recordDirectAuthFactor(ctx, stmts, attempt, resolvedUser, resolvedUser.UserID)
-				return err
-			}
+			txExtra = bindUser(attempt, attempt.SetUserFactor(&domain.User{ID: verification.UserID}))
 		}
 		// Use the verified user as the source of truth: it is set for both identified and
 		// discoverable logins, whereas userFactor is nil in the discoverable case.

@@ -130,6 +130,7 @@ type signInService struct {
 	variables VariableService
 	keys      KeyService
 	turnstile *TurnstileVerifier
+	root      domain.RootAccount
 }
 
 var _ SignInService = (*signInService)(nil)
@@ -149,6 +150,9 @@ type SignInDeps struct {
 	Variables   VariableService
 	Keys        KeyService
 	Turnstile   *TurnstileVerifier
+	// Root is the deployment's root account, which no sign-in enrolls a
+	// passkey for (ADR 098 §2).
+	Root domain.RootAccount
 }
 
 func NewSignInService(deps SignInDeps) SignInService {
@@ -165,6 +169,7 @@ func NewSignInService(deps SignInDeps) SignInService {
 		variables: deps.Variables,
 		keys:      deps.Keys,
 		turnstile: deps.Turnstile,
+		root:      deps.Root,
 	}
 }
 
@@ -180,7 +185,7 @@ func (s *signInService) Start(ctx context.Context, in SignInInput) (_ *SignInRes
 	if err != nil {
 		return nil, err
 	}
-	return s.prove(ctx, in, attempt, allowedMethods(schemas))
+	return s.prove(ctx, in, attempt, schemas)
 }
 
 func (s *signInService) Verify(ctx context.Context, id string, in SignInInput) (_ *SignInResult, err error) {
@@ -199,7 +204,7 @@ func (s *signInService) Verify(ctx context.Context, id string, in SignInInput) (
 		// The carrier of a server-side ceremony, never a sign-in.
 		return nil, domain.ErrAuthAttemptNotFound()
 	}
-	return s.prove(ctx, in, attempt, allowedMethods(schemas))
+	return s.prove(ctx, in, attempt, schemas)
 }
 
 func (s *signInService) SignUp(ctx context.Context, in SignUpInput) (_ *SignInResult, err error) {
@@ -453,7 +458,8 @@ func (s *signInService) openWaitingUser(ctx context.Context, sealed string) (use
 
 // prove checks the proof against the attempt and answers where that leaves
 // the sign-in.
-func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *domain.AuthAttempt, allowed []string) (*SignInResult, error) {
+func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *domain.AuthAttempt, schemas []signInSchema) (*SignInResult, error) {
+	allowed := allowedMethods(schemas)
 	var err error
 	switch proof := in.Proof; {
 	case len(proof.Passkey) > 0:
@@ -475,7 +481,7 @@ func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *doma
 		if !slices.Contains(allowed, SignInMethodPassword) {
 			return nil, domain.ErrSignInMethodNotAllowed()
 		}
-		attempt, err = s.provePassword(ctx, attempt, proof, allowed)
+		attempt, err = s.provePassword(ctx, attempt, proof, schemas)
 	}
 	if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) {
 		return nil, domain.ErrSignInRefused(err)
@@ -486,39 +492,64 @@ func (s *signInService) prove(ctx context.Context, in SignInInput, attempt *doma
 	return s.advance(ctx, in, attempt, allowed)
 }
 
-func (s *signInService) provePassword(ctx context.Context, attempt *domain.AuthAttempt, proof SignInProof, allowed []string) (*domain.AuthAttempt, error) {
-	var err error
+// provePassword checks the password of the person the identifier names, or of
+// the one an earlier check, a passkey, proved.
+func (s *signInService) provePassword(ctx context.Context, attempt *domain.AuthAttempt, proof SignInProof, schemas []signInSchema) (*domain.AuthAttempt, error) {
 	proven := attempt.IsCompleted() || attempt.RequirementsUnmet
+	owner := &passwordOwner{userID: attempt.ResolvedUserID()}
+	var err error
 	switch {
-	case proven && proof.Identifier == "":
-		// An earlier check, a passkey, says who signs in.
+	case proof.Identifier != "":
+		owner, err = s.ownerOf(ctx, attempt.ProjectID, proof.Identifier, schemas)
 	case proven:
-		var named *domain.User
-		named, err = resolveDesignatedUser(ctx, s.db.Statements(), attempt.ProjectID, proof.Identifier, false, "sign_in")
-		if errors.Is(err, errIdentifierUnresolved) || (err == nil && named.ID != attempt.ResolvedUserID()) {
-			err = domain.ErrAuthAttemptProofRejected(nil)
-		}
-	case proof.Identifier == "":
-		return nil, domain.ErrRequestInvalid().WithMessage("a password needs the identifier it belongs to")
+		var own []string
+		own, err = s.ownMethods(ctx, attempt, allowedMethods(schemas))
+		owner.refused = !slices.Contains(own, SignInMethodPassword)
 	default:
-		attempt, err = s.answer(ctx, attempt, UserChallenge{}, UserProof{LoginName: proof.Identifier})
-	}
-	if err == nil {
-		allowed, err = s.ownMethods(ctx, attempt, allowed)
-	}
-	if err == nil && !slices.Contains(allowed, SignInMethodPassword) {
-		err = domain.ErrAuthAttemptProofRejected(nil)
-	}
-	if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) {
-		if busy := spendPasswordCheck(ctx, s.hashers, attempt.ProjectID, proof.Password); busy != nil {
-			return nil, busy
-		}
-		return nil, err
+		return nil, domain.ErrRequestInvalid().WithMessage("a password needs the identifier it belongs to")
 	}
 	if err != nil {
 		return nil, err
 	}
+	if !proven {
+		return s.answer(ctx, attempt, PasswordChallenge{withOwner: true}, PasswordProof{Password: proof.Password, owner: owner})
+	}
+	if owner.refused || owner.userID != attempt.ResolvedUserID() {
+		if busy := spendPasswordCheck(ctx, s.hashers, attempt.ProjectID, proof.Password); busy != nil {
+			return nil, busy
+		}
+		return nil, domain.ErrAuthAttemptProofRejected(nil)
+	}
 	return s.answer(ctx, attempt, PasswordChallenge{}, PasswordProof{Password: proof.Password})
+}
+
+// ownerOf is who the identifier names, and whether they may sign in with a
+// password. It reads the same for every identifier, so the time a refusal takes
+// does not tell whether somebody has it.
+func (s *signInService) ownerOf(ctx context.Context, projectID, identifier string, schemas []signInSchema) (*passwordOwner, error) {
+	stmts := s.db.Statements()
+	var revisions []string
+	for _, schema := range schemas {
+		if !slices.Contains(schema.methods, SignInMethodPassword) {
+			continue
+		}
+		urls, err := userSchemaRevisionURLs(ctx, stmts, projectID, schema.id)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to list the revisions of a user schema")
+		}
+		revisions = append(revisions, urls...)
+	}
+	user, err := resolveDesignatedUser(ctx, stmts, projectID, identifier, false, "sign_in")
+	if errors.Is(err, errIdentifierUnresolved) {
+		return &passwordOwner{}, nil
+	}
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to look up the user")
+	}
+	return &passwordOwner{
+		userID:  user.ID,
+		refused: user.Metadata.Status != domain.UserStatusActive || !slices.Contains(revisions, user.SchemaURL),
+	}, nil
 }
 
 // provePasskey answers the ceremony the sign-in last asked for: a passkey the
@@ -659,6 +690,11 @@ func (s *signInService) advance(ctx context.Context, in SignInInput, attempt *do
 			}
 		}
 		if len(methods) == 0 {
+			if s.root.Is(attempt.ProjectID, attempt.ResolvedUserID()) {
+				// Only the deployment's configuration gives this account a way
+				// to sign in. Whoever has its password must not add one.
+				return nil, domain.ErrUserRootProtected()
+			}
 			// Nothing the person has set up is enough: they set up a passkey
 			// now, which counts for this sign-in.
 			methods = []string{SignInMethodPasskey}
