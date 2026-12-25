@@ -1263,8 +1263,9 @@ type ClaimStatements interface {
 // Use cases:
 //   - UpsertResourceScope: dual-write on project/team/user/schema/branding/
 //     flow_definition/session create (build via domain.New*ResourceScope).
-//   - GetResourceScope: tests/oracle only when resource_id is known globally unique;
-//     must not be used by the HTTP management gate (schema $id URLs are not).
+//   - GetResourceScope: lookup by kind + id across projects. The server mints
+//     every id but a schema's, whose publisher may choose any `$id`: several
+//     projects may hold it ([database.MultipleRowsFoundError]).
 //   - GetResourceScopeInProject: gate lookup by kind + credential project + path.id.
 //   - GetResourceScopeByIDInProject: gate wrong-kind fallback (same project, any kind).
 //   - ExistsResourceScopeElsewhere: gate delete path — foreign presence without
@@ -1300,7 +1301,7 @@ type SearchEntryStatements interface {
 type ResourceScopeStatements interface {
 	Statements
 	UpsertResourceScope(ctx context.Context, scope *domain.ResourceScope) error
-	GetResourceScope(ctx context.Context, resourceID string) (*domain.ResourceScope, error)
+	GetResourceScope(ctx context.Context, kind domain.ResourceKind, resourceID string) (*domain.ResourceScope, error)
 	GetResourceScopeInProject(ctx context.Context, kind domain.ResourceKind, projectID, resourceID string) (*domain.ResourceScope, error)
 	GetResourceScopeByIDInProject(ctx context.Context, projectID, resourceID string) (*domain.ResourceScope, error)
 	// LookupResourceScopeInProject finds the scope row for resourceID within

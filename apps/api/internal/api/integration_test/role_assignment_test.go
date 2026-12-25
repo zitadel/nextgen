@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -254,6 +255,24 @@ func TestRoleAssignmentCreateGetRevoke(t *testing.T) {
 	})
 }
 
+// publishSchemaWithID publishes a schema whose `$id` is id in a project of its
+// own.
+func publishSchemaWithID(t *testing.T, id string) {
+	t.Helper()
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	harness.CreateUserSchema(t, project, fmt.Sprintf(`{
+		"$schema": "https://json-schema.org/draft/2020-12/schema",
+		"$id": %q,
+		"objectType": "customer",
+		"metaSchema": "%s/user-schema.json",
+		"kind": "user-schema",
+		"type": "object",
+		"x-auth-methods": { "passkey": { "enabled": true } },
+		"properties": { "givenName": { "type": "string" } }
+	}`, id, helpers.BuiltinSchemaBaseURL))
+}
+
 func TestRoleAssignmentCreateLocators(t *testing.T) {
 	t.Parallel()
 
@@ -308,6 +327,20 @@ func TestRoleAssignmentCreateLocators(t *testing.T) {
 		require.True(t, created.Team.IsSet())
 		assert.Equal(t, team.ID, created.Team.Value.TeamID)
 		assert.False(t, created.Team.Value.Name.IsSet())
+	})
+
+	t.Run("create by the id of a team that a schema of another project has too", func(t *testing.T) {
+		t.Parallel()
+		team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
+			ProjectID: platform.ID,
+			Name:      helpers.TeamName(),
+		})
+		require.NoError(t, err)
+		publishSchemaWithID(t, team.ID)
+
+		createResp, err := client.CreateRoleAssignment(t.Context(), teamIDRoleAssignment(team.ID, api.CreateRoleAssignmentRequestRoleViewer), params)
+		require.NoError(t, err)
+		require.IsType(t, &api.RoleAssignment{}, createResp, helpers.MustMarshal(t, createResp))
 	})
 
 	t.Run("unknown identifier is accepted without a row", func(t *testing.T) {
