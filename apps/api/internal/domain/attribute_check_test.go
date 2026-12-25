@@ -43,6 +43,15 @@ func listOf(length int, item func(i int) any) []any {
 	return list
 }
 
+// numbers is an object of so many properties, each a number.
+func numbers(count int) map[string]any {
+	object := make(map[string]any, count)
+	for i := range count {
+		object[fmt.Sprintf("a%d", i)] = i
+	}
+	return object
+}
+
 func TestNewCreateUser_EndsACheckThatTakesTooLong(t *testing.T) {
 	t.Parallel()
 	object := map[string]any{"type": "object"}
@@ -66,6 +75,10 @@ func TestNewCreateUser_EndsACheckThatTakesTooLong(t *testing.T) {
 		{"a long list", property(map[string]any{
 			"contains": map[string]any{}, "unevaluatedItems": false,
 		}), map[string]any{"a": listOf(100_000, func(i int) any { return i })}},
+		{"many failures of two keywords", map[string]any{
+			"additionalProperties": text,
+			"required":             listOf(600, func(i int) any { return fmt.Sprintf("b%d", i) }),
+		}, numbers(600)},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -93,6 +106,15 @@ func TestAttributeCheck_FailsEveryValueOnceItEnded(t *testing.T) {
 	require.Error(t, check.Validate(long, strings.Repeat("a", 50_000)))
 	require.Error(t, check.Err())
 	require.Error(t, check.Validate(text, "a"))
+}
+
+func TestNewCreateUser_AcceptsALongListWhoseItemsAreCovered(t *testing.T) {
+	t.Parallel()
+	schema := map[string]any{"properties": map[string]any{"a": map[string]any{
+		"items": map[string]any{}, "contains": map[string]any{}, "unevaluatedItems": false,
+	}}}
+	list := listOf(10_000, func(i int) any { return i })
+	require.NoError(t, createUserWithSchema(t, schema, map[string]any{"a": list}))
 }
 
 func TestNewCreateUser_UniqueItems(t *testing.T) {

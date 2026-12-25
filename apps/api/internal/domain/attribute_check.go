@@ -81,7 +81,12 @@ func (c *AttributeCheck) validate(schema *jsonschema.Schema, value any, opts *js
 	state := &types.ValidationState{Root: schema, VersionData: &versionData, Opts: opts}
 	state.RootState = state
 	state.Notes.Set(attributeCheckNote, c)
-	return schema.ValidateSubSchema(value, state)
+	err = schema.ValidateSubSchema(value, state)
+	// Every keyword stayed within the limit. Together they may still pass it.
+	if len(ValidationFailures(err)) > maxAttributeFailures {
+		panic(errAttributeCheckTooLong)
+	}
+	return err
 }
 
 // attributeCheckNote names the note on the root state of a validation that
@@ -147,7 +152,13 @@ func (c *AttributeCheck) keywordSteps(name string, arg types.PartValue, value an
 		}
 		return steps
 	case "unevaluatedItems":
-		// Looks every item up in the list of those that contains matched.
+		// Looks every item up in the list of those that contains matched, unless
+		// another keyword covered them all.
+		for _, keyword := range []string{"items", "unevaluatedItems"} {
+			if all, _ := state.Notes.Get(keyword); all == true {
+				return 0
+			}
+		}
 		items, _ := value.([]any)
 		contains, _ := state.Notes.Get("contains")
 		matched, _ := contains.([]int)
