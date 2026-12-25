@@ -257,11 +257,12 @@ function shown(name: string, answer: SignInAnswer, facts: UserFacts): Screen {
   }
   for (const action of answer.actions) {
     if (action.type === "password") {
+      const { min, max } = action.password_length ?? facts.passwordLength;
       screen.fields.push(...loginNameField(name, action, facts), {
         name: "password",
         type: "password",
         autocomplete: name === SIGN_UP ? "new-password" : "current-password",
-        validation: { min_length: action.password_length?.min ?? facts.passwordMinLength },
+        validation: { min_length: min, max_length: max },
       });
     }
     const submits = action.type === "password" || action.type === "collect";

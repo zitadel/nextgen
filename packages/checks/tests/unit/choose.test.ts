@@ -166,7 +166,7 @@ describe("Person", () => {
   it("holds a password once given one or once a step had them choose it", () => {
     const given = new Person("given", "http://localhost:3000");
     expect(given.holds()).toEqual({ password: false, passkey: false });
-    const password = given.givePassword(15);
+    const password = given.givePassword({ min: 15 });
     expect(password.length).toBeGreaterThanOrEqual(15);
     expect(given.holds()).toEqual({ password: true, passkey: false });
     // A step that asks later gets the one they were given.

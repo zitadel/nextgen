@@ -20,25 +20,13 @@ import { isProvider, readScreen, type PageInput, type PageScreen } from "./scree
 import type { AppServer } from "./server";
 import type { AppSettings } from "./settings";
 import { Tab, type Authenticator } from "./tab";
+import { isAboutThisTry, saysClosed } from "./words";
 
 /** How many pages somebody goes through before they give up. */
 const MAX_PAGES = 14;
 
 /** What leads from signing in to signing up, on a page people sign in on. */
 const SIGN_UP = /\b(sign ?up|register|join|(create|new|open) (an? |your )?account)\b/i;
-
-/**
- * What a page says when it turned down this attempt and not this person: too
- * many of them, something wrong on its own side, a robot it suspects, or a
- * value it did not like. An app words all of it as it likes, so this goes by
- * what is common.
- */
-const ABOUT_THIS_TRY =
-  /too many|rate.?limit|slow down|try (it )?again|a (moment|minute|while)|something went wrong|unexpected|time[d ]? ?out|captcha|robot|human|already|taken|in use|exists|invalid|not valid|required|must|(too|at least|at most) \w+|please (enter|choose|fill|check)/i;
-
-/** What a page says when nobody new gets in, whatever else it says beside that. */
-const SAYS_CLOSED =
-  /closed|not (currently |yet )?(open|possible|accepting)|invit|disabled|wait(ing)? ?list|approv|no (new )?(sign|account|regist)/i;
 
 /** An app that runs, and what it takes to visit it. */
 export interface RunningApp {
@@ -239,15 +227,18 @@ class Visit {
       if (crash) {
         return this.crashed(crash);
       }
-      // Where they had typed something, the page may be waiting for an email
-      // or have lost them. It has to say that nobody new gets in.
+      // A page that is empty, missing or still loading offers nothing either,
+      // and one they typed something into may be waiting for an email. Only
+      // one that lets others in, or says that nobody new gets in, is an answer.
       const tells =
-        this.asked.size === 0 ||
         lacking(screen, person.holds(), intent.purpose).length > 0 ||
-        SAYS_CLOSED.test(filled.lines.join(" "));
+        (this.asked.size === 0 && screen.actions.some(({ kind }) => kind === "sso")) ||
+        saysClosed(filled.lines.join("\n"));
+      const unsaid =
+        intent.purpose === "register" ? ", and does not say that sign-up is closed" : "";
       return {
         why: "nothing",
-        failure: choice.stuck,
+        failure: tells ? choice.stuck : choice.stuck + unsaid,
         stopped: "stuck",
         ...(tells ? {} : { inconclusive: true }),
       };
@@ -305,7 +296,7 @@ class Visit {
           failure: `stuck at page "${name}": ${said}`,
           stopped: "refused",
           error: said,
-          ...(ABOUT_THIS_TRY.test(said) && !SAYS_CLOSED.test(said) ? { inconclusive: true } : {}),
+          ...(isAboutThisTry(said) ? { inconclusive: true } : {}),
         }
       : {
           why: "unmoved",

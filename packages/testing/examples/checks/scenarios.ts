@@ -787,6 +787,60 @@ const overlooked: Scenario[] = [
       "Someone who holds only a password can sign in",
     ],
   },
+  {
+    id: "31",
+    change: "Let new passwords have 15 to 20 characters, where they had to have exactly 16",
+    before: async (dir) => {
+      await removeGoogle(dir);
+      await passwordLength(dir, { min_length: 16, max_length: 16 });
+    },
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await passwordLength(dir, { min_length: 15, max_length: 20 });
+    },
+    fails: [],
+    passes: [
+      "A new person can sign up with a password",
+      "Someone who signed up with a password before the change",
+      "Someone who holds only a password can still sign in",
+    ],
+  },
+  {
+    id: "32",
+    change: "Keep a user schema that lets nobody sign in, before the one people use",
+    alone: true,
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await addPartners(dir, "a-retired");
+      await edit(dir, "schemas/a-retired.json", (schema) => {
+        schema["x-auth-methods"] = { password: { enabled: false } };
+      });
+    },
+    fails: [],
+    passes: ["A new person can sign up with a password"],
+  },
+  {
+    id: "33",
+    change: "Promise that people with only a password get in, beside a schema for passkeys only",
+    alone: true,
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await addPartners(dir);
+      await edit(dir, "schemas/partner-user.json", (schema) => {
+        schema["x-auth-methods"].password.enabled = false;
+      });
+      await promise(dir, [PASSWORD_HOLDERS_GET_IN]);
+    },
+    // The flow signs in people of one schema, and a promise is about all of them.
+    fails: [],
+    overCalls: {
+      fails: [
+        'Someone of "partner-user" who holds only a password can sign in',
+        "Promised (password-holders-get-in)",
+      ],
+      passes: ["Someone who holds only a password can sign in"],
+    },
+  },
 ];
 
 /** The project as it is, for a test that is not about a change. */
@@ -881,17 +935,24 @@ async function callGoogle(dir: string, slug: string): Promise<void> {
   });
 }
 
+/** What the policy lets a new password be. */
+async function passwordLength(dir: string, config: Json): Promise<void> {
+  await edit(dir, "policies/password.json", (policy) => {
+    policy.config = config;
+  });
+}
+
 /** A second user schema, whose people sign in with a user name. */
-async function addPartners(dir: string): Promise<void> {
+async function addPartners(dir: string, name = "partner-user"): Promise<void> {
   const schema = JSON.parse(
     await readFile(join(dir, ".zitadel/schemas/default-human-user.json"), "utf8"),
   ) as Json;
-  schema.objectType = "partner-user";
+  schema.objectType = name;
   schema.title = "PartnerUserSchema";
   schema.description = "People of our partners.";
   named(schema);
   delete schema["x-auth-methods"].sso;
-  await writeFile(join(dir, ".zitadel/schemas/partner-user.json"), JSON.stringify(schema, null, 2));
+  await writeFile(join(dir, `.zitadel/schemas/${name}.json`), JSON.stringify(schema, null, 2));
 }
 
 /** Give a schema a user name in place of the email address. */

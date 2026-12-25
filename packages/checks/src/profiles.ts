@@ -87,14 +87,14 @@ export interface Holder {
  * The returning users a configuration gives rise to: the profiles of every
  * schema that lets people sign in.
  *
- * @param named - The profiles promises are about, which speak of the people
- *   the project signs up.
+ * @param named - The profiles promises are about. A promise names no schema,
+ *   so it is about the people of each.
  */
 export function holders(facts: ConfigFacts, named: readonly string[] = []): Holder[] {
   return [
     ...deriveProfiles(facts.methods, named).map((profile) => ({ profile, facts })),
     ...facts.others.flatMap((other) =>
-      deriveProfiles(other.methods).map((profile) => ({
+      deriveProfiles(other.methods, named).map((profile) => ({
         profile,
         of: other.userType,
         facts: other,

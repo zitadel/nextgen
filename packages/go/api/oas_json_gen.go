@@ -55430,6 +55430,22 @@ func (s CreateSignInForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedCreateSignInForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -55474,6 +55490,9 @@ func (s *CreateSignInForbidden) Decode(d *jx.Decoder) error {
 				case "sign_in.refused":
 					s.Type = SignInRefusedCreateSignInForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedCreateSignInForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -55510,6 +55529,10 @@ func (s *CreateSignInForbidden) Decode(d *jx.Decoder) error {
 		}
 	case SignInRefusedCreateSignInForbidden:
 		if err := s.SignInRefused.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedCreateSignInForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -56981,6 +57004,22 @@ func (s CreateSignUpForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedCreateSignUpForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -57031,6 +57070,9 @@ func (s *CreateSignUpForbidden) Decode(d *jx.Decoder) error {
 				case "sign_up.closed":
 					s.Type = SignUpClosedCreateSignUpForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedCreateSignUpForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -57075,6 +57117,10 @@ func (s *CreateSignUpForbidden) Decode(d *jx.Decoder) error {
 		}
 	case SignUpClosedCreateSignUpForbidden:
 		if err := s.SignUpClosed.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedCreateSignUpForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -222350,6 +222396,22 @@ func (s VerifySignInForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedVerifySignInForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -222394,6 +222456,9 @@ func (s *VerifySignInForbidden) Decode(d *jx.Decoder) error {
 				case "sign_in.refused":
 					s.Type = SignInRefusedVerifySignInForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedVerifySignInForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -222430,6 +222495,10 @@ func (s *VerifySignInForbidden) Decode(d *jx.Decoder) error {
 		}
 	case SignInRefusedVerifySignInForbidden:
 		if err := s.SignInRefused.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedVerifySignInForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:

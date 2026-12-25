@@ -26,6 +26,15 @@ export interface AskedField {
   holds?: AskedField;
 }
 
+/** How long a password may be, as far as somebody says. */
+export interface LengthBounds {
+  min?: number;
+  max?: number;
+}
+
+/** The longest password the server takes, whatever a policy allows. */
+const LONGEST_PASSWORD = 64;
+
 /** How a field asks for what is not typed as text. */
 const FIELD_TYPES: Record<string, string> = {
   boolean: "checkbox",
@@ -112,10 +121,10 @@ export class Persona {
 
   /**
    * Give them a password no step asked for, as an import or an administrator
-   * would: at least `minLength` long. Returns it, to store on their account.
+   * would, as long as `length` lets it be. Returns it, to store on their account.
    */
-  givePassword(minLength?: number): string {
-    this.password = makePassword(minLength, this.shortestPassword);
+  givePassword(length: LengthBounds = {}): string {
+    this.password = makePassword(length, this.shortestPassword);
     return this.password;
   }
 
@@ -131,7 +140,8 @@ export class Persona {
     if (key === "password") {
       // Fixed the first time a step asks, from the length that step demands,
       // so sign-in later sends the same one.
-      this.password ??= makePassword(field.validation?.min_length, this.shortestPassword);
+      const { min_length: min, max_length: max } = field.validation ?? {};
+      this.password ??= makePassword({ min, max }, this.shortestPassword);
       return this.password;
     }
     if (this.values.has(field.name)) {
@@ -150,10 +160,12 @@ export class Persona {
 
 /**
  * A password with upper and lower case, a digit and a symbol: exactly the
- * minimum length when `shortest`, otherwise comfortably above it.
+ * minimum length when `shortest`, otherwise comfortably above it, as far as
+ * the maximum allows.
  */
-export function makePassword(minLength: number | undefined, shortest: boolean): string {
-  const length = shortest ? Math.max(minLength ?? 8, 8) : Math.max(22, (minLength ?? 0) + 4);
+export function makePassword({ min = 0, max }: LengthBounds, shortest: boolean): string {
+  const wanted = shortest ? Math.max(min, 8) : Math.max(min + 4, 22);
+  const length = Math.min(wanted, max ?? LONGEST_PASSWORD, LONGEST_PASSWORD);
   return `Oc9!${randomBytes(length).toString("base64url")}`.slice(0, length);
 }
 

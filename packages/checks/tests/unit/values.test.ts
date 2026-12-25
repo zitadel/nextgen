@@ -86,9 +86,26 @@ describe("generate", () => {
     };
     expect(String(new Persona("long").valueFor(strict)).length).toBeGreaterThanOrEqual(40);
     expect(new Persona("short", { shortestPassword: true }).valueFor(strict)).toHaveLength(40);
-    expect(makePassword(15, true)).toMatch(
+    expect(makePassword({ min: 15 }, true)).toMatch(
       /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{15}$/,
     );
+  });
+
+  it.each([
+    { min: 15, max: 20, length: 20 },
+    { min: 16, max: 16, length: 16 },
+    { max: 12, length: 12 },
+    // The server takes no more than 64, whether or not the policy says so.
+    { min: 62, length: 64 },
+    { min: 15, max: Infinity, length: 22 },
+  ])("makes no password longer than it may be: $min to $max", ({ length, ...bounds }) => {
+    expect(makePassword(bounds, false)).toHaveLength(length);
+    const step = {
+      name: "x-auth-methods#password",
+      type: "password",
+      validation: { min_length: bounds.min, max_length: bounds.max },
+    };
+    expect(new Persona("p").valueFor(step)).toHaveLength(length);
   });
 });
 

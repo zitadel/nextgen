@@ -11,7 +11,7 @@ import {
   promisesInForce,
   refusedTitle,
   subjectsOf,
-  triedWith,
+  signUpTries,
   type CheckPromise,
   type Outcome,
   type PromiseSubject,
@@ -584,19 +584,51 @@ describe("a refusal of one way to sign up", () => {
   });
 });
 
-describe("triedWith", () => {
-  const facts = (signsUpWith: "password" | "passkey") => ({ signsUpWith });
-  const named = (way: string, who = "new") =>
-    [{ name: "p", who, with: way, ends: "signed_in" }] as CheckPromise[];
+describe("signUpTries", () => {
+  const facts = (
+    signsUpWith: "password" | "passkey",
+    maySignUpWith: ("password" | "passkey")[] = ["password", "passkey"],
+  ) => ({ signsUpWith, maySignUpWith });
+  const closed = { name: "closed", who: "new", ends: "refused" } satisfies CheckPromise;
+  const named = (way: string): CheckPromise[] => [
+    { name: "p", who: "new", with: way, ends: "signed_in" },
+  ];
 
   it("tries what the configuration and the one before it have people choose", () => {
-    expect(triedWith([facts("passkey"), undefined], [])).toEqual(["passkey"]);
-    expect(triedWith([facts("passkey"), facts("password")], [])).toEqual(["password", "passkey"]);
+    expect(signUpTries(facts("passkey"), undefined, []).ways).toEqual(["passkey"]);
+    expect(signUpTries(facts("passkey"), facts("password"), []).ways).toEqual([
+      "password",
+      "passkey",
+    ]);
   });
 
   it("tries what a promise names, and leaves connections to their own checks", () => {
-    expect(triedWith([facts("password")], named("passkey"))).toEqual(["password", "passkey"]);
-    expect(triedWith([facts("password")], named("connection:passkey"))).toEqual(["password"]);
+    const tries = (way: string) => signUpTries(facts("password"), undefined, named(way));
+
+    expect(tries("passkey")).toEqual({ ways: ["password", "passkey"], probes: [] });
+    expect(tries("connection:passkey").ways).toEqual(["password"]);
+  });
+
+  it("tries every way there might be where a promise says that nobody new signs up", () => {
+    expect(signUpTries(facts("password"), undefined, [closed])).toEqual({
+      ways: ["password", "passkey"],
+      probes: [{ ...closed, with: "passkey" }],
+    });
+    expect(signUpTries(facts("password", ["password"]), undefined, [closed]).ways).toEqual([
+      "password",
+    ]);
+  });
+
+  it.each([
+    { does: "sign_in" as const },
+    { after: "revert" as const },
+    { who: "password" },
+    { with: "google" },
+    { ends: "signed_in" as const },
+  ])("tries nothing more for a promise that is not about every sign-up: %o", (more) => {
+    expect(signUpTries(facts("password"), undefined, [{ ...closed, ...more }]).ways).toEqual([
+      "password",
+    ]);
   });
 });
 

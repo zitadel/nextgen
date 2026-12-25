@@ -189,6 +189,57 @@ describe("readConfigFacts", () => {
     expect(await signsUpWith("flow")).toBe("password");
   });
 
+  it("knows every way new people might sign up, and an app's pages by the schema alone", async () => {
+    const schema = (password: boolean) =>
+      writeFile(
+        join(dir, ".zitadel", "schemas", "user.json"),
+        JSON.stringify({
+          objectType: "human-user",
+          "x-auth-methods": { password: { enabled: password }, passkey: { enabled: true } },
+        }),
+      );
+    const app = { command: "x", sign_in: "/in", sign_up: "/up", account: "/me" };
+    const ways = async (login: Parameters<typeof readConfigFacts>[1]) =>
+      (await readConfigFacts(dir, login)).maySignUpWith;
+
+    await schema(true);
+    expect(await ways({ kind: "calls" })).toEqual(["password", "passkey"]);
+    expect(await ways({ kind: "app", app })).toEqual(["password", "passkey"]);
+    // No flow, and so no step that creates one.
+    expect(await ways({ kind: "flow" })).toEqual(["password"]);
+    await schema(false);
+    expect(await ways({ kind: "app", app })).toEqual(["passkey"]);
+  });
+
+  it("has new people sign up under the first schema that lets them sign in", async () => {
+    const put = (name: string, enabled: boolean) =>
+      writeFile(
+        join(dir, ".zitadel", "schemas", `${name}.json`),
+        JSON.stringify({ objectType: name, "x-auth-methods": { password: { enabled } } }),
+      );
+    await put("a-retired", false);
+    await put("b-people", true);
+    await put("c-partners", true);
+
+    const facts = await readConfigFacts(dir, { kind: "calls" });
+
+    expect(facts.userType).toBe("b-people");
+    expect(facts.others.map(({ userType }) => userType)).toEqual(["c-partners"]);
+    // The change that turns it off has to say so: its people stay who signs up.
+    await put("b-people", false);
+    expect((await readConfigFacts(dir, { kind: "calls" }, facts)).userType).toBe("b-people");
+  });
+
+  it("reads how long a new password may be", async () => {
+    await mkdir(join(dir, ".zitadel", "policies"));
+    await writeFile(
+      join(dir, ".zitadel", "policies", "password.json"),
+      JSON.stringify({ policy: "password", config: { min_length: 15, max_length: 20 } }),
+    );
+
+    expect((await readConfigFacts(dir)).passwordLength).toEqual({ min: 15, max: 20 });
+  });
+
   it.each([
     ["checks.json", ".zitadel/checks.json"],
     ["policies/authentication.json", ".zitadel/policies/authentication.json"],

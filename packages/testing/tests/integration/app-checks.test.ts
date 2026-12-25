@@ -146,6 +146,24 @@ describe.skipIf(!serverBinary)("login outcome checks of an app's own login (real
       status: "unverified",
       says: "answered 429 on /sign-up",
     },
+    ...[
+      ["loading", "its page never finishes loading"],
+      ["failing", "its page only says that something went wrong"],
+      ["missing", "its page is not there"],
+    ].map(([mistake, how]) => ({
+      id: "22a",
+      app: appWith(mistake),
+      how,
+      status: "unverified",
+      says: "does not say that sign-up is closed",
+    })),
+    {
+      id: "16",
+      app: appWith("halfway"),
+      how: "it takes no passwords and still takes passkeys",
+      status: "failed",
+      says: "signup:passkey: got in",
+    },
   ])("does not take sign-up for closed because $how", async ({ id, app, status, says }) => {
     const { configDir } = await prepare(id, app, { promises: [NO_SELF_REGISTRATION] });
 

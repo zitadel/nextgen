@@ -237,7 +237,10 @@ function asAsked(field: PageField, facts: UserFacts, passwords: number): AskedFi
       type: "password",
       // Asked twice, it is one they are choosing.
       autocomplete: field.autocomplete || (passwords > 1 ? "new-password" : ""),
-      validation: { min_length: Math.max(field.minLength ?? 0, facts.passwordMinLength ?? 0) },
+      validation: {
+        min_length: Math.max(field.minLength ?? 0, facts.passwordLength.min ?? 0),
+        max_length: Math.min(field.maxLength ?? Infinity, facts.passwordLength.max ?? Infinity),
+      },
     };
   }
   const property = propertyOf(field, facts);
