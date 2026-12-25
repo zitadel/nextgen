@@ -484,6 +484,22 @@ describe("listChecks", () => {
     expect(named(checks, "profile:password").notes.join(" ")).not.toContain("closed");
   });
 
+  it("tries every way there might be where a promise says that nobody new signs up", async () => {
+    const closed = { name: "closed", who: "new", does: "sign_up", ends: "refused" };
+    const before = await configuration({ calls: true });
+    const change = await configuration({ calls: true, promises: [closed] });
+
+    const checks = await listChecks({ configDir: change, baselineDir: before });
+
+    expect(ids(checks)).toEqual(expect.arrayContaining(["signup:password", "signup:passkey"]));
+    expect(named(checks, "promise:closed").notes).toContain(
+      "Read from what these checks' walks came to: signup:password, signup:passkey.",
+    );
+    // Tried for the promise alone, so it is not one the change has to answer for.
+    expect(named(checks, "signup:passkey").notes.join(" ")).toContain('The promise "closed"');
+    expect(named(checks, "signup:password").notes.join(" ")).not.toContain('"closed"');
+  });
+
   it("does not let a promise the change adds turn a derived check around", async () => {
     const before = await configuration();
     const change = await configuration({

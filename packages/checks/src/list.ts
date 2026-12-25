@@ -42,7 +42,7 @@ import {
   promisesInForce,
   readPromises,
   subjectsOf,
-  triedWith,
+  signUpTries,
   type DeclaredPromise,
 } from "./promises";
 import { sendsOnlyItsOwnClaims } from "./checks";
@@ -116,11 +116,12 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
   }
   listed.push(applied("apply:change"));
 
-  const ways = triedWith(
-    [facts, before],
+  const tries = signUpTries(
+    facts,
+    before,
     promises.map(({ promise }) => promise),
   );
-  for (const way of ways) {
+  for (const way of tries.ways) {
     listed.push({
       ...signUpName(way),
       asserts: walked(facts, { proven: howOf(way) }),
@@ -267,7 +268,7 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
         ],
       });
     }
-    for (const way of ways) {
+    for (const way of tries.ways) {
       listed.push({
         ...revertNewName(way),
         asserts: walked(factsFor(before, facts), {
@@ -300,7 +301,10 @@ export async function listChecks(options: ListOptions): Promise<ListedCheck[]> {
 
   // A promise in force that says someone must be refused turns their derived
   // check around, as in a run.
-  const refusals = expectedRefusals(promisesInForce(promisedBefore, promisedNow), listed);
+  const refusals = expectedRefusals(
+    [...promisesInForce(promisedBefore, promisedNow), ...tries.probes],
+    listed,
+  );
   for (const check of listed) {
     const promise = refusals.get(check.id);
     if (promise) {
@@ -334,7 +338,7 @@ const AFTER_SIGN_UP = "Runs when the sign-up before it got in.";
 const AFTER_SIGN_UP_UNDER_CHANGE = "Runs when their sign-up under the change got in.";
 const IF_SIGNED_UP_BEFORE = "Runs when they could sign up before the change.";
 const ANOTHER_WAY =
-  "This is not how the configuration has new people sign up. They try because a promise names it, or because it was the way before the change.";
+  "This is not how the configuration has new people sign up. They try because a promise names it or says that nobody new signs up, or because it was the way before the change.";
 const OTHER_DOORS =
   "Where that does not get them in, someone new also starts at the sign-in, as somebody it does not know. That does not make this check pass, and a promise that sign-up is closed is read against it.";
 const AT_SIGN_UP =
@@ -460,7 +464,7 @@ function promised(
   const asserts: string[] = [];
   if (ends === "refused") {
     asserts.push(
-      "None of them gets a session, and nobody new is left with an account. They are turned away for who they are: a name that is taken, too many requests or a page that leads nowhere is no refusal, and leaves this unverified.",
+      "None of them gets a session, and nobody new is left with an account. They are turned away for who they are: a name that is taken, too many requests or a page that does not say so is no refusal, and leaves this unverified.",
     );
   }
   if (ends === "signed_in") {

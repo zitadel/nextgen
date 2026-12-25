@@ -65,7 +65,7 @@ import {
   readPromises,
   refusalHolds,
   refusedTitle,
-  triedWith,
+  signUpTries,
   type CheckPromise,
   type DeclaredPromise,
   type Outcome,
@@ -219,17 +219,15 @@ export async function runChecks(options: CheckOptions): Promise<CheckReport> {
     ? await fromBaseline(readConfigFacts(options.baselineDir, login))
     : undefined;
   const facts = await readConfigFacts(options.configDir, login, before);
-  const results = await walkAll(
-    options,
-    login,
-    { before, facts },
-    revert,
-    promises.map(({ promise }) => promise),
-  );
+  const declaredNow = promises.map(({ promise }) => promise);
+  const results = await walkAll(options, login, { before, facts }, revert, declaredNow);
   // A cancelled run has no results: every walk after the cancel failed on it.
   options.signal?.throwIfAborted();
   if (results.every((result) => result.group !== "apply" || result.status === "passed")) {
-    expectRefusals(results, promisesInForce(promisedBefore, promisedNow));
+    expectRefusals(results, [
+      ...promisesInForce(promisedBefore, promisedNow),
+      ...signUpTries(facts, before, declaredNow).probes,
+    ]);
     results.push(...declared(promises, results, revert, facts.places));
   }
 
@@ -463,7 +461,7 @@ async function walkAll(
     const newcomers: Member[] = [];
 
     // New people, with a password or a passkey of their own.
-    for (const way of triedWith([facts, before], promises)) {
+    for (const way of signUpTries(facts, before, promises).ways) {
       const newcomer = new Person(`new-${way}`, origin);
       const signedUp = await signUp(walk, project.target, {
         check: signUpName(way),
@@ -669,7 +667,7 @@ async function floorCheck(
         {
           userType: facts.userType,
           attributes: attributesFor(returning, facts),
-          passwordMinLength: facts.passwordMinLength,
+          passwordLength: facts.passwordLength,
         },
       );
       const attempt = await walk(returning, { purpose: "login", skipSecondFactor: true }, facts);
@@ -775,7 +773,7 @@ async function signUp(
     const next = new Person(`other-${person.label}`, target.origin);
     if (!intent.sso && by !== "passkey") {
       // Whoever nobody knows types a password all the same.
-      next.givePassword(facts.passwordMinLength);
+      next.givePassword(facts.passwordLength);
     }
     const tried = await walk(next, other(next, by), facts);
     if (tried.signedIn && (!outcome.signedIn || through(tried))) {
@@ -870,7 +868,7 @@ async function seedProfiles(
       await project.seed(person, profile.holds, {
         userType: facts.userType,
         attributes: attributesFor(person, facts),
-        passwordMinLength: facts.passwordMinLength,
+        passwordLength: facts.passwordLength,
       });
       return person;
     };

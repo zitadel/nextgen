@@ -295,7 +295,7 @@ With a baseline, the states come from the configuration before the change, and e
 
 Without a baseline, a profile that cannot sign in fails.
 
-A login flow signs in users of one user schema. The sign-in calls take users of every one, so over the calls and for an [app's own login](#check-a-login-your-app-draws) these checks run for each schema under `.zitadel/schemas/` that has a sign-in method. New people sign up under the first of these schemas, or with a baseline, under the one they did before the change. The IDs for the other schemas carry the schema's `objectType`: `profile:partner:password`.
+A login flow signs in users of one user schema. The sign-in calls take users of every one, so over the calls and for an [app's own login](#check-a-login-your-app-draws) these checks run for each schema under `.zitadel/schemas/` that turns on passwords or passkeys. New people sign up under the first of these schemas, or with a baseline, under the one they did before the change. The IDs for the other schemas carry the schema's `objectType`: `profile:partner:password`.
 
 ## Promise what must stay true
 
@@ -329,9 +329,10 @@ A promise states at least one of `ends`, `enrolls`, `from_provider` and `factors
 - Each promise is a check of its own, `promise:<name>`. Accepting another check does not accept it.
 - A promise that nobody could be tried for is unverified.
 - Promises are read from the baseline too. A promise the change removes fails as `promise:<name>`, even while it still holds, until you accept it by that ID, which a reviewer sees. A promise the change rewrites is checked in both wordings, the old one as `promise-before:<name>`.
-- A promise about returning users who hold `password`, `password+passkey` or `passkey` covers the users of every user schema.
+- A promise about returning users who hold `password`, `password+passkey` or `passkey` covers the users of every user schema, also of one that does not allow that credential today.
 - A promise that someone is refused turns the derived check around. Where the baseline promises sign-up closed, `signup:password` passes because the server refuses it.
-- Only a refusal keeps that promise. It fails when a new person gets an account or a session, also when the sign-up page then shows an error or your app loses the session. New people try more than the sign-up page: they also start at the sign-in, and follow its link to sign up. The promise is unverified when something else stopped them, such as a user name that is taken, HTTP status 429 or a page that does not say why it goes no further.
+- Only a refusal keeps that promise. It fails when a new person gets an account or a session, also when the sign-up page then shows an error or your app loses the session. New people try more than the sign-up page: they also start at the sign-in, and follow its link to sign up. Without `with`, they try a password, a passkey and every connection, as far as the user schema allows them.
+- The promise is unverified when something else stopped them, such as a user name that is taken or HTTP status 429. On your app's own pages, a page that is missing, empty or broken is no refusal either. The page has to say that sign-up is closed, for example "Sign-up is closed" or "You need an invitation". Without such a page, leave `sign_up` out of `app`.
 - A promise can refuse one way to sign up: `"who": "new", "with": "password", "ends": "refused"`. It also holds when the login lets new people in with a passkey instead.
 - To close sign-up, set `"open": false` in `.zitadel/policies/sign_up.json` ([Policies](/docs/concepts/policies)). It holds for every login. Taking the `register` purpose out of a flow does not. The flow still signs up new people when its sign-in leads to the sign-up steps, as `user_not_found` does in the flow `project create` writes. The sign-in calls read no flow, so they create accounts too. The promise `no-self-registration` fails in both cases.
 - A promise about `password`, `password+passkey` or `passkey` tells the run that the project has users in that state. That profile is tried even where the configuration no longer produces it.

@@ -5,6 +5,8 @@ import type { Places } from "./explain";
 import type { ChosenLogin } from "./logins";
 import type { Credential } from "./login";
 import { signUpAsks, type CredentialMethods, type FlowShape } from "./profiles";
+import type { LengthBounds } from "./values";
+import { OWN_WAYS } from "./ways";
 
 /**
  * A file of a configuration cannot be read as what it has to be: JSON that
@@ -77,12 +79,18 @@ export interface ConfigFacts {
   methods: CredentialMethods;
   /** What new people sign up with where they do not come through a connection. */
   signsUpWith: Credential;
+  /**
+   * Everything of their own new people might sign up with. Nothing says
+   * beforehand what an app's pages offer, so for those it is whatever the
+   * schema enables.
+   */
+  maySignUpWith: Credential[];
   /** The `objectType` of the schema people sign in with. */
   userType?: string;
   /** The property people identify themselves with. */
   identifier?: string;
-  /** The shortest password the policy allows, when it sets one. */
-  passwordMinLength?: number;
+  /** How long the policy lets a new password be, as far as it says. */
+  passwordLength: LengthBounds;
   /** Where its steps, connections and schema are defined, for a fix to name. */
   places: Places;
   /**
@@ -101,7 +109,8 @@ export interface ConfigFacts {
  * as it said.
  */
 export function factsFor(facts: ConfigFacts, theirs: ConfigFacts): ConfigFacts {
-  const { userType, properties, required, identifier, methods, signsUpWith } = theirs;
+  const { userType, properties, required, identifier, methods, signsUpWith, maySignUpWith } =
+    theirs;
   return (
     [facts, ...facts.others].find((candidate) => candidate.userType === userType) ?? {
       ...facts,
@@ -111,6 +120,7 @@ export function factsFor(facts: ConfigFacts, theirs: ConfigFacts): ConfigFacts {
       identifier,
       methods,
       signsUpWith,
+      maySignUpWith,
       places: { ...facts.places, schema: theirs.places.schema },
     }
   );
@@ -310,7 +320,7 @@ export async function readConfigFacts(
     return raw === undefined ? undefined : parsed<{ config?: T }>(file, raw).config;
   };
   const authentication = await policy<{ mfa_enforced?: boolean }>("authentication");
-  const password = await policy<{ min_length?: number }>("password");
+  const password = await policy<{ min_length?: number; max_length?: number }>("password");
   const schemas = new Set(
     schemaFiles.flatMap(({ content }) => (content.objectType ? [content.objectType] : [])),
   );
@@ -321,6 +331,7 @@ export async function readConfigFacts(
     const methods = content["x-auth-methods"];
     const enabled = methods?.password?.enabled === true;
     const passkey = methods?.passkey?.enabled === true && createsPasskeys;
+    // The calls sign up whoever brings a passkey and no password.
     const passkeyAlone = !enabled || kind === "calls" || asked.some(({ alone }) => alone);
     // Where people choose a password they are taken to do so: what a passkey
     // alone gets them is what its profile shows.
@@ -330,17 +341,15 @@ export async function readConfigFacts(
       ...pathsOf(content),
       connections,
       mfa: authentication?.mfa_enforced === true,
-      methods: {
-        password: enabled,
-        passkey,
-        // The calls sign up whoever brings a passkey and no password. Whether an
-        // app's pages do is not known.
-        passkeyAlone,
-      },
+      methods: { password: enabled, passkey, passkeyAlone },
       signsUpWith: passkey && !choosePassword ? "passkey" : "password",
+      maySignUpWith: [
+        ...(enabled ? (["password"] as const) : []),
+        ...(passkey && (passkeyAlone || kind === "app") ? (["passkey"] as const) : []),
+      ],
       userType: methods && content.objectType,
       identifier: methods && content["x-identifier"],
-      passwordMinLength: password?.min_length,
+      passwordLength: { min: password?.min_length, max: password?.max_length },
       places: {
         flows: stepFiles,
         connections: new Map(connections.map(({ slug, file }) => [slug, file])),
@@ -401,7 +410,8 @@ interface SchemaFile {
 /**
  * Pick the schema the login flows sign people in with, rather than merging
  * unrelated schemas in `.zitadel/schemas/` together. Where no flow names one,
- * it is the one of `earlier`, the `objectType` from before the change.
+ * it is the one of `earlier`, the `objectType` from before the change, and
+ * else the first that lets people sign in with something of their own.
  */
 function chooseLoginSchema(
   schemas: readonly SchemaFile[],
@@ -420,12 +430,17 @@ function chooseLoginSchema(
     (content.objectType !== undefined && handles.has(content.objectType)) ||
     (content.$id !== undefined && handles.has(content.$id));
 
-  const signsIn = ({ content }: SchemaFile): boolean => content["x-auth-methods"] !== undefined;
+  const methodsOf = ({ content }: SchemaFile) => content["x-auth-methods"];
+  const names = (entry: SchemaFile): boolean => methodsOf(entry) !== undefined;
+  // A schema can name its methods and switch every one off.
+  const enables = (entry: SchemaFile): boolean =>
+    OWN_WAYS.some((way) => methodsOf(entry)?.[way]?.enabled === true);
   return (
-    schemas.find((entry) => matchesHandle(entry) && signsIn(entry)) ??
+    schemas.find((entry) => matchesHandle(entry) && names(entry)) ??
     schemas.find(matchesHandle) ??
-    schemas.find((entry) => earlier && entry.content.objectType === earlier && signsIn(entry)) ??
-    schemas.find(signsIn) ??
+    schemas.find((entry) => earlier && entry.content.objectType === earlier && names(entry)) ??
+    schemas.find(enables) ??
+    schemas.find(names) ??
     schemas[0]
   );
 }

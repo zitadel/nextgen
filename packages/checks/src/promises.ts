@@ -310,23 +310,51 @@ export function promisedProfiles(promises: readonly CheckPromise[]): string[] {
   return [...new Set(promises.map((promise) => promise.who).filter(isProfile))];
 }
 
+/** What new people try to sign up with beside the connections. */
+export interface SignUpTries {
+  ways: Credential[];
+  /**
+   * The ways they try only because a promise says that nobody new signs up,
+   * each as a promise of its own. No check was derived for these, so being
+   * turned away is what they show, also when the change brings the promise.
+   */
+  probes: CheckPromise[];
+}
+
 /**
- * What new people try to sign up with beside the connections: what the
- * configuration has them choose, what the one before it did, since a change
- * that takes that away has to say so, and what a promise names.
- *
- * @param facts - The configuration, and the one before the change where there is one.
+ * New people try what the configuration has them choose, what the one before
+ * it did, since a change that takes that away has to say so, and what a
+ * promise names. A promise that nobody new signs up is about every way there
+ * might be: the one people are shown can be closed while another works.
  */
-export function triedWith(
-  facts: readonly (Pick<ConfigFacts, "signsUpWith"> | undefined)[],
+export function signUpTries(
+  facts: Pick<ConfigFacts, "signsUpWith" | "maySignUpWith">,
+  before: Pick<ConfigFacts, "signsUpWith"> | undefined,
   promises: readonly CheckPromise[],
-): Credential[] {
+): SignUpTries {
   const tried = new Set<string | undefined>([
-    ...facts.map((each) => each?.signsUpWith),
+    facts.signsUpWith,
+    before?.signsUpWith,
     ...promises.filter(({ who }) => isNew(who)).map((promise) => promise.with),
   ]);
-  return OWN_WAYS.filter((way) => tried.has(way));
+  const closing = promises.find(closesSignUp);
+  const untried = facts.maySignUpWith.filter((way) => !tried.has(way));
+  const probes = closing
+    ? untried.map((way): CheckPromise => ({ ...closing, who: "new", with: way }))
+    : [];
+  return {
+    ways: OWN_WAYS.filter((way) => tried.has(way) || probes.some((probe) => probe.with === way)),
+    probes,
+  };
 }
+
+/** Whether a promise says that nobody new signs up, whichever way they try. */
+const closesSignUp = ({ who, does, with: way, after, ends }: CheckPromise): boolean =>
+  ends === "refused" &&
+  (isNew(who) || isEveryone(who)) &&
+  way === undefined &&
+  does !== "sign_in" &&
+  after === undefined;
 
 /** How a promise must end, when it says so or implies it. */
 export function endOf(promise: CheckPromise): CheckPromise["ends"] {

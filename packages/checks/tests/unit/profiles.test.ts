@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { comparedWithBefore, deriveProfiles, signUpAsks, waysIn } from "../../src/profiles";
+import type { ConfigFacts } from "../../src/configuration";
+import {
+  comparedWithBefore,
+  deriveProfiles,
+  holders,
+  signUpAsks,
+  waysIn,
+} from "../../src/profiles";
 
 describe("deriveProfiles", () => {
   const keys = (methods: { password: boolean; passkey: boolean; passkeyAlone: boolean }) =>
@@ -34,6 +41,38 @@ describe("deriveProfiles", () => {
     expect(
       deriveProfiles({ password: true, passkey: true, passkeyAlone: true }).map((p) => p.phrase),
     ).toEqual(["only a password", "a password and a passkey", "only a passkey"]);
+  });
+});
+
+describe("holders", () => {
+  const schema = (userType: string, method: "password" | "passkey", others: ConfigFacts[] = []) =>
+    ({
+      userType,
+      methods: {
+        password: method === "password",
+        passkey: method === "passkey",
+        passkeyAlone: true,
+      },
+      others,
+    }) as unknown as ConfigFacts;
+  const people = (facts: ConfigFacts, named?: string[]) =>
+    holders(facts, named).map(({ profile, facts: { userType } }) => `${userType} ${profile.key}`);
+
+  it("stands for the people of every schema, by what each lets them hold", () => {
+    const facts = schema("human", "password", [schema("partner", "passkey")]);
+
+    expect(people(facts)).toEqual(["human password", "partner passkey"]);
+  });
+
+  it.each([
+    ["first", schema("human", "password", [schema("partner", "passkey")])],
+    ["second", schema("partner", "passkey", [schema("human", "password")])],
+  ])("adds the people a promise is about to every schema, with its own %s", (_, facts) => {
+    expect(people(facts, ["password"]).sort()).toEqual([
+      "human password",
+      "partner passkey",
+      "partner password",
+    ]);
   });
 });
 

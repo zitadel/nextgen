@@ -18,7 +18,7 @@ const google: ConnectionInfo = {
 const facts: UserFacts = {
   identifier: "email",
   required: new Set(["email"]),
-  passwordMinLength: 15,
+  passwordLength: { min: 15, max: 40 },
   connections: [google],
   properties: new Map([
     ["email", { type: "string", format: "email" }],

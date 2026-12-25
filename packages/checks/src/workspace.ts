@@ -8,6 +8,7 @@ import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 import { externalReferencedFiles } from "./configuration";
 import { IdpDouble } from "./idp";
 import type { CheckTarget, Holds, Person } from "./login";
+import type { LengthBounds } from "./values";
 
 /**
  * What a developer's `.zitadel/` holds besides the configuration, none of
@@ -165,7 +166,7 @@ export class CheckProject {
   async seed(
     person: Person,
     holds: Holds,
-    user: { userType: string; attributes: Record<string, unknown>; passwordMinLength?: number },
+    user: { userType: string; attributes: Record<string, unknown>; passwordLength?: LengthBounds },
   ): Promise<void> {
     const { projectId, origin } = this.target;
     const api = this.api();
@@ -180,7 +181,7 @@ export class CheckProject {
     });
     if (holds.password) {
       await api.setUserPassword(projectId, id, {
-        password: person.givePassword(user.passwordMinLength),
+        password: person.givePassword(user.passwordLength),
       });
     }
     if (holds.passkey) {

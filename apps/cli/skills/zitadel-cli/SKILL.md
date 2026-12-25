@@ -701,9 +701,12 @@ Each invocation prints one JSON object:
   `profile:<objectType>:password`.
   What the project promises lives in `.zitadel/checks.json`, which `deploy`
   ignores; a promise a change removes fails as `promise:<name>` until it is
-  accepted. A promise with `"ends": "refused"` is kept only by a refusal. When
-  a taken name, status 429 or a page that says nothing stopped the person, it is
-  `unverified`: find out why, and do not take it for closed. To close sign-up, set `"open": false` in
+  accepted. A promise with `"ends": "refused"` is kept only by a refusal, of
+  every way to sign up when it names none in `with`. When
+  a taken name, status 429 or a page that is missing, broken or says nothing
+  stopped the person, it is `unverified`: find out why, and do not take it for
+  closed. An app's page has to say so ("Sign-up is closed"), or leave `sign_up`
+  out of `app`. To close sign-up, set `"open": false` in
   `.zitadel/policies/sign_up.json`. Taking `register` out of a flow is not
   enough: its sign-in may still lead to the sign-up steps (`user_not_found`),
   and the sign-in calls still create accounts.

@@ -18,7 +18,7 @@ const facts: UserFacts = {
   required: new Set(["email"]),
   identifier: "email",
   userType: "human-user",
-  passwordMinLength: 12,
+  passwordLength: { min: 12, max: 16 },
   connections: [],
 };
 

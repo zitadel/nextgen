@@ -12,7 +12,9 @@
  * - `early`: lets people in after the password, without the second factor;
  * - `silent`: says nothing when Zitadel refuses somebody;
  * - `crashes`: answers with an error page when Zitadel refuses somebody;
- * - `busy`: takes nobody's sign-up because of the many before it.
+ * - `busy`: takes nobody's sign-up because of the many before it;
+ * - `loading`, `failing`, `missing`: its sign-up page never comes up;
+ * - `halfway`: closes sign-up to passwords, and still takes passkeys.
  */
 import { pbkdf2Sync, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -37,6 +39,14 @@ const WORDS = {
 const REFUSALS = {
   "error.invalid_credentials": "That email or password is not right.",
   "error.unmet_authentication_requirements": "You need a second way to prove it is you.",
+};
+
+/** What there is in place of the sign-up page when it does not come up. */
+const NO_SIGN_UP = {
+  busy: { status: 429, page: "<h1>Slow down</h1><p>That is all we take for now.</p>" },
+  loading: { page: "<h1>Loading…</h1>" },
+  failing: { page: "<h1>Something went wrong</h1><p>Try again later.</p>" },
+  missing: { status: 404, page: "<h1>Not found</h1>" },
 };
 
 /** Call Zitadel for a visitor, with the cookies it set for them. */
@@ -96,14 +106,16 @@ async function goOn(visitor, flow) {
 }
 
 async function submit(visitor, action, more = {}) {
-  const proofs = visitor.flow.step.gates?.signup_pow ? await solve(visitor) : {};
+  // What signs somebody up: the form, or the passkey they made.
+  const makes = action === "submit" || more.challenge_response !== undefined;
+  const proofs = makes && visitor.flow.step.gates?.signup_pow ? await solve(visitor) : {};
   return goOn(
     visitor,
     await call(visitor, "POST", `${project}/flows/${visitor.flow.id}/submit`, {
       action,
       // For a provider, also when a new passkey needs a fresh sign-in there.
       return_target: `${origin}/step`,
-      ...(action === "submit" ? proofs : {}),
+      ...proofs,
       ...more,
     }),
   );
@@ -193,8 +205,8 @@ async function answer(request, visitor) {
       return { page: `<h1>Your account</h1><p>${visitor.email ?? "Sign in to see it."}</p>` };
     case "GET /sign-in":
     case "GET /sign-up": {
-      if (mistake === "busy" && path === "/sign-up") {
-        return { status: 429, page: "<h1>Slow down</h1><p>That is all we take for now.</p>" };
+      if (path === "/sign-up" && NO_SIGN_UP[mistake]) {
+        return NO_SIGN_UP[mistake];
       }
       visitor.cookies.clear();
       const purpose = path === "/sign-up" ? "register" : "login";
@@ -215,6 +227,11 @@ async function answer(request, visitor) {
         return { status: 400, page: "<h1>No robots, please</h1>" };
       }
       visitor.typed = values.email ?? visitor.typed;
+      const { step } = visitor.flow;
+      if (mistake === "halfway" && step.purpose === "register" && action === "submit") {
+        step.error = "Password registration is disabled.";
+        return { to: "/step" };
+      }
       if (mistake === "trusts") {
         visitor.email = visitor.typed;
         return { to: "/" };

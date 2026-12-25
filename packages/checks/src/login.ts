@@ -64,7 +64,7 @@ export type Walk = (
 /** What a configuration says about the people who sign in under it. */
 export type UserFacts = Pick<
   ConfigFacts,
-  "properties" | "required" | "identifier" | "userType" | "passwordMinLength" | "connections"
+  "properties" | "required" | "identifier" | "userType" | "passwordLength" | "connections"
 >;
 
 /** A credential a person can hold and a step can ask for. */
