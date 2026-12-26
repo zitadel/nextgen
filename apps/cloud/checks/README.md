@@ -19,6 +19,11 @@ and whether the people who signed up before the change still get in.
   `go test ./internal/bootstrap/platform -run TestCloudChecksReadWhatThePlatformProjectDeploys -update`
   in `apps/api`. The launcher's `TestTheCloudsChecksAdmitTheClientDocumentHostsTheLauncherNames`
   keeps `policies/client_admission.json` on the hosts the launcher names.
+- The people the checks send are throwaway ones they sign up themselves, who can
+  add a passkey when the sign-in asks for one. The root account cannot: only
+  configuration sets its credentials. `TestRootAccountSignsInToThePlatformProject`
+  (`apps/api/internal/api/integration_test`) signs in as a root account that holds
+  a password and nothing else, and fails when a change locks it out.
 - CI runs the checks as `@zitadel/cloud#test:checks` against the pull
   request's base: people sign up under the base's sign-in first, then the
   change applies, then the base again (`--revert`).
