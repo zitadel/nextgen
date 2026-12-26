@@ -41,7 +41,7 @@ const (
 	ProjectDomainStatusVerified ProjectDomainStatus = "verified"
 )
 
-// ProjectDomain is a hostname a project serves its login on (ADR 103).
+// ProjectDomain is a hostname a project serves its login on (ADR 104).
 type ProjectDomain struct {
 	ProjectID string
 	ID        string

@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -52,4 +53,26 @@ func TestBuildHTTPMuxAnswersAPathNothingServes(t *testing.T) {
 		assert.JSONEq(t, `{"code":"req.not_found","message":"No API operation matches this path."}`, envelope.Body.String(), path)
 		assert.Empty(t, envelope.Header().Get("Deprecation"), path)
 	}
+}
+
+func TestBuildHTTPMuxReadsNoMoreThanTheLargestRequest(t *testing.T) {
+	apiServers, err := api.NewServers(oasapi.UnimplementedHandler{}, api.NewSecurityHandler(nil),
+		apiServerOptions(muxTracerProvider, noop.NewMeterProvider(), consoleLink("/console"), 0)...)
+	require.NoError(t, err)
+	mux, err := buildHTTPMux(ServerConfig{}, idgen.NewULID(), apiServers, idpCallbackEcho(), nil, nil, nil, nil, nil)
+	require.NoError(t, err)
+
+	createProject := func(length int) *httptest.ResponseRecorder {
+		body := `{"name":"` + strings.Repeat("a", length-len(`{"name":""}`)) + `"}`
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/projects", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, r)
+		return rec
+	}
+
+	assert.NotEqual(t, http.StatusRequestEntityTooLarge, createProject(maxRequestBody).Code)
+	refused := createProject(maxRequestBody + 1)
+	assert.Equal(t, http.StatusRequestEntityTooLarge, refused.Code)
+	assert.JSONEq(t, `{"code":"req.too_large","message":"The body of the request is too large. It can have at most 4194304 bytes."}`, refused.Body.String())
 }

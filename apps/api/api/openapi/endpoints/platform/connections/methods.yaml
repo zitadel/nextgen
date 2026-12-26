@@ -298,6 +298,8 @@ post:
       $ref: ../../connections/errors/publishConnection-not-found.yaml
     '409':
       $ref: ../../connections/errors/publishConnection-conflict.yaml
+    '413':
+      $ref: ../../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

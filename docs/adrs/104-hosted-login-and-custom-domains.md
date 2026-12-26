@@ -1,4 +1,4 @@
-# ADR 103: A Hosted Login and Custom Domains per Project
+# ADR 104: A Hosted Login and Custom Domains per Project
 
 > **Status:** Proposed
 > **Date:** 2026-12-25

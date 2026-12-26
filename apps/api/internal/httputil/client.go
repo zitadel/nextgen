@@ -20,33 +20,48 @@ import (
 )
 
 // DefaultDenyList blocks loopback, private, link-local (cloud metadata),
-// carrier-grade NAT, benchmark, and unspecified ranges, IPv4 and IPv6, plus
-// the "localhost" hostname and the deprecated IPv4-embedding transition
-// prefixes (6to4, Teredo, local-use NAT64). A superset of zitadel/zitadel's
-// HTTPClient.DenyList (GHSA-29jh-8cfq-rr8x). The well-known NAT64 prefix
-// 64:ff9b::/96 is deliberately absent: on DNS64/NAT64 networks every public
-// IPv4 destination appears inside it, so instead the checker evaluates the
-// embedded IPv4 address against these rules (see expandEmbeddedIPv4). The
-// hostname entry is belt-and-braces for the URL layer; the CIDRs are what
-// block at dial time, where every name is already resolved — do not remove
-// one because the other looks equivalent.
+// carrier-grade NAT, benchmark, documentation, multicast, reserved, and
+// unspecified ranges, IPv4 and IPv6, plus the "localhost" hostname and the
+// deprecated IPv4-embedding transition prefixes (6to4, Teredo, local-use
+// NAT64). A superset of zitadel/zitadel's HTTPClient.DenyList
+// (GHSA-29jh-8cfq-rr8x). The well-known NAT64 prefix 64:ff9b::/96 is
+// deliberately absent: on DNS64/NAT64 networks every public IPv4 destination
+// appears inside it, so instead the checker evaluates the embedded IPv4
+// address against these rules (see expandEmbeddedIPv4). The hostname entry is
+// belt-and-braces for the URL layer; the CIDRs are what block at dial time,
+// where every name is already resolved — do not remove one because the other
+// looks equivalent.
 var DefaultDenyList = []string{
 	"localhost",
-	"0.0.0.0/8",      // unspecified IPv4 range / local network routing trick protection
-	"10.0.0.0/8",     // class A private networks
-	"100.64.0.0/10",  // carrier-grade NAT space
-	"127.0.0.0/8",    // IPv4 loopback
-	"169.254.0.0/16", // link-local, covers cloud metadata endpoints like 169.254.169.254
-	"172.16.0.0/12",  // class B private networks
-	"192.168.0.0/16", // class C private networks
-	"198.18.0.0/15",  // benchmark / inter-network testing
-	"::/128",         // unspecified IPv6 address
-	"::1/128",        // IPv6 loopback
-	"fc00::/7",       // unique local addresses, IPv6 private equivalent
-	"fe80::/10",      // IPv6 link-local, metadata equivalent
-	"64:ff9b:1::/48", // local-use NAT64 (RFC 8215), operator-internal translation
-	"2002::/16",      // 6to4 transition (deprecated), embeds an IPv4 target
-	"2001::/32",      // Teredo transition (deprecated), embeds an IPv4 target
+	"0.0.0.0/8",       // unspecified IPv4 range / local network routing trick protection
+	"10.0.0.0/8",      // class A private networks
+	"100.64.0.0/10",   // carrier-grade NAT space
+	"127.0.0.0/8",     // IPv4 loopback
+	"169.254.0.0/16",  // link-local, covers cloud metadata endpoints like 169.254.169.254
+	"172.16.0.0/12",   // class B private networks
+	"192.0.0.0/24",    // IETF protocol assignments
+	"192.0.2.0/24",    // documentation
+	"192.88.99.0/24",  // 6to4 relay (deprecated)
+	"192.168.0.0/16",  // class C private networks
+	"198.18.0.0/15",   // benchmark / inter-network testing
+	"198.51.100.0/24", // documentation
+	"203.0.113.0/24",  // documentation
+	"224.0.0.0/4",     // multicast
+	"240.0.0.0/4",     // reserved, which some networks use as private space, and broadcast
+	"::/128",          // unspecified IPv6 address
+	"::1/128",         // IPv6 loopback
+	"100::/64",        // discard-only
+	"2001:2::/48",     // benchmark
+	"2001:db8::/32",   // documentation
+	"3fff::/20",       // documentation
+	"5f00::/16",       // segment routing, operator-internal
+	"fc00::/7",        // unique local addresses, IPv6 private equivalent
+	"fe80::/10",       // IPv6 link-local, metadata equivalent
+	"fec0::/10",       // site-local (deprecated), the private range before fc00::/7
+	"ff00::/8",        // IPv6 multicast
+	"64:ff9b:1::/48",  // local-use NAT64 (RFC 8215), operator-internal translation
+	"2002::/16",       // 6to4 transition (deprecated), embeds an IPv4 target
+	"2001::/32",       // Teredo transition (deprecated), embeds an IPv4 target
 }
 
 var (

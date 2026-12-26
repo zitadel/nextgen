@@ -22,7 +22,7 @@ const (
 )
 
 // ProjectDomainService manages the hostnames a project serves its login on
-// (ADR 103).
+// (ADR 104).
 type ProjectDomainService interface {
 	// Add stores a pending domain. A hostname the project already has is
 	// answered as it is stored.

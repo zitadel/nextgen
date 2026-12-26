@@ -316,7 +316,10 @@ into a **RequestContext** middleware:
   headers. That is observed requestor context for **export-time SIEM join** on
   `request_id`. Live bot/fraud decisions stay
   [ADR 019](019-captcha-gate-and-bot-signals.md); do not read event metadata as
-  a risk-evaluator signal. Path B metadata stays `{}`.
+  a risk-evaluator signal. Path B metadata stays `{}`. When an application's
+  server makes a sign-in call, the visitor it named is in `metadata.visitor`,
+  a claim and not observed
+  ([ADR 103 §2](103-sign-in-calls-for-an-app-drawn-login.md)).
 - Response header `X-Request-Id` echoes the assigned `request_id`.
 
 **Durability (batched insert, DB clock):** Request-wide events are **not**

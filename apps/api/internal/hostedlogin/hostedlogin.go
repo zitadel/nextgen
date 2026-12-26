@@ -1,5 +1,5 @@
 // Package hostedlogin serves a project's login on the project's own hostname
-// (ADR 103): the page itself, and in front of the server's mux the rule that
+// (ADR 104): the page itself, and in front of the server's mux the rule that
 // nothing but the login answers there.
 package hostedlogin
 

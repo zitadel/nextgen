@@ -4,7 +4,7 @@ get:
   x-zitadel-availability: project
   summary: List a project's custom domains
   description: |
-    Lists the project's custom domains, oldest first by `created_at`.
+    Lists the project's custom domains, oldest first.
 
     Pending and verified domains are both listed; `status` says which one is
     which. Each comes with the DNS records that prove it.
@@ -104,6 +104,8 @@ post:
       $ref: errors/addProjectDomain-not-found.yaml
     '409':
       $ref: errors/addProjectDomain-conflict.yaml
+    '413':
+      $ref: ../../../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

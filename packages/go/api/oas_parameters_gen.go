@@ -252,6 +252,20 @@ type CreateSessionParams struct {
 	ProjectID ProjectID
 }
 
+// CreateSignInParams is parameters of createSignIn operation.
+type CreateSignInParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// CreateSignUpParams is parameters of createSignUp operation.
+type CreateSignUpParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // CreateTeamParams is parameters of createTeam operation.
 type CreateTeamParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -882,8 +896,7 @@ type GetProjectDomainParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The domain ID (`dom_<opaque>`): the `id` that `listProjectDomains`
-	// (`GET /projects/{project_id}/domains`) lists.
+	// The domain ID: the `id` that `listProjectDomains` (`GET /projects/{project_id}/domains`) lists.
 	DomainID DomainID
 }
 
@@ -1867,8 +1880,7 @@ type RemoveProjectDomainParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The domain ID (`dom_<opaque>`): the `id` that `listProjectDomains`
-	// (`GET /projects/{project_id}/domains`) lists.
+	// The domain ID: the `id` that `listProjectDomains` (`GET /projects/{project_id}/domains`) lists.
 	DomainID DomainID
 }
 
@@ -2210,7 +2222,15 @@ type VerifyProjectDomainParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The domain ID (`dom_<opaque>`): the `id` that `listProjectDomains`
-	// (`GET /projects/{project_id}/domains`) lists.
+	// The domain ID: the `id` that `listProjectDomains` (`GET /projects/{project_id}/domains`) lists.
 	DomainID DomainID
+}
+
+// VerifySignInParams is parameters of verifySignIn operation.
+type VerifySignInParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
+	AttemptID AttemptID
 }

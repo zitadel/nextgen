@@ -142,6 +142,12 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateSessionOperation: []string{
 		"session.write",
 	},
+	CreateSignInOperation: []string{
+		"auth_attempt.write",
+	},
+	CreateSignUpOperation: []string{
+		"auth_attempt.write",
+	},
 	CreateTeamOperation: []string{
 		"team.write",
 	},
@@ -691,6 +697,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	VerifyProjectDomainOperation: []string{
 		"domain.write",
+	},
+	VerifySignInOperation: []string{
+		"auth_attempt.write",
 	},
 }
 

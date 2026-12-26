@@ -30,6 +30,10 @@
       "description": "Flow definitions are templates for user journeys such as sign-in,\nregistration and recovery. These operations create, list and read them;\neach create publishes a new revision under the flow's name.\n"
     },
     {
+      "name": "Sign In",
+      "description": "Sign people in and up from a login you draw yourself, in any language. Your\nserver sends what the person typed; Zitadel applies the project's rules and\nanswers with a session or with what is still missing.\n"
+    },
+    {
       "name": "Authentication Attempts",
       "description": "An authentication attempt is one sign-in round, and it expires 15 minutes\nafter creation. These operations create an attempt, issue challenges,\nverify proofs and create the handoff token that the session exchange takes.\n"
     },
@@ -321,6 +325,9 @@
             "$ref": "#/components/responses/createUser-conflict",
             "description": "A user already exists with one of the unique values. For example, when\nthe schema marks `email` as unique across the team, only one user can\nhave a given `email` attribute.\n\n`details.details.fields` names the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault.\n\nOne case is recoverable: the user was created but the server could not\nread it back to answer with. The body then carries the created user's\nID in `details.user_id`. Fetch that user by ID with `getUser` (`GET /users/{user_id}`).\nRepeating the create would conflict with the user that already exists.\n"
@@ -406,6 +413,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryUsers-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -579,6 +589,9 @@
           "409": {
             "$ref": "#/components/responses/updateUser-conflict",
             "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, as on create, with\n`details.details.fields` naming the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named. Concurrent writes answer\n`user.conflict`; send the patch again.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -1050,6 +1063,9 @@
           "409": {
             "$ref": "#/components/responses/createUserPasskeyRegistration-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -1140,6 +1156,9 @@
           },
           "409": {
             "$ref": "#/components/responses/completeUserPasskeyRegistration-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -1323,6 +1342,9 @@
           },
           "409": {
             "$ref": "#/components/responses/setUserPassword-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -1595,6 +1617,9 @@
           "409": {
             "$ref": "#/components/responses/updateMyUser-conflict",
             "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, with\n`details.details.fields` naming the attributes whose value is taken,\nsuch as `attributes.email`. The user holding the value is not named.\nSend a different value for each attribute named. After a concurrent-write\nconflict, send the patch again.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2225,6 +2250,9 @@
           "404": {
             "$ref": "#/components/responses/updateMyPasskey-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -2316,6 +2344,9 @@
             "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -2399,6 +2430,9 @@
           "409": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
@@ -2582,6 +2616,9 @@
           "403": {
             "$ref": "#/components/responses/createMyPersonalAccessToken-forbidden",
             "description": "`auth.scope_insufficient`: the token was not issued with\n`personal_access_token.create`. `auth.csrf_invalid`: the request did\nnot carry the session's CSRF token. `tkn.pat_owner_not_platform`: the\nperson is not homed in the platform project, so cannot hold a\npersonal access token. `tkn.pat_sign_in_required`: sign in again,\nthen repeat the request. The `reason` in the error's details says\nwhy: `sign_in_too_old`, the session's last sign-in is longer ago than\n`max_age_seconds`; or `password_set_after_sign_in`, the session the\ncookie or the access token belongs to signed in before the person's\ncurrent password was set.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/createMyPersonalAccessToken-internal-server-error"
@@ -2989,6 +3026,9 @@
             "$ref": "#/components/responses/createPlatformAdmin-conflict",
             "description": "The user is not active."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -3215,6 +3255,9 @@
           },
           "409": {
             "$ref": "#/components/responses/setPlatformTeamRole-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -3646,6 +3689,9 @@
             "$ref": "#/components/responses/createFlow-conflict",
             "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), the\nrequest needs a primary deployment and the project has none\n(`rel.no_default`), or the release of that deployment is revoked\n(`rel.revoked`).\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/createFlow-internal-server-error"
           },
@@ -3930,6 +3976,9 @@
             "$ref": "#/components/responses/submitFlowStep-conflict",
             "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
             "headers": {
@@ -3967,13 +4016,277 @@
         }
       }
     },
+    "/projects/{project_id}/sign_ins": {
+      "post": {
+        "operationId": "createSignIn",
+        "x-zitadel-availability": "project",
+        "x-zitadel-plane": "app",
+        "x-zitadel-returns-secret": true,
+        "summary": "Sign a person in from your own login",
+        "description": "Starts a sign-in from a login page you draw yourself, and checks the password\nwhen you send one. With a correct password and no second factor required,\nthis one call returns the session.\n\nCall it from your server with the project secret. A wrong password and an\nunknown login name answer the same `403` with `sign_in.refused`.\n\nWhen `state` is `in_progress`, continue with `verifySignIn`\n(`POST /sign_ins/{attempt_id}/verify`).\n",
+        "tags": [
+          "Sign In"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "auth_attempt.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-sign-in-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the sign-in stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sign-in-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createSignIn-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/createSignIn-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createSignIn-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createSignIn-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
+          "429": {
+            "$ref": "#/components/responses/createSignIn-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/createSignIn-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/sign_ins/{attempt_id}/verify": {
+      "post": {
+        "operationId": "verifySignIn",
+        "x-zitadel-availability": "project",
+        "x-zitadel-plane": "app",
+        "x-zitadel-returns-secret": true,
+        "summary": "Continue a sign-in with the next proof",
+        "description": "Checks the next proof of a sign-in in progress: a password, or the browser's\nanswer to the passkey `options` the sign-in returned last. For a sign-up\nwithout a password, that answer creates the account. Without a proof, it\nanswers where the sign-in stands, with fresh `options`.\n",
+        "tags": [
+          "Sign In"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "auth_attempt.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/attempt-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/verify-sign-in-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the sign-in stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sign-in-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/verifySignIn-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/verifySignIn-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/verifySignIn-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/verifySignIn-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
+          "429": {
+            "$ref": "#/components/responses/verifySignIn-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/verifySignIn-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/sign_ups": {
+      "post": {
+        "operationId": "createSignUp",
+        "x-zitadel-availability": "project",
+        "x-zitadel-plane": "app",
+        "x-zitadel-returns-secret": true,
+        "summary": "Create an account from your own sign-up page",
+        "description": "Creates an account for a stranger and signs them in. Use `createUser`\n(`POST /users`) for people your application already knows.\n\nCall it without `attributes` before you draw the page. It creates no account\nand answers what the project asks for: the `actions` to offer and the\n`captcha`. Then send what the person entered, with the `attempt_id` of that\nanswer.\n\nWith a `password`, this call creates the account. Without one, it answers the\naction `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`)\ncreates the account together with the passkey the person set up.\n\nThe project's `sign_up` policy decides whether sign-up is open and which\ncaptcha applies. A closed sign-up answers `403` with `sign_up.closed`. A\nsolved captcha is good for one try, also when the sign-up then fails, so ask\nagain before a retry. One that was not solved answers `403` with\n`sign_up.captcha_refused`.\n\nCall it from your server with the project secret.\n",
+        "tags": [
+          "Sign In"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "auth_attempt.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/create-sign-up-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the sign-in stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sign-in-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createSignUp-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/createSignUp-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createSignUp-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createSignUp-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
+          "429": {
+            "$ref": "#/components/responses/createSignUp-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/createSignUp-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{project_id}/auth_attempts": {
       "post": {
         "operationId": "createAuthAttempt",
         "x-zitadel-availability": "both",
         "x-zitadel-plane": "app",
         "summary": "Create an authentication attempt",
-        "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays\n   `in_progress` after a verified password, passkey or external sign-in, `required_factors` names the methods that can complete it.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n",
+        "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays\n   `in_progress` after a verified password, passkey or external sign-in, `required_factors` names the methods that can complete it.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nMake the calls up to the handoff from your server: they take only the project\nsecret, and answer the publishable key with `401`. `exchangeHandoff` takes\neither key.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -4026,6 +4339,9 @@
           "409": {
             "$ref": "#/components/responses/createAuthAttempt-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/createAuthAttempt-internal-server-error"
           },
@@ -4054,7 +4370,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-plane": "app",
         "summary": "Get an authentication attempt by ID",
-        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nUse it to poll during long-running factor verifications, for example waiting\nfor a federated identity provider (IdP) callback or a device flow.\n",
+        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nAn attempt that a login flow opened answers `404`: the flow completes it\nitself.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -4179,6 +4495,9 @@
           "409": {
             "$ref": "#/components/responses/createAuthAttemptChallenge-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -4269,6 +4588,9 @@
           "409": {
             "$ref": "#/components/responses/verifyAuthAttemptChallenge-conflict",
             "description": "The proof was rejected (`att.proof_rejected`). Check it and try again.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -4436,6 +4758,9 @@
           "409": {
             "$ref": "#/components/responses/createProject-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
             "content": {
@@ -4521,6 +4846,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryProjects-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -4685,6 +5013,9 @@
           "404": {
             "$ref": "#/components/responses/updateProject-not-found",
             "description": "Project not found."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -5151,6 +5482,9 @@
               }
             }
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "429": {
             "description": "Too many requests. Completion is rate-limited so a guessed\n`challenge_id` cannot be brute-forced. Wait and retry.\n",
             "content": {
@@ -5306,6 +5640,9 @@
           "409": {
             "$ref": "#/components/responses/addProjectOrigin-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -5390,6 +5727,9 @@
           "404": {
             "$ref": "#/components/responses/removeProjectOrigin-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -5418,7 +5758,7 @@
         "x-zitadel-cli": "domain list",
         "x-zitadel-availability": "project",
         "summary": "List a project's custom domains",
-        "description": "Lists the project's custom domains, oldest first by `created_at`.\n\nPending and verified domains are both listed; `status` says which one is\nwhich. Each comes with the DNS records that prove it.\n",
+        "description": "Lists the project's custom domains, oldest first.\n\nPending and verified domains are both listed; `status` says which one is\nwhich. Each comes with the DNS records that prove it.\n",
         "tags": [
           "Projects"
         ],
@@ -5547,6 +5887,9 @@
           },
           "409": {
             "$ref": "#/components/responses/addProjectDomain-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -5934,6 +6277,9 @@
           "404": {
             "$ref": "#/components/responses/removeProjectPreview-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -5963,7 +6309,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Create an anonymous session",
-        "description": "Creates an anonymous session with no user and no factors (`state: building`).\n\nA session is the durable record of a signed-in user. This call is optional: an\nauthentication attempt creates a session implicitly if none is provided.\nCreate one explicitly when you want to:\n\n- Pre-allocate a `session_id` before the user is known, so device and telemetry signals\n  can be correlated with the eventual authenticated session from the start.\n- Track anonymous state (bot detection, device fingerprint) that survives until authentication.\n\nThe session belongs to the project of the project secret. A `project_id` that\nnames another project answers `403` with `proj.mismatch` and creates nothing:\nsend the credential's own project.\n\nCreating a session runs on the project credential (`session.write`). The returned\n`session_token` is a session credential for the end-user client, not a\nmanagement scope. It is delivered as the `__Host-zitadel_session` cookie\n(`zitadel_session` over plain http to a loopback host) and authorises the\nself-service operations `GET /sessions/me` and `DELETE /sessions/me`\n(`sessionCookie` scheme). The by-id operations `GET /sessions/{session_id}`\nand `DELETE /sessions/{session_id}` are operator endpoints and require\n`session.read` / `session.delete` instead.\n\nThe `session_token` is superseded when a handoff exchange completes. Clients\nmust replace it at that point.\n\nAnonymous sessions expire after 10 minutes. The lifetime resets to the\nconfigured full session lifetime when a completing authentication attempt\nwrites the first authentication factor.\n",
+        "description": "Creates an anonymous session with no user and no factors (`state: building`).\n\nA session is the durable record of a signed-in user. This call is optional: an\nauthentication attempt creates a session implicitly if none is provided.\nCreate one explicitly when you want to:\n\n- Pre-allocate a `session_id` before the user is known, so device and telemetry signals\n  can be correlated with the eventual authenticated session from the start.\n- Track anonymous state (bot detection, device fingerprint) that survives until authentication.\n\nThe call runs on your server: it takes the project secret, and answers the\npublishable key with `401`.\n\nThe session belongs to the project of the project secret. A `project_id` that\nnames another project answers `403` with `proj.mismatch` and creates nothing:\nsend the credential's own project.\n\nCreating a session runs on the project credential (`session.write`). The returned\n`session_token` is a session credential for the end-user client, not a\nmanagement scope. It is delivered as the `__Host-zitadel_session` cookie\n(`zitadel_session` over plain http to a loopback host) and authorises the\nself-service operations `GET /sessions/me` and `DELETE /sessions/me`\n(`sessionCookie` scheme). The by-id operations `GET /sessions/{session_id}`\nand `DELETE /sessions/{session_id}` are operator endpoints and require\n`session.read` / `session.delete` instead.\n\nThe `session_token` is superseded when a handoff exchange completes. Clients\nmust replace it at that point.\n\nAnonymous sessions expire after 10 minutes. The lifetime resets to the\nconfigured full session lifetime when a completing authentication attempt\nwrites the first authentication factor.\n",
         "tags": [
           "Sessions"
         ],
@@ -6014,6 +6360,9 @@
           },
           "403": {
             "$ref": "#/components/responses/createSession-forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/createSession-internal-server-error"
@@ -6096,6 +6445,9 @@
           },
           "404": {
             "$ref": "#/components/responses/querySessions-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -6190,6 +6542,9 @@
           "409": {
             "$ref": "#/components/responses/exchangeHandoff-conflict",
             "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), or the\nrelease of that deployment is revoked (`rel.revoked`). For\n`rel.not_deployed`, run `zitadel deploy` and retry.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/exchangeHandoff-internal-server-error"
@@ -6870,6 +7225,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishSchema-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -7728,6 +8086,9 @@
           "409": {
             "$ref": "#/components/responses/publishFlowDefinition-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/publishFlowDefinition-internal-server-error"
           },
@@ -7957,7 +8318,7 @@
         "x-zitadel-cli": "team create",
         "x-zitadel-availability": "both",
         "summary": "Create a team",
-        "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet, with one exception: on the platform project,\na person signed in to it creates a team without a role there and becomes\nits first member and its admin. Such a person is refused with `403\nteam.permission_denied`, reason `team_limit`, once they are a member of\n50 teams of the platform project, and a name of the form the server gives\na personal team is refused with `400 team.name_invalid`.\n",
+        "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet, with one exception: on the platform project,\na person signed in to it creates a team without a role there and becomes\nits first member and its admin. Such a person is refused with `403\nteam.permission_denied`, reason `team_limit`, once they are the admin of\n50 teams of the platform project, and a name of the form the server gives\na personal team is refused with `400 team.name_invalid`.\n",
         "tags": [
           "Teams"
         ],
@@ -8016,6 +8377,9 @@
           "409": {
             "$ref": "#/components/responses/createTeam-conflict",
             "description": "A team with the given name already exists in this project. Choose\nanother name.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -8112,6 +8476,9 @@
           "404": {
             "$ref": "#/components/responses/queryTeams-not-found",
             "description": "Project not found."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -8356,6 +8723,9 @@
             "$ref": "#/components/responses/updateTeam-conflict",
             "description": "A team with the same name already exists."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -8447,6 +8817,9 @@
           "409": {
             "$ref": "#/components/responses/createTeamMembership-conflict",
             "description": "The user is not active."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8619,6 +8992,9 @@
             "$ref": "#/components/responses/search-not-found",
             "description": "Project not found."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -8695,6 +9071,9 @@
           },
           "404": {
             "$ref": "#/components/responses/publishBranding-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -9273,6 +9652,9 @@
           "409": {
             "$ref": "#/components/responses/publishConnection-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -9511,6 +9893,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryConnections-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -10161,6 +10546,9 @@
             "$ref": "#/components/responses/publishApplication-conflict",
             "description": "A `client_id` in the document is held, or was once held, by another\nclient of the project (`app.client_id_taken`). Pick another\nid, or leave it out so the server generates one.\n\nOr another revision of the same application was created at the same\ninstant (`app.revision_conflict`). Send the document again.\n\nOr a release declares the application (`app.declared`). Change its\nfile under `.zitadel/applications/` and deploy.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "422": {
             "$ref": "#/components/responses/publishApplication-unprocessable-entity",
             "description": "The `Idempotency-Key` was sent before with another body\n(`app.idempotency_key_reused`). Send the first body again, or use a\nnew key.\n"
@@ -10371,6 +10759,9 @@
           "404": {
             "$ref": "#/components/responses/queryApplications-not-found",
             "description": "Project not found."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -10598,6 +10989,9 @@
           "409": {
             "$ref": "#/components/responses/rotateApplicationClientSecret-conflict",
             "description": "A release declares the application (`app.declared`). Set a new value\nfor the variable its client's `secret` names, then deploy.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -10938,6 +11332,9 @@
           "409": {
             "$ref": "#/components/responses/publishPolicy-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -11135,6 +11532,9 @@
           },
           "404": {
             "$ref": "#/components/responses/evaluatePolicy-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11568,6 +11968,9 @@
           },
           "409": {
             "$ref": "#/components/responses/createRelease-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -12112,6 +12515,9 @@
           "409": {
             "$ref": "#/components/responses/buildRelease-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/buildRelease-internal-server-error"
           },
@@ -12517,6 +12923,9 @@
             "$ref": "#/components/responses/createRoleAssignment-conflict",
             "description": "An unrevoked role assignment with this principal and role already\nexists on the project. Identifier create answers 202 instead. Revoke\nthe existing role assignment first if you need to replace it.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
             "content": {
@@ -12611,6 +13020,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryRoleAssignments-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -12850,6 +13262,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryDelegations-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -13125,6 +13540,9 @@
             "$ref": "#/components/responses/createInvitation-conflict",
             "description": "The project cannot accept invitations yet (unclaimed), the pending\ninvitation cap was reached, or the server has no platform project.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/createInvitation-internal-server-error"
           },
@@ -13332,6 +13750,9 @@
             "$ref": "#/components/responses/lookupInvitation-not-found",
             "description": "Unknown or finished invitation token."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -13415,6 +13836,9 @@
             "$ref": "#/components/responses/acceptInvitation-conflict",
             "description": "The user already has access to the project (`inv.already_member`,\nwith their strongest role as `details.details.role`; the\ninvitation stays pending), the project is unclaimed, or the server has\nno platform project.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -13497,6 +13921,9 @@
           "409": {
             "$ref": "#/components/responses/rejectInvitation-conflict",
             "description": "The user already has access to the project (`inv.already_member`,\nwith their strongest role as `details.details.role`); the\ninvitation stays pending.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -13669,9 +14096,9 @@
         "operationId": "listEvents",
         "x-zitadel-cli": "event list",
         "x-zitadel-availability": "both",
-        "x-zitadel-agent-note": "To read one sign-in, filter by the `correlation_id` of any of its events: it starts with `auth.request.created` or `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only `request.api` events carry the caller's IP and user agent, in `metadata.client`.",
+        "x-zitadel-agent-note": "To read one sign-in, filter by the `correlation_id` of any of its events: it starts with `auth.request.created` or `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only `request.api` events carry the caller's IP and user agent, in `metadata.client`, and the visitor a sign-in call named, in `metadata.visitor`.",
         "summary": "List events",
-        "description": "Lists a project's audit events, newest first. Pass `order=asc` for oldest\nfirst. Requires `events.read`.\n\nA project that is not claimed yet returns an empty list: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform admins read them from the start.\n\nTeam-scoped credentials see only the events whose `team_id` matches the\ncredential's team. Team-scoped credentials are not issued today.\n\nEach item carries an `event_type` that says which type of event it is, and\nthe matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).\n\nOne sign-in writes several events, which share a `correlation_id`: filter\nby it to read that sign-in. It starts with `auth.request.created` or\n`auth.attempt.created`, a failed check is `auth.check.failed`, and it ends\nwith `session.established` or `auth.token.issued`. Only `request.api`\nevents carry the caller's IP address and user agent, in `metadata.client`.\n\nFilters combine. These are answered from an index and fill their pages: no\nfilter, `category`, `event_type`, `status_class`, `operation_id` with or\nwithout `status_class`, `request_id`, `flow_id`, `correlation_id`, and `session_id`,\n`entity_id`, `user_id`, `actor_id` or `entity_type` with or without\n`category`, each with or without the time bounds. Any other filter or combination is\nmatched event by event, over at most a few thousand events per request.\nSuch a page can hold fewer events than `limit`, or none, and still carry\n`next_page_token`: keep passing the token until a response has none.\n",
+        "description": "Lists a project's audit events, newest first. Pass `order=asc` for oldest\nfirst. Requires `events.read`.\n\nA project that is not claimed yet returns an empty list: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform admins read them from the start.\n\nTeam-scoped credentials see only the events whose `team_id` matches the\ncredential's team. Team-scoped credentials are not issued today.\n\nEach item carries an `event_type` that says which type of event it is, and\nthe matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).\n\nOne sign-in writes several events, which share a `correlation_id`: filter\nby it to read that sign-in. It starts with `auth.request.created` or\n`auth.attempt.created`, a failed check is `auth.check.failed`, and it ends\nwith `session.established` or `auth.token.issued`. Only `request.api`\nevents carry the caller's IP address and user agent, in `metadata.client`.\nWhen an app's server makes a sign-in call, the visitor it named is in\n`metadata.visitor`.\n\nFilters combine. These are answered from an index and fill their pages: no\nfilter, `category`, `event_type`, `status_class`, `operation_id` with or\nwithout `status_class`, `request_id`, `flow_id`, `correlation_id`, and `session_id`,\n`entity_id`, `user_id`, `actor_id` or `entity_type` with or without\n`category`, each with or without the time bounds. Any other filter or combination is\nmatched event by event, over at most a few thousand events per request.\nSuch a page can hold fewer events than `limit`, or none, and still carry\n`next_page_token`: keep passing the token until a response has none.\n",
         "tags": [
           "Events"
         ],
@@ -14153,6 +14580,9 @@
           "404": {
             "$ref": "#/components/responses/setVariables-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/setVariables-internal-server-error"
           },
@@ -14590,6 +15020,9 @@
                 }
               }
             }
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/createDeployment-internal-server-error"
@@ -15188,6 +15621,9 @@
               }
             }
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/rollbackDeployment-internal-server-error"
           },
@@ -15359,6 +15795,9 @@
             "$ref": "#/components/responses/createUser-conflict",
             "description": "A user already exists with one of the unique values. For example, when\nthe schema marks `email` as unique across the team, only one user can\nhave a given `email` attribute.\n\n`details.details.fields` names the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault.\n\nOne case is recoverable: the user was created but the server could not\nread it back to answer with. The body then carries the created user's\nID in `details.user_id`. Fetch that user by ID with `getUser` (`GET /users/{user_id}`).\nRepeating the create would conflict with the user that already exists.\n"
@@ -15440,6 +15879,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryUsers-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -15609,6 +16051,9 @@
           "409": {
             "$ref": "#/components/responses/updateUser-conflict",
             "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, as on create, with\n`details.details.fields` naming the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named. Concurrent writes answer\n`user.conflict`; send the patch again.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -16068,6 +16513,9 @@
           "409": {
             "$ref": "#/components/responses/createUserPasskeyRegistration-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -16156,6 +16604,9 @@
           },
           "409": {
             "$ref": "#/components/responses/completeUserPasskeyRegistration-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -16335,6 +16786,9 @@
           },
           "409": {
             "$ref": "#/components/responses/setUserPassword-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -16597,6 +17051,9 @@
           "409": {
             "$ref": "#/components/responses/updateMyUser-conflict",
             "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, with\n`details.details.fields` naming the attributes whose value is taken,\nsuch as `attributes.email`. The user holding the value is not named.\nSend a different value for each attribute named. After a concurrent-write\nconflict, send the patch again.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -17209,6 +17666,9 @@
           "404": {
             "$ref": "#/components/responses/updateMyPasskey-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -17298,6 +17758,9 @@
             "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -17379,6 +17842,9 @@
           "409": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
@@ -17812,6 +18278,9 @@
             "$ref": "#/components/responses/createFlow-conflict",
             "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), the\nrequest needs a primary deployment and the project has none\n(`rel.no_default`), or the release of that deployment is revoked\n(`rel.revoked`).\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/createFlow-internal-server-error"
           },
@@ -18092,6 +18561,9 @@
             "$ref": "#/components/responses/submitFlowStep-conflict",
             "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
             "headers": {
@@ -18136,7 +18608,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-plane": "app",
         "summary": "Create an authentication attempt on the platform",
-        "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays\n   `in_progress` after a verified password, passkey or external sign-in, `required_factors` names the methods that can complete it.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n\nThe platform's own `createAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays\n   `in_progress` after a verified password, passkey or external sign-in, `required_factors` names the methods that can complete it.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nMake the calls up to the handoff from your server: they take only the project\nsecret, and answer the publishable key with `401`. `exchangeHandoff` takes\neither key.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n\nThe platform's own `createAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -18184,6 +18656,9 @@
           "409": {
             "$ref": "#/components/responses/createAuthAttempt-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/createAuthAttempt-internal-server-error"
           },
@@ -18213,7 +18688,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-plane": "app",
         "summary": "Get an authentication attempt by ID on the platform",
-        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nUse it to poll during long-running factor verifications, for example waiting\nfor a federated identity provider (IdP) callback or a device flow.\n\nThe platform's own `getAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nAn attempt that a login flow opened answers `404`: the flow completes it\nitself.\n\nThe platform's own `getAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -18333,6 +18808,9 @@
           "409": {
             "$ref": "#/components/responses/createAuthAttemptChallenge-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -18421,6 +18899,9 @@
           "409": {
             "$ref": "#/components/responses/verifyAuthAttemptChallenge-conflict",
             "description": "The proof was rejected (`att.proof_rejected`). Check it and try again.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -18658,6 +19139,9 @@
             "$ref": "#/components/responses/updateProject-not-found",
             "description": "Project not found."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -18735,6 +19219,9 @@
           },
           "409": {
             "$ref": "#/components/responses/addProjectOrigin-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18814,6 +19301,9 @@
           },
           "404": {
             "$ref": "#/components/responses/removeProjectOrigin-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18980,6 +19470,9 @@
           "404": {
             "$ref": "#/components/responses/removeProjectPreview-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -19010,7 +19503,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Create an anonymous session on the platform",
-        "description": "Creates an anonymous session with no user and no factors (`state: building`).\n\nA session is the durable record of a signed-in user. This call is optional: an\nauthentication attempt creates a session implicitly if none is provided.\nCreate one explicitly when you want to:\n\n- Pre-allocate a `session_id` before the user is known, so device and telemetry signals\n  can be correlated with the eventual authenticated session from the start.\n- Track anonymous state (bot detection, device fingerprint) that survives until authentication.\n\nThe session belongs to the project of the project secret. A `project_id` that\nnames another project answers `403` with `proj.mismatch` and creates nothing:\nsend the credential's own project.\n\nCreating a session runs on the project credential (`session.write`). The returned\n`session_token` is a session credential for the end-user client, not a\nmanagement scope. It is delivered as the `__Host-zitadel_session` cookie\n(`zitadel_session` over plain http to a loopback host) and authorises the\nself-service operations `GET /sessions/me` and `DELETE /sessions/me`\n(`sessionCookie` scheme). The by-id operations `GET /sessions/{session_id}`\nand `DELETE /sessions/{session_id}` are operator endpoints and require\n`session.read` / `session.delete` instead.\n\nThe `session_token` is superseded when a handoff exchange completes. Clients\nmust replace it at that point.\n\nAnonymous sessions expire after 10 minutes. The lifetime resets to the\nconfigured full session lifetime when a completing authentication attempt\nwrites the first authentication factor.\n\nThe platform's own `createSession`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Creates an anonymous session with no user and no factors (`state: building`).\n\nA session is the durable record of a signed-in user. This call is optional: an\nauthentication attempt creates a session implicitly if none is provided.\nCreate one explicitly when you want to:\n\n- Pre-allocate a `session_id` before the user is known, so device and telemetry signals\n  can be correlated with the eventual authenticated session from the start.\n- Track anonymous state (bot detection, device fingerprint) that survives until authentication.\n\nThe call runs on your server: it takes the project secret, and answers the\npublishable key with `401`.\n\nThe session belongs to the project of the project secret. A `project_id` that\nnames another project answers `403` with `proj.mismatch` and creates nothing:\nsend the credential's own project.\n\nCreating a session runs on the project credential (`session.write`). The returned\n`session_token` is a session credential for the end-user client, not a\nmanagement scope. It is delivered as the `__Host-zitadel_session` cookie\n(`zitadel_session` over plain http to a loopback host) and authorises the\nself-service operations `GET /sessions/me` and `DELETE /sessions/me`\n(`sessionCookie` scheme). The by-id operations `GET /sessions/{session_id}`\nand `DELETE /sessions/{session_id}` are operator endpoints and require\n`session.read` / `session.delete` instead.\n\nThe `session_token` is superseded when a handoff exchange completes. Clients\nmust replace it at that point.\n\nAnonymous sessions expire after 10 minutes. The lifetime resets to the\nconfigured full session lifetime when a completing authentication attempt\nwrites the first authentication factor.\n\nThe platform's own `createSession`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -19056,6 +19549,9 @@
           },
           "403": {
             "$ref": "#/components/responses/createSession-forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/createSession-internal-server-error"
@@ -19134,6 +19630,9 @@
           },
           "404": {
             "$ref": "#/components/responses/querySessions-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -19226,6 +19725,9 @@
           "409": {
             "$ref": "#/components/responses/exchangeHandoff-conflict",
             "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), or the\nrelease of that deployment is revoked (`rel.revoked`). For\n`rel.not_deployed`, run `zitadel deploy` and retry.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/exchangeHandoff-internal-server-error"
@@ -19888,6 +20390,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishSchema-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -20736,6 +21241,9 @@
           "409": {
             "$ref": "#/components/responses/publishFlowDefinition-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/publishFlowDefinition-internal-server-error"
           },
@@ -20960,7 +21468,7 @@
         "x-zitadel-cli": "platform team create",
         "x-zitadel-availability": "platform",
         "summary": "Create a team on the platform",
-        "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet, with one exception: on the platform project,\na person signed in to it creates a team without a role there and becomes\nits first member and its admin. Such a person is refused with `403\nteam.permission_denied`, reason `team_limit`, once they are a member of\n50 teams of the platform project, and a name of the form the server gives\na personal team is refused with `400 team.name_invalid`.\n\nThe platform's own `createTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet, with one exception: on the platform project,\na person signed in to it creates a team without a role there and becomes\nits first member and its admin. Such a person is refused with `403\nteam.permission_denied`, reason `team_limit`, once they are the admin of\n50 teams of the platform project, and a name of the form the server gives\na personal team is refused with `400 team.name_invalid`.\n\nThe platform's own `createTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -21014,6 +21522,9 @@
           "409": {
             "$ref": "#/components/responses/createTeam-conflict",
             "description": "A team with the given name already exists in this project. Choose\nanother name.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -21106,6 +21617,9 @@
           "404": {
             "$ref": "#/components/responses/queryTeams-not-found",
             "description": "Project not found."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -21344,6 +21858,9 @@
             "$ref": "#/components/responses/updateTeam-conflict",
             "description": "A team with the same name already exists."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -21433,6 +21950,9 @@
           "409": {
             "$ref": "#/components/responses/createTeamMembership-conflict",
             "description": "The user is not active."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -21581,6 +22101,9 @@
           },
           "404": {
             "$ref": "#/components/responses/publishBranding-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -22146,6 +22669,9 @@
           "409": {
             "$ref": "#/components/responses/publishConnection-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -22379,6 +22905,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryConnections-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -23020,6 +23549,9 @@
             "$ref": "#/components/responses/publishApplication-conflict",
             "description": "A `client_id` in the document is held, or was once held, by another\nclient of the project (`app.client_id_taken`). Pick another\nid, or leave it out so the server generates one.\n\nOr another revision of the same application was created at the same\ninstant (`app.revision_conflict`). Send the document again.\n\nOr a release declares the application (`app.declared`). Change its\nfile under `.zitadel/applications/` and deploy.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "422": {
             "$ref": "#/components/responses/publishApplication-unprocessable-entity",
             "description": "The `Idempotency-Key` was sent before with another body\n(`app.idempotency_key_reused`). Send the first body again, or use a\nnew key.\n"
@@ -23225,6 +23757,9 @@
           "404": {
             "$ref": "#/components/responses/queryApplications-not-found",
             "description": "Project not found."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -23447,6 +23982,9 @@
           "409": {
             "$ref": "#/components/responses/rotateApplicationClientSecret-conflict",
             "description": "A release declares the application (`app.declared`). Set a new value\nfor the variable its client's `secret` names, then deploy.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -23778,6 +24316,9 @@
           "409": {
             "$ref": "#/components/responses/publishPolicy-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -23971,6 +24512,9 @@
           },
           "404": {
             "$ref": "#/components/responses/evaluatePolicy-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -24393,6 +24937,9 @@
           },
           "409": {
             "$ref": "#/components/responses/createRelease-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -24929,6 +25476,9 @@
           "409": {
             "$ref": "#/components/responses/buildRelease-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/buildRelease-internal-server-error"
           },
@@ -25314,6 +25864,9 @@
           "404": {
             "$ref": "#/components/responses/queryDelegations-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -25482,9 +26035,9 @@
       "get": {
         "operationId": "listPlatformEvents",
         "x-zitadel-availability": "platform",
-        "x-zitadel-agent-note": "To read one sign-in, filter by the `correlation_id` of any of its events: it starts with `auth.request.created` or `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only `request.api` events carry the caller's IP and user agent, in `metadata.client`.",
+        "x-zitadel-agent-note": "To read one sign-in, filter by the `correlation_id` of any of its events: it starts with `auth.request.created` or `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only `request.api` events carry the caller's IP and user agent, in `metadata.client`, and the visitor a sign-in call named, in `metadata.visitor`.",
         "summary": "List events on the platform",
-        "description": "Lists a project's audit events, newest first. Pass `order=asc` for oldest\nfirst. Requires `events.read`.\n\nA project that is not claimed yet returns an empty list: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform admins read them from the start.\n\nTeam-scoped credentials see only the events whose `team_id` matches the\ncredential's team. Team-scoped credentials are not issued today.\n\nEach item carries an `event_type` that says which type of event it is, and\nthe matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).\n\nOne sign-in writes several events, which share a `correlation_id`: filter\nby it to read that sign-in. It starts with `auth.request.created` or\n`auth.attempt.created`, a failed check is `auth.check.failed`, and it ends\nwith `session.established` or `auth.token.issued`. Only `request.api`\nevents carry the caller's IP address and user agent, in `metadata.client`.\n\nFilters combine. These are answered from an index and fill their pages: no\nfilter, `category`, `event_type`, `status_class`, `operation_id` with or\nwithout `status_class`, `request_id`, `flow_id`, `correlation_id`, and `session_id`,\n`entity_id`, `user_id`, `actor_id` or `entity_type` with or without\n`category`, each with or without the time bounds. Any other filter or combination is\nmatched event by event, over at most a few thousand events per request.\nSuch a page can hold fewer events than `limit`, or none, and still carry\n`next_page_token`: keep passing the token until a response has none.\n\nThe platform's own `listEvents`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Lists a project's audit events, newest first. Pass `order=asc` for oldest\nfirst. Requires `events.read`.\n\nA project that is not claimed yet returns an empty list: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform admins read them from the start.\n\nTeam-scoped credentials see only the events whose `team_id` matches the\ncredential's team. Team-scoped credentials are not issued today.\n\nEach item carries an `event_type` that says which type of event it is, and\nthe matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).\n\nOne sign-in writes several events, which share a `correlation_id`: filter\nby it to read that sign-in. It starts with `auth.request.created` or\n`auth.attempt.created`, a failed check is `auth.check.failed`, and it ends\nwith `session.established` or `auth.token.issued`. Only `request.api`\nevents carry the caller's IP address and user agent, in `metadata.client`.\nWhen an app's server makes a sign-in call, the visitor it named is in\n`metadata.visitor`.\n\nFilters combine. These are answered from an index and fill their pages: no\nfilter, `category`, `event_type`, `status_class`, `operation_id` with or\nwithout `status_class`, `request_id`, `flow_id`, `correlation_id`, and `session_id`,\n`entity_id`, `user_id`, `actor_id` or `entity_type` with or without\n`category`, each with or without the time bounds. Any other filter or combination is\nmatched event by event, over at most a few thousand events per request.\nSuch a page can hold fewer events than `limit`, or none, and still carry\n`next_page_token`: keep passing the token until a response has none.\n\nThe platform's own `listEvents`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -25954,6 +26507,9 @@
           "404": {
             "$ref": "#/components/responses/setVariables-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/setVariables-internal-server-error"
           },
@@ -26380,6 +26936,9 @@
                 }
               }
             }
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/createDeployment-internal-server-error"
@@ -26968,6 +27527,9 @@
                 }
               }
             }
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/rollbackDeployment-internal-server-error"
@@ -28692,7 +29254,7 @@
       "post": {
         "operationId": "requestApi",
         "summary": "request.api",
-        "description": "An API request in the project completed. One event per request; the\nhealth, liveness, and readiness probes send none. Only this event\ncarries `metadata.client`, the requester's IP, user agent and origin;\nother events of the same request join to it through `request_id`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "An API request in the project completed. One event per request; the\nhealth, liveness, and readiness probes send none. Only this event\ncarries `metadata.client`, the requester's IP, user agent and origin,\nand `metadata.visitor`, the visitor an application's server named in a\nsign-in call; other events of the same request join to it through\n`request_id`.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -29867,6 +30429,26 @@
               "code": {
                 "type": "string",
                 "const": "user.already_exists"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "req-too_large": {
+        "description": "The body of the request is too large.\n\nError code: req.too_large\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "req.too_large"
               }
             },
             "required": [
@@ -32902,7 +33484,7 @@
           "key_prefix",
           "expires_at"
         ],
-        "description": "A short-lived, single-use signup challenge scoped to this project and flow.\nFor pbkdf2_sha256_5000_l1, try counters 0 through 511, deriving 32 bytes with\nPBKDF2-HMAC-SHA256 (5000 iterations), password nonce || uint32_be(counter),\nand the supplied salt. Match the first 16 derived bytes to key_prefix.\nSubmit gate_proofs.signup_pow as a JSON string containing protocol,\nchallenge_id and derived_key (the full 32 bytes in lowercase hex).\nThe proof is spent before the user is created (for a password, before it\nis hashed), even if user creation fails.\n",
+        "description": "A short-lived, single-use signup challenge scoped to this project and flow.\nFor pbkdf2_sha256_5000_l1, try counters 0 through 511, deriving 32 bytes with\nPBKDF2-HMAC-SHA256 (5000 iterations), password nonce || uint32_be(counter),\nand the supplied salt. Match the first 16 derived bytes to key_prefix.\nSubmit gate_proofs.signup_pow, or captcha in createSignUp, as a JSON string\ncontaining protocol, challenge_id and derived_key (the full 32 bytes in\nlowercase hex).\nThe proof is spent before the user is created (for a password, before it\nis hashed), even if user creation fails.\n",
         "properties": {
           "protocol": {
             "type": "string",
@@ -34171,6 +34753,26 @@
           }
         ]
       },
+      "sign_up-closed": {
+        "description": "Sign-up is closed for this project.\n\nError code: sign_up.closed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_up.closed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "flow-not_found": {
         "description": "Flow not found\n\nError code: flow.not_found\n",
         "allOf": [
@@ -34243,6 +34845,466 @@
               "code": {
                 "type": "string",
                 "const": "flow.sso_user_schema_mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "app-origin": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "description": "The origin your login page runs on, one of the project's origins. It picks\nthe deployment whose rules apply, previews included. Passkeys are bound to the\nproject's `passkey_domain` when the origin is on or under it, else to the\norigin's host.\n",
+        "example": "https://shop.example.com"
+      },
+      "sign-in-client": {
+        "title": "SignInClient",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The visitor your server speaks for. The call comes from your server, so\nwithout this the project's events have only your server's address and user\nagent. They keep what you send in `metadata.visitor`.\n",
+        "properties": {
+          "ip": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The visitor's IP address. A captcha provider gets it as well.",
+            "example": "203.0.113.9"
+          },
+          "user_agent": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "The visitor's `User-Agent` header."
+          }
+        }
+      },
+      "create-sign-in-request": {
+        "title": "CreateSignInRequest",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A sign-in from your own login page. Send the `identifier` and `password` the\nperson typed to check them at once, or only `origin` to learn what the page\ncan offer.\n",
+        "required": [
+          "origin"
+        ],
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/app-origin"
+          },
+          "client": {
+            "$ref": "#/components/schemas/sign-in-client"
+          },
+          "identifier": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The login name the person typed, the property the user schema marks as its identifier.",
+            "example": "maya@acme.com"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "The password the person typed. Keep it out of your logs."
+          }
+        }
+      },
+      "sign-in-action": {
+        "title": "SignInAction",
+        "type": "object",
+        "description": "One thing the person can do next to get further with a sign-in.",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "password",
+              "passkey",
+              "passkey_register"
+            ],
+            "description": "- `password`: ask for the login name and the password.\n- `passkey`: ask for a passkey the person has, with\n  `navigator.credentials.get`.\n- `passkey_register`: set up a new passkey, with\n  `navigator.credentials.create`. You get it for a sign-up without a\n  password, or because the project requires a second factor and the person\n  has none.\n"
+          },
+          "options": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "What the browser needs for a passkey, in the WebAuthn JSON form that\n`PublicKeyCredential.parseRequestOptionsFromJSON` and\n`parseCreationOptionsFromJSON` read. Send the browser's answer to\n`verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).\n\nA sign-up that only asked what to show has no options for\n`passkey_register` yet. Send the person's `attributes` without a password,\nand the answer brings them.\n"
+          }
+        }
+      },
+      "sign-in-response": {
+        "title": "SignIn",
+        "type": "object",
+        "description": "Where a sign-in stands. When `state` is `done`, set `session_token` as your\nsession cookie. Otherwise draw what `actions` lists.\n",
+        "required": [
+          "attempt_id",
+          "state",
+          "actions",
+          "expires_at"
+        ],
+        "properties": {
+          "attempt_id": {
+            "$ref": "#/components/schemas/attempt-id"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "done"
+            ],
+            "description": "Whether the person is signed in."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/sign-in-action"
+            },
+            "description": "What the person can do next. Any one of them takes the sign-in further, so\ndraw them all and let the person choose. Until a first proof succeeded\nthey depend on the project only and say nothing about the person signing\nin. Empty once `state` is `done`.\n"
+          },
+          "captcha": {
+            "title": "SignUpCaptcha",
+            "type": "object",
+            "description": "What the person has to solve before `createSignUp` creates their account.\nSet only when you asked what the sign-up page has to show.\n",
+            "required": [
+              "provider"
+            ],
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "zitadel_pow",
+                  "turnstile"
+                ],
+                "description": "`turnstile` is a Cloudflare Turnstile widget with your own site key.\n`zitadel_pow` is built in: the browser solves `challenge` without\nshowing anything, for example with `solveSignupPow` of\n`@zitadel/components`.\n"
+              },
+              "challenge": {
+                "$ref": "#/components/schemas/pow-challenge"
+              }
+            }
+          },
+          "session": {
+            "$ref": "#/components/schemas/session-response"
+          },
+          "session_token": {
+            "type": "string",
+            "description": "The session's token, set once `state` is `done`. Keep it in an `HttpOnly` cookie."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this sign-in can no longer be continued."
+          }
+        }
+      },
+      "origin-invalid": {
+        "description": "Origin: must be scheme://host[:port], lowercase, with no path\n\nError code: origin.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "origin.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-exchange_conflict": {
+        "description": "The exchange resulted in a conflict. Either the target session was revoked or verified factors could not be promoted consistently.\n\nError code: sess.exchange_conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.exchange_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-invalid_handoff_token": {
+        "description": "The handoff token is invalid. Either the token does not exists, was already consumed or has expired\n\nError code: sess.invalid_handoff_token\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.invalid_handoff_token"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-invalid_ttl": {
+        "description": "The session TTL is invalid. It must be positive and not exceed the configured maximum.\n\nError code: sess.invalid_ttl\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.invalid_ttl"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "proj-mismatch": {
+        "description": "The project named in the request is not the one the credential belongs to\n\nError code: proj.mismatch\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sign_in-method_not_allowed": {
+        "description": "The project does not allow this sign-in method.\n\nError code: sign_in.method_not_allowed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_in.method_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sign_in-refused": {
+        "description": "The sign-in details are wrong.\n\nError code: sign_in.refused\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_in.refused"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-not_found": {
+        "description": "The session was not found\n\nError code: sess.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sess-token_creation_failed": {
+        "description": "The session token could not be created\n\nError code: sess.token_creation_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sess.token_creation_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "passkey-credential": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "What the browser returned for the last `passkey` options, as\n`credential.toJSON()` writes it.\n"
+      },
+      "verify-sign-in-request": {
+        "title": "VerifySignInRequest",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The next proof for a sign-in in progress, a password or a passkey.",
+        "required": [
+          "origin"
+        ],
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/app-origin"
+          },
+          "client": {
+            "$ref": "#/components/schemas/sign-in-client"
+          },
+          "identifier": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The login name the person typed, with a `password`. You can leave it out\nafter a passkey, which says who the person is.\n",
+            "example": "maya@acme.com"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "The password the person typed. Keep it out of your logs."
+          },
+          "passkey": {
+            "$ref": "#/components/schemas/passkey-credential"
+          }
+        }
+      },
+      "create-sign-up-request": {
+        "title": "CreateSignUpRequest",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A stranger creating an account on your own sign-up page. Without\n`attributes` it asks what the page has to show.\n",
+        "required": [
+          "origin"
+        ],
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/app-origin"
+          },
+          "client": {
+            "$ref": "#/components/schemas/sign-in-client"
+          },
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name of the user schema. Leave it out when the project has one."
+          },
+          "attempt_id": {
+            "$ref": "#/components/schemas/attempt-id",
+            "description": "The `attempt_id` of the answer that named the captcha. The built-in\n`zitadel_pow` captcha needs it.\n"
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The user's content, checked against the project's user schema. Leave it out\nto ask what the page has to show.\n"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "The password the person chose. Leave it out to sign up with a passkey.\nKeep it out of your logs.\n"
+          },
+          "captcha": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "What solving the captcha on your page gave: the widget's token, or the\nproof for the built-in `zitadel_pow` challenge.\n"
+          }
+        }
+      },
+      "sign_up-captcha_refused": {
+        "description": "The captcha was not solved. Show it again and retry.\n\nError code: sign_up.captcha_refused\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_up.captcha_refused"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sign_up-captcha_not_configured": {
+        "description": "The project's captcha is not set up.\n\nError code: sign_up.captcha_not_configured\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sign_up.captcha_not_configured"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-decryption_failed": {
+        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.decryption_failed"
               }
             },
             "required": [
@@ -34527,26 +35589,6 @@
           }
         }
       },
-      "proj-mismatch": {
-        "description": "The project named in the request is not the one the credential belongs to\n\nError code: proj.mismatch\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.mismatch"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "issue-challenge-request": {
         "type": "object",
         "description": "Request to issue a challenge for one factor.\n\nThe `method` field selects which factor to challenge. Additional fields are\nonly relevant for specific methods:\n- `passkey_options` is optional and only used when `method` is `passkey`.\n- `idp_provider` is required when `method` is `idp` and must be omitted otherwise.\n  The server enforces this conditional requirement.\n",
@@ -34768,26 +35810,6 @@
               "code": {
                 "type": "string",
                 "const": "sch.invalid_request"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "origin-invalid": {
-        "description": "Origin: must be scheme://host[:port], lowercase, with no path\n\nError code: origin.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "origin.invalid"
               }
             },
             "required": [
@@ -35603,7 +36625,6 @@
         "type": "string",
         "pattern": "^[a-zA-Z0-9_-]+$",
         "x-zitadel-pattern-message": "must be one or more letters, digits, _ or -",
-        "description": "The domain ID (`dom_<opaque>`): the `id` that `listProjectDomains`\n(`GET /projects/{project_id}/domains`) lists.\n",
         "example": "dom_01KWH9D4R2V7F0N9WD3P2E4YM8"
       },
       "domain-dns-record": {
@@ -36037,26 +37058,6 @@
           }
         }
       },
-      "sess-token_creation_failed": {
-        "description": "The session token could not be created\n\nError code: sess.token_creation_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.token_creation_failed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "session-sort-field": {
         "type": "string",
         "description": "Field to sort sessions by. Only stored values are sortable, because a\ncomputed value such as `state` could skip or repeat rows between pages.\n",
@@ -36155,26 +37156,6 @@
           }
         ]
       },
-      "sess-not_found": {
-        "description": "The session was not found\n\nError code: sess.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "exchange-request": {
         "type": "object",
         "description": "Request to exchange a handoff token for a session and session_token.",
@@ -36195,66 +37176,6 @@
             "example": "PT1H"
           }
         }
-      },
-      "sess-exchange_conflict": {
-        "description": "The exchange resulted in a conflict. Either the target session was revoked or verified factors could not be promoted consistently.\n\nError code: sess.exchange_conflict\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.exchange_conflict"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "sess-invalid_handoff_token": {
-        "description": "The handoff token is invalid. Either the token does not exists, was already consumed or has expired\n\nError code: sess.invalid_handoff_token\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.invalid_handoff_token"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "sess-invalid_ttl": {
-        "description": "The session TTL is invalid. It must be positive and not exceed the configured maximum.\n\nError code: sess.invalid_ttl\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sess.invalid_ttl"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "csrf-token-response": {
         "type": "object",
@@ -36425,7 +37346,7 @@
         ]
       },
       "sch-fetch_too_large": {
-        "description": "The fetched schema document exceeds the configured size limit\n\nError code: sch.fetch_too_large\n",
+        "description": "The schema or a document it refers to is too large\n\nError code: sch.fetch_too_large\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -39398,12 +40319,17 @@
         "additionalProperties": false,
         "description": "The settings of a `sign_up` policy, checked before a sign-up creates a\nuser. Every setting is optional; a setting left out switches its rule off,\nand `{}` switches every rule off. Zitadel's own sign-up protection, a proof\nof work on every sign-up with a password or a passkey and limits per\nsign-up flow, applies either way: a policy chooses among challenges and\nnever switches it off. Sign-ups through a sign-in provider are not\nchallenged: each needs an account at the provider.\n",
         "properties": {
+          "open": {
+            "type": "boolean",
+            "description": "Whether strangers can create an account. `false` refuses every sign-up,\nwhatever the login page shows. Left out, sign-up is open.\n"
+          },
           "challenge": {
             "type": "string",
             "enum": [
-              "zitadel_pow"
+              "zitadel_pow",
+              "turnstile"
             ],
-            "description": "The challenge a sign-up with a password or a passkey must solve before\nthe user is created. `zitadel_pow` is Zitadel's built-in proof of work,\nwhich every such sign-up solves when no policy names a challenge.\n"
+            "description": "The challenge a sign-up with a password or a passkey must solve before\nthe user is created. `zitadel_pow` is Zitadel's built-in proof of work,\nwhich every such sign-up solves when no policy names a challenge.\n`turnstile` is a Cloudflare Turnstile widget on your own sign-up page; its\nsecret key is the project's secret variable `TURNSTILE_SECRET_KEY`.\n"
           }
         }
       },
@@ -39831,9 +40757,10 @@
           "solved_challenge": {
             "type": "string",
             "enum": [
-              "zitadel_pow"
+              "zitadel_pow",
+              "turnstile"
             ],
-            "description": "The challenge the sign-up solved. `zitadel_pow` is Zitadel's built-in\nproof of work.\n"
+            "description": "The challenge the sign-up solved. `zitadel_pow` is Zitadel's built-in\nproof of work, `turnstile` a Cloudflare Turnstile widget.\n"
           }
         }
       },
@@ -42285,6 +43212,25 @@
               "origin": {
                 "type": "string",
                 "description": "The `Origin` header, when present."
+              }
+            }
+          },
+          "visitor": {
+            "description": "The visitor an application's server signs in, as that server named them\nin the sign-in call, set only on events from an API request\n(`request.api`). Nothing verifies it: the request itself came from\n`client`, which is the server.\n",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "ip": {
+                "type": "string",
+                "description": "The visitor's IP address, when the call sent one. Answered only to an\nadmin of the event's project, as `client.ip` is; absent for anyone\nelse.\n"
+              },
+              "user_agent": {
+                "type": "string",
+                "description": "The visitor's user agent, when the call sent one. Answered only to an\nadmin of the event's project, as `client.user_agent` is; absent for\nanyone else.\n"
+              },
+              "origin": {
+                "type": "string",
+                "description": "The origin the login page runs on, as the call named it."
               }
             }
           }
@@ -46695,26 +47641,6 @@
           }
         }
       },
-      "var-decryption_failed": {
-        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.decryption_failed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "rollback-deployment-request": {
         "title": "RollbackDeploymentRequest",
         "type": "object",
@@ -46868,6 +47794,13 @@
         "value": {
           "code": "user.already_exists",
           "message": "a user already exists with the given unique attributes"
+        }
+      },
+      "req-too_large": {
+        "summary": "req.too_large",
+        "value": {
+          "code": "req.too_large",
+          "message": "The body of the request is too large."
         }
       },
       "not_implemented": {
@@ -47367,6 +48300,13 @@
           "message": "signup proof is missing, invalid, expired or already used; refresh the step"
         }
       },
+      "sign_up-closed": {
+        "summary": "sign_up.closed",
+        "value": {
+          "code": "sign_up.closed",
+          "message": "Sign-up is closed for this project."
+        }
+      },
       "flow-not_found": {
         "summary": "flow.not_found",
         "value": {
@@ -47395,6 +48335,34 @@
           "message": "the linked account cannot sign in through this flow"
         }
       },
+      "origin-invalid": {
+        "summary": "origin.invalid",
+        "value": {
+          "code": "origin.invalid",
+          "message": "origin: must be scheme://host[:port], lowercase, with no path"
+        }
+      },
+      "sess-exchange_conflict": {
+        "summary": "sess.exchange_conflict",
+        "value": {
+          "code": "sess.exchange_conflict",
+          "message": "The exchange resulted in a conflict. Either the target session was revoked or verified factors could not be promoted consistently."
+        }
+      },
+      "sess-invalid_handoff_token": {
+        "summary": "sess.invalid_handoff_token",
+        "value": {
+          "code": "sess.invalid_handoff_token",
+          "message": "The handoff token is invalid. Either the token does not exists, was already consumed or has expired"
+        }
+      },
+      "sess-invalid_ttl": {
+        "summary": "sess.invalid_ttl",
+        "value": {
+          "code": "sess.invalid_ttl",
+          "message": "The session TTL is invalid. It must be positive and not exceed the configured maximum."
+        }
+      },
       "proj-mismatch": {
         "summary": "proj.mismatch",
         "value": {
@@ -47402,18 +48370,67 @@
           "message": "the project named in the request is not the one the credential belongs to"
         }
       },
+      "sign_in-method_not_allowed": {
+        "summary": "sign_in.method_not_allowed",
+        "value": {
+          "code": "sign_in.method_not_allowed",
+          "message": "The project does not allow this sign-in method."
+        }
+      },
+      "sign_in-refused": {
+        "summary": "sign_in.refused",
+        "value": {
+          "code": "sign_in.refused",
+          "message": "The sign-in details are wrong."
+        }
+      },
+      "sess-not_found": {
+        "summary": "sess.not_found",
+        "value": {
+          "code": "sess.not_found",
+          "message": "The session was not found"
+        }
+      },
+      "sess-token_creation_failed": {
+        "summary": "sess.token_creation_failed",
+        "value": {
+          "code": "sess.token_creation_failed",
+          "message": "The session token could not be created"
+        }
+      },
+      "sign_up-captcha_refused": {
+        "summary": "sign_up.captcha_refused",
+        "value": {
+          "code": "sign_up.captcha_refused",
+          "message": "The captcha was not solved. Show it again and retry."
+        }
+      },
+      "sign_up-captcha_not_configured": {
+        "summary": "sign_up.captcha_not_configured",
+        "value": {
+          "code": "sign_up.captcha_not_configured",
+          "message": "The project's captcha is not set up."
+        }
+      },
+      "flow-rate_limited": {
+        "summary": "flow.rate_limited",
+        "value": {
+          "code": "flow.rate_limited",
+          "message": "signup request limit reached; retry after one minute"
+        }
+      },
+      "var-decryption_failed": {
+        "summary": "var.decryption_failed",
+        "value": {
+          "code": "var.decryption_failed",
+          "message": "failed to decrypt variable"
+        }
+      },
       "sch-invalid_request": {
         "summary": "sch.invalid_request",
         "value": {
           "code": "sch.invalid_request",
           "message": "invalid request"
-        }
-      },
-      "origin-invalid": {
-        "summary": "origin.invalid",
-        "value": {
-          "code": "origin.invalid",
-          "message": "origin: must be scheme://host[:port], lowercase, with no path"
         }
       },
       "origin-primary_not_exact": {
@@ -47563,46 +48580,11 @@
           "message": "project not found"
         }
       },
-      "sess-token_creation_failed": {
-        "summary": "sess.token_creation_failed",
-        "value": {
-          "code": "sess.token_creation_failed",
-          "message": "The session token could not be created"
-        }
-      },
       "sess-permission_denied": {
         "summary": "sess.permission_denied",
         "value": {
           "code": "sess.permission_denied",
           "message": "session: requires a session scope bound to the project"
-        }
-      },
-      "sess-not_found": {
-        "summary": "sess.not_found",
-        "value": {
-          "code": "sess.not_found",
-          "message": "The session was not found"
-        }
-      },
-      "sess-exchange_conflict": {
-        "summary": "sess.exchange_conflict",
-        "value": {
-          "code": "sess.exchange_conflict",
-          "message": "The exchange resulted in a conflict. Either the target session was revoked or verified factors could not be promoted consistently."
-        }
-      },
-      "sess-invalid_handoff_token": {
-        "summary": "sess.invalid_handoff_token",
-        "value": {
-          "code": "sess.invalid_handoff_token",
-          "message": "The handoff token is invalid. Either the token does not exists, was already consumed or has expired"
-        }
-      },
-      "sess-invalid_ttl": {
-        "summary": "sess.invalid_ttl",
-        "value": {
-          "code": "sess.invalid_ttl",
-          "message": "The session TTL is invalid. It must be positive and not exceed the configured maximum."
         }
       },
       "sch-permission_denied": {
@@ -47644,7 +48626,7 @@
         "summary": "sch.fetch_too_large",
         "value": {
           "code": "sch.fetch_too_large",
-          "message": "the fetched schema document exceeds the configured size limit"
+          "message": "the schema or a document it refers to is too large"
         }
       },
       "sch-fetch_too_many_redirects": {
@@ -48137,13 +49119,6 @@
           "message": "the variables of this kind would not fit in one deployment"
         }
       },
-      "var-decryption_failed": {
-        "summary": "var.decryption_failed",
-        "value": {
-          "code": "var.decryption_failed",
-          "message": "failed to decrypt variable"
-        }
-      },
       "dep-invalid": {
         "summary": "dep.invalid",
         "value": {
@@ -48379,6 +49354,31 @@
             "examples": {
               "user.already_exists": {
                 "$ref": "#/components/examples/user-already_exists"
+              }
+            }
+          }
+        }
+      },
+      "request-entity-too-large-response": {
+        "description": "Request Entity Too Large",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/req-too_large"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "req.too_large": "#/components/schemas/req-too_large"
+                }
+              }
+            },
+            "examples": {
+              "req.too_large": {
+                "$ref": "#/components/examples/req-too_large"
               }
             }
           }
@@ -52967,6 +53967,9 @@
                   "$ref": "#/components/schemas/proj-preview_not_live"
                 },
                 {
+                  "$ref": "#/components/schemas/sign_up-closed"
+                },
+                {
                   "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
@@ -52976,6 +53979,7 @@
                   "flow.proof_invalid": "#/components/schemas/flow-proof_invalid",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sign_up.closed": "#/components/schemas/sign_up-closed",
                   "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
@@ -52989,6 +53993,9 @@
               },
               "proj.preview_not_live": {
                 "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sign_up.closed": {
+                "$ref": "#/components/examples/sign_up-closed"
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
@@ -53267,6 +54274,1240 @@
               },
               "tkn.invalid": {
                 "$ref": "#/components/examples/tkn-invalid"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              }
+            }
+          }
+        }
+      },
+      "createSignIn-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-invalid_request"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/origin-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-exchange_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-invalid_handoff_token"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-invalid_ttl"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "origin.invalid": "#/components/schemas/origin-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.exchange_conflict": "#/components/schemas/sess-exchange_conflict",
+                  "sess.invalid_handoff_token": "#/components/schemas/sess-invalid_handoff_token",
+                  "sess.invalid_ttl": "#/components/schemas/sess-invalid_ttl",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                }
+              }
+            },
+            "examples": {
+              "att.invalid_request": {
+                "$ref": "#/components/examples/att-invalid_request"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "origin.invalid": {
+                "$ref": "#/components/examples/origin-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.exchange_conflict": {
+                "$ref": "#/components/examples/sess-exchange_conflict"
+              },
+              "sess.invalid_handoff_token": {
+                "$ref": "#/components/examples/sess-invalid_handoff_token"
+              },
+              "sess.invalid_ttl": {
+                "$ref": "#/components/examples/sess-invalid_ttl"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
+              }
+            }
+          }
+        }
+      },
+      "createSignIn-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-method_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-refused"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "proj.mismatch": "#/components/schemas/proj-mismatch",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
+                  "sign_in.refused": "#/components/schemas/sign_in-refused",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "proj.mismatch": {
+                "$ref": "#/components/examples/proj-mismatch"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sign_in.method_not_allowed": {
+                "$ref": "#/components/examples/sign_in-method_not_allowed"
+              },
+              "sign_in.refused": {
+                "$ref": "#/components/examples/sign_in-refused"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              }
+            }
+          }
+        }
+      },
+      "createSignIn-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createSignIn-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-not_completed"
+                },
+                {
+                  "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/user-already_exists"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.not_completed": "#/components/schemas/att-not_completed",
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "user.already_exists": "#/components/schemas/user-already_exists"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.not_completed": {
+                "$ref": "#/components/examples/att-not_completed"
+              },
+              "att.stale_challenge": {
+                "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "user.already_exists": {
+                "$ref": "#/components/examples/user-already_exists"
+              }
+            }
+          }
+        }
+      },
+      "createSignIn-too-many-requests": {
+        "description": "Too Many Requests",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy"
+                }
+              }
+            },
+            "examples": {
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
+              }
+            }
+          }
+        }
+      },
+      "createSignIn-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-encrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid_tknid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-token_creation_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
+                  "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
+                  "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
+                  "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
+                }
+              }
+            },
+            "examples": {
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.encrypt_failed": {
+                "$ref": "#/components/examples/enc_key-encrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
+              },
+              "tkn.invalid_tknid": {
+                "$ref": "#/components/examples/tkn-invalid_tknid"
+              },
+              "sess.token_creation_failed": {
+                "$ref": "#/components/examples/sess-token_creation_failed"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              }
+            }
+          }
+        }
+      },
+      "verifySignIn-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-invalid_request"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/origin-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-exchange_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-invalid_handoff_token"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-invalid_ttl"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "origin.invalid": "#/components/schemas/origin-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.exchange_conflict": "#/components/schemas/sess-exchange_conflict",
+                  "sess.invalid_handoff_token": "#/components/schemas/sess-invalid_handoff_token",
+                  "sess.invalid_ttl": "#/components/schemas/sess-invalid_ttl",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                }
+              }
+            },
+            "examples": {
+              "att.invalid_request": {
+                "$ref": "#/components/examples/att-invalid_request"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "origin.invalid": {
+                "$ref": "#/components/examples/origin-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.exchange_conflict": {
+                "$ref": "#/components/examples/sess-exchange_conflict"
+              },
+              "sess.invalid_handoff_token": {
+                "$ref": "#/components/examples/sess-invalid_handoff_token"
+              },
+              "sess.invalid_ttl": {
+                "$ref": "#/components/examples/sess-invalid_ttl"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
+              }
+            }
+          }
+        }
+      },
+      "verifySignIn-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-method_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-refused"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "proj.mismatch": "#/components/schemas/proj-mismatch",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
+                  "sign_in.refused": "#/components/schemas/sign_in-refused",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "proj.mismatch": {
+                "$ref": "#/components/examples/proj-mismatch"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sign_in.method_not_allowed": {
+                "$ref": "#/components/examples/sign_in-method_not_allowed"
+              },
+              "sign_in.refused": {
+                "$ref": "#/components/examples/sign_in-refused"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              }
+            }
+          }
+        }
+      },
+      "verifySignIn-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "verifySignIn-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-not_completed"
+                },
+                {
+                  "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/user-already_exists"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.not_completed": "#/components/schemas/att-not_completed",
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "user.already_exists": "#/components/schemas/user-already_exists"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.not_completed": {
+                "$ref": "#/components/examples/att-not_completed"
+              },
+              "att.stale_challenge": {
+                "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "user.already_exists": {
+                "$ref": "#/components/examples/user-already_exists"
+              }
+            }
+          }
+        }
+      },
+      "verifySignIn-too-many-requests": {
+        "description": "Too Many Requests",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy"
+                }
+              }
+            },
+            "examples": {
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
+              }
+            }
+          }
+        }
+      },
+      "verifySignIn-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-encrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid_tknid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-token_creation_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
+                  "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
+                  "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
+                  "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
+                }
+              }
+            },
+            "examples": {
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.encrypt_failed": {
+                "$ref": "#/components/examples/enc_key-encrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
+              },
+              "tkn.invalid_tknid": {
+                "$ref": "#/components/examples/tkn-invalid_tknid"
+              },
+              "sess.token_creation_failed": {
+                "$ref": "#/components/examples/sess-token_creation_failed"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              }
+            }
+          }
+        }
+      },
+      "createSignUp-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-invalid_request"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/origin-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-exchange_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-invalid_handoff_token"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-invalid_ttl"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "origin.invalid": "#/components/schemas/origin-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.exchange_conflict": "#/components/schemas/sess-exchange_conflict",
+                  "sess.invalid_handoff_token": "#/components/schemas/sess-invalid_handoff_token",
+                  "sess.invalid_ttl": "#/components/schemas/sess-invalid_ttl",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                }
+              }
+            },
+            "examples": {
+              "att.invalid_request": {
+                "$ref": "#/components/examples/att-invalid_request"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "origin.invalid": {
+                "$ref": "#/components/examples/origin-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.exchange_conflict": {
+                "$ref": "#/components/examples/sess-exchange_conflict"
+              },
+              "sess.invalid_handoff_token": {
+                "$ref": "#/components/examples/sess-invalid_handoff_token"
+              },
+              "sess.invalid_ttl": {
+                "$ref": "#/components/examples/sess-invalid_ttl"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
+              }
+            }
+          }
+        }
+      },
+      "createSignUp-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-method_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_in-refused"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_up-captcha_refused"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_up-closed"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "proj.mismatch": "#/components/schemas/proj-mismatch",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sign_in.method_not_allowed": "#/components/schemas/sign_in-method_not_allowed",
+                  "sign_in.refused": "#/components/schemas/sign_in-refused",
+                  "sign_up.captcha_refused": "#/components/schemas/sign_up-captcha_refused",
+                  "sign_up.closed": "#/components/schemas/sign_up-closed",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "proj.mismatch": {
+                "$ref": "#/components/examples/proj-mismatch"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sign_in.method_not_allowed": {
+                "$ref": "#/components/examples/sign_in-method_not_allowed"
+              },
+              "sign_in.refused": {
+                "$ref": "#/components/examples/sign_in-refused"
+              },
+              "sign_up.captcha_refused": {
+                "$ref": "#/components/examples/sign_up-captcha_refused"
+              },
+              "sign_up.closed": {
+                "$ref": "#/components/examples/sign_up-closed"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              }
+            }
+          }
+        }
+      },
+      "createSignUp-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "sess.not_found": "#/components/schemas/sess-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "sess.not_found": {
+                "$ref": "#/components/examples/sess-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createSignUp-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-not_completed"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-restart_required"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/sign_up-captcha_not_configured"
+                },
+                {
+                  "$ref": "#/components/schemas/user-already_exists"
+                },
+                {
+                  "$ref": "#/components/schemas/user-conflict"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.not_completed": "#/components/schemas/att-not_completed",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "flow.restart_required": "#/components/schemas/flow-restart_required",
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "sign_up.captcha_not_configured": "#/components/schemas/sign_up-captcha_not_configured",
+                  "user.already_exists": "#/components/schemas/user-already_exists",
+                  "user.conflict": "#/components/schemas/user-conflict"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.not_completed": {
+                "$ref": "#/components/examples/att-not_completed"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "flow.restart_required": {
+                "$ref": "#/components/examples/flow-restart_required"
+              },
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "sign_up.captcha_not_configured": {
+                "$ref": "#/components/examples/sign_up-captcha_not_configured"
+              },
+              "user.already_exists": {
+                "$ref": "#/components/examples/user-already_exists"
+              },
+              "user.conflict": {
+                "$ref": "#/components/examples/user-conflict"
+              }
+            }
+          }
+        }
+      },
+      "createSignUp-too-many-requests": {
+        "description": "Too Many Requests",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/flow-rate_limited"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "flow.rate_limited": "#/components/schemas/flow-rate_limited",
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy"
+                }
+              }
+            },
+            "examples": {
+              "flow.rate_limited": {
+                "$ref": "#/components/examples/flow-rate_limited"
+              },
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
+              }
+            }
+          }
+        }
+      },
+      "createSignUp-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-encrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-integrity"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid_tknid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-token_creation_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "flow.integrity": "#/components/schemas/flow-integrity",
+                  "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
+                  "tkn.invalid_tknid": "#/components/schemas/tkn-invalid_tknid",
+                  "sess.token_creation_failed": "#/components/schemas/sess-token_creation_failed",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
+                }
+              }
+            },
+            "examples": {
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "enc_key.encrypt_failed": {
+                "$ref": "#/components/examples/enc_key-encrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "flow.integrity": {
+                "$ref": "#/components/examples/flow-integrity"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
+              },
+              "tkn.invalid_tknid": {
+                "$ref": "#/components/examples/tkn-invalid_tknid"
+              },
+              "sess.token_creation_failed": {
+                "$ref": "#/components/examples/sess-token_creation_failed"
               },
               "enc_key.unknown_alg": {
                 "$ref": "#/components/examples/enc_key-unknown_alg"
@@ -60012,6 +62253,9 @@
                   "$ref": "#/components/schemas/conn-issuer_taken"
                 },
                 {
+                  "$ref": "#/components/schemas/sch-already_exists"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 }
               ],
@@ -60021,6 +62265,7 @@
                   "app.registered": "#/components/schemas/app-registered",
                   "app.revision_conflict": "#/components/schemas/app-revision_conflict",
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
+                  "sch.already_exists": "#/components/schemas/sch-already_exists",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict"
                 }
               }
@@ -60034,6 +62279,9 @@
               },
               "conn.issuer_taken": {
                 "$ref": "#/components/examples/conn-issuer_taken"
+              },
+              "sch.already_exists": {
+                "$ref": "#/components/examples/sch-already_exists"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -62946,7 +65194,7 @@
         "name": "domain_id",
         "in": "path",
         "required": true,
-        "description": "The domain ID (`dom_<opaque>`): the `id` that `listProjectDomains`\n(`GET /projects/{project_id}/domains`) lists.\n",
+        "description": "The domain ID: the `id` that `listProjectDomains` (`GET /projects/{project_id}/domains`) lists.\n",
         "schema": {
           "$ref": "#/components/schemas/domain-id"
         },

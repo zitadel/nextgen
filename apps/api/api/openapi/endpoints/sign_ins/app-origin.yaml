@@ -1,0 +1,9 @@
+type: string
+minLength: 1
+maxLength: 512
+description: |
+  The origin your login page runs on, one of the project's origins. It picks
+  the deployment whose rules apply, previews included. Passkeys are bound to the
+  project's `passkey_domain` when the origin is on or under it, else to the
+  origin's host.
+example: https://shop.example.com

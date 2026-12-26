@@ -518,7 +518,7 @@ type RoleAssignmentRecord = {
   seq: number;
 };
 
-/** A custom domain (ADR 103), its `value` what the TXT record has to hold. */
+/** A custom domain (ADR 104), its `value` what the TXT record has to hold. */
 type DomainRecord = {
   id: string;
   projectId: string;
@@ -4613,7 +4613,7 @@ export function setupPlatformHandlers() {
       }
       return HttpResponse.json(out.data);
     }),
-    // Custom domains (ADR 103), as `internal/service/project_domain.go` keeps them.
+    // Custom domains (ADR 104), as `internal/service/project_domain.go` keeps them.
     http.post("*/projects/:project_id/domains", async ({ params, request }) => {
       const raw = await readJson(request);
       if (raw === null) {

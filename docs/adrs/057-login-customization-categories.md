@@ -20,7 +20,7 @@
 > in the customer's application.
 >
 > **Proposed amendment (2026-12-25):**
-> [ADR 103](103-hosted-login-and-custom-domains.md) proposes to bring a login
+> [ADR 104](104-hosted-login-and-custom-domains.md) proposes to bring a login
 > served by Zitadel back, on a hostname the customer owns.
 > **Context:** Where each kind of login customization is authored, stored, and
 > applied across the presentation models in

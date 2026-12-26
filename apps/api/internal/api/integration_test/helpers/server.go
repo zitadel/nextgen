@@ -239,6 +239,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			})).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
+			WithSignInService(h.NewSignInService(t, h.RootAccount(t))).
 			WithRootAccount(h.RootAccount(t)).
 			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t))
 	}

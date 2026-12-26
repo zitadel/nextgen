@@ -19,7 +19,7 @@ type projectReader interface {
 
 // ProjectAdmission admits an origin as an issuer of a project from the
 // project's own origins: a primary origin, matched literally, or the
-// project's custom domain the request arrived on (ADR 103). A preview
+// project's custom domain the request arrived on (ADR 104). A preview
 // origin is never an issuer, and neither is any of the server's own
 // origins, which only the platform project's issuer sits on. An issuer on a
 // primary origin assumes that origin's SDK proxy forwards only its own

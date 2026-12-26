@@ -10,7 +10,7 @@
 > OIDC endpoints want the server's root, and the documents under
 > [Documentation impact](#documentation-impact).
 > **Proposed amendment (2026-12-25):**
-> [ADR 103](103-hosted-login-and-custom-domains.md) proposes a login that
+> [ADR 104](104-hosted-login-and-custom-domains.md) proposes a login that
 > Zitadel serves on a hostname of the customer, beside the one in the app. It
 > would amend §1, §3 and the rejected alternative "Zitadel renders the login on
 > a custom domain".

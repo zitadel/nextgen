@@ -1,5 +1,5 @@
 -- +goose Up
--- The hostnames a project serves its login on (ADR 103). A hostname may be
+-- The hostnames a project serves its login on (ADR 104). A hostname may be
 -- pending in several projects and is verified in one: the partial unique index
 -- is what makes a hostname name one project.
 CREATE TABLE zitadel_nextgen.project_domains (

@@ -59,8 +59,7 @@ func scryptMemory(ln, r int64) int64 {
 // algorithm may cost under the configured limits. A hash that names the
 // algorithm but cannot be parsed is charged this, so an unreadable string
 // cannot slip past the budget by being unreadable; a parseable one is charged
-// its own cost, even above the limits, since verification does not enforce
-// them.
+// its own cost.
 func (l HashLimitsConfig) worstArgon2Memory() int64 {
 	return argon2Memory(int64(l.Argon2.MaxMemory))
 }

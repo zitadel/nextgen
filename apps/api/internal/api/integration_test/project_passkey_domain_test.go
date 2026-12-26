@@ -161,3 +161,57 @@ func TestPasskeyDomain_OnePasskeyForEverySubdomain(t *testing.T) {
 	_, requestOptions = flow.issuePasskey(t)
 	assert.Equal(t, elsewhere.Hostname(), requestOptions["rpId"])
 }
+
+// The sign-in calls of an app that draws its own login follow the passkey
+// domain as a flow does.
+func TestPasskeyDomain_AppDrawnLogin(t *testing.T) {
+	t.Parallel()
+	const (
+		email         = "ada@example.com"
+		password      = "correct-horse-battery-staple"
+		passkeyDomain = "example.com"
+	)
+	turnstile := api.UserCreateConfig{Challenge: api.NewOptUserCreateConfigChallenge(api.UserCreateConfigChallengeTurnstile)}
+	newApp := func(t *testing.T, publish func(*testing.T, *domain.Project)) *loginApp {
+		t.Helper()
+		app := newLoginApp(t, turnstile, publish)
+		app.setCaptchaSecret(t)
+		require.IsType(t, &api.ProjectDetailResponse{}, updatePasskeyDomain(t, app.client, app.project.ID, passkeyDomain))
+		return app
+	}
+	register := func(t *testing.T, app *loginApp, res any) (virtualwebauthn.Authenticator, virtualwebauthn.Credential) {
+		t.Helper()
+		step := app.asksPasskey(t, res, api.SignInActionTypePasskeyRegister)
+		creation, err := virtualwebauthn.ParseAttestationOptions(helpers.MustMarshal(t, step.Actions[0].Options))
+		require.NoError(t, err)
+		assert.Equal(t, passkeyDomain, creation.RelyingPartyID)
+		authenticator, credential := virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+		rp := virtualwebauthn.RelyingParty{ID: passkeyDomain, Name: "Shop", Origin: app.origin}
+		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *creation)))
+		authenticator.AddCredential(credential)
+		return authenticator, credential
+	}
+
+	t.Run("a second factor made on one subdomain works on another", func(t *testing.T) {
+		t.Parallel()
+		app := newApp(t, publishMFAPolicies)
+		authenticator, credential := register(t, app, app.signUp(t, email, password, helpers.TurnstileToken+"-factor"))
+
+		app.moveTo(t, "https://auth.example.com")
+		step := app.asksPasskey(t, app.signIn(t, email, password), api.SignInActionTypePasskey)
+		request, err := virtualwebauthn.ParseAssertionOptions(helpers.MustMarshal(t, step.Actions[0].Options))
+		require.NoError(t, err)
+		assert.Equal(t, passkeyDomain, request.RelyingPartyID)
+		rp := virtualwebauthn.RelyingParty{ID: passkeyDomain, Name: "Shop", Origin: app.origin}
+		app.done(t, app.verify(t, step.AttemptID, virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *request)))
+	})
+
+	t.Run("an account with only a passkey", func(t *testing.T) {
+		t.Parallel()
+		app := newApp(t, publishPasskeyOnly)
+		register(t, app, app.createSignUp(t, &api.CreateSignUpRequest{
+			Attributes: signUpEmail(email),
+			Captcha:    api.NewOptString(helpers.TurnstileToken + "-alone"),
+		}))
+	})
+}

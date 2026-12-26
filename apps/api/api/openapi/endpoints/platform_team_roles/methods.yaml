@@ -123,6 +123,8 @@ put:
       $ref: errors/setPlatformTeamRole-not-found.yaml
     '409':
       $ref: errors/setPlatformTeamRole-conflict.yaml
+    '413':
+      $ref: ../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

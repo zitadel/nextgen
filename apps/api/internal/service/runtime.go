@@ -24,7 +24,7 @@ type RuntimeResolution struct {
 	Target string
 	// Source is "origin" when a deployment to the exact origin answered, or
 	// "default" when the newest primary deployment did, or "domain" when it
-	// did because Origin is a custom domain of the project (ADR 103).
+	// did because Origin is a custom domain of the project (ADR 104).
 	Source     string
 	Deployment *domain.Deployment
 	Release    *domain.Release
@@ -304,7 +304,7 @@ func (r *RuntimeResolver) Gate(ctx context.Context, project *domain.Project, ori
 
 // HostedDomain is the custom domain a request arrived on: a hostname the
 // project proved, on which the server serves the project's login itself
-// (ADR 103).
+// (ADR 104).
 type HostedDomain struct {
 	ProjectID string
 	Hostname  string

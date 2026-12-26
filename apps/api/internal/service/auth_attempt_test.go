@@ -881,7 +881,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 }
 
 func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
-	lookupErr := errors.New("password missing")
+	lookupErr := database.NewNoRowFoundError(nil)
 
 	newPasswordChallengeAttempt := func() *domain.AuthAttempt {
 		return &domain.AuthAttempt{
@@ -992,8 +992,11 @@ func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
 			failedChallenge = c
 			return nil
 		})
+		// One hash, so the refusal takes as long as that of a wrong password.
+		hasher := cryptomock.NewMockPasswordHasher(ctrl)
+		hasher.EXPECT().Hash(gomock.Any(), "secret").Return("", nil)
 
-		svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+		svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, nil, service.FixedProjectHasherResolver{Hasher: hasher}, nil)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
 			ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
 			Proof: service.PasswordProof{Password: "secret"},
