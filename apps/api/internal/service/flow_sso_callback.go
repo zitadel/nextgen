@@ -101,6 +101,12 @@ func (c *FlowSSOCallback) Process(ctx context.Context, in FlowSSOCallbackInput) 
 	if projectID == "" {
 		return FlowSSOCallbackOutput{}, domain.ErrSSOStateInvalid()
 	}
+	// On a custom domain only its project's sign-ins end. The hostname may
+	// have changed hands since this one started: its page is gone from there,
+	// so the code is not redeemed for it.
+	if hosted := HostedDomainFromContext(ctx); hosted != nil && hosted.ProjectID != projectID {
+		return FlowSSOCallbackOutput{}, domain.ErrSSOStateInvalid()
+	}
 	check, err := c.attempts.ConsumeSSOState(ctx, projectID, in.State, in.BindingNonce)
 	if err != nil {
 		return FlowSSOCallbackOutput{}, err

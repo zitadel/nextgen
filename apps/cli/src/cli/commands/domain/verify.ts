@@ -28,7 +28,7 @@ const DOMAIN_ID: Refused<string> = {
 /** How a domain whose DNS record is not there yet is refused. */
 const NOT_PROVEN_REFUSAL = {
   code: "E_CONFLICT",
-  message: "DNS does not hold the record that proves {hostname}",
+  message: "DNS does not hold the record {name} with its value",
   hint: "Create a {type} record named {name} with the value {value}, then verify again. A new record can take a few minutes to be visible.",
   details: {
     domain_id: "{id}",
@@ -77,18 +77,18 @@ export default class DomainVerify extends Telemetered(ChangeCommand) {
    * @returns The run's envelope.
    */
   protected async apply({ args }: Admitted<typeof DomainVerify>): Promise<CommandResult> {
-    const { outcome, domain } = await (await this.service(DomainService)).verify(args.domainId);
-    const [record] = domain.dns_records;
-    if (outcome === "not-proven" && record !== undefined) {
+    const verification = await (await this.service(DomainService)).verify(args.domainId);
+    if (verification.outcome === "not-proven") {
+      const { record } = verification;
       throw refusalError(NOT_PROVEN_REFUSAL, {
-        hostname: domain.hostname,
         type: record.type,
         name: record.name,
         value: record.value,
-        id: domain.id,
-        records: domain.dns_records,
+        id: args.domainId,
+        records: [record],
       });
     }
+    const { domain } = verification;
     const title = `Verified ${escapeControlCharacters(domain.hostname)}`;
     return {
       status: "ok",

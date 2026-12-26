@@ -249,7 +249,7 @@ func (s opServer) refreshDeployment(ctx context.Context, projectID string, platf
 	if err != nil {
 		return nil, "", nil, oidc.ErrServerError().WithParent(fmt.Errorf("the refresh token's issuer: %w", err))
 	}
-	settings, err := s.settings.Get(ctx, Issuer{ProjectID: projectID, URL: issuerURL, Platform: platform})
+	settings, err := s.grantSettings(ctx, Issuer{ProjectID: projectID, URL: issuerURL, Platform: platform})
 	switch {
 	case errors.Is(err, domain.ErrUnavailable()):
 		return nil, "", nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
@@ -287,8 +287,32 @@ func (s opServer) revokedDeployment(ctx context.Context, projectID string, platf
 	if err != nil {
 		return nil, "", nil, oidc.ErrServerError().WithParent(fmt.Errorf("the refresh token's issuer: %w", err))
 	}
-	deploymentID, resolution, err := s.issuerDeployment(ctx, Issuer{ProjectID: projectID, URL: issuerURL, Platform: platform})
+	deploymentID, resolution, err := deploymentOf(s.grantSettings(ctx, Issuer{ProjectID: projectID, URL: issuerURL, Platform: platform}))
 	return token, deploymentID, resolution, err
+}
+
+// grantSettings reads the settings of the issuer a grant was given at. Its
+// client comes to the token endpoint under the server's own base, so the
+// request does not say that the issuer is on the project's custom domain. An
+// issuer that is off without that is looked up among the verified domains: it
+// is on while its project has the hostname, and off once the domain is
+// removed or another project has it.
+func (s opServer) grantSettings(ctx context.Context, issuer Issuer) (Settings, error) {
+	settings, err := s.settings.Get(ctx, issuer)
+	if err != nil || settings.Enabled || issuer.Platform || s.hostedDomain == nil {
+		return settings, err
+	}
+	serving, err := s.hostedDomain(ctx, issuer.URL.Host)
+	if err != nil {
+		return Settings{}, err
+	}
+	if serving == nil || serving.ProjectID != issuer.ProjectID {
+		return settings, nil
+	}
+	return s.settings.Get(service.WithHostedDomain(ctx, &service.HostedDomain{
+		ProjectID: serving.ProjectID,
+		Hostname:  serving.Hostname,
+	}), issuer)
 }
 
 // requestDeployment is the deployment a client authenticates through when

@@ -292,6 +292,34 @@ func TestSSOCallbackEventsJoinTheLoginFlow(t *testing.T) {
 	assert.Contains(t, types, "auth.sso.exchange.succeeded")
 }
 
+// A hostname that changed hands while somebody was at the provider ends no
+// sign-in of its former project: the code is not redeemed, and the sign-in
+// still ends where its project answers.
+func TestSSOCallbackOnAHostnameOfAnotherProjectIsRefused(t *testing.T) {
+	f := newSSOCallbackFixture(t)
+	userID := f.createUser(t, defaultSchemaURL())
+	f.link(t, f.connection.ID, "sub-1", userID)
+	authorize, binding := f.submitSSO(t, f.startFlow(t, nil))
+	query := "?state=" + url.QueryEscape(authorize.Query().Get("state")) + "&code=the-code"
+
+	hosted, domains := newHostedLogin(t)
+	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	others, own := newHostname(), newHostname()
+	verifyHostname(t, domains, other.ID, others)
+	verifyHostname(t, domains, f.project.ID, own)
+
+	for _, path := range []string{f.returnPath(t), strings.TrimPrefix(f.returnPath(t), "/__nextgen")} {
+		refused := onHostname(hosted, others, http.MethodGet, path+query, "", binding)
+		assert.Equal(t, http.StatusBadRequest, refused.StatusCode, path)
+	}
+	assert.Zero(t, f.provider.tokenCalls)
+
+	ended := onHostname(hosted, own, http.MethodGet, f.returnPath(t)+query, "", binding)
+	require.Equal(t, http.StatusSeeOther, ended.StatusCode, string(readAll(t, ended)))
+	assert.Equal(t, 1, f.provider.tokenCalls)
+}
+
 // The proxy-stripped spelling serves the same ceremony: a scaffolded app's SDK
 // middleware forwards the callback without the /__nextgen prefix.
 func TestSSOCallbackOnTheProxyStrippedPath(t *testing.T) {

@@ -11,7 +11,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"html/template"
+	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/zitadel/nextgen/api/client"
@@ -39,7 +41,7 @@ var pageTemplate = template.Must(template.New("page").Parse(pageHTML))
 // own styles, and a project's logo may be any https URL (logo_url).
 var policy = securityheaders.Policy(
 	"default-src 'none'",
-	"script-src 'self'",
+	strings.Join(append([]string{"script-src 'self'"}, securityheaders.InlineScriptHashes(pageHTML)...), " "),
 	"style-src 'self' 'unsafe-inline'",
 	"img-src 'self' data: https:",
 	"font-src 'self' data:",
@@ -55,6 +57,9 @@ type Config struct {
 	// Serving looks up the verified domain a request's Host names, nil for
 	// none.
 	Serving func(ctx context.Context, host string) (*domain.ProjectDomain, error)
+	// SignedIn reports whether the request carries a live session of a person
+	// of the project.
+	SignedIn func(r *http.Request, projectID string) (bool, error)
 	// PublishableKey is the project's browser-safe key, which the page
 	// carries as an app's page does.
 	PublishableKey func(ctx context.Context, projectID string) (string, error)
@@ -128,11 +133,26 @@ func New(cfg Config, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		hosted.ServeHTTP(w, r.WithContext(service.WithHostedDomain(r.Context(), &service.HostedDomain{
-			ProjectID: serving.ProjectID,
-			Hostname:  serving.Hostname,
-		})))
+		hosted.ServeHTTP(w, arrivedOn(r, serving))
 	})
+}
+
+// arrivedOn is r as a request to serving's hostname and to nothing else. What
+// a caller says in the forwarded headers of an app's SDK proxy counts for
+// nothing here: read further in, it would name another issuer or page. The
+// hostname is spelled as the browser spells it in an origin, without https's
+// port; any other port stays, and is refused as an origin.
+func arrivedOn(r *http.Request, serving *domain.ProjectDomain) *http.Request {
+	r = r.Clone(service.WithHostedDomain(r.Context(), &service.HostedDomain{
+		ProjectID: serving.ProjectID,
+		Hostname:  serving.Hostname,
+	}))
+	r.Header.Del("X-Forwarded-Host")
+	r.Header.Del("X-Forwarded-Prefix")
+	if _, port, err := net.SplitHostPort(r.Host); err != nil || port == "443" {
+		r.Host = serving.Hostname
+	}
+	return r
 }
 
 // ofThisProject passes a call on when it names the project whose domain this
@@ -148,9 +168,14 @@ func (h *handler) ofThisProject(w http.ResponseWriter, r *http.Request) {
 func (h *handler) login(w http.ResponseWriter, r *http.Request) { h.page(w, r, "Sign in", false) }
 
 // home is where a sign-in ends that no app started: it says who is signed in
-// and signs them out.
+// and signs them out. A cookie whose session has ended is nobody.
 func (h *handler) home(w http.ResponseWriter, r *http.Request) {
-	if !api.HasSessionCookie(r) {
+	signedIn, err := h.cfg.SignedIn(r, service.HostedDomainFromContext(r.Context()).ProjectID)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	if !signedIn {
 		w.Header().Set("Cache-Control", "no-store")
 		http.Redirect(w, r, loginPath, http.StatusSeeOther)
 		return

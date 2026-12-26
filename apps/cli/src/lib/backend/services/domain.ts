@@ -3,10 +3,12 @@ import type {
   AddProjectDomain201,
   AddProjectDomain201DnsRecordsItem,
 } from "@zitadel/api/generated/model";
+import { z } from "zod";
 
 import { ApiService } from "@/lib/backend/api-service";
 import type { ZitadelClient } from "@/lib/backend/client";
 import { ConflictError } from "@/lib/backend/errors";
+import { VerifyProjectDomainResponse } from "@/lib/backend/schemas";
 
 /** A custom domain, as the API answers it. */
 export type CustomDomain = AddProjectDomain201;
@@ -15,14 +17,17 @@ export type CustomDomain = AddProjectDomain201;
 export type DnsRecord = AddProjectDomain201DnsRecordsItem;
 
 /**
- * What a verification came to: `verified`, or `not-proven` when DNS does not
- * hold the record yet. Both carry the domain, whose `dns_records` say what to
- * create.
+ * What a verification came to: `verified` with the domain, or `not-proven`
+ * with the record that DNS does not hold yet.
  */
-export type VerifyOutcome = Readonly<{
-  outcome: "verified" | "not-proven";
-  domain: CustomDomain;
-}>;
+export type VerifyOutcome =
+  | Readonly<{ outcome: "verified"; domain: CustomDomain }>
+  | Readonly<{ outcome: "not-proven"; record: DnsRecord }>;
+
+/** The refusal of a domain that is not proven, which names the missing record. */
+const NotProvenBody = z.object({
+  details: VerifyProjectDomainResponse.shape.dns_records.element,
+});
 
 /**
  * The custom domains of one project: the hostnames its login is served on.
@@ -71,8 +76,10 @@ export class DomainService extends ApiService {
       return { outcome: "verified", domain };
     } catch (error) {
       if (error instanceof ConflictError && error.cause instanceof DomNotProvenError) {
-        const domain = await this.client.getProjectDomain(this.projectId, domainId);
-        return { outcome: "not-proven", domain };
+        const missing = NotProvenBody.safeParse(error.cause.body);
+        if (missing.success) {
+          return { outcome: "not-proven", record: missing.data.details };
+        }
       }
       throw error;
     }

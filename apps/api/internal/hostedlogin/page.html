@@ -12,6 +12,7 @@
 <body>
 {{- if .SignedIn}}
 <zitadel-session variant="page" project-id="{{.ProjectID}}" proxy-path="/" publishable-key="{{.PublishableKey}}" post-sign-out-url="/login"></zitadel-session>
+<script>document.addEventListener("zitadel-session-changed", () => location.reload());</script>
 {{- else}}
 <zitadel-login variant="page" project-id="{{.ProjectID}}" proxy-path="/" publishable-key="{{.PublishableKey}}" post-sign-in-url="/"></zitadel-login>
 {{- end}}

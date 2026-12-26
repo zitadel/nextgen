@@ -1,24 +1,33 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
+import type { AddProjectDomain201 } from "@zitadel/api/generated/model";
 import { HttpResponse, http } from "msw";
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
-import { parseJson, runCliForTest } from "@tests/helpers/run-cli";
+import { aProjectDirectory } from "@tests/helpers/platform-project";
+import {
+  cliVersion,
+  expectedPublicCliCommand,
+  parseJson,
+  runCliForTest,
+} from "@tests/helpers/run-cli";
 
+/** The server the command is pointed at, which the test's msw server answers. */
 const SERVER = "https://api.zitadel.example";
+
 const DOMAIN = "dom_01KWH9D4R2V7F0N9WD3P2E4YM8";
 const HOSTNAME = "auth.acme.com";
+const DOMAINS = `${SERVER}/api/v1/projects/proj_unit/domains`;
+const VERIFY = `${DOMAINS}/${DOMAIN}/verify`;
+
+/** The TXT record that proves {@link HOSTNAME}. */
 const RECORD = {
   type: "TXT",
   name: "_zitadel-challenge.auth.acme.com",
   value: "zitadel-domain-verification=00112233445566778899aabbccddeeff",
-};
-const DOMAINS = `${SERVER}/api/v1/projects/proj_test/domains`;
+} as const;
 
 /** The domain as the API answers it before its record was found. */
-const pending = {
+const PENDING: AddProjectDomain201 = {
   id: DOMAIN,
   hostname: HOSTNAME,
   status: "pending",
@@ -27,150 +36,194 @@ const pending = {
 };
 
 /** The domain as the API answers it once verified. */
-const verified = { ...pending, status: "verified", verified_at: "2026-12-25T21:05:00Z" };
+const VERIFIED: AddProjectDomain201 = {
+  ...PENDING,
+  status: "verified",
+  verified_at: "2026-12-25T21:05:00Z",
+};
 
-/** Makes `cwd` the folder of the project `proj_test`. */
-async function aProjectFolder(cwd: string): Promise<void> {
-  await mkdir(join(cwd, ".zitadel"), { recursive: true });
-  await writeFile(join(cwd, "zitadel.json"), JSON.stringify({ framework: { id: "next" } }));
-  await writeFile(
-    join(cwd, ".zitadel/secret"),
-    JSON.stringify({
-      project_id: "proj_test",
-      project_secret: "sk_unit",
-      preview_secret: "pk_unit",
-      preview_origins: [],
-      created_at: "2026-01-01T00:00:00.000Z",
-    }),
-  );
+/** The server's refusal of a domain whose record DNS does not hold. */
+const NOT_PROVEN = { code: "dom.not_proven", message: "DNS does not hold it", details: RECORD };
+
+/** The server's refusal of a hostname another project proved. */
+const TAKEN = { code: "dom.taken", message: "domain: another project has verified this hostname" };
+
+/** What a command in a new project's directory is run with, and that directory. */
+async function aRun(...command: string[]): Promise<{ cwd: string; argv: string[] }> {
+  const cwd = await aProjectDirectory("zitadel-domain-", { id: "proj_unit", secret: "sk_unit" });
+  return { cwd, argv: ["domain", ...command, "--cwd", cwd, "--server", SERVER] };
 }
 
-/** Runs `domain <argv>` in a project folder and reads its envelope. */
-async function domain(cwd: string, ...argv: string[]) {
-  await aProjectFolder(cwd);
-  const { stdout, exitCode } = await runCliForTest([
-    "domain",
-    ...argv,
-    "--cwd",
-    cwd,
-    "--server",
-    SERVER,
-    "--json",
-  ]);
-  return { exitCode, envelope: parseJson(stdout) as Record<string, unknown> };
+/** `command` as a run in `cwd` suggests it. */
+function suggested(command: string, cwd: string): string {
+  return expectedPublicCliCommand(`${command} --server ${SERVER} --cwd ${cwd}`);
+}
+
+/** The envelope of a run of `command` that succeeded with `data`. */
+function succeeded(command: string, data: object) {
+  return {
+    cli_version: cliVersion.version,
+    command,
+    source: SERVER,
+    status: "ok",
+    data,
+    warnings: [],
+  };
+}
+
+/** The envelope of a run of `command` that was refused with `refusal`. */
+function refused(command: string, refusal: object) {
+  return { status: "error", cli_version: cliVersion.version, command, source: SERVER, ...refusal };
 }
 
 describe("domain add", () => {
-  it("adds the hostname and answers the record to create", async ({ dir, server }) => {
+  it("sends the hostname to the project's domains", async ({ server }) => {
     const bodies: unknown[] = [];
     server.use(
       http.post(DOMAINS, async ({ request }) => {
         bodies.push(await request.json());
-        return HttpResponse.json(pending, { status: 201 });
+        return HttpResponse.json(PENDING, { status: 201 });
       }),
     );
+    const { argv } = await aRun("add", HOSTNAME, "--json");
 
-    const { exitCode, envelope } = await domain(dir, "add", HOSTNAME);
+    await runCliForTest(argv);
 
-    expect(exitCode).toBe(0);
     expect(bodies).toEqual([{ hostname: HOSTNAME }]);
-    expect(envelope).toMatchObject({
-      status: "ok",
-      data: { id: DOMAIN, status: "pending", dns_records: [RECORD] },
-    });
-    expect(JSON.stringify(envelope)).toContain(`domain verify ${DOMAIN}`);
   });
 
-  it("suggests nothing for a domain that is already verified", async ({ dir, server }) => {
-    server.use(http.post(DOMAINS, () => HttpResponse.json(verified, { status: 201 })));
+  it("answers the record to create and suggests to verify", async ({ server }) => {
+    server.use(http.post(DOMAINS, () => HttpResponse.json(PENDING, { status: 201 })));
+    const { cwd, argv } = await aRun("add", HOSTNAME, "--json");
 
-    const { envelope } = await domain(dir, "add", HOSTNAME);
+    const result = await runCliForTest(argv);
 
-    expect(envelope).toMatchObject({ data: { title: `${HOSTNAME} is already verified` } });
-    expect(JSON.stringify(envelope)).not.toContain("domain verify");
+    expect(parseJson(result.stdout)).toEqual(
+      succeeded("domain:add", {
+        title: `Added ${HOSTNAME}`,
+        ...PENDING,
+        next_commands: [suggested(`domain verify ${DOMAIN}`, cwd)],
+      }),
+    );
   });
 
-  it("sends nothing on a dry run", async ({ dir }) => {
-    const { exitCode, envelope } = await domain(dir, "add", HOSTNAME, "--dry-run");
+  it("prints the record on one line for a person", async ({ server }) => {
+    server.use(http.post(DOMAINS, () => HttpResponse.json(PENDING, { status: 201 })));
+    const { argv } = await aRun("add", HOSTNAME);
 
-    expect(exitCode).toBe(0);
-    expect(envelope).toMatchObject({ status: "ok" });
+    const result = await runCliForTest(argv);
+
+    expect(result.stdout.split("\n")).toContain(`${RECORD.type}  ${RECORD.name}  ${RECORD.value}`);
+  });
+
+  it("suggests nothing for a domain that is already verified", async ({ server }) => {
+    server.use(http.post(DOMAINS, () => HttpResponse.json(VERIFIED, { status: 201 })));
+    const { argv } = await aRun("add", HOSTNAME, "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      succeeded("domain:add", { title: `${HOSTNAME} is already verified`, ...VERIFIED }),
+    );
+  });
+
+  it("sends nothing on a dry run", async () => {
+    const { cwd, argv } = await aRun("add", HOSTNAME, "--dry-run", "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      succeeded("domain:add", {
+        dry_run: true,
+        title: `Would add domain ${HOSTNAME} (dry run)`,
+        verb: "add",
+        topic: "domain",
+        id: HOSTNAME,
+        next_commands: [suggested(`domain add ${HOSTNAME}`, cwd)],
+      }),
+    );
   });
 });
 
 describe("domain verify", () => {
-  it("reports the verified domain", async ({ dir, server }) => {
-    server.use(http.post(`${DOMAINS}/${DOMAIN}/verify`, () => HttpResponse.json(verified)));
+  it("reports the verified domain", async ({ server }) => {
+    server.use(http.post(VERIFY, () => HttpResponse.json(VERIFIED)));
+    const { argv } = await aRun("verify", DOMAIN, "--json");
 
-    const { exitCode, envelope } = await domain(dir, "verify", DOMAIN);
+    const result = await runCliForTest(argv);
 
-    expect(exitCode).toBe(0);
-    expect(envelope).toMatchObject({
-      data: { title: `Verified ${HOSTNAME}`, status: "verified" },
-    });
-  });
-
-  it("names the record that DNS does not hold yet", async ({ dir, server }) => {
-    server.use(
-      http.post(`${DOMAINS}/${DOMAIN}/verify`, () =>
-        HttpResponse.json(
-          { code: "dom.not_proven", message: "DNS does not hold the record", details: RECORD },
-          { status: 409 },
-        ),
-      ),
-      http.get(`${DOMAINS}/${DOMAIN}`, () => HttpResponse.json(pending)),
+    expect(parseJson(result.stdout)).toEqual(
+      succeeded("domain:verify", { title: `Verified ${HOSTNAME}`, ...VERIFIED }),
     );
-
-    const { exitCode, envelope } = await domain(dir, "verify", DOMAIN);
-
-    expect(exitCode).not.toBe(0);
-    expect(envelope).toMatchObject({
-      code: "E_CONFLICT",
-      message: `DNS does not hold the record that proves ${HOSTNAME}`,
-      hint: expect.stringContaining(RECORD.value),
-      details: { domain_id: DOMAIN, dns_records: [RECORD] },
-    });
   });
 
-  it("passes on that another project proved the hostname", async ({ dir, server }) => {
-    server.use(
-      http.post(`${DOMAINS}/${DOMAIN}/verify`, () =>
-        HttpResponse.json(
-          { code: "dom.taken", message: "another project verified the hostname" },
-          { status: 409 },
-        ),
-      ),
+  it("names the record that DNS does not hold, from the refusal alone", async ({ server }) => {
+    server.use(http.post(VERIFY, () => HttpResponse.json(NOT_PROVEN, { status: 409 })));
+    const { argv } = await aRun("verify", DOMAIN, "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      refused("domain:verify", {
+        code: "E_CONFLICT",
+        message: `DNS does not hold the record ${RECORD.name} with its value`,
+        hint: `Create a TXT record named ${RECORD.name} with the value ${RECORD.value}, then verify again. A new record can take a few minutes to be visible.`,
+        details: { domain_id: DOMAIN, dns_records: [RECORD] },
+      }),
     );
-
-    const { envelope } = await domain(dir, "verify", DOMAIN);
-
-    expect(envelope).toMatchObject({
-      code: "E_CONFLICT",
-      message: expect.stringContaining("another project"),
-    });
   });
 
-  it("refuses what is no domain id", async ({ dir }) => {
-    const { envelope } = await domain(dir, "verify", HOSTNAME);
+  it.for([
+    ["that another project proved the hostname", TAKEN],
+    ["a refusal that names no record", { code: NOT_PROVEN.code, message: NOT_PROVEN.message }],
+  ] as const)("passes on %s", async ([, body], { server }) => {
+    server.use(http.post(VERIFY, () => HttpResponse.json(body, { status: 409 })));
+    const { argv } = await aRun("verify", DOMAIN, "--json");
 
-    expect(envelope).toMatchObject({ code: "E_VALIDATION" });
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      refused("domain:verify", {
+        code: "E_CONFLICT",
+        message: body.message,
+        details: { status: 409, url: VERIFY, body },
+      }),
+    );
+  });
+
+  it("refuses what is no domain id and suggests the list", async () => {
+    const { cwd, argv } = await aRun("verify", HOSTNAME, "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      refused("domain:verify", {
+        code: "E_VALIDATION",
+        message: "Invalid domain_id: must be one or more letters, digits, _ or -",
+        hint: "List the domains to find one.",
+        next_commands: [suggested("domain list", cwd)],
+        details: { argument: "domain_id" },
+      }),
+    );
   });
 });
 
 describe("the registry's domain commands", () => {
-  it("shows the DNS records of one domain", async ({ dir, server }) => {
-    server.use(http.get(`${DOMAINS}/${DOMAIN}`, () => HttpResponse.json(pending)));
+  it("shows the DNS records of one domain", async ({ server }) => {
+    server.use(http.get(`${DOMAINS}/${DOMAIN}`, () => HttpResponse.json(PENDING)));
+    const { argv } = await aRun("get", DOMAIN);
 
-    const { envelope } = await domain(dir, "get", DOMAIN);
+    const result = await runCliForTest(argv);
 
-    expect(JSON.stringify(envelope)).toContain(RECORD.value);
+    expect(result.stdout).toContain(RECORD.value);
   });
 
-  it("lists the project's domains", async ({ dir, server }) => {
-    server.use(http.get(DOMAINS, () => HttpResponse.json({ domains: [verified] })));
+  it("lists the project's domains", async ({ server }) => {
+    server.use(http.get(DOMAINS, () => HttpResponse.json({ domains: [VERIFIED] })));
+    const { argv } = await aRun("list");
 
-    const { envelope } = await domain(dir, "list");
+    const result = await runCliForTest(argv);
 
-    expect(JSON.stringify(envelope)).toContain(HOSTNAME);
+    expect(result.stdout).toContain(HOSTNAME);
   });
 });

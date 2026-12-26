@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -11,8 +12,13 @@ import (
 func TestNormalizePasskeyDomain(t *testing.T) {
 	t.Parallel()
 
+	// No record is published for a passkey domain: it may be as long as a
+	// hostname.
+	longest := strings.Repeat("a.", 122) + "examples9"
+	require.Len(t, longest, 253)
 	for raw, want := range map[string]string{
 		"acme.com":         "acme.com",
+		longest:            longest,
 		" Login.Acme.com.": "login.acme.com",
 		"acme.co.uk":       "acme.co.uk",
 		"acme.vercel.app":  "acme.vercel.app",
@@ -22,7 +28,7 @@ func TestNormalizePasskeyDomain(t *testing.T) {
 		assert.Equal(t, want, got)
 	}
 	for _, raw := range []string{
-		"", "com", "localhost", "co.uk", "vercel.app", "github.io", "*.acme.com",
+		"", longest + "9", "com", "localhost", "co.uk", "vercel.app", "github.io", "*.acme.com",
 		"https://acme.com", "acme.com:443", "acme.com/login", "192.0.2.1",
 	} {
 		_, err := NormalizePasskeyDomain(raw)

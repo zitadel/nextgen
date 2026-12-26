@@ -16,7 +16,9 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 
 	"github.com/zitadel/nextgen/api/client"
+	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/hostedlogin"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -27,33 +29,15 @@ import (
 func TestHostedLogin(t *testing.T) {
 	t.Parallel()
 	server := harness.EnsureTestServer(t).Config.Handler
-	domains := service.NewProjectDomainService(harness.EnsureServiceDB(t), service.ProjectDomainConfig{TrustUnproven: true})
-	hosted := hostedlogin.New(hostedlogin.Config{
-		Serving:        domains.Serving,
-		PublishableKey: func(_ context.Context, _ string) (string, error) { return "key", nil },
-		Observe:        func(next http.Handler) http.Handler { return next },
-	}, server)
-
+	hosted, domains := newHostedLogin(t)
 	fixture := newSignInFixture(t)
 	project := fixture.project
 
-	hostname := "auth-" + strings.ToLower(helpers.RandString(12)) + ".example.com"
+	hostname := newHostname()
 	origin := "https://" + hostname
 	do := func(t *testing.T, handler http.Handler, method, target, body string, cookies ...*http.Cookie) *http.Response {
 		t.Helper()
-		r := httptest.NewRequest(method, target, strings.NewReader(body))
-		r.Host = hostname
-		r.Header.Set("X-Forwarded-Proto", "https")
-		if method == http.MethodPost {
-			r.Header.Set("Origin", origin)
-			r.Header.Set("Content-Type", "application/json")
-		}
-		for _, cookie := range cookies {
-			r.AddCookie(cookie)
-		}
-		w := httptest.NewRecorder()
-		handler.ServeHTTP(w, r)
-		return w.Result()
+		return onHostname(handler, hostname, method, target, body, cookies...)
 	}
 	flows := client.PathPrefix + "/projects/" + project.ID + "/flows"
 	const login = `{"purpose":"login"}`
@@ -80,6 +64,17 @@ func TestHostedLogin(t *testing.T) {
 		resp := do(t, hosted, http.MethodGet, wellKnown(issuerPath), "")
 		assertMetadata(t, resp, readAll(t, resp), origin+issuerPath, helpers.ConsoleOrigin+issuerPath)
 
+		// The issuer is the hostname, whatever way its address is written and
+		// whatever app the caller claims to come through.
+		r := httptest.NewRequest(http.MethodGet, wellKnown(issuerPath), nil)
+		r.Host = hostname + ":443"
+		for name, value := range forwarded(t, signInIssuerOrigin, "/__nextgen") {
+			r.Header.Set(name, value)
+		}
+		w := httptest.NewRecorder()
+		hosted.ServeHTTP(w, r)
+		assertMetadata(t, w.Result(), w.Body.Bytes(), origin+issuerPath, helpers.ConsoleOrigin+issuerPath)
+
 		resp = do(t, hosted, http.MethodGet, issuerPath+"/authorize?"+url.Values{
 			"client_id":     {signInPartnerClient},
 			"redirect_uri":  {redirectOf(signInPartnerClient)},
@@ -95,6 +90,122 @@ func TestHostedLogin(t *testing.T) {
 
 	require.NoError(t, domains.Remove(t.Context(), project.ID, added.ID))
 	assert.Equal(t, http.StatusForbidden, do(t, hosted, http.MethodPost, flows, login).StatusCode, "a removed hostname serves nothing")
+}
+
+// The page at / is for somebody who is signed in. A browser whose session has
+// ended still sends its cookie, and goes to the login.
+func TestHostedLoginSendsAnEndedSessionToTheLogin(t *testing.T) {
+	t.Parallel()
+	hosted, domains := newHostedLogin(t)
+	home, _, cookie := ownSessionUser(t)
+	hostname := newHostname()
+	verifyHostname(t, domains, home.ID, hostname)
+
+	resp := onHostname(hosted, hostname, http.MethodGet, "/", "", cookie)
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(readAll(t, resp)))
+
+	requireLogin := func(resp *http.Response) {
+		t.Helper()
+		require.Equal(t, http.StatusSeeOther, resp.StatusCode, string(readAll(t, resp)))
+		assert.Equal(t, "/login", resp.Header.Get("Location"))
+	}
+	other := newSignInFixture(t)
+	others := newHostname()
+	verifyHostname(t, domains, other.project.ID, others)
+	requireLogin(onHostname(hosted, others, http.MethodGet, "/", "", cookie))
+
+	session, err := harness.EnsureTokenService(t).IntrospectToken(t.Context(), cookie.Value)
+	require.NoError(t, err)
+	require.NotNil(t, session.SessionID)
+	require.NoError(t, harness.EnsureSessionService(t).Delete(t.Context(), service.DeleteSessionInput{ProjectID: home.ID, SessionID: *session.SessionID}))
+	requireLogin(onHostname(hosted, hostname, http.MethodGet, "/", "", cookie))
+}
+
+// A client that got its grant on the hostname renews and revokes it at the
+// token endpoint, which is under the server's own address, for as long as the
+// project has the hostname.
+func TestHostedLoginGrantsLiveAsLongAsTheDomain(t *testing.T) {
+	t.Parallel()
+	hosted, domains := newHostedLogin(t)
+	f := newSignInFixture(t)
+	hostname := newHostname()
+	added := verifyHostname(t, domains, f.project.ID, hostname)
+	keeper := refreshRun{f: f, clientID: signInKeeperClient, browse: func(t *testing.T, method, path string, body []byte, cookies ...*http.Cookie) (*http.Response, []byte) {
+		t.Helper()
+		resp := onHostname(hosted, hostname, method, path, string(body), cookies...)
+		return resp, readAll(t, resp)
+	}}
+	refreshed := func(refreshToken string) string {
+		t.Helper()
+		resp, body := keeper.refresh(t, refreshToken)
+		require.Equal(t, http.StatusOK, resp.StatusCode, body)
+		return refreshTokenOf(t, body)
+	}
+	granted := func() string {
+		t.Helper()
+		tokens, _ := keeper.grant(t, "offline_access")
+		return refreshTokenOf(t, tokens)
+	}
+
+	revoked := refreshed(granted())
+	resp, body := keeper.revoke(t, url.Values{"token": {revoked}})
+	require.Equal(t, http.StatusOK, resp.StatusCode, body)
+	resp, body = keeper.refresh(t, revoked)
+	requireInvalidGrant(t, resp, body)
+
+	removed, reassigned := refreshed(refreshed(granted())), granted()
+	require.NoError(t, domains.Remove(t.Context(), f.project.ID, added.ID))
+	resp, body = keeper.refresh(t, removed)
+	requireInvalidGrant(t, resp, body)
+
+	other := newSignInFixture(t)
+	verifyHostname(t, domains, other.project.ID, hostname)
+	resp, body = keeper.refresh(t, reassigned)
+	requireInvalidGrant(t, resp, body)
+}
+
+// newHostedLogin is the test server behind the router of hosted logins, with
+// the domains it serves, which need no DNS record.
+func newHostedLogin(t *testing.T) (http.Handler, service.ProjectDomainService) {
+	t.Helper()
+	domains := service.NewProjectDomainService(harness.EnsureServiceDB(t), service.ProjectDomainConfig{TrustUnproven: true})
+	return hostedlogin.New(hostedlogin.Config{
+		Serving:        domains.Serving,
+		SignedIn:       internalapi.SignedIn(harness.EnsureTokenService(t)),
+		PublishableKey: func(_ context.Context, _ string) (string, error) { return "key", nil },
+		Observe:        func(next http.Handler) http.Handler { return next },
+	}, harness.EnsureTestServer(t).Config.Handler), domains
+}
+
+func newHostname() string {
+	return "auth-" + strings.ToLower(helpers.RandString(12)) + ".example.com"
+}
+
+// verifyHostname makes hostname a verified domain of the project.
+func verifyHostname(t *testing.T, domains service.ProjectDomainService, projectID, hostname string) *domain.ProjectDomain {
+	t.Helper()
+	added, err := domains.Add(t.Context(), projectID, hostname)
+	require.NoError(t, err)
+	verified, err := domains.Verify(t.Context(), projectID, added.ID)
+	require.NoError(t, err)
+	return verified
+}
+
+// onHostname sends handler what a browser on a page of hostname sends.
+func onHostname(handler http.Handler, hostname, method, target, body string, cookies ...*http.Cookie) *http.Response {
+	r := httptest.NewRequest(method, target, strings.NewReader(body))
+	r.Host = hostname
+	r.Header.Set("X-Forwarded-Proto", "https")
+	if method == http.MethodPost {
+		r.Header.Set("Origin", "https://"+hostname)
+		r.Header.Set("Content-Type", "application/json")
+	}
+	for _, cookie := range cookies {
+		r.AddCookie(cookie)
+	}
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, r)
+	return w.Result()
 }
 
 func readAll(t *testing.T, resp *http.Response) []byte {

@@ -265,6 +265,13 @@ connected to it always reads the ones that match the server.
   to one project, the first that proves it. `domain list` and `domain get <id>`
   read them; `domain delete <id>` frees the hostname, asks first and needs
   `--force` when non-interactive.
+- **One passkey for all hostnames.** A passkey works on the hostname it was made
+  on. `zitadel project update <project_id> --passkey-domain acme.com` makes one
+  passkey work on `acme.com` and everything under it, such as `app.acme.com` and
+  `auth.acme.com`. Set it before people make passkeys: setting or changing it
+  later stops passkeys made under another domain from working on those pages.
+  Somebody who has only such a passkey cannot replace it alone: an
+  administrator removes it first.
 - **Applications.** `zitadel application create` declares a confidential **web**
   Application under `.zitadel/applications/<slug>.json` (local project config;
   not `POST /projects/{project_id}/applications`). It takes `--env` / `--env-file` for

@@ -94,6 +94,19 @@ func NewDomainVerificationToken() string {
 	return hex.EncodeToString(token)
 }
 
+// NormalizeProjectDomain is NormalizeHostname for a hostname a project is to
+// prove, which leaves room for the label of its TXT record.
+func NormalizeProjectDomain(raw string) (string, error) {
+	hostname, err := NormalizeHostname(raw)
+	if err != nil {
+		return "", err
+	}
+	if len(projectDomainRecordLabel)+len(hostname) > maxHostnameLength {
+		return "", ErrProjectDomainInvalid()
+	}
+	return hostname, nil
+}
+
 // NormalizeHostname lowercases a hostname, drops a trailing dot and holds it
 // to a name a certificate can be issued for: letters, digits and hyphens in
 // at least two labels. It takes no wildcard, address, port or URL, and no
@@ -101,7 +114,7 @@ func NewDomainVerificationToken() string {
 // form (`xn--…`).
 func NormalizeHostname(raw string) (string, error) {
 	hostname := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".")
-	if len(hostname)+len(projectDomainRecordLabel) > maxHostnameLength {
+	if len(hostname) > maxHostnameLength {
 		return "", ErrProjectDomainInvalid()
 	}
 	if _, err := netip.ParseAddr(hostname); err == nil {

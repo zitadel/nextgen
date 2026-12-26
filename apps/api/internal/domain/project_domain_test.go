@@ -31,11 +31,24 @@ func TestNormalizeHostname(t *testing.T) {
 		"-auth.example.com", "auth-.example.com", "my_app.example.com", "münchen.example",
 		"127.0.0.1", "127.1", "0x7f.1", "::1", "[::1]",
 		strings.Repeat("a", 64) + ".example.com",
-		// Too long once the record's own label stands before it.
-		strings.Repeat("a.", 120) + "example",
+		strings.Repeat("a.", 124) + "examples", // 256 characters
 	} {
 		_, err := domain.NormalizeHostname(raw)
 		require.ErrorIs(t, err, domain.ErrProjectDomainInvalid(), "%q", raw)
+	}
+}
+
+// A hostname to prove leaves room for the label of its record, so that the
+// record's name is one DNS takes.
+func TestNormalizeProjectDomain(t *testing.T) {
+	t.Parallel()
+	longest := strings.Repeat("a.", 113) + "example" + "s" // 234 characters
+	got, err := domain.NormalizeProjectDomain(longest)
+	require.NoError(t, err)
+	assert.Len(t, (&domain.ProjectDomain{Hostname: got}).VerificationRecordName(), 253)
+	for _, raw := range []string{"a" + longest, "localhost"} {
+		_, err = domain.NormalizeProjectDomain(raw)
+		require.ErrorIs(t, err, domain.ErrProjectDomainInvalid(), raw)
 	}
 }
 

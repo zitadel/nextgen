@@ -25,6 +25,8 @@ import (
 type refreshRun struct {
 	f        signInFixture
 	clientID string
+	// browse is the browser, by default one on the project's own origin.
+	browse func(t *testing.T, method, path string, body []byte, cookies ...*http.Cookie) (*http.Response, []byte)
 }
 
 // tokenRequest posts form to the project's token endpoint as the client, with
@@ -60,6 +62,10 @@ func (r refreshRun) refresh(t *testing.T, refreshToken string, proofs ...string)
 // earlier run remembered would skip.
 func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, consented []string) {
 	t.Helper()
+	browse := r.browse
+	if browse == nil {
+		browse = browser
+	}
 	query := url.Values{
 		"client_id":     {r.clientID},
 		"redirect_uri":  {redirectOf(r.clientID)},
@@ -70,7 +76,7 @@ func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, co
 	if scope != "" {
 		query.Set("scope", scope)
 	}
-	resp, raw := browser(t, http.MethodGet, "/oauth/"+r.f.project.ID+"/authorize?"+query.Encode(), nil)
+	resp, raw := browse(t, http.MethodGet, "/oauth/"+r.f.project.ID+"/authorize?"+query.Encode(), nil)
 	require.Equal(t, http.StatusFound, resp.StatusCode, string(raw))
 	location, err := resp.Location()
 	require.NoError(t, err)
@@ -82,7 +88,7 @@ func (r refreshRun) grant(t *testing.T, scope string) (tokens map[string]any, co
 		t.Helper()
 		raw, err := json.Marshal(body)
 		require.NoError(t, err)
-		resp, answered := browser(t, http.MethodPost, "/api/v1/projects/"+r.f.project.ID+path, raw, cookie)
+		resp, answered := browse(t, http.MethodPost, "/api/v1/projects/"+r.f.project.ID+path, raw, cookie)
 		require.Contains(t, []int{http.StatusOK, http.StatusCreated}, resp.StatusCode, string(answered))
 		var answer flowAnswer
 		require.NoError(t, json.Unmarshal(answered, &answer))

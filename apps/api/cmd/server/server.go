@@ -817,6 +817,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				return err
 			}
 		}
+		var hostedDomain func(context.Context, string) (*domain.ProjectDomain, error)
+		if cfg.Domains.HostedLogin {
+			hostedDomain = projectDomainService.Serving
+		}
 		oauthHandlers = oauth.New(oauth.Config{
 			PublicBase:      publicBase,
 			PlatformEnabled: cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID,
@@ -828,6 +832,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			RefreshTokens:   service.NewRefreshService(serviceDBPool, keyService),
 			SigningKeys:     keyService,
 			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
+			HostedDomain:    hostedDomain,
 			// The platform project's login is the Console's sign-in page.
 			PlatformLoginPath: platformLoginPath(publicBase, cfg.Server.ConsolePath),
 			// The platform project's issuer signs tokens for the server's
@@ -913,6 +918,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 		mux = hostedlogin.New(hostedlogin.Config{
 			Serving:        projectDomainService.Serving,
+			SignedIn:       api.SignedIn(tokenService),
 			PublishableKey: projectPublishableKey(projectService, tokenService, keyService),
 			Script:         script,
 			Observe:        observed(idgen.NewULID(), cfg.Server.RequestIDHeader),

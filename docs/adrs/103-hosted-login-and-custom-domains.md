@@ -122,7 +122,8 @@ is served with a strict content security policy and
 The server resolves the project from the hostname, never from a parameter, and
 only from a verified domain. It reads the request's own `Host`. It does not
 read `X-Forwarded-Host`, which any caller can send, so a proxy in front of the
-server has to pass `Host` on. When the lookup fails, the request fails: falling
+server has to pass `Host` on. The issuer in the metadata comes from the same
+hostname, and `auth.acme.com:443` is the same address as `auth.acme.com`. When the lookup fails, the request fails: falling
 through would show the Console on a customer's hostname.
 
 A verified hostname needs no entry in the project's origins. A sign-in opens
@@ -130,6 +131,12 @@ there, and the hostname is an OAuth issuer, because the request arrived on it.
 Both use the project's newest primary deployment. Making one still needs a
 primary origin, which a project without an app does not have (open
 question 4).
+
+What a hostname gave out lasts as long as the project holds the hostname. A
+refresh token from a sign-in there is renewed as the issuer that gave it out.
+Once the domain is removed or belongs to another project, its refresh tokens
+are refused, and an external provider's answer is refused when the hostname
+changed hands during the sign-in.
 
 `domains.hosted_login` turns the page on. The default is `false`, and then the
 server looks no hostname up.
@@ -145,6 +152,8 @@ no second way to end a sign-in.
 
 A sign-in that an app started through OAuth goes back to the app. One that
 nobody started ends at `/`, which shows who is signed in and signs them out.
+The server checks the session before it answers `/`, and sends a visitor whose
+session has ended to the login.
 
 ### 7. The passkey domain is a setting
 

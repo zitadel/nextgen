@@ -26,12 +26,21 @@ func newTestHandler(keyErr error) http.Handler {
 	return New(Config{
 		Serving: func(_ context.Context, host string) (*domain.ProjectDomain, error) {
 			switch host {
-			case hostname:
+			case hostname, hostname + ":443", hostname + ":8443", "AUTH.example.com.:443":
 				return &domain.ProjectDomain{ProjectID: "proj_1", Hostname: hostname}, nil
 			case "down.example.com":
 				return nil, errors.New("connection refused")
 			}
 			return nil, nil
+		},
+		SignedIn: func(r *http.Request, projectID string) (bool, error) {
+			switch r.Header.Get("Cookie") {
+			case "live":
+				return projectID == "proj_1", nil
+			case "unread":
+				return false, errors.New("connection refused")
+			}
+			return false, nil
 		},
 		PublishableKey: func(_ context.Context, projectID string) (string, error) {
 			return `key"of-` + projectID, keyErr
@@ -41,6 +50,7 @@ func newTestHandler(keyErr error) http.Handler {
 	}, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if hosted := service.HostedDomainFromContext(r.Context()); hosted != nil {
 			w.Header().Set("X-Test-Hosted", hosted.ProjectID+" "+hosted.Hostname)
+			w.Header().Set("X-Test-Host", r.Host+r.Header.Get("X-Forwarded-Host")+r.Header.Get("X-Forwarded-Prefix"))
 		}
 		w.WriteHeader(http.StatusTeapot)
 	}))
@@ -55,6 +65,28 @@ func serve(h http.Handler, method, host, target string, header map[string]string
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	return w
+}
+
+// The hostname is the request's address, as a browser spells it in an origin:
+// the address a caller claims in the headers of an app's proxy never reaches
+// what derives issuers and pages from it.
+func TestTheHostnameIsTheOnlyAddress(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(nil)
+	const target = "/.well-known/oauth-authorization-server/oauth/proj_1"
+	for host, want := range map[string]string{
+		hostname:                hostname,
+		hostname + ":443":       hostname,
+		"AUTH.example.com.:443": hostname,
+		hostname + ":8443":      hostname + ":8443", // not the origin the project proved
+	} {
+		w := serve(h, http.MethodGet, host, target, map[string]string{
+			"X-Forwarded-Host":   "other.example.com",
+			"X-Forwarded-Prefix": "/__nextgen",
+		})
+		require.Equal(t, http.StatusTeapot, w.Code, host)
+		assert.Equal(t, want, w.Header().Get("X-Test-Host"), host)
+	}
 }
 
 // The server's other addresses keep all they serve, and a forwarded host,
@@ -127,13 +159,21 @@ func TestThePages(t *testing.T) {
 	assert.Equal(t, policy, login.Header().Get(securityheaders.PolicyHeader))
 	assert.Equal(t, "no-store", login.Header().Get("Cache-Control"))
 
-	home := serve(h, http.MethodGet, hostname, "/", nil)
-	assert.Equal(t, http.StatusSeeOther, home.Code, "nobody is signed in")
-	assert.Equal(t, "/login", home.Header().Get("Location"))
+	for _, nobody := range []string{"", "ended"} {
+		home := serve(h, http.MethodGet, hostname, "/", map[string]string{"Cookie": nobody})
+		assert.Equal(t, http.StatusSeeOther, home.Code, nobody)
+		assert.Equal(t, "/login", home.Header().Get("Location"), nobody)
+	}
+	// Nobody is told that they are signed out while the server cannot tell.
+	unread := serve(h, http.MethodGet, hostname, "/", map[string]string{"Cookie": "unread"})
+	assert.Equal(t, http.StatusInternalServerError, unread.Code)
 
-	home = serve(h, http.MethodGet, hostname, "/", map[string]string{"Cookie": "__Host-zitadel_session=s"})
+	home := serve(h, http.MethodGet, hostname, "/", map[string]string{"Cookie": "live"})
 	require.Equal(t, http.StatusOK, home.Code)
 	assert.Contains(t, home.Body.String(), "<zitadel-session ")
+	hashes := securityheaders.InlineScriptHashes(home.Body.String())
+	require.Len(t, hashes, 1, "the page's own script")
+	assert.Contains(t, home.Header().Get(securityheaders.PolicyHeader), hashes[0])
 
 	assert.Contains(t, login.Body.String(), `src="/hosted-login.js?v=`)
 }

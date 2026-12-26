@@ -106,7 +106,7 @@ func (s *projectDomainService) Add(ctx context.Context, projectID, rawHostname s
 	ctx, end := startSpan(ctx, "ProjectDomainService.Add")
 	defer end(&err)
 
-	hostname, err := domain.NormalizeHostname(rawHostname)
+	hostname, err := domain.NormalizeProjectDomain(rawHostname)
 	if err != nil {
 		return nil, err
 	}
