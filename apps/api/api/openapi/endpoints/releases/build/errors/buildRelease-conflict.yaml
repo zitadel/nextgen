@@ -7,6 +7,7 @@ content:
         - $ref: '../../../../components/schemas/errors/app-registered.yaml'
         - $ref: '../../../../components/schemas/errors/app-revision_conflict.yaml'
         - $ref: '../../../../components/schemas/errors/conn-issuer_taken.yaml'
+        - $ref: '../../../../components/schemas/errors/sch-already_exists.yaml'
         - $ref: '../../../../components/schemas/errors/pol-revision_conflict.yaml'
       discriminator:
         propertyName: code
@@ -14,6 +15,7 @@ content:
           app.registered: '../../../../components/schemas/errors/app-registered.yaml'
           app.revision_conflict: '../../../../components/schemas/errors/app-revision_conflict.yaml'
           conn.issuer_taken: '../../../../components/schemas/errors/conn-issuer_taken.yaml'
+          sch.already_exists: '../../../../components/schemas/errors/sch-already_exists.yaml'
           pol.revision_conflict: '../../../../components/schemas/errors/pol-revision_conflict.yaml'
     examples:
       app.registered:
@@ -22,5 +24,7 @@ content:
         $ref: '../../../../components/examples/errors/app-revision_conflict.yaml'
       conn.issuer_taken:
         $ref: '../../../../components/examples/errors/conn-issuer_taken.yaml'
+      sch.already_exists:
+        $ref: '../../../../components/examples/errors/sch-already_exists.yaml'
       pol.revision_conflict:
         $ref: '../../../../components/examples/errors/pol-revision_conflict.yaml'

@@ -176,11 +176,19 @@ func TestPolicy_CheckAddress(t *testing.T) {
 		require.NoError(t, policy.CheckAddress("localhost"))
 	})
 
-	t.Run("deprecated transition prefixes are denied by default", func(t *testing.T) {
+	t.Run("only public addresses are allowed by default", func(t *testing.T) {
 		policy := mustPolicy(t, httputil.DefaultDenyList, nil)
 		var denied *httputil.AddressDeniedError
-		for _, host := range []string{"2002:a9fe:a9fe::1", "2001:0:503:236::1", "64:ff9b:1::a9fe:a9fe"} {
+		for _, host := range []string{
+			"2002:a9fe:a9fe::1", "2001:0:503:236::1", "64:ff9b:1::a9fe:a9fe", // deprecated transition prefixes
+			"192.0.0.192", "224.0.0.1", "240.0.0.1", "255.255.255.255", "fec0::1", "ff02::1",
+			"192.0.2.1", "198.51.100.1", "203.0.113.1", "2001:db8::1", "3fff::1", // documentation
+			"192.88.99.1", "100::1", "2001:2::1", "5f00::1",
+		} {
 			require.ErrorAs(t, policy.CheckAddress(host), &denied, "host %s must be denied", host)
+		}
+		for _, host := range []string{"192.0.1.1", "223.255.255.254", "2606:4700::1111"} {
+			require.NoError(t, policy.CheckAddress(host), host)
 		}
 	})
 }
