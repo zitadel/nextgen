@@ -471,11 +471,15 @@ func isSecurityError(err error) bool {
 // wire contract. Session-only ops use sessionUnauthorizedMessage; dual-scheme
 // ops stay on the default unauthorized message (ADR 030, Decision 4). A token
 // refused for the key it is bound to says why on either: a client that signs
-// proofs cannot fix one without it.
+// proofs cannot fix one without it. So does a refusal the security handler
+// gave its own message.
 func securityError(err error) domain.Error {
 	unauthorized := domain.ErrAuthUnauthorized(err)
 	if refusal, ok := errors.Into[*dpop.Error](err); ok {
 		return unauthorized.WithMessage("The access token was refused: " + refusal.Description)
+	}
+	if refusal, ok := errors.Into[domain.Error](err); ok && refusal.Code == unauthorized.Code {
+		return unauthorized.WithMessage(refusal.Message)
 	}
 	if secErr := new(ogenerrors.SecurityError); errors.As(err, &secErr) && sessionCookieOperations[secErr.OperationContext.Name] {
 		unauthorized = unauthorized.WithMessage(sessionUnauthorizedMessage)

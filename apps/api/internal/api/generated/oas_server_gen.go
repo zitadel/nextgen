@@ -300,6 +300,9 @@ type Handler interface {
 	// `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 	// returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 	//
+	// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+	// publishable key with `401`. `exchangeHandoff` takes either key.
+	//
 	// The project comes from the project secret. A body `project_id` that names another project answers
 	// `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 	// newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -637,6 +640,9 @@ type Handler interface {
 	// `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 	// returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 	//
+	// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+	// publishable key with `401`. `exchangeHandoff` takes either key.
+	//
 	// The project comes from the project secret. A body `project_id` that names another project answers
 	// `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 	// newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -852,6 +858,9 @@ type Handler interface {
 	//  - Pre-allocate a `session_id` before the user is known, so device and telemetry signals can be
 	//    correlated with the eventual authenticated session from the start.
 	//  - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
+	//
+	// The call runs on your server: it takes the project secret, and answers the publishable key with
+	// `401`.
 	//
 	// The session belongs to the project of the project secret. A `project_id` that names another project
 	// answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
@@ -1098,6 +1107,9 @@ type Handler interface {
 	//  - Pre-allocate a `session_id` before the user is known, so device and telemetry signals can be
 	//    correlated with the eventual authenticated session from the start.
 	//  - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
+	//
+	// The call runs on your server: it takes the project secret, and answers the publishable key with
+	// `401`.
 	//
 	// The session belongs to the project of the project secret. A `project_id` that names another project
 	// answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
@@ -1807,8 +1819,7 @@ type Handler interface {
 	// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 	// can complete the attempt.
 	//
-	// Use it to poll during long-running factor verifications, for example waiting for a federated
-	// identity provider (IdP) callback or a device flow.
+	// An attempt that a login flow opened answers `404`: the flow completes it itself.
 	//
 	// GET /projects/{project_id}/auth_attempts/{attempt_id}
 	GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (GetAuthAttemptRes, error)
@@ -2130,8 +2141,7 @@ type Handler interface {
 	// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 	// can complete the attempt.
 	//
-	// Use it to poll during long-running factor verifications, for example waiting for a federated
-	// identity provider (IdP) callback or a device flow.
+	// An attempt that a login flow opened answers `404`: the flow completes it itself.
 	//
 	// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
