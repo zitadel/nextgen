@@ -438,30 +438,22 @@ func TestAppSignIn(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{})
 		app.moveTo(t, "http://127.0.0.1:3000")
-		page := app.startSignIn(t)
-		require.Len(t, page.Actions, 1)
-		assert.Equal(t, api.SignInActionTypePassword, page.Actions[0].Type)
+		onlyPassword := []api.SignInAction{{Type: api.SignInActionTypePassword}}
+		assert.Equal(t, onlyPassword, app.startSignIn(t).Actions)
+		assert.Equal(t, onlyPassword, app.askSignUp(t).Actions)
 
 		app = newLoginApp(t, api.UserCreateConfig{}, publishPasskeyOnly)
 		app.moveTo(t, "http://[::1]:3000")
-		res, err := app.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.AppOrigin(app.origin)}, api.CreateSignInParams{ProjectID: api.ProjectID(app.project.ID)})
-		require.NoError(t, err)
-		app.refused(t, res, "origin.invalid")
-		signUp := app.askSignUp(t)
-		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{
-			AttemptID:  api.NewOptAttemptID(signUp.AttemptID),
-			Attributes: signUpEmail("ip@example.com"),
-			Captcha:    api.NewOptString(solveCaptcha(t, signUp)),
-		}), "origin.invalid")
+		app.refused(t, app.askSignIn(t), "origin.invalid")
+		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{}), "origin.invalid")
+		// Before the captcha, which this one does not even bring.
+		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{Attributes: signUpEmail(email)}), "origin.invalid")
 	})
 
-	t.Run("a sign-up that needs a passkey leaves no account behind on an IP address", func(t *testing.T) {
+	t.Run("a sign-up that needs a passkey leaves no account behind on a page where none runs", func(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)}, publishMFAPolicies)
-		domainOrigin := app.origin
-		app.moveTo(t, "http://127.0.0.1:3000")
-		signUp := func() any {
-			page := app.askSignUp(t)
+		signUp := func(page *api.SignInResponse) any {
 			return app.createSignUp(t, &api.CreateSignUpRequest{
 				AttemptID:  api.NewOptAttemptID(page.AttemptID),
 				Attributes: signUpEmail(email),
@@ -469,11 +461,23 @@ func TestAppSignIn(t *testing.T) {
 				Captcha:    api.NewOptString(solveCaptcha(t, page)),
 			})
 		}
-		app.refused(t, signUp(), "origin.invalid")
+		secure, page := app.origin, app.askSignUp(t)
+		app.moveTo(t, "http://shop.example.com:3000")
+		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{}), "origin.invalid")
+		app.refused(t, signUp(page), "origin.invalid")
 		assert.Empty(t, app.users(t, email))
 
-		app.moveTo(t, domainOrigin)
-		app.asksPasskey(t, signUp(), api.SignInActionTypePasskeyRegister)
+		app.origin = secure
+		app.asksPasskey(t, signUp(app.askSignUp(t)), api.SignInActionTypePasskeyRegister)
+	})
+
+	t.Run("a project that turned every method off says so", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{}, func(t *testing.T, project *domain.Project) {
+			publishUserSchemaOf(t, project, "", false, false)
+		})
+		app.refused(t, app.askSignIn(t), "sign_in.method_not_allowed")
+		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{}), "sign_in.method_not_allowed")
 	})
 }
 
@@ -562,10 +566,16 @@ func (a *loginApp) createSignUp(t *testing.T, req *api.CreateSignUpRequest) any 
 // startSignIn asks what the sign-in page can offer.
 func (a *loginApp) startSignIn(t *testing.T) *api.SignInResponse {
 	t.Helper()
-	res, err := a.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.AppOrigin(a.origin)}, api.CreateSignInParams{ProjectID: api.ProjectID(a.project.ID)})
-	require.NoError(t, err)
+	res := a.askSignIn(t)
 	require.IsType(t, &api.SignInResponse{}, res, helpers.MustMarshal(t, res))
 	return res.(*api.SignInResponse)
+}
+
+func (a *loginApp) askSignIn(t *testing.T) any {
+	t.Helper()
+	res, err := a.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.AppOrigin(a.origin)}, api.CreateSignInParams{ProjectID: api.ProjectID(a.project.ID)})
+	require.NoError(t, err)
+	return res
 }
 
 func (a *loginApp) signIn(t *testing.T, email, password string) any {
