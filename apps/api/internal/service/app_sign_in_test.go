@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +28,9 @@ type signInStore struct {
 	// busy refuses every password check, noHasher the project's own way to hash
 	// one, and broken every read of a password.
 	busy, noHasher, broken bool
+	// bcrypt hashes no password above 72 bytes, and checks a longer one by its
+	// first 72.
+	bcrypt bool
 
 	attempt *domain.AuthAttempt
 	costs   []string
@@ -115,21 +119,21 @@ func (s *signInStore) HasherForProject(_ context.Context, projectID string) (cry
 	return s, nil
 }
 
-// checkPassword is one hash, which checking a password and hashing one both take.
-func (s *signInStore) checkPassword() error {
-	s.cost("a password check")
+// checkPassword is one hash, which checking a password and hashing one both
+// take. With SHA-2 it takes longer for a longer password.
+func (s *signInStore) checkPassword(password string) error {
+	s.cost(fmt.Sprintf("a check of %d bytes", len(password)))
 	if s.busy {
 		return crypto.ErrHashingBusy
 	}
 	return nil
 }
 
-// Hash hashes no password above 72 bytes, as bcrypt does.
 func (s *signInStore) Hash(_ context.Context, password string) (string, error) {
-	if len(password) > 72 {
-		return "", errors.New("too long")
+	if s.bcrypt && len(password) > 72 {
+		return "", crypto.ErrPasswordTooLong
 	}
-	return "", s.checkPassword()
+	return "", s.checkPassword(password)
 }
 
 func (s *signInStore) VerifyAndRehash(ctx context.Context, encoded, password string) (string, error) {
@@ -143,7 +147,10 @@ func (s *signInStore) VerifyHash(_ context.Context, encoded, password string) er
 	if encoded == "above the limits" {
 		return crypto.ErrBoundsError
 	}
-	if err := s.checkPassword(); err != nil || encoded == "right" {
+	if s.bcrypt {
+		password = password[:min(len(password), 72)]
+	}
+	if err := s.checkPassword(password); err != nil || encoded == "right" {
 		return err
 	}
 	return crypto.ErrHashMismatch
@@ -182,22 +189,21 @@ func TestSignIn_RefusalsCostTheSame(t *testing.T) {
 		return &domain.User{ID: "user_1", SchemaURL: schema, Metadata: domain.UserMetadata{Status: status}}
 	}
 	right := &domain.UserPassword{EncodedHash: domaintest.Hashed(t, "right")}
-	signInWith := func(store *signInStore, password string) error {
+	signIn := func(store *signInStore, password string) error {
 		ctx, calls := signInCalls(t, store)
 		_, err := calls.Start(ctx, service.SignInInput{ProjectID: "proj_1", Origin: "https://example.com", Proof: service.SignInProof{
 			Identifier: "somebody@example.com", Password: password,
 		}})
 		return err
 	}
-	signIn := func(store *signInStore) error { return signInWith(store, strings.Repeat("a", 100)) }
-	tooLong := func(store *signInStore) error {
-		return signInWith(store, strings.Repeat("a", crypto.MaxPasswordBytes+1))
+	refused := func(t *testing.T, store signInStore, password string) *signInStore {
+		t.Helper()
+		require.ErrorIs(t, signIn(&store, password), domain.ErrSignInRefused(nil))
+		return &store
 	}
-	nobody, nobodyTooLong := &signInStore{}, &signInStore{}
-	require.ErrorIs(t, signIn(nobody), domain.ErrSignInRefused(nil))
-	require.Contains(t, nobody.costs, "a password check")
-	require.ErrorIs(t, tooLong(nobodyTooLong), domain.ErrSignInRefused(nil))
-	require.NotContains(t, nobodyTooLong.costs, "a password check")
+	password := strings.Repeat("a", 100)
+	nobody := refused(t, signInStore{}, password)
+	require.Contains(t, nobody.costs, "a check of 100 bytes")
 
 	for name, account := range map[string]signInStore{
 		"nobody":                                   {},
@@ -208,28 +214,35 @@ func TestSignIn_RefusalsCostTheSame(t *testing.T) {
 		"an account that may not use its password": {user: person("sch_passkeys", domain.UserStatusActive), password: right},
 	} {
 		t.Run(name, func(t *testing.T) {
-			longer, noHasher, busy, broken := account, account, account, account
-			noHasher.noHasher, busy.busy, broken.broken = true, true, true
-
-			assert.ErrorIs(t, signIn(&account), domain.ErrSignInRefused(nil))
-			assert.Equal(t, nobody.costs, account.costs)
-			require.NotNil(t, account.failed)
-			if account.user == nil {
-				assert.Nil(t, account.failed.UserID)
-			} else if assert.NotNil(t, account.failed.UserID) {
-				assert.Equal(t, account.user.ID, *account.failed.UserID)
+			for name, password := range map[string]string{
+				"as it is":                      password,
+				"too long to check":             strings.Repeat("a", crypto.MaxPasswordBytes+1),
+				"short enough once normalized":  strings.Repeat("e\u0301", 100),
+				"too long only once normalized": strings.Repeat("\u0958", 60),
+			} {
+				for _, bcrypt := range []bool{false, true} {
+					nobody, account := signInStore{bcrypt: bcrypt}, account
+					account.bcrypt = bcrypt
+					assert.Equal(t, refused(t, nobody, password).costs, refused(t, account, password).costs, "a password %s, bcrypt %t", name, bcrypt)
+				}
 			}
 
-			assert.ErrorIs(t, tooLong(&longer), domain.ErrSignInRefused(nil))
-			assert.Equal(t, nobodyTooLong.costs, longer.costs)
+			failed := refused(t, account, password).failed
+			require.NotNil(t, failed)
+			if account.user == nil {
+				assert.Nil(t, failed.UserID)
+			} else if assert.NotNil(t, failed.UserID) {
+				assert.Equal(t, account.user.ID, *failed.UserID)
+			}
 
-			assert.ErrorIs(t, signIn(&noHasher), domain.ErrSignInRefused(nil))
-			assert.Equal(t, nobody.costs, noHasher.costs)
+			noHasher, busy, broken := account, account, account
+			noHasher.noHasher, busy.busy, broken.broken = true, true, true
+			assert.Equal(t, nobody.costs, refused(t, noHasher, password).costs)
 
-			assert.ErrorIs(t, signIn(&busy), domain.ErrUserPasswordHashingBusy())
+			assert.ErrorIs(t, signIn(&busy, password), domain.ErrUserPasswordHashingBusy())
 			assert.Nil(t, busy.failed)
 
-			assert.ErrorIs(t, signIn(&broken), domain.ErrInternal(nil))
+			assert.ErrorIs(t, signIn(&broken, password), domain.ErrInternal(nil))
 			assert.Nil(t, broken.failed)
 		})
 	}
