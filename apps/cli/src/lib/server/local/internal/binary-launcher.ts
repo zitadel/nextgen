@@ -924,9 +924,6 @@ async function waitForExit(pid: number, timeoutMs: number): Promise<boolean> {
   );
 }
 
-/**
- * The server applies schema migrations only when asked, and a local server must.
- */
 /** The prefix of every variable the server reads its configuration from. */
 const SERVER_VARIABLE = /^NEXTGEN_/i;
 
@@ -978,6 +975,9 @@ function withoutServerVariables<T extends string | undefined>(
   return Object.fromEntries(Object.entries(env).filter(([name]) => !SERVER_VARIABLE.test(name)));
 }
 
+/**
+ * The server applies schema migrations only when asked, and a local server must.
+ */
 function withMigrateFlag(args: string[]): string[] {
   if (args.includes(MIGRATE_FLAG)) {
     return args;

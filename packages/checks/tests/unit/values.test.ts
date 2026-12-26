@@ -25,6 +25,19 @@ describe("attributes by path", () => {
   });
 });
 
+describe("a property named like something every object has", () => {
+  it("stays the user's own, and changes no other object", () => {
+    const attributes = attributesOf([
+      ["__proto__.admin", true],
+      ["constructor.prototype.admin", true],
+    ]);
+    expect(({} as Record<string, unknown>).admin).toBeUndefined();
+    expect(JSON.stringify(attributes)).toBe(
+      '{"__proto__":{"admin":true},"constructor":{"prototype":{"admin":true}}}',
+    );
+  });
+});
+
 describe("generate", () => {
   const persona = { email: "ada@outcome.example.com", tag: "00ff00ff00" };
 
