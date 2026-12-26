@@ -69,6 +69,42 @@ describe("local server binary helpers", () => {
     expect(runtime.env).toEqual({ injected: [] });
   });
 
+  it("starts a sealed server on its own database, whatever the shell names", async ({ dir }) => {
+    vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
+    vi.stubEnv("NEXTGEN_DATABASE_SQLITE", join(dir, "developer.db"));
+    vi.stubEnv("NEXTGEN_DATABASE_POSTGRES", "postgres://developer@localhost/zitadel");
+    vi.stubEnv("nextgen_server_console_enabled", "true");
+    const dataDir = join(dir, "data");
+
+    await new BinaryLauncher({
+      cliVersion: "0.0.0-test",
+      dataDir,
+      logPath: join(dir, "logs", "server.log"),
+      env: { injected: ["NEXTGEN_DATABASE_SQLITE"], values: { NEXTGEN_DATABASE_SQLITE: "x" } },
+      sealed: true,
+    }).launch({ port: 8091, serverUrl: "http://localhost:8091" });
+
+    const [, args, options] = vi.mocked(spawn).mock.calls[0] as unknown as [
+      string,
+      string[],
+      { env: NodeJS.ProcessEnv; cwd?: string },
+    ];
+    const config = join(dataDir, "sealed-server.json");
+    expect(args).toEqual(["--config", config, "--migrate"]);
+    expect(options.cwd).toBe(dataDir);
+    expect(
+      Object.keys(options.env)
+        .filter((name) => /^nextgen_/i.test(name))
+        .sort(),
+    ).toEqual(["NEXTGEN_SERVER_ADDRESS", "NEXTGEN_SERVER_DATA_DIR", "NEXTGEN_SERVER_PUBLIC_BASE"]);
+    expect(options.env.ZITADEL_SERVER_BINARY).toBe("/tmp/fake-nextgen-server");
+    expect(JSON.parse(readFileSync(config, "utf8"))).toEqual({
+      database: { sqlite: { path: join(dataDir, "zitadel.db") } },
+      server: { console_enabled: false },
+      httpclient: { allow_list: ["localhost", "127.0.0.0/8", "::1/128"] },
+    });
+  });
+
   it("binds the server to loopback only, so no other machine can reach it", async ({ dir }) => {
     vi.stubEnv("ZITADEL_SERVER_BINARY", "/tmp/fake-nextgen-server");
 

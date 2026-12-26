@@ -30,6 +30,13 @@ export type CommitOutcome =
   /** Nothing was committed, for `reason`. */
   | { readonly committed: false; readonly reason: string };
 
+/** What {@link Repository.exportAt} did. */
+export type ExportOutcome =
+  /** Written; `dir` stands for the directory the repository was opened on, and holds the folder as the commit has it. */
+  | { readonly exported: true; readonly dir: string }
+  /** Nothing was written, for `reason`. */
+  | { readonly exported: false; readonly reason: string };
+
 /** How a diff is taken. It is never coloured: see {@link DiffSince}. */
 export interface DiffOptions {
   /** Glob patterns, from the directory, diffed beside `paths`, `*` stopping at a `/`. */

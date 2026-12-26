@@ -12,7 +12,13 @@ const entry = {
 // The Vitest entry is ESM only: Vitest itself is ESM only and loads global
 // setup and test modules through its own ESM runner, so no require() chain
 // ever reaches it and the CJS build leaves it out.
-const esmEntry = { ...entry, vitest: "src/vitest.ts" };
+// The outcome checks are ESM only as well: nothing loads them through
+// Playwright's require() hook.
+const esmEntry = {
+  ...entry,
+  vitest: "src/vitest.ts",
+  checks: "src/checks/index.ts",
+};
 
 export default defineConfig([
   {
@@ -33,6 +39,9 @@ export default defineConfig([
         "@playwright/test",
         /^vitest(\/|$)/,
       ],
+      // The engine behind the outcome checks is workspace source that is
+      // never published: it ships inside this package, as it does in the CLI.
+      alwaysBundle: ["@zitadel/checks"],
     },
   },
   {

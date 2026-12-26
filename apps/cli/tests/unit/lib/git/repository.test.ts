@@ -1,5 +1,15 @@
 import { existsSync } from "node:fs";
-import { chmod, lstat, mkdir, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -91,6 +101,17 @@ async function twoCommits(): Promise<string> {
 async function base(): Promise<{ cwd: string; sha: string }> {
   const cwd = await scratch.committed({ ".zitadel/schemas/a.json": "{}\n", "README.md": "r\n" });
   return { cwd, sha: (await git(cwd, "rev-parse", "HEAD")).trim() };
+}
+
+/** What the copy an export made holds at `path`, or null when nothing was exported. */
+async function exported(
+  outcome: Awaited<ReturnType<Repository["exportAt"]>>,
+  path: string,
+): Promise<string | null> {
+  if (!outcome.exported) {
+    return null;
+  }
+  return readFile(join(outcome.dir, path), "utf8");
 }
 
 describe("Repository.open", () => {
@@ -693,5 +714,169 @@ describe("Repository.diffFilesSince", () => {
     const { cwd } = await base();
 
     expect(await (await open(cwd)).diffFilesSince("0".repeat(40), [".zitadel/"])).toBeNull();
+  });
+});
+
+describe("Repository.exportAt", () => {
+  it("writes the folder as the commit has it, not as it is now", async () => {
+    const { cwd } = await base();
+    await write(cwd, { ".zitadel/schemas/a.json": '{"edited":true}\n' });
+
+    const outcome = await (await open(cwd)).exportAt("HEAD", ".zitadel", await scratch.directory());
+
+    expect(await exported(outcome, ".zitadel/schemas/a.json")).toBe("{}\n");
+  });
+
+  it("leaves the working tree as it is", async () => {
+    const { cwd } = await base();
+    await write(cwd, { ".zitadel/schemas/a.json": '{"edited":true}\n' });
+
+    await (await open(cwd)).exportAt("HEAD", ".zitadel", await scratch.directory());
+
+    expect(await readFile(join(cwd, ".zitadel/schemas/a.json"), "utf8")).toBe('{"edited":true}\n');
+  });
+
+  it("leaves what the developer has staged as it is", async () => {
+    const { cwd } = await base();
+    await write(cwd, { ".zitadel/schemas/b.json": "{}\n" });
+    await git(cwd, "add", ".zitadel/schemas/b.json");
+
+    await (await open(cwd)).exportAt("HEAD", ".zitadel", await scratch.directory());
+
+    expect(await stagedFiles(cwd)).toEqual([".zitadel/schemas/b.json"]);
+  });
+
+  it("writes nothing but the folder it is asked for", async () => {
+    const { cwd } = await base();
+    const into = await scratch.directory();
+
+    await (await open(cwd)).exportAt("HEAD", ".zitadel", into);
+
+    expect(await readdir(into)).toEqual([".zitadel"]);
+  });
+
+  it("writes the folder of a directory below the repository's root", async () => {
+    const root = await scratch.committed({ "apps/web/.zitadel/a.json": "web\n" });
+
+    const outcome = await (await open(join(root, "apps/web"))).exportAt(
+      "HEAD",
+      ".zitadel",
+      await scratch.directory(),
+    );
+
+    expect(await exported(outcome, ".zitadel/a.json")).toBe("web\n");
+  });
+
+  it("reads an earlier commit by any name git knows it by", async () => {
+    const cwd = await scratch.committed({ ".zitadel/a.json": "first\n" });
+    await write(cwd, { ".zitadel/a.json": "second\n" });
+    await commitEverything(cwd, "second");
+
+    const outcome = await (await open(cwd)).exportAt(
+      "HEAD~1",
+      ".zitadel",
+      await scratch.directory(),
+    );
+
+    expect(await exported(outcome, ".zitadel/a.json")).toBe("first\n");
+  });
+
+  it.each([
+    ["a name that is no commit", "nope", "nope names no commit in this repository"],
+    ["a commit that has no such folder", "HEAD", "HEAD has no folder .zitadel here"],
+  ])("writes nothing for %s", async (_, commit, reason) => {
+    const cwd = await scratch.committed({ "README.md": "r\n" });
+
+    expect(await (await open(cwd)).exportAt(commit, ".zitadel", await scratch.directory())).toEqual(
+      {
+        exported: false,
+        reason,
+      },
+    );
+  });
+
+  it("writes nothing when the commit has a file of that name", async () => {
+    const cwd = await scratch.committed({ ".zitadel": "a file\n" });
+
+    expect(await (await open(cwd)).exportAt("HEAD", ".zitadel", await scratch.directory())).toEqual(
+      {
+        exported: false,
+        reason: "HEAD has no folder .zitadel here",
+      },
+    );
+  });
+
+  it("writes nothing before the first commit", async () => {
+    const cwd = await scratch.repository();
+
+    expect(await (await open(cwd)).exportAt("HEAD", ".zitadel", await scratch.directory())).toEqual(
+      {
+        exported: false,
+        reason: "HEAD names no commit in this repository",
+      },
+    );
+  });
+});
+
+describe("Repository.exportFilesAt", () => {
+  it("writes the files as the commit has them, not as they are now", async () => {
+    const cwd = await scratch.committed({ "templates/login.liquid": "before\n" });
+    await write(cwd, { "templates/login.liquid": "edited\n" });
+    const into = await scratch.directory();
+
+    await (await open(cwd)).exportFilesAt("HEAD", ["templates/login.liquid"], into);
+
+    expect(await readFile(join(into, "templates/login.liquid"), "utf8")).toBe("before\n");
+  });
+
+  it("writes nothing but the files it is asked for", async () => {
+    const cwd = await scratch.committed({ "templates/login.liquid": "t\n", "README.md": "r\n" });
+    const into = await scratch.directory();
+
+    await (await open(cwd)).exportFilesAt("HEAD", ["templates/login.liquid"], into);
+
+    expect(await readdir(into)).toEqual(["templates"]);
+  });
+
+  it("writes the files of a directory below the repository's root beside its exported folder", async () => {
+    const root = await scratch.committed({
+      "apps/web/.zitadel/a.json": "web\n",
+      "apps/web/templates/login.liquid": "t\n",
+    });
+    const into = await scratch.directory();
+    const repository = await open(join(root, "apps/web"));
+
+    const outcome = await repository.exportAt("HEAD", ".zitadel", into);
+    await repository.exportFilesAt("HEAD", ["templates/login.liquid"], into);
+
+    expect(await exported(outcome, "templates/login.liquid")).toBe("t\n");
+  });
+
+  it("skips a file the commit lacks and still writes the others", async () => {
+    const cwd = await scratch.committed({ "templates/login.liquid": "t\n" });
+    const into = await scratch.directory();
+
+    await (await open(cwd)).exportFilesAt(
+      "HEAD",
+      ["templates/absent.liquid", "templates/login.liquid"],
+      into,
+    );
+
+    expect(await readdir(join(into, "templates"))).toEqual(["login.liquid"]);
+  });
+
+  it("leaves the working tree and what the developer has staged as they are", async () => {
+    const cwd = await scratch.committed({ "templates/login.liquid": "before\n" });
+    await write(cwd, { "templates/login.liquid": "edited\n", "new.txt": "n\n" });
+    await git(cwd, "add", "new.txt");
+
+    await (await open(cwd)).exportFilesAt(
+      "HEAD",
+      ["templates/login.liquid"],
+      await scratch.directory(),
+    );
+
+    expect(await readFile(join(cwd, "templates/login.liquid"), "utf8")).toBe("edited\n");
+    expect(await stagedFiles(cwd)).toEqual(["new.txt"]);
   });
 });

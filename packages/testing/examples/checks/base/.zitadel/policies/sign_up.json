@@ -1,0 +1,7 @@
+{
+  "$schema": "../meta/policy.json",
+  "config": {
+    "challenge": "zitadel_pow"
+  },
+  "policy": "sign_up"
+}

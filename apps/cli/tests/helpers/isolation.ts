@@ -20,7 +20,7 @@ const SPECS = "tests/integration/**/*.spec.ts";
  * the same whichever files ran before it in the same worker.
  */
 const NEEDS_ISOLATION =
-  /vi\.(mock|doMock|hoisted|stubGlobal|useFakeTimers|resetModules)|terminal|clock|process\.(stdin|stdout|chdir|exitCode)|runCliForTest|printing\(|daemon/;
+  /vi\.(mock|doMock|hoisted|stubGlobal|useFakeTimers|resetModules)|terminal|clock|process\.(stdin|stdout|chdir|exitCode)|runCliForTest|runCommandForTest|printing\(|daemon/;
 
 /**
  * The files that can share one module graph per worker: every spec, and every

@@ -268,6 +268,104 @@ Vitest's own `provide`/`inject`. Your API has to talk to the same instance:
 start it inside the test files (in a `beforeAll`, say), configured from
 `zitadel.handle` or `zitadel.appEnv`. The entry is ESM only, as Vitest is.
 
+## Check a login change by its outcomes (preview)
+
+`zitadel check`, a command of the CLI, answers "does the login still work?"
+after a change to `.zitadel/`: a schema field, a provider's claim mapping,
+MFA, the sign-up check. It derives the checks from the configuration, so
+nobody writes them, and runs them on a throwaway local instance in a few
+seconds:
+
+```sh
+npx @zitadel/cli@latest check --baseline git:HEAD   # this folder's .zitadel/ against the last commit
+```
+
+[Check a login change](https://preview.zitadel.com/docs/guides/check-login-changes)
+is the guide to it: what each check covers and what a result means, how to
+read a failure and its suggested fix, `--baseline`, `--accept` and `--revert`,
+returning users by what they hold, promises in `.zitadel/checks.json`, and a
+workflow for CI.
+
+The kit runs the same checks from a test or a script, on an instance it
+booted, as `runChecks()` from `@zitadel/testing/checks`:
+
+```ts
+import { startLocalZitadel } from "@zitadel/testing";
+import { formatReport, runChecks } from "@zitadel/testing/checks";
+
+const zitadel = await startLocalZitadel();
+try {
+  const report = await runChecks({
+    configDir: ".", // the folder that holds the .zitadel/ to check
+    baselineDir: "../before", // the same from before the change, optional
+    baseUrl: zitadel.handle.baseUrl,
+    accept: [], // ids of checks the change means not to pass
+    revert: false, // also check the way back to the baseline
+  });
+  console.log(formatReport(report));
+  // report.verdict is "passed", "failed" or "unverified"; report.results
+  // holds every check with its id, status, explanation and suggestedFix.
+} finally {
+  await zitadel.stop();
+}
+```
+
+It deploys each configuration with `zitadel deploy`, run as its own process,
+to a project the run creates on that instance.
+
+`listChecks({ configDir, baselineDir, revert })` from the same entry says
+what such a run checks, without running one: every check with its `id`, its
+`title`, what it `asserts` and its `notes`, read from the two folders. It
+needs no instance, and it is what `zitadel check --list` prints.
+
+An app that draws its own login is checked through its pages: name it under
+`"app"` in `.zitadel/checks.json`, as
+[the guide](https://preview.zitadel.com/docs/guides/check-login-changes#check-a-login-your-app-draws)
+says, and the run starts it and walks it in Chromium, for which the folder
+needs `playwright` or `@playwright/test`. A run that cannot start the app, or
+finds no browser, throws an `AppError`.
+
+Without one, each check walks the real Flow API the way `<zitadel-login>`
+does, or the sign-in calls an app's server makes (`createSignIn`,
+`verifySignIn`, `createSignUp`) when neither folder stores a flow. It fills
+every field from the rules the server sends, solves the built-in sign-up
+challenge, and registers and uses a passkey with a software authenticator.
+`report.login` says which login was walked: `"app"`, `"flow"` or `"calls"`.
+The option `login: "flow"` or `login: "calls"` picks one of the last two
+whatever the folders hold, so the same people can go through both.
+Every OIDC connection is pointed at an IdP double that answers at once; for
+a known provider (`google`, `entra`, `github`) it sends only that provider's
+claims, so a mapping to a claim the provider never sends fails as it would in
+production. Each connection keeps an issuer of its own on the double, so a
+change the server refuses on a live connection, such as another issuer, is
+refused here too. The double proves Zitadel's mapping, not the real
+provider's configuration.
+
+`pnpm run demo:checks` in this package runs example changes against
+[`examples/checks/base`](examples/checks/base): a good and a
+broken version of three everyday edits, changes that look harmless and are
+not, changes that take something away on purpose, and changes that lock out
+returning users. The integration lane runs the same list and expects each
+verdict, and runs the built `zitadel check` against two of them. It also walks
+[`examples/checks/app.mjs`](examples/checks/app.mjs), an app that draws its
+own login, as it should be and with each of five mistakes left in;
+`pnpm run demo:checks --app` runs the example changes against that app, and
+`--calls` runs them over the sign-in calls. `pnpm run compare:checks` sends
+the same people through the stored flow and through the calls, and prints
+where the two come to another answer.
+
+### How good are the checks?
+
+`pnpm run eval:checks` evaluates the checker rather than a login: it makes
+breaking and harmless edits to the example project, runs the checks on each,
+and scores them against verdicts fixed in advance. It counts only the
+breaking edits the server's own apply lets through, and the checks that must
+fail for each, so a failure elsewhere, or a check that could not be
+verified, is not a catch. The edits were written
+by the authors of the checks, so the score is a regression suite; a held-out
+set written by someone who has not read the checks is what measures them.
+Add an edit there whenever a real change slipped through.
+
 ## API
 
 ```ts
