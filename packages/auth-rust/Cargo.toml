@@ -1,0 +1,116 @@
+[package]
+name = "zitadel-auth"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+description = "Login and API protection for applications that use Zitadel"
+repository = "https://github.com/zitadel/nextgen"
+readme = "README.md"
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+default = ["tokio", "reqwest"]
+# The runtime for shared work and waiting.
+tokio = ["tokio/rt", "tokio/time", "tokio/net", "tokio/io-util"]
+# The default HTTP client.
+reqwest = ["dep:reqwest", "rmcp?/transport-streamable-http-client-reqwest"]
+# Fakes and contract checks for tests of applications and own implementations.
+testkit = []
+axum = ["axum-core-0_5"]
+opentelemetry = ["opentelemetry-0_33"]
+opentelemetry-0_33 = ["dep:opentelemetry"]
+mcp = ["mcp-rmcp-3"]
+mcp-rmcp-3 = ["dep:rmcp", "dep:futures-core", "dep:sse-stream", "tokio", "tokio/sync"]
+axum-core-0_5 = ["dep:axum-core"]
+
+[dependencies]
+opentelemetry = { version = "0.33", default-features = false, features = ["metrics"], optional = true }
+futures-core = { version = "0.3", optional = true }
+rmcp = { version = "3", default-features = false, features = [
+    "server",
+    "client",
+    "transport-streamable-http-client",
+], optional = true }
+sse-stream = { version = "0.2", optional = true }
+aes-gcm = "0.11"
+async-trait = "0.1"
+base64 = "0.23"
+bytes = "1"
+ed25519-dalek = { version = "3", features = ["pkcs8"] }
+hmac = "0.13"
+hkdf = "0.13"
+http = "1"
+http-body = "1"
+http-body-util = "0.1"
+getrandom = "0.4"
+p256 = { version = "0.14", features = ["ecdsa", "ecdh", "pkcs8"] }
+p384 = { version = "0.14", features = ["ecdsa", "pkcs8"] }
+rsa = { version = "0.10", features = ["pkcs1v15"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+signature = "3"
+subtle = "2"
+thiserror = "2"
+tokio = { version = "1", features = ["sync"] }
+tower-layer = "0.3"
+tower-service = "0.3"
+tracing = "0.1"
+url = { version = "2", features = ["serde"] }
+zeroize = { version = "1", features = ["serde"] }
+axum-core = { version = "0.5", optional = true }
+reqwest = { version = "0.13", default-features = false, features = ["rustls"], optional = true }
+aes-kw = "0.3.1"
+
+[dev-dependencies]
+trybuild = "1"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+rmcp = { version = "3", default-features = false, features = [
+    "server",
+    "client",
+    "macros",
+    "transport-streamable-http-server",
+] }
+bytes = "1"
+http = "1"
+http-body-util = "0.1"
+reqwest = { version = "0.13", default-features = false, features = [
+    "cookies",
+    "form",
+    "json",
+    "rustls",
+] }
+serde_json = "1"
+testcontainers = { version = "0.29", features = ["http_wait_plain"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "sync", "test-util"] }
+url = "2"
+
+[[test]]
+name = "spec"
+path = "tests/spec/main.rs"
+required-features = ["axum", "mcp", "testkit", "reqwest"]
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
+
+[lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+doc_markdown = "allow"
+
+# Keys are slow to generate and use without optimization.
+[profile.dev.package.rsa]
+opt-level = 3
+
+[workspace]
+members = ["actix", "examples/api", "examples/mcp", "examples/web"]
+exclude = ["fuzz"]

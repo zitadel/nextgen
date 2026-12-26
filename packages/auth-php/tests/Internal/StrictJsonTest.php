@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Tests\Internal;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Zitadel\Auth\Internal\StrictJson;
+
+final class StrictJsonTest extends TestCase
+{
+    #[DataProvider('messages')]
+    public function testRefusesAMessageThatCanBeReadInTwoWays(string $json, bool $unambiguous): void
+    {
+        self::assertSame($unambiguous, StrictJson::isUnambiguous($json));
+    }
+
+    /** @return iterable<array{string, bool}> */
+    public static function messages(): iterable
+    {
+        yield ['{"method":"a","params":{"name":"b","x":[{"name":1},{"name":2}]}}', true];
+        yield ['{"a":"\"b\":","b":1}', true];
+        yield ['{"params":{"arguments":{"Name":1}},"id":1}', true];
+        yield ['{"method":"a","method":"b"}', false];
+        yield ['{"method":"a","m\u0065thod":"b"}', false];
+        yield ['{"params":{"name":"a","NAME":"b"}}', false];
+        yield ['{"Method":"a"}', false];
+        yield ['{"params":{"arguments":{"a":1,"a":2}}}', false];
+        yield ['{"params":{"arguments":{"x":1}},"Name":1}', false];
+        yield ['{"params":{"x":[1,{"URI":"a"}]}}', false];
+    }
+}

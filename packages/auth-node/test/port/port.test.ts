@@ -1,0 +1,146 @@
+import { createServices, ZitadelMemoryCache, ZitadelMemoryLocker } from "../../src/port/port.ts";
+
+function setup(maxEntries = 10) {
+  let time = 0;
+  const cache = new ZitadelMemoryCache({ maxEntries, clock: { now: () => new Date(time) } });
+  return { cache, advance: (seconds: number) => (time += seconds * 1000) };
+}
+
+describe("ZitadelMemoryCache", () => {
+  it("expires an entry", async () => {
+    const { cache, advance } = setup();
+    await cache.put("a", "1", 10);
+    expect(await cache.get("a")).toBe("1");
+    advance(10);
+    expect(await cache.get("a")).toBeUndefined();
+  });
+
+  it("adds only if absent", async () => {
+    const { cache, advance } = setup();
+    expect(await cache.addIfAbsent("a", 10)).toBe(true);
+    expect(await cache.addIfAbsent("a", 10)).toBe(false);
+    advance(11);
+    expect(await cache.addIfAbsent("a", 10)).toBe(true);
+  });
+
+  it("drops the oldest entry on put but fails closed on add", async () => {
+    const { cache } = setup(1);
+    await cache.put("a", "1", 10);
+    await expect(cache.addIfAbsent("b", 10)).rejects.toMatchObject({ code: "store_unavailable" });
+    await cache.put("b", "2", 10);
+    expect(await cache.get("a")).toBeUndefined();
+    expect(await cache.get("b")).toBe("2");
+  });
+
+  it("never evicts a marker to make room for a value", async () => {
+    const { cache } = setup(1);
+    await cache.addIfAbsent("used", 10);
+    await expect(cache.put("b", "2", 10)).rejects.toMatchObject({ code: "store_unavailable" });
+    expect(await cache.addIfAbsent("used", 10)).toBe(false);
+  });
+
+  it("frees expired entries before it refuses", async () => {
+    const { cache, advance } = setup(1);
+    await cache.addIfAbsent("a", 1);
+    advance(2);
+    expect(await cache.addIfAbsent("b", 1)).toBe(true);
+  });
+
+  it("honours cancellation and refuses a bad size", async () => {
+    const { cache } = setup();
+    await expect(cache.get("a", { signal: AbortSignal.abort() })).rejects.toThrow();
+    expect(() => new ZitadelMemoryCache({ maxEntries: 0 })).toThrow("maxEntries");
+  });
+});
+
+const options = { leaseSeconds: 5, waitSeconds: 5 };
+
+describe("ZitadelMemoryLocker", () => {
+  it("runs one job at a time for a key", async () => {
+    const locker = new ZitadelMemoryLocker();
+    const order: string[] = [];
+    const job = (name: string) => async () => {
+      order.push(`start ${name}`);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      order.push(`end ${name}`);
+    };
+    await Promise.all([
+      locker.withLock("k", job("a"), options),
+      locker.withLock("k", job("b"), options),
+    ]);
+    expect(order).toEqual(["start a", "end a", "start b", "end b"]);
+  });
+
+  it("releases the lock when a job fails", async () => {
+    const locker = new ZitadelMemoryLocker();
+    const failing = locker.withLock("k", () => Promise.reject(new Error("boom")), options);
+    await expect(failing).rejects.toThrow("boom");
+    await expect(locker.withLock("k", async () => 1, options)).resolves.toBe(1);
+  });
+
+  it("gives store_unavailable when the wait runs out", async () => {
+    const locker = new ZitadelMemoryLocker();
+    const gate = Promise.withResolvers<void>();
+    const first = locker.withLock("k", () => gate.promise, options);
+    await expect(
+      locker.withLock("k", async () => 1, { leaseSeconds: 5, waitSeconds: 0.01 }),
+    ).rejects.toMatchObject({ code: "store_unavailable" });
+    const later = locker.withLock("k", async () => 2, options);
+    gate.resolve();
+    await first;
+    await expect(later).resolves.toBe(2);
+  });
+
+  it.each(["timeout", "cancel"])("keeps the lock after a waiter gives up on %s", async (how) => {
+    const locker = new ZitadelMemoryLocker();
+    const gate = Promise.withResolvers<void>();
+    const first = locker.withLock("k", () => gate.promise, options);
+    const controller = new AbortController();
+    const quitter = locker.withLock("k", async () => 1, {
+      leaseSeconds: 5,
+      waitSeconds: how === "timeout" ? 0.01 : 5,
+      signal: controller.signal,
+    });
+    if (how === "cancel") {
+      controller.abort(new Error("gone"));
+    }
+    await expect(quitter).rejects.toThrow();
+    let started = false;
+    const later = locker.withLock("k", async () => (started = true), options);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(started).toBe(false);
+    gate.resolve();
+    await first;
+    await later;
+    expect(started).toBe(true);
+  });
+
+  it("stops waiting when the caller cancels", async () => {
+    const locker = new ZitadelMemoryLocker();
+    const gate = Promise.withResolvers<void>();
+    const first = locker.withLock("k", () => gate.promise, options);
+    const controller = new AbortController();
+    const second = locker.withLock("k", async () => 1, {
+      ...options,
+      signal: controller.signal,
+    });
+    controller.abort(new Error("gone"));
+    await expect(second).rejects.toThrow("gone");
+    gate.resolve();
+    await first;
+  });
+});
+
+describe("createServices", () => {
+  it("fills the defaults and freezes the result", () => {
+    const services = createServices();
+    expect(services.timeoutMs).toBe(10_000);
+    expect(services.random).toBe(globalThis.crypto);
+    expect(Object.isFrozen(services)).toBe(true);
+  });
+
+  it("keeps what was passed", () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    expect(createServices({ fetch, timeoutMs: 1 })).toMatchObject({ fetch, timeoutMs: 1 });
+  });
+});

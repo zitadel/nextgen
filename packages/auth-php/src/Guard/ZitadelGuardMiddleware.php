@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Guard;
+
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Internal\Telemetry;
+use Zitadel\Auth\Login\ZitadelRedirect;
+use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Session\ZitadelCookie;
+use Zitadel\Auth\Session\ZitadelUserSession;
+use Zitadel\Auth\Telemetry\ZitadelAttributes;
+
+/**
+ * Turns any guard into PSR-15 middleware. It is the only place that writes a result.
+ *
+ * The handler reads the caller from the request attributes `ZitadelPrincipal::class` and
+ * `ZitadelUserSession::class`.
+ */
+final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
+{
+    public function __construct(private ZitadelGuardInterface $guard, private ZitadelHttp $http) {}
+
+    #[\Override]
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $result = $this->decide($request);
+        if ($result instanceof ZitadelRedirect) {
+            return $result->toResponse($this->http->responseFactory);
+        }
+        if ($result instanceof ZitadelRefuse) {
+            return $result->toResponse($this->http->responseFactory, $this->http->streamFactory);
+        }
+        if ($result->principal !== null) {
+            $request = $request->withAttribute(ZitadelPrincipal::class, $result->principal);
+        }
+        if ($result->session !== null) {
+            $request = $request->withAttribute(ZitadelUserSession::class, $result->session);
+        }
+        $response = $handler->handle($request);
+        foreach ($result->headers as $name => $value) {
+            $response = $response->withHeader($name, $value);
+        }
+
+        return ZitadelCookie::apply($result->cookies, $response);
+    }
+
+    private function decide(ServerRequestInterface $request): ZitadelProceed|ZitadelRedirect|ZitadelRefuse
+    {
+        $name = new \ReflectionClass($this->guard)->getShortName();
+
+        return Telemetry::span(
+            ZitadelAttributes::SPAN_GUARD_DECIDE,
+            [ZitadelAttributes::GUARD_NAME => $name],
+            function (\Closure $set) use ($request, $name): ZitadelProceed|ZitadelRedirect|ZitadelRefuse {
+                $result = $this->guard->decide($request);
+                $outcome = match (true) {
+                    $result instanceof ZitadelProceed => 'proceed',
+                    $result instanceof ZitadelRedirect => 'redirect',
+                    default => 'refuse',
+                };
+                $set(ZitadelAttributes::GUARD_RESULT, $outcome);
+                Telemetry::count(
+                    ZitadelAttributes::METRIC_GUARD_RESULTS,
+                    [ZitadelAttributes::GUARD_NAME => $name, ZitadelAttributes::GUARD_RESULT => $outcome],
+                );
+
+                return $result;
+            },
+        );
+    }
+}

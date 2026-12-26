@@ -1,0 +1,215 @@
+package grant_test
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+
+	"encoding/json"
+	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/grant"
+	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/vectors"
+	"go.zitadel.com/auth/jose"
+	"go.zitadel.com/auth/metadata"
+	"go.zitadel.com/auth/port"
+)
+
+func client(t *testing.T, h http.HandlerFunc) (*grant.ZitadelTokenClient, port.ZitadelServices) {
+	t.Helper()
+	s := httptest.NewServer(h)
+	t.Cleanup(s.Close)
+	at := func(path string) *url.URL {
+		u, _ := url.Parse(s.URL + path)
+		return u
+	}
+	services := port.ZitadelServices{HTTPClient: s.Client()}.WithDefaults()
+	source := func(context.Context) (metadata.ZitadelServerMetadata, error) {
+		return metadata.ZitadelServerMetadata{Issuer: "https://id", TokenEndpoint: at("/token"), RevocationEndpoint: at("/revoke")}, nil
+	}
+	return grant.NewTokenClient(services, source, credential.NewPublicCredential(), "app"), services
+}
+
+func answer(w http.ResponseWriter, status int, body string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	fmt.Fprint(w, body)
+}
+
+func TestSend(t *testing.T) {
+	t.Parallel()
+	c, _ := client(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.PostFormValue("client_id") != "app" || r.PostFormValue("grant_type") != "client_credentials" || r.PostFormValue("scope") != "a b" {
+			answer(w, 400, `{"error":"invalid_request"}`)
+			return
+		}
+		answer(w, 200, `{"access_token":"at","token_type":"bearer","expires_in":60,"scope":"a b"}`)
+	})
+	set, err := c.Send(t.Context(), grant.ZitadelServiceGrant{Scopes: []identifier.ZitadelScope{"a", "b"}})
+	if err != nil || set.AccessToken.Reveal() != "at" || set.ExpiresAt.IsZero() || len(set.Scopes) != 2 {
+		t.Fatal(set, err)
+	}
+}
+
+func TestSendRefusals(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]error{
+		`{"access_token":"at","token_type":"DPoP"}`: failure.CodeTokenInvalid,
+		`{"token_type":"Bearer"}`:                   failure.CodeTokenInvalid,
+	} {
+		c, _ := client(t, func(w http.ResponseWriter, _ *http.Request) { answer(w, 200, body) })
+		if _, err := c.Send(t.Context(), grant.ZitadelServiceGrant{}); !errors.Is(err, want) {
+			t.Error(body, err)
+		}
+	}
+}
+
+func TestRevoke(t *testing.T) {
+	t.Parallel()
+	c, _ := client(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/revoke" || r.PostFormValue("token") != "rt" {
+			answer(w, 400, `{"error":"invalid_request"}`)
+		}
+	})
+	token, _ := credential.NewRefreshToken("rt")
+	if err := grant.NewRevocation(c).Revoke(t.Context(), token); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func renewer(t *testing.T, h http.HandlerFunc) *grant.ZitadelTokenRenewer {
+	t.Helper()
+	c, services := client(t, h)
+	secret, _ := credential.NewSecret(strings.Repeat("s", 32))
+	sealer, err := credential.NewSealer([]credential.ZitadelSecret{secret})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return grant.NewTokenRenewer(c, sealer, services)
+}
+
+func TestRenewOnceForParallelCallers(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	r := renewer(t, func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		answer(w, 200, `{"access_token":"new","token_type":"Bearer","refresh_token":"next"}`)
+	})
+	old, _ := credential.NewRefreshToken("old")
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() {
+			set, err := r.Renew(context.Background(), grant.ZitadelRefreshGrant{RefreshToken: old})
+			if err != nil || set.RefreshToken.Reveal() != "next" {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if calls.Load() != 1 {
+		t.Fatal(calls.Load())
+	}
+}
+
+func TestRenewRefused(t *testing.T) {
+	t.Parallel()
+	old, _ := credential.NewRefreshToken("old")
+	for _, code := range []string{"invalid_grant", "invalid_request"} {
+		r := renewer(t, func(w http.ResponseWriter, _ *http.Request) { answer(w, 400, `{"error":"`+code+`"}`) })
+		if _, err := r.Renew(t.Context(), grant.ZitadelRefreshGrant{RefreshToken: old}); !errors.Is(err, failure.CodeRenewalRefused) {
+			t.Error(code, err)
+		}
+	}
+	r := renewer(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(503) })
+	if _, err := r.Renew(t.Context(), grant.ZitadelRefreshGrant{RefreshToken: old}); !errors.Is(err, failure.CodeServerUnavailable) {
+		t.Error(err)
+	}
+}
+
+func TestParameters(t *testing.T) {
+	t.Parallel()
+	v, err := grant.ZitadelCodeGrant{Code: "c", RedirectURL: "r", Verifier: "v"}.Parameters(t.Context())
+	if err != nil || v.Get("code_verifier") != "v" || v.Has("resource") {
+		t.Fatal(v)
+	}
+	if _, err := (grant.ZitadelRefreshGrant{}).Parameters(t.Context()); !errors.Is(err, failure.CodeLoginRequired) {
+		t.Fatal(err)
+	}
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	signer, _ := jose.FromCryptoSigner(key, jose.ES256, "k")
+	v, err = grant.ZitadelAssertionGrant{Signer: signer, Subject: "u", Audience: "https://id"}.Parameters(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _ := jose.Parse(v.Get("assertion"))
+	if token.Claims.String("sub") != "u" || token.Claims.String("aud") != "https://id" {
+		t.Fatal(token.Claims)
+	}
+	if _, err := (grant.ZitadelAssertionGrant{}).Parameters(t.Context()); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestRenewTwoAPIsWithOneUseRefreshTokens(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	valid, n := "r0", 0
+	r := renewer(t, func(w http.ResponseWriter, req *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if req.PostFormValue("refresh_token") != valid {
+			answer(w, 400, `{"error":"invalid_grant"}`)
+			return
+		}
+		n++
+		valid = fmt.Sprintf("r%d", n)
+		answer(w, 200, fmt.Sprintf(`{"access_token":"%s","token_type":"Bearer","refresh_token":"%s"}`, req.PostFormValue("resource"), valid))
+	})
+	old, _ := credential.NewRefreshToken("r0")
+	var wg sync.WaitGroup
+	for i := range 20 {
+		resource := identifier.ZitadelResourceURL([]string{"https://a", "https://b"}[i%2])
+		wg.Go(func() {
+			set, err := r.Renew(context.Background(), grant.ZitadelRefreshGrant{RefreshToken: old, Resource: resource})
+			if err != nil || set.AccessToken.Reveal() != string(resource) {
+				t.Error(resource, err)
+			}
+		})
+	}
+	wg.Wait()
+	if n != 2 {
+		t.Fatal(n)
+	}
+}
+
+func TestRefreshVectors(t *testing.T) {
+	t.Parallel()
+	var v struct {
+		Cases []struct {
+			Name   string
+			Status int
+			Body   json.RawMessage
+			Error  failure.ZitadelErrorCode
+		}
+	}
+	vectors.Load(t, "refresh.json", &v)
+	old, _ := credential.NewRefreshToken("old")
+	for _, c := range v.Cases {
+		r := renewer(t, func(w http.ResponseWriter, _ *http.Request) { answer(w, c.Status, string(c.Body)) })
+		_, err := r.Renew(t.Context(), grant.ZitadelRefreshGrant{RefreshToken: old})
+		if c.Error == "" && err != nil || c.Error != "" && !errors.Is(err, c.Error) {
+			t.Error(c.Name, err)
+		}
+	}
+}

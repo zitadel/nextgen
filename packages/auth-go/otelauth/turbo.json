@@ -1,0 +1,84 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "format": {
+      "cache": true,
+      "command": [
+        "node",
+        "../../../scripts/go-format-check.mjs"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/go-format-check.mjs",
+        "$TURBO_ROOT$/scripts/dev-process.mjs"
+      ]
+    },
+    "vet": {
+      "dependsOn": ["go-sources"],
+      "command": [
+        "go",
+        "vet",
+        "./..."
+      ],
+      "env": [
+        "GOFLAGS",
+        "CGO_ENABLED",
+        "GOOS",
+        "GOARCH"
+      ]
+    },
+    "fix": {
+      "dependsOn": ["go-sources"],
+      "command": [
+        "go",
+        "fix",
+        "-diff",
+        "-omitzero=false",
+        "./..."
+      ],
+      "env": [
+        "GOFLAGS",
+        "CGO_ENABLED",
+        "GOOS",
+        "GOARCH"
+      ]
+    },
+    "lint": {
+      "extends": false,
+      "dependsOn": [
+        "vet",
+        "fix",
+        "format"
+      ],
+      "command": [
+        "node",
+        "-e",
+        "0"
+      ]
+    },
+    "build": {
+      "extends": false
+    },
+    "test": {
+      "dependsOn": ["go-sources"],
+      "outputs": [],
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout",
+        "5m",
+        "./..."
+      ],
+      "env": [
+        "GOFLAGS",
+        "CGO_ENABLED",
+        "GOOS",
+        "GOARCH"
+      ]
+    }
+  }
+}

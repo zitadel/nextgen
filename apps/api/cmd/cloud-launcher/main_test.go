@@ -694,21 +694,34 @@ func TestVercelJSONServesGoImportMetadataOnGoHost(t *testing.T) {
 
 	page, err := os.ReadFile(filepath.Join(repo, "apps", "cloud", "go-import", service.OutputDirectory, "index.html"))
 	require.NoError(t, err)
-	goImport := regexp.MustCompile(`<meta name="go-import" content="([^"]*)"`).FindSubmatch(page)
-	require.NotNil(t, goImport, "index.html has no go-import meta")
-	fields := strings.Fields(string(goImport[1]))
-	require.Len(t, fields, 4, "go-import content is PREFIX VCS REPO SUBDIR (Go 1.25+)")
+	lines := regexp.MustCompile(`<meta name="go-import" content="([^"]*)"`).FindAllSubmatch(page, -1)
+	// One line per module root the host serves; a nested module is covered
+	// by the line whose prefix its path starts with.
+	directories := map[string]string{
+		"go.zitadel.com/zitadel/v5": "packages/go",
+		"go.zitadel.com/auth":       "packages/auth-go",
+	}
+	require.Len(t, lines, len(directories), "one go-import meta per module root")
+	seen := map[string]bool{}
+	for _, line := range lines {
+		fields := strings.Fields(string(line[1]))
+		require.Len(t, fields, 4, "go-import content is PREFIX VCS REPO SUBDIR (Go 1.25+)")
+		directory, ok := directories[fields[0]]
+		require.True(t, ok, "unknown go-import prefix %q", fields[0])
+		require.False(t, seen[fields[0]], "%q is listed twice", fields[0])
+		seen[fields[0]] = true
 
-	goMod, err := os.ReadFile(filepath.Join(repo, "packages", "go", "go.mod"))
-	require.NoError(t, err)
-	module := regexp.MustCompile(`(?m)^module (\S+)$`).FindSubmatch(goMod)
-	require.NotNil(t, module, "packages/go/go.mod has no module line")
-	assert.Equal(t, string(module[1]), fields[0], "the go-import prefix is the module path")
-	assert.True(t, strings.HasPrefix(fields[0], host+"/"), "the module path lives under the host")
-	assert.Equal(t, "git", fields[1])
-	assert.Equal(t, "https://github.com/zitadel/zitadel", fields[2],
-		"the repository the module ships from after the migration; see the runbook's Go import path")
-	assert.Equal(t, "packages/go", fields[3], "the module's directory in the repository")
+		goMod, err := os.ReadFile(filepath.Join(repo, directory, "go.mod"))
+		require.NoError(t, err)
+		module := regexp.MustCompile(`(?m)^module (\S+)$`).FindSubmatch(goMod)
+		require.NotNil(t, module, "%s/go.mod has no module line", directory)
+		assert.Equal(t, string(module[1]), fields[0], "the go-import prefix is the module path")
+		assert.True(t, strings.HasPrefix(fields[0], host+"/"), "the module path lives under the host")
+		assert.Equal(t, "git", fields[1])
+		assert.Equal(t, "https://github.com/zitadel/zitadel", fields[2],
+			"the repository the module ships from after the migration; see the runbook's Go import path")
+		assert.Equal(t, directory, fields[3], "the module's directory in the repository")
+	}
 }
 
 // The other services' functions run in the project-wide regions; the server

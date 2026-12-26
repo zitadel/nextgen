@@ -1,0 +1,48 @@
+version: "2"
+
+linters:
+  enable:
+    - bodyclose
+    - errorlint
+    - gocritic
+    - gosec
+    - misspell
+    - noctx
+    - revive
+    - unconvert
+    - unparam
+  settings:
+    revive:
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: error-return
+        - name: error-strings
+        - name: exported
+          arguments:
+            - disableStutteringCheck
+        - name: indent-error-flow
+        - name: var-naming
+    gosec:
+      excludes:
+        - G101 # names of attributes and error codes, not credentials
+        - G117 # the sealed renewal entry holds the refresh token
+        - G124 # Secure is off only for http on a loopback address
+        - G125 # the project ID is escaped and comes from the settings
+        - G304 # the application names the key file
+        - G407 # the nonce is random
+        - G704 # calls go to the configured server or a checked address
+        - G710 # the fake issuer redirects to the redirect_uri of the test
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - bodyclose
+          - errcheck
+          - gosec
+          - noctx
+          - unparam
+
+formatters:
+  enable:
+    - gofmt

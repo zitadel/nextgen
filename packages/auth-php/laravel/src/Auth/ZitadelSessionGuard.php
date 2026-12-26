@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Laravel\Auth;
+
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\Guard;
+use Illuminate\Http\Request;
+use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Laravel\ZitadelRequestAdapter;
+use Zitadel\Auth\Session\ZitadelUserSession;
+use Zitadel\Auth\ZitadelAuth;
+
+/**
+ * The guard driver `zitadel`, for `auth:zitadel`, `Auth::user()` and gates.
+ *
+ * It only reads: the session middleware renews, because only it can write the new cookies.
+ */
+final class ZitadelSessionGuard implements Guard
+{
+    private ?Authenticatable $resolved = null;
+
+    public function __construct(
+        private readonly ZitadelAuth $auth,
+        private readonly ZitadelUserResolverInterface $users,
+        private readonly ZitadelRequestAdapter $adapter,
+        private Request $request,
+    ) {}
+
+    public function setRequest(Request $request): static
+    {
+        $this->request = $request;
+        $this->resolved = null;
+
+        return $this;
+    }
+
+    #[\Override]
+    public function check(): bool
+    {
+        return $this->user() !== null;
+    }
+
+    #[\Override]
+    public function guest(): bool
+    {
+        return !$this->check();
+    }
+
+    #[\Override]
+    public function user(): ?Authenticatable
+    {
+        if ($this->resolved === null) {
+            $principal = $this->principal();
+            $this->resolved = $principal === null ? null : $this->users->resolve($principal);
+        }
+
+        return $this->resolved;
+    }
+
+    #[\Override]
+    public function id(): int|string|null
+    {
+        $id = $this->user()?->getAuthIdentifier();
+
+        return is_int($id) || is_string($id) ? $id : null;
+    }
+
+    /**
+     * Always false: ZITADEL checks passwords, the application never does.
+     *
+     * @param array<array-key, mixed> $credentials
+     */
+    #[\Override]
+    public function validate(array $credentials = []): bool
+    {
+        return false;
+    }
+
+    #[\Override]
+    public function hasUser(): bool
+    {
+        return $this->resolved !== null;
+    }
+
+    #[\Override]
+    public function setUser(Authenticatable $user): static
+    {
+        $this->resolved = $user;
+
+        return $this;
+    }
+
+    private function principal(): ?ZitadelPrincipal
+    {
+        $principal = $this->request->attributes->get(ZitadelPrincipal::class);
+        if ($principal instanceof ZitadelPrincipal) {
+            return $principal;
+        }
+        $session = $this->request->attributes->get(ZitadelUserSession::class);
+        if (!$this->request->attributes->has(ZitadelUserSession::class) && $this->auth->config->redirectUrl !== null) {
+            $session = $this->auth->sessions->load($this->adapter->toPsr($this->request));
+        }
+
+        return $session instanceof ZitadelUserSession ? $session->principal($this->auth->options->dialect) : null;
+    }
+}

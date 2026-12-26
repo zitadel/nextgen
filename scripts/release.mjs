@@ -175,6 +175,9 @@ async function commandPack() {
 async function commandPublish(options) {
   const release = await readServerRelease(repoRoot);
   const outDir = releaseDir(repoRoot, release.version);
+  // Whether this release moves the server's version. One that releases only
+  // auth libraries must not push the server image or change its GitHub Release.
+  let product = true;
   if (options.recoverVersion) {
     assertRecoverVersion(release, options.recoverVersion);
   } else {
@@ -205,10 +208,24 @@ async function commandPublish(options) {
       console.log(message);
       return;
     }
+    product = releasesProduct(preflight.changedFiles);
   }
 
   await assertMainBranch(options, { allowDryRunBypass: !options.recoverVersion });
   await assertPackagesPublishable();
+
+  if (!product) {
+    if (options.dryRun) {
+      console.log("dry run: would publish the changed npm libraries only");
+      return;
+    }
+    await commandSnapshot({ skipContainer: true });
+    await run("corepack", ["pnpm", "exec", "changeset", "publish"], {
+      cwd: repoRoot,
+      env: releasePublishEnv(),
+    });
+    return;
+  }
 
   if (options.dryRun) {
     await commandSnapshot({ skipContainer: true });
@@ -318,6 +335,10 @@ function parseOptions(args, env = process.env) {
     }
   }
   return parsed;
+}
+
+export function releasesProduct(changedFiles) {
+  return changedFiles.includes("apps/server/package.json");
 }
 
 export function releasePublishEnv(overrides = {}) {

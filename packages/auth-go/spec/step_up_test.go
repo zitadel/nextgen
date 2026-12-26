@@ -1,0 +1,46 @@
+package authspec_test
+
+import (
+	"go.zitadel.com/auth/login"
+	"net/http"
+	"strings"
+	"testing"
+
+	"go.zitadel.com/auth/authorize"
+	"go.zitadel.com/auth/guard"
+)
+
+func TestARiskyActionAsksForAStrongerLogin(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	stepUp, err := a.auth.Guards().StepUp(authorize.ZitadelAssurance{MFA: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.get(t, "/auth/login")
+	a.mux.Handle("/pay", guard.Middleware(stepUp)(whoami))
+	a.browser.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	res, _ := a.get(t, "/pay")
+	if res.StatusCode != http.StatusFound || !strings.Contains(res.Header.Get("Location"), "acr_values=mfa") {
+		t.Fatal(res.StatusCode, res.Header.Get("Location"))
+	}
+}
+
+func TestALoginThatIsWeakerThanAskedIsRefused(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, "zitadel")
+	a.mux.HandleFunc("/start", func(w http.ResponseWriter, r *http.Request) {
+		redirect, err := a.auth.Login().Start(r.Context(), login.ZitadelLoginStartOptions{Assurance: authorize.ZitadelAssurance{MFA: true}})
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		for _, cookie := range redirect.Cookies {
+			http.SetCookie(w, cookie)
+		}
+		http.Redirect(w, r, redirect.Location.String(), http.StatusFound)
+	})
+	if res, _ := a.get(t, "/start"); res.StatusCode < http.StatusBadRequest {
+		t.Fatal(res.StatusCode)
+	}
+}

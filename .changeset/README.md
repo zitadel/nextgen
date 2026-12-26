@@ -12,6 +12,10 @@ The public `@zitadel/*` packages are the `fixed` group in
 
 `packages/config/` publishes `@zitadel/config` and is part of that fixed group.
 
+The auth libraries (`packages/auth-*`) have a `fixed` group each, so each has a
+version line of its own and may take a `major` while the product is below 1.0.0.
+`scripts/release-libraries.mjs` releases the Go, Rust and PHP ones.
+
 ## When a change needs a changeset
 
 A change needs a changeset if it changes what the shipped product does —

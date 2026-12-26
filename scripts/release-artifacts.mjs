@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { run, runReplayed, withWorkspaceTools } from "./dev-process.mjs";
 import { mapAll } from "./map-all.mjs";
 import {
+  PRODUCT_RELEASE_PACKAGES,
   PUBLIC_PACKAGE_DIRS,
   SERVER_IMAGE,
   SERVER_PLATFORM_PACKAGES,
@@ -20,6 +21,7 @@ import {
 } from "./server-build.mjs";
 
 export {
+  PRODUCT_RELEASE_PACKAGES,
   PUBLIC_PACKAGE_DIRS,
   SERVER_IMAGE,
   SERVER_PLATFORM_PACKAGES,
@@ -60,10 +62,10 @@ export async function readServerRelease(repoRoot = defaultRepoRoot) {
   };
 }
 
-/** The public packages at the versions the checkout holds, `{ name, version, path }`. */
+/** The product packages at the versions the checkout holds, `{ name, version, path }`. */
 export async function readReleasePackages(repoRoot = defaultRepoRoot) {
   const packages = [];
-  for (const dir of PUBLIC_PACKAGE_DIRS) {
+  for (const { dir } of PRODUCT_RELEASE_PACKAGES) {
     const manifest = await readPackageManifest(repoRoot, join(dir, "package.json"));
     packages.push({ name: manifest.name, version: manifest.version, path: dir });
   }

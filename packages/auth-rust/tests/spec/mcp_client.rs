@@ -1,0 +1,46 @@
+use rmcp::ServiceExt as _;
+use rmcp::model::CallToolRequestParams;
+use rmcp::transport::StreamableHttpClientTransport;
+use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
+use zitadel_auth::failure::ZitadelAuthError;
+use zitadel_auth::mcp::ZitadelMcpClient;
+
+use crate::fixture::{app_with, location};
+use crate::mcp_server::serve_mcp;
+
+#[tokio::test]
+async fn an_agent_logs_in_before_it_calls_an_mcp_server() {
+    let mut app = app_with("zitadel", |builder| {
+        builder.allowed_private_hosts(["127.0.0.1", "localhost"])
+    })
+    .await;
+    let address = serve_mcp(&mut app);
+    let client = ZitadelMcpClient::new(&app.auth).unwrap();
+    let refused = client.connect(&address, "ada").await.err().unwrap();
+    let ZitadelAuthError::LoginRequired {
+        login_url: Some(login),
+        ..
+    } = refused
+    else {
+        panic!("{refused:?}");
+    };
+
+    let at_server = app.still.get(login).send().await.unwrap();
+    let callback = http::Request::get(location(&at_server))
+        .body(())
+        .unwrap()
+        .into_parts()
+        .0;
+    let transport = client.finish(&callback, "ada").await.unwrap();
+    let session = ()
+        .serve(StreamableHttpClientTransport::with_client(
+            transport,
+            StreamableHttpClientTransportConfig::with_uri(address.as_str()),
+        ))
+        .await
+        .unwrap();
+
+    let result = session.call_tool(CallToolRequestParams::new("list")).await;
+
+    assert!(format!("{result:?}").contains("none"), "{result:?}");
+}

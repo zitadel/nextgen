@@ -1,0 +1,10 @@
+{
+  "name": "@zitadel/auth-testdata",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Test data that the four Zitadel auth libraries share",
+  "license": "MIT",
+  "scripts": {
+    "parity": "node --test parity.test.mjs"
+  }
+}

@@ -119,6 +119,7 @@ catalog:
   # The Base UI flavour, which Fumadocs' own templates install as fumadocs-ui.
   fumadocs-ui: npm:@fumadocs/base-ui@^16.17.1
   is-wsl: ^3.1.0
+  jose: ^6.3.1
   jsdom: ^29.1.1
   jsonc-parser: ^3.3.1
   knip: ^6.48.0
@@ -223,10 +224,13 @@ allowBuilds:
   "@parcel/watcher": false
   "@swc/core": false
   "cbor-extract": false
+  "cpu-features": false
   "lmdb": false
   "msgpackr-extract": false
   "msw": false
+  "protobufjs": false
   "rs-module-lexer": false
+  "ssh2": false
   "vue-demi": false
 overrides:
   "@types/react": "^19.3.0"

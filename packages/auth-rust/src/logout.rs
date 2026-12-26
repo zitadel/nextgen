@@ -1,0 +1,418 @@
+//! Logout from the application and the server, and logout messages from the server.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use bytes::Bytes;
+use http::request::Parts;
+use serde_json::Value;
+use url::Url;
+
+use subtle::ConstantTimeEq as _;
+
+use crate::credential::ZitadelSealer;
+use crate::failure::{Result, ZitadelAuthError};
+use crate::grant::ZitadelTokenClient;
+use crate::identifier::{ZitadelClientId, ZitadelIssuer, ZitadelServerSessionId, ZitadelUserId};
+use crate::jose::{ZitadelAlgorithm, ZitadelClaims, ZitadelJwt, ZitadelKeySet};
+use crate::login::{ZitadelRedirect, return_to};
+use crate::metadata::ZitadelDiscovery;
+use crate::port::ZitadelServices;
+use crate::proof::ZitadelReplayGuard;
+use crate::session::Cookies;
+use crate::session::{ZitadelSessionIndex, ZitadelSessions};
+use crate::telemetry::{self, Operation};
+
+/// What a logout does.
+#[derive(Debug, Clone, Default)]
+pub struct ZitadelLogoutStartOptions {
+    return_to: Option<String>,
+    revoke_tokens: bool,
+}
+
+impl ZitadelLogoutStartOptions {
+    /// Empty options.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The page after the logout, a path on this site.
+    #[must_use]
+    pub fn return_to(mut self, path: impl Into<String>) -> Self {
+        self.return_to = Some(path.into());
+        self
+    }
+
+    /// Cancels the tokens at the server first.
+    #[must_use]
+    pub fn revoke_tokens(mut self) -> Self {
+        self.revoke_tokens = true;
+        self
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct LogoutParts {
+    pub client_id: ZitadelClientId,
+    pub redirect_url: Url,
+    pub default_return_to: String,
+    pub discovery: ZitadelDiscovery,
+    pub client: ZitadelTokenClient,
+    pub sessions: ZitadelSessions,
+    pub sealer: ZitadelSealer,
+}
+
+/// Logout of users.
+#[derive(Clone)]
+pub struct ZitadelLogout {
+    parts: Arc<LogoutParts>,
+}
+
+const PURPOSE: &str = "logout";
+/// The name of the cookie that binds the return from the server to this browser.
+const STATE_COOKIE: &str = "__Host-zitadel-logout";
+const STATE_LIFE: u64 = 600;
+
+impl ZitadelLogout {
+    pub(crate) fn new(parts: LogoutParts) -> Self {
+        Self {
+            parts: Arc::new(parts),
+        }
+    }
+
+    /// Ends the session, and sends the browser to the logout page of the server.
+    pub async fn start(
+        &self,
+        request: &Parts,
+        options: ZitadelLogoutStartOptions,
+    ) -> Result<ZitadelRedirect> {
+        let mut operation = Operation::new(
+            telemetry::SPAN_LOGOUT_START,
+            telemetry::span!(telemetry::SPAN_LOGOUT_START, zitadel.logout.revoke),
+        );
+        operation.server(self.parts.discovery.issuer().as_str());
+        operation.set(
+            telemetry::ATTRIBUTE_LOGOUT_REVOKE,
+            options.revoke_tokens.to_string(),
+        );
+        let result = operation.run(Box::pin(self.leave(request, options))).await;
+        operation.end(&result);
+        result
+    }
+
+    async fn leave(
+        &self,
+        request: &Parts,
+        options: ZitadelLogoutStartOptions,
+    ) -> Result<ZitadelRedirect> {
+        let p = &self.parts;
+        let target = options
+            .return_to
+            .as_deref()
+            .and_then(|r| return_to(&p.redirect_url, r))
+            .unwrap_or_else(|| p.default_return_to.clone());
+        let Some(session) = p.sessions.load(request).await? else {
+            return ZitadelRedirect::new(&target, Vec::new());
+        };
+        if options.revoke_tokens {
+            let refresh = session
+                .tokens
+                .refresh_token
+                .as_ref()
+                .map(crate::credential::ZitadelRefreshToken::reveal);
+            let access = Some(session.tokens.access_token.reveal());
+            for token in refresh.into_iter().chain(access) {
+                // The local session ends also when the server cannot be told.
+                if let Err(error) = p.client.revoke(token).await {
+                    tracing::warn!(code = %error.code(), "a token was not revoked");
+                }
+            }
+        }
+        let id_token = session
+            .tokens
+            .id_token
+            .as_ref()
+            .map(|t| t.reveal().to_owned());
+        let mut cookies = p.sessions.end(session).await?;
+        // A hosted session has no ID token, and ends at the server with `end`.
+        let Some(id_token) = id_token else {
+            return ZitadelRedirect::new(&target, cookies);
+        };
+        let metadata = p.discovery.metadata().await.ok();
+        let Some(mut url) = metadata.and_then(|m| m.end_session_endpoint.clone()) else {
+            tracing::warn!("the session at the server was not ended");
+            return ZitadelRedirect::new(&target, cookies);
+        };
+        let state = p.client.services.random_token()?;
+        let sealed = p
+            .sealer
+            .seal(PURPOSE, format!("{state}\n{target}").as_bytes())?;
+        let jar = Cookies::for_address(&p.redirect_url);
+        cookies.push(jar.set(jar.name(STATE_COOKIE), &sealed, STATE_LIFE)?);
+        let back = p.redirect_url.join("logout/callback")?;
+        url.query_pairs_mut()
+            .append_pair("id_token_hint", &id_token)
+            .append_pair("client_id", p.client_id.as_str())
+            .append_pair("post_logout_redirect_uri", back.as_str())
+            .append_pair("state", &state);
+        ZitadelRedirect::new(url.as_str(), cookies)
+    }
+
+    /// Checks the `state` of the return from the server against the cookie of this browser.
+    pub fn finish(&self, request: &Parts) -> Result<ZitadelRedirect> {
+        let p = &self.parts;
+        let invalid = || ZitadelAuthError::CallbackInvalid;
+        let jar = Cookies::for_address(&p.redirect_url);
+        let cookies = Cookies::read(request);
+        let name = jar.name(STATE_COOKIE);
+        let plain = cookies
+            .get(name)
+            .and_then(|value| p.sealer.open(PURPOSE, value).ok())
+            .and_then(|plain| String::from_utf8(plain).ok())
+            .ok_or_else(invalid)?;
+        let (state, target) = plain.split_once('\n').ok_or_else(invalid)?;
+        let answered =
+            url::form_urlencoded::parse(request.uri.query().unwrap_or_default().as_bytes())
+                .find_map(|(k, v)| (k == "state").then(|| v.into_owned()))
+                .ok_or_else(invalid)?;
+        if !bool::from(state.as_bytes().ct_eq(answered.as_bytes())) {
+            return Err(invalid());
+        }
+        let target =
+            return_to(&p.redirect_url, target).unwrap_or_else(|| p.default_return_to.clone());
+        ZitadelRedirect::new(&target, vec![jar.clear(name)?])
+    }
+}
+
+/// Which sessions a logout message ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ZitadelLogoutTarget {
+    /// All sessions of a user.
+    User(ZitadelUserId),
+    /// The sessions of one login at the server.
+    ServerSession(ZitadelServerSessionId),
+}
+
+/// Handles one kind of logout message.
+#[async_trait]
+pub trait ZitadelLogoutReceiver: Send + Sync {
+    /// Answers the message.
+    async fn receive(&self, request: http::Request<Bytes>) -> http::Response<Bytes>;
+}
+
+#[async_trait]
+impl<T: ZitadelLogoutReceiver + ?Sized> ZitadelLogoutReceiver for Arc<T> {
+    async fn receive(&self, request: http::Request<Bytes>) -> http::Response<Bytes> {
+        (**self).receive(request).await
+    }
+}
+
+/// OpenID Connect Back-Channel Logout.
+#[derive(Clone)]
+pub struct ZitadelBackChannelReceiver {
+    issuer: ZitadelIssuer,
+    client_id: ZitadelClientId,
+    discovery: ZitadelDiscovery,
+    keys: Arc<tokio::sync::OnceCell<ZitadelKeySet>>,
+    algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,
+    index: Arc<dyn ZitadelSessionIndex>,
+    services: ZitadelServices,
+    leeway: u64,
+}
+
+impl ZitadelBackChannelReceiver {
+    /// The oldest accepted message.
+    const MAX_AGE: u64 = 600;
+    const EVENT: &'static str = "http://schemas.openid.net/event/backchannel-logout";
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new(
+        issuer: ZitadelIssuer,
+        client_id: ZitadelClientId,
+        discovery: ZitadelDiscovery,
+        keys: Arc<tokio::sync::OnceCell<ZitadelKeySet>>,
+        algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,
+        index: Arc<dyn ZitadelSessionIndex>,
+        services: ZitadelServices,
+        leeway: u64,
+    ) -> Self {
+        Self {
+            issuer,
+            client_id,
+            discovery,
+            keys,
+            algorithms,
+            index,
+            services,
+            leeway,
+        }
+    }
+
+    /// Checks a logout token.
+    async fn check(&self, token: &str) -> Result<ZitadelClaims> {
+        let jwt = ZitadelJwt::parse(token)?;
+        // ZITADEL v4 sends the type JWT.
+        if !matches!(jwt.header("typ"), Some("logout+jwt" | "JWT") | None) {
+            return Err(ZitadelAuthError::token_invalid("typ"));
+        }
+        let keys = self
+            .keys
+            .get_or_try_init(|| async {
+                let url = self
+                    .discovery
+                    .metadata()
+                    .await?
+                    .jwks_uri
+                    .clone()
+                    .ok_or_else(|| ZitadelAuthError::server_refused(None, None))?;
+                Ok::<_, ZitadelAuthError>(ZitadelKeySet::remote(url, self.services.clone()))
+            })
+            .await?;
+        let key = keys
+            .key(jwt.header("kid"), jwt.header("alg").unwrap_or_default())
+            .await?;
+        let claims = jwt.verify(&key, &self.algorithms)?;
+        let now = self.services.unix_now();
+        claims.check(
+            self.issuer.as_str(),
+            &[self.client_id.as_str()],
+            now,
+            self.leeway,
+        )?;
+        let recent = claims.number("iat").is_some_and(|iat| {
+            now <= iat + Self::MAX_AGE + self.leeway && iat <= now + self.leeway
+        });
+        let event = claims
+            .get("events")
+            .and_then(|e| e.get(Self::EVENT))
+            .is_some_and(Value::is_object);
+        if !recent || !event || claims.get("nonce").is_some() {
+            return Err(ZitadelAuthError::token_invalid("not a logout token"));
+        }
+        Ok(claims.clone())
+    }
+
+    async fn end(&self, body: &[u8]) -> Result<()> {
+        let form: HashMap<_, _> = url::form_urlencoded::parse(body).into_owned().collect();
+        let token = form
+            .get("logout_token")
+            .ok_or_else(|| ZitadelAuthError::token_invalid("no logout token"))?;
+        let claims = self.check(token).await?;
+        let target = if let Some(sid) = claims.string("sid") {
+            ZitadelLogoutTarget::ServerSession(sid.parse()?)
+        } else {
+            let sub = claims
+                .string("sub")
+                .ok_or_else(|| ZitadelAuthError::token_invalid("sid or sub"))?;
+            ZitadelLogoutTarget::User(sub.parse()?)
+        };
+        let jti = claims
+            .string("jti")
+            .ok_or_else(|| ZitadelAuthError::token_invalid("jti"))?;
+        let life = claims.number("exp").unwrap_or_default() + self.leeway;
+        let life = life.saturating_sub(self.services.unix_now()).max(1);
+        ZitadelReplayGuard::new(Arc::clone(&self.services.cache))
+            .first_use("logout", jti, Duration::from_secs(life))
+            .await?;
+        match target {
+            ZitadelLogoutTarget::User(id) => self.index.delete_by_user(&id).await,
+            ZitadelLogoutTarget::ServerSession(id) => {
+                self.index.delete_by_server_session(&id).await
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl ZitadelLogoutReceiver for ZitadelBackChannelReceiver {
+    async fn receive(&self, request: http::Request<Bytes>) -> http::Response<Bytes> {
+        let status = if request.method() == http::Method::POST {
+            let mut operation = Operation::new(
+                telemetry::SPAN_LOGOUT_RECEIVE,
+                telemetry::span!(telemetry::SPAN_LOGOUT_RECEIVE, zitadel.logout.kind),
+            );
+            operation.server(self.issuer.as_str());
+            operation.set(telemetry::ATTRIBUTE_LOGOUT_KIND, "back_channel");
+            let ended = operation.run(self.end(request.body())).await;
+            operation.end(&ended);
+            match ended {
+                Ok(()) => http::StatusCode::OK,
+                Err(error) => {
+                    tracing::warn!(code = %error.code(), "a logout message was refused");
+                    http::StatusCode::BAD_REQUEST
+                }
+            }
+        } else {
+            http::StatusCode::METHOD_NOT_ALLOWED
+        };
+        let mut response = http::Response::new(Bytes::new());
+        *response.status_mut() = status;
+        response.headers_mut().insert(
+            http::header::CACHE_CONTROL,
+            http::HeaderValue::from_static("no-store"),
+        );
+        response
+    }
+}
+
+#[cfg(test)]
+#[cfg(feature = "tokio")]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct Deleted;
+
+    #[async_trait]
+    impl ZitadelSessionIndex for Deleted {
+        async fn delete_by_user(&self, _: &ZitadelUserId) -> Result<()> {
+            Ok(())
+        }
+        async fn delete_by_server_session(&self, _: &ZitadelServerSessionId) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn the_shared_logout_messages_hold() {
+        use crate::testkit::{ZitadelFixedClock, ZitadelScriptedTransport, services};
+        let vectors = crate::vectors::load("logout.json");
+        let clock = ZitadelFixedClock::at(vectors["now"].as_u64().unwrap());
+        let services = services(ZitadelScriptedTransport::default(), clock);
+        let keys: Vec<_> = vectors["jwks"]["keys"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|k| crate::jose::ZitadelPublicKey::from_jwk(k).unwrap())
+            .collect();
+        let issuer: ZitadelIssuer = vectors["issuer"].as_str().unwrap().parse().unwrap();
+        let receiver = ZitadelBackChannelReceiver::new(
+            issuer.clone(),
+            vectors["clientId"].as_str().unwrap().parse().unwrap(),
+            ZitadelDiscovery::new(issuer, services.clone()),
+            Arc::new(tokio::sync::OnceCell::new_with(Some(ZitadelKeySet::fixed(
+                keys,
+            )))),
+            crate::jose::ZitadelStandardAlgorithms::all(),
+            Arc::new(Deleted),
+            services,
+            60,
+        );
+        for case in vectors["cases"].as_array().unwrap() {
+            let form = format!("logout_token={}", case["token"].as_str().unwrap());
+            let request = http::Request::post("/logout")
+                .body(Bytes::from(form))
+                .unwrap();
+            let status = receiver.receive(request).await.status();
+            assert_eq!(
+                Some(status.is_success()),
+                case["accepted"].as_bool(),
+                "{}",
+                case["name"]
+            );
+        }
+    }
+}

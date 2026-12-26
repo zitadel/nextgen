@@ -1,0 +1,172 @@
+package webhook_test
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/vectors"
+	"go.zitadel.com/auth/jose"
+	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/proof"
+	"go.zitadel.com/auth/webhook"
+)
+
+func call(key, body string, at time.Time) *http.Request {
+	stamp := strconv.FormatInt(at.Unix(), 10)
+	mac := hmac.New(sha256.New, []byte(key))
+	mac.Write([]byte(stamp + "." + body))
+	r := httptest.NewRequest(http.MethodPost, "/hook", strings.NewReader(body))
+	r.Header.Set(webhook.SignatureHeader, "t="+stamp+",v1=00,v1="+hex.EncodeToString(mac.Sum(nil)))
+	return r
+}
+
+func TestVerify(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1000, 0)
+	clock := func() time.Time { return now }
+	key, _ := credential.NewSecret("signing")
+	v, err := webhook.NewVerifier(key, clock, webhook.WithBodyLimit(20),
+		webhook.WithReplayGuard(proof.NewReplayGuard(port.NewMemoryCache(clock, 10))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	good := call("signing", `{"a":1}`, now)
+	body, err := v.Verify(good)
+	if rest, _ := io.ReadAll(good.Body); err != nil || string(body) != `{"a":1}` || string(rest) != `{"a":1}` {
+		t.Fatal(string(body), err)
+	}
+	tampered := call("signing", `{"a":2}`, now)
+	tampered.Body = io.NopCloser(strings.NewReader(`{"a":3}`))
+	missing := call("signing", `{}`, now)
+	missing.Header.Del(webhook.SignatureHeader)
+	for name, r := range map[string]*http.Request{
+		"replay":    call("signing", `{"a":1}`, now),
+		"wrong key": call("other", `{}`, now),
+		"old":       call("signing", `{}`, now.Add(-time.Hour)),
+		"tampered":  tampered,
+		"missing":   missing,
+		"too large": call("signing", `{"a":"`+strings.Repeat("x", 30)+`"}`, now),
+		"not JSON":  call("signing", `nonsense`, now),
+	} {
+		if _, err := v.Verify(r); !errors.Is(err, failure.CodeWebhookInvalid) {
+			t.Error(name, err)
+		}
+	}
+	if _, err := webhook.NewVerifier(credential.ZitadelSecret{}, clock); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal(err)
+	}
+}
+
+// The header is not signed, so a captured call with one more value in it is the
+// same call.
+func TestAChangedHeaderIsStillAReplay(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1000, 0)
+	clock := func() time.Time { return now }
+	key, _ := credential.NewSecret("signing")
+	v, err := webhook.NewVerifier(key, clock, webhook.WithReplayGuard(proof.NewReplayGuard(port.NewMemoryCache(clock, 10))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Verify(call("signing", `{}`, now)); err != nil {
+		t.Fatal(err)
+	}
+	again := call("signing", `{}`, now)
+	again.Header.Set(webhook.SignatureHeader, again.Header.Get(webhook.SignatureHeader)+",v1=ff")
+	if _, err := v.Verify(again); !errors.Is(err, failure.CodeWebhookInvalid) {
+		t.Fatal(err)
+	}
+}
+
+type opens string
+
+func (o opens) Decrypt(_ context.Context, token []byte) ([]byte, error) {
+	if string(token) != "a.b.c.d.e" {
+		return nil, errors.New("cannot open")
+	}
+	return []byte(o), nil
+}
+
+func TestEncryptedBody(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1000, 0)
+	clock := func() time.Time { return now }
+	key, _ := credential.NewSecret("signing")
+	ec, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, _ := jose.FromCryptoSigner(ec, jose.ES256, "k")
+	inner, err := jose.Sign(t.Context(), signer, nil, map[string]any{"user": "ada"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := func(context.Context) (*jose.ZitadelKeySet, error) {
+		return jose.NewFixedKeySet(signer.PublicKey()), nil
+	}
+	for name, c := range map[string]struct {
+		inner, body string
+		ok          bool
+	}{
+		"opened":        {inner, "a.b.c.d.e", true},
+		"cannot open":   {inner, "x.y.z.w.v", false},
+		"not signed":    {`{"user":"ada"}`, "a.b.c.d.e", false},
+		"bad signature": {inner[:len(inner)-4] + "AAAA", "a.b.c.d.e", false},
+	} {
+		v, err := webhook.NewVerifier(key, clock, webhook.WithDecrypter(opens(c.inner)), webhook.WithIssuerKeys(keys))
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := v.Verify(call("signing", c.body, now))
+		if (err == nil) != c.ok || c.ok && string(body) != `{"user":"ada"}` {
+			t.Error(name, string(body), err)
+		}
+	}
+	if _, err := webhook.NewVerifier(key, clock, webhook.WithDecrypter(opens(""))); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestWebhookVectors(t *testing.T) {
+	t.Parallel()
+	var v struct {
+		Now, ToleranceSeconds int64
+		Secret, HeaderName    string
+		Cases                 []struct {
+			Name, Header, Body string
+			Valid              bool
+		}
+	}
+	vectors.Load(t, "webhook.json", &v)
+	secret, err := credential.NewSecret(v.Secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifier, err := webhook.NewVerifier(secret, func() time.Time { return time.Unix(v.Now, 0) },
+		webhook.WithTolerance(time.Duration(v.ToleranceSeconds)*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range v.Cases {
+		r := httptest.NewRequest(http.MethodPost, "/hook", strings.NewReader(c.Body))
+		r.Header.Set(v.HeaderName, c.Header)
+		if _, err := verifier.Verify(r); (err == nil) != c.Valid {
+			t.Error(c.Name, err)
+		}
+	}
+}

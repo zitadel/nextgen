@@ -1,0 +1,292 @@
+---
+name: zitadel-auth-php
+description: Add ZITADEL login, sessions, logout, route guards, API protection and MCP server protection to a PHP 8.5 application with the zitadel/auth library. Use when writing PHP code that authenticates users or checks access tokens of ZITADEL.
+---
+
+# Zitadel auth for PHP
+
+## Rules
+
+- PHP 8.5 with strict types. Read the signature in `src/` before you use a class. Public names start with `Zitadel`.
+- The PSR-18 client must not follow redirects and must have a time limit.
+- Never print tokens or secrets. Keep them in `.env`. `fromEnv` needs `getenv()`, and PHP does not read `.env`.
+- Under PHP-FPM give a shared cache, never `ZitadelMemoryCache`.
+- ZITADEL v4: add the project ID to `audiences`, and give the API a client secret, because access tokens are opaque.
+- A `client_id` equal to `sub` or `username` is a machine, so the caller is a service. Otherwise a token with `auth_time`, `acr`, `amr` or `sid`, or with its `client_id` in `aud`, is a person.
+- Do not write your own token checks. Use a guard, a resource or the gate.
+- Logout is `POST`.
+
+## Getting started
+
+Require `zitadel/auth` (a Composer `path` repository until it is released), a PSR-18 client and PSR-17 factories. Set the variables that the Configuration section of the README lists.
+
+```php
+use GuzzleHttp\Client;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Zitadel\Auth\Config\ZitadelAuthConfig;
+use Zitadel\Auth\Port\ZitadelCacheInterface;
+use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\ZitadelAuth;
+
+function setup(ZitadelCacheInterface $cache): ZitadelAuth
+{
+    $client = new Client(['timeout' => 10, 'connect_timeout' => 5, 'allow_redirects' => false]);
+
+    return new ZitadelAuth(
+        ZitadelAuthConfig::fromEnv(getenv()),
+        ZitadelHttp::from($client, new Psr17Factory()),
+        $cache,
+    );
+}
+
+/** The one entry point: the library's routes, then your application behind a login. */
+function serve(ZitadelAuth $auth, ServerRequestInterface $request, RequestHandlerInterface $app): ResponseInterface
+{
+    if (str_starts_with($request->getUri()->getPath(), '/auth/')) {
+        return $auth->routes()->handle($request);
+    }
+
+    return $auth->guards->middleware($auth->guards->login())->process($request, $app);
+}
+```
+
+Details: [getting started](docs/getting-started.md).
+
+## Login
+
+`routes()` serves `/auth/login`, the callback and logout.
+
+```php
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ResponseInterface;
+use Zitadel\Auth\Login\ZitadelLoginStartOptions;
+use Zitadel\Auth\Login\ZitadelPrompt;
+use Zitadel\Auth\ZitadelAuth;
+
+function startLogin(ZitadelAuth $auth, ResponseFactoryInterface $responses): ResponseInterface
+{
+    $redirect = $auth->login->start(new ZitadelLoginStartOptions(returnTo: '/orders', prompt: ZitadelPrompt::Login));
+    $response = $responses->createResponse(302)->withHeader('Location', $redirect->location->toRawString());
+    foreach ($redirect->cookies as $cookie) {
+        $response = $response->withAddedHeader('Set-Cookie', $cookie->toHeader());
+    }
+
+    return $response;
+}
+```
+
+Details: [login](docs/login.md), [web components](docs/web-components.md).
+
+## Protect routes
+
+```php
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Zitadel\Auth\Authorize\ZitadelAssurance;
+use Zitadel\Auth\Identifier\ZitadelRole;
+use Zitadel\Auth\ZitadelAuth;
+
+function adminWithRecentMfa(ZitadelAuth $auth, ServerRequestInterface $request, RequestHandlerInterface $app): ResponseInterface
+{
+    $guards = $auth->guards;
+    $guard = $guards->all(
+        $guards->login(),
+        $guards->role(new ZitadelRole('admin')),
+        $guards->stepUp(new ZitadelAssurance(mfa: true, maxAge: new \DateInterval('PT5M'))),
+    );
+
+    return $guards->middleware($guard)->process($request, $app);
+}
+```
+
+Details: [guards](docs/guards.md).
+
+## Protect an API
+
+```php
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
+use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
+use Zitadel\Auth\Identifier\ZitadelAudience;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Identifier\ZitadelScope;
+use Zitadel\Auth\ZitadelAuth;
+
+function api(ZitadelAuth $auth, ServerRequestInterface $request, RequestHandlerInterface $app): ResponseInterface
+{
+    $api = $auth->resource(
+        new ZitadelResourceUrl('https://api.example.com'),
+        audiences: [new ZitadelAudience('98765')],
+        scopes: [new ZitadelScope('orders:read')],
+        callers: [ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service],
+    );
+
+    return new ZitadelGuardMiddleware($api, $auth->services->http)->process($request, $app);
+}
+```
+
+Details: [API protection](docs/api-protection.md), [tokens](docs/tokens.md).
+
+## Protect an MCP server
+
+```php
+use Mcp\Server\Capability\Registry;
+use Zitadel\Auth\Identifier\ZitadelAudience;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Mcp\ZitadelAccess;
+use Zitadel\Auth\Mcp\ZitadelMcpGate;
+use Zitadel\Auth\ZitadelAuth;
+
+/** Give the gate and the MCP server the same registry. */
+function gate(ZitadelAuth $auth, Registry $registry): ZitadelMcpGate
+{
+    return new ZitadelMcpGate(
+        $auth,
+        $registry,
+        new ZitadelResourceUrl('https://mcp.example.com/mcp'),
+        audiences: [new ZitadelAudience('98765')],
+    );
+}
+
+/**
+ * The rule of one entry, for its `_meta`.
+ *
+ * @return array<string, mixed>
+ */
+function deleteRule(): array
+{
+    return ZitadelAccess::meta(scopes: ['todos:delete']);
+}
+```
+
+Details: [MCP](docs/mcp.md).
+
+## Sessions and logout
+
+```php
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Zitadel\Auth\Config\ZitadelAuthConfig;
+use Zitadel\Auth\Credential\ZitadelSealer;
+use Zitadel\Auth\Session\ZitadelStoredSession;
+use Zitadel\Auth\Session\ZitadelUserSessionStoreInterface;
+use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
+
+/** Loads and renews the session, without requiring one. */
+function withSession(ZitadelAuth $auth, ServerRequestInterface $request, RequestHandlerInterface $app): ResponseInterface
+{
+    return $auth->sessionMiddleware()->process($request, $app);
+}
+
+/** Keeps sessions in your store, so that they can be ended from outside. */
+function stored(ZitadelAuthConfig $config, ZitadelUserSessionStoreInterface $store, \Psr\Clock\ClockInterface $clock): ZitadelAuthOptions
+{
+    $lifetime = $config->lifetime ?? throw new \LogicException('Web login is not configured.');
+
+    return new ZitadelAuthOptions(
+        sessionSource: new ZitadelStoredSession($store, new ZitadelSealer($config->secrets), $lifetime, $clock),
+    );
+}
+
+/** The endpoint that ZITADEL calls; `routes()` serves it as well. */
+function backChannel(ZitadelAuth $auth, ServerRequestInterface $request): ResponseInterface
+{
+    return $auth->logout->backChannel()->receive($request);
+}
+```
+
+Details: [sessions](docs/sessions.md), [logout](docs/logout.md).
+
+## Permissions
+
+```php
+use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
+use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Identifier\ZitadelRole;
+use Zitadel\Auth\Permission\ZitadelAction;
+use Zitadel\Auth\Permission\ZitadelObjectRef;
+use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
+
+/** Questions about an object need a decider, such as an AuthZEN decision point. */
+function options(ZitadelAuth $auth): ZitadelAuthOptions
+{
+    return new ZitadelAuthOptions(decider: new ZitadelAuthZenDecider($auth, 'https://pdp.example.com'));
+}
+
+function isAdmin(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
+{
+    return $auth->can($principal, new ZitadelRole('admin'))->allowed;
+}
+
+function mayRefund(ZitadelAuth $auth, ZitadelPrincipal $principal): bool
+{
+    return $auth->can($principal, new ZitadelAction('orders.refund'), object: new ZitadelObjectRef('order', '1'))->allowed;
+}
+```
+
+Details: [permission](docs/permission.md).
+
+## Errors
+
+Every exception implements `ZitadelAuthExceptionInterface` with `errorCode` and `temporary`. A temporary error means that the same call can work later.
+
+```php
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+use Zitadel\Auth\Failure\ZitadelAuthExceptionInterface;
+use Zitadel\Auth\Failure\ZitadelProblem;
+
+function toResponse(
+    ZitadelAuthExceptionInterface $e,
+    ResponseFactoryInterface $responses,
+    StreamFactoryInterface $streams,
+): ResponseInterface {
+    $status = $e->errorCode->httpStatus();
+
+    return new ZitadelProblem('about:blank', 'authentication failed', $status, code: $e->errorCode)
+        ->toResponse($responses, $streams);
+}
+```
+
+Details: [errors](docs/errors.md).
+
+## Testing
+
+```php
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Psr\Http\Message\ServerRequestInterface;
+use Zitadel\Auth\Identifier\ZitadelRole;
+use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelMemoryCache;
+use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
+use Zitadel\Auth\ZitadelAuth;
+
+function fakeAuth(ZitadelFakeIssuer $issuer): ZitadelAuth
+{
+    return new ZitadelAuth(
+        $issuer->config(),
+        ZitadelHttp::from($issuer->httpClient(), new Psr17Factory()),
+        new ZitadelMemoryCache(),
+    );
+}
+
+/** A request of an administrator. The token is for the address of the request. */
+function adminRequest(ZitadelFakeIssuer $issuer): ServerRequestInterface
+{
+    return $issuer->user('alice')
+        ->withRole(new ZitadelRole('admin'))
+        ->request(new Psr17Factory(), 'GET', 'https://api.example.com');
+}
+```
+
+Details: [testing](docs/testing.md), [own implementations](docs/own-implementations.md).

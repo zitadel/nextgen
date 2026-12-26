@@ -1,0 +1,269 @@
+# MCP
+
+The MCP classes need `mcp/sdk` 0.10.
+
+## Protect an MCP server
+
+`ZitadelMcpGate` is PSR-15 middleware in front of the transport of `mcp/sdk`. It checks the `Host`, checks every token, and applies the access rule that each tool, prompt or resource has in its `_meta`. Give it the same registry as the server.
+
+```php
+use Mcp\Schema\Tool;
+use Mcp\Server\Capability\Registry;
+use Mcp\Server\Server;
+use Mcp\Server\Transport\StreamableHttpTransport;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
+use Zitadel\Auth\Identifier\ZitadelAudience;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Mcp\ZitadelAccess;
+use Zitadel\Auth\Mcp\ZitadelMcpGate;
+use Zitadel\Auth\ZitadelAuth;
+
+function mcp(ZitadelAuth $auth, ServerRequestInterface $request, Psr17Factory $factory): ResponseInterface
+{
+    $registry = new Registry();
+    $registry->registerTool(
+        new Tool(
+            'delete_todo',
+            title: null,
+            inputSchema: ['type' => 'object', 'properties' => ['id' => ['type' => 'string']], 'required' => ['id']],
+            description: 'Deletes a todo.',
+            annotations: null,
+            meta: ZitadelAccess::meta(scopes: ['todos:delete']),
+        ),
+        static fn(string $id): string => 'Deleted ' . $id,
+    );
+    $gate = new ZitadelMcpGate(
+        $auth,
+        $registry,
+        new ZitadelResourceUrl('https://mcp.example.com/mcp'),
+        // ZITADEL v4 puts the project ID into `aud`.
+        audiences: [new ZitadelAudience('98765')],
+        callers: [ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service],
+    );
+    if ($request->getUri()->getPath() === '/.well-known/oauth-protected-resource/mcp') {
+        return $gate->metadata()->handle($request);
+    }
+    $server = Server::builder()->setServerInfo('todos', '1.0.0')->setRegistry($registry)->build();
+
+    return $server->run(new StreamableHttpTransport(
+        $request,
+        $factory,
+        $factory,
+        middleware: [...StreamableHttpTransport::defaultMiddleware(), $gate],
+    ));
+}
+```
+
+The default of `callers` is `User`. A token that does not show a login of a person counts as a service and gets 403, so list `Service` when your tokens do not carry these claims.
+
+`defaultMiddleware()` of the SDK only accepts loopback hosts. For a public host, give `CorsMiddleware` and `DnsRebindingProtectionMiddleware` with your host, as `examples/mcp` does. A server without `setSession` answers without sessions; give a session store when you need them.
+
+`nyholm/psr7-server` adds a second `Host` header, and the gate accepts exactly one. Keep one before the transport: `$request->withHeader('Host', $request->getHeader('Host')[0] ?? '')`.
+
+The gate refuses: an unknown tool with 403, a missing scope with 403 and `insufficient_scope`, a weak login with 401 and `insufficient_user_authentication`, a missing role or team with 403, a broken rule with 500, a batch or unreadable body with 400, a body over `bodyLimit` with 413 and an unknown host with 421.
+
+## Access rules
+
+`ZitadelAccess::meta` covers scopes, roles and public entries. A full rule is an object.
+
+```php
+use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
+use Zitadel\Auth\Mcp\ZitadelAccess;
+use Zitadel\Auth\Mcp\ZitadelLoginRule;
+use Zitadel\Auth\Mcp\ZitadelTeamRule;
+
+/** @return array<string, ZitadelAccess> */
+function strictMeta(): array
+{
+    return [ZitadelAccess::KEY => new ZitadelAccess(
+        scopes: ['todos:delete'],
+        roles: ['admin'],
+        // The argument `teamId` of the call must name the active team.
+        team: new ZitadelTeamRule('teamId'),
+        login: new ZitadelLoginRule(mfa: true, maxAgeSeconds: 300),
+        callers: [ZitadelPrincipalKind::User],
+    )];
+}
+
+/** @return array<string, ZitadelAccess> */
+function openMeta(): array
+{
+    // Needs no token.
+    return ZitadelAccess::meta(public: true);
+}
+```
+
+Entries without a rule need a token. With `anonymousListing: true`, a caller without a token may initialize and list, and call public entries.
+
+## Read the caller inside a tool
+
+```php
+use Mcp\Server\RequestContext;
+use Zitadel\Auth\Mcp\ZitadelMcpGate;
+
+function whoami(ZitadelMcpGate $gate): \Closure
+{
+    return static fn(RequestContext $context): string => $gate->caller($context)->id->value ?? 'nobody';
+}
+```
+
+## Ask the user during a tool call
+
+`askUrl` sends the user to a page of your server. The answer counts once, for the same user, tool and arguments. It needs web login configured, so that the page can check the session.
+
+```php
+use Mcp\Schema\Result\InputRequiredResult;
+use Mcp\Server\RequestContext;
+use Psr\Http\Message\ServerRequestInterface;
+use Zitadel\Auth\Mcp\ZitadelMcpGate;
+use Zitadel\Auth\Mcp\ZitadelUrlQuestion;
+
+function deleteWithQuestion(ZitadelMcpGate $gate): \Closure
+{
+    return static function (RequestContext $context, string $id) use ($gate): InputRequiredResult|string {
+        $answer = $gate->askUrl($context, new ZitadelUrlQuestion('/confirm', 'Confirm the deletion.'));
+        if (!$answer->answered) {
+            return $answer->result() ?? 'No answer.';
+        }
+
+        return 'Deleted ' . $id;
+    };
+}
+
+// The page `/confirm`, behind the session middleware and a form with a CSRF check.
+function confirmed(ZitadelMcpGate $gate, ServerRequestInterface $request): void
+{
+    $gate->urlAnswer($request)->complete();
+}
+```
+
+## Decide with a policy engine (COAZ and AuthZEN)
+
+Pass a `ZitadelAuthZenDecider` as the `coaz` option of the gate. Every call, list and read then asks the policy decision point, and every doubt refuses. An entry can name its own question in `_meta`; without one, the default mapping of the COAZ binding applies.
+
+```php
+use Mcp\Server\Capability\Registry;
+use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Mcp\ZitadelCoaz;
+use Zitadel\Auth\Mcp\ZitadelCoazEvaluation;
+use Zitadel\Auth\Mcp\ZitadelCoazResource;
+use Zitadel\Auth\Mcp\ZitadelMcpGate;
+use Zitadel\Auth\ZitadelAuth;
+
+function policyGate(ZitadelAuth $auth, Registry $registry): ZitadelMcpGate
+{
+    return new ZitadelMcpGate(
+        $auth,
+        $registry,
+        new ZitadelResourceUrl('https://mcp.example.com/mcp'),
+        coaz: new ZitadelAuthZenDecider($auth, 'https://pdp.example.com'),
+    );
+}
+
+/** @return array<string, ZitadelCoaz> */
+function coazMeta(): array
+{
+    return [ZitadelCoaz::KEY => new ZitadelCoaz(new ZitadelCoazEvaluation(
+        'todos.delete',
+        new ZitadelCoazResource('todo', '$params.arguments.id'),
+    ))];
+}
+```
+
+Expressions start with `$` and select from `token` and `params`. Give another `ZitadelExpressionEvaluatorInterface` as the `expressions` option for more.
+
+## Server card, AI catalog and server metadata
+
+```php
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Zitadel\Auth\Mcp\ZitadelMcpGate;
+use Zitadel\Auth\Mcp\ZitadelServerCard;
+
+function documents(ZitadelMcpGate $gate, ServerRequestInterface $request): ResponseInterface
+{
+    $card = new ZitadelServerCard('com.example/todos', '1.0.0', 'A todo list.');
+
+    return match ($request->getUri()->getPath()) {
+        '/mcp/server-card' => $gate->serverCard($card)->handle($request),
+        '/.well-known/ai-catalog.json' => $gate->aiCatalog()->handle($request),
+        // For older clients that look for the login server here.
+        '/.well-known/oauth-authorization-server' => $gate->serverMetadata()->handle($request),
+        default => $gate->metadata()->handle($request),
+    };
+}
+```
+
+## Connect to MCP servers
+
+`ZitadelMcpClient` finds the login server of an MCP server (RFC 9728, RFC 8414), logs the user in, and gives a PSR-18 client that adds the token only for that server. When a server asks for more scope or a stronger login, it asks the user again. Every address that a server names must be public, unless it is listed in the `allowedPrivateHosts` option.
+
+```php
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Mcp\ZitadelMcpClient;
+
+function connect(ZitadelMcpClient $client, string $userId): ClientInterface|string
+{
+    try {
+        return $client->connect(new ZitadelResourceUrl('https://mcp.example.com/mcp'), $userId);
+    } catch (ZitadelLoginRequiredException $e) {
+        // Redirect the user to this address.
+        return $e->loginUrl?->toString() ?? '';
+    }
+}
+
+// At the redirect address. The owner must be the one who started the login.
+function finish(ZitadelMcpClient $client, ServerRequestInterface $request, string $userId): ZitadelResourceUrl
+{
+    return $client->finish($request, $userId);
+}
+```
+
+`connectService()` gives a client with a token without a user, for a job.
+
+### The client ID
+
+By default the client uses the application itself at the configured issuer. For another login server, give a fixed registration, or serve a Client ID Metadata Document: its address is the client ID. Login servers that support it use it.
+
+```php
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Zitadel\Auth\Identifier\ZitadelClientId;
+use Zitadel\Auth\Identifier\ZitadelIssuer;
+use Zitadel\Auth\Mcp\ZitadelClientDocument;
+use Zitadel\Auth\Mcp\ZitadelClientDocumentHandler;
+use Zitadel\Auth\Mcp\ZitadelClientInfo;
+use Zitadel\Auth\Mcp\ZitadelFixedRegistration;
+use Zitadel\Auth\Mcp\ZitadelMcpClient;
+use Zitadel\Auth\Mcp\ZitadelTokenStoreInterface;
+use Zitadel\Auth\ZitadelAuth;
+
+function document(): ZitadelClientDocument
+{
+    return new ZitadelClientDocument(
+        'https://app.example.com/oauth/client.json',
+        new ZitadelClientInfo('Example', ['https://app.example.com/auth/callback']),
+    );
+}
+
+function serveDocument(ZitadelAuth $auth, ServerRequestInterface $request): ResponseInterface
+{
+    return new ZitadelClientDocumentHandler(document(), $auth->services->http)->handle($request);
+}
+
+function client(ZitadelAuth $auth, ZitadelTokenStoreInterface $store): ZitadelMcpClient
+{
+    $fixed = new ZitadelFixedRegistration(new ZitadelIssuer('https://login.partner.example'), new ZitadelClientId('abc'));
+
+    return new ZitadelMcpClient($auth, [$fixed, document()], $store);
+}
+```
+
+Without a store, tokens stay in memory. Under PHP-FPM they are gone after each request, so `finish()` followed by `connect()` asks for the login again: give a store there. A store is a `ZitadelTokenStoreInterface` with `get`, `put` and an atomic `take`; values are sealed when the configuration has secrets. `allowedIssuers` limits which login servers are accepted.

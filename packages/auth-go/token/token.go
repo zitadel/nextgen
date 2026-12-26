@@ -1,0 +1,275 @@
+// Package token gets tokens for jobs and for the APIs that a user calls, and
+// adds them to requests.
+package token
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/dialect"
+	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/grant"
+	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/jose"
+	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/proof"
+	"go.zitadel.com/auth/session"
+)
+
+// ZitadelTokenSource returns a token that is valid now.
+type ZitadelTokenSource interface {
+	Token(ctx context.Context) (credential.ZitadelAccessToken, error)
+}
+
+type options struct {
+	scopes   []identifier.ZitadelScope
+	resource identifier.ZitadelResourceURL
+	projects []identifier.ZitadelProjectID
+}
+
+// ZitadelSourceOption changes a token source.
+type ZitadelSourceOption func(*options)
+
+// WithScopes asks for scopes.
+func WithScopes(scopes ...identifier.ZitadelScope) ZitadelSourceOption {
+	return func(o *options) { o.scopes = append(o.scopes, scopes...) }
+}
+
+// WithResource names the API of the token (RFC 8707).
+func WithResource(resource identifier.ZitadelResourceURL) ZitadelSourceOption {
+	return func(o *options) { o.resource = resource }
+}
+
+// WithProjects asks for ZITADEL v4 project audiences.
+func WithProjects(projects ...identifier.ZitadelProjectID) ZitadelSourceOption {
+	return func(o *options) { o.projects = append(o.projects, projects...) }
+}
+
+// ZitadelTokensParts are all helpers of ZitadelTokens.
+type ZitadelTokensParts struct {
+	// LoginURL gives the address of a login for an API, or is nil.
+	LoginURL func(resource identifier.ZitadelResourceURL) *url.URL
+	// Dialect of the server. Without one it is ZITADEL v4.
+	Dialect  dialect.ZitadelDialect
+	Services port.ZitadelServices
+	Tokens   *grant.ZitadelTokenClient
+	Renewer  *grant.ZitadelTokenRenewer
+	// Sealer seals cached tokens. Without it they stay in memory only.
+	Sealer   credential.ZitadelSealer
+	ClientID identifier.ZitadelClientID
+	// ProjectScopes builds the scopes of ZITADEL projects.
+	ProjectScopes func(projects []identifier.ZitadelProjectID) []identifier.ZitadelScope
+	// Proof is added to the requests of clients of these sources, or nil.
+	Proof proof.ZitadelProofSender
+}
+
+// ZitadelTokens is the tokens service.
+type ZitadelTokens struct{ parts ZitadelTokensParts }
+
+// NewTokens needs the parts.
+func NewTokens(parts ZitadelTokensParts) *ZitadelTokens { return &ZitadelTokens{parts: parts} }
+
+func (t *ZitadelTokens) read(opts []ZitadelSourceOption) options {
+	var o options
+	for _, f := range opts {
+		f(&o)
+	}
+	if len(o.projects) > 0 && t.parts.ProjectScopes != nil {
+		o.scopes = append(o.scopes, t.parts.ProjectScopes(o.projects)...)
+	}
+	return o
+}
+
+// early is how long before the expiry a new token is asked for.
+const early = 30 * time.Second
+
+const purpose = "service-token"
+
+// ZitadelServiceTokenSource gets tokens for a service and caches them.
+type ZitadelServiceTokenSource struct {
+	tokens   *ZitadelTokens
+	client   *grant.ZitadelTokenClient
+	grant    grant.ZitadelGrant
+	resource identifier.ZitadelResourceURL
+	key      string
+
+	mu      sync.Mutex
+	current grant.ZitadelTokenSet
+}
+
+// Resource is the API of the tokens, or empty.
+func (s *ZitadelServiceTokenSource) Resource() identifier.ZitadelResourceURL { return s.resource }
+
+// ProofSender is the proof of the application, or nil.
+func (s *ZitadelServiceTokenSource) ProofSender() proof.ZitadelProofSender {
+	return s.tokens.parts.Proof
+}
+
+type cached struct {
+	Token   string
+	Expires time.Time
+}
+
+func (s *ZitadelServiceTokenSource) fresh(set grant.ZitadelTokenSet) bool {
+	return !set.AccessToken.IsZero() && (set.ExpiresAt.IsZero() || s.tokens.parts.Services.Clock().Add(early).Before(set.ExpiresAt))
+}
+
+// Token returns a cached token, or asks for a new one.
+func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.ZitadelAccessToken, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	parts := s.tokens.parts
+	if s.fresh(s.current) {
+		return s.current.AccessToken, nil
+	}
+	shared := s.key != "" && !parts.Sealer.IsZero()
+	if shared {
+		if value, ok, err := parts.Services.Cache.Get(ctx, s.key); err == nil && ok {
+			var c cached
+			if raw, err := parts.Sealer.Open(purpose, string(value)); err == nil && json.Unmarshal(raw, &c) == nil {
+				set := grant.ZitadelTokenSet{ExpiresAt: c.Expires}
+				set.AccessToken, _ = credential.NewAccessToken(c.Token)
+				if s.fresh(set) {
+					s.current = set
+					return set.AccessToken, nil
+				}
+			}
+		}
+	}
+	set, err := s.client.Send(ctx, s.grant)
+	if err != nil {
+		return credential.ZitadelAccessToken{}, err
+	}
+	s.current = set
+	if ttl := set.ExpiresAt.Sub(parts.Services.Clock()); shared && ttl > early {
+		if raw, err := json.Marshal(cached{set.AccessToken.Reveal(), set.ExpiresAt}); err == nil {
+			if sealed, err := parts.Sealer.Seal(purpose, raw); err == nil {
+				if err := parts.Services.Cache.Put(ctx, s.key, []byte(sealed), ttl-early); err != nil {
+					parts.Services.Logger.WarnContext(ctx, "token was not cached", "code", failure.CodeOf(err))
+				}
+			}
+		}
+	}
+	return set.AccessToken, nil
+}
+
+func (t *ZitadelTokens) source(client *grant.ZitadelTokenClient, g grant.ZitadelGrant, identity string, o options) *ZitadelServiceTokenSource {
+	sum := sha256.Sum256([]byte(identity + "\x00" + string(o.resource) + "\x00" + strings.Join(identifier.Strings(o.scopes), " ")))
+	return &ZitadelServiceTokenSource{tokens: t, client: client, grant: g, resource: o.resource, key: "zitadel:token:" + base64.RawURLEncoding.EncodeToString(sum[:])}
+}
+
+// Service gets tokens of the client credentials grant, for a job without a
+// user. A nil credential uses the one of the application.
+func (t *ZitadelTokens) Service(c credential.ZitadelCredential, opts ...ZitadelSourceOption) (ZitadelTokenSource, error) {
+	o := t.read(opts)
+	client, identity := t.parts.Tokens, string(t.parts.ClientID)
+	if c != nil {
+		client = client.WithCredential(c, t.parts.ClientID)
+	}
+	out := t.source(client, grant.ZitadelServiceGrant{Scopes: o.scopes, Resource: o.resource}, identity, o)
+	// Another credential can be another client, so its tokens are not shared.
+	if c != nil {
+		out.key = ""
+	}
+	return out, nil
+}
+
+// Assertion gets tokens with the key of a service account (RFC 7523).
+func (t *ZitadelTokens) Assertion(subject identifier.ZitadelUserID, signer jose.ZitadelSigner, opts ...ZitadelSourceOption) (ZitadelTokenSource, error) {
+	if subject == "" || signer == nil {
+		return nil, failure.ConfigInvalid("assertion")
+	}
+	o := t.read(opts)
+	g := &assertion{tokens: t, inner: grant.ZitadelAssertionGrant{
+		Signer: signer, Subject: subject, Scopes: o.scopes, Resource: o.resource, Clock: t.parts.Services.Clock,
+	}}
+	return t.source(t.parts.Tokens, g, "assertion:"+string(subject)+":"+string(signer.PublicKey().KeyID), o), nil
+}
+
+// Revoke cancels a token (RFC 7009).
+func (t *ZitadelTokens) Revoke(ctx context.Context, token interface{ Reveal() string }) error {
+	return grant.NewRevocation(t.parts.Tokens).Revoke(ctx, token)
+}
+
+type sessionSource struct {
+	session session.ZitadelUserSession
+	sender  proof.ZitadelProofSender
+}
+
+func (s sessionSource) ProofSender() proof.ZitadelProofSender { return s.sender }
+
+func (s sessionSource) Token(context.Context) (credential.ZitadelAccessToken, error) {
+	return s.session.AccessToken()
+}
+
+// Session is the source of the token of a logged-in user. It does no I/O.
+func (t *ZitadelTokens) Session(s session.ZitadelUserSession) ZitadelTokenSource {
+	return sessionSource{session: s, sender: t.parts.Proof}
+}
+
+// AccessTokenFor returns a session that holds a valid token of the API. Save it
+// afterwards, because the refresh token changes, also when the new token is
+// refused. The resource must be one that the login asked for. A new JWT must
+// name it, or its ZITADEL v4 project, in "aud" (RFC 8707). With ZITADEL v4 the
+// new token also replaces the access token of the login.
+func (t *ZitadelTokens) AccessTokenFor(ctx context.Context, s session.ZitadelUserSession, resource identifier.ZitadelResourceURL) (session.ZitadelUserSession, error) {
+	set, asked := s.ResourceTokens[resource]
+	if !asked {
+		return s, failure.ConfigInvalid("resource")
+	}
+	if !set.AccessToken.IsZero() && t.parts.Services.Clock().Add(early).Before(set.ExpiresAt) {
+		return s, nil
+	}
+	if s.Tokens.RefreshToken.IsZero() || t.parts.Renewer == nil {
+		return s, failure.New(failure.CodeLoginRequired)
+	}
+	v4 := t.parts.Dialect == nil
+	if !v4 {
+		_, v4 = t.parts.Dialect.(dialect.ZitadelV4Dialect)
+	}
+	renewed, err := t.parts.Renewer.Renew(ctx, grant.ZitadelRefreshGrant{
+		RefreshToken: s.Tokens.RefreshToken, Resource: resource, Scopes: slices.Clone(set.Scopes),
+	})
+	if err != nil {
+		// nextgen grants one API for each login, so a new login gets the other.
+		refused, ok := errors.AsType[*failure.ZitadelAuthError](err)
+		if !v4 && ok && refused.Code == failure.CodeServerRefused && refused.ServerError == "invalid_target" {
+			var u *url.URL
+			if t.parts.LoginURL != nil {
+				u = t.parts.LoginURL(resource)
+			}
+			return s, failure.New(failure.CodeLoginRequired, failure.LoginURL(u), failure.Server(refused.ServerError, refused.ServerDescription))
+		}
+		return s, err
+	}
+	// The refresh token belongs to the login, not to one API.
+	s.Tokens.RefreshToken = renewed.RefreshToken
+	renewed.RefreshToken, renewed.IDToken = credential.ZitadelRefreshToken{}, credential.ZitadelIDToken{}
+	if len(renewed.Scopes) == 0 {
+		renewed.Scopes = set.Scopes
+	}
+	// ZITADEL v4 ignores the resource and names the project instead.
+	audience := string(resource)
+	if project := s.ResourceProjects[resource]; v4 && project != "" {
+		audience = string(project)
+	}
+	// ZITADEL v4 cancels the old access token of the login at once, also when the
+	// new one is refused for the API.
+	if v4 {
+		s.Tokens.AccessToken, s.Tokens.ExpiresAt = renewed.AccessToken, renewed.ExpiresAt
+	}
+	// An opaque token has no claims that the library can read.
+	if parsed, err := jose.Parse(renewed.AccessToken.Reveal()); err == nil && !slices.Contains(parsed.Claims.Strings("aud"), audience) {
+		return s, failure.New(failure.CodeTokenInvalid)
+	}
+	return s.WithResourceTokens(resource, renewed), nil
+}

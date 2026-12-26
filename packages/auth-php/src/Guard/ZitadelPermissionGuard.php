@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Guard;
+
+use Psr\Http\Message\ServerRequestInterface;
+use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Failure\ZitadelAuthException;
+use Zitadel\Auth\Failure\ZitadelChallenge;
+use Zitadel\Auth\Failure\ZitadelErrorCode;
+use Zitadel\Auth\Identifier\ZitadelRole;
+use Zitadel\Auth\Identifier\ZitadelScope;
+use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Permission\ZitadelAction;
+use Zitadel\Auth\Permission\ZitadelDeciderInterface;
+use Zitadel\Auth\Permission\ZitadelQuestion;
+
+/**
+ * Needs a role, a scope or an action. It runs after a guard that set the principal.
+ */
+final readonly class ZitadelPermissionGuard implements ZitadelGuardInterface
+{
+    public function __construct(
+        private ZitadelDeciderInterface $decider,
+        private ZitadelRole|ZitadelScope|ZitadelAction $subject,
+        private ?ZitadelTeamId $team = null,
+    ) {}
+
+    #[\Override]
+    public function decide(ServerRequestInterface $request): ZitadelProceed|ZitadelRefuse
+    {
+        $principal = $request->getAttribute(ZitadelPrincipal::class);
+        if (!$principal instanceof ZitadelPrincipal) {
+            return new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired);
+        }
+        try {
+            $answers = $this->decider->decide([new ZitadelQuestion($principal, $this->subject, team: $this->team)]);
+        } catch (ZitadelAuthException $e) {
+            return new ZitadelRefuse(503, $e->errorCode, headers: ['Retry-After' => '5'], previous: $e);
+        }
+        if (count($answers) !== 1 || !$answers[0]->allowed) {
+            $challenge = $this->subject instanceof ZitadelScope
+                ? new ZitadelChallenge('Bearer', ['error' => 'insufficient_scope', 'scope' => $this->subject->value])
+                : null;
+
+            return new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, $challenge);
+        }
+
+        return new ZitadelProceed();
+    }
+}

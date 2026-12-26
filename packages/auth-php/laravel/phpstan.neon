@@ -1,0 +1,9 @@
+parameters:
+    level: 10
+    tmpDir: build/phpstan
+    paths:
+        - config
+        - routes
+        - src
+        - tests
+        - spec

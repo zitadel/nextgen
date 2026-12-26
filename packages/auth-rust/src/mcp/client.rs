@@ -1,0 +1,1230 @@
+//! Logs users in at MCP servers that are not known in advance.
+
+use std::collections::{BTreeSet, HashMap};
+use std::fmt::Write as _;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::sync::Arc;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use bytes::Bytes;
+use futures_core::stream::BoxStream;
+use http::{HeaderName, HeaderValue, header};
+use rmcp::model::ClientJsonRpcMessage;
+use rmcp::transport::streamable_http_client::{
+    SseError, StreamableHttpClient, StreamableHttpError, StreamableHttpPostResponse,
+    StreamableHttpResponseLimits,
+};
+use serde::{Deserialize, Serialize};
+use sse_stream::Sse;
+use url::Url;
+
+use crate::auth::ZitadelAuth;
+use crate::credential::{ZitadelRefreshToken, ZitadelSealer};
+use crate::failure::{Result, ZitadelAuthError, ZitadelChallenge};
+use crate::grant::{
+    ZitadelCodeGrant, ZitadelGrant, ZitadelRefreshGrant, ZitadelServiceGrant, ZitadelTokenClient,
+    ZitadelTokenSet,
+};
+use crate::identifier::{ZitadelIssuer, ZitadelResourceUrl, ZitadelScope, is_loopback};
+use crate::metadata::{ZitadelDiscovery, ZitadelServerMetadata};
+use crate::port::{ZitadelHttpClient, ZitadelServices};
+
+use super::registration::{ZitadelFixedRegistration, ZitadelRegisteredClient, ZitadelRegistration};
+use super::store::{ZitadelMemoryTokenStore, ZitadelTokenStore};
+
+const ATTEMPT_LIFE: Duration = Duration::from_mins(10);
+const RECORD_LIFE: Duration = Duration::from_hours(720);
+const PURPOSE: &str = "mcp-client";
+const PROTECTED_PREFIX: &str = "/.well-known/oauth-protected-resource";
+
+/// The streaming client of a new [`ZitadelMcpClient`].
+#[cfg(feature = "reqwest")]
+pub type ZitadelDefaultStream = reqwest::Client;
+/// Without the `reqwest` feature there is no default, so use `with_client`.
+#[cfg(not(feature = "reqwest"))]
+pub type ZitadelDefaultStream = std::convert::Infallible;
+
+/// True for an address that the public internet cannot reach, or that a cloud uses for itself.
+fn private(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(v4) => {
+            let [a, b, ..] = v4.octets();
+            v4.is_private()
+                || v4.is_loopback()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
+                || v4.is_multicast()
+                || a == 0
+                || a >= 240
+                // RFC 6598, which some clouds use for their metadata service.
+                || (a == 100 && (64..128).contains(&b))
+                || v4 == Ipv4Addr::new(192, 0, 0, 192)
+        }
+        IpAddr::V6(v6) => {
+            let first = v6.segments()[0];
+            v6.is_loopback()
+                || v6 == Ipv6Addr::UNSPECIFIED
+                || v6.is_multicast()
+                || (first & 0xfe00) == 0xfc00
+                || (first & 0xffc0) == 0xfe80
+                // The NAT64 prefix reaches IPv4 addresses.
+                || (first == 0x64 && v6.segments()[1] == 0xff9b)
+        }
+    }
+}
+
+/// `https`, or `http` on a loopback address, without user info or fragment.
+fn secure(url: &Url) -> bool {
+    url.host_str().is_some()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.fragment().is_none()
+        && (url.scheme() == "https" || (url.scheme() == "http" && is_loopback(url)))
+}
+
+/// Refuses every address that is not public, unless the settings allow its host.
+#[derive(Clone)]
+struct Guard {
+    inner: Arc<dyn ZitadelHttpClient>,
+    allowed: Arc<[String]>,
+    /// The inner client does not check the resolved addresses itself.
+    resolve: bool,
+}
+
+impl Guard {
+    fn allows(&self, host: &str) -> bool {
+        let host = host.trim_start_matches('[').trim_end_matches(']');
+        self.allowed.iter().any(|a| a.eq_ignore_ascii_case(host))
+    }
+
+    async fn check(&self, url: &Url) -> Result<()> {
+        let refused = || ZitadelAuthError::server_refused(None, None);
+        let host = url.host_str().ok_or_else(refused)?;
+        if self.allows(host) {
+            return Ok(());
+        }
+        let literal = host
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .parse::<IpAddr>();
+        if let Ok(ip) = literal {
+            return if private(ip) { Err(refused()) } else { Ok(()) };
+        }
+        if self.resolve {
+            let port = url.port_or_known_default().unwrap_or(443);
+            let mut found = tokio::net::lookup_host((host, port))
+                .await
+                .map_err(ZitadelAuthError::server_unavailable)?;
+            if found.any(|a| private(a.ip())) {
+                return Err(refused());
+            }
+        }
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl ZitadelHttpClient for Guard {
+    async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+        let url = Url::parse(&request.uri().to_string())?;
+        self.check(&url).await?;
+        self.inner.send(request).await
+    }
+}
+
+/// The DNS check of the default client, so that a name that changes cannot pass it.
+#[cfg(feature = "reqwest")]
+struct PublicResolver(Arc<[String]>);
+
+#[cfg(feature = "reqwest")]
+impl reqwest::dns::Resolve for PublicResolver {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let allowed = self.0.iter().any(|a| a.eq_ignore_ascii_case(name.as_str()));
+        Box::pin(async move {
+            let found: Vec<_> = tokio::net::lookup_host((name.as_str(), 0)).await?.collect();
+            if !allowed && found.iter().any(|a| private(a.ip())) {
+                return Err("the address is not public".into());
+            }
+            Ok(Box::new(found.into_iter()) as reqwest::dns::Addrs)
+        })
+    }
+}
+
+#[cfg(feature = "reqwest")]
+fn guarded_reqwest(allowed: Arc<[String]>) -> std::result::Result<reqwest::Client, reqwest::Error> {
+    // No proxy: a proxy would resolve the name itself and pass the check.
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .dns_resolver(Arc::new(PublicResolver(allowed)))
+        .build()
+}
+
+/// What the client keeps for one owner and server, and for one login attempt.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Record {
+    owner: String,
+    server: String,
+    issuer: String,
+    client_id: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    scopes: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    verifier: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    access: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    refresh: String,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    expires: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    step_ups: u64,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(value: &u64) -> bool {
+    *value == 0
+}
+
+impl Record {
+    fn keep(&mut self, set: &ZitadelTokenSet) {
+        set.access_token.reveal().clone_into(&mut self.access);
+        if let Some(refresh) = &set.refresh_token {
+            refresh.reveal().clone_into(&mut self.refresh);
+        }
+        self.expires = set.expires_at;
+    }
+}
+
+fn key(parts: &[&str]) -> String {
+    let digest = crate::jose::sha256(parts.join("\0").as_bytes());
+    digest.iter().fold("zitadel:mcp:".to_owned(), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    })
+}
+
+/// The address of an MCP server without trailing slash.
+fn canonical(server: &str) -> Result<Url> {
+    let mut url = Url::parse(server).map_err(|_| ZitadelAuthError::config_invalid("server"))?;
+    if !secure(&url) {
+        return Err(ZitadelAuthError::config_invalid("server"));
+    }
+    let path = url.path().trim_end_matches('/').to_owned();
+    url.set_path(&path);
+    Ok(url)
+}
+
+fn address(url: &Url) -> String {
+    let text = url.as_str();
+    if url.path() == "/" && url.query().is_none() {
+        text.trim_end_matches('/').to_owned()
+    } else {
+        text.to_owned()
+    }
+}
+
+/// The parameter of the challenge in a `WWW-Authenticate` header.
+fn parameter(header: &str, name: &str) -> Option<String> {
+    ZitadelChallenge::parse([header])?
+        .parameter(name)
+        .map(str::to_owned)
+}
+
+fn words(text: Option<&String>) -> Vec<String> {
+    text.map_or_else(Vec::new, |t| {
+        t.split_whitespace().map(str::to_owned).collect()
+    })
+}
+
+struct Settings {
+    auth: ZitadelAuth,
+    /// The services with the guarded transport.
+    services: ZitadelServices,
+    guard: Guard,
+    registrations: Option<Vec<Arc<dyn ZitadelRegistration>>>,
+    store: Arc<dyn ZitadelTokenStore>,
+    redirect: Option<Url>,
+    scopes: Vec<ZitadelScope>,
+    issuers: Vec<ZitadelIssuer>,
+    max_step_ups: u64,
+}
+
+#[derive(Deserialize)]
+struct ResourceDocument {
+    #[serde(default)]
+    resource: String,
+    #[serde(default)]
+    authorization_servers: Vec<String>,
+    #[serde(default)]
+    scopes_supported: Vec<String>,
+}
+
+impl Settings {
+    fn sealer(&self) -> Result<Option<ZitadelSealer>> {
+        self.auth
+            .config()
+            .web_login
+            .as_ref()
+            .map(|web| ZitadelSealer::with_random(web.secrets(), Arc::clone(&self.services.random)))
+            .transpose()
+    }
+
+    fn redirect(&self) -> Result<Url> {
+        self.redirect
+            .clone()
+            .or_else(|| {
+                let web = self.auth.config().web_login.as_ref()?;
+                Some(web.redirect_url().clone())
+            })
+            .filter(secure)
+            .ok_or_else(|| ZitadelAuthError::config_invalid("redirect_url"))
+    }
+
+    async fn save(&self, name: &str, record: &Record, life: Duration) -> Result<()> {
+        let mut raw =
+            serde_json::to_vec(record).map_err(|_| ZitadelAuthError::config_invalid("record"))?;
+        if let Some(sealer) = self.sealer()? {
+            raw = sealer.seal(PURPOSE, &raw)?.into_bytes();
+        }
+        self.store.put(name, raw.into(), Some(life)).await
+    }
+
+    /// A value that cannot be opened counts as none. A store that fails is an error.
+    fn open(&self, raw: Option<Bytes>) -> Result<Option<Record>> {
+        let Some(raw) = raw else {
+            return Ok(None);
+        };
+        let plain = match self.sealer()? {
+            Some(sealer) => std::str::from_utf8(&raw)
+                .ok()
+                .and_then(|text| sealer.open(PURPOSE, text).ok()),
+            None => Some(raw.to_vec()),
+        };
+        Ok(plain.and_then(|p| serde_json::from_slice(&p).ok()))
+    }
+
+    async fn load(&self, name: &str) -> Result<Option<Record>> {
+        self.open(self.store.get(name).await?)
+    }
+
+    /// Reads a document that a remote server wrote.
+    async fn fetch(&self, url: &str) -> Result<http::Response<Bytes>> {
+        let refused = || ZitadelAuthError::server_refused(None, None);
+        let parsed = Url::parse(url).map_err(|_| refused())?;
+        if !secure(&parsed) {
+            return Err(refused());
+        }
+        let request = http::Request::get(parsed.as_str())
+            .header(header::ACCEPT, "application/json")
+            .body(Bytes::new())?;
+        let response = self.services.send(request).await?;
+        if response.body().len() > 1024 * 1024 {
+            return Err(refused());
+        }
+        Ok(response)
+    }
+
+    /// The login server of an MCP server (RFC 9728, RFC 8414), and the scopes to ask for.
+    async fn discover(&self, server: &Url) -> Result<(ZitadelServerMetadata, Vec<String>)> {
+        let refused = || ZitadelAuthError::server_refused(None, None);
+        let probe = self.fetch(server.as_str()).await?;
+        let answered = probe
+            .headers()
+            .get(header::WWW_AUTHENTICATE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default();
+        let origin = server.origin().ascii_serialization();
+        let own = address(server);
+        let lookups = match parameter(answered, "resource_metadata") {
+            Some(named) => vec![(named, own)],
+            None => vec![
+                (
+                    format!(
+                        "{origin}{PROTECTED_PREFIX}{}",
+                        server.path().trim_end_matches('/')
+                    ),
+                    own,
+                ),
+                (format!("{origin}{PROTECTED_PREFIX}"), origin.clone()),
+            ],
+        };
+        let mut document = None;
+        for (lookup, resource) in lookups {
+            let answer = self.fetch(&lookup).await?;
+            if answer.status() != http::StatusCode::OK {
+                continue;
+            }
+            let read: ResourceDocument =
+                serde_json::from_slice(answer.body()).map_err(|_| refused())?;
+            if read.resource.trim_end_matches('/') != resource {
+                return Err(refused());
+            }
+            document = Some(read);
+            break;
+        }
+        let document = document.ok_or_else(refused)?;
+        let issuer = document
+            .authorization_servers
+            .iter()
+            .filter(|s| Url::parse(s).is_ok_and(|u| secure(&u)))
+            .filter_map(|s| s.parse::<ZitadelIssuer>().ok())
+            .find(|i| self.issuers.is_empty() || self.issuers.contains(i))
+            .ok_or(ZitadelAuthError::IssuerNotAllowed)?;
+        let mut scopes = words(parameter(answered, "scope").as_ref());
+        if scopes.is_empty() {
+            scopes = document.scopes_supported;
+        }
+        Ok((self.login_server(&issuer).await?, scopes))
+    }
+
+    async fn login_server(&self, issuer: &ZitadelIssuer) -> Result<ZitadelServerMetadata> {
+        let refused = || ZitadelAuthError::server_refused(None, None);
+        let url = Url::parse(issuer.as_str()).map_err(|_| refused())?;
+        let origin = url.origin().ascii_serialization();
+        let path = url.path().trim_end_matches('/');
+        let mut addresses = vec![
+            format!("{origin}/.well-known/oauth-authorization-server{path}"),
+            format!("{origin}/.well-known/openid-configuration{path}"),
+        ];
+        if !path.is_empty() {
+            addresses.push(format!("{origin}{path}/.well-known/openid-configuration"));
+        }
+        for address in addresses {
+            let answer = self.fetch(&address).await?;
+            if answer.status() != http::StatusCode::OK {
+                continue;
+            }
+            let metadata: ZitadelServerMetadata =
+                serde_json::from_slice(answer.body()).map_err(|_| refused())?;
+            metadata.check(issuer)?;
+            if !metadata
+                .code_challenge_methods_supported
+                .iter()
+                .any(|m| m == "S256")
+                || metadata.authorization_endpoint.is_none()
+                || metadata.token_endpoint.is_none()
+            {
+                return Err(refused());
+            }
+            return Ok(metadata);
+        }
+        Err(refused())
+    }
+
+    async fn register(&self, server: &ZitadelServerMetadata) -> Result<ZitadelRegisteredClient> {
+        self.registered(server, false).await
+    }
+
+    /// A service needs a client with a secret or a signed key (client credentials extension).
+    async fn registered(
+        &self,
+        server: &ZitadelServerMetadata,
+        confidential: bool,
+    ) -> Result<ZitadelRegisteredClient> {
+        let config = self.auth.config();
+        let default: Vec<Arc<dyn ZitadelRegistration>>;
+        let registrations = if let Some(list) = &self.registrations {
+            list
+        } else {
+            let fixed =
+                ZitadelFixedRegistration::new(config.issuer().clone(), config.client_id.clone())
+                    .credential(self.auth.token_client().credential());
+            default = vec![Arc::new(fixed)];
+            &default
+        };
+        for registration in registrations {
+            if let Some(client) = registration.client(server).await? {
+                if !confidential {
+                    return Ok(client);
+                }
+                if client.credential.is_public() {
+                    return Err(ZitadelAuthError::config_invalid("credential"));
+                }
+                let methods = &server.token_endpoint_auth_methods_supported;
+                let taken = methods.is_empty()
+                    || methods
+                        .iter()
+                        .any(|m| m == "client_secret_basic" || m == "private_key_jwt");
+                return if taken {
+                    Ok(client)
+                } else {
+                    Err(ZitadelAuthError::server_refused(None, None))
+                };
+            }
+        }
+        Err(ZitadelAuthError::server_refused(None, None))
+    }
+
+    async fn request(
+        &self,
+        server: &ZitadelServerMetadata,
+        client: &ZitadelRegisteredClient,
+        grant: &dyn ZitadelGrant,
+    ) -> Result<ZitadelTokenSet> {
+        let issuer: ZitadelIssuer = server
+            .issuer
+            .parse()
+            .map_err(|_| ZitadelAuthError::server_refused(None, None))?;
+        let discovery =
+            ZitadelDiscovery::given(issuer.clone(), self.services.clone(), server.clone())?;
+        ZitadelTokenClient::new(
+            issuer,
+            client.client_id.clone(),
+            Arc::clone(&client.credential),
+            discovery,
+            self.services.clone(),
+        )
+        .send(grant)
+        .await
+    }
+
+    /// Records an attempt and returns the error that carries its address.
+    async fn start_login(
+        &self,
+        owner: &str,
+        server: &Url,
+        extra: &[String],
+        parameters: &[(&str, String)],
+        step_ups: u64,
+    ) -> ZitadelAuthError {
+        match self
+            .login_url(owner, server, extra, parameters, step_ups)
+            .await
+        {
+            Ok(url) => ZitadelAuthError::login_required(Some(url)),
+            Err(error) => error,
+        }
+    }
+
+    async fn login_url(
+        &self,
+        owner: &str,
+        server: &Url,
+        extra: &[String],
+        parameters: &[(&str, String)],
+        step_ups: u64,
+    ) -> Result<Url> {
+        let redirect = self.redirect()?;
+        let (metadata, mut scopes) = self.discover(server).await?;
+        let client = self.register(&metadata).await?;
+        scopes.extend_from_slice(extra);
+        scopes.extend(self.scopes.iter().map(ToString::to_string));
+        if metadata
+            .scopes_supported
+            .iter()
+            .any(|s| s == "offline_access")
+        {
+            scopes.push("offline_access".into());
+        }
+        let scopes: Vec<String> = BTreeSet::from_iter(scopes).into_iter().collect();
+        let state = self.services.random_token()?;
+        let verifier = self.services.random_token()?;
+        let challenge = crate::jose::encode(&crate::jose::sha256(verifier.as_bytes()));
+        let resource = address(server);
+        let attempt = Record {
+            owner: owner.to_owned(),
+            server: resource.clone(),
+            issuer: metadata.issuer.clone(),
+            client_id: client.client_id.to_string(),
+            scopes: scopes.clone(),
+            verifier,
+            step_ups,
+            ..Record::default()
+        };
+        self.save(&key(&["attempt", &state]), &attempt, ATTEMPT_LIFE)
+            .await?;
+        let mut login = metadata.authorization_endpoint()?.clone();
+        let mut query: std::collections::BTreeMap<String, String> =
+            login.query_pairs().into_owned().collect();
+        for (name, value) in parameters {
+            query.insert((*name).to_owned(), value.clone());
+        }
+        for (name, value) in [
+            ("response_type", "code".to_owned()),
+            ("client_id", client.client_id.to_string()),
+            ("redirect_uri", redirect.to_string()),
+            ("state", state),
+            ("code_challenge", challenge),
+            ("code_challenge_method", "S256".to_owned()),
+            ("resource", resource),
+            ("scope", scopes.join(" ")),
+        ] {
+            if !value.is_empty() {
+                query.insert(name.to_owned(), value);
+            }
+        }
+        login.query_pairs_mut().clear().extend_pairs(&query);
+        Ok(login)
+    }
+}
+
+/// Logs users in at MCP servers that are not known in advance. `C` is the streaming client.
+pub struct ZitadelMcpClient<C = ZitadelDefaultStream> {
+    settings: Arc<Settings>,
+    stream: C,
+}
+
+#[cfg(feature = "reqwest")]
+impl ZitadelMcpClient {
+    /// A client on a `reqwest` client that reaches public addresses only.
+    ///
+    /// # Errors
+    /// `config_invalid` when the protected `reqwest` client cannot be made.
+    pub fn new(auth: &ZitadelAuth) -> Result<Self> {
+        let allowed: Arc<[String]> = auth.private_hosts().into();
+        let stream = guarded_reqwest(allowed)
+            .map_err(|_| ZitadelAuthError::config_invalid("http_client"))?;
+        Ok(Self::with_client(auth, stream))
+    }
+}
+
+impl<C> ZitadelMcpClient<C>
+where
+    C: StreamableHttpClient + Sync,
+{
+    /// Another streaming client.
+    #[must_use]
+    pub fn with_client(auth: &ZitadelAuth, client: C) -> Self {
+        let allowed: Arc<[String]> = auth.private_hosts().into();
+        let services = auth.services();
+        #[allow(unused_mut)]
+        let mut guard = Guard {
+            inner: Arc::clone(&services.http_client),
+            allowed,
+            resolve: true,
+        };
+        #[cfg(feature = "reqwest")]
+        if !auth.own_transport()
+            && let Ok(own) = guarded_reqwest(Arc::clone(&guard.allowed))
+        {
+            guard.inner = Arc::new(crate::port::ZitadelReqwestClient::from_client(own));
+            guard.resolve = false;
+        }
+        let mut guarded = services.clone();
+        guarded.http_client = Arc::new(guard.clone());
+        let store = Arc::new(ZitadelMemoryTokenStore::new(Arc::clone(&services.clock)));
+        Self {
+            settings: Arc::new(Settings {
+                auth: auth.clone(),
+                services: guarded,
+                guard,
+                registrations: None,
+                store,
+                redirect: None,
+                scopes: Vec::new(),
+                issuers: Vec::new(),
+                max_step_ups: 2,
+            }),
+            stream: client,
+        }
+    }
+
+    fn change(mut self, change: impl FnOnce(&mut Settings)) -> Self {
+        // The builder methods run before the first connection shares the settings.
+        if let Some(settings) = Arc::get_mut(&mut self.settings) {
+            change(settings);
+        }
+        self
+    }
+
+    /// A way to get a client ID. The first call replaces the default.
+    #[must_use]
+    pub fn registration(self, registration: impl ZitadelRegistration + 'static) -> Self {
+        self.change(|s| {
+            s.registrations
+                .get_or_insert_default()
+                .push(Arc::new(registration));
+        })
+    }
+
+    /// Another place for attempts and tokens.
+    #[must_use]
+    pub fn store(self, store: impl ZitadelTokenStore + 'static) -> Self {
+        self.change(|s| s.store = Arc::new(store))
+    }
+
+    /// The callback address, instead of the one of the settings.
+    #[must_use]
+    pub fn redirect_url(self, url: Url) -> Self {
+        self.change(|s| s.redirect = Some(url))
+    }
+
+    /// Further scopes of every login.
+    #[must_use]
+    pub fn scopes(self, scopes: impl IntoIterator<Item = ZitadelScope>) -> Self {
+        self.change(|s| s.scopes = scopes.into_iter().collect())
+    }
+
+    /// The accepted login servers. Default: every `https` one.
+    #[must_use]
+    pub fn allowed_issuers(self, issuers: impl IntoIterator<Item = ZitadelIssuer>) -> Self {
+        self.change(|s| s.issuers = issuers.into_iter().collect())
+    }
+
+    /// How many new logins one operation can start. Default 2.
+    #[must_use]
+    pub fn max_step_ups(self, max: u64) -> Self {
+        self.change(|s| s.max_step_ups = max)
+    }
+
+    fn transport(&self, owner: &str, server: Url, service: bool) -> ZitadelMcpTransportClient<C> {
+        ZitadelMcpTransportClient {
+            client: self.stream.clone(),
+            link: Arc::new(Link {
+                settings: Arc::clone(&self.settings),
+                owner: owner.to_owned(),
+                server,
+                service,
+                cached: tokio::sync::Mutex::default(),
+            }),
+        }
+    }
+
+    /// The client of the MCP server with the token of the owner.
+    ///
+    /// # Errors
+    /// `login_required` with the login address when there is no token.
+    pub async fn connect(&self, server: &str, owner: &str) -> Result<ZitadelMcpTransportClient<C>> {
+        if owner.is_empty() {
+            return Err(ZitadelAuthError::config_invalid("owner"));
+        }
+        let url = canonical(server)?;
+        let settings = &self.settings;
+        let stored = settings
+            .load(&key(&["token", owner, &address(&url)]))
+            .await?;
+        let usable = stored
+            .is_some_and(|r| !r.refresh.is_empty() || settings.services.unix_now() < r.expires);
+        if !usable {
+            return Err(settings.start_login(owner, &url, &[], &[], 0).await);
+        }
+        Ok(self.transport(owner, url, false))
+    }
+
+    /// Completes the login at the callback of the platform. The owner must be the one who
+    /// started it.
+    ///
+    /// # Errors
+    /// `callback_invalid` for an unknown attempt or another owner, `issuer_mismatch` for an
+    /// answer of another server.
+    pub async fn finish(
+        &self,
+        request: &http::request::Parts,
+        owner: &str,
+    ) -> Result<ZitadelMcpTransportClient<C>> {
+        let invalid = || ZitadelAuthError::CallbackInvalid;
+        let query: HashMap<String, String> =
+            url::form_urlencoded::parse(request.uri.query().unwrap_or_default().as_bytes())
+                .into_owned()
+                .collect();
+        let state = query.get("state").filter(|s| !s.is_empty());
+        let (Some(state), false) = (state, owner.is_empty()) else {
+            return Err(invalid());
+        };
+        let settings = &self.settings;
+        let taken = settings.store.take(&key(&["attempt", state])).await?;
+        let mut attempt = settings
+            .open(taken)?
+            .filter(|a| a.owner == owner)
+            .ok_or_else(invalid)?;
+        let url = canonical(&attempt.server)?;
+        let issuer: ZitadelIssuer = attempt.issuer.parse().map_err(|_| invalid())?;
+        let metadata = settings.login_server(&issuer).await?;
+        let answered = query.get("iss");
+        if (answered.is_none() && metadata.authorization_response_iss_parameter_supported)
+            || answered.is_some_and(|iss| *iss != attempt.issuer)
+        {
+            return Err(ZitadelAuthError::IssuerMismatch);
+        }
+        let code = query
+            .get("code")
+            .filter(|c| !c.is_empty() && !query.contains_key("error"))
+            .ok_or_else(invalid)?;
+        let client = settings.register(&metadata).await?;
+        if client.client_id.as_str() != attempt.client_id {
+            return Err(invalid());
+        }
+        let resource: ZitadelResourceUrl = attempt.server.parse()?;
+        let grant = ZitadelCodeGrant::new(code, &attempt.verifier, &settings.redirect()?)
+            .resource(resource);
+        let set = settings.request(&metadata, &client, &grant).await?;
+        attempt.verifier.clear();
+        attempt.keep(&set);
+        settings
+            .save(
+                &key(&["token", owner, &attempt.server]),
+                &attempt,
+                RECORD_LIFE,
+            )
+            .await?;
+        Ok(self.transport(owner, url, false))
+    }
+
+    /// A client that uses a token without a user (client credentials).
+    pub async fn connect_service(
+        &self,
+        server: &ZitadelResourceUrl,
+    ) -> Result<ZitadelMcpTransportClient<C>> {
+        let url = canonical(server.as_str())?;
+        let (metadata, _) = self.settings.discover(&url).await?;
+        self.settings.registered(&metadata, true).await?;
+        Ok(self.transport("", url, true))
+    }
+}
+
+struct Link {
+    settings: Arc<Settings>,
+    owner: String,
+    server: Url,
+    service: bool,
+    cached: tokio::sync::Mutex<Record>,
+}
+
+impl Link {
+    fn covers(&self, url: &str) -> bool {
+        Url::parse(url).is_ok_and(|u| {
+            let path = self.server.path().trim_end_matches('/');
+            u.origin() == self.server.origin()
+                && (u.path().trim_end_matches('/') == path
+                    || u.path().starts_with(&format!("{path}/")))
+        })
+    }
+
+    fn name(&self) -> String {
+        key(&["token", &self.owner, &address(&self.server)])
+    }
+
+    /// A usable token. A token equal to `rejected` is renewed.
+    async fn token(&self, rejected: &str) -> Result<Record> {
+        let settings = &self.settings;
+        let fresh = |r: &Record| {
+            !r.access.is_empty()
+                && r.access != rejected
+                && settings.services.unix_now() + 30 < r.expires
+        };
+        if self.service {
+            let mut cached = self.cached.lock().await;
+            if fresh(&cached) {
+                return Ok(cached.clone());
+            }
+            let (metadata, scopes) = settings.discover(&self.server).await?;
+            let client = settings.registered(&metadata, true).await?;
+            let scopes = scopes
+                .iter()
+                .filter_map(|s| s.parse().ok())
+                .chain(settings.scopes.iter().cloned())
+                .collect();
+            let resource = address(&self.server).parse()?;
+            let grant = ZitadelServiceGrant::new(scopes, vec![resource]);
+            let set = settings.request(&metadata, &client, &grant).await?;
+            cached.keep(&set);
+            return Ok(cached.clone());
+        }
+        let name = self.name();
+        let limit = settings.services.timeout * 3;
+        let lease = settings.services.locker.lock(&name, limit, limit).await?;
+        let renewed = self.renew(&name, rejected).await;
+        lease.release().await;
+        renewed
+    }
+
+    /// Reads the record again inside the lock, because another worker can have renewed it.
+    async fn renew(&self, name: &str, rejected: &str) -> Result<Record> {
+        let settings = &self.settings;
+        let fresh = |r: &Record| {
+            !r.access.is_empty()
+                && r.access != rejected
+                && settings.services.unix_now() + 30 < r.expires
+        };
+        let record = settings.load(name).await?;
+        if let Some(record) = &record
+            && fresh(record)
+        {
+            return Ok(record.clone());
+        }
+        let login = || settings.start_login(&self.owner, &self.server, &[], &[], 0);
+        let Some(mut record) = record.filter(|r| !r.refresh.is_empty()) else {
+            return Err(login().await);
+        };
+        let issuer: ZitadelIssuer = record
+            .issuer
+            .parse()
+            .map_err(|_| ZitadelAuthError::server_refused(None, None))?;
+        let metadata = settings.login_server(&issuer).await?;
+        let client = settings.register(&metadata).await?;
+        // A refresh token goes only to the client that got it.
+        if client.client_id.as_str() != record.client_id {
+            return Err(login().await);
+        }
+        let resource = address(&self.server).parse()?;
+        let grant = ZitadelRefreshGrant::new(ZitadelRefreshToken::new(record.refresh.clone()))
+            .resource(resource);
+        match settings.request(&metadata, &client, &grant).await {
+            Ok(set) => record.keep(&set),
+            Err(ZitadelAuthError::ServerRefused {
+                server_error: Some(error),
+                ..
+            }) if error == "invalid_grant" => return Err(login().await),
+            Err(ZitadelAuthError::RenewalRefused) => return Err(login().await),
+            Err(error) => return Err(error),
+        }
+        settings.save(name, &record, RECORD_LIFE).await?;
+        Ok(record)
+    }
+
+    /// Ends an operation that needed new logins, so that the limit counts for each operation.
+    async fn settled(&self) {
+        let settings = &self.settings;
+        let name = self.name();
+        let saved = async {
+            let limit = settings.services.timeout;
+            let lease = settings.services.locker.lock(&name, limit, limit).await?;
+            let written = async {
+                if let Some(mut record) = settings.load(&name).await? {
+                    record.step_ups = 0;
+                    settings.save(&name, &record, RECORD_LIFE).await?;
+                }
+                Ok::<_, ZitadelAuthError>(())
+            }
+            .await;
+            lease.release().await;
+            written
+        };
+        if saved.await.is_err() {
+            tracing::warn!("the step-up count was not saved");
+        }
+    }
+
+    /// The answer to a refusal of the server: a new login, or the end.
+    async fn step_up(&self, current: &Record, header: &str) -> ZitadelAuthError {
+        if self.service || current.step_ups >= self.settings.max_step_ups {
+            return ZitadelAuthError::permission_missing(Vec::new());
+        }
+        let parameters: Vec<(&str, String)> = ["acr_values", "max_age"]
+            .into_iter()
+            .filter_map(|name| Some((name, parameter(header, name)?)))
+            .collect();
+        let mut scopes = current.scopes.clone();
+        scopes.extend(words(parameter(header, "scope").as_ref()));
+        self.settings
+            .start_login(
+                &self.owner,
+                &self.server,
+                &scopes,
+                &parameters,
+                current.step_ups + 1,
+            )
+            .await
+    }
+}
+
+/// Why a call of the transport failed.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum ZitadelMcpClientError<E: std::error::Error + Send + Sync + 'static> {
+    /// The login or the token. `login_required` carries the login address.
+    #[error(transparent)]
+    Auth(#[from] ZitadelAuthError),
+    /// The streaming client.
+    #[error(transparent)]
+    Client(E),
+}
+
+type TransportError<E> = StreamableHttpError<ZitadelMcpClientError<E>>;
+
+fn auth<E: std::error::Error + Send + Sync + 'static>(
+    error: ZitadelAuthError,
+) -> TransportError<E> {
+    StreamableHttpError::Client(ZitadelMcpClientError::Auth(error))
+}
+
+/// Keeps the variants that `rmcp` reacts to.
+fn lift<E: std::error::Error + Send + Sync + 'static>(
+    error: StreamableHttpError<E>,
+) -> TransportError<E> {
+    use StreamableHttpError as S;
+    match error {
+        S::Sse(e) => S::Sse(e),
+        S::Io(e) => S::Io(e),
+        S::Client(e) => S::Client(ZitadelMcpClientError::Client(e)),
+        S::HttpStatus(e) => S::HttpStatus(e),
+        S::UnexpectedEndOfStream => S::UnexpectedEndOfStream,
+        S::UnexpectedServerResponse(e) => S::UnexpectedServerResponse(e),
+        S::ResponseBodyTooLarge { max_size } => S::ResponseBodyTooLarge { max_size },
+        S::UnexpectedContentType(e) => S::UnexpectedContentType(e),
+        S::ServerDoesNotSupportSse => S::ServerDoesNotSupportSse,
+        S::ServerDoesNotSupportDeleteSession => S::ServerDoesNotSupportDeleteSession,
+        S::TokioJoinError(e) => S::TokioJoinError(e),
+        S::Deserialize(e) => S::Deserialize(e),
+        S::TransportChannelClosed => S::TransportChannelClosed,
+        S::MissingSessionIdInResponse => S::MissingSessionIdInResponse,
+        S::AuthRequired(e) => S::AuthRequired(e),
+        S::InsufficientScope(e) => S::InsufficientScope(e),
+        S::ReservedHeaderConflict(e) => S::ReservedHeaderConflict(e),
+        S::SessionExpired => S::SessionExpired,
+        S::SessionRecoveryTimeout => S::SessionRecoveryTimeout,
+        S::ReinitializationFailed(e) => S::ReinitializationFailed(e),
+        S::ControlRequestTimeout => S::ControlRequestTimeout,
+        _ => S::UnexpectedServerResponse("unknown transport error".into()),
+    }
+}
+
+/// The streaming client of one MCP server. It adds and renews the token, and answers 401 and
+/// 403 with a new login. It sends the token to that server only.
+pub struct ZitadelMcpTransportClient<C = ZitadelDefaultStream> {
+    client: C,
+    link: Arc<Link>,
+}
+
+impl<C: Clone> Clone for ZitadelMcpTransportClient<C> {
+    fn clone(&self) -> Self {
+        Self {
+            client: self.client.clone(),
+            link: Arc::clone(&self.link),
+        }
+    }
+}
+
+impl<C: StreamableHttpClient + Sync> ZitadelMcpTransportClient<C> {
+    async fn call<T, F, Fut>(
+        &self,
+        uri: &str,
+        given: Option<String>,
+        ends_operation: bool,
+        send: F,
+    ) -> std::result::Result<T, TransportError<C::Error>>
+    where
+        F: Fn(Option<String>) -> Fut + Send + Sync,
+        Fut: Future<Output = std::result::Result<T, StreamableHttpError<C::Error>>> + Send,
+    {
+        let link = &self.link;
+        if !link.covers(uri) {
+            return send(given).await.map_err(lift);
+        }
+        let url = Url::parse(uri).map_err(|_| auth(ZitadelAuthError::config_invalid("server")))?;
+        link.settings.guard.check(&url).await.map_err(auth)?;
+        let current = link.token("").await.map_err(auth)?;
+        match send(Some(current.access.clone())).await {
+            Ok(answer) => {
+                if ends_operation && current.step_ups > 0 && !link.service {
+                    link.settled().await;
+                }
+                Ok(answer)
+            }
+            Err(StreamableHttpError::AuthRequired(refused)) => {
+                let header = &refused.www_authenticate_header;
+                match parameter(header, "error").as_deref() {
+                    Some("insufficient_user_authentication") => {
+                        Err(auth(link.step_up(&current, header).await))
+                    }
+                    Some("invalid_token") => {
+                        let renewed = link.token(&current.access).await.map_err(auth)?;
+                        send(Some(renewed.access)).await.map_err(lift)
+                    }
+                    _ => Err(StreamableHttpError::AuthRequired(refused)),
+                }
+            }
+            Err(StreamableHttpError::InsufficientScope(refused)) => Err(auth(
+                link.step_up(&current, &refused.www_authenticate_header)
+                    .await,
+            )),
+            Err(error) => Err(lift(error)),
+        }
+    }
+}
+
+/// True for a request that a server can answer with a step-up, unlike `initialize` or a list.
+/// Only its success ends the operation that needed new logins.
+fn challengeable(message: &ClientJsonRpcMessage) -> bool {
+    serde_json::to_value(message).is_ok_and(|v| {
+        matches!(
+            v.get("method").and_then(serde_json::Value::as_str),
+            Some("tools/call" | "prompts/get" | "resources/read")
+        )
+    })
+}
+
+type Headers = HashMap<HeaderName, HeaderValue>;
+type Events = BoxStream<'static, std::result::Result<Sse, SseError>>;
+
+impl<C> StreamableHttpClient for ZitadelMcpTransportClient<C>
+where
+    C: StreamableHttpClient + Sync,
+{
+    type Error = ZitadelMcpClientError<C::Error>;
+
+    async fn post_message(
+        &self,
+        uri: Arc<str>,
+        message: ClientJsonRpcMessage,
+        session_id: Option<Arc<str>>,
+        auth_header: Option<String>,
+        custom_headers: Headers,
+    ) -> std::result::Result<StreamableHttpPostResponse, TransportError<C::Error>> {
+        self.call(&uri, auth_header, challengeable(&message), |token| {
+            self.client.post_message(
+                Arc::clone(&uri),
+                message.clone(),
+                session_id.clone(),
+                token,
+                custom_headers.clone(),
+            )
+        })
+        .await
+    }
+
+    async fn post_message_with_response_limits(
+        &self,
+        uri: Arc<str>,
+        message: ClientJsonRpcMessage,
+        session_id: Option<Arc<str>>,
+        auth_header: Option<String>,
+        custom_headers: Headers,
+        limits: StreamableHttpResponseLimits,
+    ) -> std::result::Result<StreamableHttpPostResponse, TransportError<C::Error>> {
+        self.call(&uri, auth_header, challengeable(&message), |token| {
+            self.client.post_message_with_response_limits(
+                Arc::clone(&uri),
+                message.clone(),
+                session_id.clone(),
+                token,
+                custom_headers.clone(),
+                limits,
+            )
+        })
+        .await
+    }
+
+    async fn delete_session(
+        &self,
+        uri: Arc<str>,
+        session_id: Arc<str>,
+        auth_header: Option<String>,
+        custom_headers: Headers,
+    ) -> std::result::Result<(), TransportError<C::Error>> {
+        self.call(&uri, auth_header, false, |token| {
+            self.client.delete_session(
+                Arc::clone(&uri),
+                Arc::clone(&session_id),
+                token,
+                custom_headers.clone(),
+            )
+        })
+        .await
+    }
+
+    async fn get_stream(
+        &self,
+        uri: Arc<str>,
+        session_id: Option<Arc<str>>,
+        last_event_id: Option<String>,
+        auth_header: Option<String>,
+        custom_headers: Headers,
+    ) -> std::result::Result<Events, TransportError<C::Error>> {
+        self.call(&uri, auth_header, false, |token| {
+            self.client.get_stream(
+                Arc::clone(&uri),
+                session_id.clone(),
+                last_event_id.clone(),
+                token,
+                custom_headers.clone(),
+            )
+        })
+        .await
+    }
+
+    async fn get_stream_with_max_sse_event_size(
+        &self,
+        uri: Arc<str>,
+        session_id: Option<Arc<str>>,
+        last_event_id: Option<String>,
+        auth_header: Option<String>,
+        custom_headers: Headers,
+        max_sse_event_size: usize,
+    ) -> std::result::Result<Events, TransportError<C::Error>> {
+        self.call(&uri, auth_header, false, |token| {
+            self.client.get_stream_with_max_sse_event_size(
+                Arc::clone(&uri),
+                session_id.clone(),
+                last_event_id.clone(),
+                token,
+                custom_headers.clone(),
+                max_sse_event_size,
+            )
+        })
+        .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn internal_addresses_are_private() {
+        for ip in [
+            "127.0.0.1",
+            "10.0.0.1",
+            "169.254.169.254",
+            "100.100.100.200",
+            "192.168.1.1",
+            "::1",
+            "fd00::1",
+            "fe80::1",
+            "::ffff:127.0.0.1",
+            "64:ff9b::a9fe:a9fe",
+        ] {
+            assert!(private(ip.parse().unwrap()), "{ip}");
+        }
+        assert!(!private("93.184.216.34".parse().unwrap()));
+        assert!(!private("2606:4700::1111".parse().unwrap()));
+    }
+
+    #[tokio::test]
+    async fn no_request_reaches_a_private_address() {
+        struct Sent;
+        #[async_trait]
+        impl ZitadelHttpClient for Sent {
+            async fn send(&self, _: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+                Ok(http::Response::new(Bytes::new()))
+            }
+        }
+        let guard = Guard {
+            inner: Arc::new(Sent),
+            allowed: vec!["dev.internal".to_owned()].into(),
+            resolve: false,
+        };
+        let send = async |address: &str| {
+            let request = http::Request::get(address).body(Bytes::new()).unwrap();
+            guard.send(request).await
+        };
+        for refused in [
+            "https://127.0.0.1/",
+            "https://[::1]/",
+            "http://169.254.169.254/",
+        ] {
+            assert!(send(refused).await.is_err(), "{refused}");
+        }
+        for allowed in ["https://93.184.216.34/", "https://dev.internal/"] {
+            assert!(send(allowed).await.is_ok(), "{allowed}");
+        }
+    }
+
+    #[test]
+    fn an_mcp_server_address_loses_its_trailing_slash() {
+        assert_eq!(
+            address(&canonical("https://m.test/").unwrap()),
+            "https://m.test"
+        );
+        assert_eq!(
+            address(&canonical("https://m.test/a/").unwrap()),
+            "https://m.test/a"
+        );
+        assert!(canonical("http://m.test/a").is_err());
+        assert!(canonical("https://m.test/a#f").is_err());
+    }
+}

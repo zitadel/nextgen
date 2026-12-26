@@ -1,0 +1,215 @@
+// Package guard decides whether a request can pass, and writes the answer when
+// it cannot.
+package guard
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"strings"
+
+	"go.zitadel.com/auth/dialect"
+	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/requestctx"
+	"go.zitadel.com/auth/login"
+	"go.zitadel.com/auth/session"
+)
+
+// ZitadelGuard decides about one request.
+type ZitadelGuard interface {
+	Decide(request *http.Request) ZitadelGuardResult
+}
+
+// ZitadelBodyLimiter is a guard that limits the size of the body.
+type ZitadelBodyLimiter interface {
+	BodyLimit() int64
+}
+
+type outcome int
+
+const (
+	none outcome = iota
+	proceed
+	redirect
+	refuse
+)
+
+// ZitadelGuardResult is what a guard decided. The zero value writes 500.
+type ZitadelGuardResult struct {
+	outcome   outcome
+	principal dialect.ZitadelPrincipal
+	session   *session.ZitadelUserSession
+	redirect  login.ZitadelRedirect
+	cookies   []*http.Cookie
+	status    int
+	code      failure.ZitadelErrorCode
+	header    http.Header
+	problem   *failure.ZitadelProblem
+	cause     error
+}
+
+// Proceed lets the request pass. A nil session means a request with a token.
+func Proceed(p dialect.ZitadelPrincipal, s *session.ZitadelUserSession) ZitadelGuardResult {
+	return ZitadelGuardResult{outcome: proceed, principal: p, session: s}
+}
+
+// Redirect sends the user to another page.
+func Redirect(r login.ZitadelRedirect) ZitadelGuardResult {
+	return ZitadelGuardResult{outcome: redirect, redirect: r}
+}
+
+// ZitadelRefuseOption adds to a refusal.
+type ZitadelRefuseOption func(*ZitadelGuardResult)
+
+// WithChallenge adds a WWW-Authenticate header.
+func WithChallenge(c failure.ZitadelChallenge) ZitadelRefuseOption {
+	return func(r *ZitadelGuardResult) { r.header.Add("WWW-Authenticate", c.String()) }
+}
+
+// WithHeader adds a header.
+func WithHeader(name, value string) ZitadelRefuseOption {
+	return func(r *ZitadelGuardResult) { r.header.Add(name, value) }
+}
+
+// WithProblem sends the body as application/problem+json.
+func WithProblem(p failure.ZitadelProblem) ZitadelRefuseOption {
+	return func(r *ZitadelGuardResult) { r.problem = &p }
+}
+
+// WithCause keeps the error behind the refusal.
+func WithCause(err error) ZitadelRefuseOption {
+	return func(r *ZitadelGuardResult) { r.cause = err }
+}
+
+// Refuse ends the request with a status.
+func Refuse(status int, code failure.ZitadelErrorCode, opts ...ZitadelRefuseOption) ZitadelGuardResult {
+	r := ZitadelGuardResult{outcome: refuse, status: status, code: code, header: http.Header{}}
+	for _, o := range opts {
+		o(&r)
+	}
+	return r
+}
+
+// WithCookies returns a copy that also sets the cookies.
+func (r ZitadelGuardResult) WithCookies(cookies ...*http.Cookie) ZitadelGuardResult {
+	r.cookies = append(slices.Clip(r.cookies), cookies...)
+	return r
+}
+
+// Allowed reports whether the request can pass.
+func (r ZitadelGuardResult) Allowed() bool { return r.outcome == proceed }
+
+// Code is the error code of a refusal.
+func (r ZitadelGuardResult) Code() failure.ZitadelErrorCode { return r.code }
+
+// Cause is the error behind a refusal.
+func (r ZitadelGuardResult) Cause() error { return r.cause }
+
+// Principal returns the caller of a request that can pass.
+func (r ZitadelGuardResult) Principal() (dialect.ZitadelPrincipal, bool) {
+	return r.principal, r.outcome == proceed && !r.principal.IsZero()
+}
+
+// Session returns the session of a request that can pass.
+func (r ZitadelGuardResult) Session() (*session.ZitadelUserSession, bool) {
+	return r.session, r.outcome == proceed && r.session != nil
+}
+
+// Write sends the answer. For a request that can pass it only sets the cookies.
+func (r ZitadelGuardResult) Write(w http.ResponseWriter, request *http.Request) {
+	for _, c := range r.cookies {
+		http.SetCookie(w, c)
+	}
+	switch r.outcome {
+	case proceed:
+	case redirect:
+		for _, c := range r.redirect.Cookies {
+			http.SetCookie(w, c)
+		}
+		if r.redirect.Location == nil {
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.Redirect(w, request, r.redirect.Location.String(), http.StatusFound)
+	case refuse:
+		for name, values := range r.header {
+			w.Header()[name] = append(w.Header()[name], values...)
+		}
+		if r.problem != nil {
+			r.problem.Write(w)
+			return
+		}
+		status := r.status
+		if status < 400 {
+			status = http.StatusInternalServerError
+		}
+		// A body comes only with the problem details option.
+		w.WriteHeader(status)
+	default:
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+	}
+}
+
+// Context returns a context with the caller and the session of the result.
+func (r ZitadelGuardResult) Context(ctx context.Context) context.Context {
+	if p, ok := r.Principal(); ok {
+		ctx = requestctx.WithPrincipal(ctx, p)
+	}
+	if s, ok := r.Session(); ok {
+		ctx = session.WithSession(ctx, *s)
+	}
+	return ctx
+}
+
+// PrincipalFrom returns the caller that a guard put into the context.
+func PrincipalFrom(ctx context.Context) (dialect.ZitadelPrincipal, bool) {
+	p, ok := requestctx.Principal(ctx).(dialect.ZitadelPrincipal)
+	return p, ok
+}
+
+// Middleware protects a handler with a guard.
+func Middleware(g ZitadelGuard) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if g == nil {
+				ZitadelGuardResult{}.Write(w, r)
+				return
+			}
+			if l, ok := g.(ZitadelBodyLimiter); ok && r.Body != nil && l.BodyLimit() > 0 {
+				r.Body = http.MaxBytesReader(w, r.Body, l.BodyLimit())
+			}
+			result := g.Decide(r)
+			result.Write(w, r)
+			if result.Allowed() {
+				next.ServeHTTP(w, r.WithContext(result.Context(r.Context())))
+			}
+		})
+	}
+}
+
+// BearerToken reads the access token of a request. It gives present=false
+// without one, and an error when the request is ambiguous: two headers, or a
+// token in the query (RFC 6750).
+func BearerToken(r *http.Request) (token string, present bool, err error) {
+	invalid := failure.New(failure.CodeTokenInvalid, failure.Server("invalid_request", ""))
+	if r.URL.Query().Has("access_token") {
+		return "", true, invalid
+	}
+	values := r.Header.Values("Authorization")
+	if len(values) == 0 {
+		return "", false, nil
+	}
+	if len(values) > 1 {
+		return "", true, invalid
+	}
+	scheme, value, _ := strings.Cut(values[0], " ")
+	if !strings.EqualFold(scheme, "Bearer") {
+		return "", false, nil
+	}
+	value = strings.TrimSpace(value)
+	if value == "" || strings.ContainsAny(value, " ,") {
+		return "", true, invalid
+	}
+	return value, true, nil
+}

@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "lib": ["ES2022", "ES2024", "ESNext.Disposable", "DOM", "DOM.Iterable"],
+    "target": "esnext",
+    "isolatedDeclarations": true,
+    "exactOptionalPropertyTypes": true,
+    "importHelpers": false,
+    "declaration": true,
+    "outDir": "dist"
+  },
+  "include": ["src/**/*.ts"]
+}

@@ -1,0 +1,371 @@
+# @zitadel/auth
+
+ZITADEL authentication for Node and web runtimes. It gives you web login with PKCE, sessions, logout, API and MCP protection, and service tokens. It works with the Fetch `Request` and `Response` types.
+
+## Install
+
+```sh
+npm install @zitadel/auth
+```
+
+The package needs Node 24, or a runtime with the Fetch API and Web Crypto. It has ES modules only.
+
+## Quick start
+
+Set the variables of [Configuration](#configuration), then serve the routes of the library and protect your own.
+
+```ts
+import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
+import { wrap } from "@zitadel/auth/guard";
+import { toNodeHandler } from "@zitadel/auth/node";
+import { createServer } from "node:http";
+
+const auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(process.env));
+const routes = auth.routes();
+const home = wrap(auth.guards.login(), async (_request, { session }) => new Response(session?.userId));
+
+createServer(
+  toNodeHandler((request) =>
+    new URL(request.url).pathname.startsWith("/auth/") ? routes(request) : home(request),
+  ),
+).listen(3000);
+```
+
+## Login
+
+`auth.routes()` serves the login and the callback. To start a login yourself, call `auth.login.start`.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelTeamId } from "@zitadel/auth/identifier";
+
+declare const auth: ZitadelAuth;
+
+export default async (request: Request) => {
+  const { location, cookies } = await auth.login.start(
+    { returnTo: "/orders", team: ZitadelTeamId.from("team-1"), loginHint: "ada@example.com" },
+    { request },
+  );
+  const headers = new Headers({ location });
+  for (const cookie of cookies) {
+    headers.append("set-cookie", cookie);
+  }
+  return new Response(null, { status: 302, headers });
+};
+```
+
+A login hook can refuse or change a session.
+
+```ts
+import { ZitadelAuth, ZitadelAuthConfig, ZitadelAuthError } from "@zitadel/auth";
+
+const auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(process.env), {
+  loginHooks: [
+    {
+      async afterLogin(session) {
+        if (session.userId.startsWith("blocked-")) {
+          throw new ZitadelAuthError("login_refused", {});
+        }
+        return session;
+      },
+    },
+  ],
+});
+```
+
+A command-line tool logs in with a local port.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelLoopbackLogin } from "@zitadel/auth/node";
+
+declare const auth: ZitadelAuth;
+
+const tokens = await new ZitadelLoopbackLogin(auth.login).login({
+  open: (address) => console.log(`Open ${address}`),
+});
+console.log(tokens.expiresAt);
+```
+
+More: [login](docs/login.md) and [web components](docs/web-components.md).
+
+## Protect routes
+
+A guard decides about each request. `wrap` runs your handler only if the guard agrees.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { wrap } from "@zitadel/auth/guard";
+import { ZitadelRole, ZitadelScope } from "@zitadel/auth/identifier";
+
+declare const auth: ZitadelAuth;
+
+export const admin = wrap(auth.guards.role(ZitadelRole.from("admin")), async (_request, { principal }) =>
+  Response.json(principal),
+);
+export const read = auth.guards.scope(ZitadelScope.from("orders:read"));
+export const pay = auth.guards.stepUp({ mfa: true, maxAgeSeconds: 300 });
+```
+
+More: [guards](docs/guards.md).
+
+## Protect an API
+
+`auth.resource` names one API. Its guard checks the access token.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { wrap } from "@zitadel/auth/guard";
+import { ZitadelResourceUrl, ZitadelScope } from "@zitadel/auth/identifier";
+
+declare const auth: ZitadelAuth;
+
+const orders = auth.resource(ZitadelResourceUrl.from("https://orders.example.com"), {
+  scopes: [ZitadelScope.from("orders:read")],
+  callers: ["user", "service"],
+  problemDetails: true,
+});
+
+export default wrap(orders.guard(), async (_request, { principal }) => Response.json(principal));
+```
+
+On ZITADEL v4, set `audiences` to the project ID, and give the API a client secret.
+
+More: [API protection](docs/api-protection.md) and [tokens](docs/tokens.md).
+
+## Protect an MCP server
+
+`ZitadelMcpGate` checks the token and the rule of each tool before the MCP server sees the call.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
+import { rule, ZitadelMcpGate } from "@zitadel/auth/mcp";
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+
+declare const auth: ZitadelAuth;
+
+function createServer(): McpServer {
+  const server = new McpServer({ name: "todos", version: "1" });
+  server.registerTool("delete_todo", { _meta: rule({ roles: ["admin"] }) }, async () => ({
+    content: [{ type: "text" as const, text: "deleted" }],
+  }));
+  return server;
+}
+
+export default new ZitadelMcpGate(auth, createMcpHandler(createServer), {
+  resourceUrl: ZitadelResourceUrl.from("https://mcp.example.com/mcp"),
+});
+```
+
+More: [MCP](docs/mcp.md).
+
+## Sessions and logout
+
+The default session is an encrypted cookie. A stored session keeps the data on the server.
+
+```ts
+import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
+import { ZitadelSealer } from "@zitadel/auth/credential";
+import { ZitadelMemoryStore, ZitadelStoredSession } from "@zitadel/auth/session";
+
+const config = ZitadelAuthConfig.fromEnv(process.env);
+const auth = new ZitadelAuth(config, {
+  sessionSource: new ZitadelStoredSession({
+    store: new ZitadelMemoryStore(),
+    sealer: new ZitadelSealer(config.secrets ?? []),
+    lifetime: config.lifetime ?? { idleSeconds: 3600, maxSeconds: 86_400 },
+  }),
+});
+```
+
+`POST /auth/logout` ends the session. `POST /auth/backchannel-logout` receives the logout messages of ZITADEL, and needs stored sessions.
+
+More: [sessions](docs/sessions.md) and [logout](docs/logout.md).
+
+## Permissions
+
+`auth.can` answers from the roles and scopes of the token.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import type { ZitadelPrincipal } from "@zitadel/auth/dialect";
+import { ZitadelRole } from "@zitadel/auth/identifier";
+
+declare const auth: ZitadelAuth;
+
+declare const principal: ZitadelPrincipal;
+
+const allowed = await auth.can(principal, ZitadelRole.from("admin"));
+console.log(allowed);
+```
+
+For questions about actions, add a decider such as AuthZEN.
+
+```ts
+import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
+import { ZitadelAuthZenDecider } from "@zitadel/auth/authzen";
+
+const config = ZitadelAuthConfig.fromEnv(process.env);
+const base = new ZitadelAuth(config);
+const auth = new ZitadelAuth(config, {
+  decider: new ZitadelAuthZenDecider(base, { endpoint: "https://policy.example.com" }),
+});
+```
+
+More: [permission](docs/permission.md).
+
+## Configuration
+
+The library reads these variables with `ZitadelAuthConfig.fromEnv`. If you set one of the last four, you must set all four.
+
+| Variable | Meaning |
+| --- | --- |
+| `ZITADEL_ISSUER` | Address of your ZITADEL instance. Required. |
+| `ZITADEL_CLIENT_ID` | Client ID of the application. Required. |
+| `ZITADEL_CLIENT_SECRET` | Client secret. Leave it unset for a public client. An empty value is an error. |
+| `ZITADEL_REDIRECT_URL` | Public address of the callback route. Web login only. |
+| `ZITADEL_SECRET` | Seals the cookies. 32 bytes or more. Commas separate old secrets, and the first one encrypts. Web login only. |
+| `ZITADEL_SESSION_IDLE` | Longest time between two requests, in seconds. Web login only. |
+| `ZITADEL_SESSION_MAX` | Longest life of a session, in seconds. Web login only. |
+
+The library reads no other variable. `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET` and `ZITADEL_SIGNING_KEY` in the examples are names that your own code reads.
+
+### `ZitadelAuthConfig`
+
+| Option | Meaning |
+| --- | --- |
+| `issuer` | As `ZITADEL_ISSUER`. |
+| `clientId` | As `ZITADEL_CLIENT_ID`. |
+| `clientSecret` | As `ZITADEL_CLIENT_SECRET`. |
+| `redirectUrl` | As `ZITADEL_REDIRECT_URL`. |
+| `secrets` | As `ZITADEL_SECRET`, as a list. |
+| `lifetime` | `idleSeconds` and `maxSeconds`. No default. |
+| `scopes` | Scopes of every login, next to `openid`. |
+| `defaultReturnTo` | A relative path. Default `/`. |
+| `leewaySeconds` | Accepted clock difference. Default 60. |
+
+### `ZitadelAuth` options
+
+| Option | Meaning |
+| --- | --- |
+| `fetch` | Transport of every outgoing call. Default `globalThis.fetch`. |
+| `timeoutMs` | Time limit of each call. Default 10000. |
+| `clock` | Source of the time. |
+| `random` | Source of random bytes. |
+| `waitUntil` | Hands a renewal to the platform, such as `ctx.waitUntil`. |
+| `clientAddress` | Returns the address of the caller. |
+| `cache` | Shared cache. Default: memory of one process. |
+| `locker` | Shared locker. Default: memory of one process. |
+| `sessionSource` | Where sessions live. Default: the encrypted cookie. |
+| `credential` | How the application proves itself. Default: from `clientSecret`. |
+| `algorithms` | Signature algorithms. |
+| `authorizeSteps` | Extra parameters of the login request. |
+| `proofSender` | Adds a proof to each call with a token. |
+| `loginHooks` | Your rules at login. |
+| `logoutReceivers` | Receivers by path below the auth routes. |
+| `tokenVerifier` | Replaces the token checks. |
+| `decider` | Answers questions that the token cannot answer. |
+| `defaultGuard` | Guard of a route that names none. |
+| `dialect` | ZITADEL version. Default v4. |
+| `mfaAcrValues` | `acr` values that count as a second factor. Default `["mfa"]`. |
+| `serverMetadata` | Fixed server metadata. Discovery is then never read. |
+| `signingKeys` | Fixed public keys. Keys are then never read. |
+| `allowedPrivateHosts` | Private hosts that the MCP client can call, for development. |
+
+### Login and logout
+
+`auth.login.start`:
+
+| Option | Meaning |
+| --- | --- |
+| `returnTo` | Path to return to after login. |
+| `scopes` | Extra scopes. |
+| `team` | Organization of the login. |
+| `loginHint` | Account name that the login page fills in. |
+| `idpHint` | Identity provider to use. |
+| `uiLocales` | Languages of the login page. |
+| `prompt` | The OIDC `prompt` value. |
+| `assurance` | Strength and age that the login must have. |
+| `resources` | APIs that the tokens are for. |
+| `projects` | ZITADEL v4 project of each resource. |
+
+`auth.logout.start` takes `returnTo` and `revokeTokens`. `ZitadelLoopbackLogin.login` takes `open`, `request` and `signal`.
+
+### Sessions
+
+`ZitadelStoredSession` and `ZitadelCookieSession` take `sealer`, `lifetime`, `clock` and `secure`. `ZitadelStoredSession` also takes `store`. `ZitadelHostedSession` takes `projectId`, `projectSecret`, `fetch` and `clock`.
+
+### APIs and guards
+
+`auth.resource`:
+
+| Option | Meaning |
+| --- | --- |
+| `audiences` | Accepted `aud` values. Default: the resource address. On v4 set the project ID. |
+| `issuer` | Issuer of the tokens. |
+| `tokenType` | Required `typ` of the token. |
+| `scopes` | The token must have all of them. |
+| `roles` | The caller must have one of them. |
+| `callers` | `user`, `service` or both. Default: users only. |
+| `verifier` | Replaces the token checks. |
+| `proofs` | Extra proofs. Each one must pass. |
+| `problemDetails` | Answer with problem details (RFC 9457). |
+
+`guards.reject`, `guards.role` and `guards.scope` take `callers`, `expectation` and `problemDetails`. `guards.role` also takes `team`. `guards.actor` takes `allowed`.
+
+`ZitadelRemoteVerifier` takes `cacheForSeconds` and `dialect`. `ZitadelHttpSignatureChecker` takes `clock`, `maxAgeSeconds` and `replay`. `ZitadelHttpSignatureSender` takes `clock` and `tag`. `ZitadelWebhookVerifier` takes `toleranceSeconds`, `bodyLimit`, `decrypter`, `replay` and `keys`.
+
+### Tokens
+
+`tokens.service` takes `scopes`, `resource`, `projects` and `credential`. `tokens.assertion` takes `scopes`, `resource` and `projects`.
+
+### MCP
+
+`ZitadelMcpGate`:
+
+| Option | Meaning |
+| --- | --- |
+| `resourceUrl` | Public address of the MCP endpoint. Required. |
+| `metadataUrl` | Address of the resource metadata. |
+| `verifier` | Replaces the token checks. |
+| `audiences` | Accepted `aud` values. Default: `resourceUrl`. |
+| `scopes` | Every call with a token needs them. |
+| `callers` | Default: users only. |
+| `bodyLimit` | Default 1 MiB, from 64 KiB to 16 MiB. |
+| `hosts` | Accepted `Host` values. |
+| `anonymousListing` | List tools without a token. Default true. |
+| `rulesPerRequest` | Read the rules on every request. |
+| `mfaAcrValues` | `acr` values that count as a second factor. |
+| `proofs` | Extra proofs of each call. |
+| `coaz` | Asks a policy decision point. |
+| `expressionEvaluator` | Fills mapping expressions. |
+
+`ZitadelMcpClient` takes `registrations`, `store`, `redirectUrl`, `scopes`, `allowedIssuers` and `maxStepUps`.
+
+### AuthZEN
+
+`ZitadelAuthZenDecider` takes `endpoint`, `tokenSource`, `maxEvaluations` (default 20), `idEncoding` (`none` or `openfga`) and `timeoutMs`.
+
+## Testing
+
+`ZitadelFakeIssuer` is a login server inside the test process. It signs real tokens.
+
+```ts
+import { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelFakeIssuer } from "@zitadel/auth/testkit";
+
+const issuer = await ZitadelFakeIssuer.create();
+const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+const token = await issuer.token();
+```
+
+More: [testing](docs/testing.md).
+
+## Examples
+
+[`examples/web`](examples/web/README.md), [`examples/api`](examples/api/README.md) and [`examples/mcp`](examples/mcp/README.md). Each one runs against a fake login server. The guides are in `docs/`, and [standards](docs/standards.md) lists the standards.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

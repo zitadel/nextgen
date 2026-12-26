@@ -1,0 +1,304 @@
+import { server } from "../telemetry/channel.ts";
+import { ZitadelAttributes } from "../telemetry/attributes.ts";
+import { observe } from "../telemetry/channel.ts";
+import type { ZitadelSealer } from "../credential/credential.ts";
+import type { ZitadelAuthConfig } from "../config/config.ts";
+import { ZitadelAuthError } from "../failure/failure.ts";
+import type { ZitadelServerSessionId, ZitadelUserId } from "../identifier/identifiers.ts";
+import { base64Url, type ZitadelAlgorithm, ZitadelJwt, type ZitadelKeySet } from "../jose/jose.ts";
+import type { ZitadelTokenClient } from "../grant/grant.ts";
+import { ZitadelReturnTo, type ZitadelRedirect } from "../login/login.ts";
+import type { ZitadelServerMetadata } from "../metadata/metadata.ts";
+import { randomValue } from "../authorize/authorize.ts";
+import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
+import {
+  cookieName,
+  readCookies,
+  setCookie,
+  type ZitadelSessionIndex,
+  type ZitadelSessions,
+} from "../session/session.ts";
+
+/**
+ * What a logout does.
+ */
+export interface ZitadelLogoutStartOptions {
+  readonly returnTo?: string | undefined;
+  /**
+   * Cancel the tokens at the server first, RFC 7009.
+   */
+  readonly revokeTokens?: boolean | undefined;
+}
+
+/**
+ * Accepts one kind of logout message.
+ */
+export interface ZitadelLogoutReceiver {
+  receive(request: Request): Promise<Response>;
+}
+
+/**
+ * The sessions that must end.
+ */
+export interface ZitadelLogoutTarget {
+  readonly userId?: ZitadelUserId | undefined;
+  readonly serverSessionId?: ZitadelServerSessionId | undefined;
+}
+
+interface KeyParts {
+  readonly config: ZitadelAuthConfig;
+  readonly services: ZitadelServices;
+  readonly metadata: (options?: ZitadelCallOptions) => Promise<ZitadelServerMetadata>;
+  readonly keys: (options?: ZitadelCallOptions) => Promise<Pick<ZitadelKeySet, "keys">>;
+  readonly algorithms?: readonly ZitadelAlgorithm[] | undefined;
+}
+
+const event = "http://schemas.openid.net/event/backchannel-logout";
+
+/**
+ * OpenID Connect Back-Channel Logout. It needs a session store with an index.
+ *
+ * @example
+ * ```ts
+ * const response = await auth.logout.backChannel().receive(request);
+ * ```
+ */
+export class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
+  readonly #parts: KeyParts & { readonly index: ZitadelSessionIndex };
+
+  constructor(parts: KeyParts & { readonly index: ZitadelSessionIndex }) {
+    this.#parts = parts;
+  }
+
+  receive(request: Request): Promise<Response> {
+    const attributes = { [ZitadelAttributes.logoutKind]: "back_channel" };
+    return observe(ZitadelAttributes.spanLogoutReceive, attributes, () => this.#receive(request));
+  }
+
+  async #receive(request: Request): Promise<Response> {
+    const headers = { "cache-control": "no-store" };
+    if (request.method !== "POST") {
+      return new Response(null, { status: 405, headers });
+    }
+    try {
+      const { target, mark, lifeSeconds } = await this.#read(request);
+      const { index } = this.#parts;
+      if (target.serverSessionId !== undefined) {
+        await index.deleteByServerSession(target.serverSessionId);
+      } else if (target.userId !== undefined) {
+        await index.deleteByUser(target.userId);
+      }
+      // Marked after the delete, so that a failed delete can be sent again.
+      await this.#parts.services.cache.put(mark, "used", lifeSeconds);
+      return new Response(null, { status: 200, headers });
+    } catch (error) {
+      // 400 tells the server that the message is wrong, 503 that it can try again.
+      const retry = ZitadelAuthError.is(error) ? error.temporary : true;
+      return new Response(null, { status: retry ? 503 : 400, headers });
+    }
+  }
+
+  async #read(
+    request: Request,
+  ): Promise<{ target: ZitadelLogoutTarget; mark: string; lifeSeconds: number }> {
+    const { config, services } = this.#parts;
+    const token = new URLSearchParams(await request.text()).get("logout_token");
+    if (!token) {
+      throw new ZitadelAuthError("token_invalid", {});
+    }
+    const metadata = await this.#parts.metadata({ signal: request.signal });
+    const keys = await this.#parts.keys({ signal: request.signal });
+    const claims = await new ZitadelJwt({
+      clock: services.clock,
+      leewaySeconds: config.leewaySeconds,
+      algorithms: this.#parts.algorithms,
+    }).verify(
+      token,
+      (kid) => keys.keys(kid),
+      // ZITADEL v4 sends the type `JWT`, the standard says `logout+jwt`.
+      { issuer: metadata.issuer, audiences: [config.clientId], types: ["logout+jwt", "jwt"] },
+    );
+    const events = claims.events;
+    const { sub, sid, jti, nonce, iat } = claims;
+    if (
+      typeof events !== "object" ||
+      events === null ||
+      !(event in events) ||
+      nonce !== undefined ||
+      typeof iat !== "number" ||
+      typeof jti !== "string" ||
+      (typeof sub !== "string" && typeof sid !== "string")
+    ) {
+      throw new ZitadelAuthError("token_invalid", {});
+    }
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(jti));
+    const mark = `zitadel:replay:logout:${base64Url(new Uint8Array(digest))}`;
+    const left =
+      (typeof claims.exp === "number" ? claims.exp : 0) -
+      services.clock.now().getTime() / 1000 +
+      (config.leewaySeconds ?? 0);
+    const lifeSeconds = Math.max(Math.ceil(left), 1);
+    if ((await services.cache.get(mark)) !== undefined) {
+      throw new ZitadelAuthError("proof_repeated", {});
+    }
+    const target = {
+      userId: typeof sub === "string" ? (sub as ZitadelUserId) : undefined,
+      serverSessionId: typeof sid === "string" ? (sid as ZitadelServerSessionId) : undefined,
+    };
+    return { target, mark, lifeSeconds };
+  }
+}
+
+const stateName = "zitadel-logout";
+
+/**
+ * Logout that the user starts, OpenID Connect RP-Initiated Logout.
+ *
+ * @example
+ * ```ts
+ * const redirect = await auth.logout.start(session);
+ * ```
+ */
+export class ZitadelLogout {
+  readonly #parts: KeyParts & {
+    readonly sessions: ZitadelSessions;
+    readonly sealer: ZitadelSealer;
+    readonly tokenClient: ZitadelTokenClient;
+    readonly index?: ZitadelSessionIndex | undefined;
+    readonly warn?: ((error: unknown) => void) | undefined;
+  };
+
+  constructor(
+    parts: KeyParts & {
+      readonly sessions: ZitadelSessions;
+      readonly sealer: ZitadelSealer;
+      readonly tokenClient: ZitadelTokenClient;
+      readonly index?: ZitadelSessionIndex | undefined;
+      readonly warn?: ((error: unknown) => void) | undefined;
+    },
+  ) {
+    this.#parts = parts;
+  }
+
+  /**
+   * Ends the local session and gives the address of the logout page.
+   */
+  start(
+    request: Request,
+    logout: ZitadelLogoutStartOptions = {},
+    options?: ZitadelCallOptions,
+  ): Promise<ZitadelRedirect> {
+    const attributes = {
+      [ZitadelAttributes.logoutRevoke]: logout.revokeTokens === true,
+      ...server(this.#parts.config.issuer),
+    };
+    return observe(ZitadelAttributes.spanLogoutStart, attributes, () =>
+      this.#start(request, logout, options),
+    );
+  }
+
+  async #start(
+    request: Request,
+    logout: ZitadelLogoutStartOptions,
+    options?: ZitadelCallOptions,
+  ): Promise<ZitadelRedirect> {
+    const { config, sessions, tokenClient, services, warn } = this.#parts;
+    const redirectUrl = this.#redirectUrl();
+    const returnTo = ZitadelReturnTo.resolve(
+      logout.returnTo,
+      redirectUrl,
+      config.defaultReturnTo ?? "/",
+    );
+    const session = await sessions.load(request, options).catch((error: unknown) => {
+      if (ZitadelAuthError.is(error, "renewal_refused")) {
+        return undefined;
+      }
+      throw error;
+    });
+    if (session === undefined) {
+      return { kind: "redirect", location: returnTo, cookies: [] };
+    }
+    if (logout.revokeTokens) {
+      for (const token of [session.tokens.refreshToken, session.tokens.accessToken]) {
+        if (token !== undefined) {
+          // The local session ends also when the server refuses or cannot be reached.
+          await tokenClient.revoke(token, options).catch((error: unknown) => warn?.(error));
+        }
+      }
+    }
+    const cookies = [...(await sessions.end(session, options))];
+    const { endSessionEndpoint } = await this.#parts.metadata(options);
+    // The hosted session has no ID token and ends at ZITADEL with `end`.
+    if (endSessionEndpoint === undefined || session.tokens.idToken === undefined) {
+      return { kind: "redirect", location: returnTo, cookies };
+    }
+    const secure = redirectUrl.startsWith("https:");
+    const state = randomValue(services.random);
+    cookies.push(
+      setCookie(
+        cookieName(stateName, secure),
+        await this.#parts.sealer.seal("logout", `${state}\n${returnTo}`),
+        600,
+        secure,
+      ),
+    );
+    const location = new URL(endSessionEndpoint);
+    const values = {
+      client_id: config.clientId,
+      id_token_hint: session.tokens.idToken?.reveal(),
+      post_logout_redirect_uri: new URL("logout/callback", redirectUrl).href,
+      state,
+    };
+    for (const [name, value] of Object.entries(values)) {
+      if (value !== undefined) {
+        location.searchParams.set(name, value);
+      }
+    }
+    return { kind: "redirect", location: location.href, cookies };
+  }
+
+  /**
+   * Checks the state of the return from the server.
+   *
+   * @throws ZitadelAuthError `callback_invalid`
+   */
+  async finish(request: Request): Promise<ZitadelRedirect> {
+    const redirectUrl = this.#redirectUrl();
+    const secure = redirectUrl.startsWith("https:");
+    const name = cookieName(stateName, secure);
+    const stored = readCookies(request).get(name);
+    const plain =
+      stored === undefined ? undefined : await this.#parts.sealer.open("logout", stored);
+    const [state, returnTo = ""] = plain?.split("\n") ?? [];
+    if (!state || new URL(request.url).searchParams.get("state") !== state) {
+      throw new ZitadelAuthError("callback_invalid", {});
+    }
+    const fallback = this.#parts.config.defaultReturnTo ?? "/";
+    return {
+      kind: "redirect",
+      location: ZitadelReturnTo.resolve(returnTo, redirectUrl, fallback),
+      cookies: [setCookie(name, "", 0, secure)],
+    };
+  }
+
+  /**
+   * The receiver of back-channel logout messages.
+   *
+   * @throws ZitadelAuthError `config_invalid` if the sessions cannot be found by user.
+   */
+  backChannel(): ZitadelLogoutReceiver {
+    const { index } = this.#parts;
+    if (index === undefined) {
+      throw new ZitadelAuthError("config_invalid", { field: "sessionSource" });
+    }
+    return new ZitadelBackChannelReceiver({ ...this.#parts, index });
+  }
+
+  #redirectUrl(): string {
+    const { redirectUrl } = this.#parts.config;
+    if (redirectUrl === undefined) {
+      throw new ZitadelAuthError("config_invalid", { field: "redirectUrl" });
+    }
+    return redirectUrl;
+  }
+}

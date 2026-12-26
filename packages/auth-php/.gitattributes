@@ -1,0 +1,17 @@
+/tests export-ignore
+/spec export-ignore
+/laravel export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/examples export-ignore
+/docs export-ignore
+/etc export-ignore
+/.env.example export-ignore
+/.php-cs-fixer.dist.php export-ignore
+/composer-unused.php export-ignore
+/package.json export-ignore
+/phpstan.neon export-ignore
+/phpunit.xml export-ignore
+/rector.php export-ignore
+/turbo.json export-ignore
+/AGENTS.md export-ignore

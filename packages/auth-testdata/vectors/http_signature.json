@@ -1,0 +1,92 @@
+{
+  "cases": [
+    {
+      "name": "get",
+      "method": "GET",
+      "url": "https://shop.example.com/orders?page=2",
+      "headers": {
+        "Signature": "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+        "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+      },
+      "valid": true
+    },
+    {
+      "name": "post with body",
+      "method": "POST",
+      "url": "https://shop.example.com/orders",
+      "headers": {
+        "Content-Digest": "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:",
+        "Signature": "sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:",
+        "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\" \"content-digest\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+      },
+      "body": "{\"a\":1}",
+      "valid": true
+    },
+    {
+      "name": "other method",
+      "method": "DELETE",
+      "url": "https://shop.example.com/orders?page=2",
+      "headers": {
+        "Signature": "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+        "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+      },
+      "valid": false
+    },
+    {
+      "name": "other host",
+      "method": "GET",
+      "url": "https://evil.example.com/orders?page=2",
+      "headers": {
+        "Signature": "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+        "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+      },
+      "valid": false
+    },
+    {
+      "name": "other query",
+      "method": "GET",
+      "url": "https://shop.example.com/orders?page=3",
+      "headers": {
+        "Signature": "sig1=:QvUL3oseRBLBrYYnqAwD2APbCQGMpZp90XRZYOejBMfitrsuGhl7pgrqpa5keYHUqffkiFYRR9ed5BwnvlfXrg==:",
+        "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+      },
+      "valid": false
+    },
+    {
+      "name": "changed body",
+      "method": "POST",
+      "url": "https://shop.example.com/orders",
+      "headers": {
+        "Content-Digest": "sha-256=:AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX+GI=:",
+        "Signature": "sig1=:QlCCO4sLh37U2ejEXHejgH7b/FjqRj+uesJlUd06znblhryM6LAsSi0dmec3du07XA/Go0E/EcUIt1vdXxFruw==:",
+        "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\" \"content-digest\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+      },
+      "body": "{\"a\":2}",
+      "valid": false
+    },
+    {
+      "name": "no signature",
+      "method": "GET",
+      "url": "https://shop.example.com/orders?page=2",
+      "headers": {
+        "Signature-Input": "sig1=(\"@method\" \"@authority\" \"@path\" \"@query\");created=1800000000;keyid=\"ec-1\";alg=\"ecdsa-p256-sha256\";tag=\"agent\""
+      },
+      "valid": false
+    }
+  ],
+  "jwks": {
+    "keys": [
+      {
+        "use": "sig",
+        "kty": "EC",
+        "kid": "ec-1",
+        "crv": "P-256",
+        "alg": "ES256",
+        "x": "DB39wf8werXn6Yahl3T5FmjUe6EJwF3y628cx3TqfOM",
+        "y": "sSIig7XdNunVc1l-ok3zhfTzWg5gr-Uvl4qnP-PBOzM"
+      }
+    ]
+  },
+  "maxAgeSeconds": 60,
+  "now": 1800000000
+}

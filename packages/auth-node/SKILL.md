@@ -1,0 +1,400 @@
+---
+name: zitadel-auth-node
+description: Add ZITADEL login, sessions, logout, route guards, API protection and MCP protection to a Node or web runtime application with the @zitadel/auth library. Use when writing TypeScript that authenticates users or checks access tokens of ZITADEL.
+---
+
+# Zitadel auth
+
+## Rules
+
+- Use Node 24, or a runtime with Fetch and Web Crypto. ES modules only.
+- Public names start with `Zitadel`. `public-api.json` lists them for each entry.
+- Never print tokens or secrets. Keep configuration in `.env`.
+- On ZITADEL v4, add the project ID to `audiences`, and give the API a client secret, because access tokens are opaque.
+- A token is a service if `sub` or `username` equals `client_id`. It is also a service if it has no `auth_time`, `acr`, `amr`, `sid` and, on ZITADEL v4, `aud` does not name the client.
+- `ZitadelMemoryStore`, `ZitadelMemoryCache` and `ZitadelMemoryLocker` serve one process only.
+
+## Getting started
+
+Install with `npm install @zitadel/auth`. Build one `ZitadelAuth` object from the `ZITADEL_*` variables that the [README](README.md#configuration) lists. Then serve its routes.
+
+```ts
+import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
+import { wrap } from "@zitadel/auth/guard";
+import { toNodeHandler } from "@zitadel/auth/node";
+import { createServer } from "node:http";
+
+const auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(process.env));
+const routes = auth.routes();
+const home = wrap(auth.guards.login(), async (_request, { session }) => new Response(session?.userId));
+
+createServer(
+  toNodeHandler((request) =>
+    new URL(request.url).pathname.startsWith("/auth/") ? routes(request) : home(request),
+  ),
+).listen(3000);
+```
+
+Details: [getting started](docs/getting-started.md).
+
+## Login
+
+`auth.routes()` serves login and callback. To start a login yourself, call `auth.login.start`.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelTeamId } from "@zitadel/auth/identifier";
+
+declare const auth: ZitadelAuth;
+
+export default async (request: Request) => {
+  const { location, cookies } = await auth.login.start(
+    { returnTo: "/orders", team: ZitadelTeamId.from("team-1"), loginHint: "ada@example.com" },
+    { request },
+  );
+  const headers = new Headers({ location });
+  for (const cookie of cookies) {
+    headers.append("set-cookie", cookie);
+  }
+  return new Response(null, { status: 302, headers });
+};
+```
+
+A login hook can refuse or change a session.
+
+```ts
+import { ZitadelAuth, ZitadelAuthConfig, ZitadelAuthError } from "@zitadel/auth";
+
+const auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(process.env), {
+  loginHooks: [
+    {
+      async afterLogin(session) {
+        if (session.userId.startsWith("blocked-")) {
+          throw new ZitadelAuthError("login_refused", {});
+        }
+        return session;
+      },
+    },
+  ],
+});
+```
+
+A command-line tool logs in with a local port.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelLoopbackLogin } from "@zitadel/auth/node";
+
+declare const auth: ZitadelAuth;
+
+const tokens = await new ZitadelLoopbackLogin(auth.login).login({
+  open: (address) => console.log(`Open ${address}`),
+});
+console.log(tokens.expiresAt);
+```
+
+Details: [login](docs/login.md).
+
+## Protect routes
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { wrap } from "@zitadel/auth/guard";
+import { ZitadelRole, ZitadelScope } from "@zitadel/auth/identifier";
+
+declare const auth: ZitadelAuth;
+
+export const admin = wrap(auth.guards.role(ZitadelRole.from("admin")), async (_request, { principal }) =>
+  Response.json(principal),
+);
+export const read = auth.guards.scope(ZitadelScope.from("orders:read"));
+export const pay = auth.guards.stepUp({ mfa: true, maxAgeSeconds: 300 });
+```
+
+`stepUp` asks for a stronger or newer login. Details: [guards](docs/guards.md).
+
+## Protect an API
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { wrap } from "@zitadel/auth/guard";
+import { ZitadelResourceUrl, ZitadelScope } from "@zitadel/auth/identifier";
+
+declare const auth: ZitadelAuth;
+
+const orders = auth.resource(ZitadelResourceUrl.from("https://orders.example.com"), {
+  scopes: [ZitadelScope.from("orders:read")],
+  callers: ["user", "service"],
+  problemDetails: true,
+});
+
+export default wrap(orders.guard(), async (_request, { principal }) => Response.json(principal));
+```
+
+An API can also ask for signed requests.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
+import type { ZitadelPublicKey } from "@zitadel/auth/jose";
+import { ZitadelHttpSignatureChecker } from "@zitadel/auth/proof";
+
+declare const auth: ZitadelAuth;
+
+declare const callerKeys: readonly ZitadelPublicKey[];
+
+export const orders = auth.resource(ZitadelResourceUrl.from("https://orders.example.com"), {
+  proofs: [new ZitadelHttpSignatureChecker(callerKeys)],
+});
+```
+
+Check the signature of a webhook call from ZITADEL.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelSecret } from "@zitadel/auth/credential";
+import { ZitadelWebhookVerifier } from "@zitadel/auth/webhook";
+
+declare const auth: ZitadelAuth;
+
+const verifier = new ZitadelWebhookVerifier(
+  ZitadelSecret.from(process.env.ZITADEL_SIGNING_KEY ?? ""),
+  auth.services,
+);
+
+export default async (request: Request) => {
+  const body = new TextDecoder().decode(await verifier.verify(request));
+  return Response.json(JSON.parse(body));
+};
+```
+
+To call another API, take a token from a token source.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
+import { authorizedFetch } from "@zitadel/auth/token";
+
+declare const auth: ZitadelAuth;
+
+const source = auth.tokens.service({
+  resource: ZitadelResourceUrl.from("https://orders.example.com"),
+});
+const api = authorizedFetch(source, { origins: ["https://orders.example.com"] });
+await api("https://orders.example.com/orders");
+```
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelScope } from "@zitadel/auth/identifier";
+import { ZitadelKeyFileSigner } from "@zitadel/auth/node";
+
+declare const auth: ZitadelAuth;
+
+const signer = await ZitadelKeyFileSigner.open("key.json");
+const source = auth.tokens.assertion(signer.subject, signer, {
+  scopes: [ZitadelScope.from("openid")],
+});
+console.log((await source.token()).reveal().length);
+```
+
+Details: [API protection](docs/api-protection.md) and [tokens](docs/tokens.md).
+
+## Protect an MCP server
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
+import { rule, ZitadelMcpGate } from "@zitadel/auth/mcp";
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+
+declare const auth: ZitadelAuth;
+
+function createServer(): McpServer {
+  const server = new McpServer({ name: "todos", version: "1" });
+  server.registerTool("delete_todo", { _meta: rule({ roles: ["admin"] }) }, async () => ({
+    content: [{ type: "text" as const, text: "deleted" }],
+  }));
+  return server;
+}
+
+export default new ZitadelMcpGate(auth, createMcpHandler(createServer), {
+  resourceUrl: ZitadelResourceUrl.from("https://mcp.example.com/mcp"),
+});
+```
+
+A rule has `public`, `roles`, `scopes`, `permission`, `team` or `login`. A tool without a rule needs a valid token.
+
+Your application can also call protected MCP servers.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
+import { ZitadelMcpClient } from "@zitadel/auth/mcp";
+
+declare const auth: ZitadelAuth;
+
+const client = new ZitadelMcpClient(auth);
+const server = ZitadelResourceUrl.from("https://mcp.example.com/mcp");
+const userFetch = await client.connect(server, { owner: "ada" });
+const jobFetch = await client.connectService(server);
+```
+
+Details: [MCP](docs/mcp.md).
+
+## Sessions and logout
+
+```ts
+import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
+import { ZitadelSealer } from "@zitadel/auth/credential";
+import { ZitadelMemoryStore, ZitadelStoredSession } from "@zitadel/auth/session";
+
+const config = ZitadelAuthConfig.fromEnv(process.env);
+const auth = new ZitadelAuth(config, {
+  sessionSource: new ZitadelStoredSession({
+    store: new ZitadelMemoryStore(),
+    sealer: new ZitadelSealer(config.secrets ?? []),
+    lifetime: config.lifetime ?? { idleSeconds: 3600, maxSeconds: 86_400 },
+  }),
+});
+```
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+
+declare const auth: ZitadelAuth;
+
+export default (request: Request) =>
+  auth.middleware().handle(request, async (_request, { session }) => {
+    return new Response(session?.userId ?? "nobody");
+  });
+```
+
+`POST /auth/logout` ends the session. `POST /auth/backchannel-logout` needs stored sessions.
+
+With the web components, ZITADEL holds the session.
+
+```ts
+import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
+import { ZitadelSecret } from "@zitadel/auth/credential";
+import { ZitadelProjectId } from "@zitadel/auth/identifier";
+import { ZitadelHostedSession } from "@zitadel/auth/session";
+
+const auth = new ZitadelAuth(ZitadelAuthConfig.fromEnv(process.env), {
+  sessionSource: new ZitadelHostedSession({
+    projectId: ZitadelProjectId.from(process.env.ZITADEL_PROJECT_ID ?? ""),
+    projectSecret: ZitadelSecret.from(process.env.ZITADEL_PROJECT_SECRET ?? ""),
+    fetch: globalThis.fetch,
+  }),
+});
+
+export default auth.routes();
+```
+
+Details: [sessions](docs/sessions.md), [logout](docs/logout.md) and [web components](docs/web-components.md).
+
+## Permissions
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import type { ZitadelPrincipal } from "@zitadel/auth/dialect";
+import { ZitadelRole } from "@zitadel/auth/identifier";
+
+declare const auth: ZitadelAuth;
+
+declare const principal: ZitadelPrincipal;
+
+const allowed = await auth.can(principal, ZitadelRole.from("admin"));
+console.log(allowed);
+```
+
+```ts
+import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
+import { ZitadelAuthZenDecider } from "@zitadel/auth/authzen";
+
+const config = ZitadelAuthConfig.fromEnv(process.env);
+const base = new ZitadelAuth(config);
+const auth = new ZitadelAuth(config, {
+  decider: new ZitadelAuthZenDecider(base, { endpoint: "https://policy.example.com" }),
+});
+```
+
+Details: [permission](docs/permission.md).
+
+## Errors
+
+Each failure is a `ZitadelAuthError` with a stable `code`. The message holds no secret.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelAuthError } from "@zitadel/auth";
+
+declare const auth: ZitadelAuth;
+
+try {
+  await auth.ready();
+} catch (error) {
+  if (ZitadelAuthError.is(error, "server_unavailable")) {
+    console.log("Try again later");
+  }
+}
+```
+
+| Code | Meaning |
+| --- | --- |
+| `assurance_required` | The login is not strong or recent enough |
+| `callback_invalid` | The answer of the login does not match the attempt |
+| `config_invalid` | A setting is wrong. `details.field` names it |
+| `credential_failed` | The application cannot prove who it is |
+| `issuer_mismatch` | The server names another issuer |
+| `issuer_not_allowed` | The issuer is not in the allowed list |
+| `login_refused` | The login did not succeed |
+| `login_required` | The user must log in |
+| `permission_missing` | The caller lacks a role, scope or action |
+| `proof_invalid` | The request proof is wrong or missing |
+| `proof_repeated` | A proof came twice |
+| `renewal_refused` | The server did not renew the session |
+| `server_refused` | The server refused a request |
+| `server_unavailable` | The server does not answer. Temporary |
+| `session_too_large` | The session does not fit into cookies |
+| `store_unavailable` | A store or cache fails |
+| `token_expired` | The token is too old |
+| `token_invalid` | The token is wrong |
+| `try_again` | Another process does the same work. Temporary |
+| `webhook_invalid` | The webhook call is wrong or old |
+
+Details: [errors](docs/errors.md).
+
+## Testing
+
+```ts
+import { ZitadelAuth } from "@zitadel/auth";
+import { ZitadelFakeIssuer } from "@zitadel/auth/testkit";
+
+const issuer = await ZitadelFakeIssuer.create();
+const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch, clock: issuer.clock });
+const token = await issuer.token();
+```
+
+```ts
+import { ZitadelFakeIssuer } from "@zitadel/auth/node";
+
+await using issuer = await ZitadelFakeIssuer.listen();
+console.log(issuer.issuer);
+```
+
+Test your own parts with the contracts.
+
+```ts
+import type { ZitadelCache } from "@zitadel/auth/port";
+import { cacheContract } from "@zitadel/auth/testkit";
+import { it } from "vitest";
+
+declare const createCache: () => ZitadelCache;
+
+for (const { name, run } of cacheContract(createCache)) {
+  it(name, run);
+}
+```
+
+Details: [testing](docs/testing.md). Examples: `examples/web`, `examples/api` and `examples/mcp`.

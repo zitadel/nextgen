@@ -62,9 +62,9 @@ jobs:
     runs-on:
       group: 32-arm-linux
     # A run of every task, with no cache at all, takes about 7.5 minutes, and
-    # the coverage upload has 2 more, so 15 stops a runaway task without
-    # cutting a slow run short.
-    timeout-minutes: 15
+    # the coverage upload has 2 more. The auth libraries add a Rust and a PHP
+    # build, so 25 stops a runaway task without cutting a slow run short.
+    timeout-minutes: 25
     permissions:
       contents: read
       # The remote-cache step trades this for a Turborepo token.
@@ -142,6 +142,108 @@ jobs:
             ${{ steps.go.outputs.GOCACHE }}
           key: ci-go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ github.run_id }}
           restore-keys: ci-go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
+
+      # The auth libraries (packages/auth-*). Their turbo tasks run cargo and
+      # composer, and their extra checks below run only when the change
+      # reaches them.
+      - id: auth
+        name: Find the auth libraries this change reaches
+        run: |
+          for library in go rust php; do
+            if git diff --quiet "$TURBO_SCM_BASE" HEAD -- "packages/auth-$library" packages/auth-testdata; then
+              echo "$library=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "$library=true" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
+      # Cargo's and Composer's caches follow the Go caches: the nightly run
+      # saves them, every other run restores the newest.
+      - name: Restore the Cargo and Composer caches
+        if: ${{ github.event_name != 'schedule' }}
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/composer
+            packages/auth-rust/target
+          key: ci-auth-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+          restore-keys: ci-auth-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install the Rust toolchain
+        working-directory: packages/auth-rust
+        run: rustup toolchain install
+
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        if: ${{ steps.auth.outputs.rust == 'true' }}
+        with:
+          tool: cargo-deny,cargo-hack,cargo-machete
+
+      # The dependency rules, every feature on its own, and the oldest
+      # supported Rust (`rust-version` in packages/auth-rust/Cargo.toml).
+      - name: Check the Rust library's dependencies, features and minimum version
+        if: ${{ steps.auth.outputs.rust == 'true' }}
+        working-directory: packages/auth-rust
+        run: |
+          cargo machete
+          cargo deny check
+          cargo hack check --locked --package zitadel-auth --each-feature
+          msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
+          rustup toolchain install "$msrv" --profile minimal
+          cargo "+$msrv" check --locked --package zitadel-auth --all-features
+
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        if: ${{ steps.auth.outputs.go == 'true' }}
+        with:
+          version: v2.16.0
+          install-only: true
+
+      - name: Lint the Go library
+        if: ${{ steps.auth.outputs.go == 'true' }}
+        run: |
+          config="$PWD/packages/auth-go/.golangci.yml"
+          find packages/auth-go -name go.mod -print0 | while IFS= read -r -d '' module; do
+            (cd "$(dirname "$module")" && GOWORK=off golangci-lint run --config "$config")
+          done
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        if: ${{ steps.auth.outputs.php == 'true' }}
+        with:
+          php-version: "8.6"
+          tools: composer
+
+      # The turbo tasks below test PHP 8.5 with the locked versions. These two
+      # runs add the lowest and the newest allowed versions, on a copy, so
+      # that the checkout keeps its lock files.
+      - name: Test the PHP library on PHP 8.6
+        if: ${{ steps.auth.outputs.php == 'true' }}
+        run: scripts/test-auth-php-versions.sh
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.5"
+          tools: composer
+
+      - name: Test the PHP library's dependency bounds on PHP 8.5
+        if: ${{ steps.auth.outputs.php == 'true' }}
+        run: scripts/test-auth-php-versions.sh
+
+      # The turbo tasks run `composer` in packages/auth-php and expect its
+      # dependencies. They reach the core package only, so the Laravel package
+      # is checked here.
+      - name: Install the PHP dependencies
+        run: |
+          composer --working-dir=packages/auth-php install --no-interaction --no-progress
+          composer --working-dir=packages/auth-php/laravel install --no-interaction --no-progress
+
+      - name: Lint and test the Laravel package
+        if: ${{ steps.auth.outputs.php == 'true' }}
+        working-directory: packages/auth-php/laravel
+        run: |
+          composer lint
+          composer test
+          composer spec
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -248,6 +350,17 @@ jobs:
             ${{ steps.go.outputs.GOMODCACHE }}
             ${{ steps.go.outputs.GOCACHE }}
           key: ci-go-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save the Cargo and Composer caches
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/composer
+            packages/auth-rust/target
+          key: ci-auth-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # The run's totals, critical path and slowest tasks on the run's
       # summary page. A run that stops before turbo starts has no file.

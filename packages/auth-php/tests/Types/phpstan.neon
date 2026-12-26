@@ -1,0 +1,3 @@
+parameters:
+    level: 10
+    tmpDir: ../../build/phpstan-types

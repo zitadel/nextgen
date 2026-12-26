@@ -1,0 +1,279 @@
+// Package resource protects an API that accepts access tokens.
+package resource
+
+import (
+	"context"
+	"encoding/json"
+	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/telemetry"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/dialect"
+	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/wire"
+	"go.zitadel.com/auth/proof"
+)
+
+// PrincipalFrom returns the caller that the guard put into the context.
+func PrincipalFrom(ctx context.Context) (dialect.ZitadelPrincipal, bool) {
+	return guard.PrincipalFrom(ctx)
+}
+
+type options struct {
+	audiences  []identifier.ZitadelAudience
+	roles      []identifier.ZitadelRole
+	scopes     []identifier.ZitadelScope
+	callers    []dialect.ZitadelPrincipalKind
+	proofs     []proof.ZitadelProofChecker
+	introspect bool
+	cacheFor   time.Duration
+	problems   bool
+}
+
+// ZitadelResourceOption changes a protected resource.
+type ZitadelResourceOption func(*options)
+
+// WithAudiences accepts further audiences, such as the client or project ID
+// that ZITADEL writes.
+func WithAudiences(audiences ...identifier.ZitadelAudience) ZitadelResourceOption {
+	return func(o *options) { o.audiences = append(o.audiences, audiences...) }
+}
+
+// WithRoles needs every role in the active team of the caller.
+func WithRoles(roles ...identifier.ZitadelRole) ZitadelResourceOption {
+	return func(o *options) { o.roles = append(o.roles, roles...) }
+}
+
+// WithScopes needs every scope.
+func WithScopes(scopes ...identifier.ZitadelScope) ZitadelResourceOption {
+	return func(o *options) { o.scopes = append(o.scopes, scopes...) }
+}
+
+// WithCallers sets the accepted kinds of caller. The default is users only.
+func WithCallers(kinds ...dialect.ZitadelPrincipalKind) ZitadelResourceOption {
+	return func(o *options) { o.callers = slices.Clone(kinds) }
+}
+
+// WithProofs checks a proof on every request.
+func WithProofs(checkers ...proof.ZitadelProofChecker) ZitadelResourceOption {
+	return func(o *options) { o.proofs = append(o.proofs, checkers...) }
+}
+
+// ZitadelIntrospectionOption changes introspection.
+type ZitadelIntrospectionOption func(*options)
+
+// CacheFor uses an answer of ZITADEL again for that long.
+func CacheFor(d time.Duration) ZitadelIntrospectionOption {
+	return func(o *options) { o.cacheFor = d }
+}
+
+// WithIntrospection asks ZITADEL about every token.
+func WithIntrospection(opts ...ZitadelIntrospectionOption) ZitadelResourceOption {
+	return func(o *options) {
+		o.introspect = true
+		for _, f := range opts {
+			f(o)
+		}
+	}
+}
+
+// WithProblemDetails answers refusals as application/problem+json (RFC 9457).
+func WithProblemDetails() ZitadelResourceOption {
+	return func(o *options) { o.problems = true }
+}
+
+// ZitadelResourceDocument is the metadata of the resource (RFC 9728).
+type ZitadelResourceDocument struct {
+	Resource               identifier.ZitadelResourceURL `json:"resource"`
+	AuthorizationServers   []identifier.ZitadelIssuer    `json:"authorization_servers"`
+	ScopesSupported        []identifier.ZitadelScope     `json:"scopes_supported,omitempty"`
+	BearerMethodsSupported []string                      `json:"bearer_methods_supported"`
+}
+
+// ServeHTTP answers with the document.
+func (d ZitadelResourceDocument) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	_ = json.NewEncoder(w).Encode(d)
+}
+
+// ZitadelResourceParts are the helpers of a protected resource.
+type ZitadelResourceParts struct {
+	Issuer identifier.ZitadelIssuer
+	// Local checks signed tokens.
+	Local dialect.ZitadelTokenVerifier
+	// Remote returns a verifier that asks ZITADEL and caches for that long.
+	Remote func(cacheFor time.Duration) dialect.ZitadelTokenVerifier
+	// Observer is told about each decision of the guard. It can be nil.
+	Observer port.ZitadelObserver
+}
+
+// ZitadelProtectedResource is one API.
+type ZitadelProtectedResource struct {
+	parts       ZitadelResourceParts
+	url         identifier.ZitadelResourceURL
+	options     options
+	metadataURL string
+}
+
+// NewProtectedResource needs the public address of the API, which is its
+// audience.
+func NewProtectedResource(parts ZitadelResourceParts, address identifier.ZitadelResourceURL, opts ...ZitadelResourceOption) (*ZitadelProtectedResource, error) {
+	u, err := url.Parse(string(address))
+	if err != nil || !wire.Secure(u) || u.RawQuery != "" || u.Fragment != "" {
+		return nil, failure.ConfigInvalid("resource")
+	}
+	o := options{callers: []dialect.ZitadelPrincipalKind{dialect.UserKind()}}
+	for _, f := range opts {
+		f(&o)
+	}
+	if len(o.callers) == 0 {
+		return nil, failure.ConfigInvalid("callers")
+	}
+	if slices.Contains(o.proofs, nil) {
+		return nil, failure.ConfigInvalid("proofs")
+	}
+	if parts.Local == nil || (o.introspect && parts.Remote == nil) {
+		return nil, failure.ConfigInvalid("verifier")
+	}
+	o.audiences = append([]identifier.ZitadelAudience{address.Audience()}, o.audiences...)
+	metadataURL := &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/.well-known/oauth-protected-resource" + strings.TrimSuffix(u.Path, "/")}
+	return &ZitadelProtectedResource{parts: parts, url: address, options: o, metadataURL: metadataURL.String()}, nil
+}
+
+// URL is the address of the API.
+func (p *ZitadelProtectedResource) URL() identifier.ZitadelResourceURL { return p.url }
+
+// MetadataURL is where the document is expected.
+func (p *ZitadelProtectedResource) MetadataURL() string { return p.metadataURL }
+
+// Document is the metadata of the resource. Serve it at MetadataURL.
+func (p *ZitadelProtectedResource) Document() ZitadelResourceDocument {
+	return ZitadelResourceDocument{
+		Resource: p.url, AuthorizationServers: []identifier.ZitadelIssuer{p.parts.Issuer},
+		ScopesSupported: slices.Clone(p.options.scopes), BearerMethodsSupported: []string{"header"},
+	}
+}
+
+// Expectation is what a token of this API must say.
+func (p *ZitadelProtectedResource) Expectation() dialect.ZitadelExpectation {
+	return dialect.ZitadelExpectation{Issuer: p.parts.Issuer, Audiences: slices.Clone(p.options.audiences)}
+}
+
+// Verify checks one token against this API.
+func (p *ZitadelProtectedResource) Verify(ctx context.Context, token credential.ZitadelAccessToken) (dialect.ZitadelPrincipal, error) {
+	verifier := p.parts.Local
+	if p.options.introspect || (strings.Count(token.Reveal(), ".") != 2 && p.parts.Remote != nil) {
+		verifier = p.parts.Remote(p.options.cacheFor)
+	}
+	return verifier.Verify(ctx, token, p.Expectation())
+}
+
+// Guard protects the routes of the API.
+func (p *ZitadelProtectedResource) Guard() *ZitadelResourceGuard {
+	return &ZitadelResourceGuard{resource: p}
+}
+
+// ZitadelResourceGuard answers 401 and 403 with the challenges of RFC 6750.
+type ZitadelResourceGuard struct{ resource *ZitadelProtectedResource }
+
+func (g *ZitadelResourceGuard) refuse(status int, errorName string, code failure.ZitadelErrorCode, cause error, header http.Header) guard.ZitadelGuardResult {
+	challenge := failure.ZitadelChallenge{Error: errorName, ResourceMetadata: g.resource.metadataURL}
+	if errorName == "insufficient_scope" {
+		challenge.Scope = identifier.Strings(g.resource.options.scopes)
+	}
+	opts := []guard.ZitadelRefuseOption{guard.WithCause(cause), guard.WithChallenge(challenge)}
+	for name, values := range header {
+		for _, v := range values {
+			opts = append(opts, guard.WithHeader(name, v))
+		}
+	}
+	if g.resource.options.problems {
+		opts = append(opts, guard.WithProblem(failure.ZitadelProblem{
+			Title: http.StatusText(status), Status: status, Extensions: map[string]any{"code": string(code)},
+		}))
+	}
+	return guard.Refuse(status, code, opts...)
+}
+
+// Decide accepts exactly one bearer token in the Authorization header.
+func (g *ZitadelResourceGuard) Decide(r *http.Request) guard.ZitadelGuardResult {
+	ctx, end := port.ZitadelServices{Observer: g.resource.parts.Observer}.Observe(r.Context(), telemetry.SpanGuardDecide)
+	result := g.decide(r.WithContext(ctx))
+	outcome := "refuse"
+	if result.Allowed() {
+		outcome = "proceed"
+	}
+	end(result.Cause(),
+		telemetry.ZitadelAttribute{Key: telemetry.AttributeGuardName, Value: "resource"},
+		telemetry.ZitadelAttribute{Key: telemetry.AttributeGuardResult, Value: outcome})
+	return result
+}
+
+func (g *ZitadelResourceGuard) decide(r *http.Request) guard.ZitadelGuardResult {
+	value, present, err := guard.BearerToken(r)
+	if err != nil {
+		return g.refuse(http.StatusBadRequest, "invalid_request", failure.CodeTokenInvalid, err, nil)
+	}
+	if !present {
+		return g.refuse(http.StatusUnauthorized, "", failure.CodeLoginRequired, nil, nil)
+	}
+	token, err := credential.NewAccessToken(value)
+	if err != nil {
+		return g.refuse(http.StatusUnauthorized, "invalid_token", failure.CodeTokenInvalid, err, nil)
+	}
+	principal, err := g.resource.Verify(r.Context(), token)
+	if code := failure.CodeOf(err); code == failure.CodeServerUnavailable || code == failure.CodeStoreUnavailable || code == failure.CodeServerRefused {
+		return guard.Refuse(http.StatusServiceUnavailable, code, guard.WithCause(err))
+	}
+	if err != nil {
+		return g.refuse(http.StatusUnauthorized, "invalid_token", codeOr(err, failure.CodeTokenInvalid), err, nil)
+	}
+	claims := principal.Claims()
+	// A token that is bound to a key is worthless without a check of that key.
+	if _, bound := claims["cnf"]; bound && len(g.resource.options.proofs) == 0 {
+		return g.refuse(http.StatusUnauthorized, "invalid_token", failure.CodeProofInvalid, nil, nil)
+	}
+	for _, checker := range g.resource.options.proofs {
+		header, err := checker.Check(r, claims)
+		if err != nil {
+			return g.refuse(http.StatusUnauthorized, "invalid_token", codeOr(err, failure.CodeProofInvalid), err, header)
+		}
+	}
+	options := g.resource.options
+	if !slices.Contains(options.callers, principal.Kind()) {
+		return g.refuse(http.StatusForbidden, "", failure.CodePermissionMissing, nil, nil)
+	}
+	for _, scope := range options.scopes {
+		if !principal.HasScope(scope) {
+			return g.refuse(http.StatusForbidden, "insufficient_scope", failure.CodePermissionMissing, nil, nil)
+		}
+	}
+	for _, role := range options.roles {
+		if !principal.HasRole(role, principal.Team()) {
+			return g.refuse(http.StatusForbidden, "", failure.CodePermissionMissing, nil, nil)
+		}
+	}
+	return guard.Proceed(principal, nil)
+}
+
+func codeOr(err error, fallback failure.ZitadelErrorCode) failure.ZitadelErrorCode {
+	if code := failure.CodeOf(err); code != "" {
+		return code
+	}
+	return fallback
+}
+
+var _ guard.ZitadelGuard = (*ZitadelResourceGuard)(nil)

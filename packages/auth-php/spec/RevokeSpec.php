@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+use Zitadel\Auth\Credential\ZitadelRefreshToken;
+use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
+use Zitadel\Auth\Grant\ZitadelRefreshGrant;
+use Zitadel\Auth\Logout\ZitadelLogoutStartOptions;
+use Zitadel\Auth\Spec\SpecFixture;
+
+/** The answer of the server to a refresh token, as the error it names. */
+function zitadelRefreshError(SpecFixture $app, ZitadelRefreshToken $token): ?string
+{
+    try {
+        SpecFixture::watch(fn() => $app->auth->tokenClient->send(new ZitadelRefreshGrant($token)))();
+    } catch (\Zitadel\Auth\Failure\ZitadelServerRefusedException $exception) {
+        return $exception->serverError;
+    }
+
+    return null;
+}
+
+function zitadelRefreshToken(SpecFixture $app): ZitadelRefreshToken
+{
+    $app->visit('/orders');
+
+    return $app->session()->tokens->refreshToken ?? throw new \RuntimeException('There is no refresh token.');
+}
+
+it('cancels a refresh token at once', function (): void {
+    $app = SpecFixture::start();
+    $token = zitadelRefreshToken($app);
+
+    $app->auth->tokens->revoke($token);
+
+    expect(zitadelRefreshError($app, $token))->toBe('invalid_grant');
+});
+
+it('cancels the tokens at logout when asked', function (): void {
+    $app = SpecFixture::start();
+    $token = zitadelRefreshToken($app);
+
+    $app->auth->logout->start($app->request('POST', '/auth/logout'), new ZitadelLogoutStartOptions(revokeTokens: true));
+
+    expect(zitadelRefreshError($app, $token))->toBe('invalid_grant');
+});
+
+it('leaves the tokens alone at logout by default', function (): void {
+    $app = SpecFixture::start();
+    $token = zitadelRefreshToken($app);
+
+    $app->send('POST', '/auth/logout');
+
+    expect(zitadelRefreshError($app, $token))->toBeNull();
+});
+
+it('reports a token that could not be cancelled', function (): void {
+    $app = SpecFixture::start();
+    $token = zitadelRefreshToken($app);
+    $app->transport->failNext(1);
+
+    expect(SpecFixture::watch(fn() => $app->auth->tokens->revoke($token)))->toThrow(ZitadelServerUnavailableException::class);
+});

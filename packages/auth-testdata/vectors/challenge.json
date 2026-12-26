@@ -1,0 +1,78 @@
+{
+  "build": [
+    {
+      "challenge": {},
+      "header": "Bearer"
+    },
+    {
+      "challenge": {
+        "error": "insufficient_scope",
+        "scope": [
+          "a",
+          "b"
+        ],
+        "resourceMetadata": "https://api.example.com/.well-known/oauth-protected-resource"
+      },
+      "header": "Bearer error=\"insufficient_scope\", scope=\"a b\", resource_metadata=\"https://api.example.com/.well-known/oauth-protected-resource\""
+    },
+    {
+      "challenge": {
+        "error": "insufficient_user_authentication",
+        "acrValues": [
+          "mfa"
+        ],
+        "maxAgeSeconds": 300
+      },
+      "header": "Bearer error=\"insufficient_user_authentication\", acr_values=\"mfa\", max_age=300"
+    }
+  ],
+  "read": [
+    {
+      "headers": [
+        "Bearer"
+      ],
+      "found": true,
+      "challenge": {}
+    },
+    {
+      "headers": [
+        "Basic realm=\"x\""
+      ],
+      "found": false
+    },
+    {
+      "headers": [
+        "bearer error=\"invalid_token\", error_description=\"a \\\"quoted\\\", text\""
+      ],
+      "found": true,
+      "challenge": {
+        "error": "invalid_token",
+        "errorDescription": "a \"quoted\", text"
+      }
+    },
+    {
+      "headers": [
+        "Basic x",
+        "Bearer scope=\"a b\", resource_metadata=\"https://m.example.com/x\", max_age=\"0\""
+      ],
+      "found": true,
+      "challenge": {
+        "scope": [
+          "a",
+          "b"
+        ],
+        "resourceMetadata": "https://m.example.com/x",
+        "maxAgeSeconds": 0
+      }
+    },
+    {
+      "headers": [
+        "DPoP error=\"use_dpop_nonce\""
+      ],
+      "found": true,
+      "challenge": {
+        "error": "use_dpop_nonce"
+      }
+    }
+  ]
+}

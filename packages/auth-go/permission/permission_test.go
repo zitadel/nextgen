@@ -1,0 +1,70 @@
+package permission_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/dialect"
+	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/jose"
+	"go.zitadel.com/auth/permission"
+)
+
+func principal(t *testing.T) dialect.ZitadelPrincipal {
+	t.Helper()
+	p, err := dialect.NewV4().Principal(jose.ZitadelClaims{
+		"sub": "ada", "auth_time": float64(1), "scope": "orders:read",
+		"urn:zitadel:iam:user:resourceowner:id": "acme",
+		"urn:zitadel:iam:org:project:roles":     map[string]any{"admin": map[string]any{"acme": "x"}},
+	}, credential.ZitadelAccessToken{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+type allow struct{ answers int }
+
+func (a allow) Decide(context.Context, []permission.ZitadelQuestion) ([]permission.ZitadelAnswer, error) {
+	out := make([]permission.ZitadelAnswer, a.answers)
+	for i := range out {
+		out[i].Allowed = true
+	}
+	return out, nil
+}
+
+func TestDecide(t *testing.T) {
+	t.Parallel()
+	p := principal(t)
+	object := &permission.ZitadelObjectRef{Type: "document", ID: "42"}
+	questions := []permission.ZitadelQuestion{
+		{Principal: p, Subject: permission.Role("admin")},
+		{Principal: p, Subject: permission.Role("admin"), Team: "other"},
+		{Principal: p, Subject: permission.Scope("orders:read")},
+		{Principal: p, Subject: permission.Action("edit"), Object: object},
+		{Principal: dialect.ZitadelPrincipal{}, Subject: permission.Role("admin")},
+	}
+	got, err := permission.Decide(t.Context(), allow{1}, questions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, false, true, true, false} {
+		if got[i].Allowed != want {
+			t.Error(i, got[i])
+		}
+	}
+	for name, own := range map[string]permission.ZitadelDecider{"none": nil, "short answer": allow{0}} {
+		got, err := permission.Decide(t.Context(), own, questions)
+		if err == nil || got[0].Allowed || got[3].Allowed {
+			t.Error(name, got, err)
+		}
+	}
+	if _, err := permission.Decide(t.Context(), nil, questions[3:4]); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal(err)
+	}
+	if _, err := (permission.ZitadelScopeDecider{}).Decide(t.Context(), questions[:1]); err == nil {
+		t.Fatal("role for the scope decider")
+	}
+}

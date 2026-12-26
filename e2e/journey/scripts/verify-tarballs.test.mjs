@@ -117,7 +117,7 @@ test("--app-packages accepts exactly what a generated app installs", async () =>
   // The release set carries packages a generated app never installs.
   assert.match(
     runVerify(releaseSetDir, "--app-packages").stderr,
-    /unexpected package @zitadel\/(cli|server)/,
+    /unexpected package @zitadel\/(auth|cli|server)/,
   );
 });
 

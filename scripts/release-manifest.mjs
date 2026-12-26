@@ -124,6 +124,33 @@ export const PUBLIC_RELEASE_PACKAGES = [
     name: "@zitadel/testing",
     dir: "packages/testing",
   },
+  // The Node auth library: an npm package like the others, on a version line
+  // of its own.
+  {
+    name: "@zitadel/auth",
+    dir: "packages/auth-node",
+    library: true,
+  },
+];
+
+// The auth libraries that are not npm packages. Each `package.json` is private
+// and only carries the version changesets gives the library
+// (scripts/release-libraries.mjs releases them).
+export const LIBRARY_RELEASE_PACKAGES = [
+  { name: "@zitadel/auth-go", dir: "packages/auth-go", kind: "go" },
+  { name: "@zitadel/auth-rust", dir: "packages/auth-rust", kind: "cargo" },
+  { name: "@zitadel/auth-php", dir: "packages/auth-php", kind: "composer" },
+];
+
+// The packages that share the server's version: the product train.
+export const PRODUCT_RELEASE_PACKAGES = PUBLIC_RELEASE_PACKAGES.filter((pkg) => !pkg.library);
+
+// The changesets `fixed` groups: the product train, then one per language.
+export const FIXED_GROUPS = [
+  PRODUCT_RELEASE_PACKAGES.map((pkg) => pkg.name),
+  ...[...PUBLIC_RELEASE_PACKAGES.filter((pkg) => pkg.library), ...LIBRARY_RELEASE_PACKAGES].map(
+    (pkg) => [pkg.name],
+  ),
 ];
 
 export const PUBLIC_PACKAGE_DIRS = PUBLIC_RELEASE_PACKAGES.map((pkg) => pkg.dir);
@@ -133,7 +160,7 @@ export const PUBLIC_PACKAGE_NAMES = PUBLIC_RELEASE_PACKAGES.map((pkg) => pkg.nam
 // depend on, not the CLI, the server or the test kit (which depends on the
 // CLI). The contributor CLI wrapper (scripts/run-cli.mjs) publishes only
 // these, from their cached dev builds, to its local registry.
-export const APP_RELEASE_PACKAGES = PUBLIC_RELEASE_PACKAGES.filter(
+export const APP_RELEASE_PACKAGES = PRODUCT_RELEASE_PACKAGES.filter(
   (pkg) =>
     !["@zitadel/cli", "@zitadel/testing"].includes(pkg.name) &&
     !pkg.name.startsWith("@zitadel/server"),

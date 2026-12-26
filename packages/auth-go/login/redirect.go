@@ -1,0 +1,193 @@
+// Package login starts and finishes a login, without a web server.
+package login
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+
+	"go.zitadel.com/auth/authorize"
+	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/session"
+)
+
+// ZitadelRedirect is a location, relative allowed, and the cookies to set.
+type ZitadelRedirect struct {
+	Location *url.URL
+	Cookies  []*http.Cookie
+}
+
+// ZitadelLoginResult is the result of a finished login.
+type ZitadelLoginResult struct {
+	Session  session.ZitadelUserSession
+	Cookies  []*http.Cookie
+	ReturnTo *url.URL
+}
+
+// ZitadelPrompt says what the login page must ask.
+type ZitadelPrompt string
+
+// PromptLogin asks to log in again.
+func PromptLogin() ZitadelPrompt { return "login" }
+
+// PromptSelectAccount lets the user pick an account.
+func PromptSelectAccount() ZitadelPrompt { return "select_account" }
+
+// PromptConsent asks for consent again.
+func PromptConsent() ZitadelPrompt { return "consent" }
+
+// PromptCreate opens the registration form.
+func PromptCreate() ZitadelPrompt { return "create" }
+
+// PromptNone allows no page at all.
+func PromptNone() ZitadelPrompt { return "none" }
+
+// ZitadelLoginStartOptions are the choices of one login.
+type ZitadelLoginStartOptions struct {
+	// ReturnTo is a path of this application.
+	ReturnTo  string
+	Scopes    []identifier.ZitadelScope
+	Team      identifier.ZitadelTeamID
+	LoginHint string
+	IdpHint   identifier.ZitadelIdpID
+	UILocales []string
+	Prompt    ZitadelPrompt
+	Assurance authorize.ZitadelAssurance
+	// Resources are the APIs that the login is for.
+	Resources []identifier.ZitadelResourceURL
+	// Projects names the ZITADEL v4 project of each resource.
+	Projects map[identifier.ZitadelResourceURL]identifier.ZitadelProjectID
+	// Previous are the cookies of the request, so that the logins of other
+	// browser tabs stay valid.
+	Previous []*http.Cookie
+}
+
+// ZitadelReturnTo is an address that is on the same site.
+type ZitadelReturnTo struct{ url *url.URL }
+
+// URL returns a copy of the address.
+func (r ZitadelReturnTo) URL() *url.URL {
+	u := *r.url
+	return &u
+}
+
+// ParseReturnTo accepts a path of this site, or an address with the same origin
+// as the application. It refuses every form that a browser could read as
+// another site.
+func ParseReturnTo(value string, origin *url.URL) (ZitadelReturnTo, bool) {
+	if value == "" || strings.ContainsFunc(value, func(r rune) bool { return unicode.IsControl(r) || r == '\\' }) ||
+		value != strings.TrimSpace(value) {
+		return ZitadelReturnTo{}, false
+	}
+	u, err := url.Parse(value)
+	if err != nil || u.User != nil || u.Opaque != "" {
+		return ZitadelReturnTo{}, false
+	}
+	if u.Scheme != "" || u.Host != "" {
+		if origin == nil || u.Scheme != origin.Scheme || !strings.EqualFold(u.Host, origin.Host) {
+			return ZitadelReturnTo{}, false
+		}
+		u.Scheme, u.Host = "", ""
+	}
+	if !strings.HasPrefix(u.Path, "/") || strings.HasPrefix(u.Path, "//") || strings.HasPrefix(u.Path, `/\`) {
+		return ZitadelReturnTo{}, false
+	}
+	return ZitadelReturnTo{url: u}, true
+}
+
+// ZitadelLoginAttempt is the record of one login.
+type ZitadelLoginAttempt struct {
+	State     string                     `json:"state"`
+	Nonce     string                     `json:"nonce"`
+	Verifier  string                     `json:"verifier"`
+	ReturnTo  string                     `json:"return_to"`
+	CreatedAt int64                      `json:"created_at"`
+	Team      identifier.ZitadelTeamID   `json:"team,omitempty"`
+	Assurance authorize.ZitadelAssurance `json:"assurance"`
+	// Scopes are the scopes of the login. A server does not repeat them in its
+	// answer when it grants all of them (RFC 6749 section 5.1).
+	Scopes []identifier.ZitadelScope `json:"scopes,omitempty"`
+	// Resources are the APIs that the login asked for, and Projects their
+	// ZITADEL v4 projects. The session keeps both.
+	Resources []identifier.ZitadelResourceURL                               `json:"resources,omitempty"`
+	Projects  map[identifier.ZitadelResourceURL]identifier.ZitadelProjectID `json:"projects,omitempty"`
+}
+
+// AttemptName is the cookie of the login attempts over https.
+const AttemptName = "__Host-zitadel-attempt"
+
+const (
+	attemptLife    = 10 * time.Minute
+	maxAttempts    = 5
+	attemptPurpose = "attempt"
+)
+
+// ZitadelAttemptCookie keeps up to five login attempts in one sealed cookie.
+type ZitadelAttemptCookie struct {
+	sealer credential.ZitadelSealer
+	clock  func() time.Time
+	secure bool
+}
+
+// NewAttemptCookie needs the sealer and the clock. With insecure the cookie has
+// no __Host- prefix, for http on a loopback address only.
+func NewAttemptCookie(sealer credential.ZitadelSealer, clock func() time.Time, insecure bool) (*ZitadelAttemptCookie, error) {
+	if sealer.IsZero() {
+		return nil, failure.ConfigInvalid("secrets")
+	}
+	return &ZitadelAttemptCookie{sealer: sealer, clock: clock, secure: !insecure}, nil
+}
+
+// Name is the name of the cookie.
+func (c *ZitadelAttemptCookie) Name() string {
+	if c.secure {
+		return AttemptName
+	}
+	return strings.TrimPrefix(AttemptName, "__Host-")
+}
+
+// Read returns the attempts that are still valid.
+func (c *ZitadelAttemptCookie) Read(cookies []*http.Cookie) []ZitadelLoginAttempt {
+	for _, cookie := range cookies {
+		if cookie.Name != c.Name() {
+			continue
+		}
+		raw, err := c.sealer.Open(attemptPurpose, cookie.Value)
+		var list []ZitadelLoginAttempt
+		if err != nil || json.Unmarshal(raw, &list) != nil {
+			return nil
+		}
+		now := c.clock()
+		return slices.DeleteFunc(list, func(a ZitadelLoginAttempt) bool {
+			return !now.Before(time.Unix(a.CreatedAt, 0).Add(attemptLife))
+		})
+	}
+	return nil
+}
+
+// Write seals the newest attempts. An empty list clears the cookie.
+func (c *ZitadelAttemptCookie) Write(list []ZitadelLoginAttempt) (*http.Cookie, error) {
+	cookie := &http.Cookie{Name: c.Name(), Path: "/", HttpOnly: true, Secure: c.secure, SameSite: http.SameSiteLaxMode, MaxAge: -1}
+	// Older attempts are dropped until the cookie fits the browser limit.
+	for list = list[max(0, len(list)-maxAttempts):]; len(list) > 0; list = list[1:] {
+		raw, err := json.Marshal(list)
+		if err != nil {
+			return nil, failure.New(failure.CodeSessionTooLarge, failure.Cause(err))
+		}
+		value, err := c.sealer.Seal(attemptPurpose, raw)
+		if err != nil {
+			return nil, err
+		}
+		if len(value) <= 4000 {
+			cookie.Value, cookie.MaxAge = value, int(attemptLife/time.Second)
+			return cookie, nil
+		}
+	}
+	return cookie, nil
+}

@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.lib.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "isolatedDeclarations": false,
+    "exactOptionalPropertyTypes": false,
+    "types": ["node", "vitest/globals"],
+    "paths": {
+      "@zitadel/auth": ["./src/index.ts"],
+      "@zitadel/auth/*": ["./src/*/index.ts"]
+    }
+  },
+  "include": ["*.config.ts", "src/**/*.ts", "test/**/*.ts", "spec/**/*.ts", "examples/*/src/*.ts"]
+}

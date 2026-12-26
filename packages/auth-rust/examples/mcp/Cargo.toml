@@ -1,0 +1,18 @@
+[package]
+name = "zitadel-auth-example-mcp"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+zitadel-auth = { path = "../..", features = ["axum", "mcp"] }
+rmcp = { version = "3", default-features = false, features = [
+    "server",
+    "macros",
+    "transport-streamable-http-server",
+] }
+tower-layer = "0.3"
+http = "1"

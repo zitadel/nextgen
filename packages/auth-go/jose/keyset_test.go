@@ -1,0 +1,126 @@
+package jose_test
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"testing"
+	"time"
+
+	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/jose"
+	"go.zitadel.com/auth/port"
+)
+
+func TestKeySetCachesAndLimitsRequests(t *testing.T) {
+	t.Parallel()
+	signer, _ := jose.FromCryptoSigner(ecKey(t), jose.ES256, "k1")
+	jwk, err := jose.MarshalJWK(signer.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{json.RawMessage(jwk), json.RawMessage(`{"kty":"new"}`)}})
+	}))
+	defer server.Close()
+	address, _ := url.Parse(server.URL)
+	now := time.Unix(1000, 0)
+	clock := func() time.Time { return now }
+	set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(clock, 0), clock)
+	get := func(id identifier.ZitadelKeyID) error {
+		_, err := set.Keys(t.Context(), id, jose.ES256)
+		return err
+	}
+	for range 3 {
+		if err := get("k1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 3 {
+		if err := get("unknown"); !errors.Is(err, failure.CodeTokenInvalid) {
+			t.Fatal(err)
+		}
+	}
+	if calls > 2 {
+		t.Fatal("calls", calls)
+	}
+	now = now.Add(11 * time.Minute)
+	before := calls
+	if err := get("k1"); err != nil || calls != before+1 {
+		t.Fatal("no refresh", calls, err)
+	}
+}
+
+func TestKeySetUnavailable(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(500) }))
+	defer server.Close()
+	address, _ := url.Parse(server.URL)
+	set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(time.Now, 0), time.Now)
+	if _, err := set.Keys(t.Context(), "k", jose.ES256); !errors.Is(err, failure.CodeServerUnavailable) {
+		t.Fatal(err)
+	}
+}
+
+func TestFixedKeySet(t *testing.T) {
+	t.Parallel()
+	set := jose.NewFixedKeySet(jose.ZitadelPublicKey{KeyID: "a", Algorithm: jose.ES256})
+	if _, err := set.Keys(t.Context(), "a", jose.ES256); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := set.Keys(t.Context(), "a", jose.RS256); !errors.Is(err, failure.CodeTokenInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestKeySetLoad(t *testing.T) {
+	t.Parallel()
+	missing, _ := url.Parse("http://127.0.0.1:1/keys")
+	set := jose.NewKeySet(http.DefaultClient, missing, port.NewMemoryCache(time.Now, 10), time.Now)
+	if err := set.Load(t.Context()); !errors.Is(err, failure.CodeServerUnavailable) {
+		t.Fatal(err)
+	}
+}
+
+// A process that starts with the keys of the shared cache still fetches when a
+// token names a new key.
+func TestKeySetFetchesARotatedKeyAfterTheSharedCache(t *testing.T) {
+	t.Parallel()
+	jwk := func(id identifier.ZitadelKeyID) json.RawMessage {
+		signer, _ := jose.FromCryptoSigner(ecKey(t), jose.ES256, id)
+		raw, err := jose.MarshalJWK(signer.PublicKey())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	served := []any{jwk("old")}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": served})
+	}))
+	defer server.Close()
+	address, _ := url.Parse(server.URL)
+	clock := func() time.Time { return time.Unix(1000, 0) }
+	for name, first := range map[string][]identifier.ZitadelKeyID{
+		"the new key first":  {"new"},
+		"a cached key first": {"old", "new"},
+	} {
+		shared := port.NewMemoryCache(clock, 10)
+		served = []any{jwk("old")}
+		if err := jose.NewKeySet(server.Client(), address, shared, clock).Load(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		served = []any{jwk("new")}
+		set := jose.NewKeySet(server.Client(), address, shared, clock)
+		for _, id := range first {
+			if _, err := set.Keys(t.Context(), id, jose.ES256); err != nil {
+				t.Error(name, id, err)
+			}
+		}
+	}
+}

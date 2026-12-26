@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zitadel\Auth\Logout;
+
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Zitadel\Auth\Failure\ZitadelAuthException;
+use Zitadel\Auth\Failure\ZitadelProblem;
+use Zitadel\Auth\Failure\ZitadelTemporaryException;
+use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
+use Zitadel\Auth\Identifier\ZitadelAudience;
+use Zitadel\Auth\Identifier\ZitadelClientId;
+use Zitadel\Auth\Identifier\ZitadelIssuer;
+use Zitadel\Auth\Identifier\ZitadelServerSessionId;
+use Zitadel\Auth\Identifier\ZitadelUserId;
+use Zitadel\Auth\Internal\Base64Url;
+use Zitadel\Auth\Internal\Telemetry;
+use Zitadel\Auth\Jose\ZitadelAlgorithmInterface;
+use Zitadel\Auth\Jose\ZitadelJwt;
+use Zitadel\Auth\Jose\ZitadelKeySet;
+use Zitadel\Auth\Port\ZitadelServices;
+use Zitadel\Auth\Session\ZitadelSessionIndexInterface;
+use Zitadel\Auth\Telemetry\ZitadelAttributes;
+
+/**
+ * Ends sessions when ZITADEL sends a logout message (OpenID Connect Back-Channel Logout).
+ */
+final readonly class ZitadelBackChannelReceiver implements ZitadelLogoutReceiverInterface
+{
+    private const string EVENT = 'http://schemas.openid.net/event/backchannel-logout';
+    private const int MAX_LIFE = 86_400;
+
+    /** @param list<ZitadelAlgorithmInterface> $algorithms */
+    public function __construct(
+        private ZitadelServices $services,
+        private ZitadelKeySet $keys,
+        private ZitadelSessionIndexInterface $index,
+        private ZitadelIssuer $issuer,
+        private ZitadelClientId $clientId,
+        private array $algorithms,
+        private int $leeway = 60,
+    ) {}
+
+    #[\Override]
+    public function receive(ServerRequestInterface $request): ResponseInterface
+    {
+        $responses = $this->services->http->responseFactory;
+        if ($request->getMethod() !== 'POST') {
+            return $responses->createResponse(405)->withHeader('Allow', 'POST')->withHeader('Cache-Control', 'no-store');
+        }
+        try {
+            $this->apply($request);
+        } catch (ZitadelAuthException $e) {
+            $this->services->logger->warning('A logout message was refused.', ['code' => $e->errorCode->value]);
+            // A temporary failure is not the fault of the message, so ZITADEL may try again.
+            $status = $e instanceof ZitadelTemporaryException ? 503 : 400;
+
+            return new ZitadelProblem('about:blank', 'logout failed', $status)
+                ->toResponse($responses, $this->services->http->streamFactory)
+                ->withHeader('Cache-Control', 'no-store');
+        }
+
+        return $responses->createResponse(200)->withHeader('Cache-Control', 'no-store');
+    }
+
+    private function apply(ServerRequestInterface $request): void
+    {
+        Telemetry::span(ZitadelAttributes::SPAN_LOGOUT_RECEIVE, [ZitadelAttributes::LOGOUT_KIND => 'back_channel'], function () use ($request): void {
+            $this->applyTraced($request);
+        });
+    }
+
+    private function applyTraced(ServerRequestInterface $request): void
+    {
+        $body = $request->getParsedBody();
+        $token = is_array($body) ? ($body['logout_token'] ?? null) : null;
+        if ($token === null) {
+            parse_str((string) $request->getBody(), $form);
+            $token = $form['logout_token'] ?? null;
+        }
+        if (!is_string($token)) {
+            throw new ZitadelTokenInvalidException('The message has no logout token.');
+        }
+        $jwt = ZitadelJwt::parse($token);
+        $type = $jwt->header['typ'] ?? null;
+        if ($type !== null && (!is_string($type) || !in_array(strtolower($type), ['jwt', 'logout+jwt'], true))) {
+            throw new ZitadelTokenInvalidException('The logout token has the wrong type.');
+        }
+        $jwt->verify($this->keys->key($jwt->keyId()), $this->algorithms);
+        $now = $this->services->clock->now()->getTimestamp();
+        $jwt->validate($this->issuer, [new ZitadelAudience($this->clientId->value)], $now, leeway: $this->leeway);
+        $claims = $jwt->claims;
+        $events = $claims->map('events') ?? [];
+        $subject = $claims->string('sub');
+        $session = $claims->string('sid');
+        $id = $claims->string('jti');
+        if (
+            !is_array($events[self::EVENT] ?? null) || $claims->get('nonce') !== null || $claims->time('iat') === null
+            || $id === null || ($subject === null && $session === null)
+        ) {
+            throw new ZitadelTokenInvalidException('The token is not a logout token.');
+        }
+        $life = min(self::MAX_LIFE, max(1, (int) $claims->time('exp') - $now + $this->leeway));
+        $key = 'zitadel:replay:logout:' . Base64Url::encode(hash('sha256', $id, true));
+        $used = $this->services->cache->get($key) !== null;
+        Telemetry::lookup('replay', $used);
+        if ($used) {
+            throw new ZitadelTokenInvalidException('The logout token was used before.');
+        }
+        new ZitadelLogoutTarget(
+            $subject === null || $subject === '' ? null : new ZitadelUserId($subject),
+            $session === null || $session === '' ? null : new ZitadelServerSessionId($session),
+        )->end($this->index);
+        // Marked after the delete, so that a failed delete can be sent again.
+        $this->services->cache->put($key, '1', $life);
+    }
+}

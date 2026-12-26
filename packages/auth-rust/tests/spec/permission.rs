@@ -1,0 +1,45 @@
+use axum::Router;
+use axum::http::StatusCode;
+use axum::routing::get;
+use zitadel_auth::auth::ZitadelAuth;
+use zitadel_auth::dialect::ZitadelPrincipal;
+use zitadel_auth::guard::ZitadelGuardExt as _;
+use zitadel_auth::permission::ZitadelSubject;
+
+use crate::fixture::app;
+
+async fn answers(auth: ZitadelAuth, who: ZitadelPrincipal) -> StatusCode {
+    let role = |name: &str| ZitadelSubject::Role(name.parse().unwrap());
+    let admin = auth.can(&who, role("admin")).await.unwrap();
+    let owner = auth.can(&who, role("owner")).await.unwrap();
+    if admin.allowed && !owner.allowed {
+        StatusCode::OK
+    } else {
+        StatusCode::INTERNAL_SERVER_ERROR
+    }
+}
+
+#[tokio::test]
+async fn the_roles_of_a_token_answer_questions() {
+    let mut app = app("zitadel").await;
+    let auth = app.auth.clone();
+    let guard = app.auth.guards().login().unwrap().into_layer();
+    let can = get(move |who: ZitadelPrincipal| answers(auth.clone(), who));
+    app.serve(Router::new().route("/can", can.route_layer(guard)));
+
+    let response = app.get("/can").await;
+
+    assert_eq!(response.status(), 200);
+}
+
+#[tokio::test]
+async fn a_route_of_a_missing_role_is_forbidden() {
+    let mut app = app("zitadel").await;
+    let owner = ZitadelSubject::Role("owner".parse().unwrap());
+    let guard = app.auth.guards().permission(owner).unwrap();
+    app.serve(Router::new().route("/owner", get(async || "").route_layer(guard.into_layer())));
+
+    let response = app.get("/owner").await;
+
+    assert_eq!(response.status(), 403);
+}

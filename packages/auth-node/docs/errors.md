@@ -1,0 +1,43 @@
+# Errors
+
+Each failure is a `ZitadelAuthError` with a stable `code`. The message holds no secret.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+
+declare const auth: ZitadelAuth;
+import { ZitadelAuthError } from "@zitadel/auth";
+
+try {
+  await auth.ready();
+} catch (error) {
+  if (ZitadelAuthError.is(error, "server_unavailable")) {
+    console.log("Try again later");
+  }
+}
+```
+
+| Code | Meaning |
+| --- | --- |
+| `assurance_required` | The login is not strong or recent enough |
+| `callback_invalid` | The answer of the login does not match the attempt |
+| `config_invalid` | A setting is missing or wrong. `details.field` names it |
+| `credential_failed` | The application cannot prove who it is |
+| `issuer_mismatch` | The server names another issuer |
+| `issuer_not_allowed` | The issuer is not in the allowed list |
+| `login_refused` | The login did not succeed |
+| `login_required` | The user must log in |
+| `permission_missing` | The caller lacks a role, scope, or action |
+| `proof_invalid` | The request proof is wrong or missing |
+| `proof_repeated` | A proof came twice |
+| `renewal_refused` | The server did not renew the session |
+| `server_refused` | The server refused a request |
+| `server_unavailable` | The server does not answer. It is temporary |
+| `session_too_large` | The session does not fit into cookies |
+| `store_unavailable` | A store or cache fails |
+| `token_expired` | The token is too old |
+| `token_invalid` | The token is wrong |
+| `try_again` | Another process is busy with the same work |
+| `webhook_invalid` | The webhook call is wrong, old, or repeated |
+
+Telemetry: `instrument` of `@zitadel/auth/telemetry` records OpenTelemetry spans and metrics. The package `@opentelemetry/api` is optional.

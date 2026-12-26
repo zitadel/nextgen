@@ -37,6 +37,7 @@
         "@zitadel/sdk-qwik-router#build",
         "@zitadel/sdk-tanstack-start#build",
         "@zitadel/testing#build",
+        "@zitadel/auth#build",
         "@zitadel/server-linux-x64#build-binary",
         "@zitadel/server-linux-arm64#build-binary",
         "@zitadel/server-darwin-x64#build-binary",

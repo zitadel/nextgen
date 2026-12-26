@@ -1,0 +1,178 @@
+package proof_test
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"go.zitadel.com/auth/identifier"
+	"io"
+	"math/big"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	jose4 "github.com/go-jose/go-jose/v4"
+	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/vectors"
+	"go.zitadel.com/auth/jose"
+	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/proof"
+)
+
+func signer(t *testing.T) jose.ZitadelSigner {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := jose.FromCryptoSigner(key, jose.ES256, "agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestSignature(t *testing.T) {
+	t.Parallel()
+	key := signer(t)
+	now := time.Unix(1000, 0)
+	clock := func() time.Time { return now }
+	sender, err := proof.NewHTTPSignatureSender(key, proof.WithTag("agent-order"), proof.WithSenderClock(clock))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, clock,
+		proof.WithReplayGuard(proof.NewReplayGuard(port.NewMemoryCache(clock, 10))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _ := credential.NewAccessToken("at")
+	signed := func() *http.Request {
+		r, _ := http.NewRequest(http.MethodPost, "https://shop.example.com/orders?a=1", strings.NewReader(`{"n":1}`))
+		out, err := sender.Prove(r, &token, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	// The server sees the same request with a relative URL.
+	served := func(change func(*http.Request)) *http.Request {
+		out := signed()
+		data, _ := io.ReadAll(out.Body)
+		r := httptest.NewRequest(out.Method, "https://shop.example.com/orders?a=1", strings.NewReader(string(data)))
+		r.Header = out.Header
+		change(r)
+		return r
+	}
+	good := served(func(*http.Request) {})
+	if _, err := checker.Check(good, nil); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := io.ReadAll(good.Body); string(data) != `{"n":1}` {
+		t.Fatal("body consumed")
+	}
+	if _, err := checker.Check(served(func(r *http.Request) { r.Header = good.Header }), nil); !errors.Is(err, failure.CodeProofRepeated) {
+		t.Fatal("replay", err)
+	}
+	now = now.Add(time.Second)
+	for name, change := range map[string]func(*http.Request){
+		"method": func(r *http.Request) { r.Method = http.MethodPut },
+		"host":   func(r *http.Request) { r.Host = "evil.example.com" },
+		"query":  func(r *http.Request) { r.URL.RawQuery = "a=2" },
+		"token":  func(r *http.Request) { r.Header.Set("Authorization", "Bearer other") },
+		"body":   func(r *http.Request) { r.Body = io.NopCloser(strings.NewReader(`{"n":2}`)) },
+		"digest": func(r *http.Request) { r.Header.Del("Content-Digest") },
+	} {
+		if _, err := checker.Check(served(change), nil); !errors.Is(err, failure.CodeProofInvalid) {
+			t.Error(name, err)
+		}
+	}
+	late := served(func(*http.Request) {})
+	now = now.Add(2 * time.Minute)
+	if _, err := checker.Check(late, nil); !errors.Is(err, failure.CodeProofInvalid) {
+		t.Fatal("old", err)
+	}
+	if _, err := checker.Check(httptest.NewRequest(http.MethodGet, "/", nil), nil); !errors.Is(err, failure.CodeProofInvalid) {
+		t.Fatal(err)
+	}
+}
+
+func TestSignatureVectors(t *testing.T) {
+	t.Parallel()
+	var v struct {
+		Now, MaxAgeSeconds int64
+		JWKS               jose4.JSONWebKeySet
+		Cases              []struct {
+			Name, Method, URL, Body string
+			Headers                 map[string]string
+			Valid                   bool
+		}
+	}
+	vectors.Load(t, "http_signature.json", &v)
+	var keys []jose.ZitadelPublicKey
+	for _, k := range v.JWKS.Keys {
+		keys = append(keys, jose.ZitadelPublicKey{Key: k.Key, Algorithm: k.Algorithm, KeyID: identifier.ZitadelKeyID(k.KeyID)})
+	}
+	checker, err := proof.NewHTTPSignatureChecker(keys, func() time.Time { return time.Unix(v.Now, 0) },
+		proof.WithMaxAge(time.Duration(v.MaxAgeSeconds)*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range v.Cases {
+		r, err := http.NewRequest(c.Method, c.URL, strings.NewReader(c.Body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Body == "" {
+			r.Body = nil
+		}
+		for name, value := range c.Headers {
+			r.Header.Set(name, value)
+		}
+		if _, err := checker.Check(r, nil); (err == nil) != c.Valid {
+			t.Error(c.Name, err)
+		}
+	}
+}
+
+// An ECDSA signature has a second valid form, so the replay key is the signed
+// data and not the signature.
+func TestASecondFormOfTheSignatureIsStillAReplay(t *testing.T) {
+	t.Parallel()
+	key := signer(t)
+	clock := func() time.Time { return time.Unix(1000, 0) }
+	sender, err := proof.NewHTTPSignatureSender(key, proof.WithSenderClock(clock))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checker, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{key.PublicKey()}, clock,
+		proof.WithReplayGuard(proof.NewReplayGuard(port.NewMemoryCache(clock, 10))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := http.NewRequest(http.MethodGet, "https://shop.example.com/orders", nil)
+	token, _ := credential.NewAccessToken("at")
+	out, err := sender.Prove(r, &token, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checker.Check(out, nil); err != nil {
+		t.Fatal(err)
+	}
+	label, encoded, _ := strings.Cut(out.Header.Get("Signature"), "=:")
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSuffix(encoded, ":"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := new(big.Int).Sub(elliptic.P256().Params().N, new(big.Int).SetBytes(raw[32:]))
+	other.FillBytes(raw[32:])
+	out.Header.Set("Signature", label+"=:"+base64.StdEncoding.EncodeToString(raw)+":")
+	if _, err := checker.Check(out, nil); !errors.Is(err, failure.CodeProofRepeated) {
+		t.Fatal(err)
+	}
+}

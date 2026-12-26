@@ -1,0 +1,397 @@
+package auth
+
+import (
+	"context"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"go.zitadel.com/auth/config"
+	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/dialect"
+	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/grant"
+	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/wire"
+	"go.zitadel.com/auth/jose"
+	"go.zitadel.com/auth/login"
+	"go.zitadel.com/auth/logout"
+	"go.zitadel.com/auth/metadata"
+	"go.zitadel.com/auth/middleware"
+	"go.zitadel.com/auth/permission"
+	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/proxy"
+	"go.zitadel.com/auth/resource"
+	"go.zitadel.com/auth/session"
+	"go.zitadel.com/auth/token"
+)
+
+// The paths that Routes serves.
+const (
+	LoginPath             = "/auth/login"
+	LogoutPath            = "/auth/logout"
+	LogoutReturnPath      = "/auth/logout/callback"
+	BackChannelLogoutPath = "/auth/backchannel-logout"
+	defaultCallbackPath   = "/auth/callback"
+)
+
+// ZitadelAuth is the library for one application.
+type ZitadelAuth struct {
+	config       config.ZitadelAuthConfig
+	parts        ZitadelParts
+	server       *metadata.ZitadelServerMetadata
+	discovery    *metadata.ZitadelDiscovery
+	signingKeys  []jose.ZitadelPublicKey
+	privateHosts []netip.Prefix
+
+	tokenClient *grant.ZitadelTokenClient
+	login       *login.ZitadelLogin
+	logout      *logout.ZitadelLogout
+	sessions    *session.ZitadelSessions
+	tokens      *token.ZitadelTokens
+	guards      *guard.ZitadelGuards
+	routes      http.Handler
+	defaults    guard.ZitadelGuard
+
+	mu   sync.Mutex
+	keys *jose.ZitadelKeySet
+	url  string
+}
+
+func loopbackHTTP(u *url.URL) bool { return u.Scheme == "http" && wire.Loopback(u.Hostname()) }
+
+// New checks the settings and builds all parts. It makes no network call.
+func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, error) {
+	cfg, err := cfg.WithDefaults()
+	if err != nil {
+		return nil, err
+	}
+	var s settings
+	for _, o := range opts {
+		o(&s)
+	}
+	if s.parts.Services.Timeout == 0 {
+		s.parts.Services.Timeout = cfg.Timeout
+	}
+	s.parts.Services = s.parts.Services.WithDefaults()
+	if s.parts.Dialect == nil {
+		s.parts.Dialect = dialect.NewV4()
+	}
+	if s.parts.Algorithms == nil {
+		s.parts.Algorithms = jose.StandardAlgorithms()
+	}
+	if s.parts.Credential == nil {
+		s.parts.Credential = credential.NewPublicCredential()
+		if !cfg.ClientSecret.IsZero() {
+			if s.parts.Credential, err = credential.NewSecretCredential("", cfg.ClientSecret); err != nil {
+				return nil, err
+			}
+		}
+	} else if !cfg.ClientSecret.IsZero() {
+		return nil, failure.ConfigInvalid("clientSecret")
+	}
+
+	var sealer credential.ZitadelSealer
+	if len(cfg.Secrets) > 0 {
+		if sealer, err = credential.NewSealer(cfg.Secrets); err != nil {
+			return nil, err
+		}
+	}
+	var app *url.URL
+	insecure := false
+	if cfg.RedirectURL != "" {
+		app, err = url.Parse(cfg.RedirectURL)
+		if err != nil || !wire.Secure(app) || app.Fragment != "" {
+			return nil, failure.ConfigInvalid("redirectUrl")
+		}
+		insecure = loopbackHTTP(app)
+	}
+	var cookieOptions []session.ZitadelCookieOption
+	if insecure {
+		cookieOptions = append(cookieOptions, session.Insecure())
+	}
+	web := app != nil && !sealer.IsZero()
+	issuer, err := url.Parse(string(cfg.Issuer))
+	if err != nil {
+		return nil, failure.ConfigInvalid("issuer")
+	}
+	switch source := s.parts.SessionSource.(type) {
+	case nil:
+		if web {
+			if s.parts.SessionSource, err = session.NewCookie(sealer, cfg.Lifetime, s.parts.Services.Clock, cookieOptions...); err != nil {
+				return nil, err
+			}
+		}
+	case *session.ZitadelHostedSession:
+		s.parts.SessionSource = source.ForServer(issuer, insecure)
+	}
+	s.parts.Issuer = cfg.Issuer
+	for _, decorate := range s.decorators {
+		if decorate == nil {
+			return nil, failure.ConfigInvalid("decorator")
+		}
+		s.parts = decorate(s.parts)
+	}
+
+	a := &ZitadelAuth{config: cfg, parts: s.parts, server: s.server, signingKeys: s.signingKeys, privateHosts: s.privateHosts}
+	services := a.parts.Services
+	a.discovery = metadata.NewDiscovery(services.HTTPClient, services.Cache, services.Clock).Observed(services.Observer)
+	a.tokenClient = grant.NewTokenClient(services, a.Metadata, a.parts.Credential, cfg.ClientID)
+	renewer := grant.NewTokenRenewer(a.tokenClient, sealer, services)
+	var resourceLogin func(identifier.ZitadelResourceURL) *url.URL
+	if web {
+		resourceLogin = func(resource identifier.ZitadelResourceURL) *url.URL {
+			return &url.URL{Path: LoginPath, RawQuery: url.Values{"resource": {string(resource)}}.Encode()}
+		}
+	}
+	a.tokens = token.NewTokens(token.ZitadelTokensParts{
+		LoginURL: resourceLogin,
+		Dialect:  a.parts.Dialect,
+		Services: services, Tokens: a.tokenClient, Renewer: renewer, Sealer: sealer, ClientID: cfg.ClientID, Proof: s.proofSender,
+		ProjectScopes: func(projects []identifier.ZitadelProjectID) []identifier.ZitadelScope {
+			return a.parts.Dialect.Scopes("", "", projects)
+		},
+	})
+
+	var attempts *login.ZitadelAttemptCookie
+	if web {
+		if attempts, err = login.NewAttemptCookie(sealer, services.Clock, insecure); err != nil {
+			return nil, err
+		}
+	}
+	a.login = login.NewLogin(login.ZitadelLoginParts{
+		Config: cfg, Services: services, Tokens: a.tokenClient, Keys: a.KeySet, Algorithms: a.parts.Algorithms,
+		Dialect: a.parts.Dialect, Attempts: attempts, Sessions: a.parts.SessionSource,
+		Steps: a.parts.AuthorizeSteps, Hooks: a.parts.LoginHooks,
+	})
+	returnURL := ""
+	if app != nil {
+		returnURL = app.Scheme + "://" + app.Host + LogoutReturnPath
+	}
+	a.logout = logout.NewLogout(logout.ZitadelLogoutParts{
+		Services: services, Tokens: a.tokenClient, Sessions: a.parts.SessionSource, Keys: a.KeySet,
+		ClientID: cfg.ClientID, ReturnURL: returnURL, DefaultReturnTo: cfg.DefaultReturnTo, Sealer: sealer,
+		Algorithms: a.parts.Algorithms, Leeway: cfg.Leeway, Insecure: insecure,
+	})
+
+	var loginURL func(identifier.ZitadelTeamID) *url.URL
+	if web {
+		loginURL = func(team identifier.ZitadelTeamID) *url.URL {
+			return &url.URL{Path: LoginPath, RawQuery: url.Values{"team": {string(team)}}.Encode()}
+		}
+	}
+	var guardLogin *login.ZitadelLogin
+	if web {
+		guardLogin = a.login
+	}
+	var sessionRenewer *grant.ZitadelTokenRenewer
+	if !sealer.IsZero() {
+		sessionRenewer = renewer
+	}
+	if a.parts.SessionSource != nil {
+		a.sessions = session.NewSessions(a.parts.SessionSource, sessionRenewer, services.Clock, loginURL)
+	}
+	verifier := a.parts.TokenVerifier
+	if verifier == nil {
+		verifier = a.localVerifier()
+	}
+	a.guards = guard.NewGuards(guard.ZitadelGuardParts{
+		Sessions: a.sessions, Login: guardLogin, Dialect: a.parts.Dialect, Verifier: verifier,
+		Clock: services.Clock, Leeway: cfg.Leeway, MFAValues: cfg.MFAAcrValues, Observer: services.Observer, Decider: a.parts.Decider,
+	})
+	a.defaults = s.defaultGuard
+	if a.defaults == nil {
+		a.defaults = a.guards.Login()
+	}
+	if a.routes, err = a.buildRoutes(app, issuer, s.receivers); err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
+func (a *ZitadelAuth) buildRoutes(app, issuer *url.URL, receivers []receiver) (http.Handler, error) {
+	parts := middleware.ZitadelRouteParts{Receivers: map[string]logout.ZitadelLogoutReceiver{}}
+	for _, r := range receivers {
+		if _, twice := parts.Receivers[r.path]; twice {
+			return nil, failure.ConfigInvalid("logoutReceivers")
+		}
+		parts.Receivers[r.path] = r.handler
+	}
+	if len(receivers) == 0 {
+		if back, err := a.logout.BackChannel(); err == nil {
+			parts.Receivers[BackChannelLogoutPath] = back
+		}
+	}
+	if a.parts.SessionSource != nil {
+		parts.Logout = a.logout
+		parts.Routes.Logout, parts.Routes.LogoutReturn = LogoutPath, LogoutReturnPath
+	}
+	if hosted, ok := a.parts.SessionSource.(*session.ZitadelHostedSession); ok {
+		if app != nil {
+			p, err := proxy.NewHostedProxy(hosted, issuer, app, a.parts.Services.HTTPClient.Transport)
+			if err != nil {
+				return nil, err
+			}
+			parts.Proxy, parts.ProxyPath = p, proxy.Path
+		}
+	} else if app != nil && a.parts.SessionSource != nil {
+		parts.Login = a.login
+		callback := app.Path
+		if callback == "" || callback == "/" {
+			callback = defaultCallbackPath
+		}
+		parts.Routes.Login, parts.Routes.Callback = LoginPath, strings.TrimSuffix(callback, "/")
+	}
+	return middleware.NewRouteHandler(parts)
+}
+
+// Metadata returns the metadata of the server, read at the first use.
+func (a *ZitadelAuth) Metadata(ctx context.Context) (metadata.ZitadelServerMetadata, error) {
+	if a.server != nil {
+		return *a.server, nil
+	}
+	return a.discovery.Discover(ctx, a.config.Issuer)
+}
+
+// KeySet returns the keys that check the tokens of the server.
+func (a *ZitadelAuth) KeySet(ctx context.Context) (*jose.ZitadelKeySet, error) {
+	if len(a.signingKeys) > 0 {
+		return jose.NewFixedKeySet(a.signingKeys...), nil
+	}
+	server, err := a.Metadata(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if server.KeysURL == nil {
+		return nil, failure.New(failure.CodeServerRefused)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.keys == nil || a.url != server.KeysURL.String() {
+		services := a.parts.Services
+		a.keys = jose.NewKeySet(services.HTTPClient, server.KeysURL, services.Cache, services.Clock).Observed(services.Observer)
+		a.url = server.KeysURL.String()
+	}
+	return a.keys, nil
+}
+
+// Ready reads the metadata and the keys, so that a start-up check finds a wrong
+// issuer.
+func (a *ZitadelAuth) Ready(ctx context.Context) error {
+	keys, err := a.KeySet(ctx)
+	if err != nil {
+		return err
+	}
+	return keys.Load(ctx)
+}
+
+// Close releases idle connections.
+func (a *ZitadelAuth) Close(context.Context) error {
+	a.parts.Services.HTTPClient.CloseIdleConnections()
+	return nil
+}
+
+// Routes serves /auth/ and, with a hosted session, the reserved path of the web
+// components.
+func (a *ZitadelAuth) Routes() http.Handler { return a.routes }
+
+// RoutePatterns lists what Routes serves, as "METHOD path". An entry without a
+// method serves every path below it.
+func (a *ZitadelAuth) RoutePatterns() []string {
+	if h, ok := a.routes.(*middleware.ZitadelRouteHandler); ok {
+		return h.Patterns()
+	}
+	return nil
+}
+
+// Login starts and finishes logins.
+func (a *ZitadelAuth) Login() *login.ZitadelLogin { return a.login }
+
+// Logout ends sessions.
+func (a *ZitadelAuth) Logout() *logout.ZitadelLogout { return a.logout }
+
+// Sessions loads, saves and ends sessions. It is nil without web login and
+// without an own session source.
+func (a *ZitadelAuth) Sessions() *session.ZitadelSessions { return a.sessions }
+
+// SessionMiddleware keeps the session of each request. It needs a session
+// source.
+func (a *ZitadelAuth) SessionMiddleware() (*middleware.ZitadelSessionMiddleware, error) {
+	if a.sessions == nil {
+		return nil, failure.ConfigInvalid("sessionSource")
+	}
+	return middleware.NewSessionMiddleware(a.sessions, a.parts.Dialect), nil
+}
+
+// Tokens gets tokens for jobs and further APIs.
+func (a *ZitadelAuth) Tokens() *token.ZitadelTokens { return a.tokens }
+
+// TokenClient calls the token endpoint with the credential of the application.
+func (a *ZitadelAuth) TokenClient() *grant.ZitadelTokenClient { return a.tokenClient }
+
+// Guards builds guards for routes.
+func (a *ZitadelAuth) Guards() *guard.ZitadelGuards { return a.guards }
+
+// DefaultGuard is the login guard, or the guard of WithDefaultGuard.
+func (a *ZitadelAuth) DefaultGuard() guard.ZitadelGuard { return a.defaults }
+
+// Config returns the settings with their defaults.
+func (a *ZitadelAuth) Config() config.ZitadelAuthConfig { return a.config }
+
+// Services returns the shared helpers.
+func (a *ZitadelAuth) Services() port.ZitadelServices { return a.parts.Services }
+
+// Dialect reads the claims of the server.
+func (a *ZitadelAuth) Dialect() dialect.ZitadelDialect { return a.parts.Dialect }
+
+// AllowedPrivateHosts are the private networks that remote addresses can use.
+func (a *ZitadelAuth) AllowedPrivateHosts() []netip.Prefix { return slices.Clone(a.privateHosts) }
+
+func (a *ZitadelAuth) localVerifier() *resource.ZitadelLocalVerifier {
+	return resource.NewLocalVerifierFrom(a.KeySet, a.parts.Dialect, a.parts.Algorithms, a.parts.Services.Clock, a.config.Leeway).
+		Observed(a.parts.Services.Observer)
+}
+
+// Resource protects one API. Its address is the audience of its tokens.
+func (a *ZitadelAuth) Resource(address identifier.ZitadelResourceURL, opts ...resource.ZitadelResourceOption) (*resource.ZitadelProtectedResource, error) {
+	server := a.config.Issuer
+	parts := resource.ZitadelResourceParts{Issuer: server, Local: a.parts.TokenVerifier, Observer: a.parts.Services.Observer}
+	if parts.Local == nil {
+		parts.Local = a.localVerifier()
+		parts.Remote = func(cacheFor time.Duration) dialect.ZitadelTokenVerifier {
+			return resource.NewRemoteVerifier(a.tokenClient, a.parts.Dialect, a.parts.Services, cacheFor, a.config.Leeway)
+		}
+	} else {
+		parts.Remote = func(time.Duration) dialect.ZitadelTokenVerifier { return a.parts.TokenVerifier }
+	}
+	return resource.NewProtectedResource(parts, address, opts...)
+}
+
+// Can answers one question about a caller.
+func (a *ZitadelAuth) Can(ctx context.Context, p dialect.ZitadelPrincipal, subject permission.ZitadelSubject, opts ...permission.ZitadelQuestionOption) (permission.ZitadelAnswer, error) {
+	q := permission.ZitadelQuestion{Principal: p, Subject: subject}
+	for _, o := range opts {
+		o(&q)
+	}
+	answers, err := permission.Decide(ctx, a.parts.Decider, []permission.ZitadelQuestion{q})
+	return answers[0], err
+}
+
+// CanAll answers the same question for many objects, in the same order.
+func (a *ZitadelAuth) CanAll(ctx context.Context, p dialect.ZitadelPrincipal, subject permission.ZitadelSubject, objects []permission.ZitadelObjectRef) ([]permission.ZitadelAnswer, error) {
+	questions := make([]permission.ZitadelQuestion, len(objects))
+	for i := range objects {
+		object := objects[i]
+		questions[i] = permission.ZitadelQuestion{Principal: p, Subject: subject, Object: &object}
+	}
+	return permission.Decide(ctx, a.parts.Decider, questions)
+}
+
+// Parts returns the replaceable parts, for packages that build further helpers
+// on them.
+func (a *ZitadelAuth) Parts() ZitadelParts { return a.parts }

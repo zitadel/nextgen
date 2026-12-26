@@ -1,0 +1,23 @@
+{
+  "alias": "zitadel-auth",
+  "client": {
+    "client_id": "conformance-client",
+    "client_secret": "conformance-client-secret-0123456789",
+    "redirect_uri": "http://localhost:3000/auth/callback",
+    "post_logout_redirect_uri": "http://localhost:3000/auth/logout/callback",
+    "backchannel_logout_uri": "http://localhost:3000/auth/backchannel-logout",
+    "request_type": "plain_http_request"
+  },
+  "variant": {
+    "client_auth_type": "client_secret_basic",
+    "response_type": "code",
+    "response_mode": "default",
+    "request_type": "plain_http_request",
+    "client_registration": "static_client"
+  },
+  "plans": [
+    "oidcc-client-basic-certification-test-plan",
+    "oidcc-client-rp-initiated-logout-rp-basic",
+    "oidcc-client-back-channel-logout-rp-basic"
+  ]
+}

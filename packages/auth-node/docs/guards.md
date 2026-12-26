@@ -1,0 +1,42 @@
+# Guards
+
+A guard decides about one request: proceed, redirect, or refuse. `wrap` puts a guard before a handler.
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+
+declare const auth: ZitadelAuth;
+import { wrap } from "@zitadel/auth/guard";
+import { ZitadelRole } from "@zitadel/auth/identifier";
+
+const admin = wrap(
+  auth.guards.role(ZitadelRole.from("admin")),
+  async (_request, { principal }) => Response.json(principal),
+);
+
+export default admin;
+```
+
+| Guard | Proceeds when |
+| --- | --- |
+| `login()` | the request has a session |
+| `reject(options)` | the request has a session or a token. It never redirects |
+| `role`, `scope`, `permission` | the caller holds the role, scope, or action |
+| `assurance` | the login is strong or recent enough |
+| `actor()` | someone acts for the user |
+
+A service token passes a guard only with `callers: ["service"]` and an expectation.
+
+## Ask for a stronger login
+
+```ts
+import type { ZitadelAuth } from "@zitadel/auth";
+
+declare const auth: ZitadelAuth;
+
+export const pay = auth.guards.stepUp({ mfa: true, maxAgeSeconds: 300 });
+// For an API, name its guard. The caller then gets a challenge instead of a login page.
+export const payApi = auth.guards.stepUp({ mfa: true }, auth.guards.reject());
+```
+
+A page is sent to a new login. An API answers 401 with `insufficient_user_authentication` (RFC 9470).

@@ -1,0 +1,7 @@
+{
+  "name": "@zitadel/auth-php",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Login and API protection with ZITADEL for PHP.",
+  "license": "MIT"
+}

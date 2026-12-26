@@ -1,0 +1,118 @@
+// The Go code of README.md and SKILL.md must compile, and the README must name
+// every option and variable.
+package examples_test
+
+import (
+	"go/ast"
+	"go/importer"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+
+	_ "github.com/gin-gonic/gin"
+
+	_ "go.zitadel.com/auth/ginauth"
+	_ "go.zitadel.com/auth/otelauth"
+)
+
+// context is what a snippet can use without declaring it.
+const context = `func _(t *testing.T, ctx context.Context, w http.ResponseWriter, r *http.Request, mux *http.ServeMux,
+	handler http.Handler, cfg config.ZitadelAuthConfig, a *auth.ZitadelAuth, err error, signer jose.ZitadelSigner,
+	senderKeys []jose.ZitadelPublicKey, projectSecret, signingKey credential.ZitadelSecret,
+	source token.ZitadelTokenSource, deleteTool mcp.ToolHandlerFor[struct{}, any]) error {
+	{
+%s
+	}
+	return nil
+}
+`
+
+var paths = map[string]string{
+	"auth": "go.zitadel.com/auth", "ginauth": "go.zitadel.com/auth/ginauth", "otelauth": "go.zitadel.com/auth/otelauth",
+	"mcpauth": "go.zitadel.com/auth/mcpauth", "gin": "github.com/gin-gonic/gin",
+	"mcp": "github.com/modelcontextprotocol/go-sdk/mcp", "context": "context", "errors": "errors", "fmt": "fmt",
+	"log": "log", "http": "net/http", "os": "os", "time": "time", "testing": "testing",
+}
+
+func init() {
+	for _, name := range []string{"authorize", "authzen", "config", "credential", "guard", "jose", "login", "logout",
+		"permission", "port", "proof", "resource", "session", "testkit", "token", "webhook"} {
+		paths[name] = "go.zitadel.com/auth/" + name
+	}
+}
+
+// program makes a file of a snippet, which is a whole file or the body of a
+// function.
+func program(snippet string) string {
+	if strings.HasPrefix(snippet, "package ") {
+		return snippet
+	}
+	body := strings.Replace(context, "%s", snippet, 1)
+	var imports []string
+	for name, path := range paths {
+		if regexp.MustCompile(`\b` + name + `\.[A-Z]`).MatchString(body) {
+			imports = append(imports, strconv.Quote(path))
+		}
+	}
+	return "package snippet\nimport (\n" + strings.Join(imports, "\n") + "\n)\n" + body
+}
+
+func TestSnippetsCompile(t *testing.T) {
+	t.Parallel()
+	files := token.NewFileSet()
+	source := importer.ForCompiler(files, "source", nil)
+	blocks := regexp.MustCompile("(?s)```go\n(.*?)```")
+	for _, document := range []string{"README.md", "SKILL.md"} {
+		text, err := os.ReadFile(filepath.Join("..", document))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, block := range blocks.FindAllStringSubmatch(string(text), -1) {
+			name := document + " snippet " + strconv.Itoa(i+1)
+			file, err := parser.ParseFile(files, name, program(block[1]), 0)
+			if err != nil {
+				t.Error(err)
+				continue
+			}
+			check := types.Config{Importer: source, Error: func(err error) {
+				// A snippet shows a value and does not use it.
+				if !strings.Contains(err.Error(), "declared and not used") {
+					t.Error(err)
+				}
+			}}
+			_, _ = check.Check("snippet", files, []*ast.File{file}, nil)
+		}
+	}
+}
+
+func TestTheReadmeNamesEveryOptionAndVariable(t *testing.T) {
+	t.Parallel()
+	readme, err := os.ReadFile("../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wanted := regexp.MustCompile(`(?m)^func (?:\([^)]*\) )?([A-Z]\w*)\(.*\) Zitadel\w*Option \{|"(ZITADEL_[A-Z_]+)"`)
+	err = filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		code, err := os.ReadFile(path)
+		for _, found := range wanted.FindAllStringSubmatch(string(code), -1) {
+			name := found[1] + found[2]
+			if !regexp.MustCompile(`\b` + name + `\b`).Match(readme) {
+				t.Error("README.md does not name", name, "of", path)
+			}
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

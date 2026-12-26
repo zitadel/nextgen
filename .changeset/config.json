@@ -33,7 +33,11 @@
       "@zitadel/sdk-qwik-router",
       "@zitadel/sdk-tanstack-start",
       "@zitadel/testing"
-    ]
+    ],
+    ["@zitadel/auth"],
+    ["@zitadel/auth-go"],
+    ["@zitadel/auth-rust"],
+    ["@zitadel/auth-php"]
   ],
   "linked": [],
   "access": "public",

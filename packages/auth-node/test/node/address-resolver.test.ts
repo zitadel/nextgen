@@ -1,0 +1,104 @@
+import dns from "node:dns";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { checkedFetch, isPrivateAddress, resolveHost } from "../../src/node/address-resolver.ts";
+
+let server: Server;
+let port: number;
+let requests: string[];
+
+beforeAll(async () => {
+  server = createServer((request, response) => {
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
+    request.on("end", () => {
+      requests.push(request.url as string);
+      if (request.url === "/odd") {
+        response.writeHead(999).end();
+      } else if (request.url === "/empty") {
+        response.writeHead(204).end();
+      } else if (request.url === "/moved") {
+        response.writeHead(302, { location: "/x" }).end();
+      } else if (request.url !== "/slow") {
+        response.writeHead(200, { "set-cookie": ["a=1", "b=2"] });
+        response.end(`${request.method} ${Buffer.concat(chunks).toString()}`);
+      }
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  port = (server.address() as AddressInfo).port;
+});
+
+afterAll(() => {
+  server.closeAllConnections();
+  server.close();
+});
+
+beforeEach(() => {
+  requests = [];
+  // Every name of these tests points at the local server.
+  vi.spyOn(dns, "lookup").mockImplementation(((
+    _host: string,
+    _options: unknown,
+    callback: (error: null, found: readonly object[]) => void,
+  ) => callback(null, [{ address: "127.0.0.1", family: 4 }])) as typeof dns.lookup);
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("isPrivateAddress", () => {
+  it.each(["127.0.0.1", "10.1.2.3", "169.254.169.254", "::1", "fd00::1", "::ffff:7f00:1"])(
+    "refuses %s",
+    (address) => {
+      expect(isPrivateAddress(address)).toBe(true);
+    },
+  );
+
+  it.each(["93.184.216.34", "172.32.0.1", "2606:4700::1111"])("takes %s", (address) => {
+    expect(isPrivateAddress(address)).toBe(false);
+  });
+});
+
+describe("resolveHost", () => {
+  it("gives the addresses of a host", async () => {
+    await expect(resolveHost("127.0.0.1")).resolves.toEqual(["127.0.0.1"]);
+  });
+});
+
+describe("checkedFetch", () => {
+  const address = (path: string) => `http://rebind.test:${port}${path}`;
+  const open = () => checkedFetch(() => false) as typeof fetch;
+
+  it("refuses the private address at connect time, and sends nothing", async () => {
+    const send = checkedFetch() as typeof fetch;
+    await expect(
+      send(address("/token"), { headers: { authorization: "Bearer secret" } }),
+    ).rejects.toMatchObject({ code: "server_refused" });
+    expect(requests).toEqual([]);
+  });
+
+  it("sends the body and gives the answer", async () => {
+    const response = await open()(address("/x"), { method: "POST", body: "hello" });
+    expect(response.headers.getSetCookie()).toEqual(["a=1", "b=2"]);
+    await expect(response.text()).resolves.toBe("POST hello");
+  });
+
+  it("gives no body where there is none, and follows no redirect", async () => {
+    expect((await open()(address("/empty"))).body).toBeNull();
+    const moved = await open()(address("/moved"));
+    expect(moved.status).toBe(302);
+    await moved.body?.cancel();
+    expect(requests).toEqual(["/empty", "/moved"]);
+  });
+
+  it("rejects an answer with a status outside the standard", async () => {
+    await expect(open()(address("/odd"))).rejects.toBeInstanceOf(RangeError);
+  });
+
+  it("stops with the reason of the signal", async () => {
+    const signal = AbortSignal.timeout(50);
+    await expect(open()(address("/slow"), { signal })).rejects.toMatchObject({
+      name: "TimeoutError",
+    });
+  });
+});

@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+use Zitadel\Auth\Credential\ZitadelSecret;
+use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Identifier\ZitadelScope;
+use Zitadel\Auth\Jose\ZitadelKeyFileSigner;
+use Zitadel\Auth\Spec\MockServer;
+use Zitadel\Auth\Spec\SpecFixture;
+
+/** @param array<string, string> $fields */
+function zitadelKeyFile(array $fields): ZitadelSecret
+{
+    return new ZitadelSecret(json_encode(['keyId' => 'k1', 'key' => MockServer::clientKey(), ...$fields], JSON_THROW_ON_ERROR));
+}
+
+it('gets a token for a service account with its key file', function (): void {
+    $app = SpecFixture::start();
+    $signer = new ZitadelKeyFileSigner(zitadelKeyFile(['type' => 'serviceaccount', 'userId' => 'robot']));
+
+    $token = $app->auth->tokens->assertion($signer->subject(), $signer, [new ZitadelScope('openid')])->token();
+
+    expect($token->reveal())->toStartWith('eyJ')
+        ->and($app->lastForm('/token')['grant_type'])->toBe('urn:ietf:params:oauth:grant-type:jwt-bearer');
+});
+
+it('signs a new assertion for the server as audience', function (): void {
+    $app = SpecFixture::start();
+    $signer = new ZitadelKeyFileSigner(zitadelKeyFile(['type' => 'serviceaccount', 'userId' => 'robot']));
+
+    $app->auth->tokens->assertion($signer->subject(), $signer, [new ZitadelScope('openid')])->token();
+    $assertion = $app->lastForm('/token')['assertion'] ?? null;
+    $claims = json_decode((string) base64_decode(strtr(explode('.', is_string($assertion) ? $assertion : '.')[1], '-_', '+/'), true), true);
+
+    expect($claims)->toMatchArray(['iss' => 'robot', 'sub' => 'robot', 'aud' => $app->server . '/zitadel']);
+});
+
+it('reads the key file of an application', function (): void {
+    $signer = new ZitadelKeyFileSigner(zitadelKeyFile(['type' => 'application', 'appId' => 'a1', 'clientId' => 'web']));
+
+    expect($signer->subject())->toBe('web');
+});
+
+it('refuses a file that is not a key', function (): void {
+    expect(SpecFixture::watch(fn() => new ZitadelKeyFileSigner(new ZitadelSecret('not json'))))->toThrow(ZitadelConfigInvalidException::class);
+});

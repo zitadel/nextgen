@@ -1,0 +1,73 @@
+{
+  "name": "zitadel/auth",
+  "description": "Authentication for PHP applications with Zitadel.",
+  "type": "library",
+  "license": "MIT",
+  "require": {
+    "php": "^8.5",
+    "ext-hash": "*",
+    "ext-openssl": "*",
+    "psr/clock": "^1.0",
+    "psr/http-client": "^1.0",
+    "psr/http-factory": "^1.1",
+    "psr/http-message": "^2.0",
+    "psr/http-server-handler": "^1.0",
+    "psr/http-server-middleware": "^1.0",
+    "psr/log": "^3.0"
+  },
+  "suggest": {
+    "open-telemetry/api": "Sends spans and metrics to OpenTelemetry",
+    "nyholm/psr7": "Needed for ZitadelFakeIssuer::create in tests",
+    "ext-pdo": "Needed for ZitadelPdoCache",
+    "ext-redis": "Needed for ZitadelRedisCache",
+    "mcp/sdk": "Needed for the Mcp classes, to protect an MCP server"
+  },
+  "conflict": {
+    "mcp/sdk": "<0.10 || >=0.11"
+  },
+  "require-dev": {
+    "friendsofphp/php-cs-fixer": "^3.89",
+    "guzzlehttp/guzzle": "^7.9",
+    "icanhazstring/composer-unused": "^0.9",
+    "laminas/laminas-httphandlerrunner": "^2",
+    "mcp/sdk": "^0.10",
+    "nyholm/psr7": "^1.8",
+    "open-telemetry/api": "^1",
+    "open-telemetry/sdk": "^1",
+    "pestphp/pest": "^4.1",
+    "phpstan/phpstan": "^2.1",
+    "phpstan/phpstan-deprecation-rules": "^2",
+    "phpstan/phpstan-strict-rules": "^2",
+    "phpunit/phpunit": "^12.4",
+    "rector/rector": "^2",
+    "spaze/phpstan-disallowed-calls": "^4"
+  },
+  "autoload": {
+    "psr-4": {
+      "Zitadel\\Auth\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Zitadel\\Auth\\Tests\\": "tests/",
+      "Zitadel\\Auth\\Spec\\": "spec/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit",
+    "spec": "pest --test-directory=spec --test-suffix=Spec.php spec",
+    "lint": [
+      "phpstan analyse --memory-limit=2G",
+      "rector process --dry-run",
+      "composer-unused"
+    ],
+    "format": "php-cs-fixer fix",
+    "format:check": "php-cs-fixer fix --dry-run --diff"
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
+    }
+  }
+}

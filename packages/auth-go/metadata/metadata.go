@@ -1,0 +1,215 @@
+// Package metadata reads what the login server offers.
+package metadata
+
+import (
+	"context"
+	"encoding/json"
+	"go.zitadel.com/auth/telemetry"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/wire"
+	"go.zitadel.com/auth/port"
+)
+
+// ZitadelServerMetadata holds the addresses of one login server.
+type ZitadelServerMetadata struct {
+	Issuer                identifier.ZitadelIssuer
+	AuthorizationEndpoint *url.URL
+	TokenEndpoint         *url.URL
+	KeysURL               *url.URL
+	UserinfoEndpoint      *url.URL
+	IntrospectionEndpoint *url.URL
+	RevocationEndpoint    *url.URL
+	EndSessionEndpoint    *url.URL
+
+	// IssuerInResponse says that the login answer carries iss (RFC 9207).
+	IssuerInResponse bool
+	// ClientIDMetadataDocument says that a document address works as client ID.
+	ClientIDMetadataDocument bool
+	ScopesSupported          []string
+	CodeChallengeMethods     []string
+}
+
+type document struct {
+	Issuer                   string   `json:"issuer"`
+	AuthorizationEndpoint    string   `json:"authorization_endpoint,omitempty"`
+	TokenEndpoint            string   `json:"token_endpoint,omitempty"`
+	JWKSURI                  string   `json:"jwks_uri,omitempty"`
+	UserinfoEndpoint         string   `json:"userinfo_endpoint,omitempty"`
+	IntrospectionEndpoint    string   `json:"introspection_endpoint,omitempty"`
+	RevocationEndpoint       string   `json:"revocation_endpoint,omitempty"`
+	EndSessionEndpoint       string   `json:"end_session_endpoint,omitempty"`
+	IssuerInResponse         bool     `json:"authorization_response_iss_parameter_supported,omitempty"`
+	ClientIDMetadataDocument bool     `json:"client_id_metadata_document_supported,omitempty"`
+	ScopesSupported          []string `json:"scopes_supported,omitempty"`
+	CodeChallengeMethods     []string `json:"code_challenge_methods_supported,omitempty"`
+}
+
+// Parse reads a metadata document. Its issuer must equal the expected one,
+// character for character, and every address must use https or a loopback host.
+func Parse(data []byte, issuer identifier.ZitadelIssuer) (ZitadelServerMetadata, error) {
+	var d document
+	if err := json.Unmarshal(data, &d); err != nil {
+		return ZitadelServerMetadata{}, failure.New(failure.CodeServerRefused, failure.Cause(err))
+	}
+	if d.Issuer != string(issuer) {
+		return ZitadelServerMetadata{}, failure.New(failure.CodeIssuerMismatch)
+	}
+	m := ZitadelServerMetadata{
+		Issuer:                   issuer,
+		IssuerInResponse:         d.IssuerInResponse,
+		ClientIDMetadataDocument: d.ClientIDMetadataDocument,
+		ScopesSupported:          d.ScopesSupported,
+		CodeChallengeMethods:     d.CodeChallengeMethods,
+	}
+	for text, target := range map[string]**url.URL{
+		d.AuthorizationEndpoint: &m.AuthorizationEndpoint,
+		d.TokenEndpoint:         &m.TokenEndpoint,
+		d.JWKSURI:               &m.KeysURL,
+		d.UserinfoEndpoint:      &m.UserinfoEndpoint,
+		d.IntrospectionEndpoint: &m.IntrospectionEndpoint,
+		d.RevocationEndpoint:    &m.RevocationEndpoint,
+		d.EndSessionEndpoint:    &m.EndSessionEndpoint,
+	} {
+		if text == "" {
+			continue
+		}
+		u, err := url.Parse(text)
+		if err != nil || !wire.Secure(u) {
+			return ZitadelServerMetadata{}, failure.New(failure.CodeServerRefused)
+		}
+		*target = u
+	}
+	return m, nil
+}
+
+// Document returns the metadata in its wire form (RFC 8414).
+func (m ZitadelServerMetadata) Document() ([]byte, error) {
+	text := func(u *url.URL) string {
+		if u == nil {
+			return ""
+		}
+		return u.String()
+	}
+	return json.Marshal(document{
+		Issuer:                   string(m.Issuer),
+		AuthorizationEndpoint:    text(m.AuthorizationEndpoint),
+		TokenEndpoint:            text(m.TokenEndpoint),
+		JWKSURI:                  text(m.KeysURL),
+		UserinfoEndpoint:         text(m.UserinfoEndpoint),
+		IntrospectionEndpoint:    text(m.IntrospectionEndpoint),
+		RevocationEndpoint:       text(m.RevocationEndpoint),
+		EndSessionEndpoint:       text(m.EndSessionEndpoint),
+		IssuerInResponse:         m.IssuerInResponse,
+		ClientIDMetadataDocument: m.ClientIDMetadataDocument,
+		ScopesSupported:          m.ScopesSupported,
+		CodeChallengeMethods:     m.CodeChallengeMethods,
+	})
+}
+
+const lifetime = time.Hour
+
+// ZitadelDiscovery reads OpenID Discovery and RFC 8414 metadata.
+type ZitadelDiscovery struct {
+	observer port.ZitadelObserver
+	client   *http.Client
+	cache    port.ZitadelCache
+	clock    func() time.Time
+
+	mu    sync.Mutex
+	known map[identifier.ZitadelIssuer]loaded
+}
+
+type loaded struct {
+	metadata ZitadelServerMetadata
+	at       time.Time
+}
+
+// NewDiscovery needs all its helpers.
+func NewDiscovery(client *http.Client, cache port.ZitadelCache, clock func() time.Time) *ZitadelDiscovery {
+	return &ZitadelDiscovery{client: client, cache: cache, clock: clock, known: map[identifier.ZitadelIssuer]loaded{}}
+}
+
+// Observed tells the observer about each fetch and returns the discovery.
+func (d *ZitadelDiscovery) Observed(observer port.ZitadelObserver) *ZitadelDiscovery {
+	d.observer = observer
+	return d
+}
+
+// Discover returns the metadata of the issuer, from memory, the cache or the
+// server.
+func (d *ZitadelDiscovery) Discover(ctx context.Context, issuer identifier.ZitadelIssuer) (ZitadelServerMetadata, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if l, ok := d.known[issuer]; ok && d.clock().Sub(l.at) < lifetime {
+		return l.metadata, nil
+	}
+	key := "zitadel:metadata:" + string(issuer)
+	if raw, ok, err := d.cache.Get(ctx, key); err == nil && ok {
+		if m, err := Parse(raw, issuer); err == nil {
+			d.known[issuer] = loaded{m, d.clock()}
+			return m, nil
+		}
+	}
+	return d.fetch(ctx, issuer, key)
+}
+
+func (d *ZitadelDiscovery) fetch(ctx context.Context, issuer identifier.ZitadelIssuer, key string) (m ZitadelServerMetadata, err error) {
+	ctx, end := port.ZitadelServices{Observer: d.observer}.Observe(ctx, telemetry.SpanMetadataFetch)
+	status := 0
+	defer func() {
+		var attributes []telemetry.ZitadelAttribute
+		if status != 0 {
+			attributes = append(attributes, telemetry.ZitadelAttribute{Key: telemetry.AttributeStatusCode, Value: status})
+		}
+		end(err, attributes...)
+	}()
+	addresses, err := wellKnown(issuer)
+	if err != nil {
+		return ZitadelServerMetadata{}, err
+	}
+	var last error
+	for _, address := range addresses {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+		if err != nil {
+			return ZitadelServerMetadata{}, failure.ConfigInvalid("issuer", failure.Cause(err))
+		}
+		res, err := wire.Do(ctx, d.client, port.DefaultTimeout, req)
+		if err != nil {
+			return ZitadelServerMetadata{}, err
+		}
+		status = res.Status
+		if res.Status != http.StatusOK {
+			last = wire.Refused(res)
+			continue
+		}
+		m, err := Parse(res.Body, issuer)
+		if err != nil {
+			return ZitadelServerMetadata{}, err
+		}
+		d.known[issuer] = loaded{m, d.clock()}
+		// A failing cache only costs another fetch.
+		_ = d.cache.Put(ctx, key, res.Body, lifetime)
+		return m, nil
+	}
+	return ZitadelServerMetadata{}, last
+}
+
+// wellKnown lists the OpenID address and then the RFC 8414 address.
+func wellKnown(issuer identifier.ZitadelIssuer) ([]string, error) {
+	u, err := url.Parse(string(issuer))
+	if err != nil || !wire.Secure(u) {
+		return nil, failure.ConfigInvalid("issuer")
+	}
+	path := strings.TrimSuffix(u.Path, "/")
+	openid, oauth := *u, *u
+	openid.Path = path + "/.well-known/openid-configuration"
+	oauth.Path = "/.well-known/oauth-authorization-server" + path
+	return []string{openid.String(), oauth.String()}, nil
+}
