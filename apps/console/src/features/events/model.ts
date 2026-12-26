@@ -62,7 +62,6 @@ export function eventFields(event: ProjectEvent): EventField[] {
     { label: "Team", value: event.team_id, id: true },
     { label: "Request ID", value: event.request_id, id: true },
     { label: "Session ID", value: event.session_id, id: true },
-    { label: "Flow ID", value: event.flow_id, id: true },
     { label: "Correlation ID", value: event.correlation_id, id: true },
     { label: "Device", value: event.fingerprint, id: true },
   ];
@@ -81,7 +80,7 @@ export function eventFields(event: ProjectEvent): EventField[] {
  * per request and its Traces one per trace: the event each sign-in ends in
  * ({@link SIGNIN_OUTCOME_TYPES}), read from the type index, so its pages fill
  * and no sign-in is put together from the rows a page happens to hold. Its
- * steps open with the event, through the login flow they share.
+ * steps open with the event, through the chain they share.
  */
 export const EVENT_VIEWS = ["audit", "signins", "requests", "all"] as const;
 export type EventView = (typeof EVENT_VIEWS)[number];
@@ -240,6 +239,8 @@ export const EVENT_TYPES = [
   "session.deleted",
   "session.established",
   "session.expired",
+  "sign_up.challenge.consumed",
+  "sign_up.challenge.issued",
   "team.created",
   "team.deactivated",
   "team.membership.updated",
@@ -368,29 +369,29 @@ export function signinOf(event: ProjectEvent): Signin | undefined {
  */
 export const ATTEMPT_LIFETIME_MS = 15 * MINUTE_MS;
 
-/** What became of a login flow, as its events tell it. */
-export type FlowOutcome = "signed_in" | "failed" | "abandoned" | "in_progress";
+/** What became of a sign-in, as its events tell it. */
+export type SummaryOutcome = "signed_in" | "failed" | "abandoned" | "in_progress";
 
 /**
- * A login flow told from its events, oldest first, for the head of the
+ * A sign-in told from its chain's events, oldest first, for the head of the
  * event's drawer: what it came to, whose account, how the person proved who
  * they were, and how long it took. `complete` is whether the events are all
- * of the flow's; when they are not, only a sign-in is claimed: what is missing
- * could be the success that followed a failure. A flow whose attempt is still
+ * of the chain's; when they are not, only a success is claimed: what is missing
+ * could be the one that followed a failure. A sign-in whose attempt is still
  * alive is in progress, a failure in it included, since the visitor may try
  * again; once it has expired it failed, if anything was refused, or was
- * abandoned.
+ * abandoned. `undefined` for a chain that is no sign-in, as an invitation's.
  */
-export interface FlowSummary {
+export interface SignInSummary {
   title: string;
-  outcome: FlowOutcome | undefined;
+  outcome: SummaryOutcome | undefined;
   userId?: string;
   startedAt: string;
   durationMs: number;
 }
 
-/** The check types a flow passed, in order, once each; the user check names no proof. */
-function flowMethods(events: readonly ProjectEvent[]): string[] {
+/** The check types a sign-in passed, in order, once each; the user check names no proof. */
+function provenBy(events: readonly ProjectEvent[]): string[] {
   const methods = events.flatMap((event) => {
     if (event.event_type === "auth.sso.exchange.succeeded") return ["single sign-on"];
     if (event.event_type !== "auth.check.succeeded") return [];
@@ -407,32 +408,34 @@ const SPOKEN: Record<string, string> = {
   "single sign-on": "single sign-on",
 };
 
-export function flowSummary(
+export function signInSummary(
   events: readonly ProjectEvent[],
   { complete, now }: { complete: boolean; now: Date },
-): FlowSummary | undefined {
+): SignInSummary | undefined {
   const first = events[0];
   const last = events.at(-1);
   if (!first || !last) return undefined;
   const signin = events
     .map(signinOf)
     .filter((step): step is Signin => step !== undefined && step.outcome !== "opened");
+  const attempted = events.some((event) => event.event_type === "auth.attempt.created");
+  if (!attempted && signin.length === 0) return undefined;
   const signedIn = signin.find((step) => step.outcome === "signed_in");
   const startedAt = first.occurred_at;
-  const durationMs = flowPlaces(events).spanMs;
+  const durationMs = chainPlaces(events).spanMs;
   const userId =
     signedIn?.userId ??
     [...events].reverse().find((event) => event.user_id)?.user_id ??
     signin.find((step) => step.userId)?.userId;
 
-  let outcome: FlowOutcome | undefined;
+  let outcome: SummaryOutcome | undefined;
   if (signedIn) outcome = "signed_in";
   else if (!complete) outcome = undefined;
   else if (now.getTime() - Date.parse(startedAt) <= ATTEMPT_LIFETIME_MS) outcome = "in_progress";
   else if (signin.length > 0) outcome = "failed";
   else outcome = "abandoned";
 
-  const methods = flowMethods(events).map((method) => SPOKEN[method] ?? method);
+  const methods = provenBy(events).map((method) => SPOKEN[method] ?? method);
   const signedUp = events.some((event) => event.event_type === "user.created");
   const title =
     outcome === "signed_in"
@@ -443,24 +446,24 @@ export function flowSummary(
           ? "Sign-in abandoned"
           : outcome === "in_progress"
             ? "Sign-in in progress"
-            : "This login flow";
+            : "This sign-in";
   return { title, outcome, userId, startedAt, durationMs };
 }
 
 /**
- * Where each step of a login flow falls, in milliseconds after its first
- * event, and how long the flow ran. The events one request wrote share the
+ * Where each step of a chain falls, in milliseconds after its first
+ * event, and how long the chain ran. The events one request wrote share the
  * request's first moment: the server stamps its `request.api` event at the
  * request's start and the others as it stores them, so a gap between them is
  * the request's own work, which its `duration_ms` tells, not a wait between
  * steps. The span runs from the first event to where the last request ended.
  */
-export interface FlowPlaces {
+export interface ChainPlaces {
   offsets: ReadonlyMap<string, number>;
   spanMs: number;
 }
 
-export function flowPlaces(events: readonly ProjectEvent[]): FlowPlaces {
+export function chainPlaces(events: readonly ProjectEvent[]): ChainPlaces {
   const offsets = new Map<string, number>();
   const at = (event: ProjectEvent) => Date.parse(event.occurred_at);
   if (events.length === 0) return { offsets, spanMs: 0 };
@@ -482,7 +485,7 @@ export function flowPlaces(events: readonly ProjectEvent[]): FlowPlaces {
 }
 
 /**
- * Whether the list may lack what a flow went on to write: anything but the
+ * Whether the list may lack what a sign-in went on to write: anything but the
  * view and a start of the time narrows it, or the range ends before now. Then
  * an attempt with nothing after it says nothing about whether it was
  * abandoned.
@@ -494,8 +497,8 @@ function hidesSteps(search: EventsSearch): boolean {
 }
 
 /**
- * The steps that end a login flow: the attempt handed off, the session it
- * gave its user, or a proof or a provider's answer refused. A refused flow
+ * The steps that end a sign-in: the attempt handed off, the session it
+ * gave its user, or a proof or a provider's answer refused. A refused sign-in
  * says so on its own row; one that ends on a step without a user (no account)
  * writes the refused user check.
  */
@@ -508,11 +511,11 @@ const ENDING_TYPES: readonly string[] = [
 /**
  * The authentication attempts among the rows that were abandoned: started
  * longer ago than an attempt lives, as of `asOf` (when the list, or Live, last
- * read up to now), in a login flow that never ended: neither handed off, nor
- * given a session, nor refused. The list is newest first, so whatever ended a
- * flow is among the rows already. A flow the visitor left after a step (an
+ * read up to now), in a chain that never ended a sign-in: neither handed off,
+ * nor given a session, nor refused. The list is newest first, so whatever ended
+ * a sign-in is among the rows already. One the visitor left after a step (an
  * address entered) is abandoned too. Under a filter or a range end that could
- * hide the rest of a flow, or in a view without the attempts, none is marked.
+ * hide the rest of a chain, or in a view without the attempts, none is marked.
  */
 export function abandonedAttempts(
   rows: readonly ProjectEvent[],
@@ -525,26 +528,26 @@ export function abandonedAttempts(
   }
   const ended = new Set(
     rows
-      .filter((row) => row.flow_id && ENDING_TYPES.includes(row.event_type))
-      .map((row) => row.flow_id),
+      .filter((row) => row.correlation_id && ENDING_TYPES.includes(row.event_type))
+      .map((row) => row.correlation_id),
   );
   for (const row of rows) {
-    if (row.event_type !== "auth.attempt.created" || !row.flow_id) continue;
-    if (ended.has(row.flow_id)) continue;
+    if (row.event_type !== "auth.attempt.created" || !row.correlation_id) continue;
+    if (ended.has(row.correlation_id)) continue;
     if (asOf.getTime() - Date.parse(row.occurred_at) <= ATTEMPT_LIFETIME_MS) continue;
     abandoned.add(row.id);
   }
   return abandoned;
 }
 
-/** The other loaded rows of an open event's login flow or request, and which of the two ties them. */
+/** The other loaded rows of an open event's chain or request, and which of the two ties them. */
 export interface Belonging {
   ids: ReadonlySet<string>;
-  by?: "login flow" | "request";
+  by?: "chain" | "request";
 }
 
 /**
- * The loaded rows that belong with an open event: its login flow's, or else
+ * The loaded rows that belong with an open event: its chain's, or else
  * its request's, as its drawer lists them. Only rows the list holds; the
  * drawer reads the rest.
  */
@@ -552,8 +555,8 @@ export function belongingWith(
   rows: readonly ProjectEvent[],
   open: ProjectEvent | undefined,
 ): Belonging {
-  const key: "flow_id" | "request_id" | undefined = open?.flow_id
-    ? "flow_id"
+  const key: "correlation_id" | "request_id" | undefined = open?.correlation_id
+    ? "correlation_id"
     : open?.request_id
       ? "request_id"
       : undefined;
@@ -562,14 +565,14 @@ export function belongingWith(
     ids: new Set(
       rows.filter((row) => row.id !== open.id && row[key] === open[key]).map((row) => row.id),
     ),
-    by: key === "flow_id" ? "login flow" : "request",
+    by: key === "correlation_id" ? "chain" : "request",
   };
 }
 
 /**
  * Events in the order they happened (`occurred_at`), keeping the server's
- * order between events of the same moment. A read of one request or login
- * flow comes back in the order the events were stored, and the API requests
+ * order between events of the same moment. A read of one request or chain
+ * comes back in the order the events were stored, and the API requests
  * are stored in batches, after the changes they made.
  */
 export function inOccurrenceOrder(events: readonly ProjectEvent[]): ProjectEvent[] {
@@ -617,7 +620,6 @@ export const VALUE_FILTERS = [
   { key: "operation", label: "Operation", name: "operation", prefix: "operation" },
   { key: "request", label: "Request", name: "request", prefix: "request" },
   { key: "session", label: "Session", name: "session", prefix: "session" },
-  { key: "flow", label: "Login flow", name: "login flow", prefix: "flow" },
   // The requests one sign-in, invitation or project claim took, whoever sent
   // them: the event's `correlation_id`.
   { key: "chain", label: "Chain", name: "chain", prefix: "chain" },
@@ -644,7 +646,6 @@ const EVENT_VALUE: Record<ValueFilterKey, (event: ProjectEvent) => string | null
     event.event_type === "request.api" ? event.payload.operation_id || undefined : undefined,
   request: (event) => event.request_id,
   session: (event) => event.session_id,
-  flow: (event) => event.flow_id,
   chain: (event) => event.correlation_id,
   device: (event) => event.fingerprint,
 };
@@ -858,7 +859,6 @@ export function eventsQuery(
   | "client_id"
   | "request_id"
   | "session_id"
-  | "flow_id"
   | "correlation_id"
   | "fingerprint"
   | "operation_id"
@@ -894,7 +894,6 @@ export function eventsQuery(
     client_id: served.client,
     request_id: served.request,
     session_id: served.session,
-    flow_id: served.flow,
     correlation_id: served.chain,
     fingerprint: served.device,
     operation_id: served.operation ? [served.operation] : undefined,
@@ -982,8 +981,7 @@ export function withStatus(current: EventsSearch, classes: readonly StatusClass[
  *   the view and the category: "what did this person change" is the audit
  *   view by one actor, "what happened to this user" the audit view by one
  *   resource.
- * - A request, a session, a login flow and a chain read every view: they tie
- *   audit events to the API requests behind them, and a request's own event
+ * - A request, a session and a chain read every view: they tie audit events to the API requests behind them, and a request's own event
  *   is not an audit event.
  * - A type reads every view too, with no category beside it, and replaces the
  *   types chosen before ({@link withTypes}).
@@ -995,7 +993,7 @@ export function narrowedBy(
 ): EventsSearch {
   if (key === "type") return withTypes(current, value ? [value] : []);
   if (!value) return { ...current, [key]: undefined };
-  if (key === "request" || key === "session" || key === "flow" || key === "chain") {
+  if (key === "request" || key === "session" || key === "chain") {
     return servedSearch({ ...current, view: "all", [key]: value });
   }
   // An operation reads the requests view ({@link servedSearch}).
@@ -1053,9 +1051,9 @@ const PREFIXES: Record<string, ValueFilterKey> = {
  * - `actor:…`, `user:…`, `resource:…`, `resource_type:…`, `app:…`, `device:…`
  *   and the other filters' prefixes ({@link VALUE_FILTERS}) name the filter.
  * - `evt_…` is an event, and opens it.
- * - `req_…`, `corr_…`, `sess_…`, `flow_…` and `app_…` are a request, a chain,
- *   a session, a login flow and an application. A chain whose ID has another
- *   shape, as an older invitation's, is named, as `chain:…`.
+ * - `req_…`, `corr_…`, `sess_…` and `app_…` are a request, a chain, a session
+ *   and an application. A chain whose ID has another shape, as an older
+ *   invitation's, is named, as `chain:…`.
  * - Words joined by dots are an event type, and one camel-cased word, as
  *   `createUser`, is an API operation.
  * - `user_…` may be whose account something happened to or who did
@@ -1083,7 +1081,6 @@ export function searchMeanings(term: string): SearchMeaning[] {
   if (value.startsWith("req_")) return [filter("request")];
   if (value.startsWith("corr_")) return [filter("chain")];
   if (value.startsWith("sess_")) return [filter("session")];
-  if (value.startsWith("flow_")) return [filter("flow")];
   if (value.startsWith("app_")) return [filter("client")];
   if (value.startsWith("user_")) return [filter("user"), filter("actor")];
   if (EVENT_TYPE.test(value)) return [filter("type")];
@@ -1106,7 +1103,6 @@ const CSV_COLUMNS = [
   ["client_id", (event: ProjectEvent) => event.client_id],
   ["request_id", (event: ProjectEvent) => event.request_id],
   ["session_id", (event: ProjectEvent) => event.session_id],
-  ["flow_id", (event: ProjectEvent) => event.flow_id],
   ["correlation_id", (event: ProjectEvent) => event.correlation_id],
   ["fingerprint", (event: ProjectEvent) => event.fingerprint],
   ["payload", (event: ProjectEvent) => JSON.stringify(event.payload)],

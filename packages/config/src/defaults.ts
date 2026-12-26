@@ -3,84 +3,23 @@ import { fileURLToPath } from "node:url";
 
 import { PublishSchemaBody as CreateSchemaBodySchema } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 
-import type {
-  PublishFlowDefinitionBodyFlowDefinition,
-  PublishSchemaBody,
-} from "@zitadel/api/generated/model";
+import type { PublishSchemaBody } from "@zitadel/api/generated/model";
 
 import defaultHumanUserSchemaTemplate from "../defaults/default-human-user.json" with {
-  type: "json",
-};
-import defaultLoginFlowTemplate from "../defaults/default-login.json" with { type: "json" };
-import passkeyFirstHumanUserSchemaTemplate from "../defaults/presets/passkey-first/human-user.json" with {
-  type: "json",
-};
-import passkeyFirstLoginFlowTemplate from "../defaults/presets/passkey-first/login.json" with {
-  type: "json",
-};
-import passwordPasskeyHumanUserSchemaTemplate from "../defaults/presets/password-passkey/human-user.json" with {
-  type: "json",
-};
-import passwordPasskeyLoginFlowTemplate from "../defaults/presets/password-passkey/login.json" with {
   type: "json",
 };
 
 export {
   brandingReadmeContent,
-  flowsReadmeContent,
   policiesReadmeContent,
   schemasReadmeContent,
 } from "./readmes.js";
 import { DEFAULT_BUILTIN_SCHEMA_BASE } from "./builtin-schema-base.js";
 
 export { DEFAULT_BUILTIN_SCHEMA_BASE };
-export const DEFAULT_FLOW_SCHEMA_URI = `${DEFAULT_BUILTIN_SCHEMA_BASE}/flow-definition.json`;
 export const DEFAULT_SCHEMA_CONFIG_PATH = ".zitadel/schemas/default-human-user.json";
-export const DEFAULT_FLOW_CONFIG_PATH = ".zitadel/flows/default-login.json";
 export const DEFAULT_BRANDING_CONFIG_PATH = ".zitadel/branding/branding.json";
 export const DEFAULT_BRANDING_TEMPLATE_PATH = ".zitadel/branding/login.liquid";
-
-/**
- * Named schema+flow bundles `zitadel project create` can write (#448: the prompt
- * fires before any `.zitadel/` file is written; each preset maps to a
- * pre-defined bundle the CLI copies when it creates a project). `password-first` is
- * today's default; `passkey-first` puts a passkey ceremony on the login
- * entry step with an email→password fallback path; `password-passkey` follows
- * the password with a passkey step that uses, creates or skips a passkey, so
- * users can enroll one before a project requires MFA.
- */
-export const SETUP_PRESETS = ["password-first", "passkey-first", "password-passkey"] as const;
-
-export type SetupPreset = (typeof SETUP_PRESETS)[number];
-
-export const DEFAULT_SETUP_PRESET: SetupPreset = "password-first";
-
-const PRESET_TEMPLATES: Record<SetupPreset, { schema: unknown; flow: unknown }> = {
-  "password-first": {
-    schema: defaultHumanUserSchemaTemplate,
-    flow: defaultLoginFlowTemplate,
-  },
-  "passkey-first": {
-    schema: passkeyFirstHumanUserSchemaTemplate,
-    flow: passkeyFirstLoginFlowTemplate,
-  },
-  "password-passkey": {
-    schema: passwordPasskeyHumanUserSchemaTemplate,
-    flow: passwordPasskeyLoginFlowTemplate,
-  },
-};
-
-function presetTemplates(preset: string): { schema: unknown; flow: unknown } {
-  // Own-property check: indexing a plain object with an arbitrary string
-  // would let "__proto__"/"constructor" resolve via the prototype chain
-  // and bypass the unknown-preset error.
-  if (!Object.hasOwn(PRESET_TEMPLATES, preset)) {
-    throw new Error(
-      `unknown setup preset ${JSON.stringify(preset)} (known presets: ${SETUP_PRESETS.join(", ")})`,
-    );
-  }
-  return PRESET_TEMPLATES[preset as SetupPreset];
-}
 
 /**
  * Widget-template starting points `zitadel branding eject --design <name>`
@@ -155,12 +94,8 @@ function packageFilePath(relative: string): string {
 }
 
 /**
- * The second setup axis (#448): *who* signs in, orthogonal to the sign-in
- * preset (*how* they sign in). The sign-in preset owns the flow shape and
- * auth methods; the use case owns which profile fields the schema collects.
- * Composing the two keeps us at one field catalog + one flow-per-preset
- * instead of a bundle per (use case × preset) pair. `minimal` is the
- * default and never blocks non-interactive runs.
+ * *Who* signs in (#448), which decides the profile fields the schema collects.
+ * `minimal` is the default and never blocks non-interactive runs.
  */
 export const SETUP_USE_CASES = ["minimal", "consumer", "business"] as const;
 
@@ -171,8 +106,7 @@ export const DEFAULT_SETUP_USE_CASE: SetupUseCase = "minimal";
 /**
  * Fields each use case collects, in register/display order. `email` is
  * always first and stays the only required property; the rest are optional
- * profile attributes gathered on the flow's register step. `givenName`/
- * `familyName` are the attributes the backend reads for a user's identity
+ * profile attributes a sign-up asks for. `givenName`/`familyName` are the attributes the backend reads for a user's identity
  * (`internal/domain/user.go`); `companyName` is stored as a plain user
  * attribute today — there is no org/team model behind it yet.
  */
@@ -210,8 +144,9 @@ const EXTRA_FIELD_BODIES: Record<string, Record<string, unknown>> = {
 };
 
 function useCaseFields(useCase: string): readonly string[] {
-  // Own-property check, same rationale as presetTemplates: keep prototype
-  // keys ("__proto__" etc.) from resolving to a real field list.
+  // Own-property check: indexing a plain object with an arbitrary string would
+  // let "__proto__"/"constructor" resolve through the prototype chain and
+  // bypass the unknown-use-case error.
   if (!Object.hasOwn(USE_CASE_FIELDS, useCase)) {
     throw new Error(
       `unknown setup use case ${JSON.stringify(useCase)} (known use cases: ${SETUP_USE_CASES.join(", ")})`,
@@ -247,10 +182,11 @@ function fieldBody(
 const DISPLAY_FIELDS = ["givenName", "familyName"];
 
 /**
- * Narrow a rendered schema to the chosen use case: keep the preset-owned
+ * Narrow a rendered schema to the chosen use case: keep the template's
  * header and `x-auth-methods`, but replace `properties`/`required` with the
- * use case's field set, and designate its name fields as `x-display`. `email`
- * is the sole required property.
+ * use case's field set, which a sign-up asks for in that order (`x-sign-up`),
+ * and designate its name fields as `x-display`. `email` is the sole required
+ * property.
  */
 function applyUseCaseToSchema(
   schema: Record<string, unknown>,
@@ -268,30 +204,14 @@ function applyUseCaseToSchema(
     required: ["email"],
     properties,
     ...(display.length > 0 ? { "x-display": display } : {}),
+    // Without the list a sign-up asks for the required ones, which is email.
+    ...(fields.length > 1 ? { "x-sign-up": [...fields] } : {}),
   };
-}
-
-/**
- * Derive the flow's register-step fields from the use case rather than
- * copying a hard-coded list into every bundle (#448): the register step
- * collects exactly what the schema defines. Other steps are untouched.
- */
-function applyUseCaseToFlow(
-  flow: Record<string, unknown>,
-  useCase: string,
-): Record<string, unknown> {
-  const fields = [...useCaseFields(useCase)];
-  const steps = (flow.steps as Array<Record<string, unknown>>).map((step) =>
-    step.name === "register" ? { ...step, fields } : step,
-  );
-  return { ...flow, steps };
 }
 
 export type DefaultConfigRenderOptions = {
   builtinSchemaBase?: string;
   userSchemaUrl?: string;
-  /** Which flow/auth bundle to render; defaults to {@link DEFAULT_SETUP_PRESET}. */
-  preset?: string;
   /** Which field set to collect; defaults to {@link DEFAULT_SETUP_USE_CASE}. */
   useCase?: string;
 };
@@ -315,7 +235,7 @@ export function getDefaultHumanUserSchema(
   const builtinSchemaBase = trimTrailingSlash(
     options.builtinSchemaBase ?? DEFAULT_BUILTIN_SCHEMA_BASE,
   );
-  const rendered = renderTemplate(presetTemplates(options.preset ?? DEFAULT_SETUP_PRESET).schema, {
+  const rendered = renderTemplate(defaultHumanUserSchemaTemplate, {
     SERVER_URL: builtinSchemaBase,
     USER_SCHEMA_URL: options.userSchemaUrl ?? defaultHumanUserSchemaUrl(builtinSchemaBase),
   }) as Record<string, unknown>;
@@ -357,24 +277,6 @@ export function getDefaultHumanUserSchemaBody(
   const { $id: _templateId, ...body } = getDefaultHumanUserSchema(options);
   void _templateId;
   return body;
-}
-
-/** The flow names its user schema by `objectType`, so no schema URL renders into it. */
-export type DefaultFlowRenderOptions = Omit<DefaultConfigRenderOptions, "userSchemaUrl">;
-
-export function getDefaultLoginFlow(
-  options: DefaultFlowRenderOptions = {},
-): PublishFlowDefinitionBodyFlowDefinition {
-  const builtinSchemaBase = trimTrailingSlash(
-    options.builtinSchemaBase ?? DEFAULT_BUILTIN_SCHEMA_BASE,
-  );
-  const rendered = renderTemplate(presetTemplates(options.preset ?? DEFAULT_SETUP_PRESET).flow, {
-    SERVER_URL: builtinSchemaBase,
-  }) as Record<string, unknown>;
-  return applyUseCaseToFlow(
-    rendered,
-    options.useCase ?? DEFAULT_SETUP_USE_CASE,
-  ) as PublishFlowDefinitionBodyFlowDefinition;
 }
 
 function renderTemplate(value: unknown, replacements: Record<string, string>): unknown {

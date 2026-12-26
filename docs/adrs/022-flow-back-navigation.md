@@ -3,6 +3,12 @@
 > **Status:** Accepted
 > **Date:** 2026-05-21 (revised 2026-07-29 to match the shipped implementation; revised 2026-09-22 for terminal steps that navigate away)
 > **Context:** Flow engine step traversal, browser History API, `<zitadel-login>` orchestrator
+>
+> **Amendment (2026-12-24):** the engine is gone with stored flows
+> ([ADR 104](104-sign-in-calls-from-a-browser.md) §10). `<zitadel-login>` knows
+> the screens it showed, so it goes back by itself: it adds the `back` action to
+> the steps it builds and sends nothing to the server. What is decided below
+> about the browser's history and its back gesture still holds.
 
 ## Decision
 
@@ -273,5 +279,5 @@ increases flow abandonment.
   edges and the fixtures advertise the action, approximating the
   production injection rules (see §Mock server changes).
 
-[storage]: ../design/flowengine/flow-engine-storage.md
+[storage]: https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/flow-engine-storage.md
 [submit]: ../../api/openapi/components/flows/flow-submit-request.yaml

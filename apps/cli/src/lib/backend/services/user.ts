@@ -199,33 +199,13 @@ export class UserService extends ApiService {
   }
 
   /**
-   * Whether a user signs in through a provider account.
-   *
-   * @remarks
-   * A user deleted since they were queried is answered as holding none, not as
-   * a failure: the question is asked of a list read a moment earlier, so a name
-   * that has since gone is an answer rather than something gone wrong.
-   *
-   * @param userId - The user to ask about.
-   * @returns True when the user holds at least one provider account.
-   */
-  async hasIdentityLink(userId: string): Promise<boolean> {
-    const links = await this.identityLinks(userId).catch((error: unknown): IdentityLinks => {
-      if (error instanceof NotFoundError) {
-        return [];
-      }
-      throw error;
-    });
-    return links.length > 0;
-  }
-
-  /**
    * Which of the asked credentials a user holds: a password, a passkey, or a
    * provider account (`sso`).
    *
    * @remarks
-   * A user deleted since they were queried holds none, as for
-   * {@link hasIdentityLink}.
+   * A user deleted since they were queried holds none: the question is asked of
+   * a list read a moment earlier, so a user who has since gone is an answer
+   * rather than something gone wrong.
    *
    * @param userId - The user to ask about.
    * @param asked - The credentials to read; the others are not requested.

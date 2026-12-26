@@ -14,8 +14,8 @@ import (
 )
 
 // TestShippedUserSchemasPassServerValidation feeds every user schema shipped
-// under packages/config/defaults — the default and every preset — through the
-// same validation a schema write goes through. The designation rules are
+// under packages/config/defaults and the API's examples through the same
+// validation a schema write goes through. The designation rules are
 // Go-side semantics the meta JSON Schema cannot express, so the TypeScript
 // meta-schema tests cannot stand in for this: a shipped schema that only they
 // accept would fail at upload time, breaking `zitadel project create`.
@@ -63,6 +63,6 @@ func TestShippedUserSchemasPassServerValidation(t *testing.T) {
 	for _, root := range roots {
 		require.NoError(t, filepath.WalkDir(root, validate(root)))
 	}
-	require.GreaterOrEqual(t, len(checked), 3,
-		"expected the default, preset, and example user schemas under %v, found %v", roots, checked)
+	require.GreaterOrEqual(t, len(checked), 2,
+		"expected the default and the example user schema under %v, found %v", roots, checked)
 }

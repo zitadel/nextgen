@@ -32,7 +32,6 @@ type AllStatements interface {
 	SignupProtectionStatements
 	ProjectStatements
 	OriginStatements
-	FlowDefinitionStatements
 	CryptoKeyStatements
 	JSONSchemaStatements
 	ReleaseStatements
@@ -182,27 +181,6 @@ type OriginStatements interface {
 	// DeleteOriginByPattern removes one pattern. deleted is false when none
 	// matched. When deleted, removed carries the row that was deleted.
 	DeleteOriginByPattern(ctx context.Context, projectID, pattern string) (deleted bool, removed *domain.Origin, err error)
-}
-
-// TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
-// type FlowDefinitionPool interface {
-// 	Statementer[FlowDefinitionStatements]
-// 	Transactioner[FlowDefinitionStatements]
-// }
-
-// FlowDefinitionQueryOptions carries query modes for ListFlowDefinitions that
-// are not column predicates. Column predicates stay in Filter / ListOptions.
-type FlowDefinitionQueryOptions struct {
-	// LatestRevisionPerName keeps only the newest revision of each name.
-	LatestRevisionPerName bool
-}
-
-type FlowDefinitionStatements interface {
-	Statements
-	CreateFlowDefinition(ctx context.Context, entity *domain.FlowDefinition) error
-	GetFlowDefinitionByID(ctx context.Context, projectID, id string) (*domain.FlowDefinition, error)
-	ListFlowDefinitions(ctx context.Context, filter *database.ListOptions[domain.FlowDefinitionField], opts FlowDefinitionQueryOptions) (*database.ListResult[*domain.FlowDefinition], error)
-	DeleteFlowDefinitionByID(ctx context.Context, projectID, id string) error
 }
 
 type CryptoKeyStatements interface {
@@ -661,8 +639,7 @@ type SessionStatements interface {
 	// CreateSession inserts user_agent (optional), session, and session token.
 	// It wraps the multi-write steps in withTransaction.
 	CreateSession(ctx context.Context, entity *domain.Session) error
-	// InsertSession inserts user_agent (optional) and session with no token.
-	// Used for a login-flow shell whose id only links the attempt;
+	// InsertSession inserts user_agent (optional) and session with no token;
 	// ExchangeSession mints the first token a client can hold. It wraps the
 	// multi-write steps in withTransaction.
 	InsertSession(ctx context.Context, entity *domain.Session) error
@@ -670,6 +647,8 @@ type SessionStatements interface {
 	// (create or upgrade), rotates the session token, and deletes the attempt.
 	// It wraps the multi-write steps in withTransaction.
 	// idempotencyKey is accepted for API compatibility and currently ignored.
+	// A session it creates takes its ID and UserAgent from the attempt's
+	// [domain.AttemptSignIn], which not every attempt has.
 	// revokedTokenID is the previous session token this exchange deleted, empty
 	// when there was none or the named row was already gone.
 	ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (session *domain.Session, revokedTokenID string, err error)
@@ -704,10 +683,13 @@ type AuthAttemptStatements interface {
 	// verified user is userID, handed off or not, with its checks. An attempt
 	// that has verified no user is nobody's and stays.
 	DeleteUserAuthAttempts(ctx context.Context, projectID, userID string) error
+	// DeleteAuthAttemptsCreatedBefore deletes up to limit auth attempts of any
+	// project, the oldest first, with their checks, and answers how many.
+	DeleteAuthAttemptsCreatedBefore(ctx context.Context, before time.Time, limit uint32) (int64, error)
 	// HandoffAuthAttempt stores the handoff token only on an attempt that was not
 	// handed off yet, so two concurrent handoffs cannot both return a token. The
 	// loser gets ErrAuthAttemptAlreadyHandedOff; a missing attempt still gets a
-	// NoRowFoundError.
+	// NoRowFoundError. It stores the attempt's SignIn along with it.
 	HandoffAuthAttempt(ctx context.Context, attempt *domain.AuthAttempt) error
 	SetAuthAttemptChallenge(ctx context.Context, projectID, authAttemptID string, challenge domain.AuthChallenge) error
 	// SetAuthAttemptFactor upserts a verified factor directly, without a
@@ -769,12 +751,16 @@ type AuthAttemptStatements interface {
 	DeleteSSOCallback(ctx context.Context, projectID, authAttemptID, checkID string) error
 	// MarkSSOCallbackCollision replaces the parked result on the attempt's
 	// sso_callback row with the given check id by the collision marker alone
-	// (collision_user_id = userID): the provider's subject and claims are gone.
+	// ([domain.SSOCallbackResult.CollisionUserID]): the provider's subject and
+	// claims are gone.
 	// The write holds the row until the transaction ends.
 	// A collision bind takes it in place of the delete, so the row stays for a
 	// retry and a later render can tell the collision from an unrelated user
 	// factor. It returns ErrSSOStateInvalid when no row matched.
-	MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID, userID string) error
+	MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID string, marker domain.SSOCallbackResult) error
+	// SetAuthAttemptSignIn replaces what the sign-in calls keep on an attempt
+	// they started. It returns ErrAuthAttemptNotFound when no row matched.
+	SetAuthAttemptSignIn(ctx context.Context, projectID, authAttemptID string, signIn *domain.AttemptSignIn) error
 }
 
 // UniqueAttributeClaim is a value of a unique attribute as
@@ -1262,7 +1248,7 @@ type ClaimStatements interface {
 //
 // Use cases:
 //   - UpsertResourceScope: dual-write on project/team/user/schema/branding/
-//     flow_definition/session create (build via domain.New*ResourceScope).
+//     session create (build via domain.New*ResourceScope).
 //   - GetResourceScope: lookup by kind + id across projects. The server mints
 //     every id but a schema's, whose publisher may choose any `$id`: several
 //     projects may hold it ([database.MultipleRowsFoundError]).
@@ -1271,11 +1257,11 @@ type ClaimStatements interface {
 //   - ExistsResourceScopeElsewhere: gate delete path — foreign presence without
 //     requiring a unique global resource_id.
 //   - DeleteResourceScope: explicit cleanup where FK cascade does not apply (user /
-//     schema / flow_definition / session delete today; branding relies on project
+//     schema / session delete today; branding relies on project
 //     cascade; project delete cascades RSI via project_id FK).
 //
-// SearchEntryStatements reads what search finds teams, user schemas, flow
-// definitions and identity provider connections by (ADR 087 §5): their
+// SearchEntryStatements reads what search finds teams, user schemas and
+// identity provider connections by (ADR 087 §5): their
 // [domain.SearchEntry] rows. The statements that write those resources write
 // their entries in the same transaction, so nothing else writes them.
 type SearchEntryStatements interface {

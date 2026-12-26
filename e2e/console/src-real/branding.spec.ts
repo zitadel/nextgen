@@ -9,7 +9,7 @@ import { signIn } from "../support/sign-in";
  * Read-only: this slice shows the revision in use and publishes nothing, so
  * the instance is left as it was found. What it covers that a unit spec
  * cannot is the preview — it mounts the real `<zitadel-login>`, which starts
- * a real flow and renders the step this project actually serves. A mocked
+ * a real sign-in and renders the step this project actually serves. A mocked
  * step would prove only that the fixture matches itself, which is the
  * failure mode the mock exists to avoid.
  */
@@ -22,7 +22,7 @@ test("previews the project's own login beside the settings", async ({ page, zita
   await expect(page.getByRole("heading", { name: "Branding", level: 1 })).toBeVisible();
 
   // Inside the widget's shadow root: Playwright pierces it, and reaching the
-  // field proves the flow started and the step rendered rather than the
+  // field proves the sign-in started and the step rendered rather than the
   // element merely being in the DOM.
   const preview = page.locator("zitadel-login");
   await expect(preview.getByRole("textbox", { name: "Email" })).toBeVisible();
@@ -36,13 +36,14 @@ test("keeps a template that fills the window inside the preview", async ({
   seed,
 }) => {
   await signIn(page, zitadel, await seed.user());
-  // The template comes with the flow, so it goes into that answer and the instance stays as it was.
-  await page.route(/\/flows$/, async (route) => {
+  // The template comes with the sign-up the preview opens, so it goes into that answer and the
+  // instance stays as it was.
+  await page.route(/\/sign_ups$/, async (route) => {
     const response = await route.fetch();
-    const flow = await response.json();
+    const answer = await response.json();
     const liquid_template =
       '<div style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 9999">Everywhere</div>{% mandatory_gates %}';
-    await route.fulfill({ response, json: { ...flow, branding: { liquid_template } } });
+    await route.fulfill({ response, json: { ...answer, branding: { liquid_template } } });
   });
 
   await page.goto("/branding");
@@ -58,28 +59,19 @@ test("keeps a template that fills the window inside the preview", async ({
   await expectNoErrorBoundary(page);
 });
 
-test("is reached from the sidebar, beside the flows it brands", async ({ page, zitadel, seed }) => {
+test("is reached from the sidebar", async ({ page, zitadel, seed }) => {
   await signIn(page, zitadel, await seed.user());
 
   // The sidebar lists a project's screens once one is selected; `/` selects
   // this lane's pinned project and lands on its Overview.
   await page.goto("/");
 
-  // Branding is a row of its own in the single-level sidebar, right after
-  // Login flows.
   const nav = page.getByRole("navigation", { name: "Primary" });
-  const rows = nav.locator('[data-slot="sidebar-menu-item"]');
-  await expect(rows.filter({ hasText: "Login flows" }).locator("+ *")).toContainText("Branding");
   const branding = nav.getByRole("link", { name: "Branding" });
   await expect(branding).toBeVisible();
   await branding.click();
 
   await expect(page).toHaveURL(/\/branding\?project=/);
-
-  // The selector lists the project's own flows, so it comes from the instance
-  // rather than a fixed set. A real instance is what proves the label is the
-  // one the flow list shows for the same definition.
-  await expect(page.getByLabel("Previewed flow")).toContainText("Flow: Default login");
 
   await expectNoErrorBoundary(page);
 });

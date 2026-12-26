@@ -45,7 +45,6 @@ import { holdingADryRunToNothing } from "@tests/helpers/dry-run";
 const execFileAsync = promisify(execFile);
 
 const SCHEMA_FILE = ".zitadel/schemas/default-human-user.json";
-const FLOW_FILE = ".zitadel/flows/default-login.json";
 
 /** Where the mock platform answers. Not a real host; msw intercepts it. */
 export const MOCK_SERVER_URL = "http://mock.zitadel.test";
@@ -103,29 +102,11 @@ export interface DeployResult {
   };
 }
 
-export interface FlowStep {
-  readonly name: string;
-  readonly sso_providers?: string[];
-  readonly transitions?: Record<string, unknown>;
-  readonly fields?: string[];
-}
-
 export interface PublishedSchema {
   readonly id: string;
   readonly schema: {
     readonly "x-auth-methods"?: Record<string, { enabled: boolean; providers?: string[] }>;
     readonly properties: Record<string, unknown>;
-  };
-}
-
-export interface PublishedFlow {
-  readonly id: string;
-  readonly flow_definition: {
-    readonly name: string;
-    readonly status: string;
-    readonly user_schema: string;
-    readonly purposes: Record<string, string>;
-    readonly steps: FlowStep[];
   };
 }
 
@@ -199,18 +180,6 @@ export interface ConnectionDocument {
   verified_claims?: Record<string, string>;
 }
 
-/** The login flow as committed, which the developer owns and edits. */
-export interface FlowDocument {
-  purposes: Record<string, string>;
-  steps: Array<{
-    name: string;
-    fields?: string[];
-    actions?: Array<{ name: string; text_key?: string }>;
-    transitions?: Record<string, unknown>;
-    sso_providers?: string[];
-  }>;
-}
-
 interface PackageJson {
   dependencies: Record<string, string>;
 }
@@ -243,27 +212,6 @@ const ConnectionDocumentSchema: z.ZodType<ConnectionDocument> = z.object({
   }),
   claim_mapping: z.record(z.string(), z.string()).optional(),
   verified_claims: z.record(z.string(), z.string()).optional(),
-});
-
-/** The checks behind {@link FlowDocument}, run before a spec edits one. */
-const FlowDocumentSchema: z.ZodType<FlowDocument> = z.object({
-  purposes: z.record(z.string(), z.string()),
-  steps: z.array(
-    z.object({
-      name: z.string(),
-      fields: z.array(z.string()).optional(),
-      actions: z
-        .array(
-          z.object({
-            name: z.string(),
-            text_key: z.string().optional(),
-          }),
-        )
-        .optional(),
-      transitions: z.record(z.string(), z.unknown()).optional(),
-      sso_providers: z.array(z.string()).optional(),
-    }),
-  ),
 });
 
 /** The checks behind {@link PackageJson}, run before a spec edits one. */
@@ -370,7 +318,6 @@ class CommittedFiles {
     const documents = await Promise.all([
       this.read(`.zitadel/connections/${slug}.json`),
       this.read(SCHEMA_FILE),
-      this.read(FLOW_FILE),
     ]);
     return JSON.stringify(documents);
   }
@@ -1715,15 +1662,6 @@ export class ScaffoldedApp {
     return only(await this.publishedSchemas(), "schema");
   }
 
-  publishedFlows(): Promise<PublishedFlow[]> {
-    return this.listed<PublishedFlow>("flow-definition");
-  }
-
-  /** The one login flow a scaffolded project publishes. */
-  async publishedFlow(): Promise<PublishedFlow> {
-    return only(await this.publishedFlows(), "flow definition");
-  }
-
   /**
    * The variables entered on the project itself. Owners are separate rather
    * than a ladder, so this is the project's own set and not a merge of
@@ -1738,17 +1676,6 @@ export class ScaffoldedApp {
     ]);
     expect(result, "variable list should have succeeded").toSucceed();
     return this.envelopeOf<{ items: ProjectVariable[] }>(result).data.items;
-  }
-
-  /**
-   * The published steps a sign-in can start from with a provider offered.
-   *
-   * Non-empty only: the meta-schema defaults `sso_providers` to `[]`, so the
-   * key's presence says nothing.
-   */
-  async stepsOfferingSso(): Promise<FlowStep[]> {
-    const { flow_definition } = await this.publishedFlow();
-    return flow_definition.steps.filter((step) => (step.sso_providers ?? []).length > 0);
   }
 
   /**
@@ -1771,50 +1698,6 @@ export class ScaffoldedApp {
   async authMethodsOnceDeployed(): Promise<NonNullable<UserSchemaDocument["x-auth-methods"]>> {
     await this.publishData();
     return this.publishedAuthMethods();
-  }
-
-  /**
-   * Deploys the project's files, failing the arrange if the deploy does not
-   * succeed, then reads the published steps that offer a provider.
-   *
-   * @returns The steps, as {@link stepsOfferingSso} reads them.
-   */
-  async stepsOfferingSsoOnceDeployed(): Promise<FlowStep[]> {
-    await this.publishData();
-    return this.stepsOfferingSso();
-  }
-
-  /**
-   * Deploys the project's files, then reads each distinct list of providers a
-   * published step offers: one list when every step offers the same ones.
-   *
-   * @returns The distinct `sso_providers` lists, in step order.
-   */
-  async providerListsOfferedOnceDeployed(): Promise<string[][]> {
-    const lists = new Map<string, string[]>();
-    for (const step of await this.stepsOfferingSsoOnceDeployed()) {
-      const providers = step.sso_providers ?? [];
-      lists.set(JSON.stringify(providers), providers);
-    }
-    return [...lists.values()];
-  }
-
-  /**
-   * Deploys the project's files, then names the published steps that offer a
-   * provider but give `outcome` no transition.
-   *
-   * @param outcome - The transition every offering step should name.
-   * @returns The names of the steps that lack it.
-   */
-  async stepsOfferingSsoWithoutOnceDeployed(outcome: string): Promise<string[]> {
-    const steps = await this.stepsOfferingSsoOnceDeployed();
-    return steps
-      .filter((step) => {
-        return !Object.hasOwn(step.transitions ?? {}, outcome);
-      })
-      .map((step) => {
-        return step.name;
-      });
   }
 
   /**
@@ -1877,6 +1760,16 @@ export class ScaffoldedApp {
   hasTurnedOffByHand(method: "password" | "passkey"): Promise<void> {
     return this.editUserSchema((schema) => {
       schema["x-auth-methods"] = { ...schema["x-auth-methods"], [method]: { enabled: false } };
+    });
+  }
+
+  /**
+   * Makes the committed user schema one for another kind of user, so the next
+   * release leaves the schema today's users are on out.
+   */
+  servesAnotherKindOfUser(): Promise<void> {
+    return this.editDocument(SCHEMA_FILE, AnyObjectSchema, (schema) => {
+      schema.objectType = "employee";
     });
   }
 
@@ -2050,39 +1943,26 @@ export class ScaffoldedApp {
   }
 
   /**
-   * Leaves `method` the schema's only way to sign in, with no login flow that
-   * would refuse removing it, so disabling it removes the last way in.
+   * Leaves `method` the schema's only way to sign in, so disabling it removes
+   * the last way in.
    */
-  async signsInOnlyWith(method: "password" | "passkey"): Promise<void> {
-    await this.editUserSchema((schema) => {
+  signsInOnlyWith(method: "password" | "passkey"): Promise<void> {
+    return this.editUserSchema((schema) => {
       schema["x-auth-methods"] = {
         password: { enabled: method === "password" },
         passkey: { enabled: method === "passkey" },
       };
     });
-    await this.deleteProjectFile(FLOW_FILE);
   }
 
   /** {@link signsInOnlyWith} for an SSO provider the project already offers. */
-  async signsInOnlyWithSso(provider: string): Promise<void> {
-    await this.editUserSchema((schema) => {
+  signsInOnlyWithSso(provider: string): Promise<void> {
+    return this.editUserSchema((schema) => {
       schema["x-auth-methods"] = {
         password: { enabled: false },
         passkey: { enabled: false },
         sso: { enabled: true, providers: [provider] },
       };
-    });
-    await this.deleteProjectFile(FLOW_FILE);
-  }
-
-  /** Edits the password step of the committed login flow, as the developer owning it would. */
-  editPasswordStep(edit: (step: FlowDocument["steps"][number]) => void): Promise<void> {
-    return this.editLoginFlow((flow) => {
-      const step = flow.steps.find((candidate) => candidate.name === "password");
-      if (step === undefined) {
-        throw new Error("the login flow has no password step");
-      }
-      edit(step);
     });
   }
 
@@ -2230,22 +2110,6 @@ export class ScaffoldedApp {
     return `.zitadel/policies/${name}.json`;
   }
 
-  /** Edits the committed login flow, as the developer owning it would. */
-  editLoginFlow(edit: (flow: FlowDocument) => void): Promise<void> {
-    return this.editDocument(FLOW_FILE, FlowDocumentSchema, edit);
-  }
-
-  /** Edits the step a visitor lands on to log in, as the developer owning the flow would. */
-  editLoginEntryStep(edit: (step: FlowDocument["steps"][number]) => void): Promise<void> {
-    return this.editLoginFlow((flow) => {
-      const step = flow.steps.find((candidate) => candidate.name === flow.purposes.login);
-      if (step === undefined) {
-        throw new Error("the login flow has no login entry step");
-      }
-      edit(step);
-    });
-  }
-
   editPackageJson(edit: (pkg: PackageJson) => void): Promise<void> {
     return this.editDocument("package.json", PackageJsonSchema, edit);
   }
@@ -2261,14 +2125,6 @@ export class ScaffoldedApp {
     return this.editDocument("package.json", AnyObjectSchema, (pkg) => {
       pkg.packageManager = spec;
     });
-  }
-
-  /** Adds a second flow definition, for a spec whose input is the flow itself. */
-  addFlow(name: string, definition: unknown): Promise<void> {
-    return this.writeProjectFile(
-      `.zitadel/flows/${name}.json`,
-      `${JSON.stringify(definition, null, 2)}\n`,
-    );
   }
 
   /** Whether the project has been set up, which `zitadel.json` records. */
@@ -3017,7 +2873,7 @@ const APP_ORIGIN = "http://localhost:3000";
  * they do.
  *
  * @param app - The app to give a project.
- * @param extraArgs - More flags for `project create`, such as `--preset`.
+ * @param extraArgs - More flags for `project create`, such as `--use-case`.
  */
 async function createAndDeploy(app: ScaffoldedApp, extraArgs: string[] = []): Promise<void> {
   const created = await app.run([

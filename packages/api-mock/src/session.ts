@@ -3,7 +3,7 @@
  *
  * Tests and the dev playground call `applySession(...)` to put the mock in the signed-in state a
  * finished sign-in leaves behind, so a session read reports an authenticated user without driving
- * a whole flow. `clearSession()` (or `applySession(null)`) puts it back to signed out, which is
+ * a whole sign-in. `clearSession()` (or `applySession(null)`) puts it back to signed out, which is
  * the state a fresh mock starts in and the state `reset()` restores.
  *
  * The session type is the wire model of the read itself (`GetMySession200`), so a field a session

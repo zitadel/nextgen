@@ -23,18 +23,19 @@ export function requiredEnv(name: string): string {
 export type JourneyMetadata = {
   appDir: string;
   cliPackage: string;
+  /** What the app's login offers first; null in a lane that leaves it at its default. */
+  first: string | null;
   framework: string;
   localRuntimeUrl: string | null;
   outputDir: string;
-  preset: string | null;
   registryUrl: string;
   runtime: string;
 };
 
 /**
  * The journey's own metadata, plus the lanes a framework-independent suite
- * stays out of: the fresh next lane already covers it, a preset lane keeps to
- * its sign-in journey, and the docker lane keeps to the sign-in journey.
+ * stays out of: the fresh next lane already covers it, a passkey-first lane keeps
+ * to its sign-in journey, and the docker lane keeps to the sign-in journey.
  */
 export async function journeyMetadataOrSkip(): Promise<
   JourneyMetadata & { localRuntimeUrl: string }
@@ -44,8 +45,8 @@ export async function journeyMetadataOrSkip(): Promise<
   ) as JourneyMetadata;
   test.skip(metadata.framework !== "next", "this suite is framework-independent; next lane only");
   test.skip(
-    metadata.preset !== null,
-    "the fresh-app lane already runs this suite; a preset lane keeps to its sign-in journey",
+    metadata.first !== null,
+    "the fresh-app lane already runs this suite; a passkey-first lane keeps to its sign-in journey",
   );
   test.skip(
     metadata.runtime === "docker",
@@ -115,8 +116,8 @@ function execCli(
   return run;
 }
 
-// Fields some presets require at registration; the kit fills them only when
-// the flow renders them.
+// Fields a schema may require at registration; the kit fills them only when
+// the sign-up asks for them.
 export const registrationProfile: ProfileEntry[] = [
   { field: "givenName", value: "Ada", label: /given.?name/i },
   { field: "familyName", value: "Lovelace", label: /family.?name/i },

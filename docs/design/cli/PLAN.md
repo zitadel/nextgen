@@ -15,15 +15,15 @@ for the agent contract):
 | Local runtime | `start`, `stop`, `status`, `logs`, `reset`, `doctor` |
 | Scaffolding | `setup` (8 frameworks: next, nuxt, react, vue, angular, solid, svelte, qwik), `eject` |
 | Config reconciliation | `plan`, `apply` (terraform-shaped: diff → plan → apply) |
-| Resources | `user` (list, get, create, update, delete), `team` (list, get, create, update, deactivate), `role-assignment` (list, get, create, delete), `idp` (list, get, create), `project` (list, get, update), `session` (list, get, revoke), `event` (list, get); read-only `schema`, `release`, `flow-definition` and `branding`; plus `branding eject` — each resource exposes what its API supports ([resource-commands.md](resource-commands.md), [ADR 064](../../adrs/064-cli-resource-commands.md)) |
+| Resources | `user` (list, get, create, update, delete), `team` (list, get, create, update, deactivate), `role-assignment` (list, get, create, delete), `idp` (list, get, create), `project` (list, get, update), `session` (list, get, revoke), `event` (list, get); read-only `schema`, `release` and `branding`; plus `branding eject` — each resource exposes what its API supports ([resource-commands.md](resource-commands.md), [ADR 064](../../adrs/064-cli-resource-commands.md)) |
 | Ownership | `claim` ([ADR 046](../../adrs/046-claim-lifecycle-v2.md)) — init/status/complete against the server's claim endpoints, team attachment reported in `setup`/`status`/`doctor` |
 
-Three resource kinds reconcile through `plan`/`apply`: **user schemas**
-(revisioned — editing publishes a new revision, never an update), **flow
-definitions** (create/read/list/update/delete), and **branding revisions**
+Two resource kinds reconcile through `plan`/`apply`: **user schemas**
+(revisioned — editing publishes a new revision, never an update) and **branding
+revisions**
 ([ADR 040](../../adrs/040-tenant-login-templates-editable-config.md) /
 [ADR 045](../../adrs/045-copy-overlays-as-branding-revisions.md)). Their local
-homes are `.zitadel/schemas/`, `.zitadel/flows/`, and `.zitadel/branding/`,
+homes are `.zitadel/schemas/` and `.zitadel/branding/`,
 scaffolded from [`packages/config/defaults/`](../../../packages/config/defaults/)
 with per-directory READMEs that ship into the customer repo.
 
@@ -42,13 +42,10 @@ framework version floors are enforced per
    one file per resource; `zitadel apply` reconciles.
 3. **`zitadel apply` is terraform-shaped, not imperative** — diff, plan, apply;
    `--auto-approve` for agents.
-4. **Flow definitions are API resources** with the canonical spec under
-   [`api/openapi/components/flows/`](../../../apps/api/api/openapi/components/flows/).
-   `fields` and `actions` are **ordered arrays** whose entries carry `name`
-   ([ADR 021](../../adrs/021-ordered-arrays-for-step-fields-actions-gates.md));
-   every label is a `text_key` resolved client-side via the `| t` filter.
-   [`packages/config/defaults/default-login.json`](../../../packages/config/defaults/default-login.json)
-   is the authority for step shape.
+4. **A login has no file of its own.** The user schemas, policies, connections
+   and branding under `.zitadel/` decide what a login asks for
+   ([ADR 104 §10](../../adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)).
+   Files left in `.zitadel/flows/` are refused, with what to write instead.
 5. **Liquid templates are referenced, not embedded.** Branding descriptors carry
    a `$file` reference in `liquid_template`; the CLI inlines on upload. The bundled
    master template is

@@ -195,7 +195,7 @@ and `inject<Resource>` in Angular, with the same resource word everywhere.
 - The full-stack SDKs' `ensureAuthenticated` and `ensureUnauthenticated` decide in `sdk-core/middleware`; a
   wrapper only stops the request the way its framework does and stores `zitadelUndecided` beside `getAuth`'s state.
 - `signIn()`, `ensureAuthenticated()` and `signedIn()` build the login page URL with `withLoginPageOptions()` of `sdk-core`, and
-  `<zitadel-login>` reads the same query names from `@zitadel/api/runtime/sign-in-options`; a wrapper only forwards the three props.
+  `<zitadel-login>` reads the same query names from `@zitadel/api/runtime/sign-in-options`; a wrapper only forwards `accountName` and `purpose`.
 - Angular also exposes both stores as root services (`ZitadelSessionService`,
   `ZitadelUserService`), because DI is how Angular code outside a component reads state.
 - A server read runs only on the server: the session read is `getAuth`, and the
@@ -221,7 +221,5 @@ handling) are hand-written and the primary consumer surface.
 
 Versioned local config schemas and defaults. The defaults are product:
 `defaults/README-*.md` ship to npm and are copied into customer projects as
-`.zitadel/{schemas,flows,branding}/README.md` (`src/readmes.ts`), so an edit
+`.zitadel/{schemas,policies,branding}/README.md` (`src/readmes.ts`), so an edit
 there is customer-facing (changeset, `fix:`/`feat:`, not `docs:`).
-`defaults/default-login.json` is the authority for flow step shape; the
-fixture-diff rule is in [`packages/api-mock/AGENTS.md`](api-mock/AGENTS.md).

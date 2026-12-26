@@ -17,7 +17,7 @@ import (
 )
 
 const authAttemptGetSelect = `SELECT aa.project_id, aa.id, aa.handoff_token, aa.handed_off_at, aa.session_id,` +
-	` aa.required_checks, aa.created_at, c.type, aa.time_to_live, aa.internal, aa.deployment_id, aa.release_id, aa.flow_id, aa.correlation_id,` +
+	` aa.required_checks, aa.created_at, c.type, aa.time_to_live, aa.internal, aa.deployment_id, aa.release_id, aa.correlation_id, aa.sign_in,` +
 	` c.id, c.last_challenged_at, c.last_verified_at, c.last_failed_at, c.failure_count, c.challenge_payload, c.factor_payload` +
 	` FROM zitadel_nextgen.auth_attempts aa` +
 	` LEFT JOIN zitadel_nextgen.checks c ON aa.project_id = c.project_id AND aa.id = c.auth_attempt_id`
@@ -27,8 +27,8 @@ const authAttemptGetSelect = `SELECT aa.project_id, aa.id, aa.handoff_token, aa.
 // would let whoever holds the session make an old sign-in look recent
 // without proving anything.
 const createAuthAttemptStmt = `WITH inserted_attempt AS (` +
-	` INSERT INTO zitadel_nextgen.auth_attempts (project_id, id, required_checks, time_to_live, session_id, internal, deployment_id, release_id, flow_id, correlation_id)` +
-	` VALUES ($1, $2, $3::SMALLINT[], $4::INTERVAL, $5, $6, $7, $8, $10, $11)` +
+	` INSERT INTO zitadel_nextgen.auth_attempts (project_id, id, required_checks, time_to_live, session_id, internal, deployment_id, release_id, correlation_id, sign_in)` +
+	` VALUES ($1, $2, $3::SMALLINT[], $4::INTERVAL, $5, $6, $7, $8, $10, $11::JSONB)` +
 	` RETURNING project_id, id, created_at` +
 	`), inserted_checks AS (` +
 	` INSERT INTO zitadel_nextgen.checks (project_id, auth_attempt_id, id, type, challenge_payload, factor_payload, last_challenged_at, last_verified_at)` +
@@ -49,7 +49,12 @@ const deleteUserAuthAttemptsStmt = `DELETE FROM zitadel_nextgen.auth_attempts WH
 	`SELECT auth_attempt_id FROM zitadel_nextgen.checks` +
 	` WHERE project_id = $1 AND type = $3 AND auth_attempt_id IS NOT NULL AND factor_payload->>'UserID' = $2))`
 
-const handoffAuthAttemptStmt = `UPDATE zitadel_nextgen.auth_attempts SET handoff_token = $3, handed_off_at = NOW() WHERE project_id = $1 AND id = $2 AND handed_off_at IS NULL RETURNING handed_off_at`
+// deleteAuthAttemptsCreatedBeforeStmt names its rows by ctid, which leaves the
+// planner no join of the whole table with the few rows to delete.
+const deleteAuthAttemptsCreatedBeforeStmt = `DELETE FROM zitadel_nextgen.auth_attempts WHERE ctid = ANY(ARRAY(` +
+	`SELECT ctid FROM zitadel_nextgen.auth_attempts WHERE created_at < $1 ORDER BY created_at LIMIT $2))`
+
+const handoffAuthAttemptStmt = `UPDATE zitadel_nextgen.auth_attempts SET handoff_token = $3, handed_off_at = NOW(), sign_in = $4::JSONB WHERE project_id = $1 AND id = $2 AND handed_off_at IS NULL RETURNING handed_off_at`
 
 const setAuthAttemptChallengeStmt = `INSERT INTO zitadel_nextgen.checks` +
 	` (project_id, auth_attempt_id, type, id, last_challenged_at, challenge_payload)` +
@@ -166,6 +171,8 @@ const deleteSSOCallbackStmt = `DELETE FROM zitadel_nextgen.checks WHERE project_
 const markSSOCallbackCollisionStmt = `UPDATE zitadel_nextgen.checks SET factor_payload = $5::JSONB` +
 	` WHERE project_id = $1 AND auth_attempt_id = $2 AND type = $3 AND id = $4`
 
+const setAuthAttemptSignInStmt = `UPDATE zitadel_nextgen.auth_attempts SET sign_in = $3::JSONB WHERE project_id = $1 AND id = $2 AND sign_in IS NOT NULL`
+
 const authAttemptChallengeFailedStmt = `UPDATE zitadel_nextgen.checks` +
 	` SET last_failed_at = NOW(), failure_count = failure_count + 1` +
 	` WHERE project_id = $1 AND auth_attempt_id = $2 AND type = $3 AND id = $4` +
@@ -200,11 +207,15 @@ func (as authAttemptStatements) CreateAuthAttempt(ctx context.Context, authAttem
 		requiredChecks[i] = int16(c)
 	}
 
+	signIn, err := authattempt.MarshalSignIn(authAttempt.SignIn)
+	if err != nil {
+		return err
+	}
 	rows, err := as.client.Query(ctx, createAuthAttemptStmt,
 		authAttempt.ProjectID, authAttempt.ID, requiredChecks, authAttempt.TimeToLive,
 		authattempt.SessionIDArg(authAttempt.SessionID), authAttempt.Internal,
 		authattempt.EmptyStringArg(authAttempt.DeploymentID), authattempt.EmptyStringArg(authAttempt.ReleaseID), checkRowsJSON,
-		authattempt.EmptyStringArg(authAttempt.FlowID), authattempt.EmptyStringArg(authAttempt.CorrelationID))
+		authattempt.EmptyStringArg(authAttempt.CorrelationID), signIn)
 	if err != nil {
 		return wrapError(err)
 	}
@@ -330,8 +341,8 @@ func (as authAttemptStatements) scan(rows pgx.Rows, attempt *domain.AuthAttempt)
 			timeToLive       *time.Duration
 			deploymentID     *string
 			releaseID        *string
-			flowID           *string
 			correlationID    *string
+			signIn           []byte
 			challengeID      *string
 			lastChallengedAt *time.Time
 			verifiedAt       *time.Time
@@ -343,7 +354,7 @@ func (as authAttemptStatements) scan(rows pgx.Rows, attempt *domain.AuthAttempt)
 		err := rows.Scan(
 			&attempt.ProjectID, &attempt.ID, &handoffToken, &handedOffAt, &sessionID,
 			&requiredChecks, &attempt.CreatedAt, &checkType, &timeToLive, &attempt.Internal,
-			&deploymentID, &releaseID, &flowID, &correlationID,
+			&deploymentID, &releaseID, &correlationID, &signIn,
 			&challengeID, &lastChallengedAt, &verifiedAt, &lastFailedAt, &failureCount, &challenge, &factor)
 		if err != nil {
 			return nil, wrapError(err)
@@ -367,11 +378,11 @@ func (as authAttemptStatements) scan(rows pgx.Rows, attempt *domain.AuthAttempt)
 		if releaseID != nil {
 			attempt.ReleaseID = *releaseID
 		}
-		if flowID != nil {
-			attempt.FlowID = *flowID
-		}
 		if correlationID != nil {
 			attempt.CorrelationID = *correlationID
+		}
+		if attempt.SignIn, err = authattempt.UnmarshalSignIn(signIn); err != nil {
+			return nil, err
 		}
 
 		if checkType == nil {
@@ -431,14 +442,24 @@ func (as authAttemptStatements) DeleteUserAuthAttempts(ctx context.Context, proj
 	return wrapError(err)
 }
 
+// DeleteAuthAttemptsCreatedBefore implements [service.AuthAttemptStatements].
+func (as authAttemptStatements) DeleteAuthAttemptsCreatedBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	tag, err := as.client.Exec(ctx, deleteAuthAttemptsCreatedBeforeStmt, before, limit)
+	return tag.RowsAffected(), wrapError(err)
+}
+
 // HandoffAuthAttempt implements [service.AuthAttemptStatements].
 func (as authAttemptStatements) HandoffAuthAttempt(ctx context.Context, attempt *domain.AuthAttempt) error {
 	if attempt.HandoffToken == nil {
 		return fmt.Errorf("failed to handoff auth attempt: handoff token is required")
 	}
+	signIn, err := authattempt.MarshalSignIn(attempt.SignIn)
+	if err != nil {
+		return err
+	}
 	var handedOffAt time.Time
-	err := as.client.QueryRow(ctx, handoffAuthAttemptStmt,
-		attempt.ProjectID, attempt.ID, attempt.HandoffToken.TokenHash).Scan(&handedOffAt)
+	err = as.client.QueryRow(ctx, handoffAuthAttemptStmt,
+		attempt.ProjectID, attempt.ID, attempt.HandoffToken.TokenHash, signIn).Scan(&handedOffAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return as.handoffRefused(ctx, attempt, wrapError(err))
 	}
@@ -669,9 +690,9 @@ func (as authAttemptStatements) DeleteSSOCallback(ctx context.Context, projectID
 	return nil
 }
 
-func (as authAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID, userID string) error {
+func (as authAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, projectID, authAttemptID, checkID string, marker domain.SSOCallbackResult) error {
 	// The marker replaces the result: the provider's subject and claims go.
-	payload, err := authattempt.MarshalPayloadJSON(&domain.SSOCallbackResult{CollisionUserID: userID})
+	payload, err := authattempt.MarshalPayloadJSON(&marker)
 	if err != nil {
 		return fmt.Errorf("failed to marshal sso collision marker: %w", err)
 	}
@@ -681,6 +702,21 @@ func (as authAttemptStatements) MarkSSOCallbackCollision(ctx context.Context, pr
 	}
 	if tag.RowsAffected() == 0 {
 		return domain.ErrSSOStateInvalid()
+	}
+	return nil
+}
+
+func (as authAttemptStatements) SetAuthAttemptSignIn(ctx context.Context, projectID, authAttemptID string, signIn *domain.AttemptSignIn) error {
+	encoded, err := authattempt.MarshalSignIn(signIn)
+	if err != nil {
+		return err
+	}
+	tag, err := as.client.Exec(ctx, setAuthAttemptSignInStmt, projectID, authAttemptID, encoded)
+	if err != nil {
+		return fmt.Errorf("failed to set the sign-in of an auth attempt: %w", wrapError(err))
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrAuthAttemptNotFound()
 	}
 	return nil
 }

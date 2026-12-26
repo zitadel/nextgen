@@ -1,8 +1,6 @@
-import { CreateFlowBodyPurpose } from "../generated/model/createFlowBodyPurpose";
-
 /**
  * The query parameters that carry the sign-in options from an app to the login page, next to `next`,
- * `flow` and `auth_request`. `signIn()` and the server guards write them, and `<zitadel-login>` reads
+ * `sign_in` and `auth_request`. `signIn()` and the server guards write them, and `<zitadel-login>` reads
  * them, so both sides name them from here.
  *
  * The account name is visible in the URL, in logs and in the browser history. It carries no secret,
@@ -10,32 +8,30 @@ import { CreateFlowBodyPurpose } from "../generated/model/createFlowBodyPurpose"
  */
 export const SIGN_IN_PARAMS = {
   accountName: "account_name",
-  flowPurpose: "flow_purpose",
-  teamId: "team_id",
+  purpose: "purpose",
 } as const;
 
 /**
- * The most characters that the server accepts as an account name (`hint.login_name`).
+ * The most characters that an account name may have, those of the longest email address.
  */
 export const ACCOUNT_NAME_MAX_LENGTH: number = 254;
 
 /**
- * The flow purposes that the server knows, the values of `purpose` when a flow starts. They come
- * from the generated contract, so a purpose the API adds is known here too.
+ * What a visitor can open the login page for: to sign in, or to create an account.
  */
-export const FLOW_PURPOSES: readonly CreateFlowBodyPurpose[] = Object.values(CreateFlowBodyPurpose);
+export const SIGN_IN_PURPOSES = ["login", "register"] as const;
 
 /**
- * One of the {@link FLOW_PURPOSES}.
+ * One of the {@link SIGN_IN_PURPOSES}.
  */
-export type FlowPurpose = CreateFlowBodyPurpose;
+export type SignInPurpose = (typeof SIGN_IN_PURPOSES)[number];
 
 /**
  * The sign-in options that travel in the URL of the login page.
  *
  * @example
  * ```ts
- * const options: SignInOptions = { accountName: "ada@example.com", flowPurpose: "register" };
+ * const options: SignInOptions = { accountName: "ada@example.com", purpose: "register" };
  * ```
  */
 export interface SignInOptions {
@@ -45,56 +41,32 @@ export interface SignInOptions {
   readonly accountName?: string | undefined;
 
   /**
-   * The purpose of the flow, which selects the screen to open.
+   * The screen to open: `login` or `register`.
    */
-  readonly flowPurpose?: string | undefined;
-
-  /**
-   * The team to scope the sign-in to.
-   */
-  readonly teamId?: string | undefined;
+  readonly purpose?: string | undefined;
 }
 
 /**
- * Whether `value` is a flow purpose that the server knows.
+ * Whether `value` is something a visitor can open the login page for.
  *
  * @param value - The text to check.
- * @returns `true` for one of the {@link FLOW_PURPOSES}.
+ * @returns `true` for one of the {@link SIGN_IN_PURPOSES}.
  *
  * @example
  * ```ts
- * isFlowPurpose("register"); // true
+ * isSignInPurpose("register"); // true
  * ```
  */
-export function isFlowPurpose(value: string): value is FlowPurpose {
-  return FLOW_PURPOSES.some((purpose) => {
+export function isSignInPurpose(value: string): value is SignInPurpose {
+  return SIGN_IN_PURPOSES.some((purpose) => {
     return purpose === value;
   });
 }
 
 /**
- * Whether `value` is short enough and holds no control or bidirectional control character. A
- * character outside the basic plane counts once.
- *
- * @param value - The text to check.
- * @param maxLength - The most characters that the text may have.
- * @returns `true` when the text is acceptable.
- *
- * @example
- * ```ts
- * isPlainText("team-1", 128); // true
- * ```
- */
-function isPlainText(value: string, maxLength: number): boolean {
-  return [...value].length <= maxLength && !/[\p{Cc}\p{Bidi_Control}]/u.test(value);
-}
-
-/**
  * Whether `value` can be an account name: at most {@link ACCOUNT_NAME_MAX_LENGTH} characters and no
- * control or bidirectional control character.
- *
- * The server's contract sets only the length. The rule on control characters is the SDK's own,
- * since the name comes from a link that anyone can write.
+ * control or bidirectional control character, since the name comes from a link that anyone can
+ * write. A character outside the basic plane counts once.
  *
  * @param value - The text to check.
  * @returns `true` when the name is acceptable.
@@ -105,38 +77,8 @@ function isPlainText(value: string, maxLength: number): boolean {
  * ```
  */
 export function isAccountName(value: string): boolean {
-  return isPlainText(value, ACCOUNT_NAME_MAX_LENGTH);
+  return [...value].length <= ACCOUNT_NAME_MAX_LENGTH && !/[\p{Cc}\p{Bidi_Control}]/u.test(value);
 }
-
-/**
- * The longest team id that a sign-in option accepts, in characters.
- */
-export const TEAM_ID_MAX_LENGTH: number = 128;
-
-/**
- * Whether a value can be a team id: at most {@link TEAM_ID_MAX_LENGTH} characters and no control or bidirectional control character.
- *
- * @param value - The text to check.
- * @returns `true` when the text is acceptable.
- *
- * @example
- * ```ts
- * isTeamId("team-1"); // true
- * ```
- */
-export function isTeamId(value: string): boolean {
-  return isPlainText(value, TEAM_ID_MAX_LENGTH);
-}
-
-/**
- * The flow purposes that need a signed-in visitor, so a login page opened for one of them must not
- * send a signed-in visitor away.
- */
-export const SIGNED_IN_FLOW_PURPOSES: readonly FlowPurpose[] = [
-  "profiling",
-  "reauth",
-  "link_account",
-];
 
 /**
  * What is wrong with a sign-in option.
@@ -164,27 +106,21 @@ export interface SignInOptionsProblem {
  *
  * @example
  * ```ts
- * signInOptionsProblem({ flowPurpose: "enroll" });
- * // { option: "flowPurpose", message: "flowPurpose must be one of login, register, ..." }
+ * signInOptionsProblem({ purpose: "enroll" });
+ * // { option: "purpose", message: "purpose must be one of login, register." }
  * ```
  */
 export function signInOptionsProblem(options: SignInOptions): SignInOptionsProblem | undefined {
-  if (options.flowPurpose && !isFlowPurpose(options.flowPurpose)) {
+  if (options.purpose && !isSignInPurpose(options.purpose)) {
     return {
-      option: "flowPurpose",
-      message: `flowPurpose must be one of ${FLOW_PURPOSES.join(", ")}.`,
+      option: "purpose",
+      message: `purpose must be one of ${SIGN_IN_PURPOSES.join(", ")}.`,
     };
   }
   if (options.accountName && !isAccountName(options.accountName)) {
     return {
       option: "accountName",
       message: `accountName must be at most ${ACCOUNT_NAME_MAX_LENGTH} characters and hold no control or bidirectional control character.`,
-    };
-  }
-  if (options.teamId && !isTeamId(options.teamId)) {
-    return {
-      option: "teamId",
-      message: `teamId must be at most ${TEAM_ID_MAX_LENGTH} characters and hold no control or bidirectional control character.`,
     };
   }
   return undefined;
@@ -199,17 +135,15 @@ export function signInOptionsProblem(options: SignInOptions): SignInOptionsProbl
  *
  * @example
  * ```ts
- * signInOptionsFromQuery(new URLSearchParams("flow_purpose=register&team_id=t1"));
- * // { flowPurpose: "register", teamId: "t1" }
+ * signInOptionsFromQuery(new URLSearchParams("purpose=register&account_name=ada%40example.com"));
+ * // { purpose: "register", accountName: "ada@example.com" }
  * ```
  */
 export function signInOptionsFromQuery(query: URLSearchParams): SignInOptions {
   const accountName = query.get(SIGN_IN_PARAMS.accountName);
-  const flowPurpose = query.get(SIGN_IN_PARAMS.flowPurpose);
-  const teamId = query.get(SIGN_IN_PARAMS.teamId);
+  const purpose = query.get(SIGN_IN_PARAMS.purpose);
   return {
     ...(accountName && isAccountName(accountName) ? { accountName } : {}),
-    ...(flowPurpose && isFlowPurpose(flowPurpose) ? { flowPurpose } : {}),
-    ...(teamId && isTeamId(teamId) ? { teamId } : {}),
+    ...(purpose && isSignInPurpose(purpose) ? { purpose } : {}),
   };
 }

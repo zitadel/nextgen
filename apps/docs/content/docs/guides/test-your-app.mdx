@@ -3,7 +3,7 @@ title: Test your app's sign-in
 description: Run end-to-end tests of your app against a real local Zitadel with @zitadel/testing, its Playwright fixtures and login helpers.
 ---
 
-`@zitadel/testing` is the test kit for apps that use Zitadel. It boots a real Zitadel server from your test run, with SQLite and without Docker. It creates a project with the default login flow, then seeds users and sessions through the API. Its Playwright fixtures and helpers drive the real login in a browser.
+`@zitadel/testing` is the test kit for apps that use Zitadel. It boots a real Zitadel server from your test run, with SQLite and without Docker. It creates a project with the default configuration, then seeds users and sessions through the API. Its Playwright fixtures and helpers drive the real login in a browser.
 
 This guide adds two tests to a Next.js app: one that signs a seeded user in, and one that starts signed in and tests a page behind the sign-in.
 
@@ -119,7 +119,7 @@ Both tests pass. The first run takes longest: the test server creates its databa
 
 The README documents each of these with an example:
 
-- Register a new user through the real sign-up flow, and register or sign in with a passkey in Chromium: [Drive the login flow](https://github.com/zitadel/nextgen/tree/main/packages/testing#drive-the-login-flow) and [Test passkey flows](https://github.com/zitadel/nextgen/tree/main/packages/testing#test-passkey-flows).
+- Register a new user through the real sign-up flow, and register or sign in with a passkey in Chromium: [Drive the login](https://github.com/zitadel/nextgen/tree/main/packages/testing#drive-the-login) and [Test passkeys](https://github.com/zitadel/nextgen/tree/main/packages/testing#test-passkeys).
 - Call session APIs without a browser, with the token `seed.session()` returns: [Start tests authenticated](https://github.com/zitadel/nextgen/tree/main/packages/testing#start-tests-authenticated).
 - Test your own API with a real session and no browser, in Vitest: [Quick start (Vitest, backend tests)](https://github.com/zitadel/nextgen/tree/main/packages/testing#quick-start-vitest-backend-tests).
 - Use another test runner, starting the test server with `startLocalZitadel()`: [API](https://github.com/zitadel/nextgen/tree/main/packages/testing#api).
@@ -130,8 +130,8 @@ Only the Next.js setup above is proven by an end-to-end run. For another framewo
 
 ## Limits
 
-- **Password flows only, without a browser.** `authenticatedPage` and `seed.session()` complete the default password flows. A step that asks for anything else, such as a code or a second factor, fails with the step's name. Drive those flows in the browser instead.
-- **No email or SMS codes.** The kit cannot read a verification code yet, so a flow that sends one cannot run to the end.
+- **Passwords only, without a browser.** `authenticatedPage` and `seed.session()` sign in with a password. A sign-in that needs anything more, such as a second factor, fails and names what is missing. Drive that sign-in in the browser instead.
+- **No email or SMS codes.** The kit cannot read a verification code yet, so a sign-in that sends one cannot run to the end.
 - **One test server per process.** The kit's API client keeps its credentials per process. Do not call two test servers from one process; Playwright's workers are separate processes.
 - **macOS and Linux.** Windows is not supported yet.
 

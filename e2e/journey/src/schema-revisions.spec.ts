@@ -20,9 +20,8 @@ import {
 } from "./support";
 
 /**
- * Users created on two revisions of one user schema sign in under the same
- * flow (#1672). A flow names its schema by objectType, and a registration
- * lands on the revision the release serving the app's origin pins under it
+ * Users created on two revisions of one user schema both sign in (#1672). A
+ * registration names its schema by objectType, and lands on the revision the release serving the app's origin pins under it
  * (#1673); a user keeps the revision it was created on. So a user created
  * before a schema deploy and one created after it must both sign in, with a
  * password and through the SSO provider, and neither record may change. A
@@ -128,14 +127,6 @@ test("deploys revision 2", async () => {
 
   revision2 = await latestRevision();
   expect(revision2).not.toBe(revision1);
-
-  // The flow names the schema by objectType, so the deployed release decides
-  // which revision it runs on: revision 2 from now on.
-  const flows = await client.listFlowDefinitions(projectId, { revisions: "latest" });
-  expect(flows.flow_definitions.length).toBeGreaterThan(0);
-  for (const flow of flows.flow_definitions) {
-    expect(flow.flow_definition.user_schema).toBe(objectType);
-  }
 });
 
 test("registers user B through the provider on revision 2", async ({ page }) => {

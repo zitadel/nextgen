@@ -1,5 +1,5 @@
 import type { StoryObj } from "@storybook/web-components-vite";
-import { PASSWORD_FIELD } from "@zitadel/api-mock";
+import { applySignInSettings } from "@zitadel/api-mock";
 import { html } from "lit";
 
 import {
@@ -35,11 +35,13 @@ export default {
 type Story = StoryObj<OrchestratorArgs>;
 
 /**
- * Sign-in, first step: the identifier collects the email only. Submitting
- * advances to the password step — the split shape the real default flow
- * defines (`packages/config/defaults/default-login.json`).
+ * Sign-in, first step: it collects the email only, and submitting it leads to
+ * the password step.
  */
 export const SignIn: Story = {};
+
+/** The email and the password on one screen (`steps="one"`). */
+export const SignInOnOneScreen: Story = { args: { steps: "one" } };
 
 /**
  * The widget default: no `variant` means content-sized and transparent —
@@ -65,7 +67,7 @@ export const WidgetEmbed: Story = {
 /**
  * A sign-in an application asked for: the OAuth authorization endpoint sent
  * the browser here with the request's handle in `?auth_request=`, so every
- * response names the client and the first step says which application the
+ * answer names the client and the first step says which application the
  * visitor continues to. The story opens the request on the mock and puts the
  * handle in the frame's own URL, where the element reads it.
  */
@@ -87,17 +89,36 @@ export const SignInToAnApplication: Story = {
   },
 };
 
-/** Sign-up step: a different field set (email, given name, family name, DOB). */
+/** Sign-up step: a new project asks for an email address only. */
 export const SignUp: Story = { args: { purpose: "register" } };
 
-/** Same flow, split-layout tenant branding. */
+/**
+ * Sign-up in a project whose user schema asks for more. The story sets the
+ * fields on the mock, after the shared `beforeEach` has set the rest.
+ */
+export const SignUpWithMoreFields: Story = {
+  args: { purpose: "register" },
+  beforeEach: () => {
+    applySignInSettings({
+      passkey: false,
+      fields: [
+        { name: "email", type: "email", required: true, autocomplete: "username" },
+        { name: "given_name", type: "text", required: true, autocomplete: "given-name" },
+        { name: "family_name", type: "text", required: true, autocomplete: "family-name" },
+        { name: "date_of_birth", type: "date", required: false, autocomplete: "bday" },
+      ],
+    });
+  },
+};
+
+/** The same sign-in, split-layout tenant branding. */
 export const SplitBranding: Story = { args: { branding: "split" } };
 
 /**
  * The second step of an ordinary sign-in, where the credential is asked for.
  * The identifier collects the email on its own, so this step is only ever
  * reached by submitting one — the story does that rather than faking a step,
- * which keeps the mock's flow the same one a visitor drives.
+ * so it is the sign-in a visitor drives.
  */
 export const PasswordStep: Story = {
   play: async ({ canvasElement }) => {
@@ -106,52 +127,24 @@ export const PasswordStep: Story = {
     await waitFor(() =>
       canvasElement
         .querySelector("zitadel-login")
-        ?.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`),
+        ?.shadowRoot?.querySelector('zl-field[name="password"]'),
     );
   },
 };
 
 /**
  * Sign-up, second step: set a password — the sibling of `PasswordStep` on the
- * register path. Reached by completing the sign-up details, the way a visitor
- * does, rather than faking the step.
+ * sign-up. Reached by submitting the first screen, the way a visitor does.
  */
 export const RegisterPasswordStep: Story = {
   args: { purpose: "register" },
   play: async ({ canvasElement }) => {
     await fill(canvasElement, "email", "ada@example.com");
-    await fill(canvasElement, "given_name", "Ada");
-    await fill(canvasElement, "family_name", "Lovelace");
     await submit(canvasElement);
-    // register-password collapses the sign-up fields to a single password
-    // field (whose name is the schema pointer, not "password").
-    await waitFor(
-      () =>
-        canvasElement.querySelector("zitadel-login")?.shadowRoot?.querySelectorAll("zl-field")
-          .length === 1,
-    );
-  },
-};
-
-/**
- * Recover (forgot-password) step, reached from the identifier's "Forgot
- * password?" link. The step has no fields of its own, so the play waits for the
- * email field to disappear once the recover screen renders.
- */
-export const RecoverStep: Story = {
-  play: async ({ canvasElement }) => {
-    const login = canvasElement.querySelector("zitadel-login");
-    // The recover affordance is a `navigate` action rendered as an anchor with a
-    // stable `data-action`; match on that, not its localized label (the
-    // orchestrator translates action text from `navigator.language`, so a
-    // text match would time out in a non-English browser).
-    const link = await waitFor(() => login?.shadowRoot?.querySelector('[data-action="recover"]'));
-    (link as HTMLElement).click();
-    await waitFor(
-      () =>
-        login?.shadowRoot != null &&
-        login.shadowRoot.querySelector('zl-field[name="email"]') == null &&
-        login.shadowRoot.querySelector("form") != null,
+    await waitFor(() =>
+      canvasElement
+        .querySelector("zitadel-login")
+        ?.shadowRoot?.querySelector('zl-field[name="password"]'),
     );
   },
 };
@@ -168,9 +161,9 @@ export const SignedIn: Story = {
     await waitFor(() =>
       canvasElement
         .querySelector("zitadel-login")
-        ?.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`),
+        ?.shadowRoot?.querySelector('zl-field[name="password"]'),
     );
-    await fill(canvasElement, PASSWORD_FIELD, "hunter2password");
+    await fill(canvasElement, "password", "hunter2password");
     await submit(canvasElement);
     await waitFor(() => {
       const sr = canvasElement.querySelector("zitadel-login")?.shadowRoot;

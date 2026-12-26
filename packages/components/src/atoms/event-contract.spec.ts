@@ -3,10 +3,8 @@ import { describe, expect, it } from "vitest";
 import { manifestRegistry } from "../manifests.js";
 
 /**
- * The atom event contract is fixed by
- * `docs/design/flowengine/flow-engine-guide.md`. The orchestrator (and any
- * Liquid template) listens for these names; renaming them is a breaking
- * change. This spec keeps the manifests honest.
+ * The orchestrator and any Liquid template listen for these names, so
+ * renaming one is a breaking change. This spec keeps the manifests honest.
  */
 describe("atom event contract", () => {
   const expectations: Record<string, readonly string[]> = {

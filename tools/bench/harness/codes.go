@@ -5,7 +5,7 @@ var StatusClasses = []string{"0", "2xx", "4xx", "5xx"}
 
 // harnessCodes are the codes the harness assigns itself, for failures that
 // carry no error-details body.
-var harnessCodes = []string{CodeStepError, CodeUnexpectedResponse, CodeTransport}
+var harnessCodes = []string{CodeUnexpectedResponse, CodeTransport}
 
 // ErrorCodes is the code tag vocabulary of an operation: the error codes the
 // generated client decodes for it, across the per-status error types of the
@@ -14,32 +14,37 @@ var harnessCodes = []string{CodeStepError, CodeUnexpectedResponse, CodeTransport
 func ErrorCodes(op string) []string {
 	var codes []string
 	switch op {
-	case OpCreateFlow:
-		codes = createFlowCodes
-	case OpSubmitIdent, OpSubmitPassword:
-		codes = submitFlowStepCodes
+	case OpCreateSignIn, OpVerifyPassword:
+		codes = signInCodes
 	case OpGetUser:
 		codes = getUserCodes
 	}
 	return append(append([]string(nil), codes...), harnessCodes...)
 }
 
-var createFlowCodes = []string{
+// signInCodes are the codes both sign-in calls answer with. The provider's and
+// the sign-up's are left out: a journey with a password meets neither.
+var signInCodes = []string{
+	"att.already_handed_off",
 	"att.invalid_request",
+	"att.invalid_state",
+	"att.not_completed",
+	"att.not_found",
+	"att.stale_challenge",
+	"att.unmet_authentication_requirements",
+	"auth.project_mismatch",
+	"auth.unauthorized",
+	"conn.not_found",
 	"dep.not_found",
 	"enc_key.decrypt_failed",
 	"enc_key.encrypt_failed",
 	"enc_key.not_found",
 	"enc_key.unknown_alg",
 	"evt.invalid",
-	"flow.auth_request_invalid",
-	"flow.consent_scopes_invalid",
-	"flow.integrity",
-	"flow.invalid_purpose",
-	"flowdef.not_found",
-	"flowdef.purpose_mismatch",
 	"internal",
 	"not_implemented",
+	"origin.invalid",
+	"proj.mismatch",
 	"proj.not_found",
 	"proj.origin_not_allowed",
 	"proj.preview_not_live",
@@ -48,46 +53,16 @@ var createFlowCodes = []string{
 	"rel.not_found",
 	"rel.revoked",
 	"req.invalid",
+	"sess.exchange_conflict",
+	"sess.invalid_handoff_token",
+	"sess.token_creation_failed",
+	"sign_in.action_not_supported",
+	"sign_in.method_not_allowed",
+	"sign_in.refused",
 	"tkn.invalid",
 	"unavailable",
-}
-
-var submitFlowStepCodes = []string{
-	"att.already_handed_off",
-	"att.invalid_state",
-	"att.not_completed",
-	"att.not_found",
-	"att.proof_rejected",
-	"att.stale_challenge",
-	"dep.not_found",
-	"enc_key.decrypt_failed",
-	"enc_key.encrypt_failed",
-	"enc_key.not_found",
-	"enc_key.unknown_alg",
-	"flow.cookie_expired",
-	"flow.cookie_invalid",
-	"flow.integrity",
-	"flow.not_found",
-	"flow.proof_invalid",
-	"flow.restart_required",
-	"flow.sso_user_schema_mismatch",
-	"conn.endpoint_cleartext",
-	"conn.endpoints_partial",
-	"conn.protocol_block_missing",
-	"conn.scopes_missing_openid",
-	"internal",
-	"not_implemented",
-	"proj.last_owner",
-	"proj.origin_not_allowed",
-	"proj.preview_not_live",
-	"rel.not_deployed",
-	"rel.not_found",
-	"rel.revoked",
-	"tkn.invalid",
-	"unavailable",
-	"user.already_exists",
-	"user.conflict",
 	"user.not_found",
+	"user.password_hashing_busy",
 }
 
 var getUserCodes = []string{

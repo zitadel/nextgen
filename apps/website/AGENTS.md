@@ -79,10 +79,10 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   README's quick start; never add `--force`. When that journey changes,
   change the commands and the showcase, and run them once against the
   published CLI.
-- Steps 1 to 4 replay a recorded session (`app/showcase/sessions.ts`).
-  Re-record rather than edit when what the CLI prints, the files
-  `project create` writes or the flow format change. Step 2 follows
-  `project create`'s code until a release ships it; record it then.
+- Steps 1 to 3 replay a recorded session (`app/showcase/sessions.ts`), and
+  step 4 an option of the login component. Re-record rather than edit when
+  what the CLI prints, the files `project create` writes or the user schema's
+  format change.
 - `login-preview.tsx` draws each login screen from `@zitadel/components`'
   atoms in the default template's English copy. When that copy or a step's
   fields change, change the screens.

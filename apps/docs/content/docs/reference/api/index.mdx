@@ -28,7 +28,7 @@ The API lives under `/api/v1` on the server's origin, and an operation's path fo
 
 ### The project in the path
 
-An operation on a project names it in its path: `GET /projects/{project_id}/users` lists that project's users, `POST /projects/{project_id}/flows` starts a sign-in in it. A project secret acts only on its own project; a path that names another one answers `403` with `auth.project_mismatch`. A few operations act on no one project: `POST /projects` creates one, `POST /projects/query` lists those you can manage.
+An operation on a project names it in its path: `GET /projects/{project_id}/users` lists that project's users, `POST /projects/{project_id}/sign_ins` starts a sign-in in it. A project secret acts only on its own project; a path that names another one answers `403` with `auth.project_mismatch`. A few operations act on no one project: `POST /projects` creates one, `POST /projects/query` lists those you can manage.
 
 The platform, the project whose users are the people who sign in to the Console, has a tree of its own, `/platform`. An operation that works on any project, the platform included, is also served there with the platform as its project: `GET /platform/users` lists the platform's users, `GET /platform/sessions/me` is a person's Console session. Its reference is the project operation's page; the API's clients have a method of its own for it, named for the platform: `queryPlatformUsers` beside `queryUsers`. Operations only the platform has live only there, such as `GET /platform/users/me/projects`, the projects a person can act on, and `POST /platform/search`. The platform is no project a path names.
 
@@ -107,7 +107,7 @@ Some operations declare a `429 Too Many Requests` response, with the error envel
 ## Runtime auth
 
 <Cards>
-  <Card title="Flows" href="/docs/reference/api/flows" description="Flow start, current step, and submit endpoints." />
+  <Card title="Sign in" href="/docs/reference/api/sign-in" description="Sign people in and up from a login your app draws itself." />
   <Card title="Authentication attempts" href="/docs/reference/api/authentication-attempts" description="One sign-in round: challenges, proofs and the handoff token." />
   <Card title="Sessions" href="/docs/reference/api/sessions" description="Anonymous and signed-in sessions: read, exchange and revoke." />
 </Cards>
@@ -115,7 +115,6 @@ Some operations declare a `429 Too Many Requests` response, with the error envel
 ## Configuration
 
 <Cards>
-  <Card title="Flow definitions" href="/docs/reference/api/flow-definitions" description="Templates that describe login, registration, and recovery flows." />
   <Card title="Schemas" href="/docs/reference/api/schemas" description="User schema creation, listing, and lookup endpoints." />
   <Card title="Branding" href="/docs/reference/api/branding" description="Login branding revisions: layout, template, assets, colors, typography, and shape." />
   <Card title="Connections" href="/docs/reference/api/connections" description="The identity providers a project trusts, and their revisions." />
@@ -123,7 +122,7 @@ Some operations declare a `429 Too Many Requests` response, with the error envel
   <Card title="OAuth settings" href="/docs/reference/api/oauth-settings" description="Whether a project's OAuth authorization server answers; published by a release." />
   <Card title="Policies" href="/docs/reference/api/policies" description="Publish and read the settings an operation is checked against, such as the password policy." />
   <Card title="Variables" href="/docs/reference/api/variables" description="Named values and secrets that identity provider connections reference." />
-  <Card title="Releases" href="/docs/reference/api/releases" description="Immutable sets of pinned schema, flow, and branding revisions." />
+  <Card title="Releases" href="/docs/reference/api/releases" description="Immutable sets of pinned schema, policy, and branding revisions." />
   <Card title="Deployments" href="/docs/reference/api/deployments" description="Record which release runs where. Specified; answers 501 today." />
   <Card title="Previews" href="/docs/reference/api/previews" description="Live preview URLs. Specified; answers 501 today." />
 </Cards>

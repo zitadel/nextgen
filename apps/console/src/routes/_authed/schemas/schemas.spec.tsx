@@ -115,7 +115,7 @@ describe("user schemas list", () => {
     // Alphabetical by annotation key, so the chip does not reshuffle between
     // loads — the document arrives serialised from a Go map and its key order
     // is randomised. It is not a claim about which method is offered first:
-    // that is the flow's, from the order of its step's actions.
+    // that is the login's, from its `first` option.
     const both = {
       ...BUSINESS,
       "x-auth-methods": { password: { enabled: true }, passkey: { enabled: true } },

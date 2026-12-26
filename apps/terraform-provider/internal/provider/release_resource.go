@@ -31,17 +31,16 @@ type releaseResource struct {
 }
 
 type releaseResourceModel struct {
-	ProjectID       types.String         `tfsdk:"project_id"`
-	Schemas         types.List           `tfsdk:"schemas"`
-	FlowDefinitions types.List           `tfsdk:"flow_definitions"`
-	Connections     types.List           `tfsdk:"connections"`
-	Applications    types.List           `tfsdk:"applications"`
-	Policies        types.List           `tfsdk:"policies"`
-	Branding        jsontypes.Normalized `tfsdk:"branding"`
-	OAuth           jsontypes.Normalized `tfsdk:"oauth"`
-	Message         types.String         `tfsdk:"message"`
-	GitSHA          types.String         `tfsdk:"git_sha"`
-	GitDirty        types.Bool           `tfsdk:"git_dirty"`
+	ProjectID    types.String         `tfsdk:"project_id"`
+	Schemas      types.List           `tfsdk:"schemas"`
+	Connections  types.List           `tfsdk:"connections"`
+	Applications types.List           `tfsdk:"applications"`
+	Policies     types.List           `tfsdk:"policies"`
+	Branding     jsontypes.Normalized `tfsdk:"branding"`
+	OAuth        jsontypes.Normalized `tfsdk:"oauth"`
+	Message      types.String         `tfsdk:"message"`
+	GitSHA       types.String         `tfsdk:"git_sha"`
+	GitDirty     types.Bool           `tfsdk:"git_dirty"`
 
 	ID          types.String `tfsdk:"id"`
 	ContentHash types.String `tfsdk:"content_hash"`
@@ -79,17 +78,15 @@ func (r *releaseResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			"new one. A release with the same content as one the project already holds is that release, so " +
 			"changing only `message`, `git_sha` or `git_dirty` builds no new release: the release keeps the " +
 			"`message` it was built with, and its `id` and `revision_ids` do not change.\n\n" +
-			"Documents reference each other by handle: a flow's `user_schema` names a schema by its `objectType`, " +
-			"and a flow step's `sso_providers` names connections by `slug`. A handle the release does not carry resolves " +
-			"to the project's newest revision of it. A document references a `zitadel_variable` as " +
-			"`${{ NAME }}`; inside a Terraform string, write it as `$${{ NAME }}`.\n\n" +
+			"A schema names the connections its users may sign in with by their `slug`. A slug the release does " +
+			"not carry resolves to the project's newest revision of that connection. A document references a " +
+			"`zitadel_variable` as `${{ NAME }}`; inside a Terraform string, write it as `$${{ NAME }}`.\n\n" +
 			"Changing any document builds a new release, which gets a new `id`. Releases are kept as the project's " +
 			"history: destroying this resource only removes it from the Terraform state.",
 		Attributes: map[string]schema.Attribute{
 			"project_id": projectIDAttribute(),
 			"schemas": documents("The user schemas, as `POST /schemas` takes them. A schema in a release must " +
 				"not declare `$id`."),
-			"flow_definitions": documents("The flow definitions, as `POST /flow_definitions` takes them."),
 			"connections": documents("The connections, as `POST /connections` takes them. A client secret is a " +
 				"`${{ NAME }}` reference to a secret `zitadel_variable`, never the secret itself."),
 			"applications": documents("The applications, as `POST /applications` takes them. A client secret is " +
@@ -185,7 +182,7 @@ func (m *releaseResourceModel) sameDocuments(o *releaseResourceModel) bool {
 		return false
 	}
 	lists := [][2]types.List{
-		{m.Schemas, o.Schemas}, {m.FlowDefinitions, o.FlowDefinitions}, {m.Connections, o.Connections},
+		{m.Schemas, o.Schemas}, {m.Connections, o.Connections},
 		{m.Applications, o.Applications}, {m.Policies, o.Policies},
 	}
 	for _, l := range lists {
@@ -300,7 +297,6 @@ func (m *releaseResourceModel) buildRequest() (*api.BuildReleaseRequest, error) 
 		list types.List
 	}{
 		{"schemas", m.Schemas},
-		{"flow_definitions", m.FlowDefinitions},
 		{"connections", m.Connections},
 		{"applications", m.Applications},
 		{"policies", m.Policies},

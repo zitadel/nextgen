@@ -1459,8 +1459,8 @@ type Application struct {
 	// Editor affordance: path or URL of this schema so editors validate and autocomplete the file. Ignored
 	// by the platform.
 	Schema OptString `json:"$schema"`
-	// Stable identifier of the application, unique within the project and fixed for its life. Flows and
-	// other documents reference it.
+	// Stable identifier of the application, unique within the project and fixed for its life. Other
+	// documents reference it.
 	Slug string `json:"slug"`
 	// The application's name, shown to the user when consent is asked.
 	Name string `json:"name"`
@@ -1764,13 +1764,11 @@ type ApplicationClientSecretRotatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString       `json:"correlation_id"`
 	Metadata      OptEventMetadata   `json:"metadata"`
@@ -1875,11 +1873,6 @@ func (s *ApplicationClientSecretRotatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ApplicationClientSecretRotatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ApplicationClientSecretRotatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -1995,11 +1988,6 @@ func (s *ApplicationClientSecretRotatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ApplicationClientSecretRotatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ApplicationClientSecretRotatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -2292,13 +2280,11 @@ type ApplicationCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString       `json:"correlation_id"`
 	Metadata      OptEventMetadata   `json:"metadata"`
@@ -2403,11 +2389,6 @@ func (s *ApplicationCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ApplicationCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ApplicationCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -2523,11 +2504,6 @@ func (s *ApplicationCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ApplicationCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ApplicationCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -3047,13 +3023,11 @@ type ApplicationUpdatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString       `json:"correlation_id"`
 	Metadata      OptEventMetadata   `json:"metadata"`
@@ -3158,11 +3132,6 @@ func (s *ApplicationUpdatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ApplicationUpdatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ApplicationUpdatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -3278,11 +3247,6 @@ func (s *ApplicationUpdatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ApplicationUpdatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ApplicationUpdatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -3868,6 +3832,59 @@ func (s *AttProofRejectedDetails) init() AttProofRejectedDetails {
 
 // Merged schema.
 // Ref: #
+type AttSSOStateInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAttSSOStateInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AttSSOStateInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AttSSOStateInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AttSSOStateInvalid) GetDetails() OptAttSSOStateInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AttSSOStateInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AttSSOStateInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AttSSOStateInvalid) SetDetails(val OptAttSSOStateInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AttSSOStateInvalidDetails map[string]jx.Raw
+
+func (s *AttSSOStateInvalidDetails) init() AttSSOStateInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type AttStaleChallenge struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -4017,13 +4034,11 @@ type AuthAttemptCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -4128,11 +4143,6 @@ func (s *AuthAttemptCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthAttemptCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthAttemptCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -4248,11 +4258,6 @@ func (s *AuthAttemptCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthAttemptCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthAttemptCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -4508,13 +4513,11 @@ type AuthAttemptHandedOffEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -4619,11 +4622,6 @@ func (s *AuthAttemptHandedOffEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthAttemptHandedOffEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthAttemptHandedOffEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -4739,11 +4737,6 @@ func (s *AuthAttemptHandedOffEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthAttemptHandedOffEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthAttemptHandedOffEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -4984,8 +4977,7 @@ type AuthAttemptResponse struct {
 	// The session being authenticated into. Either newly created or passed in on `POST`. For step-up
 	// authentication, this is the existing `session_id` provided on creation.
 	SessionID OptNilSessionID `json:"session_id"`
-	// The user ID, if known at this point in the flow. Null until an identifier challenge has been
-	// verified.
+	// The user ID, if known at this point. Null until an identifier challenge has been verified.
 	UserID OptNilUserID `json:"user_id"`
 	// The methods the user can verify next to complete this attempt: those the user has enrolled whose
 	// check would meet the `authentication` policy of the release the attempt was created under. Issue a
@@ -5001,7 +4993,7 @@ type AuthAttemptResponse struct {
 	// without user verification too: the next passkey challenge asks for user verification as `required`,
 	// and a passkey check with it completes the attempt. An empty list on an `in_progress` attempt with a
 	// verified `password`, `passkey` or `sso` factor means no enrolled method can complete it: the user
-	// has to enroll one, which starts from a login flow.
+	// has to enroll one, which `createSignIn` (`POST /sign_ins`) asks for.
 	RequiredFactors []FactorMethod `json:"required_factors"`
 	// The factors verified in this attempt so far. Each item includes method-specific metadata in the
 	// `payload` field.
@@ -5238,13 +5230,11 @@ type AuthCheckFailedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -5349,11 +5339,6 @@ func (s *AuthCheckFailedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthCheckFailedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthCheckFailedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -5469,11 +5454,6 @@ func (s *AuthCheckFailedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthCheckFailedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthCheckFailedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -5769,13 +5749,11 @@ type AuthCheckSucceededEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -5880,11 +5858,6 @@ func (s *AuthCheckSucceededEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthCheckSucceededEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthCheckSucceededEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -6000,11 +5973,6 @@ func (s *AuthCheckSucceededEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthCheckSucceededEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthCheckSucceededEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -6260,13 +6228,11 @@ type AuthConsentGrantedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString              `json:"correlation_id"`
 	Metadata      OptEventMetadata          `json:"metadata"`
@@ -6371,11 +6337,6 @@ func (s *AuthConsentGrantedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthConsentGrantedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthConsentGrantedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -6491,11 +6452,6 @@ func (s *AuthConsentGrantedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthConsentGrantedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthConsentGrantedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -6835,13 +6791,11 @@ type AuthFactorPasskeyEnrolledEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -6946,11 +6900,6 @@ func (s *AuthFactorPasskeyEnrolledEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthFactorPasskeyEnrolledEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthFactorPasskeyEnrolledEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -7066,11 +7015,6 @@ func (s *AuthFactorPasskeyEnrolledEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthFactorPasskeyEnrolledEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthFactorPasskeyEnrolledEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -7326,13 +7270,11 @@ type AuthFactorPasskeyEnrollmentRefusedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString                              `json:"correlation_id"`
 	Metadata      OptEventMetadata                          `json:"metadata"`
@@ -7437,11 +7379,6 @@ func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthFactorPasskeyEnrollmentRefusedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -7557,11 +7494,6 @@ func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetRequestID(val OptNilString)
 // SetSessionID sets the value of SessionID.
 func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthFactorPasskeyEnrollmentRefusedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -7785,8 +7717,8 @@ type AuthFactorPasskeyEnrollmentRefusedPayload struct {
 	// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
 	// verification in the attempt. `external_sign_in_not_recent`: the user has no passkey and made no
 	// check in the attempt other than an external sign-in, and the provider did not report that the user
-	// authenticated there during the attempt. A flow does not write this reason for the submission that
-	// first sends the user to the provider again.
+	// authenticated there during the attempt. Written when the user was sent to the provider again and the
+	// provider still does not report it.
 	Reason AuthFactorPasskeyEnrollmentRefusedPayloadReason `json:"reason"`
 }
 
@@ -7815,8 +7747,8 @@ func (s *AuthFactorPasskeyEnrollmentRefusedPayload) SetReason(val AuthFactorPass
 // `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
 // verification in the attempt. `external_sign_in_not_recent`: the user has no passkey and made no
 // check in the attempt other than an external sign-in, and the provider did not report that the user
-// authenticated there during the attempt. A flow does not write this reason for the submission that
-// first sends the user to the provider again.
+// authenticated there during the attempt. Written when the user was sent to the provider again and the
+// provider still does not report it.
 type AuthFactorPasskeyEnrollmentRefusedPayloadReason string
 
 const (
@@ -7908,13 +7840,11 @@ type AuthFactorPasskeyRemovedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -8019,11 +7949,6 @@ func (s *AuthFactorPasskeyRemovedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthFactorPasskeyRemovedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthFactorPasskeyRemovedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -8139,11 +8064,6 @@ func (s *AuthFactorPasskeyRemovedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthFactorPasskeyRemovedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthFactorPasskeyRemovedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -8399,13 +8319,11 @@ type AuthFactorPasskeyRenamedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -8510,11 +8428,6 @@ func (s *AuthFactorPasskeyRenamedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthFactorPasskeyRenamedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthFactorPasskeyRenamedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -8630,11 +8543,6 @@ func (s *AuthFactorPasskeyRenamedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthFactorPasskeyRenamedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthFactorPasskeyRenamedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -8890,13 +8798,11 @@ type AuthFactorPasswordSetEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -9001,11 +8907,6 @@ func (s *AuthFactorPasswordSetEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthFactorPasswordSetEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthFactorPasswordSetEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -9121,11 +9022,6 @@ func (s *AuthFactorPasswordSetEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthFactorPasswordSetEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthFactorPasswordSetEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -9538,13 +9434,11 @@ type AuthRequestCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString              `json:"correlation_id"`
 	Metadata      OptEventMetadata          `json:"metadata"`
@@ -9649,11 +9543,6 @@ func (s *AuthRequestCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthRequestCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthRequestCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -9769,11 +9658,6 @@ func (s *AuthRequestCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthRequestCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthRequestCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -10045,13 +9929,11 @@ type AuthRequestExchangeFailedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString                     `json:"correlation_id"`
 	Metadata      OptEventMetadata                 `json:"metadata"`
@@ -10156,11 +10038,6 @@ func (s *AuthRequestExchangeFailedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthRequestExchangeFailedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthRequestExchangeFailedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -10276,11 +10153,6 @@ func (s *AuthRequestExchangeFailedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthRequestExchangeFailedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthRequestExchangeFailedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -10664,13 +10536,11 @@ type AuthRequestRefusedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString              `json:"correlation_id"`
 	Metadata      OptEventMetadata          `json:"metadata"`
@@ -10775,11 +10645,6 @@ func (s *AuthRequestRefusedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthRequestRefusedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthRequestRefusedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -10895,11 +10760,6 @@ func (s *AuthRequestRefusedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthRequestRefusedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthRequestRefusedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -11173,13 +11033,11 @@ type AuthSSOAuthorizationFailedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -11284,11 +11142,6 @@ func (s *AuthSSOAuthorizationFailedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthSSOAuthorizationFailedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthSSOAuthorizationFailedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -11404,11 +11257,6 @@ func (s *AuthSSOAuthorizationFailedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthSSOAuthorizationFailedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthSSOAuthorizationFailedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -11664,13 +11512,11 @@ type AuthSSOExchangeFailedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -11775,11 +11621,6 @@ func (s *AuthSSOExchangeFailedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthSSOExchangeFailedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthSSOExchangeFailedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -11895,11 +11736,6 @@ func (s *AuthSSOExchangeFailedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthSSOExchangeFailedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthSSOExchangeFailedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -12155,13 +11991,11 @@ type AuthSSOExchangeSucceededEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -12266,11 +12100,6 @@ func (s *AuthSSOExchangeSucceededEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthSSOExchangeSucceededEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthSSOExchangeSucceededEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -12386,11 +12215,6 @@ func (s *AuthSSOExchangeSucceededEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthSSOExchangeSucceededEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthSSOExchangeSucceededEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -12752,13 +12576,11 @@ type AuthTokenIssuedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString           `json:"correlation_id"`
 	Metadata      OptEventMetadata       `json:"metadata"`
@@ -12863,11 +12685,6 @@ func (s *AuthTokenIssuedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthTokenIssuedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthTokenIssuedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -12983,11 +12800,6 @@ func (s *AuthTokenIssuedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthTokenIssuedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthTokenIssuedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -13331,13 +13143,11 @@ type AuthTokenRevokedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString            `json:"correlation_id"`
 	Metadata      OptEventMetadata        `json:"metadata"`
@@ -13442,11 +13252,6 @@ func (s *AuthTokenRevokedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthTokenRevokedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthTokenRevokedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -13562,11 +13367,6 @@ func (s *AuthTokenRevokedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthTokenRevokedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthTokenRevokedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -14424,13 +14224,11 @@ type AuthzDelegationCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString                  `json:"correlation_id"`
 	Metadata      OptEventMetadata              `json:"metadata"`
@@ -14535,11 +14333,6 @@ func (s *AuthzDelegationCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthzDelegationCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthzDelegationCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -14655,11 +14448,6 @@ func (s *AuthzDelegationCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthzDelegationCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthzDelegationCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -15056,13 +14844,11 @@ type AuthzDelegationRevokedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString                  `json:"correlation_id"`
 	Metadata      OptEventMetadata              `json:"metadata"`
@@ -15167,11 +14953,6 @@ func (s *AuthzDelegationRevokedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *AuthzDelegationRevokedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthzDelegationRevokedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -15287,11 +15068,6 @@ func (s *AuthzDelegationRevokedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *AuthzDelegationRevokedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthzDelegationRevokedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -15758,6 +15534,7 @@ func (*BadRequestResponse) queryPlatformTeamsRes()              {}
 func (*BadRequestResponse) queryPlatformUsersRes()              {}
 func (*BadRequestResponse) queryTeamsRes()                      {}
 func (*BadRequestResponse) queryUsersRes()                      {}
+func (*BadRequestResponse) searchRes()                          {}
 
 // The request body for beginning a WebAuthn registration ceremony for the user.
 //
@@ -15865,8 +15642,9 @@ func (s *BeginUserPasskeyRegistrationResponseOptions) init() BeginUserPasskeyReg
 
 // The branding of the login: logo, theme colors, typography, shape and template. It has one shape in
 // two places: the request body of `publishBranding` (`POST /branding`), which publishes it as a new
-// immutable revision, and a read-only copy on flow responses, which carries the revision the request's
-// release pins. Locally it is the `.zitadel/branding/` descriptor that `zitadel deploy` publishes.
+// immutable revision, and a read-only copy on sign-in and sign-up answers, which carries the revision
+// the request's release pins. Locally it is the `.zitadel/branding/` descriptor that `zitadel deploy`
+// publishes.
 //
 // Every field is optional. An omitted key uses Zitadel's default, so a revision carrying one color is
 // as valid as one carrying the whole object.
@@ -16023,13 +15801,11 @@ type BrandingCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString           `json:"correlation_id"`
 	Metadata      OptEventMetadata       `json:"metadata"`
@@ -16134,11 +15910,6 @@ func (s *BrandingCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *BrandingCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *BrandingCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -16254,11 +16025,6 @@ func (s *BrandingCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *BrandingCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *BrandingCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -17770,78 +17536,6 @@ func NewRelPermissionDeniedBuildReleaseForbidden(v RelPermissionDenied) BuildRel
 func (*BuildReleaseForbidden) buildPlatformReleaseRes() {}
 func (*BuildReleaseForbidden) buildReleaseRes()         {}
 
-// BuildReleaseInternalServerError represents sum type.
-type BuildReleaseInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                     BuildReleaseInternalServerErrorType
-	Internal                 Internal
-	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
-}
-
-// BuildReleaseInternalServerErrorType is oneOf type of BuildReleaseInternalServerError.
-type BuildReleaseInternalServerErrorType string
-
-// Possible values for BuildReleaseInternalServerErrorType.
-const (
-	InternalBuildReleaseInternalServerError                 BuildReleaseInternalServerErrorType = "internal"
-	FlowdefSchemaFetchFailedBuildReleaseInternalServerError BuildReleaseInternalServerErrorType = "flowdef.schema_fetch_failed"
-)
-
-// IsInternal reports whether BuildReleaseInternalServerError is Internal.
-func (s BuildReleaseInternalServerError) IsInternal() bool {
-	return s.Type == InternalBuildReleaseInternalServerError
-}
-
-// IsFlowdefSchemaFetchFailed reports whether BuildReleaseInternalServerError is FlowdefSchemaFetchFailed.
-func (s BuildReleaseInternalServerError) IsFlowdefSchemaFetchFailed() bool {
-	return s.Type == FlowdefSchemaFetchFailedBuildReleaseInternalServerError
-}
-
-// SetInternal sets BuildReleaseInternalServerError to Internal.
-func (s *BuildReleaseInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalBuildReleaseInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if BuildReleaseInternalServerError is Internal.
-func (s BuildReleaseInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalBuildReleaseInternalServerError returns new BuildReleaseInternalServerError from Internal.
-func NewInternalBuildReleaseInternalServerError(v Internal) BuildReleaseInternalServerError {
-	var s BuildReleaseInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-// SetFlowdefSchemaFetchFailed sets BuildReleaseInternalServerError to FlowdefSchemaFetchFailed.
-func (s *BuildReleaseInternalServerError) SetFlowdefSchemaFetchFailed(v FlowdefSchemaFetchFailed) {
-	s.Type = FlowdefSchemaFetchFailedBuildReleaseInternalServerError
-	s.FlowdefSchemaFetchFailed = v
-}
-
-// GetFlowdefSchemaFetchFailed returns FlowdefSchemaFetchFailed and true boolean if BuildReleaseInternalServerError is FlowdefSchemaFetchFailed.
-func (s BuildReleaseInternalServerError) GetFlowdefSchemaFetchFailed() (v FlowdefSchemaFetchFailed, ok bool) {
-	if !s.IsFlowdefSchemaFetchFailed() {
-		return v, false
-	}
-	return s.FlowdefSchemaFetchFailed, true
-}
-
-// NewFlowdefSchemaFetchFailedBuildReleaseInternalServerError returns new BuildReleaseInternalServerError from FlowdefSchemaFetchFailed.
-func NewFlowdefSchemaFetchFailedBuildReleaseInternalServerError(v FlowdefSchemaFetchFailed) BuildReleaseInternalServerError {
-	var s BuildReleaseInternalServerError
-	s.SetFlowdefSchemaFetchFailed(v)
-	return s
-}
-
-func (*BuildReleaseInternalServerError) buildPlatformReleaseRes() {}
-func (*BuildReleaseInternalServerError) buildReleaseRes()         {}
-
 // BuildReleaseNotFound represents sum type.
 type BuildReleaseNotFound struct {
 	// Type selects the active sum variant, switch on this field.
@@ -18364,7 +18058,7 @@ func (*CancelInvitationNotFound) cancelInvitationRes() {}
 type ChallengeID string
 
 // An authentication factor method a client can challenge. It leaves out `sso`: an SSO sign-in starts
-// from a flow step, not from this endpoint.
+// from `createSignIn` (`POST /sign_ins`), not from this endpoint.
 // Ref: #
 type ChallengeMethod string
 
@@ -18709,13 +18403,11 @@ type ClaimChallengeCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString                 `json:"correlation_id"`
 	Metadata      OptEventMetadata             `json:"metadata"`
@@ -18820,11 +18512,6 @@ func (s *ClaimChallengeCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ClaimChallengeCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ClaimChallengeCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -18940,11 +18627,6 @@ func (s *ClaimChallengeCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ClaimChallengeCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ClaimChallengeCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -19324,13 +19006,11 @@ type ClaimCompletedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString          `json:"correlation_id"`
 	Metadata      OptEventMetadata      `json:"metadata"`
@@ -19435,11 +19115,6 @@ func (s *ClaimCompletedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ClaimCompletedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ClaimCompletedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -19555,11 +19230,6 @@ func (s *ClaimCompletedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ClaimCompletedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ClaimCompletedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -22189,18 +21859,16 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 
 // The resources of a project's `.zitadel/` directory as authored on disk, grouped by kind.
 //
-// Resources reference each other by handle. A flow definition's `user_schema` names a schema by its
-// `objectType`. A flow step's `sso_providers`, like a schema's `x-auth-methods.sso.providers`, name
-// identity provider (IdP) connections by `slug`. A reference resolves to the resource with that handle
-// in this bundle. Failing that, it resolves to the project's newest revision of it, which the release
-// then pins as well. A handle that neither holds refuses the release, naming the pointer and the
-// handle. A bundle that references only resources it carries builds the same release on any project.
+// Resources reference each other by handle. A schema's `x-auth-methods.sso.providers` name identity
+// provider (IdP) connections by `slug`. A reference resolves to the resource with that handle in this
+// bundle. Failing that, it resolves to the project's newest revision of it, which the release then
+// pins as well. A handle that neither holds refuses the release, naming the pointer and the handle. A
+// bundle that references only resources it carries builds the same release on any project.
 //
 // A handle names one resource of its kind in a bundle. The server refuses the release with
 // `rel.invalid`, with an entry for each such resource, when the bundle holds:
 //
 //   - two schemas with the same `objectType`;
-//   - two flow definitions with the same `name`;
 //   - two IdP connections with the same `slug`;
 //   - two applications with the same `slug`;
 //   - two policies with the same `policy`;
@@ -22224,8 +21892,6 @@ type ConfigurationBundle struct {
 	// identified by the URL, so the release reuses the project's revision for a URL the project already
 	// holds and fetches the document only for a URL it does not.
 	Schemas []ConfigurationBundleSchemasItem `json:"schemas"`
-	// Flow definitions, one per `.zitadel/flows/*.json`.
-	FlowDefinitions []FlowDefinition `json:"flow_definitions"`
 	// Connections, one per `.zitadel/connections/<slug>.json`, each the connection document
 	// `POST /connections` takes as `connection`. Secrets appear only as `${{ NAME }}` references to
 	// variables, never as values, so a bundle carries no credentials.
@@ -22262,8 +21928,8 @@ type ConfigurationBundle struct {
 	// contradict each other, gets a `rel.invalid` entry.
 	//
 	// A request served this release reads the policy revision it pins for the operation, as it reads the
-	// user schema, branding and identity providers. That holds once the release pins a flow. A release
-	// that pins a flow and no policy for an operation means no policy for it.
+	// user schema, branding and identity providers. A release that pins no policy for an operation means
+	// no policy for it.
 	Policies []PublishPolicyRequest `json:"policies"`
 	// The descriptor from `.zitadel/branding/branding.json` with its template inlined, exactly as
 	// `POST /branding` takes it. A project has one branding, so this is a single object.
@@ -22277,11 +21943,6 @@ type ConfigurationBundle struct {
 // GetSchemas returns the value of Schemas.
 func (s *ConfigurationBundle) GetSchemas() []ConfigurationBundleSchemasItem {
 	return s.Schemas
-}
-
-// GetFlowDefinitions returns the value of FlowDefinitions.
-func (s *ConfigurationBundle) GetFlowDefinitions() []FlowDefinition {
-	return s.FlowDefinitions
 }
 
 // GetConnections returns the value of Connections.
@@ -22312,11 +21973,6 @@ func (s *ConfigurationBundle) GetOAuth() OptOAuthSettings {
 // SetSchemas sets the value of Schemas.
 func (s *ConfigurationBundle) SetSchemas(val []ConfigurationBundleSchemasItem) {
 	s.Schemas = val
-}
-
-// SetFlowDefinitions sets the value of FlowDefinitions.
-func (s *ConfigurationBundle) SetFlowDefinitions(val []FlowDefinition) {
-	s.FlowDefinitions = val
 }
 
 // SetConnections sets the value of Connections.
@@ -22842,8 +22498,8 @@ type Connection struct {
 	// Editor affordance: path or URL of this schema so editors validate and autocomplete the file
 	// (scaffolded connection files point at `.zitadel/meta/connection.json`). Ignored by the platform.
 	Schema OptString `json:"$schema"`
-	// Stable identifier of the connection. User schemas (`x-auth-methods.sso.providers`) and flow steps
-	// (`sso_providers`) reference it. Unique within the project.
+	// Stable identifier of the connection. User schemas (`x-auth-methods.sso.providers`) reference it.
+	// Unique within the project.
 	Slug     string                `json:"slug"`
 	Protocol OptConnectionProtocol `json:"protocol"`
 	// A hint for rendering the provider (logo, colors). It also lets a client's `idp_hint` (such as
@@ -23062,13 +22718,11 @@ type ConnectionCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -23173,11 +22827,6 @@ func (s *ConnectionCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ConnectionCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ConnectionCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -23293,11 +22942,6 @@ func (s *ConnectionCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ConnectionCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ConnectionCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -23654,13 +23298,11 @@ type ConnectionIdentityLinkCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString                         `json:"correlation_id"`
 	Metadata      OptEventMetadata                     `json:"metadata"`
@@ -23765,11 +23407,6 @@ func (s *ConnectionIdentityLinkCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ConnectionIdentityLinkCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ConnectionIdentityLinkCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -23885,11 +23522,6 @@ func (s *ConnectionIdentityLinkCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ConnectionIdentityLinkCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ConnectionIdentityLinkCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -24176,13 +23808,11 @@ type ConnectionIdentityLinkDeletedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString                         `json:"correlation_id"`
 	Metadata      OptEventMetadata                     `json:"metadata"`
@@ -24287,11 +23917,6 @@ func (s *ConnectionIdentityLinkDeletedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ConnectionIdentityLinkDeletedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ConnectionIdentityLinkDeletedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -24407,11 +24032,6 @@ func (s *ConnectionIdentityLinkDeletedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ConnectionIdentityLinkDeletedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ConnectionIdentityLinkDeletedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -25063,8 +24683,7 @@ type ConnectionResponse struct {
 	// (`POST /connections/query`) return the newest one; `getConnectionRevision`
 	// (`GET /connections/revisions/{revision_id}`) returns the requested revision.
 	RevisionID string `json:"revision_id"`
-	// The identifier by which user schemas and flow definitions reference the connection. Fixed for the
-	// life of the connection.
+	// The identifier by which user schemas reference the connection. Fixed for the life of the connection.
 	Slug string `json:"slug"`
 	// When the connection was created.
 	CreatedAt time.Time `json:"created_at"`
@@ -25183,13 +24802,11 @@ type ConnectionUpdatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -25294,11 +24911,6 @@ func (s *ConnectionUpdatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ConnectionUpdatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ConnectionUpdatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -25414,11 +25026,6 @@ func (s *ConnectionUpdatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ConnectionUpdatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ConnectionUpdatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -27721,987 +27328,6 @@ func (s *CreateDeploymentRequest) SetMessage(val OptString) {
 // SetExpectedDeploymentID sets the value of ExpectedDeploymentID.
 func (s *CreateDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID) {
 	s.ExpectedDeploymentID = val
-}
-
-// CreateFlowBadRequest represents sum type.
-type CreateFlowBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                     CreateFlowBadRequestType
-	AttInvalidRequest        AttInvalidRequest
-	EvtInvalid               EvtInvalid
-	FlowAuthRequestInvalid   FlowAuthRequestInvalid
-	FlowConsentScopesInvalid FlowConsentScopesInvalid
-	FlowdefPurposeMismatch   FlowdefPurposeMismatch
-	FlowInvalidPurpose       FlowInvalidPurpose
-	ReqInvalid               ReqInvalid
-}
-
-// CreateFlowBadRequestType is oneOf type of CreateFlowBadRequest.
-type CreateFlowBadRequestType string
-
-// Possible values for CreateFlowBadRequestType.
-const (
-	AttInvalidRequestCreateFlowBadRequest        CreateFlowBadRequestType = "att.invalid_request"
-	EvtInvalidCreateFlowBadRequest               CreateFlowBadRequestType = "evt.invalid"
-	FlowAuthRequestInvalidCreateFlowBadRequest   CreateFlowBadRequestType = "flow.auth_request_invalid"
-	FlowConsentScopesInvalidCreateFlowBadRequest CreateFlowBadRequestType = "flow.consent_scopes_invalid"
-	FlowdefPurposeMismatchCreateFlowBadRequest   CreateFlowBadRequestType = "flowdef.purpose_mismatch"
-	FlowInvalidPurposeCreateFlowBadRequest       CreateFlowBadRequestType = "flow.invalid_purpose"
-	ReqInvalidCreateFlowBadRequest               CreateFlowBadRequestType = "req.invalid"
-)
-
-// IsAttInvalidRequest reports whether CreateFlowBadRequest is AttInvalidRequest.
-func (s CreateFlowBadRequest) IsAttInvalidRequest() bool {
-	return s.Type == AttInvalidRequestCreateFlowBadRequest
-}
-
-// IsEvtInvalid reports whether CreateFlowBadRequest is EvtInvalid.
-func (s CreateFlowBadRequest) IsEvtInvalid() bool { return s.Type == EvtInvalidCreateFlowBadRequest }
-
-// IsFlowAuthRequestInvalid reports whether CreateFlowBadRequest is FlowAuthRequestInvalid.
-func (s CreateFlowBadRequest) IsFlowAuthRequestInvalid() bool {
-	return s.Type == FlowAuthRequestInvalidCreateFlowBadRequest
-}
-
-// IsFlowConsentScopesInvalid reports whether CreateFlowBadRequest is FlowConsentScopesInvalid.
-func (s CreateFlowBadRequest) IsFlowConsentScopesInvalid() bool {
-	return s.Type == FlowConsentScopesInvalidCreateFlowBadRequest
-}
-
-// IsFlowdefPurposeMismatch reports whether CreateFlowBadRequest is FlowdefPurposeMismatch.
-func (s CreateFlowBadRequest) IsFlowdefPurposeMismatch() bool {
-	return s.Type == FlowdefPurposeMismatchCreateFlowBadRequest
-}
-
-// IsFlowInvalidPurpose reports whether CreateFlowBadRequest is FlowInvalidPurpose.
-func (s CreateFlowBadRequest) IsFlowInvalidPurpose() bool {
-	return s.Type == FlowInvalidPurposeCreateFlowBadRequest
-}
-
-// IsReqInvalid reports whether CreateFlowBadRequest is ReqInvalid.
-func (s CreateFlowBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidCreateFlowBadRequest }
-
-// SetAttInvalidRequest sets CreateFlowBadRequest to AttInvalidRequest.
-func (s *CreateFlowBadRequest) SetAttInvalidRequest(v AttInvalidRequest) {
-	s.Type = AttInvalidRequestCreateFlowBadRequest
-	s.AttInvalidRequest = v
-}
-
-// GetAttInvalidRequest returns AttInvalidRequest and true boolean if CreateFlowBadRequest is AttInvalidRequest.
-func (s CreateFlowBadRequest) GetAttInvalidRequest() (v AttInvalidRequest, ok bool) {
-	if !s.IsAttInvalidRequest() {
-		return v, false
-	}
-	return s.AttInvalidRequest, true
-}
-
-// NewAttInvalidRequestCreateFlowBadRequest returns new CreateFlowBadRequest from AttInvalidRequest.
-func NewAttInvalidRequestCreateFlowBadRequest(v AttInvalidRequest) CreateFlowBadRequest {
-	var s CreateFlowBadRequest
-	s.SetAttInvalidRequest(v)
-	return s
-}
-
-// SetEvtInvalid sets CreateFlowBadRequest to EvtInvalid.
-func (s *CreateFlowBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidCreateFlowBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if CreateFlowBadRequest is EvtInvalid.
-func (s CreateFlowBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidCreateFlowBadRequest returns new CreateFlowBadRequest from EvtInvalid.
-func NewEvtInvalidCreateFlowBadRequest(v EvtInvalid) CreateFlowBadRequest {
-	var s CreateFlowBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetFlowAuthRequestInvalid sets CreateFlowBadRequest to FlowAuthRequestInvalid.
-func (s *CreateFlowBadRequest) SetFlowAuthRequestInvalid(v FlowAuthRequestInvalid) {
-	s.Type = FlowAuthRequestInvalidCreateFlowBadRequest
-	s.FlowAuthRequestInvalid = v
-}
-
-// GetFlowAuthRequestInvalid returns FlowAuthRequestInvalid and true boolean if CreateFlowBadRequest is FlowAuthRequestInvalid.
-func (s CreateFlowBadRequest) GetFlowAuthRequestInvalid() (v FlowAuthRequestInvalid, ok bool) {
-	if !s.IsFlowAuthRequestInvalid() {
-		return v, false
-	}
-	return s.FlowAuthRequestInvalid, true
-}
-
-// NewFlowAuthRequestInvalidCreateFlowBadRequest returns new CreateFlowBadRequest from FlowAuthRequestInvalid.
-func NewFlowAuthRequestInvalidCreateFlowBadRequest(v FlowAuthRequestInvalid) CreateFlowBadRequest {
-	var s CreateFlowBadRequest
-	s.SetFlowAuthRequestInvalid(v)
-	return s
-}
-
-// SetFlowConsentScopesInvalid sets CreateFlowBadRequest to FlowConsentScopesInvalid.
-func (s *CreateFlowBadRequest) SetFlowConsentScopesInvalid(v FlowConsentScopesInvalid) {
-	s.Type = FlowConsentScopesInvalidCreateFlowBadRequest
-	s.FlowConsentScopesInvalid = v
-}
-
-// GetFlowConsentScopesInvalid returns FlowConsentScopesInvalid and true boolean if CreateFlowBadRequest is FlowConsentScopesInvalid.
-func (s CreateFlowBadRequest) GetFlowConsentScopesInvalid() (v FlowConsentScopesInvalid, ok bool) {
-	if !s.IsFlowConsentScopesInvalid() {
-		return v, false
-	}
-	return s.FlowConsentScopesInvalid, true
-}
-
-// NewFlowConsentScopesInvalidCreateFlowBadRequest returns new CreateFlowBadRequest from FlowConsentScopesInvalid.
-func NewFlowConsentScopesInvalidCreateFlowBadRequest(v FlowConsentScopesInvalid) CreateFlowBadRequest {
-	var s CreateFlowBadRequest
-	s.SetFlowConsentScopesInvalid(v)
-	return s
-}
-
-// SetFlowdefPurposeMismatch sets CreateFlowBadRequest to FlowdefPurposeMismatch.
-func (s *CreateFlowBadRequest) SetFlowdefPurposeMismatch(v FlowdefPurposeMismatch) {
-	s.Type = FlowdefPurposeMismatchCreateFlowBadRequest
-	s.FlowdefPurposeMismatch = v
-}
-
-// GetFlowdefPurposeMismatch returns FlowdefPurposeMismatch and true boolean if CreateFlowBadRequest is FlowdefPurposeMismatch.
-func (s CreateFlowBadRequest) GetFlowdefPurposeMismatch() (v FlowdefPurposeMismatch, ok bool) {
-	if !s.IsFlowdefPurposeMismatch() {
-		return v, false
-	}
-	return s.FlowdefPurposeMismatch, true
-}
-
-// NewFlowdefPurposeMismatchCreateFlowBadRequest returns new CreateFlowBadRequest from FlowdefPurposeMismatch.
-func NewFlowdefPurposeMismatchCreateFlowBadRequest(v FlowdefPurposeMismatch) CreateFlowBadRequest {
-	var s CreateFlowBadRequest
-	s.SetFlowdefPurposeMismatch(v)
-	return s
-}
-
-// SetFlowInvalidPurpose sets CreateFlowBadRequest to FlowInvalidPurpose.
-func (s *CreateFlowBadRequest) SetFlowInvalidPurpose(v FlowInvalidPurpose) {
-	s.Type = FlowInvalidPurposeCreateFlowBadRequest
-	s.FlowInvalidPurpose = v
-}
-
-// GetFlowInvalidPurpose returns FlowInvalidPurpose and true boolean if CreateFlowBadRequest is FlowInvalidPurpose.
-func (s CreateFlowBadRequest) GetFlowInvalidPurpose() (v FlowInvalidPurpose, ok bool) {
-	if !s.IsFlowInvalidPurpose() {
-		return v, false
-	}
-	return s.FlowInvalidPurpose, true
-}
-
-// NewFlowInvalidPurposeCreateFlowBadRequest returns new CreateFlowBadRequest from FlowInvalidPurpose.
-func NewFlowInvalidPurposeCreateFlowBadRequest(v FlowInvalidPurpose) CreateFlowBadRequest {
-	var s CreateFlowBadRequest
-	s.SetFlowInvalidPurpose(v)
-	return s
-}
-
-// SetReqInvalid sets CreateFlowBadRequest to ReqInvalid.
-func (s *CreateFlowBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidCreateFlowBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if CreateFlowBadRequest is ReqInvalid.
-func (s CreateFlowBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidCreateFlowBadRequest returns new CreateFlowBadRequest from ReqInvalid.
-func NewReqInvalidCreateFlowBadRequest(v ReqInvalid) CreateFlowBadRequest {
-	var s CreateFlowBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*CreateFlowBadRequest) createFlowRes()         {}
-func (*CreateFlowBadRequest) createPlatformFlowRes() {}
-
-// CreateFlowConflict represents sum type.
-type CreateFlowConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           CreateFlowConflictType
-	RelNoDefault   RelNoDefault
-	RelNotDeployed RelNotDeployed
-	RelRevoked     RelRevoked
-}
-
-// CreateFlowConflictType is oneOf type of CreateFlowConflict.
-type CreateFlowConflictType string
-
-// Possible values for CreateFlowConflictType.
-const (
-	RelNoDefaultCreateFlowConflict   CreateFlowConflictType = "rel.no_default"
-	RelNotDeployedCreateFlowConflict CreateFlowConflictType = "rel.not_deployed"
-	RelRevokedCreateFlowConflict     CreateFlowConflictType = "rel.revoked"
-)
-
-// IsRelNoDefault reports whether CreateFlowConflict is RelNoDefault.
-func (s CreateFlowConflict) IsRelNoDefault() bool { return s.Type == RelNoDefaultCreateFlowConflict }
-
-// IsRelNotDeployed reports whether CreateFlowConflict is RelNotDeployed.
-func (s CreateFlowConflict) IsRelNotDeployed() bool {
-	return s.Type == RelNotDeployedCreateFlowConflict
-}
-
-// IsRelRevoked reports whether CreateFlowConflict is RelRevoked.
-func (s CreateFlowConflict) IsRelRevoked() bool { return s.Type == RelRevokedCreateFlowConflict }
-
-// SetRelNoDefault sets CreateFlowConflict to RelNoDefault.
-func (s *CreateFlowConflict) SetRelNoDefault(v RelNoDefault) {
-	s.Type = RelNoDefaultCreateFlowConflict
-	s.RelNoDefault = v
-}
-
-// GetRelNoDefault returns RelNoDefault and true boolean if CreateFlowConflict is RelNoDefault.
-func (s CreateFlowConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
-	if !s.IsRelNoDefault() {
-		return v, false
-	}
-	return s.RelNoDefault, true
-}
-
-// NewRelNoDefaultCreateFlowConflict returns new CreateFlowConflict from RelNoDefault.
-func NewRelNoDefaultCreateFlowConflict(v RelNoDefault) CreateFlowConflict {
-	var s CreateFlowConflict
-	s.SetRelNoDefault(v)
-	return s
-}
-
-// SetRelNotDeployed sets CreateFlowConflict to RelNotDeployed.
-func (s *CreateFlowConflict) SetRelNotDeployed(v RelNotDeployed) {
-	s.Type = RelNotDeployedCreateFlowConflict
-	s.RelNotDeployed = v
-}
-
-// GetRelNotDeployed returns RelNotDeployed and true boolean if CreateFlowConflict is RelNotDeployed.
-func (s CreateFlowConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
-	if !s.IsRelNotDeployed() {
-		return v, false
-	}
-	return s.RelNotDeployed, true
-}
-
-// NewRelNotDeployedCreateFlowConflict returns new CreateFlowConflict from RelNotDeployed.
-func NewRelNotDeployedCreateFlowConflict(v RelNotDeployed) CreateFlowConflict {
-	var s CreateFlowConflict
-	s.SetRelNotDeployed(v)
-	return s
-}
-
-// SetRelRevoked sets CreateFlowConflict to RelRevoked.
-func (s *CreateFlowConflict) SetRelRevoked(v RelRevoked) {
-	s.Type = RelRevokedCreateFlowConflict
-	s.RelRevoked = v
-}
-
-// GetRelRevoked returns RelRevoked and true boolean if CreateFlowConflict is RelRevoked.
-func (s CreateFlowConflict) GetRelRevoked() (v RelRevoked, ok bool) {
-	if !s.IsRelRevoked() {
-		return v, false
-	}
-	return s.RelRevoked, true
-}
-
-// NewRelRevokedCreateFlowConflict returns new CreateFlowConflict from RelRevoked.
-func NewRelRevokedCreateFlowConflict(v RelRevoked) CreateFlowConflict {
-	var s CreateFlowConflict
-	s.SetRelRevoked(v)
-	return s
-}
-
-func (*CreateFlowConflict) createFlowRes()         {}
-func (*CreateFlowConflict) createPlatformFlowRes() {}
-
-// The request body for creating a flow definition.
-// Ref: #
-type CreateFlowDefinitionRequest struct {
-	SchemaURI      OptSchemaURI   `json:"schema_uri"`
-	FlowDefinition FlowDefinition `json:"flow_definition"`
-}
-
-// GetSchemaURI returns the value of SchemaURI.
-func (s *CreateFlowDefinitionRequest) GetSchemaURI() OptSchemaURI {
-	return s.SchemaURI
-}
-
-// GetFlowDefinition returns the value of FlowDefinition.
-func (s *CreateFlowDefinitionRequest) GetFlowDefinition() FlowDefinition {
-	return s.FlowDefinition
-}
-
-// SetSchemaURI sets the value of SchemaURI.
-func (s *CreateFlowDefinitionRequest) SetSchemaURI(val OptSchemaURI) {
-	s.SchemaURI = val
-}
-
-// SetFlowDefinition sets the value of FlowDefinition.
-func (s *CreateFlowDefinitionRequest) SetFlowDefinition(val FlowDefinition) {
-	s.FlowDefinition = val
-}
-
-// CreateFlowForbidden represents sum type.
-type CreateFlowForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                 CreateFlowForbiddenType
-	ProjOriginNotAllowed ProjOriginNotAllowed
-	ProjPreviewNotLive   ProjPreviewNotLive
-}
-
-// CreateFlowForbiddenType is oneOf type of CreateFlowForbidden.
-type CreateFlowForbiddenType string
-
-// Possible values for CreateFlowForbiddenType.
-const (
-	ProjOriginNotAllowedCreateFlowForbidden CreateFlowForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveCreateFlowForbidden   CreateFlowForbiddenType = "proj.preview_not_live"
-)
-
-// IsProjOriginNotAllowed reports whether CreateFlowForbidden is ProjOriginNotAllowed.
-func (s CreateFlowForbidden) IsProjOriginNotAllowed() bool {
-	return s.Type == ProjOriginNotAllowedCreateFlowForbidden
-}
-
-// IsProjPreviewNotLive reports whether CreateFlowForbidden is ProjPreviewNotLive.
-func (s CreateFlowForbidden) IsProjPreviewNotLive() bool {
-	return s.Type == ProjPreviewNotLiveCreateFlowForbidden
-}
-
-// SetProjOriginNotAllowed sets CreateFlowForbidden to ProjOriginNotAllowed.
-func (s *CreateFlowForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
-	s.Type = ProjOriginNotAllowedCreateFlowForbidden
-	s.ProjOriginNotAllowed = v
-}
-
-// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if CreateFlowForbidden is ProjOriginNotAllowed.
-func (s CreateFlowForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
-	if !s.IsProjOriginNotAllowed() {
-		return v, false
-	}
-	return s.ProjOriginNotAllowed, true
-}
-
-// NewProjOriginNotAllowedCreateFlowForbidden returns new CreateFlowForbidden from ProjOriginNotAllowed.
-func NewProjOriginNotAllowedCreateFlowForbidden(v ProjOriginNotAllowed) CreateFlowForbidden {
-	var s CreateFlowForbidden
-	s.SetProjOriginNotAllowed(v)
-	return s
-}
-
-// SetProjPreviewNotLive sets CreateFlowForbidden to ProjPreviewNotLive.
-func (s *CreateFlowForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
-	s.Type = ProjPreviewNotLiveCreateFlowForbidden
-	s.ProjPreviewNotLive = v
-}
-
-// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if CreateFlowForbidden is ProjPreviewNotLive.
-func (s CreateFlowForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
-	if !s.IsProjPreviewNotLive() {
-		return v, false
-	}
-	return s.ProjPreviewNotLive, true
-}
-
-// NewProjPreviewNotLiveCreateFlowForbidden returns new CreateFlowForbidden from ProjPreviewNotLive.
-func NewProjPreviewNotLiveCreateFlowForbidden(v ProjPreviewNotLive) CreateFlowForbidden {
-	var s CreateFlowForbidden
-	s.SetProjPreviewNotLive(v)
-	return s
-}
-
-func (*CreateFlowForbidden) createFlowRes()         {}
-func (*CreateFlowForbidden) createPlatformFlowRes() {}
-
-// CreateFlowInternalServerError represents sum type.
-type CreateFlowInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                CreateFlowInternalServerErrorType
-	EncKeyDecryptFailed EncKeyDecryptFailed
-	EncKeyEncryptFailed EncKeyEncryptFailed
-	EncKeyNotFound      EncKeyNotFound
-	FlowIntegrity       FlowIntegrity
-	Internal            Internal
-	TknInvalid          TknInvalid
-	EncKeyUnknownAlg    EncKeyUnknownAlg
-}
-
-// CreateFlowInternalServerErrorType is oneOf type of CreateFlowInternalServerError.
-type CreateFlowInternalServerErrorType string
-
-// Possible values for CreateFlowInternalServerErrorType.
-const (
-	EncKeyDecryptFailedCreateFlowInternalServerError CreateFlowInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyEncryptFailedCreateFlowInternalServerError CreateFlowInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundCreateFlowInternalServerError      CreateFlowInternalServerErrorType = "enc_key.not_found"
-	FlowIntegrityCreateFlowInternalServerError       CreateFlowInternalServerErrorType = "flow.integrity"
-	InternalCreateFlowInternalServerError            CreateFlowInternalServerErrorType = "internal"
-	TknInvalidCreateFlowInternalServerError          CreateFlowInternalServerErrorType = "tkn.invalid"
-	EncKeyUnknownAlgCreateFlowInternalServerError    CreateFlowInternalServerErrorType = "enc_key.unknown_alg"
-)
-
-// IsEncKeyDecryptFailed reports whether CreateFlowInternalServerError is EncKeyDecryptFailed.
-func (s CreateFlowInternalServerError) IsEncKeyDecryptFailed() bool {
-	return s.Type == EncKeyDecryptFailedCreateFlowInternalServerError
-}
-
-// IsEncKeyEncryptFailed reports whether CreateFlowInternalServerError is EncKeyEncryptFailed.
-func (s CreateFlowInternalServerError) IsEncKeyEncryptFailed() bool {
-	return s.Type == EncKeyEncryptFailedCreateFlowInternalServerError
-}
-
-// IsEncKeyNotFound reports whether CreateFlowInternalServerError is EncKeyNotFound.
-func (s CreateFlowInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundCreateFlowInternalServerError
-}
-
-// IsFlowIntegrity reports whether CreateFlowInternalServerError is FlowIntegrity.
-func (s CreateFlowInternalServerError) IsFlowIntegrity() bool {
-	return s.Type == FlowIntegrityCreateFlowInternalServerError
-}
-
-// IsInternal reports whether CreateFlowInternalServerError is Internal.
-func (s CreateFlowInternalServerError) IsInternal() bool {
-	return s.Type == InternalCreateFlowInternalServerError
-}
-
-// IsTknInvalid reports whether CreateFlowInternalServerError is TknInvalid.
-func (s CreateFlowInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidCreateFlowInternalServerError
-}
-
-// IsEncKeyUnknownAlg reports whether CreateFlowInternalServerError is EncKeyUnknownAlg.
-func (s CreateFlowInternalServerError) IsEncKeyUnknownAlg() bool {
-	return s.Type == EncKeyUnknownAlgCreateFlowInternalServerError
-}
-
-// SetEncKeyDecryptFailed sets CreateFlowInternalServerError to EncKeyDecryptFailed.
-func (s *CreateFlowInternalServerError) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
-	s.Type = EncKeyDecryptFailedCreateFlowInternalServerError
-	s.EncKeyDecryptFailed = v
-}
-
-// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if CreateFlowInternalServerError is EncKeyDecryptFailed.
-func (s CreateFlowInternalServerError) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
-	if !s.IsEncKeyDecryptFailed() {
-		return v, false
-	}
-	return s.EncKeyDecryptFailed, true
-}
-
-// NewEncKeyDecryptFailedCreateFlowInternalServerError returns new CreateFlowInternalServerError from EncKeyDecryptFailed.
-func NewEncKeyDecryptFailedCreateFlowInternalServerError(v EncKeyDecryptFailed) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetEncKeyDecryptFailed(v)
-	return s
-}
-
-// SetEncKeyEncryptFailed sets CreateFlowInternalServerError to EncKeyEncryptFailed.
-func (s *CreateFlowInternalServerError) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
-	s.Type = EncKeyEncryptFailedCreateFlowInternalServerError
-	s.EncKeyEncryptFailed = v
-}
-
-// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if CreateFlowInternalServerError is EncKeyEncryptFailed.
-func (s CreateFlowInternalServerError) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
-	if !s.IsEncKeyEncryptFailed() {
-		return v, false
-	}
-	return s.EncKeyEncryptFailed, true
-}
-
-// NewEncKeyEncryptFailedCreateFlowInternalServerError returns new CreateFlowInternalServerError from EncKeyEncryptFailed.
-func NewEncKeyEncryptFailedCreateFlowInternalServerError(v EncKeyEncryptFailed) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetEncKeyEncryptFailed(v)
-	return s
-}
-
-// SetEncKeyNotFound sets CreateFlowInternalServerError to EncKeyNotFound.
-func (s *CreateFlowInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundCreateFlowInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateFlowInternalServerError is EncKeyNotFound.
-func (s CreateFlowInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundCreateFlowInternalServerError returns new CreateFlowInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundCreateFlowInternalServerError(v EncKeyNotFound) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
-// SetFlowIntegrity sets CreateFlowInternalServerError to FlowIntegrity.
-func (s *CreateFlowInternalServerError) SetFlowIntegrity(v FlowIntegrity) {
-	s.Type = FlowIntegrityCreateFlowInternalServerError
-	s.FlowIntegrity = v
-}
-
-// GetFlowIntegrity returns FlowIntegrity and true boolean if CreateFlowInternalServerError is FlowIntegrity.
-func (s CreateFlowInternalServerError) GetFlowIntegrity() (v FlowIntegrity, ok bool) {
-	if !s.IsFlowIntegrity() {
-		return v, false
-	}
-	return s.FlowIntegrity, true
-}
-
-// NewFlowIntegrityCreateFlowInternalServerError returns new CreateFlowInternalServerError from FlowIntegrity.
-func NewFlowIntegrityCreateFlowInternalServerError(v FlowIntegrity) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetFlowIntegrity(v)
-	return s
-}
-
-// SetInternal sets CreateFlowInternalServerError to Internal.
-func (s *CreateFlowInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCreateFlowInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CreateFlowInternalServerError is Internal.
-func (s CreateFlowInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCreateFlowInternalServerError returns new CreateFlowInternalServerError from Internal.
-func NewInternalCreateFlowInternalServerError(v Internal) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets CreateFlowInternalServerError to TknInvalid.
-func (s *CreateFlowInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidCreateFlowInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if CreateFlowInternalServerError is TknInvalid.
-func (s CreateFlowInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidCreateFlowInternalServerError returns new CreateFlowInternalServerError from TknInvalid.
-func NewTknInvalidCreateFlowInternalServerError(v TknInvalid) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetTknInvalid(v)
-	return s
-}
-
-// SetEncKeyUnknownAlg sets CreateFlowInternalServerError to EncKeyUnknownAlg.
-func (s *CreateFlowInternalServerError) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
-	s.Type = EncKeyUnknownAlgCreateFlowInternalServerError
-	s.EncKeyUnknownAlg = v
-}
-
-// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if CreateFlowInternalServerError is EncKeyUnknownAlg.
-func (s CreateFlowInternalServerError) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
-	if !s.IsEncKeyUnknownAlg() {
-		return v, false
-	}
-	return s.EncKeyUnknownAlg, true
-}
-
-// NewEncKeyUnknownAlgCreateFlowInternalServerError returns new CreateFlowInternalServerError from EncKeyUnknownAlg.
-func NewEncKeyUnknownAlgCreateFlowInternalServerError(v EncKeyUnknownAlg) CreateFlowInternalServerError {
-	var s CreateFlowInternalServerError
-	s.SetEncKeyUnknownAlg(v)
-	return s
-}
-
-func (*CreateFlowInternalServerError) createFlowRes()         {}
-func (*CreateFlowInternalServerError) createPlatformFlowRes() {}
-
-// CreateFlowNotFound represents sum type.
-type CreateFlowNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type            CreateFlowNotFoundType
-	DepNotFound     DepNotFound
-	FlowdefNotFound FlowdefNotFound
-	ProjNotFound    ProjNotFound
-	RelNotFound     RelNotFound
-}
-
-// CreateFlowNotFoundType is oneOf type of CreateFlowNotFound.
-type CreateFlowNotFoundType string
-
-// Possible values for CreateFlowNotFoundType.
-const (
-	DepNotFoundCreateFlowNotFound     CreateFlowNotFoundType = "dep.not_found"
-	FlowdefNotFoundCreateFlowNotFound CreateFlowNotFoundType = "flowdef.not_found"
-	ProjNotFoundCreateFlowNotFound    CreateFlowNotFoundType = "proj.not_found"
-	RelNotFoundCreateFlowNotFound     CreateFlowNotFoundType = "rel.not_found"
-)
-
-// IsDepNotFound reports whether CreateFlowNotFound is DepNotFound.
-func (s CreateFlowNotFound) IsDepNotFound() bool { return s.Type == DepNotFoundCreateFlowNotFound }
-
-// IsFlowdefNotFound reports whether CreateFlowNotFound is FlowdefNotFound.
-func (s CreateFlowNotFound) IsFlowdefNotFound() bool {
-	return s.Type == FlowdefNotFoundCreateFlowNotFound
-}
-
-// IsProjNotFound reports whether CreateFlowNotFound is ProjNotFound.
-func (s CreateFlowNotFound) IsProjNotFound() bool { return s.Type == ProjNotFoundCreateFlowNotFound }
-
-// IsRelNotFound reports whether CreateFlowNotFound is RelNotFound.
-func (s CreateFlowNotFound) IsRelNotFound() bool { return s.Type == RelNotFoundCreateFlowNotFound }
-
-// SetDepNotFound sets CreateFlowNotFound to DepNotFound.
-func (s *CreateFlowNotFound) SetDepNotFound(v DepNotFound) {
-	s.Type = DepNotFoundCreateFlowNotFound
-	s.DepNotFound = v
-}
-
-// GetDepNotFound returns DepNotFound and true boolean if CreateFlowNotFound is DepNotFound.
-func (s CreateFlowNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
-	if !s.IsDepNotFound() {
-		return v, false
-	}
-	return s.DepNotFound, true
-}
-
-// NewDepNotFoundCreateFlowNotFound returns new CreateFlowNotFound from DepNotFound.
-func NewDepNotFoundCreateFlowNotFound(v DepNotFound) CreateFlowNotFound {
-	var s CreateFlowNotFound
-	s.SetDepNotFound(v)
-	return s
-}
-
-// SetFlowdefNotFound sets CreateFlowNotFound to FlowdefNotFound.
-func (s *CreateFlowNotFound) SetFlowdefNotFound(v FlowdefNotFound) {
-	s.Type = FlowdefNotFoundCreateFlowNotFound
-	s.FlowdefNotFound = v
-}
-
-// GetFlowdefNotFound returns FlowdefNotFound and true boolean if CreateFlowNotFound is FlowdefNotFound.
-func (s CreateFlowNotFound) GetFlowdefNotFound() (v FlowdefNotFound, ok bool) {
-	if !s.IsFlowdefNotFound() {
-		return v, false
-	}
-	return s.FlowdefNotFound, true
-}
-
-// NewFlowdefNotFoundCreateFlowNotFound returns new CreateFlowNotFound from FlowdefNotFound.
-func NewFlowdefNotFoundCreateFlowNotFound(v FlowdefNotFound) CreateFlowNotFound {
-	var s CreateFlowNotFound
-	s.SetFlowdefNotFound(v)
-	return s
-}
-
-// SetProjNotFound sets CreateFlowNotFound to ProjNotFound.
-func (s *CreateFlowNotFound) SetProjNotFound(v ProjNotFound) {
-	s.Type = ProjNotFoundCreateFlowNotFound
-	s.ProjNotFound = v
-}
-
-// GetProjNotFound returns ProjNotFound and true boolean if CreateFlowNotFound is ProjNotFound.
-func (s CreateFlowNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
-	if !s.IsProjNotFound() {
-		return v, false
-	}
-	return s.ProjNotFound, true
-}
-
-// NewProjNotFoundCreateFlowNotFound returns new CreateFlowNotFound from ProjNotFound.
-func NewProjNotFoundCreateFlowNotFound(v ProjNotFound) CreateFlowNotFound {
-	var s CreateFlowNotFound
-	s.SetProjNotFound(v)
-	return s
-}
-
-// SetRelNotFound sets CreateFlowNotFound to RelNotFound.
-func (s *CreateFlowNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundCreateFlowNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if CreateFlowNotFound is RelNotFound.
-func (s CreateFlowNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundCreateFlowNotFound returns new CreateFlowNotFound from RelNotFound.
-func NewRelNotFoundCreateFlowNotFound(v RelNotFound) CreateFlowNotFound {
-	var s CreateFlowNotFound
-	s.SetRelNotFound(v)
-	return s
-}
-
-func (*CreateFlowNotFound) createFlowRes()         {}
-func (*CreateFlowNotFound) createPlatformFlowRes() {}
-
-// The request body for starting a flow.
-// Ref: #
-type CreateFlowRequest struct {
-	// What the user is doing. It selects the entry step the flow definition lists for this purpose.
-	Purpose CreateFlowRequestPurpose `json:"purpose"`
-	// Name of a specific flow definition to use. When omitted, the server selects the best-matching
-	// definition based on purpose + audience context.
-	FlowDefinitionName OptString `json:"flow_definition_name"`
-	// Set to true to simulate the flow without actually creating any user or session. Useful for testing
-	// and validation of flow definitions. This requires setting the `flow_definition_name` property as
-	// well.
-	DryRun OptBool `json:"dry_run"`
-	// Semver version of the flow definition JSON Schema to use. When omitted, the latest version is used.
-	SchemaVersion  OptString         `json:"schema_version"`
-	ChallengeNonce OptChallengeNonce `json:"challenge_nonce"`
-	// Existing session to attach to, for step-up or reauthentication. Omit to let the flow create a new
-	// session implicitly. Requires `session_token`.
-	SessionID    OptString            `json:"session_id"`
-	SessionToken OptSessionProofToken `json:"session_token"`
-	// The handle of the OAuth authorization request this flow answers: the `auth_request` query parameter
-	// the authorization endpoint sent the browser to the login page with. The login component sends it;
-	// page code never needs to.
-	//
-	// The handle alone opens nothing. The flow starts only from the browser the authorization endpoint
-	// redirected, which holds the cookie that endpoint set for the request, on the issuer's origin, and
-	// only while the request is open: not expired, and not answered. Anything else answers `400` with
-	// `flow.auth_request_invalid`, and the client starts its sign-in again.
-	//
-	// A request expires 15 minutes after the authorization endpoint redirected the browser, however long
-	// its flow takes. The flow's own cookie is renewed on every step, the request is not: a sign-in that
-	// is still going at minute 15 fails on the step that would answer the request, with the same `400`.
-	//
-	// The request shapes the flow. One that says `prompt=create` starts the project's registration in
-	// place of `purpose`: in the definition `flow_definition_name` names, else in the one the audience
-	// picks. It signs the user in as `purpose` says when the project has no registration. Its `login_hint`
-	// takes the place of `hint.login_name`.
-	//
-	// A flow that signs the user in ends in a `redirect` to the client, whatever its terminal step says:
-	// `redirect_uri` is the client's registered redirect URI with `code`, `state` and `iss`. Exchange the
-	// `handoff_token` before navigating there, because the code buys a token only once the session it is
-	// bound to holds the sign-in. For a client that is not the project's own, and for the project's own
-	// when the request says `prompt=consent`, the server inserts a `consent` step before that
-	// (`step.consent`).
-	//
-	// A user already signed in needs no page to sign in. A flow of purpose `login` ends at once in a
-	// `redirect` that carries the code, with no `handoff_token`, when the browser's session cookie holds
-	// an active session of the project and all of these hold:
-	//
-	//  - its user is active, of the flow definition's user schema, and the one the request's `login_hint`
-	//    names, when it names one;
-	//  - the user last signed in within the request's `max_age`;
-	//  - the checks of the session meet the `authentication` policy of the release that serves the
-	//    request, when the release has one;
-	//  - the client holds a secret, or its answer goes to an `https` address that is not a loopback one;
-	//  - the client needs no consent, or the user already gave it for every scope the request asks.
-	//
-	// `prompt=login`, `prompt=select_account` and `prompt=create` ask for a page all the same. A request
-	// that says `prompt=none` and cannot be answered so ends at once too, with `error=login_required`, or
-	// `error=consent_required` when the client needs consent. So does one no flow definition resolves for,
-	// with `error=login_required`. A refusal spends the request: a later flow for it is refused with
-	// `400`. A flow that ends at once runs against no session of its own: `session_id` is the live
-	// session's, or empty for a refusal. It has no `handoff_token` and sets no flow cookie, so navigate to
-	// `redirect_uri` at once; for a refusal it carries `error` in place of `code`.
-	AuthRequestID OptString `json:"auth_request_id"`
-	// The page a finished sign-in sends the browser to, when its terminal step is `redirect`. It must be
-	// on the origin that sent the request, as an absolute URL or a path such as `/dashboard`, so a request
-	// without an `Origin` header cannot set it. A target a browser could read as another host (a leading
-	// `//`, a backslash, an encoded dot or slash, userinfo, a non-http(s) scheme) is refused with
-	// `req.invalid`. Not allowed together with `auth_request_id`: an authorization request already carries
-	// the client's registered redirect URI.
-	RedirectURI OptString   `json:"redirect_uri"`
-	Hint        OptFlowHint `json:"hint"`
-}
-
-// GetPurpose returns the value of Purpose.
-func (s *CreateFlowRequest) GetPurpose() CreateFlowRequestPurpose {
-	return s.Purpose
-}
-
-// GetFlowDefinitionName returns the value of FlowDefinitionName.
-func (s *CreateFlowRequest) GetFlowDefinitionName() OptString {
-	return s.FlowDefinitionName
-}
-
-// GetDryRun returns the value of DryRun.
-func (s *CreateFlowRequest) GetDryRun() OptBool {
-	return s.DryRun
-}
-
-// GetSchemaVersion returns the value of SchemaVersion.
-func (s *CreateFlowRequest) GetSchemaVersion() OptString {
-	return s.SchemaVersion
-}
-
-// GetChallengeNonce returns the value of ChallengeNonce.
-func (s *CreateFlowRequest) GetChallengeNonce() OptChallengeNonce {
-	return s.ChallengeNonce
-}
-
-// GetSessionID returns the value of SessionID.
-func (s *CreateFlowRequest) GetSessionID() OptString {
-	return s.SessionID
-}
-
-// GetSessionToken returns the value of SessionToken.
-func (s *CreateFlowRequest) GetSessionToken() OptSessionProofToken {
-	return s.SessionToken
-}
-
-// GetAuthRequestID returns the value of AuthRequestID.
-func (s *CreateFlowRequest) GetAuthRequestID() OptString {
-	return s.AuthRequestID
-}
-
-// GetRedirectURI returns the value of RedirectURI.
-func (s *CreateFlowRequest) GetRedirectURI() OptString {
-	return s.RedirectURI
-}
-
-// GetHint returns the value of Hint.
-func (s *CreateFlowRequest) GetHint() OptFlowHint {
-	return s.Hint
-}
-
-// SetPurpose sets the value of Purpose.
-func (s *CreateFlowRequest) SetPurpose(val CreateFlowRequestPurpose) {
-	s.Purpose = val
-}
-
-// SetFlowDefinitionName sets the value of FlowDefinitionName.
-func (s *CreateFlowRequest) SetFlowDefinitionName(val OptString) {
-	s.FlowDefinitionName = val
-}
-
-// SetDryRun sets the value of DryRun.
-func (s *CreateFlowRequest) SetDryRun(val OptBool) {
-	s.DryRun = val
-}
-
-// SetSchemaVersion sets the value of SchemaVersion.
-func (s *CreateFlowRequest) SetSchemaVersion(val OptString) {
-	s.SchemaVersion = val
-}
-
-// SetChallengeNonce sets the value of ChallengeNonce.
-func (s *CreateFlowRequest) SetChallengeNonce(val OptChallengeNonce) {
-	s.ChallengeNonce = val
-}
-
-// SetSessionID sets the value of SessionID.
-func (s *CreateFlowRequest) SetSessionID(val OptString) {
-	s.SessionID = val
-}
-
-// SetSessionToken sets the value of SessionToken.
-func (s *CreateFlowRequest) SetSessionToken(val OptSessionProofToken) {
-	s.SessionToken = val
-}
-
-// SetAuthRequestID sets the value of AuthRequestID.
-func (s *CreateFlowRequest) SetAuthRequestID(val OptString) {
-	s.AuthRequestID = val
-}
-
-// SetRedirectURI sets the value of RedirectURI.
-func (s *CreateFlowRequest) SetRedirectURI(val OptString) {
-	s.RedirectURI = val
-}
-
-// SetHint sets the value of Hint.
-func (s *CreateFlowRequest) SetHint(val OptFlowHint) {
-	s.Hint = val
-}
-
-// What the user is doing. It selects the entry step the flow definition lists for this purpose.
-type CreateFlowRequestPurpose string
-
-const (
-	CreateFlowRequestPurposeLogin       CreateFlowRequestPurpose = "login"
-	CreateFlowRequestPurposeRegister    CreateFlowRequestPurpose = "register"
-	CreateFlowRequestPurposeRecovery    CreateFlowRequestPurpose = "recovery"
-	CreateFlowRequestPurposeProfiling   CreateFlowRequestPurpose = "profiling"
-	CreateFlowRequestPurposeReauth      CreateFlowRequestPurpose = "reauth"
-	CreateFlowRequestPurposeLinkAccount CreateFlowRequestPurpose = "link_account"
-)
-
-// AllValues returns all CreateFlowRequestPurpose values.
-func (CreateFlowRequestPurpose) AllValues() []CreateFlowRequestPurpose {
-	return []CreateFlowRequestPurpose{
-		CreateFlowRequestPurposeLogin,
-		CreateFlowRequestPurposeRegister,
-		CreateFlowRequestPurposeRecovery,
-		CreateFlowRequestPurposeProfiling,
-		CreateFlowRequestPurposeReauth,
-		CreateFlowRequestPurposeLinkAccount,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s CreateFlowRequestPurpose) MarshalText() ([]byte, error) {
-	switch s {
-	case CreateFlowRequestPurposeLogin:
-		return []byte(s), nil
-	case CreateFlowRequestPurposeRegister:
-		return []byte(s), nil
-	case CreateFlowRequestPurposeRecovery:
-		return []byte(s), nil
-	case CreateFlowRequestPurposeProfiling:
-		return []byte(s), nil
-	case CreateFlowRequestPurposeReauth:
-		return []byte(s), nil
-	case CreateFlowRequestPurposeLinkAccount:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *CreateFlowRequestPurpose) UnmarshalText(data []byte) error {
-	switch CreateFlowRequestPurpose(data) {
-	case CreateFlowRequestPurposeLogin:
-		*s = CreateFlowRequestPurposeLogin
-		return nil
-	case CreateFlowRequestPurposeRegister:
-		*s = CreateFlowRequestPurposeRegister
-		return nil
-	case CreateFlowRequestPurposeRecovery:
-		*s = CreateFlowRequestPurposeRecovery
-		return nil
-	case CreateFlowRequestPurposeProfiling:
-		*s = CreateFlowRequestPurposeProfiling
-		return nil
-	case CreateFlowRequestPurposeReauth:
-		*s = CreateFlowRequestPurposeReauth
-		return nil
-	case CreateFlowRequestPurposeLinkAccount:
-		*s = CreateFlowRequestPurposeLinkAccount
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // CreateInvitationBadRequest represents sum type.
@@ -32224,8 +30850,8 @@ type CreateProjectRequest struct {
 	// The origins the project starts with. An omitted or empty list admits no origin except a loopback
 	// origin, which is admitted without a pattern.
 	Origins []ProjectOrigin `json:"origins"`
-	// Whether the server creates a default user schema and flow for the project. CLI-managed projects set
-	// this to `false` and upload their local `.zitadel/` files through the schema and flow APIs.
+	// Whether the server creates a default user schema for the project. CLI-managed projects set this to
+	// `false` and upload their local `.zitadel/` files through `buildRelease` (`POST /releases/build`).
 	SeedDefaults OptBool `json:"seed_defaults"`
 }
 
@@ -32800,10 +31426,10 @@ func (s *CreateReleasePointer) SetRevisionID(val string) {
 type CreateReleaseRequest struct {
 	// The revisions to pin. Must not be empty.
 	//
-	// A kind usually appears more than once: a project has several user schemas and several flow
-	// definitions, and each is pinned on its own. What a release cannot do is pin two revisions of the
-	// same resource. A second revision of the `human-user` schema is rejected rather than ordered, since a
-	// release describes one state of the project.
+	// A kind can appear more than once: a project can have several user schemas and several connections,
+	// and each is pinned on its own. What a release cannot do is pin two revisions of the same resource. A
+	// second revision of the `human-user` schema is rejected rather than ordered, since a release
+	// describes one state of the project.
 	//
 	// The upper bound counts resources, not revisions, because one release pins at most one revision of
 	// each. It limits how much a project configures, not how often it changes.
@@ -33773,6 +32399,8 @@ type CreateSignInBadRequest struct {
 	SessExchangeConflict        SessExchangeConflict
 	SessInvalidHandoffToken     SessInvalidHandoffToken
 	SessInvalidTTL              SessInvalidTTL
+	SignInConsentScopesInvalid  SignInConsentScopesInvalid
+	SignInAuthRequestInvalid    SignInAuthRequestInvalid
 	UserInvalid                 UserInvalid
 	UserPasswordEmpty           UserPasswordEmpty
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
@@ -33791,6 +32419,8 @@ const (
 	SessExchangeConflictCreateSignInBadRequest        CreateSignInBadRequestType = "sess.exchange_conflict"
 	SessInvalidHandoffTokenCreateSignInBadRequest     CreateSignInBadRequestType = "sess.invalid_handoff_token"
 	SessInvalidTTLCreateSignInBadRequest              CreateSignInBadRequestType = "sess.invalid_ttl"
+	SignInConsentScopesInvalidCreateSignInBadRequest  CreateSignInBadRequestType = "sign_in.consent_scopes_invalid"
+	SignInAuthRequestInvalidCreateSignInBadRequest    CreateSignInBadRequestType = "sign_in.auth_request_invalid"
 	UserInvalidCreateSignInBadRequest                 CreateSignInBadRequestType = "user.invalid"
 	UserPasswordEmptyCreateSignInBadRequest           CreateSignInBadRequestType = "user.password_empty"
 	UserPasswordPolicyViolationCreateSignInBadRequest CreateSignInBadRequestType = "user.password_policy_violation"
@@ -33830,6 +32460,16 @@ func (s CreateSignInBadRequest) IsSessInvalidHandoffToken() bool {
 // IsSessInvalidTTL reports whether CreateSignInBadRequest is SessInvalidTTL.
 func (s CreateSignInBadRequest) IsSessInvalidTTL() bool {
 	return s.Type == SessInvalidTTLCreateSignInBadRequest
+}
+
+// IsSignInConsentScopesInvalid reports whether CreateSignInBadRequest is SignInConsentScopesInvalid.
+func (s CreateSignInBadRequest) IsSignInConsentScopesInvalid() bool {
+	return s.Type == SignInConsentScopesInvalidCreateSignInBadRequest
+}
+
+// IsSignInAuthRequestInvalid reports whether CreateSignInBadRequest is SignInAuthRequestInvalid.
+func (s CreateSignInBadRequest) IsSignInAuthRequestInvalid() bool {
+	return s.Type == SignInAuthRequestInvalidCreateSignInBadRequest
 }
 
 // IsUserInvalid reports whether CreateSignInBadRequest is UserInvalid.
@@ -33999,6 +32639,48 @@ func NewSessInvalidTTLCreateSignInBadRequest(v SessInvalidTTL) CreateSignInBadRe
 	return s
 }
 
+// SetSignInConsentScopesInvalid sets CreateSignInBadRequest to SignInConsentScopesInvalid.
+func (s *CreateSignInBadRequest) SetSignInConsentScopesInvalid(v SignInConsentScopesInvalid) {
+	s.Type = SignInConsentScopesInvalidCreateSignInBadRequest
+	s.SignInConsentScopesInvalid = v
+}
+
+// GetSignInConsentScopesInvalid returns SignInConsentScopesInvalid and true boolean if CreateSignInBadRequest is SignInConsentScopesInvalid.
+func (s CreateSignInBadRequest) GetSignInConsentScopesInvalid() (v SignInConsentScopesInvalid, ok bool) {
+	if !s.IsSignInConsentScopesInvalid() {
+		return v, false
+	}
+	return s.SignInConsentScopesInvalid, true
+}
+
+// NewSignInConsentScopesInvalidCreateSignInBadRequest returns new CreateSignInBadRequest from SignInConsentScopesInvalid.
+func NewSignInConsentScopesInvalidCreateSignInBadRequest(v SignInConsentScopesInvalid) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetSignInConsentScopesInvalid(v)
+	return s
+}
+
+// SetSignInAuthRequestInvalid sets CreateSignInBadRequest to SignInAuthRequestInvalid.
+func (s *CreateSignInBadRequest) SetSignInAuthRequestInvalid(v SignInAuthRequestInvalid) {
+	s.Type = SignInAuthRequestInvalidCreateSignInBadRequest
+	s.SignInAuthRequestInvalid = v
+}
+
+// GetSignInAuthRequestInvalid returns SignInAuthRequestInvalid and true boolean if CreateSignInBadRequest is SignInAuthRequestInvalid.
+func (s CreateSignInBadRequest) GetSignInAuthRequestInvalid() (v SignInAuthRequestInvalid, ok bool) {
+	if !s.IsSignInAuthRequestInvalid() {
+		return v, false
+	}
+	return s.SignInAuthRequestInvalid, true
+}
+
+// NewSignInAuthRequestInvalidCreateSignInBadRequest returns new CreateSignInBadRequest from SignInAuthRequestInvalid.
+func NewSignInAuthRequestInvalidCreateSignInBadRequest(v SignInAuthRequestInvalid) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetSignInAuthRequestInvalid(v)
+	return s
+}
+
 // SetUserInvalid sets CreateSignInBadRequest to UserInvalid.
 func (s *CreateSignInBadRequest) SetUserInvalid(v UserInvalid) {
 	s.Type = UserInvalidCreateSignInBadRequest
@@ -34083,7 +32765,8 @@ func NewUserPasswordTooLongCreateSignInBadRequest(v UserPasswordTooLong) CreateS
 	return s
 }
 
-func (*CreateSignInBadRequest) createSignInRes() {}
+func (*CreateSignInBadRequest) createPlatformSignInRes() {}
+func (*CreateSignInBadRequest) createSignInRes()         {}
 
 // CreateSignInConflict represents sum type.
 type CreateSignInConflict struct {
@@ -34348,19 +33031,21 @@ func NewUserAlreadyExistsCreateSignInConflict(v UserAlreadyExists) CreateSignInC
 	return s
 }
 
-func (*CreateSignInConflict) createSignInRes() {}
+func (*CreateSignInConflict) createPlatformSignInRes() {}
+func (*CreateSignInConflict) createSignInRes()         {}
 
 // CreateSignInForbidden represents sum type.
 type CreateSignInForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                   CreateSignInForbiddenType
-	AuthProjectMismatch    AuthProjectMismatch
-	ProjMismatch           ProjMismatch
-	ProjOriginNotAllowed   ProjOriginNotAllowed
-	ProjPreviewNotLive     ProjPreviewNotLive
-	SignInMethodNotAllowed SignInMethodNotAllowed
-	SignInRefused          SignInRefused
-	UserRootProtected      UserRootProtected
+	Type                     CreateSignInForbiddenType
+	AuthProjectMismatch      AuthProjectMismatch
+	ProjMismatch             ProjMismatch
+	ProjOriginNotAllowed     ProjOriginNotAllowed
+	ProjPreviewNotLive       ProjPreviewNotLive
+	SignInActionNotSupported SignInActionNotSupported
+	SignInMethodNotAllowed   SignInMethodNotAllowed
+	SignInRefused            SignInRefused
+	UserRootProtected        UserRootProtected
 }
 
 // CreateSignInForbiddenType is oneOf type of CreateSignInForbidden.
@@ -34368,13 +33053,14 @@ type CreateSignInForbiddenType string
 
 // Possible values for CreateSignInForbiddenType.
 const (
-	AuthProjectMismatchCreateSignInForbidden    CreateSignInForbiddenType = "auth.project_mismatch"
-	ProjMismatchCreateSignInForbidden           CreateSignInForbiddenType = "proj.mismatch"
-	ProjOriginNotAllowedCreateSignInForbidden   CreateSignInForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveCreateSignInForbidden     CreateSignInForbiddenType = "proj.preview_not_live"
-	SignInMethodNotAllowedCreateSignInForbidden CreateSignInForbiddenType = "sign_in.method_not_allowed"
-	SignInRefusedCreateSignInForbidden          CreateSignInForbiddenType = "sign_in.refused"
-	UserRootProtectedCreateSignInForbidden      CreateSignInForbiddenType = "user.root_protected"
+	AuthProjectMismatchCreateSignInForbidden      CreateSignInForbiddenType = "auth.project_mismatch"
+	ProjMismatchCreateSignInForbidden             CreateSignInForbiddenType = "proj.mismatch"
+	ProjOriginNotAllowedCreateSignInForbidden     CreateSignInForbiddenType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveCreateSignInForbidden       CreateSignInForbiddenType = "proj.preview_not_live"
+	SignInActionNotSupportedCreateSignInForbidden CreateSignInForbiddenType = "sign_in.action_not_supported"
+	SignInMethodNotAllowedCreateSignInForbidden   CreateSignInForbiddenType = "sign_in.method_not_allowed"
+	SignInRefusedCreateSignInForbidden            CreateSignInForbiddenType = "sign_in.refused"
+	UserRootProtectedCreateSignInForbidden        CreateSignInForbiddenType = "user.root_protected"
 )
 
 // IsAuthProjectMismatch reports whether CreateSignInForbidden is AuthProjectMismatch.
@@ -34395,6 +33081,11 @@ func (s CreateSignInForbidden) IsProjOriginNotAllowed() bool {
 // IsProjPreviewNotLive reports whether CreateSignInForbidden is ProjPreviewNotLive.
 func (s CreateSignInForbidden) IsProjPreviewNotLive() bool {
 	return s.Type == ProjPreviewNotLiveCreateSignInForbidden
+}
+
+// IsSignInActionNotSupported reports whether CreateSignInForbidden is SignInActionNotSupported.
+func (s CreateSignInForbidden) IsSignInActionNotSupported() bool {
+	return s.Type == SignInActionNotSupportedCreateSignInForbidden
 }
 
 // IsSignInMethodNotAllowed reports whether CreateSignInForbidden is SignInMethodNotAllowed.
@@ -34496,6 +33187,27 @@ func NewProjPreviewNotLiveCreateSignInForbidden(v ProjPreviewNotLive) CreateSign
 	return s
 }
 
+// SetSignInActionNotSupported sets CreateSignInForbidden to SignInActionNotSupported.
+func (s *CreateSignInForbidden) SetSignInActionNotSupported(v SignInActionNotSupported) {
+	s.Type = SignInActionNotSupportedCreateSignInForbidden
+	s.SignInActionNotSupported = v
+}
+
+// GetSignInActionNotSupported returns SignInActionNotSupported and true boolean if CreateSignInForbidden is SignInActionNotSupported.
+func (s CreateSignInForbidden) GetSignInActionNotSupported() (v SignInActionNotSupported, ok bool) {
+	if !s.IsSignInActionNotSupported() {
+		return v, false
+	}
+	return s.SignInActionNotSupported, true
+}
+
+// NewSignInActionNotSupportedCreateSignInForbidden returns new CreateSignInForbidden from SignInActionNotSupported.
+func NewSignInActionNotSupportedCreateSignInForbidden(v SignInActionNotSupported) CreateSignInForbidden {
+	var s CreateSignInForbidden
+	s.SetSignInActionNotSupported(v)
+	return s
+}
+
 // SetSignInMethodNotAllowed sets CreateSignInForbidden to SignInMethodNotAllowed.
 func (s *CreateSignInForbidden) SetSignInMethodNotAllowed(v SignInMethodNotAllowed) {
 	s.Type = SignInMethodNotAllowedCreateSignInForbidden
@@ -34559,7 +33271,8 @@ func NewUserRootProtectedCreateSignInForbidden(v UserRootProtected) CreateSignIn
 	return s
 }
 
-func (*CreateSignInForbidden) createSignInRes() {}
+func (*CreateSignInForbidden) createPlatformSignInRes() {}
+func (*CreateSignInForbidden) createSignInRes()         {}
 
 // CreateSignInInternalServerError represents sum type.
 type CreateSignInInternalServerError struct {
@@ -34573,6 +33286,7 @@ type CreateSignInInternalServerError struct {
 	TknInvalidTknid         TknInvalidTknid
 	SessTokenCreationFailed SessTokenCreationFailed
 	EncKeyUnknownAlg        EncKeyUnknownAlg
+	TknRevoked              TknRevoked
 }
 
 // CreateSignInInternalServerErrorType is oneOf type of CreateSignInInternalServerError.
@@ -34588,6 +33302,7 @@ const (
 	TknInvalidTknidCreateSignInInternalServerError         CreateSignInInternalServerErrorType = "tkn.invalid_tknid"
 	SessTokenCreationFailedCreateSignInInternalServerError CreateSignInInternalServerErrorType = "sess.token_creation_failed"
 	EncKeyUnknownAlgCreateSignInInternalServerError        CreateSignInInternalServerErrorType = "enc_key.unknown_alg"
+	TknRevokedCreateSignInInternalServerError              CreateSignInInternalServerErrorType = "tkn.revoked"
 )
 
 // IsEncKeyDecryptFailed reports whether CreateSignInInternalServerError is EncKeyDecryptFailed.
@@ -34628,6 +33343,11 @@ func (s CreateSignInInternalServerError) IsSessTokenCreationFailed() bool {
 // IsEncKeyUnknownAlg reports whether CreateSignInInternalServerError is EncKeyUnknownAlg.
 func (s CreateSignInInternalServerError) IsEncKeyUnknownAlg() bool {
 	return s.Type == EncKeyUnknownAlgCreateSignInInternalServerError
+}
+
+// IsTknRevoked reports whether CreateSignInInternalServerError is TknRevoked.
+func (s CreateSignInInternalServerError) IsTknRevoked() bool {
+	return s.Type == TknRevokedCreateSignInInternalServerError
 }
 
 // SetEncKeyDecryptFailed sets CreateSignInInternalServerError to EncKeyDecryptFailed.
@@ -34798,13 +33518,37 @@ func NewEncKeyUnknownAlgCreateSignInInternalServerError(v EncKeyUnknownAlg) Crea
 	return s
 }
 
-func (*CreateSignInInternalServerError) createSignInRes() {}
+// SetTknRevoked sets CreateSignInInternalServerError to TknRevoked.
+func (s *CreateSignInInternalServerError) SetTknRevoked(v TknRevoked) {
+	s.Type = TknRevokedCreateSignInInternalServerError
+	s.TknRevoked = v
+}
+
+// GetTknRevoked returns TknRevoked and true boolean if CreateSignInInternalServerError is TknRevoked.
+func (s CreateSignInInternalServerError) GetTknRevoked() (v TknRevoked, ok bool) {
+	if !s.IsTknRevoked() {
+		return v, false
+	}
+	return s.TknRevoked, true
+}
+
+// NewTknRevokedCreateSignInInternalServerError returns new CreateSignInInternalServerError from TknRevoked.
+func NewTknRevokedCreateSignInInternalServerError(v TknRevoked) CreateSignInInternalServerError {
+	var s CreateSignInInternalServerError
+	s.SetTknRevoked(v)
+	return s
+}
+
+func (*CreateSignInInternalServerError) createPlatformSignInRes() {}
+func (*CreateSignInInternalServerError) createSignInRes()         {}
 
 // CreateSignInNotFound represents sum type.
 type CreateSignInNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         CreateSignInNotFoundType
 	AttNotFound  AttNotFound
+	DepNotFound  DepNotFound
+	ConnNotFound ConnNotFound
 	ProjNotFound ProjNotFound
 	RelNotFound  RelNotFound
 	SessNotFound SessNotFound
@@ -34817,6 +33561,8 @@ type CreateSignInNotFoundType string
 // Possible values for CreateSignInNotFoundType.
 const (
 	AttNotFoundCreateSignInNotFound  CreateSignInNotFoundType = "att.not_found"
+	DepNotFoundCreateSignInNotFound  CreateSignInNotFoundType = "dep.not_found"
+	ConnNotFoundCreateSignInNotFound CreateSignInNotFoundType = "conn.not_found"
 	ProjNotFoundCreateSignInNotFound CreateSignInNotFoundType = "proj.not_found"
 	RelNotFoundCreateSignInNotFound  CreateSignInNotFoundType = "rel.not_found"
 	SessNotFoundCreateSignInNotFound CreateSignInNotFoundType = "sess.not_found"
@@ -34825,6 +33571,14 @@ const (
 
 // IsAttNotFound reports whether CreateSignInNotFound is AttNotFound.
 func (s CreateSignInNotFound) IsAttNotFound() bool { return s.Type == AttNotFoundCreateSignInNotFound }
+
+// IsDepNotFound reports whether CreateSignInNotFound is DepNotFound.
+func (s CreateSignInNotFound) IsDepNotFound() bool { return s.Type == DepNotFoundCreateSignInNotFound }
+
+// IsConnNotFound reports whether CreateSignInNotFound is ConnNotFound.
+func (s CreateSignInNotFound) IsConnNotFound() bool {
+	return s.Type == ConnNotFoundCreateSignInNotFound
+}
 
 // IsProjNotFound reports whether CreateSignInNotFound is ProjNotFound.
 func (s CreateSignInNotFound) IsProjNotFound() bool {
@@ -34862,6 +33616,48 @@ func (s CreateSignInNotFound) GetAttNotFound() (v AttNotFound, ok bool) {
 func NewAttNotFoundCreateSignInNotFound(v AttNotFound) CreateSignInNotFound {
 	var s CreateSignInNotFound
 	s.SetAttNotFound(v)
+	return s
+}
+
+// SetDepNotFound sets CreateSignInNotFound to DepNotFound.
+func (s *CreateSignInNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundCreateSignInNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if CreateSignInNotFound is DepNotFound.
+func (s CreateSignInNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundCreateSignInNotFound returns new CreateSignInNotFound from DepNotFound.
+func NewDepNotFoundCreateSignInNotFound(v DepNotFound) CreateSignInNotFound {
+	var s CreateSignInNotFound
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetConnNotFound sets CreateSignInNotFound to ConnNotFound.
+func (s *CreateSignInNotFound) SetConnNotFound(v ConnNotFound) {
+	s.Type = ConnNotFoundCreateSignInNotFound
+	s.ConnNotFound = v
+}
+
+// GetConnNotFound returns ConnNotFound and true boolean if CreateSignInNotFound is ConnNotFound.
+func (s CreateSignInNotFound) GetConnNotFound() (v ConnNotFound, ok bool) {
+	if !s.IsConnNotFound() {
+		return v, false
+	}
+	return s.ConnNotFound, true
+}
+
+// NewConnNotFoundCreateSignInNotFound returns new CreateSignInNotFound from ConnNotFound.
+func NewConnNotFoundCreateSignInNotFound(v ConnNotFound) CreateSignInNotFound {
+	var s CreateSignInNotFound
+	s.SetConnNotFound(v)
 	return s
 }
 
@@ -34949,14 +33745,45 @@ func NewUserNotFoundCreateSignInNotFound(v UserNotFound) CreateSignInNotFound {
 	return s
 }
 
-func (*CreateSignInNotFound) createSignInRes() {}
+func (*CreateSignInNotFound) createPlatformSignInRes() {}
+func (*CreateSignInNotFound) createSignInRes()         {}
 
 // A sign-in from your own login page. Send the `identifier` and `password` the person typed to check
-// them at once, or only `origin` to learn what the page can offer.
+// them at once, or leave them out to learn what the page can offer.
+//
+// `origin`, `client`, `auth_request_binding` and `session_token` go with the project secret. A browser
+// leaves them out, because its own headers and cookies say the same, and gets `400` when it sends one.
 // Ref: #
 type CreateSignInRequest struct {
-	Origin AppOrigin       `json:"origin"`
+	Origin OptAppOrigin    `json:"origin"`
 	Client OptSignInClient `json:"client"`
+	Can    SignInCan       `json:"can"`
+	// The `auth_request` query parameter your login page was opened with, when an application sent the
+	// person here with OAuth. The sign-in then ends with `redirect_to`. A request that expired or was
+	// answered already gets `400` with `sign_in.auth_request_invalid`.
+	AuthRequestID OptString `json:"auth_request_id"`
+	// The value of the cookie `__Host-_zauth_<auth_request_id>` that the browser sent to your page, or
+	// `_zauth_<auth_request_id>` on a loopback `http` origin. It shows that this is the browser the
+	// application sent. Without it, the request is refused.
+	AuthRequestBinding OptString `json:"auth_request_binding"`
+	// The token of the session the person has with you already.
+	//
+	// With `auth_request_id`, it answers the application at once when the session is good enough and the
+	// person has nothing left to agree to. A token that is no longer valid is ignored, and the person
+	// signs in.
+	//
+	// Without `auth_request_id`, the sign-in continues that session and asks only for what is missing, for
+	// example a second factor the project requires by now. The session keeps its id and gets a new token.
+	// A token that is no longer valid gets `400`.
+	SessionToken OptString `json:"session_token"`
+	// What `session_token` without `auth_request_id` does, for a call from a browser: continue the session
+	// of its cookie. Without a live one, it gets `400`. A browser that sends `auth_request_id` needs
+	// neither.
+	ContinueSession OptBool `json:"continue_session"`
+	// How many seconds ago the person of the continued session may last have proven who they are. When it
+	// is longer ago, they do it again, for example before a payment. Not with `auth_request_id`, which
+	// carries the application's own.
+	MaxAge OptInt `json:"max_age"`
 	// The login name the person typed, the property the user schema marks as its identifier.
 	Identifier OptString `json:"identifier"`
 	// The password the person typed. Keep it out of your logs.
@@ -34964,13 +33791,43 @@ type CreateSignInRequest struct {
 }
 
 // GetOrigin returns the value of Origin.
-func (s *CreateSignInRequest) GetOrigin() AppOrigin {
+func (s *CreateSignInRequest) GetOrigin() OptAppOrigin {
 	return s.Origin
 }
 
 // GetClient returns the value of Client.
 func (s *CreateSignInRequest) GetClient() OptSignInClient {
 	return s.Client
+}
+
+// GetCan returns the value of Can.
+func (s *CreateSignInRequest) GetCan() SignInCan {
+	return s.Can
+}
+
+// GetAuthRequestID returns the value of AuthRequestID.
+func (s *CreateSignInRequest) GetAuthRequestID() OptString {
+	return s.AuthRequestID
+}
+
+// GetAuthRequestBinding returns the value of AuthRequestBinding.
+func (s *CreateSignInRequest) GetAuthRequestBinding() OptString {
+	return s.AuthRequestBinding
+}
+
+// GetSessionToken returns the value of SessionToken.
+func (s *CreateSignInRequest) GetSessionToken() OptString {
+	return s.SessionToken
+}
+
+// GetContinueSession returns the value of ContinueSession.
+func (s *CreateSignInRequest) GetContinueSession() OptBool {
+	return s.ContinueSession
+}
+
+// GetMaxAge returns the value of MaxAge.
+func (s *CreateSignInRequest) GetMaxAge() OptInt {
+	return s.MaxAge
 }
 
 // GetIdentifier returns the value of Identifier.
@@ -34984,13 +33841,43 @@ func (s *CreateSignInRequest) GetPassword() OptString {
 }
 
 // SetOrigin sets the value of Origin.
-func (s *CreateSignInRequest) SetOrigin(val AppOrigin) {
+func (s *CreateSignInRequest) SetOrigin(val OptAppOrigin) {
 	s.Origin = val
 }
 
 // SetClient sets the value of Client.
 func (s *CreateSignInRequest) SetClient(val OptSignInClient) {
 	s.Client = val
+}
+
+// SetCan sets the value of Can.
+func (s *CreateSignInRequest) SetCan(val SignInCan) {
+	s.Can = val
+}
+
+// SetAuthRequestID sets the value of AuthRequestID.
+func (s *CreateSignInRequest) SetAuthRequestID(val OptString) {
+	s.AuthRequestID = val
+}
+
+// SetAuthRequestBinding sets the value of AuthRequestBinding.
+func (s *CreateSignInRequest) SetAuthRequestBinding(val OptString) {
+	s.AuthRequestBinding = val
+}
+
+// SetSessionToken sets the value of SessionToken.
+func (s *CreateSignInRequest) SetSessionToken(val OptString) {
+	s.SessionToken = val
+}
+
+// SetContinueSession sets the value of ContinueSession.
+func (s *CreateSignInRequest) SetContinueSession(val OptBool) {
+	s.ContinueSession = val
+}
+
+// SetMaxAge sets the value of MaxAge.
+func (s *CreateSignInRequest) SetMaxAge(val OptInt) {
+	s.MaxAge = val
 }
 
 // SetIdentifier sets the value of Identifier.
@@ -35044,7 +33931,8 @@ func NewUserPasswordHashingBusyCreateSignInTooManyRequests(v UserPasswordHashing
 	return s
 }
 
-func (*CreateSignInTooManyRequests) createSignInRes() {}
+func (*CreateSignInTooManyRequests) createPlatformSignInRes() {}
+func (*CreateSignInTooManyRequests) createSignInRes()         {}
 
 // CreateSignUpBadRequest represents sum type.
 type CreateSignUpBadRequest struct {
@@ -35057,6 +33945,8 @@ type CreateSignUpBadRequest struct {
 	SessExchangeConflict        SessExchangeConflict
 	SessInvalidHandoffToken     SessInvalidHandoffToken
 	SessInvalidTTL              SessInvalidTTL
+	SignInConsentScopesInvalid  SignInConsentScopesInvalid
+	SignInAuthRequestInvalid    SignInAuthRequestInvalid
 	UserInvalid                 UserInvalid
 	UserPasswordEmpty           UserPasswordEmpty
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
@@ -35075,6 +33965,8 @@ const (
 	SessExchangeConflictCreateSignUpBadRequest        CreateSignUpBadRequestType = "sess.exchange_conflict"
 	SessInvalidHandoffTokenCreateSignUpBadRequest     CreateSignUpBadRequestType = "sess.invalid_handoff_token"
 	SessInvalidTTLCreateSignUpBadRequest              CreateSignUpBadRequestType = "sess.invalid_ttl"
+	SignInConsentScopesInvalidCreateSignUpBadRequest  CreateSignUpBadRequestType = "sign_in.consent_scopes_invalid"
+	SignInAuthRequestInvalidCreateSignUpBadRequest    CreateSignUpBadRequestType = "sign_in.auth_request_invalid"
 	UserInvalidCreateSignUpBadRequest                 CreateSignUpBadRequestType = "user.invalid"
 	UserPasswordEmptyCreateSignUpBadRequest           CreateSignUpBadRequestType = "user.password_empty"
 	UserPasswordPolicyViolationCreateSignUpBadRequest CreateSignUpBadRequestType = "user.password_policy_violation"
@@ -35114,6 +34006,16 @@ func (s CreateSignUpBadRequest) IsSessInvalidHandoffToken() bool {
 // IsSessInvalidTTL reports whether CreateSignUpBadRequest is SessInvalidTTL.
 func (s CreateSignUpBadRequest) IsSessInvalidTTL() bool {
 	return s.Type == SessInvalidTTLCreateSignUpBadRequest
+}
+
+// IsSignInConsentScopesInvalid reports whether CreateSignUpBadRequest is SignInConsentScopesInvalid.
+func (s CreateSignUpBadRequest) IsSignInConsentScopesInvalid() bool {
+	return s.Type == SignInConsentScopesInvalidCreateSignUpBadRequest
+}
+
+// IsSignInAuthRequestInvalid reports whether CreateSignUpBadRequest is SignInAuthRequestInvalid.
+func (s CreateSignUpBadRequest) IsSignInAuthRequestInvalid() bool {
+	return s.Type == SignInAuthRequestInvalidCreateSignUpBadRequest
 }
 
 // IsUserInvalid reports whether CreateSignUpBadRequest is UserInvalid.
@@ -35283,6 +34185,48 @@ func NewSessInvalidTTLCreateSignUpBadRequest(v SessInvalidTTL) CreateSignUpBadRe
 	return s
 }
 
+// SetSignInConsentScopesInvalid sets CreateSignUpBadRequest to SignInConsentScopesInvalid.
+func (s *CreateSignUpBadRequest) SetSignInConsentScopesInvalid(v SignInConsentScopesInvalid) {
+	s.Type = SignInConsentScopesInvalidCreateSignUpBadRequest
+	s.SignInConsentScopesInvalid = v
+}
+
+// GetSignInConsentScopesInvalid returns SignInConsentScopesInvalid and true boolean if CreateSignUpBadRequest is SignInConsentScopesInvalid.
+func (s CreateSignUpBadRequest) GetSignInConsentScopesInvalid() (v SignInConsentScopesInvalid, ok bool) {
+	if !s.IsSignInConsentScopesInvalid() {
+		return v, false
+	}
+	return s.SignInConsentScopesInvalid, true
+}
+
+// NewSignInConsentScopesInvalidCreateSignUpBadRequest returns new CreateSignUpBadRequest from SignInConsentScopesInvalid.
+func NewSignInConsentScopesInvalidCreateSignUpBadRequest(v SignInConsentScopesInvalid) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetSignInConsentScopesInvalid(v)
+	return s
+}
+
+// SetSignInAuthRequestInvalid sets CreateSignUpBadRequest to SignInAuthRequestInvalid.
+func (s *CreateSignUpBadRequest) SetSignInAuthRequestInvalid(v SignInAuthRequestInvalid) {
+	s.Type = SignInAuthRequestInvalidCreateSignUpBadRequest
+	s.SignInAuthRequestInvalid = v
+}
+
+// GetSignInAuthRequestInvalid returns SignInAuthRequestInvalid and true boolean if CreateSignUpBadRequest is SignInAuthRequestInvalid.
+func (s CreateSignUpBadRequest) GetSignInAuthRequestInvalid() (v SignInAuthRequestInvalid, ok bool) {
+	if !s.IsSignInAuthRequestInvalid() {
+		return v, false
+	}
+	return s.SignInAuthRequestInvalid, true
+}
+
+// NewSignInAuthRequestInvalidCreateSignUpBadRequest returns new CreateSignUpBadRequest from SignInAuthRequestInvalid.
+func NewSignInAuthRequestInvalidCreateSignUpBadRequest(v SignInAuthRequestInvalid) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetSignInAuthRequestInvalid(v)
+	return s
+}
+
 // SetUserInvalid sets CreateSignUpBadRequest to UserInvalid.
 func (s *CreateSignUpBadRequest) SetUserInvalid(v UserInvalid) {
 	s.Type = UserInvalidCreateSignUpBadRequest
@@ -35367,7 +34311,8 @@ func NewUserPasswordTooLongCreateSignUpBadRequest(v UserPasswordTooLong) CreateS
 	return s
 }
 
-func (*CreateSignUpBadRequest) createSignUpRes() {}
+func (*CreateSignUpBadRequest) createPlatformSignUpRes() {}
+func (*CreateSignUpBadRequest) createSignUpRes()         {}
 
 // CreateSignUpConflict represents sum type.
 type CreateSignUpConflict struct {
@@ -35377,7 +34322,6 @@ type CreateSignUpConflict struct {
 	AttInvalidState                    AttInvalidState
 	AttNotCompleted                    AttNotCompleted
 	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
-	FlowRestartRequired                FlowRestartRequired
 	RelNoDefault                       RelNoDefault
 	RelNotDeployed                     RelNotDeployed
 	RelRevoked                         RelRevoked
@@ -35395,7 +34339,6 @@ const (
 	AttInvalidStateCreateSignUpConflict                    CreateSignUpConflictType = "att.invalid_state"
 	AttNotCompletedCreateSignUpConflict                    CreateSignUpConflictType = "att.not_completed"
 	AttUnmetAuthenticationRequirementsCreateSignUpConflict CreateSignUpConflictType = "att.unmet_authentication_requirements"
-	FlowRestartRequiredCreateSignUpConflict                CreateSignUpConflictType = "flow.restart_required"
 	RelNoDefaultCreateSignUpConflict                       CreateSignUpConflictType = "rel.no_default"
 	RelNotDeployedCreateSignUpConflict                     CreateSignUpConflictType = "rel.not_deployed"
 	RelRevokedCreateSignUpConflict                         CreateSignUpConflictType = "rel.revoked"
@@ -35422,11 +34365,6 @@ func (s CreateSignUpConflict) IsAttNotCompleted() bool {
 // IsAttUnmetAuthenticationRequirements reports whether CreateSignUpConflict is AttUnmetAuthenticationRequirements.
 func (s CreateSignUpConflict) IsAttUnmetAuthenticationRequirements() bool {
 	return s.Type == AttUnmetAuthenticationRequirementsCreateSignUpConflict
-}
-
-// IsFlowRestartRequired reports whether CreateSignUpConflict is FlowRestartRequired.
-func (s CreateSignUpConflict) IsFlowRestartRequired() bool {
-	return s.Type == FlowRestartRequiredCreateSignUpConflict
 }
 
 // IsRelNoDefault reports whether CreateSignUpConflict is RelNoDefault.
@@ -35538,27 +34476,6 @@ func (s CreateSignUpConflict) GetAttUnmetAuthenticationRequirements() (v AttUnme
 func NewAttUnmetAuthenticationRequirementsCreateSignUpConflict(v AttUnmetAuthenticationRequirements) CreateSignUpConflict {
 	var s CreateSignUpConflict
 	s.SetAttUnmetAuthenticationRequirements(v)
-	return s
-}
-
-// SetFlowRestartRequired sets CreateSignUpConflict to FlowRestartRequired.
-func (s *CreateSignUpConflict) SetFlowRestartRequired(v FlowRestartRequired) {
-	s.Type = FlowRestartRequiredCreateSignUpConflict
-	s.FlowRestartRequired = v
-}
-
-// GetFlowRestartRequired returns FlowRestartRequired and true boolean if CreateSignUpConflict is FlowRestartRequired.
-func (s CreateSignUpConflict) GetFlowRestartRequired() (v FlowRestartRequired, ok bool) {
-	if !s.IsFlowRestartRequired() {
-		return v, false
-	}
-	return s.FlowRestartRequired, true
-}
-
-// NewFlowRestartRequiredCreateSignUpConflict returns new CreateSignUpConflict from FlowRestartRequired.
-func NewFlowRestartRequiredCreateSignUpConflict(v FlowRestartRequired) CreateSignUpConflict {
-	var s CreateSignUpConflict
-	s.SetFlowRestartRequired(v)
 	return s
 }
 
@@ -35688,21 +34605,23 @@ func NewUserConflictCreateSignUpConflict(v UserConflict) CreateSignUpConflict {
 	return s
 }
 
-func (*CreateSignUpConflict) createSignUpRes() {}
+func (*CreateSignUpConflict) createPlatformSignUpRes() {}
+func (*CreateSignUpConflict) createSignUpRes()         {}
 
 // CreateSignUpForbidden represents sum type.
 type CreateSignUpForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                   CreateSignUpForbiddenType
-	AuthProjectMismatch    AuthProjectMismatch
-	ProjMismatch           ProjMismatch
-	ProjOriginNotAllowed   ProjOriginNotAllowed
-	ProjPreviewNotLive     ProjPreviewNotLive
-	SignInMethodNotAllowed SignInMethodNotAllowed
-	SignInRefused          SignInRefused
-	SignUpCaptchaRefused   SignUpCaptchaRefused
-	SignUpClosed           SignUpClosed
-	UserRootProtected      UserRootProtected
+	Type                     CreateSignUpForbiddenType
+	AuthProjectMismatch      AuthProjectMismatch
+	ProjMismatch             ProjMismatch
+	ProjOriginNotAllowed     ProjOriginNotAllowed
+	ProjPreviewNotLive       ProjPreviewNotLive
+	SignInActionNotSupported SignInActionNotSupported
+	SignInMethodNotAllowed   SignInMethodNotAllowed
+	SignInRefused            SignInRefused
+	SignUpCaptchaRefused     SignUpCaptchaRefused
+	SignUpClosed             SignUpClosed
+	UserRootProtected        UserRootProtected
 }
 
 // CreateSignUpForbiddenType is oneOf type of CreateSignUpForbidden.
@@ -35710,15 +34629,16 @@ type CreateSignUpForbiddenType string
 
 // Possible values for CreateSignUpForbiddenType.
 const (
-	AuthProjectMismatchCreateSignUpForbidden    CreateSignUpForbiddenType = "auth.project_mismatch"
-	ProjMismatchCreateSignUpForbidden           CreateSignUpForbiddenType = "proj.mismatch"
-	ProjOriginNotAllowedCreateSignUpForbidden   CreateSignUpForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveCreateSignUpForbidden     CreateSignUpForbiddenType = "proj.preview_not_live"
-	SignInMethodNotAllowedCreateSignUpForbidden CreateSignUpForbiddenType = "sign_in.method_not_allowed"
-	SignInRefusedCreateSignUpForbidden          CreateSignUpForbiddenType = "sign_in.refused"
-	SignUpCaptchaRefusedCreateSignUpForbidden   CreateSignUpForbiddenType = "sign_up.captcha_refused"
-	SignUpClosedCreateSignUpForbidden           CreateSignUpForbiddenType = "sign_up.closed"
-	UserRootProtectedCreateSignUpForbidden      CreateSignUpForbiddenType = "user.root_protected"
+	AuthProjectMismatchCreateSignUpForbidden      CreateSignUpForbiddenType = "auth.project_mismatch"
+	ProjMismatchCreateSignUpForbidden             CreateSignUpForbiddenType = "proj.mismatch"
+	ProjOriginNotAllowedCreateSignUpForbidden     CreateSignUpForbiddenType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveCreateSignUpForbidden       CreateSignUpForbiddenType = "proj.preview_not_live"
+	SignInActionNotSupportedCreateSignUpForbidden CreateSignUpForbiddenType = "sign_in.action_not_supported"
+	SignInMethodNotAllowedCreateSignUpForbidden   CreateSignUpForbiddenType = "sign_in.method_not_allowed"
+	SignInRefusedCreateSignUpForbidden            CreateSignUpForbiddenType = "sign_in.refused"
+	SignUpCaptchaRefusedCreateSignUpForbidden     CreateSignUpForbiddenType = "sign_up.captcha_refused"
+	SignUpClosedCreateSignUpForbidden             CreateSignUpForbiddenType = "sign_up.closed"
+	UserRootProtectedCreateSignUpForbidden        CreateSignUpForbiddenType = "user.root_protected"
 )
 
 // IsAuthProjectMismatch reports whether CreateSignUpForbidden is AuthProjectMismatch.
@@ -35739,6 +34659,11 @@ func (s CreateSignUpForbidden) IsProjOriginNotAllowed() bool {
 // IsProjPreviewNotLive reports whether CreateSignUpForbidden is ProjPreviewNotLive.
 func (s CreateSignUpForbidden) IsProjPreviewNotLive() bool {
 	return s.Type == ProjPreviewNotLiveCreateSignUpForbidden
+}
+
+// IsSignInActionNotSupported reports whether CreateSignUpForbidden is SignInActionNotSupported.
+func (s CreateSignUpForbidden) IsSignInActionNotSupported() bool {
+	return s.Type == SignInActionNotSupportedCreateSignUpForbidden
 }
 
 // IsSignInMethodNotAllowed reports whether CreateSignUpForbidden is SignInMethodNotAllowed.
@@ -35850,6 +34775,27 @@ func NewProjPreviewNotLiveCreateSignUpForbidden(v ProjPreviewNotLive) CreateSign
 	return s
 }
 
+// SetSignInActionNotSupported sets CreateSignUpForbidden to SignInActionNotSupported.
+func (s *CreateSignUpForbidden) SetSignInActionNotSupported(v SignInActionNotSupported) {
+	s.Type = SignInActionNotSupportedCreateSignUpForbidden
+	s.SignInActionNotSupported = v
+}
+
+// GetSignInActionNotSupported returns SignInActionNotSupported and true boolean if CreateSignUpForbidden is SignInActionNotSupported.
+func (s CreateSignUpForbidden) GetSignInActionNotSupported() (v SignInActionNotSupported, ok bool) {
+	if !s.IsSignInActionNotSupported() {
+		return v, false
+	}
+	return s.SignInActionNotSupported, true
+}
+
+// NewSignInActionNotSupportedCreateSignUpForbidden returns new CreateSignUpForbidden from SignInActionNotSupported.
+func NewSignInActionNotSupportedCreateSignUpForbidden(v SignInActionNotSupported) CreateSignUpForbidden {
+	var s CreateSignUpForbidden
+	s.SetSignInActionNotSupported(v)
+	return s
+}
+
 // SetSignInMethodNotAllowed sets CreateSignUpForbidden to SignInMethodNotAllowed.
 func (s *CreateSignUpForbidden) SetSignInMethodNotAllowed(v SignInMethodNotAllowed) {
 	s.Type = SignInMethodNotAllowedCreateSignUpForbidden
@@ -35955,7 +34901,8 @@ func NewUserRootProtectedCreateSignUpForbidden(v UserRootProtected) CreateSignUp
 	return s
 }
 
-func (*CreateSignUpForbidden) createSignUpRes() {}
+func (*CreateSignUpForbidden) createPlatformSignUpRes() {}
+func (*CreateSignUpForbidden) createSignUpRes()         {}
 
 // CreateSignUpInternalServerError represents sum type.
 type CreateSignUpInternalServerError struct {
@@ -35965,7 +34912,6 @@ type CreateSignUpInternalServerError struct {
 	EncKeyEncryptFailed     EncKeyEncryptFailed
 	EncKeyNotFound          EncKeyNotFound
 	VarDecryptionFailed     VarDecryptionFailed
-	FlowIntegrity           FlowIntegrity
 	Internal                Internal
 	TknInvalid              TknInvalid
 	TknInvalidTknid         TknInvalidTknid
@@ -35982,7 +34928,6 @@ const (
 	EncKeyEncryptFailedCreateSignUpInternalServerError     CreateSignUpInternalServerErrorType = "enc_key.encrypt_failed"
 	EncKeyNotFoundCreateSignUpInternalServerError          CreateSignUpInternalServerErrorType = "enc_key.not_found"
 	VarDecryptionFailedCreateSignUpInternalServerError     CreateSignUpInternalServerErrorType = "var.decryption_failed"
-	FlowIntegrityCreateSignUpInternalServerError           CreateSignUpInternalServerErrorType = "flow.integrity"
 	InternalCreateSignUpInternalServerError                CreateSignUpInternalServerErrorType = "internal"
 	TknInvalidCreateSignUpInternalServerError              CreateSignUpInternalServerErrorType = "tkn.invalid"
 	TknInvalidTknidCreateSignUpInternalServerError         CreateSignUpInternalServerErrorType = "tkn.invalid_tknid"
@@ -36008,11 +34953,6 @@ func (s CreateSignUpInternalServerError) IsEncKeyNotFound() bool {
 // IsVarDecryptionFailed reports whether CreateSignUpInternalServerError is VarDecryptionFailed.
 func (s CreateSignUpInternalServerError) IsVarDecryptionFailed() bool {
 	return s.Type == VarDecryptionFailedCreateSignUpInternalServerError
-}
-
-// IsFlowIntegrity reports whether CreateSignUpInternalServerError is FlowIntegrity.
-func (s CreateSignUpInternalServerError) IsFlowIntegrity() bool {
-	return s.Type == FlowIntegrityCreateSignUpInternalServerError
 }
 
 // IsInternal reports whether CreateSignUpInternalServerError is Internal.
@@ -36124,27 +35064,6 @@ func NewVarDecryptionFailedCreateSignUpInternalServerError(v VarDecryptionFailed
 	return s
 }
 
-// SetFlowIntegrity sets CreateSignUpInternalServerError to FlowIntegrity.
-func (s *CreateSignUpInternalServerError) SetFlowIntegrity(v FlowIntegrity) {
-	s.Type = FlowIntegrityCreateSignUpInternalServerError
-	s.FlowIntegrity = v
-}
-
-// GetFlowIntegrity returns FlowIntegrity and true boolean if CreateSignUpInternalServerError is FlowIntegrity.
-func (s CreateSignUpInternalServerError) GetFlowIntegrity() (v FlowIntegrity, ok bool) {
-	if !s.IsFlowIntegrity() {
-		return v, false
-	}
-	return s.FlowIntegrity, true
-}
-
-// NewFlowIntegrityCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from FlowIntegrity.
-func NewFlowIntegrityCreateSignUpInternalServerError(v FlowIntegrity) CreateSignUpInternalServerError {
-	var s CreateSignUpInternalServerError
-	s.SetFlowIntegrity(v)
-	return s
-}
-
 // SetInternal sets CreateSignUpInternalServerError to Internal.
 func (s *CreateSignUpInternalServerError) SetInternal(v Internal) {
 	s.Type = InternalCreateSignUpInternalServerError
@@ -36250,13 +35169,16 @@ func NewEncKeyUnknownAlgCreateSignUpInternalServerError(v EncKeyUnknownAlg) Crea
 	return s
 }
 
-func (*CreateSignUpInternalServerError) createSignUpRes() {}
+func (*CreateSignUpInternalServerError) createPlatformSignUpRes() {}
+func (*CreateSignUpInternalServerError) createSignUpRes()         {}
 
 // CreateSignUpNotFound represents sum type.
 type CreateSignUpNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         CreateSignUpNotFoundType
 	AttNotFound  AttNotFound
+	DepNotFound  DepNotFound
+	ConnNotFound ConnNotFound
 	ProjNotFound ProjNotFound
 	RelNotFound  RelNotFound
 	SessNotFound SessNotFound
@@ -36269,6 +35191,8 @@ type CreateSignUpNotFoundType string
 // Possible values for CreateSignUpNotFoundType.
 const (
 	AttNotFoundCreateSignUpNotFound  CreateSignUpNotFoundType = "att.not_found"
+	DepNotFoundCreateSignUpNotFound  CreateSignUpNotFoundType = "dep.not_found"
+	ConnNotFoundCreateSignUpNotFound CreateSignUpNotFoundType = "conn.not_found"
 	ProjNotFoundCreateSignUpNotFound CreateSignUpNotFoundType = "proj.not_found"
 	RelNotFoundCreateSignUpNotFound  CreateSignUpNotFoundType = "rel.not_found"
 	SessNotFoundCreateSignUpNotFound CreateSignUpNotFoundType = "sess.not_found"
@@ -36277,6 +35201,14 @@ const (
 
 // IsAttNotFound reports whether CreateSignUpNotFound is AttNotFound.
 func (s CreateSignUpNotFound) IsAttNotFound() bool { return s.Type == AttNotFoundCreateSignUpNotFound }
+
+// IsDepNotFound reports whether CreateSignUpNotFound is DepNotFound.
+func (s CreateSignUpNotFound) IsDepNotFound() bool { return s.Type == DepNotFoundCreateSignUpNotFound }
+
+// IsConnNotFound reports whether CreateSignUpNotFound is ConnNotFound.
+func (s CreateSignUpNotFound) IsConnNotFound() bool {
+	return s.Type == ConnNotFoundCreateSignUpNotFound
+}
 
 // IsProjNotFound reports whether CreateSignUpNotFound is ProjNotFound.
 func (s CreateSignUpNotFound) IsProjNotFound() bool {
@@ -36314,6 +35246,48 @@ func (s CreateSignUpNotFound) GetAttNotFound() (v AttNotFound, ok bool) {
 func NewAttNotFoundCreateSignUpNotFound(v AttNotFound) CreateSignUpNotFound {
 	var s CreateSignUpNotFound
 	s.SetAttNotFound(v)
+	return s
+}
+
+// SetDepNotFound sets CreateSignUpNotFound to DepNotFound.
+func (s *CreateSignUpNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundCreateSignUpNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if CreateSignUpNotFound is DepNotFound.
+func (s CreateSignUpNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundCreateSignUpNotFound returns new CreateSignUpNotFound from DepNotFound.
+func NewDepNotFoundCreateSignUpNotFound(v DepNotFound) CreateSignUpNotFound {
+	var s CreateSignUpNotFound
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetConnNotFound sets CreateSignUpNotFound to ConnNotFound.
+func (s *CreateSignUpNotFound) SetConnNotFound(v ConnNotFound) {
+	s.Type = ConnNotFoundCreateSignUpNotFound
+	s.ConnNotFound = v
+}
+
+// GetConnNotFound returns ConnNotFound and true boolean if CreateSignUpNotFound is ConnNotFound.
+func (s CreateSignUpNotFound) GetConnNotFound() (v ConnNotFound, ok bool) {
+	if !s.IsConnNotFound() {
+		return v, false
+	}
+	return s.ConnNotFound, true
+}
+
+// NewConnNotFoundCreateSignUpNotFound returns new CreateSignUpNotFound from ConnNotFound.
+func NewConnNotFoundCreateSignUpNotFound(v ConnNotFound) CreateSignUpNotFound {
+	var s CreateSignUpNotFound
+	s.SetConnNotFound(v)
 	return s
 }
 
@@ -36401,15 +35375,25 @@ func NewUserNotFoundCreateSignUpNotFound(v UserNotFound) CreateSignUpNotFound {
 	return s
 }
 
-func (*CreateSignUpNotFound) createSignUpRes() {}
+func (*CreateSignUpNotFound) createPlatformSignUpRes() {}
+func (*CreateSignUpNotFound) createSignUpRes()         {}
 
 // A stranger creating an account on your own sign-up page. Without `attributes` it asks what the page
-// has to show.
+// has to show. `origin`, `client` and `auth_request_binding` go with the project secret, as in
+// `createSignIn`.
 // Ref: #
 type CreateSignUpRequest struct {
-	Origin AppOrigin       `json:"origin"`
+	Origin OptAppOrigin    `json:"origin"`
 	Client OptSignInClient `json:"client"`
-	// The name of the user schema. Leave it out when the project has one.
+	Can    SignInCan       `json:"can"`
+	// The `auth_request` query parameter your sign-up page was opened with, when an application sent the
+	// person here with OAuth, as in `createSignIn`. Remembered with the `attempt_id`.
+	AuthRequestID OptString `json:"auth_request_id"`
+	// The value of the cookie `__Host-_zauth_<auth_request_id>` that the browser sent to your page, or
+	// `_zauth_<auth_request_id>` on a loopback `http` origin. It shows that this is the browser the
+	// application sent. Without it, the request is refused.
+	AuthRequestBinding OptString `json:"auth_request_binding"`
+	// The `objectType` of the user schema. Leave it out when the project has one.
 	Schema OptString `json:"schema"`
 	// The `attempt_id` of the answer that named the captcha. The built-in `zitadel_pow` captcha needs it.
 	AttemptID OptAttemptID `json:"attempt_id"`
@@ -36424,13 +35408,28 @@ type CreateSignUpRequest struct {
 }
 
 // GetOrigin returns the value of Origin.
-func (s *CreateSignUpRequest) GetOrigin() AppOrigin {
+func (s *CreateSignUpRequest) GetOrigin() OptAppOrigin {
 	return s.Origin
 }
 
 // GetClient returns the value of Client.
 func (s *CreateSignUpRequest) GetClient() OptSignInClient {
 	return s.Client
+}
+
+// GetCan returns the value of Can.
+func (s *CreateSignUpRequest) GetCan() SignInCan {
+	return s.Can
+}
+
+// GetAuthRequestID returns the value of AuthRequestID.
+func (s *CreateSignUpRequest) GetAuthRequestID() OptString {
+	return s.AuthRequestID
+}
+
+// GetAuthRequestBinding returns the value of AuthRequestBinding.
+func (s *CreateSignUpRequest) GetAuthRequestBinding() OptString {
+	return s.AuthRequestBinding
 }
 
 // GetSchema returns the value of Schema.
@@ -36459,13 +35458,28 @@ func (s *CreateSignUpRequest) GetCaptcha() OptString {
 }
 
 // SetOrigin sets the value of Origin.
-func (s *CreateSignUpRequest) SetOrigin(val AppOrigin) {
+func (s *CreateSignUpRequest) SetOrigin(val OptAppOrigin) {
 	s.Origin = val
 }
 
 // SetClient sets the value of Client.
 func (s *CreateSignUpRequest) SetClient(val OptSignInClient) {
 	s.Client = val
+}
+
+// SetCan sets the value of Can.
+func (s *CreateSignUpRequest) SetCan(val SignInCan) {
+	s.Can = val
+}
+
+// SetAuthRequestID sets the value of AuthRequestID.
+func (s *CreateSignUpRequest) SetAuthRequestID(val OptString) {
+	s.AuthRequestID = val
+}
+
+// SetAuthRequestBinding sets the value of AuthRequestBinding.
+func (s *CreateSignUpRequest) SetAuthRequestBinding(val OptString) {
+	s.AuthRequestBinding = val
 }
 
 // SetSchema sets the value of Schema.
@@ -36510,7 +35524,7 @@ func (s *CreateSignUpRequestAttributes) init() CreateSignUpRequestAttributes {
 type CreateSignUpTooManyRequests struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    CreateSignUpTooManyRequestsType
-	FlowRateLimited         FlowRateLimited
+	SignUpRateLimited       SignUpRateLimited
 	UserPasswordHashingBusy UserPasswordHashingBusy
 }
 
@@ -36519,13 +35533,13 @@ type CreateSignUpTooManyRequestsType string
 
 // Possible values for CreateSignUpTooManyRequestsType.
 const (
-	FlowRateLimitedCreateSignUpTooManyRequests         CreateSignUpTooManyRequestsType = "flow.rate_limited"
+	SignUpRateLimitedCreateSignUpTooManyRequests       CreateSignUpTooManyRequestsType = "sign_up.rate_limited"
 	UserPasswordHashingBusyCreateSignUpTooManyRequests CreateSignUpTooManyRequestsType = "user.password_hashing_busy"
 )
 
-// IsFlowRateLimited reports whether CreateSignUpTooManyRequests is FlowRateLimited.
-func (s CreateSignUpTooManyRequests) IsFlowRateLimited() bool {
-	return s.Type == FlowRateLimitedCreateSignUpTooManyRequests
+// IsSignUpRateLimited reports whether CreateSignUpTooManyRequests is SignUpRateLimited.
+func (s CreateSignUpTooManyRequests) IsSignUpRateLimited() bool {
+	return s.Type == SignUpRateLimitedCreateSignUpTooManyRequests
 }
 
 // IsUserPasswordHashingBusy reports whether CreateSignUpTooManyRequests is UserPasswordHashingBusy.
@@ -36533,24 +35547,24 @@ func (s CreateSignUpTooManyRequests) IsUserPasswordHashingBusy() bool {
 	return s.Type == UserPasswordHashingBusyCreateSignUpTooManyRequests
 }
 
-// SetFlowRateLimited sets CreateSignUpTooManyRequests to FlowRateLimited.
-func (s *CreateSignUpTooManyRequests) SetFlowRateLimited(v FlowRateLimited) {
-	s.Type = FlowRateLimitedCreateSignUpTooManyRequests
-	s.FlowRateLimited = v
+// SetSignUpRateLimited sets CreateSignUpTooManyRequests to SignUpRateLimited.
+func (s *CreateSignUpTooManyRequests) SetSignUpRateLimited(v SignUpRateLimited) {
+	s.Type = SignUpRateLimitedCreateSignUpTooManyRequests
+	s.SignUpRateLimited = v
 }
 
-// GetFlowRateLimited returns FlowRateLimited and true boolean if CreateSignUpTooManyRequests is FlowRateLimited.
-func (s CreateSignUpTooManyRequests) GetFlowRateLimited() (v FlowRateLimited, ok bool) {
-	if !s.IsFlowRateLimited() {
+// GetSignUpRateLimited returns SignUpRateLimited and true boolean if CreateSignUpTooManyRequests is SignUpRateLimited.
+func (s CreateSignUpTooManyRequests) GetSignUpRateLimited() (v SignUpRateLimited, ok bool) {
+	if !s.IsSignUpRateLimited() {
 		return v, false
 	}
-	return s.FlowRateLimited, true
+	return s.SignUpRateLimited, true
 }
 
-// NewFlowRateLimitedCreateSignUpTooManyRequests returns new CreateSignUpTooManyRequests from FlowRateLimited.
-func NewFlowRateLimitedCreateSignUpTooManyRequests(v FlowRateLimited) CreateSignUpTooManyRequests {
+// NewSignUpRateLimitedCreateSignUpTooManyRequests returns new CreateSignUpTooManyRequests from SignUpRateLimited.
+func NewSignUpRateLimitedCreateSignUpTooManyRequests(v SignUpRateLimited) CreateSignUpTooManyRequests {
 	var s CreateSignUpTooManyRequests
-	s.SetFlowRateLimited(v)
+	s.SetSignUpRateLimited(v)
 	return s
 }
 
@@ -36575,7 +35589,8 @@ func NewUserPasswordHashingBusyCreateSignUpTooManyRequests(v UserPasswordHashing
 	return s
 }
 
-func (*CreateSignUpTooManyRequests) createSignUpRes() {}
+func (*CreateSignUpTooManyRequests) createPlatformSignUpRes() {}
+func (*CreateSignUpTooManyRequests) createSignUpRes()         {}
 
 // CreateTeamBadRequest represents sum type.
 type CreateTeamBadRequest struct {
@@ -42149,13 +41164,11 @@ type DeploymentCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString             `json:"correlation_id"`
 	Metadata      OptEventMetadata         `json:"metadata"`
@@ -42260,11 +41273,6 @@ func (s *DeploymentCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *DeploymentCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *DeploymentCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -42380,11 +41388,6 @@ func (s *DeploymentCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *DeploymentCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *DeploymentCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -43759,7 +42762,6 @@ func (*ErrorDetailsStatusCode) createAuthAttemptChallengeRes()              {}
 func (*ErrorDetailsStatusCode) createAuthAttemptHandoffRes()                {}
 func (*ErrorDetailsStatusCode) createAuthAttemptRes()                       {}
 func (*ErrorDetailsStatusCode) createDeploymentRes()                        {}
-func (*ErrorDetailsStatusCode) createFlowRes()                              {}
 func (*ErrorDetailsStatusCode) createInvitationRes()                        {}
 func (*ErrorDetailsStatusCode) createMyPasskeyRegistrationRes()             {}
 func (*ErrorDetailsStatusCode) createMyPersonalAccessTokenRes()             {}
@@ -43769,9 +42771,10 @@ func (*ErrorDetailsStatusCode) createPlatformAuthAttemptChallengeRes()      {}
 func (*ErrorDetailsStatusCode) createPlatformAuthAttemptHandoffRes()        {}
 func (*ErrorDetailsStatusCode) createPlatformAuthAttemptRes()               {}
 func (*ErrorDetailsStatusCode) createPlatformDeploymentRes()                {}
-func (*ErrorDetailsStatusCode) createPlatformFlowRes()                      {}
 func (*ErrorDetailsStatusCode) createPlatformReleaseRes()                   {}
 func (*ErrorDetailsStatusCode) createPlatformSessionRes()                   {}
+func (*ErrorDetailsStatusCode) createPlatformSignInRes()                    {}
+func (*ErrorDetailsStatusCode) createPlatformSignUpRes()                    {}
 func (*ErrorDetailsStatusCode) createPlatformTeamMembershipRes()            {}
 func (*ErrorDetailsStatusCode) createPlatformTeamRes()                      {}
 func (*ErrorDetailsStatusCode) createPlatformUserPasskeyRegistrationRes()   {}
@@ -43817,8 +42820,6 @@ func (*ErrorDetailsStatusCode) getConnectionRevisionRes()                   {}
 func (*ErrorDetailsStatusCode) getDelegationRes()                           {}
 func (*ErrorDetailsStatusCode) getDeploymentRes()                           {}
 func (*ErrorDetailsStatusCode) getEventRes()                                {}
-func (*ErrorDetailsStatusCode) getFlowDefinitionRes()                       {}
-func (*ErrorDetailsStatusCode) getFlowStepRes()                             {}
 func (*ErrorDetailsStatusCode) getInvitationRes()                           {}
 func (*ErrorDetailsStatusCode) getLiveRes()                                 {}
 func (*ErrorDetailsStatusCode) getMyPasswordStateRes()                      {}
@@ -43841,8 +42842,6 @@ func (*ErrorDetailsStatusCode) getPlatformConnectionRevisionRes()           {}
 func (*ErrorDetailsStatusCode) getPlatformDelegationRes()                   {}
 func (*ErrorDetailsStatusCode) getPlatformDeploymentRes()                   {}
 func (*ErrorDetailsStatusCode) getPlatformEventRes()                        {}
-func (*ErrorDetailsStatusCode) getPlatformFlowDefinitionRes()               {}
-func (*ErrorDetailsStatusCode) getPlatformFlowStepRes()                     {}
 func (*ErrorDetailsStatusCode) getPlatformOAuthSettingsRes()                {}
 func (*ErrorDetailsStatusCode) getPlatformPolicyRes()                       {}
 func (*ErrorDetailsStatusCode) getPlatformPolicyRevisionRes()               {}
@@ -43874,7 +42873,6 @@ func (*ErrorDetailsStatusCode) listConnectionRevisionsRes()                 {}
 func (*ErrorDetailsStatusCode) listDeploymentVariablesRes()                 {}
 func (*ErrorDetailsStatusCode) listDeploymentsRes()                         {}
 func (*ErrorDetailsStatusCode) listEventsRes()                              {}
-func (*ErrorDetailsStatusCode) listFlowDefinitionsRes()                     {}
 func (*ErrorDetailsStatusCode) listInvitationsRes()                         {}
 func (*ErrorDetailsStatusCode) listMyConsentsRes()                          {}
 func (*ErrorDetailsStatusCode) listMyIdentityLinksRes()                     {}
@@ -43894,7 +42892,6 @@ func (*ErrorDetailsStatusCode) listPlatformConnectionRevisionsRes()         {}
 func (*ErrorDetailsStatusCode) listPlatformDeploymentVariablesRes()         {}
 func (*ErrorDetailsStatusCode) listPlatformDeploymentsRes()                 {}
 func (*ErrorDetailsStatusCode) listPlatformEventsRes()                      {}
-func (*ErrorDetailsStatusCode) listPlatformFlowDefinitionsRes()             {}
 func (*ErrorDetailsStatusCode) listPlatformPoliciesRes()                    {}
 func (*ErrorDetailsStatusCode) listPlatformPolicyRevisionsRes()             {}
 func (*ErrorDetailsStatusCode) listPlatformPreviewsRes()                    {}
@@ -43918,11 +42915,9 @@ func (*ErrorDetailsStatusCode) lookupInvitationRes()                        {}
 func (*ErrorDetailsStatusCode) publishApplicationRes()                      {}
 func (*ErrorDetailsStatusCode) publishBrandingRes()                         {}
 func (*ErrorDetailsStatusCode) publishConnectionRes()                       {}
-func (*ErrorDetailsStatusCode) publishFlowDefinitionRes()                   {}
 func (*ErrorDetailsStatusCode) publishPlatformApplicationRes()              {}
 func (*ErrorDetailsStatusCode) publishPlatformBrandingRes()                 {}
 func (*ErrorDetailsStatusCode) publishPlatformConnectionRes()               {}
-func (*ErrorDetailsStatusCode) publishPlatformFlowDefinitionRes()           {}
 func (*ErrorDetailsStatusCode) publishPlatformPolicyRes()                   {}
 func (*ErrorDetailsStatusCode) publishPlatformSchemaRes()                   {}
 func (*ErrorDetailsStatusCode) publishPolicyRes()                           {}
@@ -43971,8 +42966,6 @@ func (*ErrorDetailsStatusCode) setPlatformUserPasswordRes()                 {}
 func (*ErrorDetailsStatusCode) setPlatformVariablesRes()                    {}
 func (*ErrorDetailsStatusCode) setUserPasswordRes()                         {}
 func (*ErrorDetailsStatusCode) setVariablesRes()                            {}
-func (*ErrorDetailsStatusCode) submitFlowStepRes()                          {}
-func (*ErrorDetailsStatusCode) submitPlatformFlowStepRes()                  {}
 func (*ErrorDetailsStatusCode) updateMyPasskeyRes()                         {}
 func (*ErrorDetailsStatusCode) updateMyPlatformPasskeyRes()                 {}
 func (*ErrorDetailsStatusCode) updateMyPlatformUserRes()                    {}
@@ -43985,6 +42978,7 @@ func (*ErrorDetailsStatusCode) updateTeamRes()                              {}
 func (*ErrorDetailsStatusCode) updateUserRes()                              {}
 func (*ErrorDetailsStatusCode) verifyAuthAttemptChallengeRes()              {}
 func (*ErrorDetailsStatusCode) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*ErrorDetailsStatusCode) verifyPlatformSignInRes()                    {}
 func (*ErrorDetailsStatusCode) verifySignInRes()                            {}
 
 // EvaluatePolicyBadRequest represents sum type.
@@ -44363,15 +43357,14 @@ func NewAuthenticationEvaluateRequestEvaluatePolicyRequest(v AuthenticationEvalu
 }
 
 // The decision the operation would reach for the request. A refusal carries the error code and
-// violations an API call of the operation would answer with. A login flow shows the same rules as
-// field errors instead.
+// violations an API call of the operation would answer with.
 // Ref: #
 type EvaluatePolicyResponse struct {
 	// Whether the operation would go ahead.
 	Allowed bool `json:"allowed"`
 	// The error code an API call of the operation would answer with, set only when it would refuse and the
 	// operation has an error code for the refusal, for example `user.password_empty`,
-	// `user.password_policy_violation`, for a sign-up `flow.proof_invalid`, or for a client
+	// `user.password_policy_violation`, for a sign-up `sign_up.proof_invalid`, or for a client
 	// `clientdoc.not_admitted`.
 	Code OptString `json:"code"`
 	// Every failed rule keyed by name, with the value of the setting it reads, for example
@@ -44498,6 +43491,8 @@ type Event struct {
 	SessionDeletedEvent                     SessionDeletedEvent
 	SessionEstablishedEvent                 SessionEstablishedEvent
 	SessionExpiredEvent                     SessionExpiredEvent
+	SignUpChallengeConsumedEvent            SignUpChallengeConsumedEvent
+	SignUpChallengeIssuedEvent              SignUpChallengeIssuedEvent
 	TeamCreatedEvent                        TeamCreatedEvent
 	TeamDeactivatedEvent                    TeamDeactivatedEvent
 	TeamMembershipUpdatedEvent              TeamMembershipUpdatedEvent
@@ -44576,6 +43571,8 @@ const (
 	SessionDeletedEventEvent                     EventType = "session.deleted"
 	SessionEstablishedEventEvent                 EventType = "session.established"
 	SessionExpiredEventEvent                     EventType = "session.expired"
+	SignUpChallengeConsumedEventEvent            EventType = "sign_up.challenge.consumed"
+	SignUpChallengeIssuedEventEvent              EventType = "sign_up.challenge.issued"
 	TeamCreatedEventEvent                        EventType = "team.created"
 	TeamDeactivatedEventEvent                    EventType = "team.deactivated"
 	TeamMembershipUpdatedEventEvent              EventType = "team.membership.updated"
@@ -44796,6 +43793,14 @@ func (s Event) IsSessionEstablishedEvent() bool { return s.Type == SessionEstabl
 
 // IsSessionExpiredEvent reports whether Event is SessionExpiredEvent.
 func (s Event) IsSessionExpiredEvent() bool { return s.Type == SessionExpiredEventEvent }
+
+// IsSignUpChallengeConsumedEvent reports whether Event is SignUpChallengeConsumedEvent.
+func (s Event) IsSignUpChallengeConsumedEvent() bool {
+	return s.Type == SignUpChallengeConsumedEventEvent
+}
+
+// IsSignUpChallengeIssuedEvent reports whether Event is SignUpChallengeIssuedEvent.
+func (s Event) IsSignUpChallengeIssuedEvent() bool { return s.Type == SignUpChallengeIssuedEventEvent }
 
 // IsTeamCreatedEvent reports whether Event is TeamCreatedEvent.
 func (s Event) IsTeamCreatedEvent() bool { return s.Type == TeamCreatedEventEvent }
@@ -46087,6 +45092,48 @@ func (s Event) GetSessionExpiredEvent() (v SessionExpiredEvent, ok bool) {
 func NewSessionExpiredEventEvent(v SessionExpiredEvent) Event {
 	var s Event
 	s.SetSessionExpiredEvent(v)
+	return s
+}
+
+// SetSignUpChallengeConsumedEvent sets Event to SignUpChallengeConsumedEvent.
+func (s *Event) SetSignUpChallengeConsumedEvent(v SignUpChallengeConsumedEvent) {
+	s.Type = SignUpChallengeConsumedEventEvent
+	s.SignUpChallengeConsumedEvent = v
+}
+
+// GetSignUpChallengeConsumedEvent returns SignUpChallengeConsumedEvent and true boolean if Event is SignUpChallengeConsumedEvent.
+func (s Event) GetSignUpChallengeConsumedEvent() (v SignUpChallengeConsumedEvent, ok bool) {
+	if !s.IsSignUpChallengeConsumedEvent() {
+		return v, false
+	}
+	return s.SignUpChallengeConsumedEvent, true
+}
+
+// NewSignUpChallengeConsumedEventEvent returns new Event from SignUpChallengeConsumedEvent.
+func NewSignUpChallengeConsumedEventEvent(v SignUpChallengeConsumedEvent) Event {
+	var s Event
+	s.SetSignUpChallengeConsumedEvent(v)
+	return s
+}
+
+// SetSignUpChallengeIssuedEvent sets Event to SignUpChallengeIssuedEvent.
+func (s *Event) SetSignUpChallengeIssuedEvent(v SignUpChallengeIssuedEvent) {
+	s.Type = SignUpChallengeIssuedEventEvent
+	s.SignUpChallengeIssuedEvent = v
+}
+
+// GetSignUpChallengeIssuedEvent returns SignUpChallengeIssuedEvent and true boolean if Event is SignUpChallengeIssuedEvent.
+func (s Event) GetSignUpChallengeIssuedEvent() (v SignUpChallengeIssuedEvent, ok bool) {
+	if !s.IsSignUpChallengeIssuedEvent() {
+		return v, false
+	}
+	return s.SignUpChallengeIssuedEvent, true
+}
+
+// NewSignUpChallengeIssuedEventEvent returns new Event from SignUpChallengeIssuedEvent.
+func NewSignUpChallengeIssuedEventEvent(v SignUpChallengeIssuedEvent) Event {
+	var s Event
+	s.SetSignUpChallengeIssuedEvent(v)
 	return s
 }
 
@@ -47700,383 +46747,6 @@ func (s *FactorMethod) UnmarshalText(data []byte) error {
 	}
 }
 
-// A field is one input a step collects from the user. It describes what the user must provide. It
-// carries no display text, only a `text_key` that the client resolves.
-// Ref: #
-type Field struct {
-	// Field name, matching a property in the flow's user schema. Carries the submitted value back to the
-	// server.
-	Name string `json:"name"`
-	// The input kind the client should render. Encodes the formats and JSON types that map to a familiar
-	// HTML input: `email`, `url`, `date`, `date_time` come from `format`; `checkbox` from JSON
-	// `type: boolean`; `select` from a closed `enum`. For other formats (for example uuid) the type is
-	// `text` and `validation.format` carries the rule. A `date_time` value is an RFC 3339 timestamp, both
-	// prefilled and submitted, which a `datetime-local` input neither shows nor produces on its own.
-	Type FieldType `json:"type"`
-	// Localization key for the field label.
-	TextKey string `json:"text_key"`
-	// Value for the HTML `autocomplete` attribute of the input rendered for this field, so password
-	// managers and browser autofill recognize it. A space-separated token list; put it on the attribute
-	// verbatim and do not reinterpret it.
-	//
-	// The server sends `username` on the field carrying the user's identifier, whatever that field's
-	// `type` is. `username` is the token a password manager pairs with a password, while `email` means
-	// contact information, so an email-typed identifier still takes `username` and matches the
-	// `identifier` a later password step carries. On a password field it sends `current-password` where
-	// the submitted value is verified against the stored credential, and `new-password` where the value is
-	// saved as the user's password, so a manager offers to fill on sign-in and to generate on
-	// registration. A flow whose purpose does not yet establish or verify a password sends neither.
-	//
-	// Omitted when no token applies, in which case render no attribute rather than an empty one.
-	//
-	// Autofill only: it says nothing about validation, and the input's `type` still comes from `type`.
-	Autocomplete OptString `json:"autocomplete"`
-	// The field MUST be present and non-empty on submit. Mirrors the schema's top-level `required` array.
-	//
-	// A `checkbox` always submits a boolean, so `required` alone never makes it one to tick:
-	// `validation.const` does.
-	Required OptBool `json:"required"`
-	// Pre-filled value, for example an identifier carried over from a pivot.
-	Value jx.Raw `json:"value"`
-	// The server refuses a submitted value that differs from `value`, so render the input read-only.
-	// Submit the value unchanged: a read-only input is still sent with the form, unlike a disabled one.
-	//
-	// Set on a step that creates the user from an SSO identity, for a field prefilled from a provider
-	// claim that is verified and unique.
-	ReadOnly OptBool `json:"read_only"`
-	// Schema-derived rules the frontend SHOULD apply at input time. The server runs the same rules on
-	// submit and is the only authority on whether the step advances. These rules are a UX hint to reduce
-	// round trips, not a contract guarantee.
-	//
-	// Omitted entirely when the field has no rules beyond its `type`. Each key mirrors a JSON Schema
-	// keyword on the underlying user property; absent keys mean no rule.
-	Validation OptFieldValidation `json:"validation"`
-}
-
-// GetName returns the value of Name.
-func (s *Field) GetName() string {
-	return s.Name
-}
-
-// GetType returns the value of Type.
-func (s *Field) GetType() FieldType {
-	return s.Type
-}
-
-// GetTextKey returns the value of TextKey.
-func (s *Field) GetTextKey() string {
-	return s.TextKey
-}
-
-// GetAutocomplete returns the value of Autocomplete.
-func (s *Field) GetAutocomplete() OptString {
-	return s.Autocomplete
-}
-
-// GetRequired returns the value of Required.
-func (s *Field) GetRequired() OptBool {
-	return s.Required
-}
-
-// GetValue returns the value of Value.
-func (s *Field) GetValue() jx.Raw {
-	return s.Value
-}
-
-// GetReadOnly returns the value of ReadOnly.
-func (s *Field) GetReadOnly() OptBool {
-	return s.ReadOnly
-}
-
-// GetValidation returns the value of Validation.
-func (s *Field) GetValidation() OptFieldValidation {
-	return s.Validation
-}
-
-// SetName sets the value of Name.
-func (s *Field) SetName(val string) {
-	s.Name = val
-}
-
-// SetType sets the value of Type.
-func (s *Field) SetType(val FieldType) {
-	s.Type = val
-}
-
-// SetTextKey sets the value of TextKey.
-func (s *Field) SetTextKey(val string) {
-	s.TextKey = val
-}
-
-// SetAutocomplete sets the value of Autocomplete.
-func (s *Field) SetAutocomplete(val OptString) {
-	s.Autocomplete = val
-}
-
-// SetRequired sets the value of Required.
-func (s *Field) SetRequired(val OptBool) {
-	s.Required = val
-}
-
-// SetValue sets the value of Value.
-func (s *Field) SetValue(val jx.Raw) {
-	s.Value = val
-}
-
-// SetReadOnly sets the value of ReadOnly.
-func (s *Field) SetReadOnly(val OptBool) {
-	s.ReadOnly = val
-}
-
-// SetValidation sets the value of Validation.
-func (s *Field) SetValidation(val OptFieldValidation) {
-	s.Validation = val
-}
-
-// The input kind the client should render. Encodes the formats and JSON types that map to a familiar
-// HTML input: `email`, `url`, `date`, `date_time` come from `format`; `checkbox` from JSON
-// `type: boolean`; `select` from a closed `enum`. For other formats (for example uuid) the type is
-// `text` and `validation.format` carries the rule. A `date_time` value is an RFC 3339 timestamp, both
-// prefilled and submitted, which a `datetime-local` input neither shows nor produces on its own.
-type FieldType string
-
-const (
-	FieldTypeText     FieldType = "text"
-	FieldTypeEmail    FieldType = "email"
-	FieldTypePassword FieldType = "password"
-	FieldTypeTel      FieldType = "tel"
-	FieldTypeNumber   FieldType = "number"
-	FieldTypeURL      FieldType = "url"
-	FieldTypeDate     FieldType = "date"
-	FieldTypeDateTime FieldType = "date_time"
-	FieldTypeHidden   FieldType = "hidden"
-	FieldTypeCheckbox FieldType = "checkbox"
-	FieldTypeSelect   FieldType = "select"
-)
-
-// AllValues returns all FieldType values.
-func (FieldType) AllValues() []FieldType {
-	return []FieldType{
-		FieldTypeText,
-		FieldTypeEmail,
-		FieldTypePassword,
-		FieldTypeTel,
-		FieldTypeNumber,
-		FieldTypeURL,
-		FieldTypeDate,
-		FieldTypeDateTime,
-		FieldTypeHidden,
-		FieldTypeCheckbox,
-		FieldTypeSelect,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FieldType) MarshalText() ([]byte, error) {
-	switch s {
-	case FieldTypeText:
-		return []byte(s), nil
-	case FieldTypeEmail:
-		return []byte(s), nil
-	case FieldTypePassword:
-		return []byte(s), nil
-	case FieldTypeTel:
-		return []byte(s), nil
-	case FieldTypeNumber:
-		return []byte(s), nil
-	case FieldTypeURL:
-		return []byte(s), nil
-	case FieldTypeDate:
-		return []byte(s), nil
-	case FieldTypeDateTime:
-		return []byte(s), nil
-	case FieldTypeHidden:
-		return []byte(s), nil
-	case FieldTypeCheckbox:
-		return []byte(s), nil
-	case FieldTypeSelect:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FieldType) UnmarshalText(data []byte) error {
-	switch FieldType(data) {
-	case FieldTypeText:
-		*s = FieldTypeText
-		return nil
-	case FieldTypeEmail:
-		*s = FieldTypeEmail
-		return nil
-	case FieldTypePassword:
-		*s = FieldTypePassword
-		return nil
-	case FieldTypeTel:
-		*s = FieldTypeTel
-		return nil
-	case FieldTypeNumber:
-		*s = FieldTypeNumber
-		return nil
-	case FieldTypeURL:
-		*s = FieldTypeURL
-		return nil
-	case FieldTypeDate:
-		*s = FieldTypeDate
-		return nil
-	case FieldTypeDateTime:
-		*s = FieldTypeDateTime
-		return nil
-	case FieldTypeHidden:
-		*s = FieldTypeHidden
-		return nil
-	case FieldTypeCheckbox:
-		*s = FieldTypeCheckbox
-		return nil
-	case FieldTypeSelect:
-		*s = FieldTypeSelect
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Schema-derived rules the frontend SHOULD apply at input time. The server runs the same rules on
-// submit and is the only authority on whether the step advances. These rules are a UX hint to reduce
-// round trips, not a contract guarantee.
-//
-// Omitted entirely when the field has no rules beyond its `type`. Each key mirrors a JSON Schema
-// keyword on the underlying user property; absent keys mean no rule.
-type FieldValidation struct {
-	// Semantic format the value must match. Values mirror the user meta-schema. When `type` already
-	// encodes the format (email, url, date), this key is informative and the input type is sufficient for
-	// client-side validation. When `type` is `text` (for example `format: uuid`), this key is the only
-	// signal.
-	Format OptFieldValidationFormat `json:"format"`
-	// Minimum length in characters (inclusive). Mirrors `minLength`.
-	MinLength OptInt `json:"min_length"`
-	// Maximum length in characters (inclusive). Mirrors `maxLength`.
-	MaxLength OptInt `json:"max_length"`
-	// Closed list of allowed values. Mirrors the JSON Schema `enum` keyword on the underlying user
-	// property. When `type` is `select` the client renders these as options; for other types the rule
-	// still applies as a membership check.
-	Enum []string `json:"enum"`
-	// The only value the field accepts. Mirrors the JSON Schema `const` keyword on the underlying user
-	// property. On a `checkbox`, `true` means the box must be ticked to continue, as for accepting terms:
-	// render it as required and refuse an unticked submit.
-	Const jx.Raw `json:"const"`
-}
-
-// GetFormat returns the value of Format.
-func (s *FieldValidation) GetFormat() OptFieldValidationFormat {
-	return s.Format
-}
-
-// GetMinLength returns the value of MinLength.
-func (s *FieldValidation) GetMinLength() OptInt {
-	return s.MinLength
-}
-
-// GetMaxLength returns the value of MaxLength.
-func (s *FieldValidation) GetMaxLength() OptInt {
-	return s.MaxLength
-}
-
-// GetEnum returns the value of Enum.
-func (s *FieldValidation) GetEnum() []string {
-	return s.Enum
-}
-
-// GetConst returns the value of Const.
-func (s *FieldValidation) GetConst() jx.Raw {
-	return s.Const
-}
-
-// SetFormat sets the value of Format.
-func (s *FieldValidation) SetFormat(val OptFieldValidationFormat) {
-	s.Format = val
-}
-
-// SetMinLength sets the value of MinLength.
-func (s *FieldValidation) SetMinLength(val OptInt) {
-	s.MinLength = val
-}
-
-// SetMaxLength sets the value of MaxLength.
-func (s *FieldValidation) SetMaxLength(val OptInt) {
-	s.MaxLength = val
-}
-
-// SetEnum sets the value of Enum.
-func (s *FieldValidation) SetEnum(val []string) {
-	s.Enum = val
-}
-
-// SetConst sets the value of Const.
-func (s *FieldValidation) SetConst(val jx.Raw) {
-	s.Const = val
-}
-
-// Semantic format the value must match. Values mirror the user meta-schema. When `type` already
-// encodes the format (email, url, date), this key is informative and the input type is sufficient for
-// client-side validation. When `type` is `text` (for example `format: uuid`), this key is the only
-// signal.
-type FieldValidationFormat string
-
-const (
-	FieldValidationFormatEmail    FieldValidationFormat = "email"
-	FieldValidationFormatDateTime FieldValidationFormat = "date-time"
-	FieldValidationFormatUUID     FieldValidationFormat = "uuid"
-	FieldValidationFormatURI      FieldValidationFormat = "uri"
-)
-
-// AllValues returns all FieldValidationFormat values.
-func (FieldValidationFormat) AllValues() []FieldValidationFormat {
-	return []FieldValidationFormat{
-		FieldValidationFormatEmail,
-		FieldValidationFormatDateTime,
-		FieldValidationFormatUUID,
-		FieldValidationFormatURI,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FieldValidationFormat) MarshalText() ([]byte, error) {
-	switch s {
-	case FieldValidationFormatEmail:
-		return []byte(s), nil
-	case FieldValidationFormatDateTime:
-		return []byte(s), nil
-	case FieldValidationFormatUUID:
-		return []byte(s), nil
-	case FieldValidationFormatURI:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FieldValidationFormat) UnmarshalText(data []byte) error {
-	switch FieldValidationFormat(data) {
-	case FieldValidationFormatEmail:
-		*s = FieldValidationFormatEmail
-		return nil
-	case FieldValidationFormatDateTime:
-		*s = FieldValidationFormatDateTime
-		return nil
-	case FieldValidationFormatUUID:
-		*s = FieldValidationFormatUUID
-		return nil
-	case FieldValidationFormatURI:
-		*s = FieldValidationFormatURI
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // Ref: #
 type FilterField string
 
@@ -48416,1714 +47086,6 @@ func (*FinishUserPasskeyRegistrationResponse) completeMyPlatformPasskeyRegistrat
 func (*FinishUserPasskeyRegistrationResponse) completePlatformUserPasskeyRegistrationRes() {}
 func (*FinishUserPasskeyRegistrationResponse) completeUserPasskeyRegistrationRes()         {}
 
-// Scopes which teams or apps this flow definition applies to. Empty or omitted fields mean "no
-// restriction"; when both are empty the definition matches every request in the project. The server
-// picks the most specific matching definition: app > team > project-wide.
-// Ref: #
-type FlowAudience struct {
-	// Restrict to specific teams (organizations). Empty means no team restriction.
-	TeamIds []string `json:"team_ids"`
-	// Restrict to specific applications. Empty means no app restriction.
-	AppIds []string `json:"app_ids"`
-}
-
-// GetTeamIds returns the value of TeamIds.
-func (s *FlowAudience) GetTeamIds() []string {
-	return s.TeamIds
-}
-
-// GetAppIds returns the value of AppIds.
-func (s *FlowAudience) GetAppIds() []string {
-	return s.AppIds
-}
-
-// SetTeamIds sets the value of TeamIds.
-func (s *FlowAudience) SetTeamIds(val []string) {
-	s.TeamIds = val
-}
-
-// SetAppIds sets the value of AppIds.
-func (s *FlowAudience) SetAppIds(val []string) {
-	s.AppIds = val
-}
-
-// Merged schema.
-// Ref: #
-type FlowAuthRequestInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowAuthRequestInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowAuthRequestInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowAuthRequestInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowAuthRequestInvalid) GetDetails() OptFlowAuthRequestInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowAuthRequestInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowAuthRequestInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowAuthRequestInvalid) SetDetails(val OptFlowAuthRequestInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowAuthRequestInvalidDetails map[string]jx.Raw
-
-func (s *FlowAuthRequestInvalidDetails) init() FlowAuthRequestInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// The OAuth client whose authorization request the flow answers (`auth_request_id`), as it stood when
-// the flow started. A page shows it so the user knows what they sign in to. The name is the client's
-// own text: show it as text, never as markup.
-// Ref: #
-type FlowClient struct {
-	// The client's `client_id`.
-	ClientID string `json:"client_id"`
-	// The project's application the client belongs to, which also picks the flow definition by its
-	// `audience.app_ids`. Absent for a client that identifies itself by the URL of its metadata document.
-	ApplicationID OptString `json:"application_id"`
-	// The client's name, or its application's.
-	Name string `json:"name"`
-	// Host, and port when it has one, of the redirect URI the answer goes to.
-	RedirectHost string `json:"redirect_host"`
-	// Host, and port when it has one, that serves the client's metadata document: the one party that
-	// vouches for `name`. Present only for a client that nobody registered with the project.
-	DocumentHost OptString `json:"document_host"`
-	// `true` for the project's own client, which is asked no consent unless its request says
-	// `prompt=consent`.
-	FirstParty bool `json:"first_party"`
-}
-
-// GetClientID returns the value of ClientID.
-func (s *FlowClient) GetClientID() string {
-	return s.ClientID
-}
-
-// GetApplicationID returns the value of ApplicationID.
-func (s *FlowClient) GetApplicationID() OptString {
-	return s.ApplicationID
-}
-
-// GetName returns the value of Name.
-func (s *FlowClient) GetName() string {
-	return s.Name
-}
-
-// GetRedirectHost returns the value of RedirectHost.
-func (s *FlowClient) GetRedirectHost() string {
-	return s.RedirectHost
-}
-
-// GetDocumentHost returns the value of DocumentHost.
-func (s *FlowClient) GetDocumentHost() OptString {
-	return s.DocumentHost
-}
-
-// GetFirstParty returns the value of FirstParty.
-func (s *FlowClient) GetFirstParty() bool {
-	return s.FirstParty
-}
-
-// SetClientID sets the value of ClientID.
-func (s *FlowClient) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetApplicationID sets the value of ApplicationID.
-func (s *FlowClient) SetApplicationID(val OptString) {
-	s.ApplicationID = val
-}
-
-// SetName sets the value of Name.
-func (s *FlowClient) SetName(val string) {
-	s.Name = val
-}
-
-// SetRedirectHost sets the value of RedirectHost.
-func (s *FlowClient) SetRedirectHost(val string) {
-	s.RedirectHost = val
-}
-
-// SetDocumentHost sets the value of DocumentHost.
-func (s *FlowClient) SetDocumentHost(val OptString) {
-	s.DocumentHost = val
-}
-
-// SetFirstParty sets the value of FirstParty.
-func (s *FlowClient) SetFirstParty(val bool) {
-	s.FirstParty = val
-}
-
-// Merged schema.
-// Ref: #
-type FlowConsentScopesInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowConsentScopesInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowConsentScopesInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowConsentScopesInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowConsentScopesInvalid) GetDetails() OptFlowConsentScopesInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowConsentScopesInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowConsentScopesInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowConsentScopesInvalid) SetDetails(val OptFlowConsentScopesInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowConsentScopesInvalidDetails map[string]jx.Raw
-
-func (s *FlowConsentScopesInvalidDetails) init() FlowConsentScopesInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowCookieExpired struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowCookieExpiredDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowCookieExpired) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowCookieExpired) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowCookieExpired) GetDetails() OptFlowCookieExpiredDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowCookieExpired) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowCookieExpired) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowCookieExpired) SetDetails(val OptFlowCookieExpiredDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowCookieExpiredDetails map[string]jx.Raw
-
-func (s *FlowCookieExpiredDetails) init() FlowCookieExpiredDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowCookieInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowCookieInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowCookieInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowCookieInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowCookieInvalid) GetDetails() OptFlowCookieInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowCookieInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowCookieInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowCookieInvalid) SetDetails(val OptFlowCookieInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowCookieInvalidDetails map[string]jx.Raw
-
-func (s *FlowCookieInvalidDetails) init() FlowCookieInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// A flow definition is the configuration of one flow: the sequence of screens the login component
-// (`<zitadel-login>`) walks a user through to sign in, register, recover access or similar. Each
-// screen is a step. A step collects fields (inputs taken from properties of the user schema), offers
-// actions (what the user can do, such as submit the form or follow a link) and may require gates
-// (security checks, such as a captcha, that must pass before the server accepts the submission).
-// Transitions say which step follows each action.
-//
-// The definition is server-side configuration and is never sent to the frontend. The server evaluates
-// it and returns the current step, with its fields, actions and gates, to the client.
-//
-// Administrators create flow definitions, either as `.zitadel/flows/` files that `zitadel deploy`
-// publishes or through the API, and they are stored in the project/team configuration hierarchy. The
-// server selects the matching definition from the purpose and audience when a flow starts with
-// `createFlow` (`POST /flows`).
-// Ref: #
-type FlowDefinition struct {
-	// Editor affordance: path or URL of this file's JSON meta-schema, so an editor validates and
-	// autocompletes it. The CLI strips it before upload; the platform ignores it.
-	Schema OptString `json:"$schema"`
-	// Stable identifier for this flow, and the name a cross-flow `switch` or `pivot` transition will
-	// target once the server runs them. Every revision of a flow shares its `name`; publishing a
-	// definition under an existing `name` adds a revision to that flow. Renaming is not supported: the
-	// `name` is part of the public contract another definition may reference. It acts as the human display
-	// label as well; there is no separate slug.
-	Name string `json:"name"`
-	// The user schema this flow operates on, named by its `objectType`. The flow runs against the revision
-	// of that schema its release pins, so publishing a schema revision needs no change to the flow. A
-	// schema ID as `publishSchema` (`POST /schemas`) returns it is also accepted and is stored as that
-	// schema's `objectType`; reading the definition back returns the `objectType`. A value naming no
-	// schema of the project is refused with `flowdef.invalid`; use the `objectType` of a schema that
-	// `listSchemas` (`GET /schemas`) returns. Step `fields` reference properties defined in the resolved
-	// schema; the server resolves field types, validation, and implicit outcomes from schema annotations
-	// at runtime.
-	UserSchema string `json:"user_schema"`
-	// Maps each purpose this definition handles to its entry-point step. A purpose is what the user is
-	// doing, such as `login` or `recovery`. Keys are purpose names; values must match a `name` in `steps`.
-	// A definition can serve multiple purposes (for example a combined login/register flow) by listing one
-	// entry per purpose, or just one: a sign-in-only flow lists `login` alone.
-	//
-	//  - `login`: verify an existing user.
-	//  - `register`: create a user.
-	//  - `recovery`, `profiling`, `reauth`, `link_account`: reserved. A definition may declare them, but
-	//    the server does not run their journeys yet; `recovery` only asks a password field for a new
-	//    password.
-	Purposes FlowDefinitionPurposes `json:"purposes"`
-	Audience OptFlowAudience        `json:"audience"`
-	// The steps of this flow. The order is for human readability: transitions determine the actual step
-	// sequencing.
-	Steps []FlowDefinitionStep `json:"steps"`
-}
-
-// GetSchema returns the value of Schema.
-func (s *FlowDefinition) GetSchema() OptString {
-	return s.Schema
-}
-
-// GetName returns the value of Name.
-func (s *FlowDefinition) GetName() string {
-	return s.Name
-}
-
-// GetUserSchema returns the value of UserSchema.
-func (s *FlowDefinition) GetUserSchema() string {
-	return s.UserSchema
-}
-
-// GetPurposes returns the value of Purposes.
-func (s *FlowDefinition) GetPurposes() FlowDefinitionPurposes {
-	return s.Purposes
-}
-
-// GetAudience returns the value of Audience.
-func (s *FlowDefinition) GetAudience() OptFlowAudience {
-	return s.Audience
-}
-
-// GetSteps returns the value of Steps.
-func (s *FlowDefinition) GetSteps() []FlowDefinitionStep {
-	return s.Steps
-}
-
-// SetSchema sets the value of Schema.
-func (s *FlowDefinition) SetSchema(val OptString) {
-	s.Schema = val
-}
-
-// SetName sets the value of Name.
-func (s *FlowDefinition) SetName(val string) {
-	s.Name = val
-}
-
-// SetUserSchema sets the value of UserSchema.
-func (s *FlowDefinition) SetUserSchema(val string) {
-	s.UserSchema = val
-}
-
-// SetPurposes sets the value of Purposes.
-func (s *FlowDefinition) SetPurposes(val FlowDefinitionPurposes) {
-	s.Purposes = val
-}
-
-// SetAudience sets the value of Audience.
-func (s *FlowDefinition) SetAudience(val OptFlowAudience) {
-	s.Audience = val
-}
-
-// SetSteps sets the value of Steps.
-func (s *FlowDefinition) SetSteps(val []FlowDefinitionStep) {
-	s.Steps = val
-}
-
-// A related entity to embed on each returned flow definition.
-//
-//   - `user_schema`: the user schema the flow operates on, embedded as `user_schema` on each entry. It
-//     is the same object `GET /schemas/{schema_id}` returns. The property is omitted when not
-//     requested. It is `null` when the referenced schema no longer resolves or the caller may not read
-//     it, so "did not ask" stays distinguishable from "cannot resolve". Requesting it requires read
-//     access to schemas, and of an access token issued for a person the scope `schema.read`.
-//
-// Ref: #
-type FlowDefinitionExpand string
-
-const (
-	FlowDefinitionExpandUserSchema FlowDefinitionExpand = "user_schema"
-)
-
-// AllValues returns all FlowDefinitionExpand values.
-func (FlowDefinitionExpand) AllValues() []FlowDefinitionExpand {
-	return []FlowDefinitionExpand{
-		FlowDefinitionExpandUserSchema,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FlowDefinitionExpand) MarshalText() ([]byte, error) {
-	switch s {
-	case FlowDefinitionExpandUserSchema:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FlowDefinitionExpand) UnmarshalText(data []byte) error {
-	switch FlowDefinitionExpand(data) {
-	case FlowDefinitionExpandUserSchema:
-		*s = FlowDefinitionExpandUserSchema
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// List of flow definitions, newest by creation time first.
-// Ref: #
-type FlowDefinitionListResponse struct {
-	FlowDefinitions []FlowDefinitionResponse `json:"flow_definitions"`
-	// The token to retrieve the next page of results. Absent if there are no more results.
-	NextPageToken OptNilPageToken `json:"next_page_token"`
-}
-
-// GetFlowDefinitions returns the value of FlowDefinitions.
-func (s *FlowDefinitionListResponse) GetFlowDefinitions() []FlowDefinitionResponse {
-	return s.FlowDefinitions
-}
-
-// GetNextPageToken returns the value of NextPageToken.
-func (s *FlowDefinitionListResponse) GetNextPageToken() OptNilPageToken {
-	return s.NextPageToken
-}
-
-// SetFlowDefinitions sets the value of FlowDefinitions.
-func (s *FlowDefinitionListResponse) SetFlowDefinitions(val []FlowDefinitionResponse) {
-	s.FlowDefinitions = val
-}
-
-// SetNextPageToken sets the value of NextPageToken.
-func (s *FlowDefinitionListResponse) SetNextPageToken(val OptNilPageToken) {
-	s.NextPageToken = val
-}
-
-func (*FlowDefinitionListResponse) listFlowDefinitionsRes()         {}
-func (*FlowDefinitionListResponse) listPlatformFlowDefinitionsRes() {}
-
-// Maps each purpose this definition handles to its entry-point step. A purpose is what the user is
-// doing, such as `login` or `recovery`. Keys are purpose names; values must match a `name` in `steps`.
-// A definition can serve multiple purposes (for example a combined login/register flow) by listing one
-// entry per purpose, or just one: a sign-in-only flow lists `login` alone.
-//
-//   - `login`: verify an existing user.
-//   - `register`: create a user.
-//   - `recovery`, `profiling`, `reauth`, `link_account`: reserved. A definition may declare them, but
-//     the server does not run their journeys yet; `recovery` only asks a password field for a new
-//     password.
-type FlowDefinitionPurposes map[string]string
-
-func (s *FlowDefinitionPurposes) init() FlowDefinitionPurposes {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// Ref: #
-type FlowDefinitionResponse struct {
-	// The ID of the flow definition.
-	ID string `json:"id"`
-	// The ID of the project this flow definition belongs to.
-	ProjectID      string         `json:"project_id"`
-	FlowDefinition FlowDefinition `json:"flow_definition"`
-	// The user schema this flow operates on: the same object `getSchema` (`GET /schemas/{schema_id}`)
-	// returns. Present only when the request asked for it with `expand=user_schema`; `null` when it was
-	// requested but the referenced schema no longer resolves or the caller may not read it.
-	UserSchema OptNilSchema `json:"user_schema"`
-	// When the flow definition was created.
-	CreatedAt time.Time `json:"created_at"`
-	// When the flow definition was last updated.
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
-// GetID returns the value of ID.
-func (s *FlowDefinitionResponse) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *FlowDefinitionResponse) GetProjectID() string {
-	return s.ProjectID
-}
-
-// GetFlowDefinition returns the value of FlowDefinition.
-func (s *FlowDefinitionResponse) GetFlowDefinition() FlowDefinition {
-	return s.FlowDefinition
-}
-
-// GetUserSchema returns the value of UserSchema.
-func (s *FlowDefinitionResponse) GetUserSchema() OptNilSchema {
-	return s.UserSchema
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *FlowDefinitionResponse) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetUpdatedAt returns the value of UpdatedAt.
-func (s *FlowDefinitionResponse) GetUpdatedAt() time.Time {
-	return s.UpdatedAt
-}
-
-// SetID sets the value of ID.
-func (s *FlowDefinitionResponse) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *FlowDefinitionResponse) SetProjectID(val string) {
-	s.ProjectID = val
-}
-
-// SetFlowDefinition sets the value of FlowDefinition.
-func (s *FlowDefinitionResponse) SetFlowDefinition(val FlowDefinition) {
-	s.FlowDefinition = val
-}
-
-// SetUserSchema sets the value of UserSchema.
-func (s *FlowDefinitionResponse) SetUserSchema(val OptNilSchema) {
-	s.UserSchema = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *FlowDefinitionResponse) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetUpdatedAt sets the value of UpdatedAt.
-func (s *FlowDefinitionResponse) SetUpdatedAt(val time.Time) {
-	s.UpdatedAt = val
-}
-
-func (*FlowDefinitionResponse) getFlowDefinitionRes()             {}
-func (*FlowDefinitionResponse) getPlatformFlowDefinitionRes()     {}
-func (*FlowDefinitionResponse) publishFlowDefinitionRes()         {}
-func (*FlowDefinitionResponse) publishPlatformFlowDefinitionRes() {}
-
-// A step in a flow definition: one screen of the flow, as an administrator writes it. This is
-// configuration, not the runtime payload sent to the frontend.
-//
-// Steps are schema-driven: `fields` references properties from the flow's user schema, and the server
-// resolves field metadata (type, validation, implicit outcomes) from schema annotations at runtime.
-//
-// A step with only `complete` set is a terminal step. The server sends every other step to the login
-// component as fields, actions and gates to render.
-// Ref: #
-type FlowDefinitionStep struct {
-	// Unique step identifier within this flow. Used as transition targets and returned in the API response
-	// as `step.name`.
-	//
-	// `consent` and `account_choice` are reserved: they name the steps the server inserts into a flow that
-	// answers an OAuth authorization request, which no definition can add, drop or reorder.
-	Name string `json:"name"`
-	// The fields to collect from the user. A field is one input of the step, named after a property in the
-	// flow's user schema. The server resolves field type, validation rules, and implicit outcomes from
-	// schema annotations (for example, a property with `x-unique` set implies a `user_not_found`
-	// transition outcome).
-	Fields []string `json:"fields"`
-	// The actions the user can take, in order. An action is something the user does on the step, such as
-	// submitting the form or following a link. The action name is what the frontend sends back in the
-	// submit request. If omitted, the server provides a default `submit` action.
-	Actions []StepAction `json:"actions"`
-	// Security gates that must be satisfied before submission. A gate is a security check, such as a
-	// captcha. Keyed by gate name. Each gate selects a kind (for example "captcha") and provider-specific
-	// configuration. The server may also inject gates dynamically based on policy.
-	Gates OptFlowDefinitionStepGates `json:"gates"`
-	// Slugs of the identity providers (external sign-ins such as Google) this step offers, in display
-	// order. Each names the `slug` of a connection document under `.zitadel/connections/`; the document
-	// carries the display name and template, so a rename there reaches every step without editing the
-	// flow. The rendered step the client receives carries the resolved `{id, name, template}` objects
-	// instead. A step offers at most 20 providers.
-	SSOProviders []string `json:"sso_providers"`
-	// Server-side mutation to execute when this step completes successfully. Runs after field validation
-	// passes, before the transition fires.
-	//
-	//  - create_user: creates the user record (registration flows)
-	//  - create_user_with_sso: creates the user record from the identity an external provider returned and
-	//    the values the step collected, and links it to that identity. A unique value another user holds
-	//    binds that user and routes user_already_exists instead.
-	OnSuccess OptFlowDefinitionStepOnSuccess `json:"on_success"`
-	// Marks this as a terminal step. Tells the frontend what to do:
-	//
-	//  - redirect: navigate to redirect_uri (OIDC/SAML callback done)
-	//  - show: render as a success/info screen
-	Complete OptFlowDefinitionStepComplete `json:"complete"`
-	// Maps action and outcome names to where the flow goes next.
-	//
-	// A key is either the `name` of an action in `actions` (the user chose it) or an outcome the server
-	// raises on its own:
-	//
-	//  - `user_not_found`: an identifier with no account. Following this transition also switches the flow
-	//    to `register`.
-	//  - `user_already_exists`: an identifier that has an account, typed on a sign-up or returned by a
-	//    provider's sign-in. Following this transition also switches the flow to `login`.
-	//  - `sso_authenticated`: a provider's sign-in matched an account.
-	//  - `sso_user_not_found`: a provider's sign-in matched no account.
-	//
-	// Each action needs its transition, and a step that offers `sso_providers` needs `sso_authenticated`;
-	// the server requires no other outcome. `zitadel deploy` also requires `sso_user_not_found` and
-	// `user_already_exists` on a step that offers a provider that creates users, since a provider's
-	// sign-in can raise both. An outcome the step has no transition for leaves the user on the step with
-	// that outcome's error (for example `error.user_not_found`), so a flow that leaves out
-	// `user_not_found` signs in only users that already exist.
-	Transitions OptFlowDefinitionStepTransitions `json:"transitions"`
-}
-
-// GetName returns the value of Name.
-func (s *FlowDefinitionStep) GetName() string {
-	return s.Name
-}
-
-// GetFields returns the value of Fields.
-func (s *FlowDefinitionStep) GetFields() []string {
-	return s.Fields
-}
-
-// GetActions returns the value of Actions.
-func (s *FlowDefinitionStep) GetActions() []StepAction {
-	return s.Actions
-}
-
-// GetGates returns the value of Gates.
-func (s *FlowDefinitionStep) GetGates() OptFlowDefinitionStepGates {
-	return s.Gates
-}
-
-// GetSSOProviders returns the value of SSOProviders.
-func (s *FlowDefinitionStep) GetSSOProviders() []string {
-	return s.SSOProviders
-}
-
-// GetOnSuccess returns the value of OnSuccess.
-func (s *FlowDefinitionStep) GetOnSuccess() OptFlowDefinitionStepOnSuccess {
-	return s.OnSuccess
-}
-
-// GetComplete returns the value of Complete.
-func (s *FlowDefinitionStep) GetComplete() OptFlowDefinitionStepComplete {
-	return s.Complete
-}
-
-// GetTransitions returns the value of Transitions.
-func (s *FlowDefinitionStep) GetTransitions() OptFlowDefinitionStepTransitions {
-	return s.Transitions
-}
-
-// SetName sets the value of Name.
-func (s *FlowDefinitionStep) SetName(val string) {
-	s.Name = val
-}
-
-// SetFields sets the value of Fields.
-func (s *FlowDefinitionStep) SetFields(val []string) {
-	s.Fields = val
-}
-
-// SetActions sets the value of Actions.
-func (s *FlowDefinitionStep) SetActions(val []StepAction) {
-	s.Actions = val
-}
-
-// SetGates sets the value of Gates.
-func (s *FlowDefinitionStep) SetGates(val OptFlowDefinitionStepGates) {
-	s.Gates = val
-}
-
-// SetSSOProviders sets the value of SSOProviders.
-func (s *FlowDefinitionStep) SetSSOProviders(val []string) {
-	s.SSOProviders = val
-}
-
-// SetOnSuccess sets the value of OnSuccess.
-func (s *FlowDefinitionStep) SetOnSuccess(val OptFlowDefinitionStepOnSuccess) {
-	s.OnSuccess = val
-}
-
-// SetComplete sets the value of Complete.
-func (s *FlowDefinitionStep) SetComplete(val OptFlowDefinitionStepComplete) {
-	s.Complete = val
-}
-
-// SetTransitions sets the value of Transitions.
-func (s *FlowDefinitionStep) SetTransitions(val OptFlowDefinitionStepTransitions) {
-	s.Transitions = val
-}
-
-// Marks this as a terminal step. Tells the frontend what to do:
-//
-//   - redirect: navigate to redirect_uri (OIDC/SAML callback done)
-//   - show: render as a success/info screen
-type FlowDefinitionStepComplete string
-
-const (
-	FlowDefinitionStepCompleteRedirect FlowDefinitionStepComplete = "redirect"
-	FlowDefinitionStepCompleteShow     FlowDefinitionStepComplete = "show"
-)
-
-// AllValues returns all FlowDefinitionStepComplete values.
-func (FlowDefinitionStepComplete) AllValues() []FlowDefinitionStepComplete {
-	return []FlowDefinitionStepComplete{
-		FlowDefinitionStepCompleteRedirect,
-		FlowDefinitionStepCompleteShow,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FlowDefinitionStepComplete) MarshalText() ([]byte, error) {
-	switch s {
-	case FlowDefinitionStepCompleteRedirect:
-		return []byte(s), nil
-	case FlowDefinitionStepCompleteShow:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FlowDefinitionStepComplete) UnmarshalText(data []byte) error {
-	switch FlowDefinitionStepComplete(data) {
-	case FlowDefinitionStepCompleteRedirect:
-		*s = FlowDefinitionStepCompleteRedirect
-		return nil
-	case FlowDefinitionStepCompleteShow:
-		*s = FlowDefinitionStepCompleteShow
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Security gates that must be satisfied before submission. A gate is a security check, such as a
-// captcha. Keyed by gate name. Each gate selects a kind (for example "captcha") and provider-specific
-// configuration. The server may also inject gates dynamically based on policy.
-type FlowDefinitionStepGates map[string]Gate
-
-func (s *FlowDefinitionStepGates) init() FlowDefinitionStepGates {
-	m := *s
-	if m == nil {
-		m = map[string]Gate{}
-		*s = m
-	}
-	return m
-}
-
-// Server-side mutation to execute when this step completes successfully. Runs after field validation
-// passes, before the transition fires.
-//
-//   - create_user: creates the user record (registration flows)
-//   - create_user_with_sso: creates the user record from the identity an external provider returned and
-//     the values the step collected, and links it to that identity. A unique value another user holds
-//     binds that user and routes user_already_exists instead.
-type FlowDefinitionStepOnSuccess string
-
-const (
-	FlowDefinitionStepOnSuccessCreateUser        FlowDefinitionStepOnSuccess = "create_user"
-	FlowDefinitionStepOnSuccessCreateUserWithSSO FlowDefinitionStepOnSuccess = "create_user_with_sso"
-)
-
-// AllValues returns all FlowDefinitionStepOnSuccess values.
-func (FlowDefinitionStepOnSuccess) AllValues() []FlowDefinitionStepOnSuccess {
-	return []FlowDefinitionStepOnSuccess{
-		FlowDefinitionStepOnSuccessCreateUser,
-		FlowDefinitionStepOnSuccessCreateUserWithSSO,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FlowDefinitionStepOnSuccess) MarshalText() ([]byte, error) {
-	switch s {
-	case FlowDefinitionStepOnSuccessCreateUser:
-		return []byte(s), nil
-	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FlowDefinitionStepOnSuccess) UnmarshalText(data []byte) error {
-	switch FlowDefinitionStepOnSuccess(data) {
-	case FlowDefinitionStepOnSuccessCreateUser:
-		*s = FlowDefinitionStepOnSuccessCreateUser
-		return nil
-	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
-		*s = FlowDefinitionStepOnSuccessCreateUserWithSSO
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Maps action and outcome names to where the flow goes next.
-//
-// A key is either the `name` of an action in `actions` (the user chose it) or an outcome the server
-// raises on its own:
-//
-//   - `user_not_found`: an identifier with no account. Following this transition also switches the flow
-//     to `register`.
-//   - `user_already_exists`: an identifier that has an account, typed on a sign-up or returned by a
-//     provider's sign-in. Following this transition also switches the flow to `login`.
-//   - `sso_authenticated`: a provider's sign-in matched an account.
-//   - `sso_user_not_found`: a provider's sign-in matched no account.
-//
-// Each action needs its transition, and a step that offers `sso_providers` needs `sso_authenticated`;
-// the server requires no other outcome. `zitadel deploy` also requires `sso_user_not_found` and
-// `user_already_exists` on a step that offers a provider that creates users, since a provider's
-// sign-in can raise both. An outcome the step has no transition for leaves the user on the step with
-// that outcome's error (for example `error.user_not_found`), so a flow that leaves out
-// `user_not_found` signs in only users that already exist.
-type FlowDefinitionStepTransitions map[string]FlowDefinitionStepTransitionsItem
-
-func (s *FlowDefinitionStepTransitions) init() FlowDefinitionStepTransitions {
-	m := *s
-	if m == nil {
-		m = map[string]FlowDefinitionStepTransitionsItem{}
-		*s = m
-	}
-	return m
-}
-
-// Where the flow goes: a step (`target`), or the entry step of another purpose (`purpose`). Set at
-// least one of them.
-type FlowDefinitionStepTransitionsItem struct {
-	// Step name within this flow (when `action` is null), or the name of another flow (when `action` is
-	// `switch` or `pivot`). Optional when `purpose` is set: the transition then goes to that purpose's
-	// entry step.
-	Target OptString `json:"target"`
-	// Reserved for transitions to another flow definition. The server does not run them yet: taking one
-	// fails with `flow.unsupported`. Keep transitions within one flow definition, and use `purpose` to
-	// move between signing in and signing up.
-	//
-	// How `target` will be read:
-	//
-	//  - null (omitted): a step in the current flow.
-	//  - switch: replace the current flow with the target flow. No return: the current flow is discarded.
-	//  - pivot: push the target flow onto the stack. The current flow is paused and resumes when the
-	//    target flow completes (auto-pop).
-	Action OptNilFlowDefinitionStepTransitionsItemAction `json:"action"`
-	// Switches the flow to this purpose and goes to its entry step, starting it fresh: the user the flow
-	// found so far and the password collected for them are dropped. The flow's original purpose stays
-	// pinned. Must be a purpose this definition serves. `target` may be left out; when it is set it must
-	// name that purpose's entry step. Mutually exclusive with `action`. Example: a "Sign up" navigation on
-	// the login identifier step (`{ purpose: register }`).
-	Purpose OptNilFlowDefinitionStepTransitionsItemPurpose `json:"purpose"`
-}
-
-// GetTarget returns the value of Target.
-func (s *FlowDefinitionStepTransitionsItem) GetTarget() OptString {
-	return s.Target
-}
-
-// GetAction returns the value of Action.
-func (s *FlowDefinitionStepTransitionsItem) GetAction() OptNilFlowDefinitionStepTransitionsItemAction {
-	return s.Action
-}
-
-// GetPurpose returns the value of Purpose.
-func (s *FlowDefinitionStepTransitionsItem) GetPurpose() OptNilFlowDefinitionStepTransitionsItemPurpose {
-	return s.Purpose
-}
-
-// SetTarget sets the value of Target.
-func (s *FlowDefinitionStepTransitionsItem) SetTarget(val OptString) {
-	s.Target = val
-}
-
-// SetAction sets the value of Action.
-func (s *FlowDefinitionStepTransitionsItem) SetAction(val OptNilFlowDefinitionStepTransitionsItemAction) {
-	s.Action = val
-}
-
-// SetPurpose sets the value of Purpose.
-func (s *FlowDefinitionStepTransitionsItem) SetPurpose(val OptNilFlowDefinitionStepTransitionsItemPurpose) {
-	s.Purpose = val
-}
-
-type FlowDefinitionStepTransitionsItemAction string
-
-const (
-	FlowDefinitionStepTransitionsItemActionSwitch FlowDefinitionStepTransitionsItemAction = "switch"
-	FlowDefinitionStepTransitionsItemActionPivot  FlowDefinitionStepTransitionsItemAction = "pivot"
-)
-
-// AllValues returns all FlowDefinitionStepTransitionsItemAction values.
-func (FlowDefinitionStepTransitionsItemAction) AllValues() []FlowDefinitionStepTransitionsItemAction {
-	return []FlowDefinitionStepTransitionsItemAction{
-		FlowDefinitionStepTransitionsItemActionSwitch,
-		FlowDefinitionStepTransitionsItemActionPivot,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FlowDefinitionStepTransitionsItemAction) MarshalText() ([]byte, error) {
-	switch s {
-	case FlowDefinitionStepTransitionsItemActionSwitch:
-		return []byte(s), nil
-	case FlowDefinitionStepTransitionsItemActionPivot:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FlowDefinitionStepTransitionsItemAction) UnmarshalText(data []byte) error {
-	switch FlowDefinitionStepTransitionsItemAction(data) {
-	case FlowDefinitionStepTransitionsItemActionSwitch:
-		*s = FlowDefinitionStepTransitionsItemActionSwitch
-		return nil
-	case FlowDefinitionStepTransitionsItemActionPivot:
-		*s = FlowDefinitionStepTransitionsItemActionPivot
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type FlowDefinitionStepTransitionsItemPurpose string
-
-const (
-	FlowDefinitionStepTransitionsItemPurposeLogin       FlowDefinitionStepTransitionsItemPurpose = "login"
-	FlowDefinitionStepTransitionsItemPurposeRegister    FlowDefinitionStepTransitionsItemPurpose = "register"
-	FlowDefinitionStepTransitionsItemPurposeRecovery    FlowDefinitionStepTransitionsItemPurpose = "recovery"
-	FlowDefinitionStepTransitionsItemPurposeProfiling   FlowDefinitionStepTransitionsItemPurpose = "profiling"
-	FlowDefinitionStepTransitionsItemPurposeReauth      FlowDefinitionStepTransitionsItemPurpose = "reauth"
-	FlowDefinitionStepTransitionsItemPurposeLinkAccount FlowDefinitionStepTransitionsItemPurpose = "link_account"
-)
-
-// AllValues returns all FlowDefinitionStepTransitionsItemPurpose values.
-func (FlowDefinitionStepTransitionsItemPurpose) AllValues() []FlowDefinitionStepTransitionsItemPurpose {
-	return []FlowDefinitionStepTransitionsItemPurpose{
-		FlowDefinitionStepTransitionsItemPurposeLogin,
-		FlowDefinitionStepTransitionsItemPurposeRegister,
-		FlowDefinitionStepTransitionsItemPurposeRecovery,
-		FlowDefinitionStepTransitionsItemPurposeProfiling,
-		FlowDefinitionStepTransitionsItemPurposeReauth,
-		FlowDefinitionStepTransitionsItemPurposeLinkAccount,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FlowDefinitionStepTransitionsItemPurpose) MarshalText() ([]byte, error) {
-	switch s {
-	case FlowDefinitionStepTransitionsItemPurposeLogin:
-		return []byte(s), nil
-	case FlowDefinitionStepTransitionsItemPurposeRegister:
-		return []byte(s), nil
-	case FlowDefinitionStepTransitionsItemPurposeRecovery:
-		return []byte(s), nil
-	case FlowDefinitionStepTransitionsItemPurposeProfiling:
-		return []byte(s), nil
-	case FlowDefinitionStepTransitionsItemPurposeReauth:
-		return []byte(s), nil
-	case FlowDefinitionStepTransitionsItemPurposeLinkAccount:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FlowDefinitionStepTransitionsItemPurpose) UnmarshalText(data []byte) error {
-	switch FlowDefinitionStepTransitionsItemPurpose(data) {
-	case FlowDefinitionStepTransitionsItemPurposeLogin:
-		*s = FlowDefinitionStepTransitionsItemPurposeLogin
-		return nil
-	case FlowDefinitionStepTransitionsItemPurposeRegister:
-		*s = FlowDefinitionStepTransitionsItemPurposeRegister
-		return nil
-	case FlowDefinitionStepTransitionsItemPurposeRecovery:
-		*s = FlowDefinitionStepTransitionsItemPurposeRecovery
-		return nil
-	case FlowDefinitionStepTransitionsItemPurposeProfiling:
-		*s = FlowDefinitionStepTransitionsItemPurposeProfiling
-		return nil
-	case FlowDefinitionStepTransitionsItemPurposeReauth:
-		*s = FlowDefinitionStepTransitionsItemPurposeReauth
-		return nil
-	case FlowDefinitionStepTransitionsItemPurposeLinkAccount:
-		*s = FlowDefinitionStepTransitionsItemPurposeLinkAccount
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Optional hints that narrow how the server resolves and starts a flow.
-// Ref: #
-type FlowHint struct {
-	// Pre-fills the identifier field until the user types one. It is never submitted for the user: a link
-	// anyone can craft starts no identifier lookup. An authorization request's `login_hint` takes its
-	// place. At most 254 characters, as the flow's cookie carries it.
-	LoginName OptString `json:"login_name"`
-	// Scopes flow resolution to a team.
-	TeamID OptString `json:"team_id"`
-	// Scopes to a specific user type, the `objectType` of a user schema.
-	UserSchemaID OptString `json:"user_schema_id"`
-	// Scopes to a specific application. A flow for an authorization request (`auth_request_id`) is scoped
-	// to the request's application instead, and to none for a client of no application.
-	AppID OptString `json:"app_id"`
-}
-
-// GetLoginName returns the value of LoginName.
-func (s *FlowHint) GetLoginName() OptString {
-	return s.LoginName
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *FlowHint) GetTeamID() OptString {
-	return s.TeamID
-}
-
-// GetUserSchemaID returns the value of UserSchemaID.
-func (s *FlowHint) GetUserSchemaID() OptString {
-	return s.UserSchemaID
-}
-
-// GetAppID returns the value of AppID.
-func (s *FlowHint) GetAppID() OptString {
-	return s.AppID
-}
-
-// SetLoginName sets the value of LoginName.
-func (s *FlowHint) SetLoginName(val OptString) {
-	s.LoginName = val
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *FlowHint) SetTeamID(val OptString) {
-	s.TeamID = val
-}
-
-// SetUserSchemaID sets the value of UserSchemaID.
-func (s *FlowHint) SetUserSchemaID(val OptString) {
-	s.UserSchemaID = val
-}
-
-// SetAppID sets the value of AppID.
-func (s *FlowHint) SetAppID(val OptString) {
-	s.AppID = val
-}
-
-// Merged schema.
-// Ref: #
-type FlowIntegrity struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowIntegrityDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowIntegrity) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowIntegrity) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowIntegrity) GetDetails() OptFlowIntegrityDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowIntegrity) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowIntegrity) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowIntegrity) SetDetails(val OptFlowIntegrityDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowIntegrityDetails map[string]jx.Raw
-
-func (s *FlowIntegrityDetails) init() FlowIntegrityDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowInvalidAction struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowInvalidActionDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowInvalidAction) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowInvalidAction) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowInvalidAction) GetDetails() OptFlowInvalidActionDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowInvalidAction) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowInvalidAction) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowInvalidAction) SetDetails(val OptFlowInvalidActionDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowInvalidActionDetails map[string]jx.Raw
-
-func (s *FlowInvalidActionDetails) init() FlowInvalidActionDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowInvalidPurpose struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowInvalidPurposeDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowInvalidPurpose) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowInvalidPurpose) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowInvalidPurpose) GetDetails() OptFlowInvalidPurposeDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowInvalidPurpose) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowInvalidPurpose) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowInvalidPurpose) SetDetails(val OptFlowInvalidPurposeDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowInvalidPurposeDetails map[string]jx.Raw
-
-func (s *FlowInvalidPurposeDetails) init() FlowInvalidPurposeDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowNotFound struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowNotFoundDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowNotFound) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowNotFound) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowNotFound) GetDetails() OptFlowNotFoundDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowNotFound) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowNotFound) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowNotFound) SetDetails(val OptFlowNotFoundDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowNotFoundDetails map[string]jx.Raw
-
-func (s *FlowNotFoundDetails) init() FlowNotFoundDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowProofInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowProofInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowProofInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowProofInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowProofInvalid) GetDetails() OptFlowProofInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowProofInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowProofInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowProofInvalid) SetDetails(val OptFlowProofInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowProofInvalidDetails map[string]jx.Raw
-
-func (s *FlowProofInvalidDetails) init() FlowProofInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowRateLimited struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowRateLimitedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowRateLimited) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowRateLimited) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowRateLimited) GetDetails() OptFlowRateLimitedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowRateLimited) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowRateLimited) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowRateLimited) SetDetails(val OptFlowRateLimitedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowRateLimitedDetails map[string]jx.Raw
-
-func (s *FlowRateLimitedDetails) init() FlowRateLimitedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// The state of a flow, with its handle, its session and the step to render.
-// Ref: #
-type FlowResponse struct {
-	// Flow handle. Use this as the path parameter for subsequent submit/event calls. May change between
-	// responses when a flow pivot or pop occurs. Empty when a `prompt=none` request is refused because no
-	// flow can start for it: nothing is left to submit.
-	ID string `json:"id"`
-	// Underlying session ID. Stable across all stacked flows. Empty when a flow for an authorization
-	// request ends as it starts with a refusal, which no session is behind; the browser's live session
-	// when it ends with the code.
-	SessionID string `json:"session_id"`
-	// Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state
-	// today.
-	SessionToken OptString `json:"session_token"`
-	Step         FlowStep  `json:"step"`
-	// Resolved branding inherited from the app → team → project hierarchy. Determined at flow creation
-	// based on audience context. Does not change between steps.
-	Branding OptBranding `json:"branding"`
-	// The client whose authorization request the flow answers. Present on every response of a flow started
-	// with `auth_request_id`, absent on any other.
-	Client OptFlowClient `json:"client"`
-	// Present when `step.complete` is `redirect`.
-	RedirectURI OptURI `json:"redirect_uri"`
-	// Short-lived, audience-bound token produced on flow completion. Exchange it for a session via
-	// `POST /sessions/exchange`. Only present when `step.complete` is set.
-	HandoffToken OptString `json:"handoff_token"`
-	// Expiry timestamp for `handoff_token`. Only present when `handoff_token` is set.
-	HandoffTokenExpiresAt OptDateTime `json:"handoff_token_expires_at"`
-}
-
-// GetID returns the value of ID.
-func (s *FlowResponse) GetID() string {
-	return s.ID
-}
-
-// GetSessionID returns the value of SessionID.
-func (s *FlowResponse) GetSessionID() string {
-	return s.SessionID
-}
-
-// GetSessionToken returns the value of SessionToken.
-func (s *FlowResponse) GetSessionToken() OptString {
-	return s.SessionToken
-}
-
-// GetStep returns the value of Step.
-func (s *FlowResponse) GetStep() FlowStep {
-	return s.Step
-}
-
-// GetBranding returns the value of Branding.
-func (s *FlowResponse) GetBranding() OptBranding {
-	return s.Branding
-}
-
-// GetClient returns the value of Client.
-func (s *FlowResponse) GetClient() OptFlowClient {
-	return s.Client
-}
-
-// GetRedirectURI returns the value of RedirectURI.
-func (s *FlowResponse) GetRedirectURI() OptURI {
-	return s.RedirectURI
-}
-
-// GetHandoffToken returns the value of HandoffToken.
-func (s *FlowResponse) GetHandoffToken() OptString {
-	return s.HandoffToken
-}
-
-// GetHandoffTokenExpiresAt returns the value of HandoffTokenExpiresAt.
-func (s *FlowResponse) GetHandoffTokenExpiresAt() OptDateTime {
-	return s.HandoffTokenExpiresAt
-}
-
-// SetID sets the value of ID.
-func (s *FlowResponse) SetID(val string) {
-	s.ID = val
-}
-
-// SetSessionID sets the value of SessionID.
-func (s *FlowResponse) SetSessionID(val string) {
-	s.SessionID = val
-}
-
-// SetSessionToken sets the value of SessionToken.
-func (s *FlowResponse) SetSessionToken(val OptString) {
-	s.SessionToken = val
-}
-
-// SetStep sets the value of Step.
-func (s *FlowResponse) SetStep(val FlowStep) {
-	s.Step = val
-}
-
-// SetBranding sets the value of Branding.
-func (s *FlowResponse) SetBranding(val OptBranding) {
-	s.Branding = val
-}
-
-// SetClient sets the value of Client.
-func (s *FlowResponse) SetClient(val OptFlowClient) {
-	s.Client = val
-}
-
-// SetRedirectURI sets the value of RedirectURI.
-func (s *FlowResponse) SetRedirectURI(val OptURI) {
-	s.RedirectURI = val
-}
-
-// SetHandoffToken sets the value of HandoffToken.
-func (s *FlowResponse) SetHandoffToken(val OptString) {
-	s.HandoffToken = val
-}
-
-// SetHandoffTokenExpiresAt sets the value of HandoffTokenExpiresAt.
-func (s *FlowResponse) SetHandoffTokenExpiresAt(val OptDateTime) {
-	s.HandoffTokenExpiresAt = val
-}
-
-// FlowResponseHeaders wraps FlowResponse with response headers.
-type FlowResponseHeaders struct {
-	CacheControl OptString
-	SetCookie    []string
-	Response     FlowResponse
-}
-
-// GetCacheControl returns the value of CacheControl.
-func (s *FlowResponseHeaders) GetCacheControl() OptString {
-	return s.CacheControl
-}
-
-// GetSetCookie returns the value of SetCookie.
-func (s *FlowResponseHeaders) GetSetCookie() []string {
-	return s.SetCookie
-}
-
-// GetResponse returns the value of Response.
-func (s *FlowResponseHeaders) GetResponse() FlowResponse {
-	return s.Response
-}
-
-// SetCacheControl sets the value of CacheControl.
-func (s *FlowResponseHeaders) SetCacheControl(val OptString) {
-	s.CacheControl = val
-}
-
-// SetSetCookie sets the value of SetCookie.
-func (s *FlowResponseHeaders) SetSetCookie(val []string) {
-	s.SetCookie = val
-}
-
-// SetResponse sets the value of Response.
-func (s *FlowResponseHeaders) SetResponse(val FlowResponse) {
-	s.Response = val
-}
-
-func (*FlowResponseHeaders) createFlowRes()             {}
-func (*FlowResponseHeaders) createPlatformFlowRes()     {}
-func (*FlowResponseHeaders) getFlowStepRes()            {}
-func (*FlowResponseHeaders) getPlatformFlowStepRes()    {}
-func (*FlowResponseHeaders) submitFlowStepRes()         {}
-func (*FlowResponseHeaders) submitPlatformFlowStepRes() {}
-
-// Merged schema.
-// Ref: #
-type FlowRestartRequired struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowRestartRequiredDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowRestartRequired) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowRestartRequired) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowRestartRequired) GetDetails() OptFlowRestartRequiredDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowRestartRequired) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowRestartRequired) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowRestartRequired) SetDetails(val OptFlowRestartRequiredDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowRestartRequiredDetails map[string]jx.Raw
-
-func (s *FlowRestartRequiredDetails) init() FlowRestartRequiredDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowSSOUserSchemaMismatch struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowSSOUserSchemaMismatchDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowSSOUserSchemaMismatch) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowSSOUserSchemaMismatch) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowSSOUserSchemaMismatch) GetDetails() OptFlowSSOUserSchemaMismatchDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowSSOUserSchemaMismatch) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowSSOUserSchemaMismatch) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowSSOUserSchemaMismatch) SetDetails(val OptFlowSSOUserSchemaMismatchDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowSSOUserSchemaMismatchDetails map[string]jx.Raw
-
-func (s *FlowSSOUserSchemaMismatchDetails) init() FlowSSOUserSchemaMismatchDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
 // Merged schema.
 // Ref: #
 type FlowSignupChallengeConsumedEvent struct {
@@ -50167,13 +47129,11 @@ type FlowSignupChallengeConsumedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -50278,11 +47238,6 @@ func (s *FlowSignupChallengeConsumedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *FlowSignupChallengeConsumedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *FlowSignupChallengeConsumedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -50398,11 +47353,6 @@ func (s *FlowSignupChallengeConsumedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *FlowSignupChallengeConsumedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *FlowSignupChallengeConsumedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -50658,13 +47608,11 @@ type FlowSignupChallengeIssuedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -50769,11 +47717,6 @@ func (s *FlowSignupChallengeIssuedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *FlowSignupChallengeIssuedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *FlowSignupChallengeIssuedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -50889,11 +47832,6 @@ func (s *FlowSignupChallengeIssuedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *FlowSignupChallengeIssuedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *FlowSignupChallengeIssuedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -51106,1313 +48044,6 @@ func (s *FlowSignupChallengeIssuedEventDelegationType) UnmarshalText(data []byte
 	}
 }
 
-// The step the login component renders now. A step is one screen of a flow. It holds ordered arrays of
-// what to collect (fields), what the user can do (actions), and which security checks must pass
-// (gates). The LiquidJS template in `branding.liquid_template` iterates these arrays in order and
-// builds name-keyed indexes locally for lookup.
-// Ref: #
-type FlowStep struct {
-	// Step name from the flow definition.
-	Name  string       `json:"name"`
-	Texts OptStepTexts `json:"texts"`
-	// What the flow does on this step. A login moves between `login` and `register` by itself: an
-	// identifier with no account continues as a sign-up, and one with an account continues a sign-up as a
-	// sign-in. A page that titles the login itself follows this value rather than the step's `name`, which
-	// the flow definition chooses.
-	Purpose OptFlowStepPurpose `json:"purpose"`
-	// Localization key that tells the user why the flow moved to this step's `purpose` without being
-	// asked: `notice.user_not_found` (an identifier with no account, now signing up),
-	// `notice.user_already_exists` (an identifier that has an account, now signing in) or
-	// `notice.sso_user_not_found` (a provider's sign-in with no account, now signing up). Present only on
-	// the step right after the move, not when the user chose it.
-	Notice OptNilString `json:"notice"`
-	// The error from the previous failed submission. Field-validation failures carry localization text
-	// keys: one `error.<field>_<rule>` per violation, for example `error.email_required`, with multiple
-	// violations joined with `"; "`. The `format` rule is spelled `error.<field>_invalid`.
-	//
-	// Field names appear verbatim, so clients localize unknown keys through the generic
-	// `error.field_<rule>` catalog entries. Other server failures carry `error.*` catalog keys as well,
-	// for example `error.invalid_credentials` or `error.passkey_invalid`.
-	//
-	// An outcome the step has no transition for sends `error.user_not_found`, `error.user_already_exists`
-	// or `error.sso_user_not_found` for those outcomes, and `error.outcome_unhandled` for any other
-	// outcome.
-	Error OptNilString `json:"error"`
-	// Present only on terminal steps. Tells the frontend what to do:
-	//
-	//  - redirect: navigate to redirect_uri immediately (OIDC/SAML done)
-	//  - show: render the step as a success screen, such as registration confirmed
-	Complete OptFlowStepComplete `json:"complete"`
-	// URL to navigate to, for example an SSO provider redirect.
-	RedirectURL OptURI `json:"redirect_url"`
-	// Ordered list of input fields to collect. Field metadata (type, validation) is resolved by the server
-	// from the flow's user schema. The LiquidJS template iterates this array; for keyed lookup it builds a
-	// name-indexed map locally.
-	Fields []Field `json:"fields"`
-	// The user's identifier, collected on an earlier step, for this step's form to carry alongside the
-	// password. Present only when the step collects a password and does not itself collect the identifier:
-	// a step that collects the identifier carries it in `fields` instead, and needs nothing here.
-	//
-	// A password manager saves an identifier and a password as one credential, and reads both from the
-	// same form. A step that collects only the password leaves it nothing to pair with, so the server
-	// hands the identifier back here.
-	//
-	// What the client does with it. Add one input to the same form element as the password, carrying
-	// `value` and `autocomplete` as given, and:
-	//
-	//  - with no `name`: a control without a name is never submitted, so the form data stays exactly the
-	//    step's `fields`. That is what keeps this input from reaching the server as an unknown field,
-	//    whether the client builds its submission from `fields` or from whatever the form contains;
-	//  - read-only: the server already resolved the user from this value, so a changed one would not
-	//    change who is signing in;
-	//  - hidden from view: the user supplied it on the previous step and is not being asked for it again.
-	//    Prefer hiding a real input with CSS over `type="hidden"`: a manager looks for a credential-shaped
-	//    control, and a hidden-typed input is easy to skip.
-	//
-	// The client may also show it as the account being signed in to, next to a way to change it (the
-	// step's `back` action, which returns to the step that collects the identifier). Do not build other
-	// text from it; `texts.description_key` is the place for that.
-	Identifier OptFlowStepIdentifier `json:"identifier"`
-	// Ordered list of available user actions. The LiquidJS template iterates this array and builds a
-	// name-indexed map locally for keyed lookup.
-	Actions []FlowStepAction `json:"actions"`
-	// Security gates, the security checks that must be satisfied before the step can be submitted. The
-	// server injects gates dynamically based on policy, even if they are not declared in the flow
-	// definition.
-	Gates FlowStepGates `json:"gates"`
-	// Available SSO identity providers for this step.
-	SSOProviders []SSOProvider `json:"sso_providers"`
-	// The `id` of the provider in `sso_providers` the authorization request asked to sign in with, so the
-	// page can start that sign-in at once, without waiting for a click. Set when the request carries
-	// `idp_hint` (Claude sends `idp_hint=claude` when a person chooses Continue with Claude on a
-	// connector) or `target_flow=chatgpt_siwc` (ChatGPT's Continue with ChatGPT), and the step offers a
-	// provider whose `id` is that value, or one provider whose `template` is. Present only on the response
-	// that starts the flow, so a page that returns to the flow offers the usual choice. The server repeats
-	// it on every `createFlow` for the same authorization request, so a custom page follows it once
-	// itself. The hint proves nothing about the person: the provider's sign-in still runs, and the consent
-	// step runs whenever the client needs it (always on first use for a client such as Claude or ChatGPT).
-	SSOHint OptString `json:"sso_hint"`
-	// A pending authentication challenge issued by the server. Present when the server has issued a
-	// challenge through an authentication attempt (`auth_attempts`), for example after the user submits
-	// `action: "passkey"`. The `<zl-passkey>` component reads this and triggers the appropriate WebAuthn
-	// ceremony.
-	//
-	// The challenge is NOT present on the initial step. It appears only after the user explicitly selects
-	// a ceremony-based action.
-	Challenge OptFlowStepChallenge `json:"challenge"`
-	// What the user is asked to agree to. Present only on the `consent` step, which the server inserts
-	// into a flow that answers an OAuth authorization request (`auth_request_id`) from a client that is
-	// not the project's own, after the user has signed in and before the client gets its answer. No flow
-	// definition holds this step, and none can remove it.
-	//
-	// The step has two actions, both of kind `submit`: `accept` continues to the client with an
-	// authorization code, and `deny` returns to the client with `error=access_denied`. Either way the flow
-	// ends in a `redirect`.
-	//
-	// The user chooses the scopes. `accept` names the scopes the user grants in `fields.scopes`, a list of
-	// `scopes[].name`. They must be some of the requested ones and, when any requested scope is an API's
-	// (any but `offline_access`), hold at least one of those; anything else is refused with 400
-	// (`flow.consent_scopes_invalid`) and the step stays. To grant nothing, `deny`. The code is issued for
-	// the granted scopes only, and the token response's `scope` names them (RFC 6749 §3.3). An `accept`
-	// without `fields.scopes` is refused the same way when any requested scope is an API's: the user
-	// chooses those. For a request that asks for no API scope it grants the scopes marked `selected`.
-	//
-	// What the client shows. Who asks (`client.name`), who says so (`client.document_host`, for a client
-	// nobody registered), where the answer goes (`client.redirect_host`, which tells a client from another
-	// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and the
-	// `scopes` as choices: grouped by their `group`, with what each lets the client do (`access`), ticked
-	// to start when `selected`, and `offline_access` as a choice of its own to stay connected. Reading
-	// starts ticked, changing and deleting take a deliberate tick. The name is the client's own text: show
-	// it as text, never as markup.
-	Consent OptFlowStepConsent `json:"consent"`
-}
-
-// GetName returns the value of Name.
-func (s *FlowStep) GetName() string {
-	return s.Name
-}
-
-// GetTexts returns the value of Texts.
-func (s *FlowStep) GetTexts() OptStepTexts {
-	return s.Texts
-}
-
-// GetPurpose returns the value of Purpose.
-func (s *FlowStep) GetPurpose() OptFlowStepPurpose {
-	return s.Purpose
-}
-
-// GetNotice returns the value of Notice.
-func (s *FlowStep) GetNotice() OptNilString {
-	return s.Notice
-}
-
-// GetError returns the value of Error.
-func (s *FlowStep) GetError() OptNilString {
-	return s.Error
-}
-
-// GetComplete returns the value of Complete.
-func (s *FlowStep) GetComplete() OptFlowStepComplete {
-	return s.Complete
-}
-
-// GetRedirectURL returns the value of RedirectURL.
-func (s *FlowStep) GetRedirectURL() OptURI {
-	return s.RedirectURL
-}
-
-// GetFields returns the value of Fields.
-func (s *FlowStep) GetFields() []Field {
-	return s.Fields
-}
-
-// GetIdentifier returns the value of Identifier.
-func (s *FlowStep) GetIdentifier() OptFlowStepIdentifier {
-	return s.Identifier
-}
-
-// GetActions returns the value of Actions.
-func (s *FlowStep) GetActions() []FlowStepAction {
-	return s.Actions
-}
-
-// GetGates returns the value of Gates.
-func (s *FlowStep) GetGates() FlowStepGates {
-	return s.Gates
-}
-
-// GetSSOProviders returns the value of SSOProviders.
-func (s *FlowStep) GetSSOProviders() []SSOProvider {
-	return s.SSOProviders
-}
-
-// GetSSOHint returns the value of SSOHint.
-func (s *FlowStep) GetSSOHint() OptString {
-	return s.SSOHint
-}
-
-// GetChallenge returns the value of Challenge.
-func (s *FlowStep) GetChallenge() OptFlowStepChallenge {
-	return s.Challenge
-}
-
-// GetConsent returns the value of Consent.
-func (s *FlowStep) GetConsent() OptFlowStepConsent {
-	return s.Consent
-}
-
-// SetName sets the value of Name.
-func (s *FlowStep) SetName(val string) {
-	s.Name = val
-}
-
-// SetTexts sets the value of Texts.
-func (s *FlowStep) SetTexts(val OptStepTexts) {
-	s.Texts = val
-}
-
-// SetPurpose sets the value of Purpose.
-func (s *FlowStep) SetPurpose(val OptFlowStepPurpose) {
-	s.Purpose = val
-}
-
-// SetNotice sets the value of Notice.
-func (s *FlowStep) SetNotice(val OptNilString) {
-	s.Notice = val
-}
-
-// SetError sets the value of Error.
-func (s *FlowStep) SetError(val OptNilString) {
-	s.Error = val
-}
-
-// SetComplete sets the value of Complete.
-func (s *FlowStep) SetComplete(val OptFlowStepComplete) {
-	s.Complete = val
-}
-
-// SetRedirectURL sets the value of RedirectURL.
-func (s *FlowStep) SetRedirectURL(val OptURI) {
-	s.RedirectURL = val
-}
-
-// SetFields sets the value of Fields.
-func (s *FlowStep) SetFields(val []Field) {
-	s.Fields = val
-}
-
-// SetIdentifier sets the value of Identifier.
-func (s *FlowStep) SetIdentifier(val OptFlowStepIdentifier) {
-	s.Identifier = val
-}
-
-// SetActions sets the value of Actions.
-func (s *FlowStep) SetActions(val []FlowStepAction) {
-	s.Actions = val
-}
-
-// SetGates sets the value of Gates.
-func (s *FlowStep) SetGates(val FlowStepGates) {
-	s.Gates = val
-}
-
-// SetSSOProviders sets the value of SSOProviders.
-func (s *FlowStep) SetSSOProviders(val []SSOProvider) {
-	s.SSOProviders = val
-}
-
-// SetSSOHint sets the value of SSOHint.
-func (s *FlowStep) SetSSOHint(val OptString) {
-	s.SSOHint = val
-}
-
-// SetChallenge sets the value of Challenge.
-func (s *FlowStep) SetChallenge(val OptFlowStepChallenge) {
-	s.Challenge = val
-}
-
-// SetConsent sets the value of Consent.
-func (s *FlowStep) SetConsent(val OptFlowStepConsent) {
-	s.Consent = val
-}
-
-// An action the server offers on a runtime step. Every declared action of the definition's step
-// appears here, plus the server-injected `back` whenever returning to the previous step is possible.
-// Ref: #
-type FlowStepAction struct {
-	// Action identifier. Sent back in the submit request as `action`.
-	Name string `json:"name"`
-	// How the client should treat the action:
-	//
-	//  - `submit`: collect the step's fields and submit.
-	//  - `passkey`: run a WebAuthn assertion, then submit the result.
-	//  - `passkey_register`: run a WebAuthn registration, then submit the result.
-	//  - `navigate`: submit without collecting fields; pure routing.
-	//  - `back`: return the user to the previous step. Server-injected, never declared in a flow
-	//    definition.
-	Kind FlowStepActionKind `json:"kind"`
-	// Marks this as the default/primary action. The runtime template uses this hint to choose visual
-	// emphasis.
-	Primary OptBool `json:"primary"`
-	// Localization key for the action's label, resolved client-side from a locale dictionary.
-	TextKey OptString `json:"text_key"`
-}
-
-// GetName returns the value of Name.
-func (s *FlowStepAction) GetName() string {
-	return s.Name
-}
-
-// GetKind returns the value of Kind.
-func (s *FlowStepAction) GetKind() FlowStepActionKind {
-	return s.Kind
-}
-
-// GetPrimary returns the value of Primary.
-func (s *FlowStepAction) GetPrimary() OptBool {
-	return s.Primary
-}
-
-// GetTextKey returns the value of TextKey.
-func (s *FlowStepAction) GetTextKey() OptString {
-	return s.TextKey
-}
-
-// SetName sets the value of Name.
-func (s *FlowStepAction) SetName(val string) {
-	s.Name = val
-}
-
-// SetKind sets the value of Kind.
-func (s *FlowStepAction) SetKind(val FlowStepActionKind) {
-	s.Kind = val
-}
-
-// SetPrimary sets the value of Primary.
-func (s *FlowStepAction) SetPrimary(val OptBool) {
-	s.Primary = val
-}
-
-// SetTextKey sets the value of TextKey.
-func (s *FlowStepAction) SetTextKey(val OptString) {
-	s.TextKey = val
-}
-
-// How the client should treat the action:
-//
-//   - `submit`: collect the step's fields and submit.
-//   - `passkey`: run a WebAuthn assertion, then submit the result.
-//   - `passkey_register`: run a WebAuthn registration, then submit the result.
-//   - `navigate`: submit without collecting fields; pure routing.
-//   - `back`: return the user to the previous step. Server-injected, never declared in a flow
-//     definition.
-type FlowStepActionKind string
-
-const (
-	FlowStepActionKindSubmit          FlowStepActionKind = "submit"
-	FlowStepActionKindPasskey         FlowStepActionKind = "passkey"
-	FlowStepActionKindPasskeyRegister FlowStepActionKind = "passkey_register"
-	FlowStepActionKindNavigate        FlowStepActionKind = "navigate"
-	FlowStepActionKindBack            FlowStepActionKind = "back"
-)
-
-// AllValues returns all FlowStepActionKind values.
-func (FlowStepActionKind) AllValues() []FlowStepActionKind {
-	return []FlowStepActionKind{
-		FlowStepActionKindSubmit,
-		FlowStepActionKindPasskey,
-		FlowStepActionKindPasskeyRegister,
-		FlowStepActionKindNavigate,
-		FlowStepActionKindBack,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FlowStepActionKind) MarshalText() ([]byte, error) {
-	switch s {
-	case FlowStepActionKindSubmit:
-		return []byte(s), nil
-	case FlowStepActionKindPasskey:
-		return []byte(s), nil
-	case FlowStepActionKindPasskeyRegister:
-		return []byte(s), nil
-	case FlowStepActionKindNavigate:
-		return []byte(s), nil
-	case FlowStepActionKindBack:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FlowStepActionKind) UnmarshalText(data []byte) error {
-	switch FlowStepActionKind(data) {
-	case FlowStepActionKindSubmit:
-		*s = FlowStepActionKindSubmit
-		return nil
-	case FlowStepActionKindPasskey:
-		*s = FlowStepActionKindPasskey
-		return nil
-	case FlowStepActionKindPasskeyRegister:
-		*s = FlowStepActionKindPasskeyRegister
-		return nil
-	case FlowStepActionKindNavigate:
-		*s = FlowStepActionKindNavigate
-		return nil
-	case FlowStepActionKindBack:
-		*s = FlowStepActionKindBack
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// A pending authentication challenge issued by the server. Present when the server has issued a
-// challenge through an authentication attempt (`auth_attempts`), for example after the user submits
-// `action: "passkey"`. The `<zl-passkey>` component reads this and triggers the appropriate WebAuthn
-// ceremony.
-//
-// The challenge is NOT present on the initial step. It appears only after the user explicitly selects
-// a ceremony-based action.
-type FlowStepChallenge struct {
-	// Challenge method. Determines which component handles the ceremony.
-	Method OptFlowStepChallengeMethod `json:"method"`
-	// Server-side challenge identifier. Included in the proof submission so the server can match the
-	// response to the original challenge.
-	ChallengeID OptString `json:"challenge_id"`
-	// Protocol-specific challenge options. For passkey, this is the `PublicKeyCredentialRequestOptions`
-	// (authenticate) or `PublicKeyCredentialCreationOptions` (register). Passed directly to the browser's
-	// `navigator.credentials` API.
-	Options OptFlowStepChallengeOptions `json:"options"`
-}
-
-// GetMethod returns the value of Method.
-func (s *FlowStepChallenge) GetMethod() OptFlowStepChallengeMethod {
-	return s.Method
-}
-
-// GetChallengeID returns the value of ChallengeID.
-func (s *FlowStepChallenge) GetChallengeID() OptString {
-	return s.ChallengeID
-}
-
-// GetOptions returns the value of Options.
-func (s *FlowStepChallenge) GetOptions() OptFlowStepChallengeOptions {
-	return s.Options
-}
-
-// SetMethod sets the value of Method.
-func (s *FlowStepChallenge) SetMethod(val OptFlowStepChallengeMethod) {
-	s.Method = val
-}
-
-// SetChallengeID sets the value of ChallengeID.
-func (s *FlowStepChallenge) SetChallengeID(val OptString) {
-	s.ChallengeID = val
-}
-
-// SetOptions sets the value of Options.
-func (s *FlowStepChallenge) SetOptions(val OptFlowStepChallengeOptions) {
-	s.Options = val
-}
-
-// Challenge method. Determines which component handles the ceremony.
-type FlowStepChallengeMethod string
-
-const (
-	FlowStepChallengeMethodPasskey         FlowStepChallengeMethod = "passkey"
-	FlowStepChallengeMethodPasskeyRegister FlowStepChallengeMethod = "passkey_register"
-)
-
-// AllValues returns all FlowStepChallengeMethod values.
-func (FlowStepChallengeMethod) AllValues() []FlowStepChallengeMethod {
-	return []FlowStepChallengeMethod{
-		FlowStepChallengeMethodPasskey,
-		FlowStepChallengeMethodPasskeyRegister,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FlowStepChallengeMethod) MarshalText() ([]byte, error) {
-	switch s {
-	case FlowStepChallengeMethodPasskey:
-		return []byte(s), nil
-	case FlowStepChallengeMethodPasskeyRegister:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FlowStepChallengeMethod) UnmarshalText(data []byte) error {
-	switch FlowStepChallengeMethod(data) {
-	case FlowStepChallengeMethodPasskey:
-		*s = FlowStepChallengeMethodPasskey
-		return nil
-	case FlowStepChallengeMethodPasskeyRegister:
-		*s = FlowStepChallengeMethodPasskeyRegister
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Protocol-specific challenge options. For passkey, this is the `PublicKeyCredentialRequestOptions`
-// (authenticate) or `PublicKeyCredentialCreationOptions` (register). Passed directly to the browser's
-// `navigator.credentials` API.
-type FlowStepChallengeOptions map[string]jx.Raw
-
-func (s *FlowStepChallengeOptions) init() FlowStepChallengeOptions {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Present only on terminal steps. Tells the frontend what to do:
-//
-//   - redirect: navigate to redirect_uri immediately (OIDC/SAML done)
-//   - show: render the step as a success screen, such as registration confirmed
-type FlowStepComplete string
-
-const (
-	FlowStepCompleteRedirect FlowStepComplete = "redirect"
-	FlowStepCompleteShow     FlowStepComplete = "show"
-)
-
-// AllValues returns all FlowStepComplete values.
-func (FlowStepComplete) AllValues() []FlowStepComplete {
-	return []FlowStepComplete{
-		FlowStepCompleteRedirect,
-		FlowStepCompleteShow,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FlowStepComplete) MarshalText() ([]byte, error) {
-	switch s {
-	case FlowStepCompleteRedirect:
-		return []byte(s), nil
-	case FlowStepCompleteShow:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FlowStepComplete) UnmarshalText(data []byte) error {
-	switch FlowStepComplete(data) {
-	case FlowStepCompleteRedirect:
-		*s = FlowStepCompleteRedirect
-		return nil
-	case FlowStepCompleteShow:
-		*s = FlowStepCompleteShow
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// What the user is asked to agree to. Present only on the `consent` step, which the server inserts
-// into a flow that answers an OAuth authorization request (`auth_request_id`) from a client that is
-// not the project's own, after the user has signed in and before the client gets its answer. No flow
-// definition holds this step, and none can remove it.
-//
-// The step has two actions, both of kind `submit`: `accept` continues to the client with an
-// authorization code, and `deny` returns to the client with `error=access_denied`. Either way the flow
-// ends in a `redirect`.
-//
-// The user chooses the scopes. `accept` names the scopes the user grants in `fields.scopes`, a list of
-// `scopes[].name`. They must be some of the requested ones and, when any requested scope is an API's
-// (any but `offline_access`), hold at least one of those; anything else is refused with 400
-// (`flow.consent_scopes_invalid`) and the step stays. To grant nothing, `deny`. The code is issued for
-// the granted scopes only, and the token response's `scope` names them (RFC 6749 §3.3). An `accept`
-// without `fields.scopes` is refused the same way when any requested scope is an API's: the user
-// chooses those. For a request that asks for no API scope it grants the scopes marked `selected`.
-//
-// What the client shows. Who asks (`client.name`), who says so (`client.document_host`, for a client
-// nobody registered), where the answer goes (`client.redirect_host`, which tells a client from another
-// one that took its name), a warning when `client.loopback` is set, what for (`resource`), and the
-// `scopes` as choices: grouped by their `group`, with what each lets the client do (`access`), ticked
-// to start when `selected`, and `offline_access` as a choice of its own to stay connected. Reading
-// starts ticked, changing and deleting take a deliberate tick. The name is the client's own text: show
-// it as text, never as markup.
-type FlowStepConsent struct {
-	// The OAuth client that asks.
-	Client FlowStepConsentClient `json:"client"`
-	// The API the client asks a token for, by its identifier (RFC 8707). Absent when the request names
-	// none: the token is then for the client itself.
-	Resource OptString `json:"resource"`
-	// The scopes the client asks for, in the request's order.
-	Scopes []FlowStepConsentScopesItem `json:"scopes"`
-}
-
-// GetClient returns the value of Client.
-func (s *FlowStepConsent) GetClient() FlowStepConsentClient {
-	return s.Client
-}
-
-// GetResource returns the value of Resource.
-func (s *FlowStepConsent) GetResource() OptString {
-	return s.Resource
-}
-
-// GetScopes returns the value of Scopes.
-func (s *FlowStepConsent) GetScopes() []FlowStepConsentScopesItem {
-	return s.Scopes
-}
-
-// SetClient sets the value of Client.
-func (s *FlowStepConsent) SetClient(val FlowStepConsentClient) {
-	s.Client = val
-}
-
-// SetResource sets the value of Resource.
-func (s *FlowStepConsent) SetResource(val OptString) {
-	s.Resource = val
-}
-
-// SetScopes sets the value of Scopes.
-func (s *FlowStepConsent) SetScopes(val []FlowStepConsentScopesItem) {
-	s.Scopes = val
-}
-
-// The OAuth client that asks.
-type FlowStepConsentClient struct {
-	// The client's `client_id`.
-	ClientID string `json:"client_id"`
-	// The name of the client's application.
-	Name string `json:"name"`
-	// Host, and port when it has one, of the redirect URI the answer goes to.
-	RedirectHost string `json:"redirect_host"`
-	// Host, and port when it has one, that serves the client's metadata document: the one party that
-	// vouches for `name`. Present only for a client that nobody registered with the project and that
-	// identifies itself by the URL of that document (its `client_id`).
-	DocumentHost OptString `json:"document_host"`
-	// `true` when the answer goes to a loopback address of the user's device and the client holds no
-	// secret. Any program on that device can then present this client's name and receive the answer, so
-	// warn the user to allow only a sign-in they started themselves. Absent otherwise.
-	Loopback OptBool `json:"loopback"`
-}
-
-// GetClientID returns the value of ClientID.
-func (s *FlowStepConsentClient) GetClientID() string {
-	return s.ClientID
-}
-
-// GetName returns the value of Name.
-func (s *FlowStepConsentClient) GetName() string {
-	return s.Name
-}
-
-// GetRedirectHost returns the value of RedirectHost.
-func (s *FlowStepConsentClient) GetRedirectHost() string {
-	return s.RedirectHost
-}
-
-// GetDocumentHost returns the value of DocumentHost.
-func (s *FlowStepConsentClient) GetDocumentHost() OptString {
-	return s.DocumentHost
-}
-
-// GetLoopback returns the value of Loopback.
-func (s *FlowStepConsentClient) GetLoopback() OptBool {
-	return s.Loopback
-}
-
-// SetClientID sets the value of ClientID.
-func (s *FlowStepConsentClient) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetName sets the value of Name.
-func (s *FlowStepConsentClient) SetName(val string) {
-	s.Name = val
-}
-
-// SetRedirectHost sets the value of RedirectHost.
-func (s *FlowStepConsentClient) SetRedirectHost(val string) {
-	s.RedirectHost = val
-}
-
-// SetDocumentHost sets the value of DocumentHost.
-func (s *FlowStepConsentClient) SetDocumentHost(val OptString) {
-	s.DocumentHost = val
-}
-
-// SetLoopback sets the value of Loopback.
-func (s *FlowStepConsentClient) SetLoopback(val OptBool) {
-	s.Loopback = val
-}
-
-type FlowStepConsentScopesItem struct {
-	// The scope, as the token will carry it.
-	Name string `json:"name"`
-	// The group the user's choice shows the scope in: the part of `name` before its verb (`user` for
-	// `user.read`). The group's name is the localization key `consent.group.<group>`, resolved client-side
-	// like `text_key`; a client with no text for it shows `group`. Absent for `offline_access`.
-	Group OptString `json:"group"`
-	// What the scope lets the client do, by its name: `read` for a name ending in `.read`, `delete` for
-	// one ending in `.delete`, `change` for any other verb (`write`, `create`, `set_password` …).
-	// `offline` is `offline_access`, which keeps the client connected with a refresh token and reaches no
-	// API on its own.
-	Access FlowStepConsentScopesItemAccess `json:"access"`
-	// Whether the choice starts ticked: `true` for `read` and `offline`, `false` for `change` and
-	// `delete`.
-	Selected bool `json:"selected"`
-	// Localization key for the scope's line, resolved client-side from a locale dictionary:
-	// `consent.scope.<name>`. A client with no text for the key shows `name`.
-	TextKey string `json:"text_key"`
-}
-
-// GetName returns the value of Name.
-func (s *FlowStepConsentScopesItem) GetName() string {
-	return s.Name
-}
-
-// GetGroup returns the value of Group.
-func (s *FlowStepConsentScopesItem) GetGroup() OptString {
-	return s.Group
-}
-
-// GetAccess returns the value of Access.
-func (s *FlowStepConsentScopesItem) GetAccess() FlowStepConsentScopesItemAccess {
-	return s.Access
-}
-
-// GetSelected returns the value of Selected.
-func (s *FlowStepConsentScopesItem) GetSelected() bool {
-	return s.Selected
-}
-
-// GetTextKey returns the value of TextKey.
-func (s *FlowStepConsentScopesItem) GetTextKey() string {
-	return s.TextKey
-}
-
-// SetName sets the value of Name.
-func (s *FlowStepConsentScopesItem) SetName(val string) {
-	s.Name = val
-}
-
-// SetGroup sets the value of Group.
-func (s *FlowStepConsentScopesItem) SetGroup(val OptString) {
-	s.Group = val
-}
-
-// SetAccess sets the value of Access.
-func (s *FlowStepConsentScopesItem) SetAccess(val FlowStepConsentScopesItemAccess) {
-	s.Access = val
-}
-
-// SetSelected sets the value of Selected.
-func (s *FlowStepConsentScopesItem) SetSelected(val bool) {
-	s.Selected = val
-}
-
-// SetTextKey sets the value of TextKey.
-func (s *FlowStepConsentScopesItem) SetTextKey(val string) {
-	s.TextKey = val
-}
-
-// What the scope lets the client do, by its name: `read` for a name ending in `.read`, `delete` for
-// one ending in `.delete`, `change` for any other verb (`write`, `create`, `set_password` …).
-// `offline` is `offline_access`, which keeps the client connected with a refresh token and reaches no
-// API on its own.
-type FlowStepConsentScopesItemAccess string
-
-const (
-	FlowStepConsentScopesItemAccessRead    FlowStepConsentScopesItemAccess = "read"
-	FlowStepConsentScopesItemAccessChange  FlowStepConsentScopesItemAccess = "change"
-	FlowStepConsentScopesItemAccessDelete  FlowStepConsentScopesItemAccess = "delete"
-	FlowStepConsentScopesItemAccessOffline FlowStepConsentScopesItemAccess = "offline"
-)
-
-// AllValues returns all FlowStepConsentScopesItemAccess values.
-func (FlowStepConsentScopesItemAccess) AllValues() []FlowStepConsentScopesItemAccess {
-	return []FlowStepConsentScopesItemAccess{
-		FlowStepConsentScopesItemAccessRead,
-		FlowStepConsentScopesItemAccessChange,
-		FlowStepConsentScopesItemAccessDelete,
-		FlowStepConsentScopesItemAccessOffline,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FlowStepConsentScopesItemAccess) MarshalText() ([]byte, error) {
-	switch s {
-	case FlowStepConsentScopesItemAccessRead:
-		return []byte(s), nil
-	case FlowStepConsentScopesItemAccessChange:
-		return []byte(s), nil
-	case FlowStepConsentScopesItemAccessDelete:
-		return []byte(s), nil
-	case FlowStepConsentScopesItemAccessOffline:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FlowStepConsentScopesItemAccess) UnmarshalText(data []byte) error {
-	switch FlowStepConsentScopesItemAccess(data) {
-	case FlowStepConsentScopesItemAccessRead:
-		*s = FlowStepConsentScopesItemAccessRead
-		return nil
-	case FlowStepConsentScopesItemAccessChange:
-		*s = FlowStepConsentScopesItemAccessChange
-		return nil
-	case FlowStepConsentScopesItemAccessDelete:
-		*s = FlowStepConsentScopesItemAccessDelete
-		return nil
-	case FlowStepConsentScopesItemAccessOffline:
-		*s = FlowStepConsentScopesItemAccessOffline
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Security gates, the security checks that must be satisfied before the step can be submitted. The
-// server injects gates dynamically based on policy, even if they are not declared in the flow
-// definition.
-type FlowStepGates map[string]RuntimeGate
-
-func (s *FlowStepGates) init() FlowStepGates {
-	m := *s
-	if m == nil {
-		m = map[string]RuntimeGate{}
-		*s = m
-	}
-	return m
-}
-
-// The user's identifier, collected on an earlier step, for this step's form to carry alongside the
-// password. Present only when the step collects a password and does not itself collect the identifier:
-// a step that collects the identifier carries it in `fields` instead, and needs nothing here.
-//
-// A password manager saves an identifier and a password as one credential, and reads both from the
-// same form. A step that collects only the password leaves it nothing to pair with, so the server
-// hands the identifier back here.
-//
-// What the client does with it. Add one input to the same form element as the password, carrying
-// `value` and `autocomplete` as given, and:
-//
-//   - with no `name`: a control without a name is never submitted, so the form data stays exactly the
-//     step's `fields`. That is what keeps this input from reaching the server as an unknown field,
-//     whether the client builds its submission from `fields` or from whatever the form contains;
-//   - read-only: the server already resolved the user from this value, so a changed one would not
-//     change who is signing in;
-//   - hidden from view: the user supplied it on the previous step and is not being asked for it again.
-//     Prefer hiding a real input with CSS over `type="hidden"`: a manager looks for a credential-shaped
-//     control, and a hidden-typed input is easy to skip.
-//
-// The client may also show it as the account being signed in to, next to a way to change it (the
-// step's `back` action, which returns to the step that collects the identifier). Do not build other
-// text from it; `texts.description_key` is the place for that.
-type FlowStepIdentifier struct {
-	// The identifier the user supplied. Use it as the input's `value`, verbatim. After an identity
-	// provider's sign-in collided with an existing account, it is the address that provider verified; an
-	// address the provider did not verify is not sent unless the user typed it.
-	Value string `json:"value"`
-	// Value for the input's HTML `autocomplete` attribute, used verbatim. `username` is the token that
-	// pairs an identifier with a password in the same form.
-	Autocomplete string `json:"autocomplete"`
-}
-
-// GetValue returns the value of Value.
-func (s *FlowStepIdentifier) GetValue() string {
-	return s.Value
-}
-
-// GetAutocomplete returns the value of Autocomplete.
-func (s *FlowStepIdentifier) GetAutocomplete() string {
-	return s.Autocomplete
-}
-
-// SetValue sets the value of Value.
-func (s *FlowStepIdentifier) SetValue(val string) {
-	s.Value = val
-}
-
-// SetAutocomplete sets the value of Autocomplete.
-func (s *FlowStepIdentifier) SetAutocomplete(val string) {
-	s.Autocomplete = val
-}
-
-// What the flow does on this step. A login moves between `login` and `register` by itself: an
-// identifier with no account continues as a sign-up, and one with an account continues a sign-up as a
-// sign-in. A page that titles the login itself follows this value rather than the step's `name`, which
-// the flow definition chooses.
-type FlowStepPurpose string
-
-const (
-	FlowStepPurposeLogin       FlowStepPurpose = "login"
-	FlowStepPurposeRegister    FlowStepPurpose = "register"
-	FlowStepPurposeRecovery    FlowStepPurpose = "recovery"
-	FlowStepPurposeProfiling   FlowStepPurpose = "profiling"
-	FlowStepPurposeReauth      FlowStepPurpose = "reauth"
-	FlowStepPurposeLinkAccount FlowStepPurpose = "link_account"
-)
-
-// AllValues returns all FlowStepPurpose values.
-func (FlowStepPurpose) AllValues() []FlowStepPurpose {
-	return []FlowStepPurpose{
-		FlowStepPurposeLogin,
-		FlowStepPurposeRegister,
-		FlowStepPurposeRecovery,
-		FlowStepPurposeProfiling,
-		FlowStepPurposeReauth,
-		FlowStepPurposeLinkAccount,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FlowStepPurpose) MarshalText() ([]byte, error) {
-	switch s {
-	case FlowStepPurposeLogin:
-		return []byte(s), nil
-	case FlowStepPurposeRegister:
-		return []byte(s), nil
-	case FlowStepPurposeRecovery:
-		return []byte(s), nil
-	case FlowStepPurposeProfiling:
-		return []byte(s), nil
-	case FlowStepPurposeReauth:
-		return []byte(s), nil
-	case FlowStepPurposeLinkAccount:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FlowStepPurpose) UnmarshalText(data []byte) error {
-	switch FlowStepPurpose(data) {
-	case FlowStepPurposeLogin:
-		*s = FlowStepPurposeLogin
-		return nil
-	case FlowStepPurposeRegister:
-		*s = FlowStepPurposeRegister
-		return nil
-	case FlowStepPurposeRecovery:
-		*s = FlowStepPurposeRecovery
-		return nil
-	case FlowStepPurposeProfiling:
-		*s = FlowStepPurposeProfiling
-		return nil
-	case FlowStepPurposeReauth:
-		*s = FlowStepPurposeReauth
-		return nil
-	case FlowStepPurposeLinkAccount:
-		*s = FlowStepPurposeLinkAccount
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The request body for submitting the current step of a flow.
-// Ref: #
-type FlowSubmitRequest struct {
-	// Reserved for future rotation. The flow's sealed `_zflow_{flow_id}` cookie carries the flow state
-	// today.
-	SessionToken OptString `json:"session_token"`
-	// Which action to take. Must be a key from the step's `actions` dictionary:
-	//
-	//  - A regular action (for example "submit", "register" or "back")
-	//  - The reserved value "sso", which triggers an SSO redirect (requires `sso_provider_id`)
-	//
-	// A name the current step does not declare is refused with 400 (`flow.invalid_action`). That includes
-	// the outcome names the server routes on its own (`user_not_found`, `user_already_exists`,
-	// `sso_user_not_found`, `sso_authenticated`), which are never actions.
-	Action string `json:"action"`
-	// User input values. Keys match field names from the step's `fields` dictionary. On the `consent`
-	// step, `accept` takes `scopes`: the list of scope names the user grants (see the step's `consent`).
-	Fields OptFlowSubmitRequestFields `json:"fields"`
-	// Solutions for security gates. Keys match gate names from the step's `gates` dictionary. For sign-up,
-	// the login component solves the built-in challenge with Web Crypto and submits its JSON proof under
-	// `signup_pow`: with the password for a password sign-up, and with `challenge_response` for a passkey
-	// registration that creates the user.
-	GateProofs OptFlowSubmitRequestGateProofs `json:"gate_proofs"`
-	// Response to a pending challenge on the step. Required when the step has a `challenge` property (for
-	// example, after submitting a passkey action). The `<zl-passkey>` component populates this after the
-	// WebAuthn ceremony.
-	ChallengeResponse OptFlowSubmitRequestChallengeResponse `json:"challenge_response"`
-	// ID of the selected SSO provider (from `sso_providers[].id`). Required when `action` is "sso".
-	SSOProviderID OptString `json:"sso_provider_id"`
-	// The page hosting the login component, where the flow resumes after an external sign-in: the callback
-	// sends the browser here unchanged, and the page loads `GET /flows/{flow_id}` to render the next step.
-	// The client puts the flow ID in it; the login component reads `?flow=<id>` on the reload. Required
-	// when `action` is "sso". Optional on any other action, where the server reads it only after the flow
-	// sent the user to a provider (see External sign-in on the submit operation). An absolute URL; the
-	// server parses it and keeps a fragment, so a hash-routed page returns to its route. Its origin must
-	// equal the request origin; with action "sso" any other origin is rejected and no sign-in is started,
-	// and with another action the value is ignored.
-	ReturnTarget OptString `json:"return_target"`
-}
-
-// GetSessionToken returns the value of SessionToken.
-func (s *FlowSubmitRequest) GetSessionToken() OptString {
-	return s.SessionToken
-}
-
-// GetAction returns the value of Action.
-func (s *FlowSubmitRequest) GetAction() string {
-	return s.Action
-}
-
-// GetFields returns the value of Fields.
-func (s *FlowSubmitRequest) GetFields() OptFlowSubmitRequestFields {
-	return s.Fields
-}
-
-// GetGateProofs returns the value of GateProofs.
-func (s *FlowSubmitRequest) GetGateProofs() OptFlowSubmitRequestGateProofs {
-	return s.GateProofs
-}
-
-// GetChallengeResponse returns the value of ChallengeResponse.
-func (s *FlowSubmitRequest) GetChallengeResponse() OptFlowSubmitRequestChallengeResponse {
-	return s.ChallengeResponse
-}
-
-// GetSSOProviderID returns the value of SSOProviderID.
-func (s *FlowSubmitRequest) GetSSOProviderID() OptString {
-	return s.SSOProviderID
-}
-
-// GetReturnTarget returns the value of ReturnTarget.
-func (s *FlowSubmitRequest) GetReturnTarget() OptString {
-	return s.ReturnTarget
-}
-
-// SetSessionToken sets the value of SessionToken.
-func (s *FlowSubmitRequest) SetSessionToken(val OptString) {
-	s.SessionToken = val
-}
-
-// SetAction sets the value of Action.
-func (s *FlowSubmitRequest) SetAction(val string) {
-	s.Action = val
-}
-
-// SetFields sets the value of Fields.
-func (s *FlowSubmitRequest) SetFields(val OptFlowSubmitRequestFields) {
-	s.Fields = val
-}
-
-// SetGateProofs sets the value of GateProofs.
-func (s *FlowSubmitRequest) SetGateProofs(val OptFlowSubmitRequestGateProofs) {
-	s.GateProofs = val
-}
-
-// SetChallengeResponse sets the value of ChallengeResponse.
-func (s *FlowSubmitRequest) SetChallengeResponse(val OptFlowSubmitRequestChallengeResponse) {
-	s.ChallengeResponse = val
-}
-
-// SetSSOProviderID sets the value of SSOProviderID.
-func (s *FlowSubmitRequest) SetSSOProviderID(val OptString) {
-	s.SSOProviderID = val
-}
-
-// SetReturnTarget sets the value of ReturnTarget.
-func (s *FlowSubmitRequest) SetReturnTarget(val OptString) {
-	s.ReturnTarget = val
-}
-
-// Response to a pending challenge on the step. Required when the step has a `challenge` property (for
-// example, after submitting a passkey action). The `<zl-passkey>` component populates this after the
-// WebAuthn ceremony.
-type FlowSubmitRequestChallengeResponse struct {
-	// The challenge identifier from `step.challenge.challenge_id`. Matches the server-side challenge for
-	// verification.
-	ChallengeID OptString `json:"challenge_id"`
-	// Which authentication method this response is for, for example 'passkey'.
-	Method OptString `json:"method"`
-	// Method-specific proof payload. For passkeys, this is the WebAuthn JSON serialization of
-	// PublicKeyCredential.
-	Proof OptFlowSubmitRequestChallengeResponseProof `json:"proof"`
-}
-
-// GetChallengeID returns the value of ChallengeID.
-func (s *FlowSubmitRequestChallengeResponse) GetChallengeID() OptString {
-	return s.ChallengeID
-}
-
-// GetMethod returns the value of Method.
-func (s *FlowSubmitRequestChallengeResponse) GetMethod() OptString {
-	return s.Method
-}
-
-// GetProof returns the value of Proof.
-func (s *FlowSubmitRequestChallengeResponse) GetProof() OptFlowSubmitRequestChallengeResponseProof {
-	return s.Proof
-}
-
-// SetChallengeID sets the value of ChallengeID.
-func (s *FlowSubmitRequestChallengeResponse) SetChallengeID(val OptString) {
-	s.ChallengeID = val
-}
-
-// SetMethod sets the value of Method.
-func (s *FlowSubmitRequestChallengeResponse) SetMethod(val OptString) {
-	s.Method = val
-}
-
-// SetProof sets the value of Proof.
-func (s *FlowSubmitRequestChallengeResponse) SetProof(val OptFlowSubmitRequestChallengeResponseProof) {
-	s.Proof = val
-}
-
-// Method-specific proof payload. For passkeys, this is the WebAuthn JSON serialization of
-// PublicKeyCredential.
-type FlowSubmitRequestChallengeResponseProof map[string]jx.Raw
-
-func (s *FlowSubmitRequestChallengeResponseProof) init() FlowSubmitRequestChallengeResponseProof {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// User input values. Keys match field names from the step's `fields` dictionary. On the `consent`
-// step, `accept` takes `scopes`: the list of scope names the user grants (see the step's `consent`).
-type FlowSubmitRequestFields map[string]jx.Raw
-
-func (s *FlowSubmitRequestFields) init() FlowSubmitRequestFields {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Solutions for security gates. Keys match gate names from the step's `gates` dictionary. For sign-up,
-// the login component solves the built-in challenge with Web Crypto and submits its JSON proof under
-// `signup_pow`: with the password for a password sign-up, and with `challenge_response` for a passkey
-// registration that creates the user.
-type FlowSubmitRequestGateProofs map[string]string
-
-func (s *FlowSubmitRequestGateProofs) init() FlowSubmitRequestGateProofs {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// Why the server refused a flow request for now, told apart by `code`: it is hashing as many passwords
-// as it allows, or the flow spent its sign-up budget. `user.password_hashing_busy` carries a
-// `Retry-After` header with the seconds to wait. `flow.rate_limited` carries none: retry after a
-// minute.
-// Ref: #
-// FlowTooManyRequests represents sum type.
-type FlowTooManyRequests struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                    FlowTooManyRequestsType
-	UserPasswordHashingBusy UserPasswordHashingBusy
-	FlowRateLimited         FlowRateLimited
-}
-
-// FlowTooManyRequestsType is oneOf type of FlowTooManyRequests.
-type FlowTooManyRequestsType string
-
-// Possible values for FlowTooManyRequestsType.
-const (
-	UserPasswordHashingBusyFlowTooManyRequests FlowTooManyRequestsType = "user.password_hashing_busy"
-	FlowRateLimitedFlowTooManyRequests         FlowTooManyRequestsType = "flow.rate_limited"
-)
-
-// IsUserPasswordHashingBusy reports whether FlowTooManyRequests is UserPasswordHashingBusy.
-func (s FlowTooManyRequests) IsUserPasswordHashingBusy() bool {
-	return s.Type == UserPasswordHashingBusyFlowTooManyRequests
-}
-
-// IsFlowRateLimited reports whether FlowTooManyRequests is FlowRateLimited.
-func (s FlowTooManyRequests) IsFlowRateLimited() bool {
-	return s.Type == FlowRateLimitedFlowTooManyRequests
-}
-
-// SetUserPasswordHashingBusy sets FlowTooManyRequests to UserPasswordHashingBusy.
-func (s *FlowTooManyRequests) SetUserPasswordHashingBusy(v UserPasswordHashingBusy) {
-	s.Type = UserPasswordHashingBusyFlowTooManyRequests
-	s.UserPasswordHashingBusy = v
-}
-
-// GetUserPasswordHashingBusy returns UserPasswordHashingBusy and true boolean if FlowTooManyRequests is UserPasswordHashingBusy.
-func (s FlowTooManyRequests) GetUserPasswordHashingBusy() (v UserPasswordHashingBusy, ok bool) {
-	if !s.IsUserPasswordHashingBusy() {
-		return v, false
-	}
-	return s.UserPasswordHashingBusy, true
-}
-
-// NewUserPasswordHashingBusyFlowTooManyRequests returns new FlowTooManyRequests from UserPasswordHashingBusy.
-func NewUserPasswordHashingBusyFlowTooManyRequests(v UserPasswordHashingBusy) FlowTooManyRequests {
-	var s FlowTooManyRequests
-	s.SetUserPasswordHashingBusy(v)
-	return s
-}
-
-// SetFlowRateLimited sets FlowTooManyRequests to FlowRateLimited.
-func (s *FlowTooManyRequests) SetFlowRateLimited(v FlowRateLimited) {
-	s.Type = FlowRateLimitedFlowTooManyRequests
-	s.FlowRateLimited = v
-}
-
-// GetFlowRateLimited returns FlowRateLimited and true boolean if FlowTooManyRequests is FlowRateLimited.
-func (s FlowTooManyRequests) GetFlowRateLimited() (v FlowRateLimited, ok bool) {
-	if !s.IsFlowRateLimited() {
-		return v, false
-	}
-	return s.FlowRateLimited, true
-}
-
-// NewFlowRateLimitedFlowTooManyRequests returns new FlowTooManyRequests from FlowRateLimited.
-func NewFlowRateLimitedFlowTooManyRequests(v FlowRateLimited) FlowTooManyRequests {
-	var s FlowTooManyRequests
-	s.SetFlowRateLimited(v)
-	return s
-}
-
-// FlowTooManyRequestsHeaders wraps FlowTooManyRequests with response headers.
-type FlowTooManyRequestsHeaders struct {
-	RetryAfter OptInt
-	Response   FlowTooManyRequests
-}
-
-// GetRetryAfter returns the value of RetryAfter.
-func (s *FlowTooManyRequestsHeaders) GetRetryAfter() OptInt {
-	return s.RetryAfter
-}
-
-// GetResponse returns the value of Response.
-func (s *FlowTooManyRequestsHeaders) GetResponse() FlowTooManyRequests {
-	return s.Response
-}
-
-// SetRetryAfter sets the value of RetryAfter.
-func (s *FlowTooManyRequestsHeaders) SetRetryAfter(val OptInt) {
-	s.RetryAfter = val
-}
-
-// SetResponse sets the value of Response.
-func (s *FlowTooManyRequestsHeaders) SetResponse(val FlowTooManyRequests) {
-	s.Response = val
-}
-
-func (*FlowTooManyRequestsHeaders) getFlowStepRes()            {}
-func (*FlowTooManyRequestsHeaders) getPlatformFlowStepRes()    {}
-func (*FlowTooManyRequestsHeaders) submitFlowStepRes()         {}
-func (*FlowTooManyRequestsHeaders) submitPlatformFlowStepRes() {}
-
-// Merged schema.
-// Ref: #
-type FlowUnsupported struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowUnsupportedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowUnsupported) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowUnsupported) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowUnsupported) GetDetails() OptFlowUnsupportedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowUnsupported) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowUnsupported) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowUnsupported) SetDetails(val OptFlowUnsupportedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowUnsupportedDetails map[string]jx.Raw
-
-func (s *FlowUnsupportedDetails) init() FlowUnsupportedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
 // Merged schema.
 // Ref: #
 type FlowdefCreatedEvent struct {
@@ -52456,13 +48087,11 @@ type FlowdefCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -52567,11 +48196,6 @@ func (s *FlowdefCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *FlowdefCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *FlowdefCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -52687,11 +48311,6 @@ func (s *FlowdefCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *FlowdefCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *FlowdefCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -52947,13 +48566,11 @@ type FlowdefDeletedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -53058,11 +48675,6 @@ func (s *FlowdefDeletedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *FlowdefDeletedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *FlowdefDeletedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -53178,11 +48790,6 @@ func (s *FlowdefDeletedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *FlowdefDeletedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *FlowdefDeletedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -53395,220 +49002,8 @@ func (s *FlowdefDeletedEventDelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
-// Merged schema.
-// Ref: #
-type FlowdefInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowdefInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowdefInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowdefInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowdefInvalid) GetDetails() OptFlowdefInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowdefInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowdefInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowdefInvalid) SetDetails(val OptFlowdefInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowdefInvalidDetails map[string]jx.Raw
-
-func (s *FlowdefInvalidDetails) init() FlowdefInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowdefMissingID struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowdefMissingIDDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowdefMissingID) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowdefMissingID) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowdefMissingID) GetDetails() OptFlowdefMissingIDDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowdefMissingID) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowdefMissingID) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowdefMissingID) SetDetails(val OptFlowdefMissingIDDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowdefMissingIDDetails map[string]jx.Raw
-
-func (s *FlowdefMissingIDDetails) init() FlowdefMissingIDDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowdefMissingProjectID struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowdefMissingProjectIDDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowdefMissingProjectID) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowdefMissingProjectID) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowdefMissingProjectID) GetDetails() OptFlowdefMissingProjectIDDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowdefMissingProjectID) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowdefMissingProjectID) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowdefMissingProjectID) SetDetails(val OptFlowdefMissingProjectIDDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowdefMissingProjectIDDetails map[string]jx.Raw
-
-func (s *FlowdefMissingProjectIDDetails) init() FlowdefMissingProjectIDDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowdefNotFound struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowdefNotFoundDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowdefNotFound) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowdefNotFound) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowdefNotFound) GetDetails() OptFlowdefNotFoundDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowdefNotFound) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowdefNotFound) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowdefNotFound) SetDetails(val OptFlowdefNotFoundDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowdefNotFoundDetails map[string]jx.Raw
-
-func (s *FlowdefNotFoundDetails) init() FlowdefNotFoundDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Payload for `flowdef.created`: the fields of the created flow definition revision, without its
-// steps. The retired `flowdef.updated` event carries the changed fields in the same shape.
+// Payload of the retired `flowdef.created` and `flowdef.updated` events: the fields of the flow
+// definition that were set or changed, without its steps.
 // Ref: #
 type FlowdefPayload struct {
 	Name       OptString                 `json:"name"`
@@ -53695,218 +49090,6 @@ func (s *FlowdefPayloadPurposes) init() FlowdefPayloadPurposes {
 
 // Merged schema.
 // Ref: #
-type FlowdefPermissionDenied struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowdefPermissionDeniedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowdefPermissionDenied) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowdefPermissionDenied) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowdefPermissionDenied) GetDetails() OptFlowdefPermissionDeniedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowdefPermissionDenied) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowdefPermissionDenied) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowdefPermissionDenied) SetDetails(val OptFlowdefPermissionDeniedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowdefPermissionDeniedDetails map[string]jx.Raw
-
-func (s *FlowdefPermissionDeniedDetails) init() FlowdefPermissionDeniedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowdefPurposeMismatch struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowdefPurposeMismatchDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowdefPurposeMismatch) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowdefPurposeMismatch) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowdefPurposeMismatch) GetDetails() OptFlowdefPurposeMismatchDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowdefPurposeMismatch) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowdefPurposeMismatch) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowdefPurposeMismatch) SetDetails(val OptFlowdefPurposeMismatchDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowdefPurposeMismatchDetails map[string]jx.Raw
-
-func (s *FlowdefPurposeMismatchDetails) init() FlowdefPurposeMismatchDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowdefRevisionConflict struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowdefRevisionConflictDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowdefRevisionConflict) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowdefRevisionConflict) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowdefRevisionConflict) GetDetails() OptFlowdefRevisionConflictDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowdefRevisionConflict) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowdefRevisionConflict) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowdefRevisionConflict) SetDetails(val OptFlowdefRevisionConflictDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowdefRevisionConflictDetails map[string]jx.Raw
-
-func (s *FlowdefRevisionConflictDetails) init() FlowdefRevisionConflictDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type FlowdefSchemaFetchFailed struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptFlowdefSchemaFetchFailedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *FlowdefSchemaFetchFailed) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *FlowdefSchemaFetchFailed) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *FlowdefSchemaFetchFailed) GetDetails() OptFlowdefSchemaFetchFailedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *FlowdefSchemaFetchFailed) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FlowdefSchemaFetchFailed) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *FlowdefSchemaFetchFailed) SetDetails(val OptFlowdefSchemaFetchFailedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type FlowdefSchemaFetchFailedDetails map[string]jx.Raw
-
-func (s *FlowdefSchemaFetchFailedDetails) init() FlowdefSchemaFetchFailedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
 type FlowdefUpdatedEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -53948,13 +49131,11 @@ type FlowdefUpdatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -54059,11 +49240,6 @@ func (s *FlowdefUpdatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *FlowdefUpdatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *FlowdefUpdatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -54179,11 +49355,6 @@ func (s *FlowdefUpdatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *FlowdefUpdatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *FlowdefUpdatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -54390,100 +49561,6 @@ func (s *FlowdefUpdatedEventDelegationType) UnmarshalText(data []byte) error {
 		return nil
 	case FlowdefUpdatedEventDelegationTypeExchanged:
 		*s = FlowdefUpdatedEventDelegationTypeExchanged
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// A reserved gate declaration. Gates declared in a flow definition are not currently enforced.
-// Required signup gates are attached by the server based on `on_success: create_user`, independently
-// of this declaration.
-// Ref: #
-type Gate struct {
-	// The gate category. Only `captcha` is defined today. Authenticator ceremonies, such as passkey, are
-	// not gates: they are modeled as credential authentication attempts (`auth_attempts`) with
-	// `x-credential` on a field.
-	Kind GateKind `json:"kind"`
-	// Reserved implementation identifier. Declaring a provider does not enable it.
-	Provider string `json:"provider"`
-	// Reserved provider-specific configuration. It has no runtime effect.
-	Config OptGateConfig `json:"config"`
-}
-
-// GetKind returns the value of Kind.
-func (s *Gate) GetKind() GateKind {
-	return s.Kind
-}
-
-// GetProvider returns the value of Provider.
-func (s *Gate) GetProvider() string {
-	return s.Provider
-}
-
-// GetConfig returns the value of Config.
-func (s *Gate) GetConfig() OptGateConfig {
-	return s.Config
-}
-
-// SetKind sets the value of Kind.
-func (s *Gate) SetKind(val GateKind) {
-	s.Kind = val
-}
-
-// SetProvider sets the value of Provider.
-func (s *Gate) SetProvider(val string) {
-	s.Provider = val
-}
-
-// SetConfig sets the value of Config.
-func (s *Gate) SetConfig(val OptGateConfig) {
-	s.Config = val
-}
-
-// Reserved provider-specific configuration. It has no runtime effect.
-type GateConfig map[string]jx.Raw
-
-func (s *GateConfig) init() GateConfig {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// The gate category. Only `captcha` is defined today. Authenticator ceremonies, such as passkey, are
-// not gates: they are modeled as credential authentication attempts (`auth_attempts`) with
-// `x-credential` on a field.
-type GateKind string
-
-const (
-	GateKindCaptcha GateKind = "captcha"
-)
-
-// AllValues returns all GateKind values.
-func (GateKind) AllValues() []GateKind {
-	return []GateKind{
-		GateKindCaptcha,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GateKind) MarshalText() ([]byte, error) {
-	switch s {
-	case GateKindCaptcha:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GateKind) UnmarshalText(data []byte) error {
-	switch GateKind(data) {
-	case GateKindCaptcha:
-		*s = GateKindCaptcha
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -55822,978 +50899,6 @@ func NewEvtNotFoundGetEventNotFound(v EvtNotFound) GetEventNotFound {
 func (*GetEventNotFound) getEventRes()         {}
 func (*GetEventNotFound) getPlatformEventRes() {}
 
-// GetFlowDefinitionBadRequest represents sum type.
-type GetFlowDefinitionBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                    GetFlowDefinitionBadRequestType
-	FlowdefMissingID        FlowdefMissingID
-	FlowdefMissingProjectID FlowdefMissingProjectID
-	ReqInvalid              ReqInvalid
-}
-
-// GetFlowDefinitionBadRequestType is oneOf type of GetFlowDefinitionBadRequest.
-type GetFlowDefinitionBadRequestType string
-
-// Possible values for GetFlowDefinitionBadRequestType.
-const (
-	FlowdefMissingIDGetFlowDefinitionBadRequest        GetFlowDefinitionBadRequestType = "flowdef.missing_id"
-	FlowdefMissingProjectIDGetFlowDefinitionBadRequest GetFlowDefinitionBadRequestType = "flowdef.missing_project_id"
-	ReqInvalidGetFlowDefinitionBadRequest              GetFlowDefinitionBadRequestType = "req.invalid"
-)
-
-// IsFlowdefMissingID reports whether GetFlowDefinitionBadRequest is FlowdefMissingID.
-func (s GetFlowDefinitionBadRequest) IsFlowdefMissingID() bool {
-	return s.Type == FlowdefMissingIDGetFlowDefinitionBadRequest
-}
-
-// IsFlowdefMissingProjectID reports whether GetFlowDefinitionBadRequest is FlowdefMissingProjectID.
-func (s GetFlowDefinitionBadRequest) IsFlowdefMissingProjectID() bool {
-	return s.Type == FlowdefMissingProjectIDGetFlowDefinitionBadRequest
-}
-
-// IsReqInvalid reports whether GetFlowDefinitionBadRequest is ReqInvalid.
-func (s GetFlowDefinitionBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidGetFlowDefinitionBadRequest
-}
-
-// SetFlowdefMissingID sets GetFlowDefinitionBadRequest to FlowdefMissingID.
-func (s *GetFlowDefinitionBadRequest) SetFlowdefMissingID(v FlowdefMissingID) {
-	s.Type = FlowdefMissingIDGetFlowDefinitionBadRequest
-	s.FlowdefMissingID = v
-}
-
-// GetFlowdefMissingID returns FlowdefMissingID and true boolean if GetFlowDefinitionBadRequest is FlowdefMissingID.
-func (s GetFlowDefinitionBadRequest) GetFlowdefMissingID() (v FlowdefMissingID, ok bool) {
-	if !s.IsFlowdefMissingID() {
-		return v, false
-	}
-	return s.FlowdefMissingID, true
-}
-
-// NewFlowdefMissingIDGetFlowDefinitionBadRequest returns new GetFlowDefinitionBadRequest from FlowdefMissingID.
-func NewFlowdefMissingIDGetFlowDefinitionBadRequest(v FlowdefMissingID) GetFlowDefinitionBadRequest {
-	var s GetFlowDefinitionBadRequest
-	s.SetFlowdefMissingID(v)
-	return s
-}
-
-// SetFlowdefMissingProjectID sets GetFlowDefinitionBadRequest to FlowdefMissingProjectID.
-func (s *GetFlowDefinitionBadRequest) SetFlowdefMissingProjectID(v FlowdefMissingProjectID) {
-	s.Type = FlowdefMissingProjectIDGetFlowDefinitionBadRequest
-	s.FlowdefMissingProjectID = v
-}
-
-// GetFlowdefMissingProjectID returns FlowdefMissingProjectID and true boolean if GetFlowDefinitionBadRequest is FlowdefMissingProjectID.
-func (s GetFlowDefinitionBadRequest) GetFlowdefMissingProjectID() (v FlowdefMissingProjectID, ok bool) {
-	if !s.IsFlowdefMissingProjectID() {
-		return v, false
-	}
-	return s.FlowdefMissingProjectID, true
-}
-
-// NewFlowdefMissingProjectIDGetFlowDefinitionBadRequest returns new GetFlowDefinitionBadRequest from FlowdefMissingProjectID.
-func NewFlowdefMissingProjectIDGetFlowDefinitionBadRequest(v FlowdefMissingProjectID) GetFlowDefinitionBadRequest {
-	var s GetFlowDefinitionBadRequest
-	s.SetFlowdefMissingProjectID(v)
-	return s
-}
-
-// SetReqInvalid sets GetFlowDefinitionBadRequest to ReqInvalid.
-func (s *GetFlowDefinitionBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetFlowDefinitionBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetFlowDefinitionBadRequest is ReqInvalid.
-func (s GetFlowDefinitionBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetFlowDefinitionBadRequest returns new GetFlowDefinitionBadRequest from ReqInvalid.
-func NewReqInvalidGetFlowDefinitionBadRequest(v ReqInvalid) GetFlowDefinitionBadRequest {
-	var s GetFlowDefinitionBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetFlowDefinitionBadRequest) getFlowDefinitionRes()         {}
-func (*GetFlowDefinitionBadRequest) getPlatformFlowDefinitionRes() {}
-
-// GetFlowDefinitionForbidden represents sum type.
-type GetFlowDefinitionForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                    GetFlowDefinitionForbiddenType
-	AuthProjectMismatch     AuthProjectMismatch
-	AuthScopeInsufficient   AuthScopeInsufficient
-	FlowdefPermissionDenied FlowdefPermissionDenied
-}
-
-// GetFlowDefinitionForbiddenType is oneOf type of GetFlowDefinitionForbidden.
-type GetFlowDefinitionForbiddenType string
-
-// Possible values for GetFlowDefinitionForbiddenType.
-const (
-	AuthProjectMismatchGetFlowDefinitionForbidden     GetFlowDefinitionForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientGetFlowDefinitionForbidden   GetFlowDefinitionForbiddenType = "auth.scope_insufficient"
-	FlowdefPermissionDeniedGetFlowDefinitionForbidden GetFlowDefinitionForbiddenType = "flowdef.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether GetFlowDefinitionForbidden is AuthProjectMismatch.
-func (s GetFlowDefinitionForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchGetFlowDefinitionForbidden
-}
-
-// IsAuthScopeInsufficient reports whether GetFlowDefinitionForbidden is AuthScopeInsufficient.
-func (s GetFlowDefinitionForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientGetFlowDefinitionForbidden
-}
-
-// IsFlowdefPermissionDenied reports whether GetFlowDefinitionForbidden is FlowdefPermissionDenied.
-func (s GetFlowDefinitionForbidden) IsFlowdefPermissionDenied() bool {
-	return s.Type == FlowdefPermissionDeniedGetFlowDefinitionForbidden
-}
-
-// SetAuthProjectMismatch sets GetFlowDefinitionForbidden to AuthProjectMismatch.
-func (s *GetFlowDefinitionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchGetFlowDefinitionForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetFlowDefinitionForbidden is AuthProjectMismatch.
-func (s GetFlowDefinitionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchGetFlowDefinitionForbidden returns new GetFlowDefinitionForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchGetFlowDefinitionForbidden(v AuthProjectMismatch) GetFlowDefinitionForbidden {
-	var s GetFlowDefinitionForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets GetFlowDefinitionForbidden to AuthScopeInsufficient.
-func (s *GetFlowDefinitionForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientGetFlowDefinitionForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetFlowDefinitionForbidden is AuthScopeInsufficient.
-func (s GetFlowDefinitionForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientGetFlowDefinitionForbidden returns new GetFlowDefinitionForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientGetFlowDefinitionForbidden(v AuthScopeInsufficient) GetFlowDefinitionForbidden {
-	var s GetFlowDefinitionForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetFlowdefPermissionDenied sets GetFlowDefinitionForbidden to FlowdefPermissionDenied.
-func (s *GetFlowDefinitionForbidden) SetFlowdefPermissionDenied(v FlowdefPermissionDenied) {
-	s.Type = FlowdefPermissionDeniedGetFlowDefinitionForbidden
-	s.FlowdefPermissionDenied = v
-}
-
-// GetFlowdefPermissionDenied returns FlowdefPermissionDenied and true boolean if GetFlowDefinitionForbidden is FlowdefPermissionDenied.
-func (s GetFlowDefinitionForbidden) GetFlowdefPermissionDenied() (v FlowdefPermissionDenied, ok bool) {
-	if !s.IsFlowdefPermissionDenied() {
-		return v, false
-	}
-	return s.FlowdefPermissionDenied, true
-}
-
-// NewFlowdefPermissionDeniedGetFlowDefinitionForbidden returns new GetFlowDefinitionForbidden from FlowdefPermissionDenied.
-func NewFlowdefPermissionDeniedGetFlowDefinitionForbidden(v FlowdefPermissionDenied) GetFlowDefinitionForbidden {
-	var s GetFlowDefinitionForbidden
-	s.SetFlowdefPermissionDenied(v)
-	return s
-}
-
-func (*GetFlowDefinitionForbidden) getFlowDefinitionRes()         {}
-func (*GetFlowDefinitionForbidden) getPlatformFlowDefinitionRes() {}
-
-// GetFlowDefinitionNotFound represents sum type.
-type GetFlowDefinitionNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type            GetFlowDefinitionNotFoundType
-	FlowdefNotFound FlowdefNotFound
-}
-
-// GetFlowDefinitionNotFoundType is oneOf type of GetFlowDefinitionNotFound.
-type GetFlowDefinitionNotFoundType string
-
-// Possible values for GetFlowDefinitionNotFoundType.
-const (
-	FlowdefNotFoundGetFlowDefinitionNotFound GetFlowDefinitionNotFoundType = "flowdef.not_found"
-)
-
-// IsFlowdefNotFound reports whether GetFlowDefinitionNotFound is FlowdefNotFound.
-func (s GetFlowDefinitionNotFound) IsFlowdefNotFound() bool {
-	return s.Type == FlowdefNotFoundGetFlowDefinitionNotFound
-}
-
-// SetFlowdefNotFound sets GetFlowDefinitionNotFound to FlowdefNotFound.
-func (s *GetFlowDefinitionNotFound) SetFlowdefNotFound(v FlowdefNotFound) {
-	s.Type = FlowdefNotFoundGetFlowDefinitionNotFound
-	s.FlowdefNotFound = v
-}
-
-// GetFlowdefNotFound returns FlowdefNotFound and true boolean if GetFlowDefinitionNotFound is FlowdefNotFound.
-func (s GetFlowDefinitionNotFound) GetFlowdefNotFound() (v FlowdefNotFound, ok bool) {
-	if !s.IsFlowdefNotFound() {
-		return v, false
-	}
-	return s.FlowdefNotFound, true
-}
-
-// NewFlowdefNotFoundGetFlowDefinitionNotFound returns new GetFlowDefinitionNotFound from FlowdefNotFound.
-func NewFlowdefNotFoundGetFlowDefinitionNotFound(v FlowdefNotFound) GetFlowDefinitionNotFound {
-	var s GetFlowDefinitionNotFound
-	s.SetFlowdefNotFound(v)
-	return s
-}
-
-func (*GetFlowDefinitionNotFound) getFlowDefinitionRes()         {}
-func (*GetFlowDefinitionNotFound) getPlatformFlowDefinitionRes() {}
-
-// GetFlowStepBadRequest represents sum type.
-type GetFlowStepBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                        GetFlowStepBadRequestType
-	AttInvalidRequest           AttInvalidRequest
-	EvtInvalid                  EvtInvalid
-	FlowAuthRequestInvalid      FlowAuthRequestInvalid
-	FlowConsentScopesInvalid    FlowConsentScopesInvalid
-	FlowInvalidAction           FlowInvalidAction
-	FlowUnsupported             FlowUnsupported
-	ReqInvalid                  ReqInvalid
-	UserInvalid                 UserInvalid
-	UserPasswordEmpty           UserPasswordEmpty
-	UserPasswordPolicyViolation UserPasswordPolicyViolation
-	UserPasswordTooLong         UserPasswordTooLong
-}
-
-// GetFlowStepBadRequestType is oneOf type of GetFlowStepBadRequest.
-type GetFlowStepBadRequestType string
-
-// Possible values for GetFlowStepBadRequestType.
-const (
-	AttInvalidRequestGetFlowStepBadRequest           GetFlowStepBadRequestType = "att.invalid_request"
-	EvtInvalidGetFlowStepBadRequest                  GetFlowStepBadRequestType = "evt.invalid"
-	FlowAuthRequestInvalidGetFlowStepBadRequest      GetFlowStepBadRequestType = "flow.auth_request_invalid"
-	FlowConsentScopesInvalidGetFlowStepBadRequest    GetFlowStepBadRequestType = "flow.consent_scopes_invalid"
-	FlowInvalidActionGetFlowStepBadRequest           GetFlowStepBadRequestType = "flow.invalid_action"
-	FlowUnsupportedGetFlowStepBadRequest             GetFlowStepBadRequestType = "flow.unsupported"
-	ReqInvalidGetFlowStepBadRequest                  GetFlowStepBadRequestType = "req.invalid"
-	UserInvalidGetFlowStepBadRequest                 GetFlowStepBadRequestType = "user.invalid"
-	UserPasswordEmptyGetFlowStepBadRequest           GetFlowStepBadRequestType = "user.password_empty"
-	UserPasswordPolicyViolationGetFlowStepBadRequest GetFlowStepBadRequestType = "user.password_policy_violation"
-	UserPasswordTooLongGetFlowStepBadRequest         GetFlowStepBadRequestType = "user.password_too_long"
-)
-
-// IsAttInvalidRequest reports whether GetFlowStepBadRequest is AttInvalidRequest.
-func (s GetFlowStepBadRequest) IsAttInvalidRequest() bool {
-	return s.Type == AttInvalidRequestGetFlowStepBadRequest
-}
-
-// IsEvtInvalid reports whether GetFlowStepBadRequest is EvtInvalid.
-func (s GetFlowStepBadRequest) IsEvtInvalid() bool { return s.Type == EvtInvalidGetFlowStepBadRequest }
-
-// IsFlowAuthRequestInvalid reports whether GetFlowStepBadRequest is FlowAuthRequestInvalid.
-func (s GetFlowStepBadRequest) IsFlowAuthRequestInvalid() bool {
-	return s.Type == FlowAuthRequestInvalidGetFlowStepBadRequest
-}
-
-// IsFlowConsentScopesInvalid reports whether GetFlowStepBadRequest is FlowConsentScopesInvalid.
-func (s GetFlowStepBadRequest) IsFlowConsentScopesInvalid() bool {
-	return s.Type == FlowConsentScopesInvalidGetFlowStepBadRequest
-}
-
-// IsFlowInvalidAction reports whether GetFlowStepBadRequest is FlowInvalidAction.
-func (s GetFlowStepBadRequest) IsFlowInvalidAction() bool {
-	return s.Type == FlowInvalidActionGetFlowStepBadRequest
-}
-
-// IsFlowUnsupported reports whether GetFlowStepBadRequest is FlowUnsupported.
-func (s GetFlowStepBadRequest) IsFlowUnsupported() bool {
-	return s.Type == FlowUnsupportedGetFlowStepBadRequest
-}
-
-// IsReqInvalid reports whether GetFlowStepBadRequest is ReqInvalid.
-func (s GetFlowStepBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetFlowStepBadRequest }
-
-// IsUserInvalid reports whether GetFlowStepBadRequest is UserInvalid.
-func (s GetFlowStepBadRequest) IsUserInvalid() bool {
-	return s.Type == UserInvalidGetFlowStepBadRequest
-}
-
-// IsUserPasswordEmpty reports whether GetFlowStepBadRequest is UserPasswordEmpty.
-func (s GetFlowStepBadRequest) IsUserPasswordEmpty() bool {
-	return s.Type == UserPasswordEmptyGetFlowStepBadRequest
-}
-
-// IsUserPasswordPolicyViolation reports whether GetFlowStepBadRequest is UserPasswordPolicyViolation.
-func (s GetFlowStepBadRequest) IsUserPasswordPolicyViolation() bool {
-	return s.Type == UserPasswordPolicyViolationGetFlowStepBadRequest
-}
-
-// IsUserPasswordTooLong reports whether GetFlowStepBadRequest is UserPasswordTooLong.
-func (s GetFlowStepBadRequest) IsUserPasswordTooLong() bool {
-	return s.Type == UserPasswordTooLongGetFlowStepBadRequest
-}
-
-// SetAttInvalidRequest sets GetFlowStepBadRequest to AttInvalidRequest.
-func (s *GetFlowStepBadRequest) SetAttInvalidRequest(v AttInvalidRequest) {
-	s.Type = AttInvalidRequestGetFlowStepBadRequest
-	s.AttInvalidRequest = v
-}
-
-// GetAttInvalidRequest returns AttInvalidRequest and true boolean if GetFlowStepBadRequest is AttInvalidRequest.
-func (s GetFlowStepBadRequest) GetAttInvalidRequest() (v AttInvalidRequest, ok bool) {
-	if !s.IsAttInvalidRequest() {
-		return v, false
-	}
-	return s.AttInvalidRequest, true
-}
-
-// NewAttInvalidRequestGetFlowStepBadRequest returns new GetFlowStepBadRequest from AttInvalidRequest.
-func NewAttInvalidRequestGetFlowStepBadRequest(v AttInvalidRequest) GetFlowStepBadRequest {
-	var s GetFlowStepBadRequest
-	s.SetAttInvalidRequest(v)
-	return s
-}
-
-// SetEvtInvalid sets GetFlowStepBadRequest to EvtInvalid.
-func (s *GetFlowStepBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidGetFlowStepBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if GetFlowStepBadRequest is EvtInvalid.
-func (s GetFlowStepBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidGetFlowStepBadRequest returns new GetFlowStepBadRequest from EvtInvalid.
-func NewEvtInvalidGetFlowStepBadRequest(v EvtInvalid) GetFlowStepBadRequest {
-	var s GetFlowStepBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetFlowAuthRequestInvalid sets GetFlowStepBadRequest to FlowAuthRequestInvalid.
-func (s *GetFlowStepBadRequest) SetFlowAuthRequestInvalid(v FlowAuthRequestInvalid) {
-	s.Type = FlowAuthRequestInvalidGetFlowStepBadRequest
-	s.FlowAuthRequestInvalid = v
-}
-
-// GetFlowAuthRequestInvalid returns FlowAuthRequestInvalid and true boolean if GetFlowStepBadRequest is FlowAuthRequestInvalid.
-func (s GetFlowStepBadRequest) GetFlowAuthRequestInvalid() (v FlowAuthRequestInvalid, ok bool) {
-	if !s.IsFlowAuthRequestInvalid() {
-		return v, false
-	}
-	return s.FlowAuthRequestInvalid, true
-}
-
-// NewFlowAuthRequestInvalidGetFlowStepBadRequest returns new GetFlowStepBadRequest from FlowAuthRequestInvalid.
-func NewFlowAuthRequestInvalidGetFlowStepBadRequest(v FlowAuthRequestInvalid) GetFlowStepBadRequest {
-	var s GetFlowStepBadRequest
-	s.SetFlowAuthRequestInvalid(v)
-	return s
-}
-
-// SetFlowConsentScopesInvalid sets GetFlowStepBadRequest to FlowConsentScopesInvalid.
-func (s *GetFlowStepBadRequest) SetFlowConsentScopesInvalid(v FlowConsentScopesInvalid) {
-	s.Type = FlowConsentScopesInvalidGetFlowStepBadRequest
-	s.FlowConsentScopesInvalid = v
-}
-
-// GetFlowConsentScopesInvalid returns FlowConsentScopesInvalid and true boolean if GetFlowStepBadRequest is FlowConsentScopesInvalid.
-func (s GetFlowStepBadRequest) GetFlowConsentScopesInvalid() (v FlowConsentScopesInvalid, ok bool) {
-	if !s.IsFlowConsentScopesInvalid() {
-		return v, false
-	}
-	return s.FlowConsentScopesInvalid, true
-}
-
-// NewFlowConsentScopesInvalidGetFlowStepBadRequest returns new GetFlowStepBadRequest from FlowConsentScopesInvalid.
-func NewFlowConsentScopesInvalidGetFlowStepBadRequest(v FlowConsentScopesInvalid) GetFlowStepBadRequest {
-	var s GetFlowStepBadRequest
-	s.SetFlowConsentScopesInvalid(v)
-	return s
-}
-
-// SetFlowInvalidAction sets GetFlowStepBadRequest to FlowInvalidAction.
-func (s *GetFlowStepBadRequest) SetFlowInvalidAction(v FlowInvalidAction) {
-	s.Type = FlowInvalidActionGetFlowStepBadRequest
-	s.FlowInvalidAction = v
-}
-
-// GetFlowInvalidAction returns FlowInvalidAction and true boolean if GetFlowStepBadRequest is FlowInvalidAction.
-func (s GetFlowStepBadRequest) GetFlowInvalidAction() (v FlowInvalidAction, ok bool) {
-	if !s.IsFlowInvalidAction() {
-		return v, false
-	}
-	return s.FlowInvalidAction, true
-}
-
-// NewFlowInvalidActionGetFlowStepBadRequest returns new GetFlowStepBadRequest from FlowInvalidAction.
-func NewFlowInvalidActionGetFlowStepBadRequest(v FlowInvalidAction) GetFlowStepBadRequest {
-	var s GetFlowStepBadRequest
-	s.SetFlowInvalidAction(v)
-	return s
-}
-
-// SetFlowUnsupported sets GetFlowStepBadRequest to FlowUnsupported.
-func (s *GetFlowStepBadRequest) SetFlowUnsupported(v FlowUnsupported) {
-	s.Type = FlowUnsupportedGetFlowStepBadRequest
-	s.FlowUnsupported = v
-}
-
-// GetFlowUnsupported returns FlowUnsupported and true boolean if GetFlowStepBadRequest is FlowUnsupported.
-func (s GetFlowStepBadRequest) GetFlowUnsupported() (v FlowUnsupported, ok bool) {
-	if !s.IsFlowUnsupported() {
-		return v, false
-	}
-	return s.FlowUnsupported, true
-}
-
-// NewFlowUnsupportedGetFlowStepBadRequest returns new GetFlowStepBadRequest from FlowUnsupported.
-func NewFlowUnsupportedGetFlowStepBadRequest(v FlowUnsupported) GetFlowStepBadRequest {
-	var s GetFlowStepBadRequest
-	s.SetFlowUnsupported(v)
-	return s
-}
-
-// SetReqInvalid sets GetFlowStepBadRequest to ReqInvalid.
-func (s *GetFlowStepBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetFlowStepBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetFlowStepBadRequest is ReqInvalid.
-func (s GetFlowStepBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetFlowStepBadRequest returns new GetFlowStepBadRequest from ReqInvalid.
-func NewReqInvalidGetFlowStepBadRequest(v ReqInvalid) GetFlowStepBadRequest {
-	var s GetFlowStepBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-// SetUserInvalid sets GetFlowStepBadRequest to UserInvalid.
-func (s *GetFlowStepBadRequest) SetUserInvalid(v UserInvalid) {
-	s.Type = UserInvalidGetFlowStepBadRequest
-	s.UserInvalid = v
-}
-
-// GetUserInvalid returns UserInvalid and true boolean if GetFlowStepBadRequest is UserInvalid.
-func (s GetFlowStepBadRequest) GetUserInvalid() (v UserInvalid, ok bool) {
-	if !s.IsUserInvalid() {
-		return v, false
-	}
-	return s.UserInvalid, true
-}
-
-// NewUserInvalidGetFlowStepBadRequest returns new GetFlowStepBadRequest from UserInvalid.
-func NewUserInvalidGetFlowStepBadRequest(v UserInvalid) GetFlowStepBadRequest {
-	var s GetFlowStepBadRequest
-	s.SetUserInvalid(v)
-	return s
-}
-
-// SetUserPasswordEmpty sets GetFlowStepBadRequest to UserPasswordEmpty.
-func (s *GetFlowStepBadRequest) SetUserPasswordEmpty(v UserPasswordEmpty) {
-	s.Type = UserPasswordEmptyGetFlowStepBadRequest
-	s.UserPasswordEmpty = v
-}
-
-// GetUserPasswordEmpty returns UserPasswordEmpty and true boolean if GetFlowStepBadRequest is UserPasswordEmpty.
-func (s GetFlowStepBadRequest) GetUserPasswordEmpty() (v UserPasswordEmpty, ok bool) {
-	if !s.IsUserPasswordEmpty() {
-		return v, false
-	}
-	return s.UserPasswordEmpty, true
-}
-
-// NewUserPasswordEmptyGetFlowStepBadRequest returns new GetFlowStepBadRequest from UserPasswordEmpty.
-func NewUserPasswordEmptyGetFlowStepBadRequest(v UserPasswordEmpty) GetFlowStepBadRequest {
-	var s GetFlowStepBadRequest
-	s.SetUserPasswordEmpty(v)
-	return s
-}
-
-// SetUserPasswordPolicyViolation sets GetFlowStepBadRequest to UserPasswordPolicyViolation.
-func (s *GetFlowStepBadRequest) SetUserPasswordPolicyViolation(v UserPasswordPolicyViolation) {
-	s.Type = UserPasswordPolicyViolationGetFlowStepBadRequest
-	s.UserPasswordPolicyViolation = v
-}
-
-// GetUserPasswordPolicyViolation returns UserPasswordPolicyViolation and true boolean if GetFlowStepBadRequest is UserPasswordPolicyViolation.
-func (s GetFlowStepBadRequest) GetUserPasswordPolicyViolation() (v UserPasswordPolicyViolation, ok bool) {
-	if !s.IsUserPasswordPolicyViolation() {
-		return v, false
-	}
-	return s.UserPasswordPolicyViolation, true
-}
-
-// NewUserPasswordPolicyViolationGetFlowStepBadRequest returns new GetFlowStepBadRequest from UserPasswordPolicyViolation.
-func NewUserPasswordPolicyViolationGetFlowStepBadRequest(v UserPasswordPolicyViolation) GetFlowStepBadRequest {
-	var s GetFlowStepBadRequest
-	s.SetUserPasswordPolicyViolation(v)
-	return s
-}
-
-// SetUserPasswordTooLong sets GetFlowStepBadRequest to UserPasswordTooLong.
-func (s *GetFlowStepBadRequest) SetUserPasswordTooLong(v UserPasswordTooLong) {
-	s.Type = UserPasswordTooLongGetFlowStepBadRequest
-	s.UserPasswordTooLong = v
-}
-
-// GetUserPasswordTooLong returns UserPasswordTooLong and true boolean if GetFlowStepBadRequest is UserPasswordTooLong.
-func (s GetFlowStepBadRequest) GetUserPasswordTooLong() (v UserPasswordTooLong, ok bool) {
-	if !s.IsUserPasswordTooLong() {
-		return v, false
-	}
-	return s.UserPasswordTooLong, true
-}
-
-// NewUserPasswordTooLongGetFlowStepBadRequest returns new GetFlowStepBadRequest from UserPasswordTooLong.
-func NewUserPasswordTooLongGetFlowStepBadRequest(v UserPasswordTooLong) GetFlowStepBadRequest {
-	var s GetFlowStepBadRequest
-	s.SetUserPasswordTooLong(v)
-	return s
-}
-
-func (*GetFlowStepBadRequest) getFlowStepRes()         {}
-func (*GetFlowStepBadRequest) getPlatformFlowStepRes() {}
-
-type GetFlowStepConflict ErrorDetails
-
-func (*GetFlowStepConflict) getFlowStepRes() {}
-
-type GetFlowStepGone ErrorDetails
-
-func (*GetFlowStepGone) getFlowStepRes() {}
-
-// GetFlowStepInternalServerError represents sum type.
-type GetFlowStepInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                     GetFlowStepInternalServerErrorType
-	EncKeyDecryptFailed      EncKeyDecryptFailed
-	EncKeyEncryptFailed      EncKeyEncryptFailed
-	EncKeyNotFound           EncKeyNotFound
-	FlowIntegrity            FlowIntegrity
-	ConnEndpointCleartext    ConnEndpointCleartext
-	ConnEndpointsPartial     ConnEndpointsPartial
-	ConnProtocolBlockMissing ConnProtocolBlockMissing
-	ConnScopesMissingOpenid  ConnScopesMissingOpenid
-	Internal                 Internal
-	TknInvalid               TknInvalid
-	EncKeyUnknownAlg         EncKeyUnknownAlg
-}
-
-// GetFlowStepInternalServerErrorType is oneOf type of GetFlowStepInternalServerError.
-type GetFlowStepInternalServerErrorType string
-
-// Possible values for GetFlowStepInternalServerErrorType.
-const (
-	EncKeyDecryptFailedGetFlowStepInternalServerError      GetFlowStepInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyEncryptFailedGetFlowStepInternalServerError      GetFlowStepInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundGetFlowStepInternalServerError           GetFlowStepInternalServerErrorType = "enc_key.not_found"
-	FlowIntegrityGetFlowStepInternalServerError            GetFlowStepInternalServerErrorType = "flow.integrity"
-	ConnEndpointCleartextGetFlowStepInternalServerError    GetFlowStepInternalServerErrorType = "conn.endpoint_cleartext"
-	ConnEndpointsPartialGetFlowStepInternalServerError     GetFlowStepInternalServerErrorType = "conn.endpoints_partial"
-	ConnProtocolBlockMissingGetFlowStepInternalServerError GetFlowStepInternalServerErrorType = "conn.protocol_block_missing"
-	ConnScopesMissingOpenidGetFlowStepInternalServerError  GetFlowStepInternalServerErrorType = "conn.scopes_missing_openid"
-	InternalGetFlowStepInternalServerError                 GetFlowStepInternalServerErrorType = "internal"
-	TknInvalidGetFlowStepInternalServerError               GetFlowStepInternalServerErrorType = "tkn.invalid"
-	EncKeyUnknownAlgGetFlowStepInternalServerError         GetFlowStepInternalServerErrorType = "enc_key.unknown_alg"
-)
-
-// IsEncKeyDecryptFailed reports whether GetFlowStepInternalServerError is EncKeyDecryptFailed.
-func (s GetFlowStepInternalServerError) IsEncKeyDecryptFailed() bool {
-	return s.Type == EncKeyDecryptFailedGetFlowStepInternalServerError
-}
-
-// IsEncKeyEncryptFailed reports whether GetFlowStepInternalServerError is EncKeyEncryptFailed.
-func (s GetFlowStepInternalServerError) IsEncKeyEncryptFailed() bool {
-	return s.Type == EncKeyEncryptFailedGetFlowStepInternalServerError
-}
-
-// IsEncKeyNotFound reports whether GetFlowStepInternalServerError is EncKeyNotFound.
-func (s GetFlowStepInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundGetFlowStepInternalServerError
-}
-
-// IsFlowIntegrity reports whether GetFlowStepInternalServerError is FlowIntegrity.
-func (s GetFlowStepInternalServerError) IsFlowIntegrity() bool {
-	return s.Type == FlowIntegrityGetFlowStepInternalServerError
-}
-
-// IsConnEndpointCleartext reports whether GetFlowStepInternalServerError is ConnEndpointCleartext.
-func (s GetFlowStepInternalServerError) IsConnEndpointCleartext() bool {
-	return s.Type == ConnEndpointCleartextGetFlowStepInternalServerError
-}
-
-// IsConnEndpointsPartial reports whether GetFlowStepInternalServerError is ConnEndpointsPartial.
-func (s GetFlowStepInternalServerError) IsConnEndpointsPartial() bool {
-	return s.Type == ConnEndpointsPartialGetFlowStepInternalServerError
-}
-
-// IsConnProtocolBlockMissing reports whether GetFlowStepInternalServerError is ConnProtocolBlockMissing.
-func (s GetFlowStepInternalServerError) IsConnProtocolBlockMissing() bool {
-	return s.Type == ConnProtocolBlockMissingGetFlowStepInternalServerError
-}
-
-// IsConnScopesMissingOpenid reports whether GetFlowStepInternalServerError is ConnScopesMissingOpenid.
-func (s GetFlowStepInternalServerError) IsConnScopesMissingOpenid() bool {
-	return s.Type == ConnScopesMissingOpenidGetFlowStepInternalServerError
-}
-
-// IsInternal reports whether GetFlowStepInternalServerError is Internal.
-func (s GetFlowStepInternalServerError) IsInternal() bool {
-	return s.Type == InternalGetFlowStepInternalServerError
-}
-
-// IsTknInvalid reports whether GetFlowStepInternalServerError is TknInvalid.
-func (s GetFlowStepInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidGetFlowStepInternalServerError
-}
-
-// IsEncKeyUnknownAlg reports whether GetFlowStepInternalServerError is EncKeyUnknownAlg.
-func (s GetFlowStepInternalServerError) IsEncKeyUnknownAlg() bool {
-	return s.Type == EncKeyUnknownAlgGetFlowStepInternalServerError
-}
-
-// SetEncKeyDecryptFailed sets GetFlowStepInternalServerError to EncKeyDecryptFailed.
-func (s *GetFlowStepInternalServerError) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
-	s.Type = EncKeyDecryptFailedGetFlowStepInternalServerError
-	s.EncKeyDecryptFailed = v
-}
-
-// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if GetFlowStepInternalServerError is EncKeyDecryptFailed.
-func (s GetFlowStepInternalServerError) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
-	if !s.IsEncKeyDecryptFailed() {
-		return v, false
-	}
-	return s.EncKeyDecryptFailed, true
-}
-
-// NewEncKeyDecryptFailedGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from EncKeyDecryptFailed.
-func NewEncKeyDecryptFailedGetFlowStepInternalServerError(v EncKeyDecryptFailed) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetEncKeyDecryptFailed(v)
-	return s
-}
-
-// SetEncKeyEncryptFailed sets GetFlowStepInternalServerError to EncKeyEncryptFailed.
-func (s *GetFlowStepInternalServerError) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
-	s.Type = EncKeyEncryptFailedGetFlowStepInternalServerError
-	s.EncKeyEncryptFailed = v
-}
-
-// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if GetFlowStepInternalServerError is EncKeyEncryptFailed.
-func (s GetFlowStepInternalServerError) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
-	if !s.IsEncKeyEncryptFailed() {
-		return v, false
-	}
-	return s.EncKeyEncryptFailed, true
-}
-
-// NewEncKeyEncryptFailedGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from EncKeyEncryptFailed.
-func NewEncKeyEncryptFailedGetFlowStepInternalServerError(v EncKeyEncryptFailed) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetEncKeyEncryptFailed(v)
-	return s
-}
-
-// SetEncKeyNotFound sets GetFlowStepInternalServerError to EncKeyNotFound.
-func (s *GetFlowStepInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundGetFlowStepInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if GetFlowStepInternalServerError is EncKeyNotFound.
-func (s GetFlowStepInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundGetFlowStepInternalServerError(v EncKeyNotFound) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
-// SetFlowIntegrity sets GetFlowStepInternalServerError to FlowIntegrity.
-func (s *GetFlowStepInternalServerError) SetFlowIntegrity(v FlowIntegrity) {
-	s.Type = FlowIntegrityGetFlowStepInternalServerError
-	s.FlowIntegrity = v
-}
-
-// GetFlowIntegrity returns FlowIntegrity and true boolean if GetFlowStepInternalServerError is FlowIntegrity.
-func (s GetFlowStepInternalServerError) GetFlowIntegrity() (v FlowIntegrity, ok bool) {
-	if !s.IsFlowIntegrity() {
-		return v, false
-	}
-	return s.FlowIntegrity, true
-}
-
-// NewFlowIntegrityGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from FlowIntegrity.
-func NewFlowIntegrityGetFlowStepInternalServerError(v FlowIntegrity) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetFlowIntegrity(v)
-	return s
-}
-
-// SetConnEndpointCleartext sets GetFlowStepInternalServerError to ConnEndpointCleartext.
-func (s *GetFlowStepInternalServerError) SetConnEndpointCleartext(v ConnEndpointCleartext) {
-	s.Type = ConnEndpointCleartextGetFlowStepInternalServerError
-	s.ConnEndpointCleartext = v
-}
-
-// GetConnEndpointCleartext returns ConnEndpointCleartext and true boolean if GetFlowStepInternalServerError is ConnEndpointCleartext.
-func (s GetFlowStepInternalServerError) GetConnEndpointCleartext() (v ConnEndpointCleartext, ok bool) {
-	if !s.IsConnEndpointCleartext() {
-		return v, false
-	}
-	return s.ConnEndpointCleartext, true
-}
-
-// NewConnEndpointCleartextGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ConnEndpointCleartext.
-func NewConnEndpointCleartextGetFlowStepInternalServerError(v ConnEndpointCleartext) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetConnEndpointCleartext(v)
-	return s
-}
-
-// SetConnEndpointsPartial sets GetFlowStepInternalServerError to ConnEndpointsPartial.
-func (s *GetFlowStepInternalServerError) SetConnEndpointsPartial(v ConnEndpointsPartial) {
-	s.Type = ConnEndpointsPartialGetFlowStepInternalServerError
-	s.ConnEndpointsPartial = v
-}
-
-// GetConnEndpointsPartial returns ConnEndpointsPartial and true boolean if GetFlowStepInternalServerError is ConnEndpointsPartial.
-func (s GetFlowStepInternalServerError) GetConnEndpointsPartial() (v ConnEndpointsPartial, ok bool) {
-	if !s.IsConnEndpointsPartial() {
-		return v, false
-	}
-	return s.ConnEndpointsPartial, true
-}
-
-// NewConnEndpointsPartialGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ConnEndpointsPartial.
-func NewConnEndpointsPartialGetFlowStepInternalServerError(v ConnEndpointsPartial) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetConnEndpointsPartial(v)
-	return s
-}
-
-// SetConnProtocolBlockMissing sets GetFlowStepInternalServerError to ConnProtocolBlockMissing.
-func (s *GetFlowStepInternalServerError) SetConnProtocolBlockMissing(v ConnProtocolBlockMissing) {
-	s.Type = ConnProtocolBlockMissingGetFlowStepInternalServerError
-	s.ConnProtocolBlockMissing = v
-}
-
-// GetConnProtocolBlockMissing returns ConnProtocolBlockMissing and true boolean if GetFlowStepInternalServerError is ConnProtocolBlockMissing.
-func (s GetFlowStepInternalServerError) GetConnProtocolBlockMissing() (v ConnProtocolBlockMissing, ok bool) {
-	if !s.IsConnProtocolBlockMissing() {
-		return v, false
-	}
-	return s.ConnProtocolBlockMissing, true
-}
-
-// NewConnProtocolBlockMissingGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ConnProtocolBlockMissing.
-func NewConnProtocolBlockMissingGetFlowStepInternalServerError(v ConnProtocolBlockMissing) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetConnProtocolBlockMissing(v)
-	return s
-}
-
-// SetConnScopesMissingOpenid sets GetFlowStepInternalServerError to ConnScopesMissingOpenid.
-func (s *GetFlowStepInternalServerError) SetConnScopesMissingOpenid(v ConnScopesMissingOpenid) {
-	s.Type = ConnScopesMissingOpenidGetFlowStepInternalServerError
-	s.ConnScopesMissingOpenid = v
-}
-
-// GetConnScopesMissingOpenid returns ConnScopesMissingOpenid and true boolean if GetFlowStepInternalServerError is ConnScopesMissingOpenid.
-func (s GetFlowStepInternalServerError) GetConnScopesMissingOpenid() (v ConnScopesMissingOpenid, ok bool) {
-	if !s.IsConnScopesMissingOpenid() {
-		return v, false
-	}
-	return s.ConnScopesMissingOpenid, true
-}
-
-// NewConnScopesMissingOpenidGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ConnScopesMissingOpenid.
-func NewConnScopesMissingOpenidGetFlowStepInternalServerError(v ConnScopesMissingOpenid) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetConnScopesMissingOpenid(v)
-	return s
-}
-
-// SetInternal sets GetFlowStepInternalServerError to Internal.
-func (s *GetFlowStepInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalGetFlowStepInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if GetFlowStepInternalServerError is Internal.
-func (s GetFlowStepInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from Internal.
-func NewInternalGetFlowStepInternalServerError(v Internal) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets GetFlowStepInternalServerError to TknInvalid.
-func (s *GetFlowStepInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidGetFlowStepInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if GetFlowStepInternalServerError is TknInvalid.
-func (s GetFlowStepInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from TknInvalid.
-func NewTknInvalidGetFlowStepInternalServerError(v TknInvalid) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetTknInvalid(v)
-	return s
-}
-
-// SetEncKeyUnknownAlg sets GetFlowStepInternalServerError to EncKeyUnknownAlg.
-func (s *GetFlowStepInternalServerError) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
-	s.Type = EncKeyUnknownAlgGetFlowStepInternalServerError
-	s.EncKeyUnknownAlg = v
-}
-
-// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if GetFlowStepInternalServerError is EncKeyUnknownAlg.
-func (s GetFlowStepInternalServerError) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
-	if !s.IsEncKeyUnknownAlg() {
-		return v, false
-	}
-	return s.EncKeyUnknownAlg, true
-}
-
-// NewEncKeyUnknownAlgGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from EncKeyUnknownAlg.
-func NewEncKeyUnknownAlgGetFlowStepInternalServerError(v EncKeyUnknownAlg) GetFlowStepInternalServerError {
-	var s GetFlowStepInternalServerError
-	s.SetEncKeyUnknownAlg(v)
-	return s
-}
-
-func (*GetFlowStepInternalServerError) getFlowStepRes()         {}
-func (*GetFlowStepInternalServerError) getPlatformFlowStepRes() {}
-
-type GetFlowStepNotFound ErrorDetails
-
-func (*GetFlowStepNotFound) getFlowStepRes() {}
-
-// GetFlowStepUnauthorized represents sum type.
-type GetFlowStepUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type              GetFlowStepUnauthorizedType
-	FlowCookieExpired FlowCookieExpired
-	FlowCookieInvalid FlowCookieInvalid
-}
-
-// GetFlowStepUnauthorizedType is oneOf type of GetFlowStepUnauthorized.
-type GetFlowStepUnauthorizedType string
-
-// Possible values for GetFlowStepUnauthorizedType.
-const (
-	FlowCookieExpiredGetFlowStepUnauthorized GetFlowStepUnauthorizedType = "flow.cookie_expired"
-	FlowCookieInvalidGetFlowStepUnauthorized GetFlowStepUnauthorizedType = "flow.cookie_invalid"
-)
-
-// IsFlowCookieExpired reports whether GetFlowStepUnauthorized is FlowCookieExpired.
-func (s GetFlowStepUnauthorized) IsFlowCookieExpired() bool {
-	return s.Type == FlowCookieExpiredGetFlowStepUnauthorized
-}
-
-// IsFlowCookieInvalid reports whether GetFlowStepUnauthorized is FlowCookieInvalid.
-func (s GetFlowStepUnauthorized) IsFlowCookieInvalid() bool {
-	return s.Type == FlowCookieInvalidGetFlowStepUnauthorized
-}
-
-// SetFlowCookieExpired sets GetFlowStepUnauthorized to FlowCookieExpired.
-func (s *GetFlowStepUnauthorized) SetFlowCookieExpired(v FlowCookieExpired) {
-	s.Type = FlowCookieExpiredGetFlowStepUnauthorized
-	s.FlowCookieExpired = v
-}
-
-// GetFlowCookieExpired returns FlowCookieExpired and true boolean if GetFlowStepUnauthorized is FlowCookieExpired.
-func (s GetFlowStepUnauthorized) GetFlowCookieExpired() (v FlowCookieExpired, ok bool) {
-	if !s.IsFlowCookieExpired() {
-		return v, false
-	}
-	return s.FlowCookieExpired, true
-}
-
-// NewFlowCookieExpiredGetFlowStepUnauthorized returns new GetFlowStepUnauthorized from FlowCookieExpired.
-func NewFlowCookieExpiredGetFlowStepUnauthorized(v FlowCookieExpired) GetFlowStepUnauthorized {
-	var s GetFlowStepUnauthorized
-	s.SetFlowCookieExpired(v)
-	return s
-}
-
-// SetFlowCookieInvalid sets GetFlowStepUnauthorized to FlowCookieInvalid.
-func (s *GetFlowStepUnauthorized) SetFlowCookieInvalid(v FlowCookieInvalid) {
-	s.Type = FlowCookieInvalidGetFlowStepUnauthorized
-	s.FlowCookieInvalid = v
-}
-
-// GetFlowCookieInvalid returns FlowCookieInvalid and true boolean if GetFlowStepUnauthorized is FlowCookieInvalid.
-func (s GetFlowStepUnauthorized) GetFlowCookieInvalid() (v FlowCookieInvalid, ok bool) {
-	if !s.IsFlowCookieInvalid() {
-		return v, false
-	}
-	return s.FlowCookieInvalid, true
-}
-
-// NewFlowCookieInvalidGetFlowStepUnauthorized returns new GetFlowStepUnauthorized from FlowCookieInvalid.
-func NewFlowCookieInvalidGetFlowStepUnauthorized(v FlowCookieInvalid) GetFlowStepUnauthorized {
-	var s GetFlowStepUnauthorized
-	s.SetFlowCookieInvalid(v)
-	return s
-}
-
-func (*GetFlowStepUnauthorized) getFlowStepRes()         {}
-func (*GetFlowStepUnauthorized) getPlatformFlowStepRes() {}
-
 // GetInvitationForbidden represents sum type.
 type GetInvitationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -57467,18 +51572,6 @@ func NewOauthsetNotFoundGetOAuthSettingsNotFound(v OauthsetNotFound) GetOAuthSet
 
 func (*GetOAuthSettingsNotFound) getOAuthSettingsRes()         {}
 func (*GetOAuthSettingsNotFound) getPlatformOAuthSettingsRes() {}
-
-type GetPlatformFlowStepConflict ErrorDetails
-
-func (*GetPlatformFlowStepConflict) getPlatformFlowStepRes() {}
-
-type GetPlatformFlowStepGone ErrorDetails
-
-func (*GetPlatformFlowStepGone) getPlatformFlowStepRes() {}
-
-type GetPlatformFlowStepNotFound ErrorDetails
-
-func (*GetPlatformFlowStepNotFound) getPlatformFlowStepRes() {}
 
 // GetPlatformTeamRoleForbidden represents sum type.
 type GetPlatformTeamRoleForbidden struct {
@@ -59836,6 +53929,8 @@ func NewInternalInternalServerErrorResponse(v Internal) InternalServerErrorRespo
 func (*InternalServerErrorResponse) acceptInvitationRes()                        {}
 func (*InternalServerErrorResponse) addPlatformOriginRes()                       {}
 func (*InternalServerErrorResponse) addProjectOriginRes()                        {}
+func (*InternalServerErrorResponse) buildPlatformReleaseRes()                    {}
+func (*InternalServerErrorResponse) buildReleaseRes()                            {}
 func (*InternalServerErrorResponse) cancelInvitationRes()                        {}
 func (*InternalServerErrorResponse) completeMyPasskeyRegistrationRes()           {}
 func (*InternalServerErrorResponse) completeMyPlatformPasskeyRegistrationRes()   {}
@@ -59889,7 +53984,6 @@ func (*InternalServerErrorResponse) getConnectionRevisionRes()                  
 func (*InternalServerErrorResponse) getDelegationRes()                           {}
 func (*InternalServerErrorResponse) getDeploymentRes()                           {}
 func (*InternalServerErrorResponse) getEventRes()                                {}
-func (*InternalServerErrorResponse) getFlowDefinitionRes()                       {}
 func (*InternalServerErrorResponse) getInvitationRes()                           {}
 func (*InternalServerErrorResponse) getLiveRes()                                 {}
 func (*InternalServerErrorResponse) getMyPasswordStateRes()                      {}
@@ -59912,7 +54006,6 @@ func (*InternalServerErrorResponse) getPlatformConnectionRevisionRes()          
 func (*InternalServerErrorResponse) getPlatformDelegationRes()                   {}
 func (*InternalServerErrorResponse) getPlatformDeploymentRes()                   {}
 func (*InternalServerErrorResponse) getPlatformEventRes()                        {}
-func (*InternalServerErrorResponse) getPlatformFlowDefinitionRes()               {}
 func (*InternalServerErrorResponse) getPlatformOAuthSettingsRes()                {}
 func (*InternalServerErrorResponse) getPlatformPolicyRes()                       {}
 func (*InternalServerErrorResponse) getPlatformPolicyRevisionRes()               {}
@@ -59944,7 +54037,6 @@ func (*InternalServerErrorResponse) listConnectionRevisionsRes()                
 func (*InternalServerErrorResponse) listDeploymentVariablesRes()                 {}
 func (*InternalServerErrorResponse) listDeploymentsRes()                         {}
 func (*InternalServerErrorResponse) listEventsRes()                              {}
-func (*InternalServerErrorResponse) listFlowDefinitionsRes()                     {}
 func (*InternalServerErrorResponse) listInvitationsRes()                         {}
 func (*InternalServerErrorResponse) listMyConsentsRes()                          {}
 func (*InternalServerErrorResponse) listMyIdentityLinksRes()                     {}
@@ -59964,7 +54056,6 @@ func (*InternalServerErrorResponse) listPlatformConnectionRevisionsRes()        
 func (*InternalServerErrorResponse) listPlatformDeploymentVariablesRes()         {}
 func (*InternalServerErrorResponse) listPlatformDeploymentsRes()                 {}
 func (*InternalServerErrorResponse) listPlatformEventsRes()                      {}
-func (*InternalServerErrorResponse) listPlatformFlowDefinitionsRes()             {}
 func (*InternalServerErrorResponse) listPlatformPoliciesRes()                    {}
 func (*InternalServerErrorResponse) listPlatformPolicyRevisionsRes()             {}
 func (*InternalServerErrorResponse) listPlatformPreviewsRes()                    {}
@@ -60695,13 +54786,11 @@ type InvitationAcceptedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString              `json:"correlation_id"`
 	Metadata      OptEventMetadata          `json:"metadata"`
@@ -60806,11 +54895,6 @@ func (s *InvitationAcceptedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *InvitationAcceptedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *InvitationAcceptedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -60926,11 +55010,6 @@ func (s *InvitationAcceptedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *InvitationAcceptedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *InvitationAcceptedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -61565,13 +55644,11 @@ type InvitationCancelledEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString               `json:"correlation_id"`
 	Metadata      OptEventMetadata           `json:"metadata"`
@@ -61676,11 +55753,6 @@ func (s *InvitationCancelledEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *InvitationCancelledEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *InvitationCancelledEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -61796,11 +55868,6 @@ func (s *InvitationCancelledEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *InvitationCancelledEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *InvitationCancelledEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -62129,13 +56196,11 @@ type InvitationCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString             `json:"correlation_id"`
 	Metadata      OptEventMetadata         `json:"metadata"`
@@ -62240,11 +56305,6 @@ func (s *InvitationCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *InvitationCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *InvitationCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -62360,11 +56420,6 @@ func (s *InvitationCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *InvitationCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *InvitationCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -63829,13 +57884,11 @@ type InvitationRejectedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString              `json:"correlation_id"`
 	Metadata      OptEventMetadata          `json:"metadata"`
@@ -63940,11 +57993,6 @@ func (s *InvitationRejectedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *InvitationRejectedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *InvitationRejectedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -64060,11 +58108,6 @@ func (s *InvitationRejectedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *InvitationRejectedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *InvitationRejectedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -66007,416 +60050,6 @@ func (s *ListEventsStatusClassItem) UnmarshalText(data []byte) error {
 	}
 }
 
-// ListFlowDefinitionsBadRequest represents sum type.
-type ListFlowDefinitionsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                    ListFlowDefinitionsBadRequestType
-	FlowdefInvalid          FlowdefInvalid
-	FlowdefMissingProjectID FlowdefMissingProjectID
-	ReqInvalid              ReqInvalid
-}
-
-// ListFlowDefinitionsBadRequestType is oneOf type of ListFlowDefinitionsBadRequest.
-type ListFlowDefinitionsBadRequestType string
-
-// Possible values for ListFlowDefinitionsBadRequestType.
-const (
-	FlowdefInvalidListFlowDefinitionsBadRequest          ListFlowDefinitionsBadRequestType = "flowdef.invalid"
-	FlowdefMissingProjectIDListFlowDefinitionsBadRequest ListFlowDefinitionsBadRequestType = "flowdef.missing_project_id"
-	ReqInvalidListFlowDefinitionsBadRequest              ListFlowDefinitionsBadRequestType = "req.invalid"
-)
-
-// IsFlowdefInvalid reports whether ListFlowDefinitionsBadRequest is FlowdefInvalid.
-func (s ListFlowDefinitionsBadRequest) IsFlowdefInvalid() bool {
-	return s.Type == FlowdefInvalidListFlowDefinitionsBadRequest
-}
-
-// IsFlowdefMissingProjectID reports whether ListFlowDefinitionsBadRequest is FlowdefMissingProjectID.
-func (s ListFlowDefinitionsBadRequest) IsFlowdefMissingProjectID() bool {
-	return s.Type == FlowdefMissingProjectIDListFlowDefinitionsBadRequest
-}
-
-// IsReqInvalid reports whether ListFlowDefinitionsBadRequest is ReqInvalid.
-func (s ListFlowDefinitionsBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidListFlowDefinitionsBadRequest
-}
-
-// SetFlowdefInvalid sets ListFlowDefinitionsBadRequest to FlowdefInvalid.
-func (s *ListFlowDefinitionsBadRequest) SetFlowdefInvalid(v FlowdefInvalid) {
-	s.Type = FlowdefInvalidListFlowDefinitionsBadRequest
-	s.FlowdefInvalid = v
-}
-
-// GetFlowdefInvalid returns FlowdefInvalid and true boolean if ListFlowDefinitionsBadRequest is FlowdefInvalid.
-func (s ListFlowDefinitionsBadRequest) GetFlowdefInvalid() (v FlowdefInvalid, ok bool) {
-	if !s.IsFlowdefInvalid() {
-		return v, false
-	}
-	return s.FlowdefInvalid, true
-}
-
-// NewFlowdefInvalidListFlowDefinitionsBadRequest returns new ListFlowDefinitionsBadRequest from FlowdefInvalid.
-func NewFlowdefInvalidListFlowDefinitionsBadRequest(v FlowdefInvalid) ListFlowDefinitionsBadRequest {
-	var s ListFlowDefinitionsBadRequest
-	s.SetFlowdefInvalid(v)
-	return s
-}
-
-// SetFlowdefMissingProjectID sets ListFlowDefinitionsBadRequest to FlowdefMissingProjectID.
-func (s *ListFlowDefinitionsBadRequest) SetFlowdefMissingProjectID(v FlowdefMissingProjectID) {
-	s.Type = FlowdefMissingProjectIDListFlowDefinitionsBadRequest
-	s.FlowdefMissingProjectID = v
-}
-
-// GetFlowdefMissingProjectID returns FlowdefMissingProjectID and true boolean if ListFlowDefinitionsBadRequest is FlowdefMissingProjectID.
-func (s ListFlowDefinitionsBadRequest) GetFlowdefMissingProjectID() (v FlowdefMissingProjectID, ok bool) {
-	if !s.IsFlowdefMissingProjectID() {
-		return v, false
-	}
-	return s.FlowdefMissingProjectID, true
-}
-
-// NewFlowdefMissingProjectIDListFlowDefinitionsBadRequest returns new ListFlowDefinitionsBadRequest from FlowdefMissingProjectID.
-func NewFlowdefMissingProjectIDListFlowDefinitionsBadRequest(v FlowdefMissingProjectID) ListFlowDefinitionsBadRequest {
-	var s ListFlowDefinitionsBadRequest
-	s.SetFlowdefMissingProjectID(v)
-	return s
-}
-
-// SetReqInvalid sets ListFlowDefinitionsBadRequest to ReqInvalid.
-func (s *ListFlowDefinitionsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidListFlowDefinitionsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if ListFlowDefinitionsBadRequest is ReqInvalid.
-func (s ListFlowDefinitionsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidListFlowDefinitionsBadRequest returns new ListFlowDefinitionsBadRequest from ReqInvalid.
-func NewReqInvalidListFlowDefinitionsBadRequest(v ReqInvalid) ListFlowDefinitionsBadRequest {
-	var s ListFlowDefinitionsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*ListFlowDefinitionsBadRequest) listFlowDefinitionsRes()         {}
-func (*ListFlowDefinitionsBadRequest) listPlatformFlowDefinitionsRes() {}
-
-// ListFlowDefinitionsForbidden represents sum type.
-type ListFlowDefinitionsForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                    ListFlowDefinitionsForbiddenType
-	AuthProjectMismatch     AuthProjectMismatch
-	AuthScopeInsufficient   AuthScopeInsufficient
-	FlowdefPermissionDenied FlowdefPermissionDenied
-	SchPermissionDenied     SchPermissionDenied
-}
-
-// ListFlowDefinitionsForbiddenType is oneOf type of ListFlowDefinitionsForbidden.
-type ListFlowDefinitionsForbiddenType string
-
-// Possible values for ListFlowDefinitionsForbiddenType.
-const (
-	AuthProjectMismatchListFlowDefinitionsForbidden     ListFlowDefinitionsForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientListFlowDefinitionsForbidden   ListFlowDefinitionsForbiddenType = "auth.scope_insufficient"
-	FlowdefPermissionDeniedListFlowDefinitionsForbidden ListFlowDefinitionsForbiddenType = "flowdef.permission_denied"
-	SchPermissionDeniedListFlowDefinitionsForbidden     ListFlowDefinitionsForbiddenType = "sch.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether ListFlowDefinitionsForbidden is AuthProjectMismatch.
-func (s ListFlowDefinitionsForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchListFlowDefinitionsForbidden
-}
-
-// IsAuthScopeInsufficient reports whether ListFlowDefinitionsForbidden is AuthScopeInsufficient.
-func (s ListFlowDefinitionsForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientListFlowDefinitionsForbidden
-}
-
-// IsFlowdefPermissionDenied reports whether ListFlowDefinitionsForbidden is FlowdefPermissionDenied.
-func (s ListFlowDefinitionsForbidden) IsFlowdefPermissionDenied() bool {
-	return s.Type == FlowdefPermissionDeniedListFlowDefinitionsForbidden
-}
-
-// IsSchPermissionDenied reports whether ListFlowDefinitionsForbidden is SchPermissionDenied.
-func (s ListFlowDefinitionsForbidden) IsSchPermissionDenied() bool {
-	return s.Type == SchPermissionDeniedListFlowDefinitionsForbidden
-}
-
-// SetAuthProjectMismatch sets ListFlowDefinitionsForbidden to AuthProjectMismatch.
-func (s *ListFlowDefinitionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchListFlowDefinitionsForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListFlowDefinitionsForbidden is AuthProjectMismatch.
-func (s ListFlowDefinitionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchListFlowDefinitionsForbidden returns new ListFlowDefinitionsForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchListFlowDefinitionsForbidden(v AuthProjectMismatch) ListFlowDefinitionsForbidden {
-	var s ListFlowDefinitionsForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets ListFlowDefinitionsForbidden to AuthScopeInsufficient.
-func (s *ListFlowDefinitionsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientListFlowDefinitionsForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListFlowDefinitionsForbidden is AuthScopeInsufficient.
-func (s ListFlowDefinitionsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientListFlowDefinitionsForbidden returns new ListFlowDefinitionsForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientListFlowDefinitionsForbidden(v AuthScopeInsufficient) ListFlowDefinitionsForbidden {
-	var s ListFlowDefinitionsForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetFlowdefPermissionDenied sets ListFlowDefinitionsForbidden to FlowdefPermissionDenied.
-func (s *ListFlowDefinitionsForbidden) SetFlowdefPermissionDenied(v FlowdefPermissionDenied) {
-	s.Type = FlowdefPermissionDeniedListFlowDefinitionsForbidden
-	s.FlowdefPermissionDenied = v
-}
-
-// GetFlowdefPermissionDenied returns FlowdefPermissionDenied and true boolean if ListFlowDefinitionsForbidden is FlowdefPermissionDenied.
-func (s ListFlowDefinitionsForbidden) GetFlowdefPermissionDenied() (v FlowdefPermissionDenied, ok bool) {
-	if !s.IsFlowdefPermissionDenied() {
-		return v, false
-	}
-	return s.FlowdefPermissionDenied, true
-}
-
-// NewFlowdefPermissionDeniedListFlowDefinitionsForbidden returns new ListFlowDefinitionsForbidden from FlowdefPermissionDenied.
-func NewFlowdefPermissionDeniedListFlowDefinitionsForbidden(v FlowdefPermissionDenied) ListFlowDefinitionsForbidden {
-	var s ListFlowDefinitionsForbidden
-	s.SetFlowdefPermissionDenied(v)
-	return s
-}
-
-// SetSchPermissionDenied sets ListFlowDefinitionsForbidden to SchPermissionDenied.
-func (s *ListFlowDefinitionsForbidden) SetSchPermissionDenied(v SchPermissionDenied) {
-	s.Type = SchPermissionDeniedListFlowDefinitionsForbidden
-	s.SchPermissionDenied = v
-}
-
-// GetSchPermissionDenied returns SchPermissionDenied and true boolean if ListFlowDefinitionsForbidden is SchPermissionDenied.
-func (s ListFlowDefinitionsForbidden) GetSchPermissionDenied() (v SchPermissionDenied, ok bool) {
-	if !s.IsSchPermissionDenied() {
-		return v, false
-	}
-	return s.SchPermissionDenied, true
-}
-
-// NewSchPermissionDeniedListFlowDefinitionsForbidden returns new ListFlowDefinitionsForbidden from SchPermissionDenied.
-func NewSchPermissionDeniedListFlowDefinitionsForbidden(v SchPermissionDenied) ListFlowDefinitionsForbidden {
-	var s ListFlowDefinitionsForbidden
-	s.SetSchPermissionDenied(v)
-	return s
-}
-
-func (*ListFlowDefinitionsForbidden) listFlowDefinitionsRes()         {}
-func (*ListFlowDefinitionsForbidden) listPlatformFlowDefinitionsRes() {}
-
-// ListFlowDefinitionsNotFound represents sum type.
-type ListFlowDefinitionsNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type            ListFlowDefinitionsNotFoundType
-	FlowdefNotFound FlowdefNotFound
-	SchNotFound     SchNotFound
-}
-
-// ListFlowDefinitionsNotFoundType is oneOf type of ListFlowDefinitionsNotFound.
-type ListFlowDefinitionsNotFoundType string
-
-// Possible values for ListFlowDefinitionsNotFoundType.
-const (
-	FlowdefNotFoundListFlowDefinitionsNotFound ListFlowDefinitionsNotFoundType = "flowdef.not_found"
-	SchNotFoundListFlowDefinitionsNotFound     ListFlowDefinitionsNotFoundType = "sch.not_found"
-)
-
-// IsFlowdefNotFound reports whether ListFlowDefinitionsNotFound is FlowdefNotFound.
-func (s ListFlowDefinitionsNotFound) IsFlowdefNotFound() bool {
-	return s.Type == FlowdefNotFoundListFlowDefinitionsNotFound
-}
-
-// IsSchNotFound reports whether ListFlowDefinitionsNotFound is SchNotFound.
-func (s ListFlowDefinitionsNotFound) IsSchNotFound() bool {
-	return s.Type == SchNotFoundListFlowDefinitionsNotFound
-}
-
-// SetFlowdefNotFound sets ListFlowDefinitionsNotFound to FlowdefNotFound.
-func (s *ListFlowDefinitionsNotFound) SetFlowdefNotFound(v FlowdefNotFound) {
-	s.Type = FlowdefNotFoundListFlowDefinitionsNotFound
-	s.FlowdefNotFound = v
-}
-
-// GetFlowdefNotFound returns FlowdefNotFound and true boolean if ListFlowDefinitionsNotFound is FlowdefNotFound.
-func (s ListFlowDefinitionsNotFound) GetFlowdefNotFound() (v FlowdefNotFound, ok bool) {
-	if !s.IsFlowdefNotFound() {
-		return v, false
-	}
-	return s.FlowdefNotFound, true
-}
-
-// NewFlowdefNotFoundListFlowDefinitionsNotFound returns new ListFlowDefinitionsNotFound from FlowdefNotFound.
-func NewFlowdefNotFoundListFlowDefinitionsNotFound(v FlowdefNotFound) ListFlowDefinitionsNotFound {
-	var s ListFlowDefinitionsNotFound
-	s.SetFlowdefNotFound(v)
-	return s
-}
-
-// SetSchNotFound sets ListFlowDefinitionsNotFound to SchNotFound.
-func (s *ListFlowDefinitionsNotFound) SetSchNotFound(v SchNotFound) {
-	s.Type = SchNotFoundListFlowDefinitionsNotFound
-	s.SchNotFound = v
-}
-
-// GetSchNotFound returns SchNotFound and true boolean if ListFlowDefinitionsNotFound is SchNotFound.
-func (s ListFlowDefinitionsNotFound) GetSchNotFound() (v SchNotFound, ok bool) {
-	if !s.IsSchNotFound() {
-		return v, false
-	}
-	return s.SchNotFound, true
-}
-
-// NewSchNotFoundListFlowDefinitionsNotFound returns new ListFlowDefinitionsNotFound from SchNotFound.
-func NewSchNotFoundListFlowDefinitionsNotFound(v SchNotFound) ListFlowDefinitionsNotFound {
-	var s ListFlowDefinitionsNotFound
-	s.SetSchNotFound(v)
-	return s
-}
-
-func (*ListFlowDefinitionsNotFound) listFlowDefinitionsRes()         {}
-func (*ListFlowDefinitionsNotFound) listPlatformFlowDefinitionsRes() {}
-
-type ListFlowDefinitionsPurpose string
-
-const (
-	ListFlowDefinitionsPurposeLogin       ListFlowDefinitionsPurpose = "login"
-	ListFlowDefinitionsPurposeRegister    ListFlowDefinitionsPurpose = "register"
-	ListFlowDefinitionsPurposeRecovery    ListFlowDefinitionsPurpose = "recovery"
-	ListFlowDefinitionsPurposeProfiling   ListFlowDefinitionsPurpose = "profiling"
-	ListFlowDefinitionsPurposeReauth      ListFlowDefinitionsPurpose = "reauth"
-	ListFlowDefinitionsPurposeLinkAccount ListFlowDefinitionsPurpose = "link_account"
-)
-
-// AllValues returns all ListFlowDefinitionsPurpose values.
-func (ListFlowDefinitionsPurpose) AllValues() []ListFlowDefinitionsPurpose {
-	return []ListFlowDefinitionsPurpose{
-		ListFlowDefinitionsPurposeLogin,
-		ListFlowDefinitionsPurposeRegister,
-		ListFlowDefinitionsPurposeRecovery,
-		ListFlowDefinitionsPurposeProfiling,
-		ListFlowDefinitionsPurposeReauth,
-		ListFlowDefinitionsPurposeLinkAccount,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListFlowDefinitionsPurpose) MarshalText() ([]byte, error) {
-	switch s {
-	case ListFlowDefinitionsPurposeLogin:
-		return []byte(s), nil
-	case ListFlowDefinitionsPurposeRegister:
-		return []byte(s), nil
-	case ListFlowDefinitionsPurposeRecovery:
-		return []byte(s), nil
-	case ListFlowDefinitionsPurposeProfiling:
-		return []byte(s), nil
-	case ListFlowDefinitionsPurposeReauth:
-		return []byte(s), nil
-	case ListFlowDefinitionsPurposeLinkAccount:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListFlowDefinitionsPurpose) UnmarshalText(data []byte) error {
-	switch ListFlowDefinitionsPurpose(data) {
-	case ListFlowDefinitionsPurposeLogin:
-		*s = ListFlowDefinitionsPurposeLogin
-		return nil
-	case ListFlowDefinitionsPurposeRegister:
-		*s = ListFlowDefinitionsPurposeRegister
-		return nil
-	case ListFlowDefinitionsPurposeRecovery:
-		*s = ListFlowDefinitionsPurposeRecovery
-		return nil
-	case ListFlowDefinitionsPurposeProfiling:
-		*s = ListFlowDefinitionsPurposeProfiling
-		return nil
-	case ListFlowDefinitionsPurposeReauth:
-		*s = ListFlowDefinitionsPurposeReauth
-		return nil
-	case ListFlowDefinitionsPurposeLinkAccount:
-		*s = ListFlowDefinitionsPurposeLinkAccount
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type ListFlowDefinitionsRevisions string
-
-const (
-	ListFlowDefinitionsRevisionsAll    ListFlowDefinitionsRevisions = "all"
-	ListFlowDefinitionsRevisionsLatest ListFlowDefinitionsRevisions = "latest"
-)
-
-// AllValues returns all ListFlowDefinitionsRevisions values.
-func (ListFlowDefinitionsRevisions) AllValues() []ListFlowDefinitionsRevisions {
-	return []ListFlowDefinitionsRevisions{
-		ListFlowDefinitionsRevisionsAll,
-		ListFlowDefinitionsRevisionsLatest,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListFlowDefinitionsRevisions) MarshalText() ([]byte, error) {
-	switch s {
-	case ListFlowDefinitionsRevisionsAll:
-		return []byte(s), nil
-	case ListFlowDefinitionsRevisionsLatest:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
-	switch ListFlowDefinitionsRevisions(data) {
-	case ListFlowDefinitionsRevisionsAll:
-		*s = ListFlowDefinitionsRevisionsAll
-		return nil
-	case ListFlowDefinitionsRevisionsLatest:
-		*s = ListFlowDefinitionsRevisionsLatest
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // ListInvitationsForbidden represents sum type.
 type ListInvitationsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -68059,116 +61692,6 @@ func (s *ListPlatformEventsStatusClassItem) UnmarshalText(data []byte) error {
 		return nil
 	case ListPlatformEventsStatusClassItem5xx:
 		*s = ListPlatformEventsStatusClassItem5xx
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type ListPlatformFlowDefinitionsPurpose string
-
-const (
-	ListPlatformFlowDefinitionsPurposeLogin       ListPlatformFlowDefinitionsPurpose = "login"
-	ListPlatformFlowDefinitionsPurposeRegister    ListPlatformFlowDefinitionsPurpose = "register"
-	ListPlatformFlowDefinitionsPurposeRecovery    ListPlatformFlowDefinitionsPurpose = "recovery"
-	ListPlatformFlowDefinitionsPurposeProfiling   ListPlatformFlowDefinitionsPurpose = "profiling"
-	ListPlatformFlowDefinitionsPurposeReauth      ListPlatformFlowDefinitionsPurpose = "reauth"
-	ListPlatformFlowDefinitionsPurposeLinkAccount ListPlatformFlowDefinitionsPurpose = "link_account"
-)
-
-// AllValues returns all ListPlatformFlowDefinitionsPurpose values.
-func (ListPlatformFlowDefinitionsPurpose) AllValues() []ListPlatformFlowDefinitionsPurpose {
-	return []ListPlatformFlowDefinitionsPurpose{
-		ListPlatformFlowDefinitionsPurposeLogin,
-		ListPlatformFlowDefinitionsPurposeRegister,
-		ListPlatformFlowDefinitionsPurposeRecovery,
-		ListPlatformFlowDefinitionsPurposeProfiling,
-		ListPlatformFlowDefinitionsPurposeReauth,
-		ListPlatformFlowDefinitionsPurposeLinkAccount,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListPlatformFlowDefinitionsPurpose) MarshalText() ([]byte, error) {
-	switch s {
-	case ListPlatformFlowDefinitionsPurposeLogin:
-		return []byte(s), nil
-	case ListPlatformFlowDefinitionsPurposeRegister:
-		return []byte(s), nil
-	case ListPlatformFlowDefinitionsPurposeRecovery:
-		return []byte(s), nil
-	case ListPlatformFlowDefinitionsPurposeProfiling:
-		return []byte(s), nil
-	case ListPlatformFlowDefinitionsPurposeReauth:
-		return []byte(s), nil
-	case ListPlatformFlowDefinitionsPurposeLinkAccount:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListPlatformFlowDefinitionsPurpose) UnmarshalText(data []byte) error {
-	switch ListPlatformFlowDefinitionsPurpose(data) {
-	case ListPlatformFlowDefinitionsPurposeLogin:
-		*s = ListPlatformFlowDefinitionsPurposeLogin
-		return nil
-	case ListPlatformFlowDefinitionsPurposeRegister:
-		*s = ListPlatformFlowDefinitionsPurposeRegister
-		return nil
-	case ListPlatformFlowDefinitionsPurposeRecovery:
-		*s = ListPlatformFlowDefinitionsPurposeRecovery
-		return nil
-	case ListPlatformFlowDefinitionsPurposeProfiling:
-		*s = ListPlatformFlowDefinitionsPurposeProfiling
-		return nil
-	case ListPlatformFlowDefinitionsPurposeReauth:
-		*s = ListPlatformFlowDefinitionsPurposeReauth
-		return nil
-	case ListPlatformFlowDefinitionsPurposeLinkAccount:
-		*s = ListPlatformFlowDefinitionsPurposeLinkAccount
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type ListPlatformFlowDefinitionsRevisions string
-
-const (
-	ListPlatformFlowDefinitionsRevisionsAll    ListPlatformFlowDefinitionsRevisions = "all"
-	ListPlatformFlowDefinitionsRevisionsLatest ListPlatformFlowDefinitionsRevisions = "latest"
-)
-
-// AllValues returns all ListPlatformFlowDefinitionsRevisions values.
-func (ListPlatformFlowDefinitionsRevisions) AllValues() []ListPlatformFlowDefinitionsRevisions {
-	return []ListPlatformFlowDefinitionsRevisions{
-		ListPlatformFlowDefinitionsRevisionsAll,
-		ListPlatformFlowDefinitionsRevisionsLatest,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListPlatformFlowDefinitionsRevisions) MarshalText() ([]byte, error) {
-	switch s {
-	case ListPlatformFlowDefinitionsRevisionsAll:
-		return []byte(s), nil
-	case ListPlatformFlowDefinitionsRevisionsLatest:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListPlatformFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
-	switch ListPlatformFlowDefinitionsRevisions(data) {
-	case ListPlatformFlowDefinitionsRevisionsAll:
-		*s = ListPlatformFlowDefinitionsRevisionsAll
-		return nil
-	case ListPlatformFlowDefinitionsRevisionsLatest:
-		*s = ListPlatformFlowDefinitionsRevisionsLatest
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -70638,7 +64161,6 @@ func (*NotImplementedResponse) createAuthAttemptChallengeRes()              {}
 func (*NotImplementedResponse) createAuthAttemptHandoffRes()                {}
 func (*NotImplementedResponse) createAuthAttemptRes()                       {}
 func (*NotImplementedResponse) createDeploymentRes()                        {}
-func (*NotImplementedResponse) createFlowRes()                              {}
 func (*NotImplementedResponse) createMyPasskeyRegistrationRes()             {}
 func (*NotImplementedResponse) createMyPersonalAccessTokenRes()             {}
 func (*NotImplementedResponse) createMyPlatformPasskeyRegistrationRes()     {}
@@ -70647,9 +64169,10 @@ func (*NotImplementedResponse) createPlatformAuthAttemptChallengeRes()      {}
 func (*NotImplementedResponse) createPlatformAuthAttemptHandoffRes()        {}
 func (*NotImplementedResponse) createPlatformAuthAttemptRes()               {}
 func (*NotImplementedResponse) createPlatformDeploymentRes()                {}
-func (*NotImplementedResponse) createPlatformFlowRes()                      {}
 func (*NotImplementedResponse) createPlatformReleaseRes()                   {}
 func (*NotImplementedResponse) createPlatformSessionRes()                   {}
+func (*NotImplementedResponse) createPlatformSignInRes()                    {}
+func (*NotImplementedResponse) createPlatformSignUpRes()                    {}
 func (*NotImplementedResponse) createPlatformTeamMembershipRes()            {}
 func (*NotImplementedResponse) createPlatformTeamRes()                      {}
 func (*NotImplementedResponse) createPlatformUserPasskeyRegistrationRes()   {}
@@ -70695,8 +64218,6 @@ func (*NotImplementedResponse) getConnectionRevisionRes()                   {}
 func (*NotImplementedResponse) getDelegationRes()                           {}
 func (*NotImplementedResponse) getDeploymentRes()                           {}
 func (*NotImplementedResponse) getEventRes()                                {}
-func (*NotImplementedResponse) getFlowDefinitionRes()                       {}
-func (*NotImplementedResponse) getFlowStepRes()                             {}
 func (*NotImplementedResponse) getInvitationRes()                           {}
 func (*NotImplementedResponse) getMyPasswordStateRes()                      {}
 func (*NotImplementedResponse) getMyPlatformPasswordStateRes()              {}
@@ -70718,8 +64239,6 @@ func (*NotImplementedResponse) getPlatformConnectionRevisionRes()           {}
 func (*NotImplementedResponse) getPlatformDelegationRes()                   {}
 func (*NotImplementedResponse) getPlatformDeploymentRes()                   {}
 func (*NotImplementedResponse) getPlatformEventRes()                        {}
-func (*NotImplementedResponse) getPlatformFlowDefinitionRes()               {}
-func (*NotImplementedResponse) getPlatformFlowStepRes()                     {}
 func (*NotImplementedResponse) getPlatformOAuthSettingsRes()                {}
 func (*NotImplementedResponse) getPlatformPolicyRes()                       {}
 func (*NotImplementedResponse) getPlatformPolicyRevisionRes()               {}
@@ -70749,7 +64268,6 @@ func (*NotImplementedResponse) listConnectionRevisionsRes()                 {}
 func (*NotImplementedResponse) listDeploymentVariablesRes()                 {}
 func (*NotImplementedResponse) listDeploymentsRes()                         {}
 func (*NotImplementedResponse) listEventsRes()                              {}
-func (*NotImplementedResponse) listFlowDefinitionsRes()                     {}
 func (*NotImplementedResponse) listInvitationsRes()                         {}
 func (*NotImplementedResponse) listMyConsentsRes()                          {}
 func (*NotImplementedResponse) listMyIdentityLinksRes()                     {}
@@ -70769,7 +64287,6 @@ func (*NotImplementedResponse) listPlatformConnectionRevisionsRes()         {}
 func (*NotImplementedResponse) listPlatformDeploymentVariablesRes()         {}
 func (*NotImplementedResponse) listPlatformDeploymentsRes()                 {}
 func (*NotImplementedResponse) listPlatformEventsRes()                      {}
-func (*NotImplementedResponse) listPlatformFlowDefinitionsRes()             {}
 func (*NotImplementedResponse) listPlatformPoliciesRes()                    {}
 func (*NotImplementedResponse) listPlatformPolicyRevisionsRes()             {}
 func (*NotImplementedResponse) listPlatformPreviewsRes()                    {}
@@ -70793,11 +64310,9 @@ func (*NotImplementedResponse) lookupInvitationRes()                        {}
 func (*NotImplementedResponse) publishApplicationRes()                      {}
 func (*NotImplementedResponse) publishBrandingRes()                         {}
 func (*NotImplementedResponse) publishConnectionRes()                       {}
-func (*NotImplementedResponse) publishFlowDefinitionRes()                   {}
 func (*NotImplementedResponse) publishPlatformApplicationRes()              {}
 func (*NotImplementedResponse) publishPlatformBrandingRes()                 {}
 func (*NotImplementedResponse) publishPlatformConnectionRes()               {}
-func (*NotImplementedResponse) publishPlatformFlowDefinitionRes()           {}
 func (*NotImplementedResponse) publishPlatformPolicyRes()                   {}
 func (*NotImplementedResponse) publishPlatformSchemaRes()                   {}
 func (*NotImplementedResponse) publishPolicyRes()                           {}
@@ -70846,8 +64361,6 @@ func (*NotImplementedResponse) setPlatformUserPasswordRes()                 {}
 func (*NotImplementedResponse) setPlatformVariablesRes()                    {}
 func (*NotImplementedResponse) setUserPasswordRes()                         {}
 func (*NotImplementedResponse) setVariablesRes()                            {}
-func (*NotImplementedResponse) submitFlowStepRes()                          {}
-func (*NotImplementedResponse) submitPlatformFlowStepRes()                  {}
 func (*NotImplementedResponse) updateMyPasskeyRes()                         {}
 func (*NotImplementedResponse) updateMyPlatformPasskeyRes()                 {}
 func (*NotImplementedResponse) updateMyPlatformUserRes()                    {}
@@ -70860,6 +64373,7 @@ func (*NotImplementedResponse) updateTeamRes()                              {}
 func (*NotImplementedResponse) updateUserRes()                              {}
 func (*NotImplementedResponse) verifyAuthAttemptChallengeRes()              {}
 func (*NotImplementedResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*NotImplementedResponse) verifyPlatformSignInRes()                    {}
 func (*NotImplementedResponse) verifySignInRes()                            {}
 
 type OAuth2 struct {
@@ -70969,13 +64483,11 @@ type OAuthSettingsCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString                `json:"correlation_id"`
 	Metadata      OptEventMetadata            `json:"metadata"`
@@ -71080,11 +64592,6 @@ func (s *OAuthSettingsCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *OAuthSettingsCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *OAuthSettingsCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -71200,11 +64707,6 @@ func (s *OAuthSettingsCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *OAuthSettingsCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *OAuthSettingsCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -71907,6 +65409,52 @@ func (o OptAppNotFoundDetails) Or(d AppNotFoundDetails) AppNotFoundDetails {
 	return d
 }
 
+// NewOptAppOrigin returns new OptAppOrigin with value set to v.
+func NewOptAppOrigin(v AppOrigin) OptAppOrigin {
+	return OptAppOrigin{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAppOrigin is optional AppOrigin.
+type OptAppOrigin struct {
+	Value AppOrigin
+	Set   bool
+}
+
+// IsSet returns true if OptAppOrigin was set.
+func (o OptAppOrigin) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAppOrigin) Reset() {
+	var v AppOrigin
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAppOrigin) SetTo(v AppOrigin) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAppOrigin) Get() (v AppOrigin, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAppOrigin) Or(d AppOrigin) AppOrigin {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAppPermissionDeniedDetails returns new OptAppPermissionDeniedDetails with value set to v.
 func NewOptAppPermissionDeniedDetails(v AppPermissionDeniedDetails) OptAppPermissionDeniedDetails {
 	return OptAppPermissionDeniedDetails{
@@ -72499,6 +66047,52 @@ func (o OptAttProofRejectedDetails) Get() (v AttProofRejectedDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAttProofRejectedDetails) Or(d AttProofRejectedDetails) AttProofRejectedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAttSSOStateInvalidDetails returns new OptAttSSOStateInvalidDetails with value set to v.
+func NewOptAttSSOStateInvalidDetails(v AttSSOStateInvalidDetails) OptAttSSOStateInvalidDetails {
+	return OptAttSSOStateInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAttSSOStateInvalidDetails is optional AttSSOStateInvalidDetails.
+type OptAttSSOStateInvalidDetails struct {
+	Value AttSSOStateInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAttSSOStateInvalidDetails was set.
+func (o OptAttSSOStateInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAttSSOStateInvalidDetails) Reset() {
+	var v AttSSOStateInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAttSSOStateInvalidDetails) SetTo(v AttSSOStateInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAttSSOStateInvalidDetails) Get() (v AttSSOStateInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAttSSOStateInvalidDetails) Or(d AttSSOStateInvalidDetails) AttSSOStateInvalidDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -77703,98 +71297,6 @@ func (o OptFactorEnrollmentConfigFirstEnrollment) Or(d FactorEnrollmentConfigFir
 	return d
 }
 
-// NewOptFieldValidation returns new OptFieldValidation with value set to v.
-func NewOptFieldValidation(v FieldValidation) OptFieldValidation {
-	return OptFieldValidation{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFieldValidation is optional FieldValidation.
-type OptFieldValidation struct {
-	Value FieldValidation
-	Set   bool
-}
-
-// IsSet returns true if OptFieldValidation was set.
-func (o OptFieldValidation) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFieldValidation) Reset() {
-	var v FieldValidation
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFieldValidation) SetTo(v FieldValidation) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFieldValidation) Get() (v FieldValidation, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFieldValidation) Or(d FieldValidation) FieldValidation {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFieldValidationFormat returns new OptFieldValidationFormat with value set to v.
-func NewOptFieldValidationFormat(v FieldValidationFormat) OptFieldValidationFormat {
-	return OptFieldValidationFormat{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFieldValidationFormat is optional FieldValidationFormat.
-type OptFieldValidationFormat struct {
-	Value FieldValidationFormat
-	Set   bool
-}
-
-// IsSet returns true if OptFieldValidationFormat was set.
-func (o OptFieldValidationFormat) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFieldValidationFormat) Reset() {
-	var v FieldValidationFormat
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFieldValidationFormat) SetTo(v FieldValidationFormat) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFieldValidationFormat) Get() (v FieldValidationFormat, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFieldValidationFormat) Or(d FieldValidationFormat) FieldValidationFormat {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptFilterValue returns new OptFilterValue with value set to v.
 func NewOptFilterValue(v FilterValue) OptFilterValue {
 	return OptFilterValue{
@@ -77881,880 +71383,6 @@ func (o OptFloat64) Get() (v float64, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFloat64) Or(d float64) float64 {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowAudience returns new OptFlowAudience with value set to v.
-func NewOptFlowAudience(v FlowAudience) OptFlowAudience {
-	return OptFlowAudience{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowAudience is optional FlowAudience.
-type OptFlowAudience struct {
-	Value FlowAudience
-	Set   bool
-}
-
-// IsSet returns true if OptFlowAudience was set.
-func (o OptFlowAudience) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowAudience) Reset() {
-	var v FlowAudience
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowAudience) SetTo(v FlowAudience) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowAudience) Get() (v FlowAudience, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowAudience) Or(d FlowAudience) FlowAudience {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowAuthRequestInvalidDetails returns new OptFlowAuthRequestInvalidDetails with value set to v.
-func NewOptFlowAuthRequestInvalidDetails(v FlowAuthRequestInvalidDetails) OptFlowAuthRequestInvalidDetails {
-	return OptFlowAuthRequestInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowAuthRequestInvalidDetails is optional FlowAuthRequestInvalidDetails.
-type OptFlowAuthRequestInvalidDetails struct {
-	Value FlowAuthRequestInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowAuthRequestInvalidDetails was set.
-func (o OptFlowAuthRequestInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowAuthRequestInvalidDetails) Reset() {
-	var v FlowAuthRequestInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowAuthRequestInvalidDetails) SetTo(v FlowAuthRequestInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowAuthRequestInvalidDetails) Get() (v FlowAuthRequestInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowAuthRequestInvalidDetails) Or(d FlowAuthRequestInvalidDetails) FlowAuthRequestInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowClient returns new OptFlowClient with value set to v.
-func NewOptFlowClient(v FlowClient) OptFlowClient {
-	return OptFlowClient{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowClient is optional FlowClient.
-type OptFlowClient struct {
-	Value FlowClient
-	Set   bool
-}
-
-// IsSet returns true if OptFlowClient was set.
-func (o OptFlowClient) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowClient) Reset() {
-	var v FlowClient
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowClient) SetTo(v FlowClient) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowClient) Get() (v FlowClient, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowClient) Or(d FlowClient) FlowClient {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowConsentScopesInvalidDetails returns new OptFlowConsentScopesInvalidDetails with value set to v.
-func NewOptFlowConsentScopesInvalidDetails(v FlowConsentScopesInvalidDetails) OptFlowConsentScopesInvalidDetails {
-	return OptFlowConsentScopesInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowConsentScopesInvalidDetails is optional FlowConsentScopesInvalidDetails.
-type OptFlowConsentScopesInvalidDetails struct {
-	Value FlowConsentScopesInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowConsentScopesInvalidDetails was set.
-func (o OptFlowConsentScopesInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowConsentScopesInvalidDetails) Reset() {
-	var v FlowConsentScopesInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowConsentScopesInvalidDetails) SetTo(v FlowConsentScopesInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowConsentScopesInvalidDetails) Get() (v FlowConsentScopesInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowConsentScopesInvalidDetails) Or(d FlowConsentScopesInvalidDetails) FlowConsentScopesInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowCookieExpiredDetails returns new OptFlowCookieExpiredDetails with value set to v.
-func NewOptFlowCookieExpiredDetails(v FlowCookieExpiredDetails) OptFlowCookieExpiredDetails {
-	return OptFlowCookieExpiredDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowCookieExpiredDetails is optional FlowCookieExpiredDetails.
-type OptFlowCookieExpiredDetails struct {
-	Value FlowCookieExpiredDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowCookieExpiredDetails was set.
-func (o OptFlowCookieExpiredDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowCookieExpiredDetails) Reset() {
-	var v FlowCookieExpiredDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowCookieExpiredDetails) SetTo(v FlowCookieExpiredDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowCookieExpiredDetails) Get() (v FlowCookieExpiredDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowCookieExpiredDetails) Or(d FlowCookieExpiredDetails) FlowCookieExpiredDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowCookieInvalidDetails returns new OptFlowCookieInvalidDetails with value set to v.
-func NewOptFlowCookieInvalidDetails(v FlowCookieInvalidDetails) OptFlowCookieInvalidDetails {
-	return OptFlowCookieInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowCookieInvalidDetails is optional FlowCookieInvalidDetails.
-type OptFlowCookieInvalidDetails struct {
-	Value FlowCookieInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowCookieInvalidDetails was set.
-func (o OptFlowCookieInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowCookieInvalidDetails) Reset() {
-	var v FlowCookieInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowCookieInvalidDetails) SetTo(v FlowCookieInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowCookieInvalidDetails) Get() (v FlowCookieInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowCookieInvalidDetails) Or(d FlowCookieInvalidDetails) FlowCookieInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowDefinitionStepComplete returns new OptFlowDefinitionStepComplete with value set to v.
-func NewOptFlowDefinitionStepComplete(v FlowDefinitionStepComplete) OptFlowDefinitionStepComplete {
-	return OptFlowDefinitionStepComplete{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowDefinitionStepComplete is optional FlowDefinitionStepComplete.
-type OptFlowDefinitionStepComplete struct {
-	Value FlowDefinitionStepComplete
-	Set   bool
-}
-
-// IsSet returns true if OptFlowDefinitionStepComplete was set.
-func (o OptFlowDefinitionStepComplete) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowDefinitionStepComplete) Reset() {
-	var v FlowDefinitionStepComplete
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowDefinitionStepComplete) SetTo(v FlowDefinitionStepComplete) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowDefinitionStepComplete) Get() (v FlowDefinitionStepComplete, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowDefinitionStepComplete) Or(d FlowDefinitionStepComplete) FlowDefinitionStepComplete {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowDefinitionStepGates returns new OptFlowDefinitionStepGates with value set to v.
-func NewOptFlowDefinitionStepGates(v FlowDefinitionStepGates) OptFlowDefinitionStepGates {
-	return OptFlowDefinitionStepGates{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowDefinitionStepGates is optional FlowDefinitionStepGates.
-type OptFlowDefinitionStepGates struct {
-	Value FlowDefinitionStepGates
-	Set   bool
-}
-
-// IsSet returns true if OptFlowDefinitionStepGates was set.
-func (o OptFlowDefinitionStepGates) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowDefinitionStepGates) Reset() {
-	var v FlowDefinitionStepGates
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowDefinitionStepGates) SetTo(v FlowDefinitionStepGates) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowDefinitionStepGates) Get() (v FlowDefinitionStepGates, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowDefinitionStepGates) Or(d FlowDefinitionStepGates) FlowDefinitionStepGates {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowDefinitionStepOnSuccess returns new OptFlowDefinitionStepOnSuccess with value set to v.
-func NewOptFlowDefinitionStepOnSuccess(v FlowDefinitionStepOnSuccess) OptFlowDefinitionStepOnSuccess {
-	return OptFlowDefinitionStepOnSuccess{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowDefinitionStepOnSuccess is optional FlowDefinitionStepOnSuccess.
-type OptFlowDefinitionStepOnSuccess struct {
-	Value FlowDefinitionStepOnSuccess
-	Set   bool
-}
-
-// IsSet returns true if OptFlowDefinitionStepOnSuccess was set.
-func (o OptFlowDefinitionStepOnSuccess) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowDefinitionStepOnSuccess) Reset() {
-	var v FlowDefinitionStepOnSuccess
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowDefinitionStepOnSuccess) SetTo(v FlowDefinitionStepOnSuccess) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowDefinitionStepOnSuccess) Get() (v FlowDefinitionStepOnSuccess, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowDefinitionStepOnSuccess) Or(d FlowDefinitionStepOnSuccess) FlowDefinitionStepOnSuccess {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowDefinitionStepTransitions returns new OptFlowDefinitionStepTransitions with value set to v.
-func NewOptFlowDefinitionStepTransitions(v FlowDefinitionStepTransitions) OptFlowDefinitionStepTransitions {
-	return OptFlowDefinitionStepTransitions{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowDefinitionStepTransitions is optional FlowDefinitionStepTransitions.
-type OptFlowDefinitionStepTransitions struct {
-	Value FlowDefinitionStepTransitions
-	Set   bool
-}
-
-// IsSet returns true if OptFlowDefinitionStepTransitions was set.
-func (o OptFlowDefinitionStepTransitions) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowDefinitionStepTransitions) Reset() {
-	var v FlowDefinitionStepTransitions
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowDefinitionStepTransitions) SetTo(v FlowDefinitionStepTransitions) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowDefinitionStepTransitions) Get() (v FlowDefinitionStepTransitions, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowDefinitionStepTransitions) Or(d FlowDefinitionStepTransitions) FlowDefinitionStepTransitions {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowHint returns new OptFlowHint with value set to v.
-func NewOptFlowHint(v FlowHint) OptFlowHint {
-	return OptFlowHint{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowHint is optional FlowHint.
-type OptFlowHint struct {
-	Value FlowHint
-	Set   bool
-}
-
-// IsSet returns true if OptFlowHint was set.
-func (o OptFlowHint) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowHint) Reset() {
-	var v FlowHint
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowHint) SetTo(v FlowHint) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowHint) Get() (v FlowHint, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowHint) Or(d FlowHint) FlowHint {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowIntegrityDetails returns new OptFlowIntegrityDetails with value set to v.
-func NewOptFlowIntegrityDetails(v FlowIntegrityDetails) OptFlowIntegrityDetails {
-	return OptFlowIntegrityDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowIntegrityDetails is optional FlowIntegrityDetails.
-type OptFlowIntegrityDetails struct {
-	Value FlowIntegrityDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowIntegrityDetails was set.
-func (o OptFlowIntegrityDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowIntegrityDetails) Reset() {
-	var v FlowIntegrityDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowIntegrityDetails) SetTo(v FlowIntegrityDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowIntegrityDetails) Get() (v FlowIntegrityDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowIntegrityDetails) Or(d FlowIntegrityDetails) FlowIntegrityDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowInvalidActionDetails returns new OptFlowInvalidActionDetails with value set to v.
-func NewOptFlowInvalidActionDetails(v FlowInvalidActionDetails) OptFlowInvalidActionDetails {
-	return OptFlowInvalidActionDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowInvalidActionDetails is optional FlowInvalidActionDetails.
-type OptFlowInvalidActionDetails struct {
-	Value FlowInvalidActionDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowInvalidActionDetails was set.
-func (o OptFlowInvalidActionDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowInvalidActionDetails) Reset() {
-	var v FlowInvalidActionDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowInvalidActionDetails) SetTo(v FlowInvalidActionDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowInvalidActionDetails) Get() (v FlowInvalidActionDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowInvalidActionDetails) Or(d FlowInvalidActionDetails) FlowInvalidActionDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowInvalidPurposeDetails returns new OptFlowInvalidPurposeDetails with value set to v.
-func NewOptFlowInvalidPurposeDetails(v FlowInvalidPurposeDetails) OptFlowInvalidPurposeDetails {
-	return OptFlowInvalidPurposeDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowInvalidPurposeDetails is optional FlowInvalidPurposeDetails.
-type OptFlowInvalidPurposeDetails struct {
-	Value FlowInvalidPurposeDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowInvalidPurposeDetails was set.
-func (o OptFlowInvalidPurposeDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowInvalidPurposeDetails) Reset() {
-	var v FlowInvalidPurposeDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowInvalidPurposeDetails) SetTo(v FlowInvalidPurposeDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowInvalidPurposeDetails) Get() (v FlowInvalidPurposeDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowInvalidPurposeDetails) Or(d FlowInvalidPurposeDetails) FlowInvalidPurposeDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowNotFoundDetails returns new OptFlowNotFoundDetails with value set to v.
-func NewOptFlowNotFoundDetails(v FlowNotFoundDetails) OptFlowNotFoundDetails {
-	return OptFlowNotFoundDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowNotFoundDetails is optional FlowNotFoundDetails.
-type OptFlowNotFoundDetails struct {
-	Value FlowNotFoundDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowNotFoundDetails was set.
-func (o OptFlowNotFoundDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowNotFoundDetails) Reset() {
-	var v FlowNotFoundDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowNotFoundDetails) SetTo(v FlowNotFoundDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowNotFoundDetails) Get() (v FlowNotFoundDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowNotFoundDetails) Or(d FlowNotFoundDetails) FlowNotFoundDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowProofInvalidDetails returns new OptFlowProofInvalidDetails with value set to v.
-func NewOptFlowProofInvalidDetails(v FlowProofInvalidDetails) OptFlowProofInvalidDetails {
-	return OptFlowProofInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowProofInvalidDetails is optional FlowProofInvalidDetails.
-type OptFlowProofInvalidDetails struct {
-	Value FlowProofInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowProofInvalidDetails was set.
-func (o OptFlowProofInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowProofInvalidDetails) Reset() {
-	var v FlowProofInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowProofInvalidDetails) SetTo(v FlowProofInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowProofInvalidDetails) Get() (v FlowProofInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowProofInvalidDetails) Or(d FlowProofInvalidDetails) FlowProofInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowRateLimitedDetails returns new OptFlowRateLimitedDetails with value set to v.
-func NewOptFlowRateLimitedDetails(v FlowRateLimitedDetails) OptFlowRateLimitedDetails {
-	return OptFlowRateLimitedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowRateLimitedDetails is optional FlowRateLimitedDetails.
-type OptFlowRateLimitedDetails struct {
-	Value FlowRateLimitedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowRateLimitedDetails was set.
-func (o OptFlowRateLimitedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowRateLimitedDetails) Reset() {
-	var v FlowRateLimitedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowRateLimitedDetails) SetTo(v FlowRateLimitedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowRateLimitedDetails) Get() (v FlowRateLimitedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowRateLimitedDetails) Or(d FlowRateLimitedDetails) FlowRateLimitedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowRestartRequiredDetails returns new OptFlowRestartRequiredDetails with value set to v.
-func NewOptFlowRestartRequiredDetails(v FlowRestartRequiredDetails) OptFlowRestartRequiredDetails {
-	return OptFlowRestartRequiredDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowRestartRequiredDetails is optional FlowRestartRequiredDetails.
-type OptFlowRestartRequiredDetails struct {
-	Value FlowRestartRequiredDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowRestartRequiredDetails was set.
-func (o OptFlowRestartRequiredDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowRestartRequiredDetails) Reset() {
-	var v FlowRestartRequiredDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowRestartRequiredDetails) SetTo(v FlowRestartRequiredDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowRestartRequiredDetails) Get() (v FlowRestartRequiredDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowRestartRequiredDetails) Or(d FlowRestartRequiredDetails) FlowRestartRequiredDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowSSOUserSchemaMismatchDetails returns new OptFlowSSOUserSchemaMismatchDetails with value set to v.
-func NewOptFlowSSOUserSchemaMismatchDetails(v FlowSSOUserSchemaMismatchDetails) OptFlowSSOUserSchemaMismatchDetails {
-	return OptFlowSSOUserSchemaMismatchDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowSSOUserSchemaMismatchDetails is optional FlowSSOUserSchemaMismatchDetails.
-type OptFlowSSOUserSchemaMismatchDetails struct {
-	Value FlowSSOUserSchemaMismatchDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowSSOUserSchemaMismatchDetails was set.
-func (o OptFlowSSOUserSchemaMismatchDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowSSOUserSchemaMismatchDetails) Reset() {
-	var v FlowSSOUserSchemaMismatchDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowSSOUserSchemaMismatchDetails) SetTo(v FlowSSOUserSchemaMismatchDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowSSOUserSchemaMismatchDetails) Get() (v FlowSSOUserSchemaMismatchDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowSSOUserSchemaMismatchDetails) Or(d FlowSSOUserSchemaMismatchDetails) FlowSSOUserSchemaMismatchDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -78853,558 +71481,6 @@ func (o OptFlowSignupChallengeIssuedEventDelegationType) Or(d FlowSignupChalleng
 	return d
 }
 
-// NewOptFlowStepChallenge returns new OptFlowStepChallenge with value set to v.
-func NewOptFlowStepChallenge(v FlowStepChallenge) OptFlowStepChallenge {
-	return OptFlowStepChallenge{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowStepChallenge is optional FlowStepChallenge.
-type OptFlowStepChallenge struct {
-	Value FlowStepChallenge
-	Set   bool
-}
-
-// IsSet returns true if OptFlowStepChallenge was set.
-func (o OptFlowStepChallenge) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowStepChallenge) Reset() {
-	var v FlowStepChallenge
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowStepChallenge) SetTo(v FlowStepChallenge) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowStepChallenge) Get() (v FlowStepChallenge, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowStepChallenge) Or(d FlowStepChallenge) FlowStepChallenge {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowStepChallengeMethod returns new OptFlowStepChallengeMethod with value set to v.
-func NewOptFlowStepChallengeMethod(v FlowStepChallengeMethod) OptFlowStepChallengeMethod {
-	return OptFlowStepChallengeMethod{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowStepChallengeMethod is optional FlowStepChallengeMethod.
-type OptFlowStepChallengeMethod struct {
-	Value FlowStepChallengeMethod
-	Set   bool
-}
-
-// IsSet returns true if OptFlowStepChallengeMethod was set.
-func (o OptFlowStepChallengeMethod) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowStepChallengeMethod) Reset() {
-	var v FlowStepChallengeMethod
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowStepChallengeMethod) SetTo(v FlowStepChallengeMethod) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowStepChallengeMethod) Get() (v FlowStepChallengeMethod, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowStepChallengeMethod) Or(d FlowStepChallengeMethod) FlowStepChallengeMethod {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowStepChallengeOptions returns new OptFlowStepChallengeOptions with value set to v.
-func NewOptFlowStepChallengeOptions(v FlowStepChallengeOptions) OptFlowStepChallengeOptions {
-	return OptFlowStepChallengeOptions{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowStepChallengeOptions is optional FlowStepChallengeOptions.
-type OptFlowStepChallengeOptions struct {
-	Value FlowStepChallengeOptions
-	Set   bool
-}
-
-// IsSet returns true if OptFlowStepChallengeOptions was set.
-func (o OptFlowStepChallengeOptions) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowStepChallengeOptions) Reset() {
-	var v FlowStepChallengeOptions
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowStepChallengeOptions) SetTo(v FlowStepChallengeOptions) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowStepChallengeOptions) Get() (v FlowStepChallengeOptions, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowStepChallengeOptions) Or(d FlowStepChallengeOptions) FlowStepChallengeOptions {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowStepComplete returns new OptFlowStepComplete with value set to v.
-func NewOptFlowStepComplete(v FlowStepComplete) OptFlowStepComplete {
-	return OptFlowStepComplete{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowStepComplete is optional FlowStepComplete.
-type OptFlowStepComplete struct {
-	Value FlowStepComplete
-	Set   bool
-}
-
-// IsSet returns true if OptFlowStepComplete was set.
-func (o OptFlowStepComplete) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowStepComplete) Reset() {
-	var v FlowStepComplete
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowStepComplete) SetTo(v FlowStepComplete) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowStepComplete) Get() (v FlowStepComplete, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowStepComplete) Or(d FlowStepComplete) FlowStepComplete {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowStepConsent returns new OptFlowStepConsent with value set to v.
-func NewOptFlowStepConsent(v FlowStepConsent) OptFlowStepConsent {
-	return OptFlowStepConsent{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowStepConsent is optional FlowStepConsent.
-type OptFlowStepConsent struct {
-	Value FlowStepConsent
-	Set   bool
-}
-
-// IsSet returns true if OptFlowStepConsent was set.
-func (o OptFlowStepConsent) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowStepConsent) Reset() {
-	var v FlowStepConsent
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowStepConsent) SetTo(v FlowStepConsent) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowStepConsent) Get() (v FlowStepConsent, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowStepConsent) Or(d FlowStepConsent) FlowStepConsent {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowStepIdentifier returns new OptFlowStepIdentifier with value set to v.
-func NewOptFlowStepIdentifier(v FlowStepIdentifier) OptFlowStepIdentifier {
-	return OptFlowStepIdentifier{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowStepIdentifier is optional FlowStepIdentifier.
-type OptFlowStepIdentifier struct {
-	Value FlowStepIdentifier
-	Set   bool
-}
-
-// IsSet returns true if OptFlowStepIdentifier was set.
-func (o OptFlowStepIdentifier) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowStepIdentifier) Reset() {
-	var v FlowStepIdentifier
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowStepIdentifier) SetTo(v FlowStepIdentifier) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowStepIdentifier) Get() (v FlowStepIdentifier, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowStepIdentifier) Or(d FlowStepIdentifier) FlowStepIdentifier {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowStepPurpose returns new OptFlowStepPurpose with value set to v.
-func NewOptFlowStepPurpose(v FlowStepPurpose) OptFlowStepPurpose {
-	return OptFlowStepPurpose{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowStepPurpose is optional FlowStepPurpose.
-type OptFlowStepPurpose struct {
-	Value FlowStepPurpose
-	Set   bool
-}
-
-// IsSet returns true if OptFlowStepPurpose was set.
-func (o OptFlowStepPurpose) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowStepPurpose) Reset() {
-	var v FlowStepPurpose
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowStepPurpose) SetTo(v FlowStepPurpose) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowStepPurpose) Get() (v FlowStepPurpose, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowStepPurpose) Or(d FlowStepPurpose) FlowStepPurpose {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowSubmitRequestChallengeResponse returns new OptFlowSubmitRequestChallengeResponse with value set to v.
-func NewOptFlowSubmitRequestChallengeResponse(v FlowSubmitRequestChallengeResponse) OptFlowSubmitRequestChallengeResponse {
-	return OptFlowSubmitRequestChallengeResponse{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowSubmitRequestChallengeResponse is optional FlowSubmitRequestChallengeResponse.
-type OptFlowSubmitRequestChallengeResponse struct {
-	Value FlowSubmitRequestChallengeResponse
-	Set   bool
-}
-
-// IsSet returns true if OptFlowSubmitRequestChallengeResponse was set.
-func (o OptFlowSubmitRequestChallengeResponse) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowSubmitRequestChallengeResponse) Reset() {
-	var v FlowSubmitRequestChallengeResponse
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowSubmitRequestChallengeResponse) SetTo(v FlowSubmitRequestChallengeResponse) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowSubmitRequestChallengeResponse) Get() (v FlowSubmitRequestChallengeResponse, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowSubmitRequestChallengeResponse) Or(d FlowSubmitRequestChallengeResponse) FlowSubmitRequestChallengeResponse {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowSubmitRequestChallengeResponseProof returns new OptFlowSubmitRequestChallengeResponseProof with value set to v.
-func NewOptFlowSubmitRequestChallengeResponseProof(v FlowSubmitRequestChallengeResponseProof) OptFlowSubmitRequestChallengeResponseProof {
-	return OptFlowSubmitRequestChallengeResponseProof{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowSubmitRequestChallengeResponseProof is optional FlowSubmitRequestChallengeResponseProof.
-type OptFlowSubmitRequestChallengeResponseProof struct {
-	Value FlowSubmitRequestChallengeResponseProof
-	Set   bool
-}
-
-// IsSet returns true if OptFlowSubmitRequestChallengeResponseProof was set.
-func (o OptFlowSubmitRequestChallengeResponseProof) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowSubmitRequestChallengeResponseProof) Reset() {
-	var v FlowSubmitRequestChallengeResponseProof
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowSubmitRequestChallengeResponseProof) SetTo(v FlowSubmitRequestChallengeResponseProof) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowSubmitRequestChallengeResponseProof) Get() (v FlowSubmitRequestChallengeResponseProof, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowSubmitRequestChallengeResponseProof) Or(d FlowSubmitRequestChallengeResponseProof) FlowSubmitRequestChallengeResponseProof {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowSubmitRequestFields returns new OptFlowSubmitRequestFields with value set to v.
-func NewOptFlowSubmitRequestFields(v FlowSubmitRequestFields) OptFlowSubmitRequestFields {
-	return OptFlowSubmitRequestFields{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowSubmitRequestFields is optional FlowSubmitRequestFields.
-type OptFlowSubmitRequestFields struct {
-	Value FlowSubmitRequestFields
-	Set   bool
-}
-
-// IsSet returns true if OptFlowSubmitRequestFields was set.
-func (o OptFlowSubmitRequestFields) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowSubmitRequestFields) Reset() {
-	var v FlowSubmitRequestFields
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowSubmitRequestFields) SetTo(v FlowSubmitRequestFields) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowSubmitRequestFields) Get() (v FlowSubmitRequestFields, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowSubmitRequestFields) Or(d FlowSubmitRequestFields) FlowSubmitRequestFields {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowSubmitRequestGateProofs returns new OptFlowSubmitRequestGateProofs with value set to v.
-func NewOptFlowSubmitRequestGateProofs(v FlowSubmitRequestGateProofs) OptFlowSubmitRequestGateProofs {
-	return OptFlowSubmitRequestGateProofs{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowSubmitRequestGateProofs is optional FlowSubmitRequestGateProofs.
-type OptFlowSubmitRequestGateProofs struct {
-	Value FlowSubmitRequestGateProofs
-	Set   bool
-}
-
-// IsSet returns true if OptFlowSubmitRequestGateProofs was set.
-func (o OptFlowSubmitRequestGateProofs) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowSubmitRequestGateProofs) Reset() {
-	var v FlowSubmitRequestGateProofs
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowSubmitRequestGateProofs) SetTo(v FlowSubmitRequestGateProofs) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowSubmitRequestGateProofs) Get() (v FlowSubmitRequestGateProofs, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowSubmitRequestGateProofs) Or(d FlowSubmitRequestGateProofs) FlowSubmitRequestGateProofs {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowUnsupportedDetails returns new OptFlowUnsupportedDetails with value set to v.
-func NewOptFlowUnsupportedDetails(v FlowUnsupportedDetails) OptFlowUnsupportedDetails {
-	return OptFlowUnsupportedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowUnsupportedDetails is optional FlowUnsupportedDetails.
-type OptFlowUnsupportedDetails struct {
-	Value FlowUnsupportedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowUnsupportedDetails was set.
-func (o OptFlowUnsupportedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowUnsupportedDetails) Reset() {
-	var v FlowUnsupportedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowUnsupportedDetails) SetTo(v FlowUnsupportedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowUnsupportedDetails) Get() (v FlowUnsupportedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowUnsupportedDetails) Or(d FlowUnsupportedDetails) FlowUnsupportedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptFlowdefCreatedEventDelegationType returns new OptFlowdefCreatedEventDelegationType with value set to v.
 func NewOptFlowdefCreatedEventDelegationType(v FlowdefCreatedEventDelegationType) OptFlowdefCreatedEventDelegationType {
 	return OptFlowdefCreatedEventDelegationType{
@@ -79491,190 +71567,6 @@ func (o OptFlowdefDeletedEventDelegationType) Get() (v FlowdefDeletedEventDelega
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFlowdefDeletedEventDelegationType) Or(d FlowdefDeletedEventDelegationType) FlowdefDeletedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowdefInvalidDetails returns new OptFlowdefInvalidDetails with value set to v.
-func NewOptFlowdefInvalidDetails(v FlowdefInvalidDetails) OptFlowdefInvalidDetails {
-	return OptFlowdefInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowdefInvalidDetails is optional FlowdefInvalidDetails.
-type OptFlowdefInvalidDetails struct {
-	Value FlowdefInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowdefInvalidDetails was set.
-func (o OptFlowdefInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowdefInvalidDetails) Reset() {
-	var v FlowdefInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowdefInvalidDetails) SetTo(v FlowdefInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowdefInvalidDetails) Get() (v FlowdefInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowdefInvalidDetails) Or(d FlowdefInvalidDetails) FlowdefInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowdefMissingIDDetails returns new OptFlowdefMissingIDDetails with value set to v.
-func NewOptFlowdefMissingIDDetails(v FlowdefMissingIDDetails) OptFlowdefMissingIDDetails {
-	return OptFlowdefMissingIDDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowdefMissingIDDetails is optional FlowdefMissingIDDetails.
-type OptFlowdefMissingIDDetails struct {
-	Value FlowdefMissingIDDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowdefMissingIDDetails was set.
-func (o OptFlowdefMissingIDDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowdefMissingIDDetails) Reset() {
-	var v FlowdefMissingIDDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowdefMissingIDDetails) SetTo(v FlowdefMissingIDDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowdefMissingIDDetails) Get() (v FlowdefMissingIDDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowdefMissingIDDetails) Or(d FlowdefMissingIDDetails) FlowdefMissingIDDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowdefMissingProjectIDDetails returns new OptFlowdefMissingProjectIDDetails with value set to v.
-func NewOptFlowdefMissingProjectIDDetails(v FlowdefMissingProjectIDDetails) OptFlowdefMissingProjectIDDetails {
-	return OptFlowdefMissingProjectIDDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowdefMissingProjectIDDetails is optional FlowdefMissingProjectIDDetails.
-type OptFlowdefMissingProjectIDDetails struct {
-	Value FlowdefMissingProjectIDDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowdefMissingProjectIDDetails was set.
-func (o OptFlowdefMissingProjectIDDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowdefMissingProjectIDDetails) Reset() {
-	var v FlowdefMissingProjectIDDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowdefMissingProjectIDDetails) SetTo(v FlowdefMissingProjectIDDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowdefMissingProjectIDDetails) Get() (v FlowdefMissingProjectIDDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowdefMissingProjectIDDetails) Or(d FlowdefMissingProjectIDDetails) FlowdefMissingProjectIDDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowdefNotFoundDetails returns new OptFlowdefNotFoundDetails with value set to v.
-func NewOptFlowdefNotFoundDetails(v FlowdefNotFoundDetails) OptFlowdefNotFoundDetails {
-	return OptFlowdefNotFoundDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowdefNotFoundDetails is optional FlowdefNotFoundDetails.
-type OptFlowdefNotFoundDetails struct {
-	Value FlowdefNotFoundDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowdefNotFoundDetails was set.
-func (o OptFlowdefNotFoundDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowdefNotFoundDetails) Reset() {
-	var v FlowdefNotFoundDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowdefNotFoundDetails) SetTo(v FlowdefNotFoundDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowdefNotFoundDetails) Get() (v FlowdefNotFoundDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowdefNotFoundDetails) Or(d FlowdefNotFoundDetails) FlowdefNotFoundDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -79773,190 +71665,6 @@ func (o OptFlowdefPayloadPurposes) Or(d FlowdefPayloadPurposes) FlowdefPayloadPu
 	return d
 }
 
-// NewOptFlowdefPermissionDeniedDetails returns new OptFlowdefPermissionDeniedDetails with value set to v.
-func NewOptFlowdefPermissionDeniedDetails(v FlowdefPermissionDeniedDetails) OptFlowdefPermissionDeniedDetails {
-	return OptFlowdefPermissionDeniedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowdefPermissionDeniedDetails is optional FlowdefPermissionDeniedDetails.
-type OptFlowdefPermissionDeniedDetails struct {
-	Value FlowdefPermissionDeniedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowdefPermissionDeniedDetails was set.
-func (o OptFlowdefPermissionDeniedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowdefPermissionDeniedDetails) Reset() {
-	var v FlowdefPermissionDeniedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowdefPermissionDeniedDetails) SetTo(v FlowdefPermissionDeniedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowdefPermissionDeniedDetails) Get() (v FlowdefPermissionDeniedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowdefPermissionDeniedDetails) Or(d FlowdefPermissionDeniedDetails) FlowdefPermissionDeniedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowdefPurposeMismatchDetails returns new OptFlowdefPurposeMismatchDetails with value set to v.
-func NewOptFlowdefPurposeMismatchDetails(v FlowdefPurposeMismatchDetails) OptFlowdefPurposeMismatchDetails {
-	return OptFlowdefPurposeMismatchDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowdefPurposeMismatchDetails is optional FlowdefPurposeMismatchDetails.
-type OptFlowdefPurposeMismatchDetails struct {
-	Value FlowdefPurposeMismatchDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowdefPurposeMismatchDetails was set.
-func (o OptFlowdefPurposeMismatchDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowdefPurposeMismatchDetails) Reset() {
-	var v FlowdefPurposeMismatchDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowdefPurposeMismatchDetails) SetTo(v FlowdefPurposeMismatchDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowdefPurposeMismatchDetails) Get() (v FlowdefPurposeMismatchDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowdefPurposeMismatchDetails) Or(d FlowdefPurposeMismatchDetails) FlowdefPurposeMismatchDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowdefRevisionConflictDetails returns new OptFlowdefRevisionConflictDetails with value set to v.
-func NewOptFlowdefRevisionConflictDetails(v FlowdefRevisionConflictDetails) OptFlowdefRevisionConflictDetails {
-	return OptFlowdefRevisionConflictDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowdefRevisionConflictDetails is optional FlowdefRevisionConflictDetails.
-type OptFlowdefRevisionConflictDetails struct {
-	Value FlowdefRevisionConflictDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowdefRevisionConflictDetails was set.
-func (o OptFlowdefRevisionConflictDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowdefRevisionConflictDetails) Reset() {
-	var v FlowdefRevisionConflictDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowdefRevisionConflictDetails) SetTo(v FlowdefRevisionConflictDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowdefRevisionConflictDetails) Get() (v FlowdefRevisionConflictDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowdefRevisionConflictDetails) Or(d FlowdefRevisionConflictDetails) FlowdefRevisionConflictDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFlowdefSchemaFetchFailedDetails returns new OptFlowdefSchemaFetchFailedDetails with value set to v.
-func NewOptFlowdefSchemaFetchFailedDetails(v FlowdefSchemaFetchFailedDetails) OptFlowdefSchemaFetchFailedDetails {
-	return OptFlowdefSchemaFetchFailedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFlowdefSchemaFetchFailedDetails is optional FlowdefSchemaFetchFailedDetails.
-type OptFlowdefSchemaFetchFailedDetails struct {
-	Value FlowdefSchemaFetchFailedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptFlowdefSchemaFetchFailedDetails was set.
-func (o OptFlowdefSchemaFetchFailedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFlowdefSchemaFetchFailedDetails) Reset() {
-	var v FlowdefSchemaFetchFailedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFlowdefSchemaFetchFailedDetails) SetTo(v FlowdefSchemaFetchFailedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFlowdefSchemaFetchFailedDetails) Get() (v FlowdefSchemaFetchFailedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFlowdefSchemaFetchFailedDetails) Or(d FlowdefSchemaFetchFailedDetails) FlowdefSchemaFetchFailedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptFlowdefUpdatedEventDelegationType returns new OptFlowdefUpdatedEventDelegationType with value set to v.
 func NewOptFlowdefUpdatedEventDelegationType(v FlowdefUpdatedEventDelegationType) OptFlowdefUpdatedEventDelegationType {
 	return OptFlowdefUpdatedEventDelegationType{
@@ -79997,52 +71705,6 @@ func (o OptFlowdefUpdatedEventDelegationType) Get() (v FlowdefUpdatedEventDelega
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFlowdefUpdatedEventDelegationType) Or(d FlowdefUpdatedEventDelegationType) FlowdefUpdatedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGateConfig returns new OptGateConfig with value set to v.
-func NewOptGateConfig(v GateConfig) OptGateConfig {
-	return OptGateConfig{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGateConfig is optional GateConfig.
-type OptGateConfig struct {
-	Value GateConfig
-	Set   bool
-}
-
-// IsSet returns true if OptGateConfig was set.
-func (o OptGateConfig) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGateConfig) Reset() {
-	var v GateConfig
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGateConfig) SetTo(v GateConfig) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGateConfig) Get() (v GateConfig, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGateConfig) Or(d GateConfig) GateConfig {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -81107,98 +72769,6 @@ func (o OptListEventsOrder) Or(d ListEventsOrder) ListEventsOrder {
 	return d
 }
 
-// NewOptListFlowDefinitionsPurpose returns new OptListFlowDefinitionsPurpose with value set to v.
-func NewOptListFlowDefinitionsPurpose(v ListFlowDefinitionsPurpose) OptListFlowDefinitionsPurpose {
-	return OptListFlowDefinitionsPurpose{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListFlowDefinitionsPurpose is optional ListFlowDefinitionsPurpose.
-type OptListFlowDefinitionsPurpose struct {
-	Value ListFlowDefinitionsPurpose
-	Set   bool
-}
-
-// IsSet returns true if OptListFlowDefinitionsPurpose was set.
-func (o OptListFlowDefinitionsPurpose) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListFlowDefinitionsPurpose) Reset() {
-	var v ListFlowDefinitionsPurpose
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListFlowDefinitionsPurpose) SetTo(v ListFlowDefinitionsPurpose) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListFlowDefinitionsPurpose) Get() (v ListFlowDefinitionsPurpose, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListFlowDefinitionsPurpose) Or(d ListFlowDefinitionsPurpose) ListFlowDefinitionsPurpose {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptListFlowDefinitionsRevisions returns new OptListFlowDefinitionsRevisions with value set to v.
-func NewOptListFlowDefinitionsRevisions(v ListFlowDefinitionsRevisions) OptListFlowDefinitionsRevisions {
-	return OptListFlowDefinitionsRevisions{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListFlowDefinitionsRevisions is optional ListFlowDefinitionsRevisions.
-type OptListFlowDefinitionsRevisions struct {
-	Value ListFlowDefinitionsRevisions
-	Set   bool
-}
-
-// IsSet returns true if OptListFlowDefinitionsRevisions was set.
-func (o OptListFlowDefinitionsRevisions) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListFlowDefinitionsRevisions) Reset() {
-	var v ListFlowDefinitionsRevisions
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListFlowDefinitionsRevisions) SetTo(v ListFlowDefinitionsRevisions) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListFlowDefinitionsRevisions) Get() (v ListFlowDefinitionsRevisions, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListFlowDefinitionsRevisions) Or(d ListFlowDefinitionsRevisions) ListFlowDefinitionsRevisions {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptListInvitationsType returns new OptListInvitationsType with value set to v.
 func NewOptListInvitationsType(v ListInvitationsType) OptListInvitationsType {
 	return OptListInvitationsType{
@@ -81285,98 +72855,6 @@ func (o OptListPlatformEventsOrder) Get() (v ListPlatformEventsOrder, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListPlatformEventsOrder) Or(d ListPlatformEventsOrder) ListPlatformEventsOrder {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptListPlatformFlowDefinitionsPurpose returns new OptListPlatformFlowDefinitionsPurpose with value set to v.
-func NewOptListPlatformFlowDefinitionsPurpose(v ListPlatformFlowDefinitionsPurpose) OptListPlatformFlowDefinitionsPurpose {
-	return OptListPlatformFlowDefinitionsPurpose{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListPlatformFlowDefinitionsPurpose is optional ListPlatformFlowDefinitionsPurpose.
-type OptListPlatformFlowDefinitionsPurpose struct {
-	Value ListPlatformFlowDefinitionsPurpose
-	Set   bool
-}
-
-// IsSet returns true if OptListPlatformFlowDefinitionsPurpose was set.
-func (o OptListPlatformFlowDefinitionsPurpose) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListPlatformFlowDefinitionsPurpose) Reset() {
-	var v ListPlatformFlowDefinitionsPurpose
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListPlatformFlowDefinitionsPurpose) SetTo(v ListPlatformFlowDefinitionsPurpose) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListPlatformFlowDefinitionsPurpose) Get() (v ListPlatformFlowDefinitionsPurpose, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListPlatformFlowDefinitionsPurpose) Or(d ListPlatformFlowDefinitionsPurpose) ListPlatformFlowDefinitionsPurpose {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptListPlatformFlowDefinitionsRevisions returns new OptListPlatformFlowDefinitionsRevisions with value set to v.
-func NewOptListPlatformFlowDefinitionsRevisions(v ListPlatformFlowDefinitionsRevisions) OptListPlatformFlowDefinitionsRevisions {
-	return OptListPlatformFlowDefinitionsRevisions{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListPlatformFlowDefinitionsRevisions is optional ListPlatformFlowDefinitionsRevisions.
-type OptListPlatformFlowDefinitionsRevisions struct {
-	Value ListPlatformFlowDefinitionsRevisions
-	Set   bool
-}
-
-// IsSet returns true if OptListPlatformFlowDefinitionsRevisions was set.
-func (o OptListPlatformFlowDefinitionsRevisions) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListPlatformFlowDefinitionsRevisions) Reset() {
-	var v ListPlatformFlowDefinitionsRevisions
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListPlatformFlowDefinitionsRevisions) SetTo(v ListPlatformFlowDefinitionsRevisions) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListPlatformFlowDefinitionsRevisions) Get() (v ListPlatformFlowDefinitionsRevisions, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListPlatformFlowDefinitionsRevisions) Or(d ListPlatformFlowDefinitionsRevisions) ListPlatformFlowDefinitionsRevisions {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -84061,142 +75539,6 @@ func (o OptNilDeploymentMetadataDeployedByType) Or(d DeploymentMetadataDeployedB
 	return d
 }
 
-// NewOptNilFlowDefinitionStepTransitionsItemAction returns new OptNilFlowDefinitionStepTransitionsItemAction with value set to v.
-func NewOptNilFlowDefinitionStepTransitionsItemAction(v FlowDefinitionStepTransitionsItemAction) OptNilFlowDefinitionStepTransitionsItemAction {
-	return OptNilFlowDefinitionStepTransitionsItemAction{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFlowDefinitionStepTransitionsItemAction is optional nullable FlowDefinitionStepTransitionsItemAction.
-type OptNilFlowDefinitionStepTransitionsItemAction struct {
-	Value FlowDefinitionStepTransitionsItemAction
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFlowDefinitionStepTransitionsItemAction was set.
-func (o OptNilFlowDefinitionStepTransitionsItemAction) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFlowDefinitionStepTransitionsItemAction) Reset() {
-	var v FlowDefinitionStepTransitionsItemAction
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFlowDefinitionStepTransitionsItemAction) SetTo(v FlowDefinitionStepTransitionsItemAction) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFlowDefinitionStepTransitionsItemAction) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFlowDefinitionStepTransitionsItemAction) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FlowDefinitionStepTransitionsItemAction
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFlowDefinitionStepTransitionsItemAction) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFlowDefinitionStepTransitionsItemAction) Get() (v FlowDefinitionStepTransitionsItemAction, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFlowDefinitionStepTransitionsItemAction) Or(d FlowDefinitionStepTransitionsItemAction) FlowDefinitionStepTransitionsItemAction {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilFlowDefinitionStepTransitionsItemPurpose returns new OptNilFlowDefinitionStepTransitionsItemPurpose with value set to v.
-func NewOptNilFlowDefinitionStepTransitionsItemPurpose(v FlowDefinitionStepTransitionsItemPurpose) OptNilFlowDefinitionStepTransitionsItemPurpose {
-	return OptNilFlowDefinitionStepTransitionsItemPurpose{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilFlowDefinitionStepTransitionsItemPurpose is optional nullable FlowDefinitionStepTransitionsItemPurpose.
-type OptNilFlowDefinitionStepTransitionsItemPurpose struct {
-	Value FlowDefinitionStepTransitionsItemPurpose
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilFlowDefinitionStepTransitionsItemPurpose was set.
-func (o OptNilFlowDefinitionStepTransitionsItemPurpose) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilFlowDefinitionStepTransitionsItemPurpose) Reset() {
-	var v FlowDefinitionStepTransitionsItemPurpose
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilFlowDefinitionStepTransitionsItemPurpose) SetTo(v FlowDefinitionStepTransitionsItemPurpose) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilFlowDefinitionStepTransitionsItemPurpose) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilFlowDefinitionStepTransitionsItemPurpose) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v FlowDefinitionStepTransitionsItemPurpose
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilFlowDefinitionStepTransitionsItemPurpose) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilFlowDefinitionStepTransitionsItemPurpose) Get() (v FlowDefinitionStepTransitionsItemPurpose, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilFlowDefinitionStepTransitionsItemPurpose) Or(d FlowDefinitionStepTransitionsItemPurpose) FlowDefinitionStepTransitionsItemPurpose {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptNilFlowSignupChallengeConsumedEventActorType returns new OptNilFlowSignupChallengeConsumedEventActorType with value set to v.
 func NewOptNilFlowSignupChallengeConsumedEventActorType(v FlowSignupChallengeConsumedEventActorType) OptNilFlowSignupChallengeConsumedEventActorType {
 	return OptNilFlowSignupChallengeConsumedEventActorType{
@@ -86509,74 +77851,6 @@ func (o OptNilRoleAssignmentDeletedEventActorType) Or(d RoleAssignmentDeletedEve
 	return d
 }
 
-// NewOptNilSchema returns new OptNilSchema with value set to v.
-func NewOptNilSchema(v Schema) OptNilSchema {
-	return OptNilSchema{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilSchema is optional nullable Schema.
-type OptNilSchema struct {
-	Value Schema
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilSchema was set.
-func (o OptNilSchema) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilSchema) Reset() {
-	var v Schema
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilSchema) SetTo(v Schema) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilSchema) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilSchema) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v Schema
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilSchema) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilSchema) Get() (v Schema, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilSchema) Or(d Schema) Schema {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptNilSchemaCreatedEventActorType returns new OptNilSchemaCreatedEventActorType with value set to v.
 func NewOptNilSchemaCreatedEventActorType(v SchemaCreatedEventActorType) OptNilSchemaCreatedEventActorType {
 	return OptNilSchemaCreatedEventActorType{
@@ -87047,6 +78321,142 @@ func (o OptNilSessionResponseUserAgent) Get() (v SessionResponseUserAgent, ok bo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilSessionResponseUserAgent) Or(d SessionResponseUserAgent) SessionResponseUserAgent {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilSignUpChallengeConsumedEventActorType returns new OptNilSignUpChallengeConsumedEventActorType with value set to v.
+func NewOptNilSignUpChallengeConsumedEventActorType(v SignUpChallengeConsumedEventActorType) OptNilSignUpChallengeConsumedEventActorType {
+	return OptNilSignUpChallengeConsumedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilSignUpChallengeConsumedEventActorType is optional nullable SignUpChallengeConsumedEventActorType.
+type OptNilSignUpChallengeConsumedEventActorType struct {
+	Value SignUpChallengeConsumedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilSignUpChallengeConsumedEventActorType was set.
+func (o OptNilSignUpChallengeConsumedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilSignUpChallengeConsumedEventActorType) Reset() {
+	var v SignUpChallengeConsumedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilSignUpChallengeConsumedEventActorType) SetTo(v SignUpChallengeConsumedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilSignUpChallengeConsumedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilSignUpChallengeConsumedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v SignUpChallengeConsumedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilSignUpChallengeConsumedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilSignUpChallengeConsumedEventActorType) Get() (v SignUpChallengeConsumedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilSignUpChallengeConsumedEventActorType) Or(d SignUpChallengeConsumedEventActorType) SignUpChallengeConsumedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilSignUpChallengeIssuedEventActorType returns new OptNilSignUpChallengeIssuedEventActorType with value set to v.
+func NewOptNilSignUpChallengeIssuedEventActorType(v SignUpChallengeIssuedEventActorType) OptNilSignUpChallengeIssuedEventActorType {
+	return OptNilSignUpChallengeIssuedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilSignUpChallengeIssuedEventActorType is optional nullable SignUpChallengeIssuedEventActorType.
+type OptNilSignUpChallengeIssuedEventActorType struct {
+	Value SignUpChallengeIssuedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilSignUpChallengeIssuedEventActorType was set.
+func (o OptNilSignUpChallengeIssuedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilSignUpChallengeIssuedEventActorType) Reset() {
+	var v SignUpChallengeIssuedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilSignUpChallengeIssuedEventActorType) SetTo(v SignUpChallengeIssuedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilSignUpChallengeIssuedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilSignUpChallengeIssuedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v SignUpChallengeIssuedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilSignUpChallengeIssuedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilSignUpChallengeIssuedEventActorType) Get() (v SignUpChallengeIssuedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilSignUpChallengeIssuedEventActorType) Or(d SignUpChallengeIssuedEventActorType) SignUpChallengeIssuedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -92373,52 +83783,6 @@ func (o OptRollbackDeploymentRequest) Or(d RollbackDeploymentRequest) RollbackDe
 	return d
 }
 
-// NewOptRuntimeGateConfig returns new OptRuntimeGateConfig with value set to v.
-func NewOptRuntimeGateConfig(v RuntimeGateConfig) OptRuntimeGateConfig {
-	return OptRuntimeGateConfig{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRuntimeGateConfig is optional RuntimeGateConfig.
-type OptRuntimeGateConfig struct {
-	Value RuntimeGateConfig
-	Set   bool
-}
-
-// IsSet returns true if OptRuntimeGateConfig was set.
-func (o OptRuntimeGateConfig) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRuntimeGateConfig) Reset() {
-	var v RuntimeGateConfig
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRuntimeGateConfig) SetTo(v RuntimeGateConfig) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRuntimeGateConfig) Get() (v RuntimeGateConfig, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRuntimeGateConfig) Or(d RuntimeGateConfig) RuntimeGateConfig {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptSSOAuthMethod returns new OptSSOAuthMethod with value set to v.
 func NewOptSSOAuthMethod(v SSOAuthMethod) OptSSOAuthMethod {
 	return OptSSOAuthMethod{
@@ -92965,52 +84329,6 @@ func (o OptSchemaCreatedEventDelegationType) Get() (v SchemaCreatedEventDelegati
 
 // Or returns value if set, or given parameter if does not.
 func (o OptSchemaCreatedEventDelegationType) Or(d SchemaCreatedEventDelegationType) SchemaCreatedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSchemaURI returns new OptSchemaURI with value set to v.
-func NewOptSchemaURI(v SchemaURI) OptSchemaURI {
-	return OptSchemaURI{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSchemaURI is optional SchemaURI.
-type OptSchemaURI struct {
-	Value SchemaURI
-	Set   bool
-}
-
-// IsSet returns true if OptSchemaURI was set.
-func (o OptSchemaURI) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSchemaURI) Reset() {
-	var v SchemaURI
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSchemaURI) SetTo(v SchemaURI) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSchemaURI) Get() (v SchemaURI, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSchemaURI) Or(d SchemaURI) SchemaURI {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -93661,6 +84979,52 @@ func (o OptSessionResponse) Or(d SessionResponse) SessionResponse {
 	return d
 }
 
+// NewOptSignInActionNotSupportedDetails returns new OptSignInActionNotSupportedDetails with value set to v.
+func NewOptSignInActionNotSupportedDetails(v SignInActionNotSupportedDetails) OptSignInActionNotSupportedDetails {
+	return OptSignInActionNotSupportedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInActionNotSupportedDetails is optional SignInActionNotSupportedDetails.
+type OptSignInActionNotSupportedDetails struct {
+	Value SignInActionNotSupportedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignInActionNotSupportedDetails was set.
+func (o OptSignInActionNotSupportedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInActionNotSupportedDetails) Reset() {
+	var v SignInActionNotSupportedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInActionNotSupportedDetails) SetTo(v SignInActionNotSupportedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInActionNotSupportedDetails) Get() (v SignInActionNotSupportedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInActionNotSupportedDetails) Or(d SignInActionNotSupportedDetails) SignInActionNotSupportedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSignInActionOptions returns new OptSignInActionOptions with value set to v.
 func NewOptSignInActionOptions(v SignInActionOptions) OptSignInActionOptions {
 	return OptSignInActionOptions{
@@ -93701,6 +85065,98 @@ func (o OptSignInActionOptions) Get() (v SignInActionOptions, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptSignInActionOptions) Or(d SignInActionOptions) SignInActionOptions {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInActionPasswordLength returns new OptSignInActionPasswordLength with value set to v.
+func NewOptSignInActionPasswordLength(v SignInActionPasswordLength) OptSignInActionPasswordLength {
+	return OptSignInActionPasswordLength{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInActionPasswordLength is optional SignInActionPasswordLength.
+type OptSignInActionPasswordLength struct {
+	Value SignInActionPasswordLength
+	Set   bool
+}
+
+// IsSet returns true if OptSignInActionPasswordLength was set.
+func (o OptSignInActionPasswordLength) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInActionPasswordLength) Reset() {
+	var v SignInActionPasswordLength
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInActionPasswordLength) SetTo(v SignInActionPasswordLength) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInActionPasswordLength) Get() (v SignInActionPasswordLength, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInActionPasswordLength) Or(d SignInActionPasswordLength) SignInActionPasswordLength {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInAuthRequestInvalidDetails returns new OptSignInAuthRequestInvalidDetails with value set to v.
+func NewOptSignInAuthRequestInvalidDetails(v SignInAuthRequestInvalidDetails) OptSignInAuthRequestInvalidDetails {
+	return OptSignInAuthRequestInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInAuthRequestInvalidDetails is optional SignInAuthRequestInvalidDetails.
+type OptSignInAuthRequestInvalidDetails struct {
+	Value SignInAuthRequestInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignInAuthRequestInvalidDetails was set.
+func (o OptSignInAuthRequestInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInAuthRequestInvalidDetails) Reset() {
+	var v SignInAuthRequestInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInAuthRequestInvalidDetails) SetTo(v SignInAuthRequestInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInAuthRequestInvalidDetails) Get() (v SignInAuthRequestInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInAuthRequestInvalidDetails) Or(d SignInAuthRequestInvalidDetails) SignInAuthRequestInvalidDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -93753,6 +85209,236 @@ func (o OptSignInClient) Or(d SignInClient) SignInClient {
 	return d
 }
 
+// NewOptSignInConnection returns new OptSignInConnection with value set to v.
+func NewOptSignInConnection(v SignInConnection) OptSignInConnection {
+	return OptSignInConnection{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInConnection is optional SignInConnection.
+type OptSignInConnection struct {
+	Value SignInConnection
+	Set   bool
+}
+
+// IsSet returns true if OptSignInConnection was set.
+func (o OptSignInConnection) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInConnection) Reset() {
+	var v SignInConnection
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInConnection) SetTo(v SignInConnection) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInConnection) Get() (v SignInConnection, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInConnection) Or(d SignInConnection) SignInConnection {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInConsentScopesInvalidDetails returns new OptSignInConsentScopesInvalidDetails with value set to v.
+func NewOptSignInConsentScopesInvalidDetails(v SignInConsentScopesInvalidDetails) OptSignInConsentScopesInvalidDetails {
+	return OptSignInConsentScopesInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInConsentScopesInvalidDetails is optional SignInConsentScopesInvalidDetails.
+type OptSignInConsentScopesInvalidDetails struct {
+	Value SignInConsentScopesInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignInConsentScopesInvalidDetails was set.
+func (o OptSignInConsentScopesInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInConsentScopesInvalidDetails) Reset() {
+	var v SignInConsentScopesInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInConsentScopesInvalidDetails) SetTo(v SignInConsentScopesInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInConsentScopesInvalidDetails) Get() (v SignInConsentScopesInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInConsentScopesInvalidDetails) Or(d SignInConsentScopesInvalidDetails) SignInConsentScopesInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInField returns new OptSignInField with value set to v.
+func NewOptSignInField(v SignInField) OptSignInField {
+	return OptSignInField{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInField is optional SignInField.
+type OptSignInField struct {
+	Value SignInField
+	Set   bool
+}
+
+// IsSet returns true if OptSignInField was set.
+func (o OptSignInField) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInField) Reset() {
+	var v SignInField
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInField) SetTo(v SignInField) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInField) Get() (v SignInField, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInField) Or(d SignInField) SignInField {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInFieldValidation returns new OptSignInFieldValidation with value set to v.
+func NewOptSignInFieldValidation(v SignInFieldValidation) OptSignInFieldValidation {
+	return OptSignInFieldValidation{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInFieldValidation is optional SignInFieldValidation.
+type OptSignInFieldValidation struct {
+	Value SignInFieldValidation
+	Set   bool
+}
+
+// IsSet returns true if OptSignInFieldValidation was set.
+func (o OptSignInFieldValidation) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInFieldValidation) Reset() {
+	var v SignInFieldValidation
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInFieldValidation) SetTo(v SignInFieldValidation) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInFieldValidation) Get() (v SignInFieldValidation, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInFieldValidation) Or(d SignInFieldValidation) SignInFieldValidation {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInFieldValidationFormat returns new OptSignInFieldValidationFormat with value set to v.
+func NewOptSignInFieldValidationFormat(v SignInFieldValidationFormat) OptSignInFieldValidationFormat {
+	return OptSignInFieldValidationFormat{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInFieldValidationFormat is optional SignInFieldValidationFormat.
+type OptSignInFieldValidationFormat struct {
+	Value SignInFieldValidationFormat
+	Set   bool
+}
+
+// IsSet returns true if OptSignInFieldValidationFormat was set.
+func (o OptSignInFieldValidationFormat) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInFieldValidationFormat) Reset() {
+	var v SignInFieldValidationFormat
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInFieldValidationFormat) SetTo(v SignInFieldValidationFormat) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInFieldValidationFormat) Get() (v SignInFieldValidationFormat, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInFieldValidationFormat) Or(d SignInFieldValidationFormat) SignInFieldValidationFormat {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSignInMethodNotAllowedDetails returns new OptSignInMethodNotAllowedDetails with value set to v.
 func NewOptSignInMethodNotAllowedDetails(v SignInMethodNotAllowedDetails) OptSignInMethodNotAllowedDetails {
 	return OptSignInMethodNotAllowedDetails{
@@ -93793,6 +85479,236 @@ func (o OptSignInMethodNotAllowedDetails) Get() (v SignInMethodNotAllowedDetails
 
 // Or returns value if set, or given parameter if does not.
 func (o OptSignInMethodNotAllowedDetails) Or(d SignInMethodNotAllowedDetails) SignInMethodNotAllowedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInNoAccountDetails returns new OptSignInNoAccountDetails with value set to v.
+func NewOptSignInNoAccountDetails(v SignInNoAccountDetails) OptSignInNoAccountDetails {
+	return OptSignInNoAccountDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInNoAccountDetails is optional SignInNoAccountDetails.
+type OptSignInNoAccountDetails struct {
+	Value SignInNoAccountDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignInNoAccountDetails was set.
+func (o OptSignInNoAccountDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInNoAccountDetails) Reset() {
+	var v SignInNoAccountDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInNoAccountDetails) SetTo(v SignInNoAccountDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInNoAccountDetails) Get() (v SignInNoAccountDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInNoAccountDetails) Or(d SignInNoAccountDetails) SignInNoAccountDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInProviderAccountMismatchDetails returns new OptSignInProviderAccountMismatchDetails with value set to v.
+func NewOptSignInProviderAccountMismatchDetails(v SignInProviderAccountMismatchDetails) OptSignInProviderAccountMismatchDetails {
+	return OptSignInProviderAccountMismatchDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInProviderAccountMismatchDetails is optional SignInProviderAccountMismatchDetails.
+type OptSignInProviderAccountMismatchDetails struct {
+	Value SignInProviderAccountMismatchDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignInProviderAccountMismatchDetails was set.
+func (o OptSignInProviderAccountMismatchDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInProviderAccountMismatchDetails) Reset() {
+	var v SignInProviderAccountMismatchDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInProviderAccountMismatchDetails) SetTo(v SignInProviderAccountMismatchDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInProviderAccountMismatchDetails) Get() (v SignInProviderAccountMismatchDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInProviderAccountMismatchDetails) Or(d SignInProviderAccountMismatchDetails) SignInProviderAccountMismatchDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInProviderCancelledDetails returns new OptSignInProviderCancelledDetails with value set to v.
+func NewOptSignInProviderCancelledDetails(v SignInProviderCancelledDetails) OptSignInProviderCancelledDetails {
+	return OptSignInProviderCancelledDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInProviderCancelledDetails is optional SignInProviderCancelledDetails.
+type OptSignInProviderCancelledDetails struct {
+	Value SignInProviderCancelledDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignInProviderCancelledDetails was set.
+func (o OptSignInProviderCancelledDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInProviderCancelledDetails) Reset() {
+	var v SignInProviderCancelledDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInProviderCancelledDetails) SetTo(v SignInProviderCancelledDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInProviderCancelledDetails) Get() (v SignInProviderCancelledDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInProviderCancelledDetails) Or(d SignInProviderCancelledDetails) SignInProviderCancelledDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInProviderDataRejectedDetails returns new OptSignInProviderDataRejectedDetails with value set to v.
+func NewOptSignInProviderDataRejectedDetails(v SignInProviderDataRejectedDetails) OptSignInProviderDataRejectedDetails {
+	return OptSignInProviderDataRejectedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInProviderDataRejectedDetails is optional SignInProviderDataRejectedDetails.
+type OptSignInProviderDataRejectedDetails struct {
+	Value SignInProviderDataRejectedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignInProviderDataRejectedDetails was set.
+func (o OptSignInProviderDataRejectedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInProviderDataRejectedDetails) Reset() {
+	var v SignInProviderDataRejectedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInProviderDataRejectedDetails) SetTo(v SignInProviderDataRejectedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInProviderDataRejectedDetails) Get() (v SignInProviderDataRejectedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInProviderDataRejectedDetails) Or(d SignInProviderDataRejectedDetails) SignInProviderDataRejectedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInProviderFailedDetails returns new OptSignInProviderFailedDetails with value set to v.
+func NewOptSignInProviderFailedDetails(v SignInProviderFailedDetails) OptSignInProviderFailedDetails {
+	return OptSignInProviderFailedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInProviderFailedDetails is optional SignInProviderFailedDetails.
+type OptSignInProviderFailedDetails struct {
+	Value SignInProviderFailedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignInProviderFailedDetails was set.
+func (o OptSignInProviderFailedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInProviderFailedDetails) Reset() {
+	var v SignInProviderFailedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInProviderFailedDetails) SetTo(v SignInProviderFailedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInProviderFailedDetails) Get() (v SignInProviderFailedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInProviderFailedDetails) Or(d SignInProviderFailedDetails) SignInProviderFailedDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -93845,6 +85761,52 @@ func (o OptSignInRefusedDetails) Or(d SignInRefusedDetails) SignInRefusedDetails
 	return d
 }
 
+// NewOptSignInRequester returns new OptSignInRequester with value set to v.
+func NewOptSignInRequester(v SignInRequester) OptSignInRequester {
+	return OptSignInRequester{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInRequester is optional SignInRequester.
+type OptSignInRequester struct {
+	Value SignInRequester
+	Set   bool
+}
+
+// IsSet returns true if OptSignInRequester was set.
+func (o OptSignInRequester) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInRequester) Reset() {
+	var v SignInRequester
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInRequester) SetTo(v SignInRequester) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInRequester) Get() (v SignInRequester, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInRequester) Or(d SignInRequester) SignInRequester {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSignInResponseCaptcha returns new OptSignInResponseCaptcha with value set to v.
 func NewOptSignInResponseCaptcha(v SignInResponseCaptcha) OptSignInResponseCaptcha {
 	return OptSignInResponseCaptcha{
@@ -93885,6 +85847,98 @@ func (o OptSignInResponseCaptcha) Get() (v SignInResponseCaptcha, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptSignInResponseCaptcha) Or(d SignInResponseCaptcha) SignInResponseCaptcha {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInResponseReason returns new OptSignInResponseReason with value set to v.
+func NewOptSignInResponseReason(v SignInResponseReason) OptSignInResponseReason {
+	return OptSignInResponseReason{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInResponseReason is optional SignInResponseReason.
+type OptSignInResponseReason struct {
+	Value SignInResponseReason
+	Set   bool
+}
+
+// IsSet returns true if OptSignInResponseReason was set.
+func (o OptSignInResponseReason) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInResponseReason) Reset() {
+	var v SignInResponseReason
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInResponseReason) SetTo(v SignInResponseReason) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInResponseReason) Get() (v SignInResponseReason, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInResponseReason) Or(d SignInResponseReason) SignInResponseReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInResponseStartWith returns new OptSignInResponseStartWith with value set to v.
+func NewOptSignInResponseStartWith(v SignInResponseStartWith) OptSignInResponseStartWith {
+	return OptSignInResponseStartWith{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInResponseStartWith is optional SignInResponseStartWith.
+type OptSignInResponseStartWith struct {
+	Value SignInResponseStartWith
+	Set   bool
+}
+
+// IsSet returns true if OptSignInResponseStartWith was set.
+func (o OptSignInResponseStartWith) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInResponseStartWith) Reset() {
+	var v SignInResponseStartWith
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInResponseStartWith) SetTo(v SignInResponseStartWith) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInResponseStartWith) Get() (v SignInResponseStartWith, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInResponseStartWith) Or(d SignInResponseStartWith) SignInResponseStartWith {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -93983,6 +86037,98 @@ func (o OptSignUpCaptchaRefusedDetails) Or(d SignUpCaptchaRefusedDetails) SignUp
 	return d
 }
 
+// NewOptSignUpChallengeConsumedEventDelegationType returns new OptSignUpChallengeConsumedEventDelegationType with value set to v.
+func NewOptSignUpChallengeConsumedEventDelegationType(v SignUpChallengeConsumedEventDelegationType) OptSignUpChallengeConsumedEventDelegationType {
+	return OptSignUpChallengeConsumedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignUpChallengeConsumedEventDelegationType is optional SignUpChallengeConsumedEventDelegationType.
+type OptSignUpChallengeConsumedEventDelegationType struct {
+	Value SignUpChallengeConsumedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptSignUpChallengeConsumedEventDelegationType was set.
+func (o OptSignUpChallengeConsumedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignUpChallengeConsumedEventDelegationType) Reset() {
+	var v SignUpChallengeConsumedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignUpChallengeConsumedEventDelegationType) SetTo(v SignUpChallengeConsumedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignUpChallengeConsumedEventDelegationType) Get() (v SignUpChallengeConsumedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignUpChallengeConsumedEventDelegationType) Or(d SignUpChallengeConsumedEventDelegationType) SignUpChallengeConsumedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignUpChallengeIssuedEventDelegationType returns new OptSignUpChallengeIssuedEventDelegationType with value set to v.
+func NewOptSignUpChallengeIssuedEventDelegationType(v SignUpChallengeIssuedEventDelegationType) OptSignUpChallengeIssuedEventDelegationType {
+	return OptSignUpChallengeIssuedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignUpChallengeIssuedEventDelegationType is optional SignUpChallengeIssuedEventDelegationType.
+type OptSignUpChallengeIssuedEventDelegationType struct {
+	Value SignUpChallengeIssuedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptSignUpChallengeIssuedEventDelegationType was set.
+func (o OptSignUpChallengeIssuedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignUpChallengeIssuedEventDelegationType) Reset() {
+	var v SignUpChallengeIssuedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignUpChallengeIssuedEventDelegationType) SetTo(v SignUpChallengeIssuedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignUpChallengeIssuedEventDelegationType) Get() (v SignUpChallengeIssuedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignUpChallengeIssuedEventDelegationType) Or(d SignUpChallengeIssuedEventDelegationType) SignUpChallengeIssuedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSignUpClosedDetails returns new OptSignUpClosedDetails with value set to v.
 func NewOptSignUpClosedDetails(v SignUpClosedDetails) OptSignUpClosedDetails {
 	return OptSignUpClosedDetails{
@@ -94029,6 +86175,52 @@ func (o OptSignUpClosedDetails) Or(d SignUpClosedDetails) SignUpClosedDetails {
 	return d
 }
 
+// NewOptSignUpRateLimitedDetails returns new OptSignUpRateLimitedDetails with value set to v.
+func NewOptSignUpRateLimitedDetails(v SignUpRateLimitedDetails) OptSignUpRateLimitedDetails {
+	return OptSignUpRateLimitedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignUpRateLimitedDetails is optional SignUpRateLimitedDetails.
+type OptSignUpRateLimitedDetails struct {
+	Value SignUpRateLimitedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignUpRateLimitedDetails was set.
+func (o OptSignUpRateLimitedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignUpRateLimitedDetails) Reset() {
+	var v SignUpRateLimitedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignUpRateLimitedDetails) SetTo(v SignUpRateLimitedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignUpRateLimitedDetails) Get() (v SignUpRateLimitedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignUpRateLimitedDetails) Or(d SignUpRateLimitedDetails) SignUpRateLimitedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSortDirection returns new OptSortDirection with value set to v.
 func NewOptSortDirection(v SortDirection) OptSortDirection {
 	return OptSortDirection{
@@ -94069,52 +86261,6 @@ func (o OptSortDirection) Get() (v SortDirection, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptSortDirection) Or(d SortDirection) SortDirection {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptStepTexts returns new OptStepTexts with value set to v.
-func NewOptStepTexts(v StepTexts) OptStepTexts {
-	return OptStepTexts{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptStepTexts is optional StepTexts.
-type OptStepTexts struct {
-	Value StepTexts
-	Set   bool
-}
-
-// IsSet returns true if OptStepTexts was set.
-func (o OptStepTexts) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptStepTexts) Reset() {
-	var v StepTexts
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptStepTexts) SetTo(v StepTexts) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptStepTexts) Get() (v StepTexts, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptStepTexts) Or(d StepTexts) StepTexts {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -95311,6 +87457,52 @@ func (o OptTknPatSignInRequiredDetails) Get() (v TknPatSignInRequiredDetails, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTknPatSignInRequiredDetails) Or(d TknPatSignInRequiredDetails) TknPatSignInRequiredDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTknRevokedDetails returns new OptTknRevokedDetails with value set to v.
+func NewOptTknRevokedDetails(v TknRevokedDetails) OptTknRevokedDetails {
+	return OptTknRevokedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTknRevokedDetails is optional TknRevokedDetails.
+type OptTknRevokedDetails struct {
+	Value TknRevokedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptTknRevokedDetails was set.
+func (o OptTknRevokedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTknRevokedDetails) Reset() {
+	var v TknRevokedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTknRevokedDetails) SetTo(v TknRevokedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTknRevokedDetails) Get() (v TknRevokedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTknRevokedDetails) Or(d TknRevokedDetails) TknRevokedDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -97479,6 +89671,144 @@ func (o OptVariableSetPayloadKind) Or(d VariableSetPayloadKind) VariableSetPaylo
 	return d
 }
 
+// NewOptVerifySignInRequestAttributes returns new OptVerifySignInRequestAttributes with value set to v.
+func NewOptVerifySignInRequestAttributes(v VerifySignInRequestAttributes) OptVerifySignInRequestAttributes {
+	return OptVerifySignInRequestAttributes{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVerifySignInRequestAttributes is optional VerifySignInRequestAttributes.
+type OptVerifySignInRequestAttributes struct {
+	Value VerifySignInRequestAttributes
+	Set   bool
+}
+
+// IsSet returns true if OptVerifySignInRequestAttributes was set.
+func (o OptVerifySignInRequestAttributes) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVerifySignInRequestAttributes) Reset() {
+	var v VerifySignInRequestAttributes
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVerifySignInRequestAttributes) SetTo(v VerifySignInRequestAttributes) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVerifySignInRequestAttributes) Get() (v VerifySignInRequestAttributes, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVerifySignInRequestAttributes) Or(d VerifySignInRequestAttributes) VerifySignInRequestAttributes {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptVerifySignInRequestConsent returns new OptVerifySignInRequestConsent with value set to v.
+func NewOptVerifySignInRequestConsent(v VerifySignInRequestConsent) OptVerifySignInRequestConsent {
+	return OptVerifySignInRequestConsent{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVerifySignInRequestConsent is optional VerifySignInRequestConsent.
+type OptVerifySignInRequestConsent struct {
+	Value VerifySignInRequestConsent
+	Set   bool
+}
+
+// IsSet returns true if OptVerifySignInRequestConsent was set.
+func (o OptVerifySignInRequestConsent) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVerifySignInRequestConsent) Reset() {
+	var v VerifySignInRequestConsent
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVerifySignInRequestConsent) SetTo(v VerifySignInRequestConsent) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVerifySignInRequestConsent) Get() (v VerifySignInRequestConsent, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVerifySignInRequestConsent) Or(d VerifySignInRequestConsent) VerifySignInRequestConsent {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptVerifySignInRequestRedirect returns new OptVerifySignInRequestRedirect with value set to v.
+func NewOptVerifySignInRequestRedirect(v VerifySignInRequestRedirect) OptVerifySignInRequestRedirect {
+	return OptVerifySignInRequestRedirect{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptVerifySignInRequestRedirect is optional VerifySignInRequestRedirect.
+type OptVerifySignInRequestRedirect struct {
+	Value VerifySignInRequestRedirect
+	Set   bool
+}
+
+// IsSet returns true if OptVerifySignInRequestRedirect was set.
+func (o OptVerifySignInRequestRedirect) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptVerifySignInRequestRedirect) Reset() {
+	var v VerifySignInRequestRedirect
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptVerifySignInRequestRedirect) SetTo(v VerifySignInRequestRedirect) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptVerifySignInRequestRedirect) Get() (v VerifySignInRequestRedirect, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptVerifySignInRequestRedirect) Or(d VerifySignInRequestRedirect) VerifySignInRequestRedirect {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 type Origin string
 
 // Merged schema.
@@ -97524,13 +89854,11 @@ type OriginAddedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -97635,11 +89963,6 @@ func (s *OriginAddedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *OriginAddedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *OriginAddedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -97755,11 +90078,6 @@ func (s *OriginAddedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *OriginAddedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *OriginAddedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -98348,13 +90666,11 @@ type OriginRemovedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -98459,11 +90775,6 @@ func (s *OriginRemovedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *OriginRemovedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *OriginRemovedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -98579,11 +90890,6 @@ func (s *OriginRemovedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *OriginRemovedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *OriginRemovedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -100887,13 +93193,11 @@ type PolicyCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -100998,11 +93302,6 @@ func (s *PolicyCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *PolicyCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *PolicyCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -101118,11 +93417,6 @@ func (s *PolicyCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *PolicyCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *PolicyCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -101434,13 +93728,11 @@ type PolicyEvaluateAllowedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString          `json:"correlation_id"`
 	Metadata      OptEventMetadata      `json:"metadata"`
@@ -101545,11 +93837,6 @@ func (s *PolicyEvaluateAllowedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *PolicyEvaluateAllowedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *PolicyEvaluateAllowedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -101665,11 +93952,6 @@ func (s *PolicyEvaluateAllowedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *PolicyEvaluateAllowedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *PolicyEvaluateAllowedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -101925,13 +94207,11 @@ type PolicyEvaluateDeniedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString          `json:"correlation_id"`
 	Metadata      OptEventMetadata      `json:"metadata"`
@@ -102036,11 +94316,6 @@ func (s *PolicyEvaluateDeniedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *PolicyEvaluateDeniedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *PolicyEvaluateDeniedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -102156,11 +94431,6 @@ func (s *PolicyEvaluateDeniedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *PolicyEvaluateDeniedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *PolicyEvaluateDeniedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -102539,13 +94809,11 @@ type PolicyUpdatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -102650,11 +94918,6 @@ func (s *PolicyUpdatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *PolicyUpdatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *PolicyUpdatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -102770,11 +95033,6 @@ func (s *PolicyUpdatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *PolicyUpdatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *PolicyUpdatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -102987,7 +95245,7 @@ func (s *PolicyUpdatedEventDelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
-// A short-lived, single-use signup challenge scoped to this project and flow. For
+// A short-lived, single-use sign-up challenge scoped to this project and sign-up. For
 // pbkdf2_sha256_5000_l1, try counters 0 through 511, deriving 32 bytes with PBKDF2-HMAC-SHA256 (5000
 // iterations), password nonce || uint32_be(counter), and the supplied salt. Match the first 16 derived
 // bytes to key_prefix. Submit gate_proofs.signup_pow, or captcha in createSignUp, as a JSON string
@@ -103164,13 +95422,11 @@ type PreviewRemovedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -103275,11 +95531,6 @@ func (s *PreviewRemovedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *PreviewRemovedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *PreviewRemovedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -103395,11 +95646,6 @@ func (s *PreviewRemovedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *PreviewRemovedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *PreviewRemovedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -104244,13 +96490,11 @@ type ProjectCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -104355,11 +96599,6 @@ func (s *ProjectCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ProjectCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ProjectCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -104475,11 +96714,6 @@ func (s *ProjectCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ProjectCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ProjectCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -104735,13 +96969,11 @@ type ProjectDeletedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -104846,11 +97078,6 @@ func (s *ProjectDeletedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ProjectDeletedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ProjectDeletedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -104966,11 +97193,6 @@ func (s *ProjectDeletedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ProjectDeletedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ProjectDeletedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -105837,13 +98059,11 @@ type ProjectUpdatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -105948,11 +98168,6 @@ func (s *ProjectUpdatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ProjectUpdatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ProjectUpdatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -106068,11 +98283,6 @@ func (s *ProjectUpdatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ProjectUpdatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ProjectUpdatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -107224,394 +99434,6 @@ func (s *PublishConnectionRequest) GetConnection() Connection {
 func (s *PublishConnectionRequest) SetConnection(val Connection) {
 	s.Connection = val
 }
-
-// PublishFlowDefinitionBadRequest represents sum type.
-type PublishFlowDefinitionBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type           PublishFlowDefinitionBadRequestType
-	EvtInvalid     EvtInvalid
-	FlowdefInvalid FlowdefInvalid
-	ReqInvalid     ReqInvalid
-}
-
-// PublishFlowDefinitionBadRequestType is oneOf type of PublishFlowDefinitionBadRequest.
-type PublishFlowDefinitionBadRequestType string
-
-// Possible values for PublishFlowDefinitionBadRequestType.
-const (
-	EvtInvalidPublishFlowDefinitionBadRequest     PublishFlowDefinitionBadRequestType = "evt.invalid"
-	FlowdefInvalidPublishFlowDefinitionBadRequest PublishFlowDefinitionBadRequestType = "flowdef.invalid"
-	ReqInvalidPublishFlowDefinitionBadRequest     PublishFlowDefinitionBadRequestType = "req.invalid"
-)
-
-// IsEvtInvalid reports whether PublishFlowDefinitionBadRequest is EvtInvalid.
-func (s PublishFlowDefinitionBadRequest) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidPublishFlowDefinitionBadRequest
-}
-
-// IsFlowdefInvalid reports whether PublishFlowDefinitionBadRequest is FlowdefInvalid.
-func (s PublishFlowDefinitionBadRequest) IsFlowdefInvalid() bool {
-	return s.Type == FlowdefInvalidPublishFlowDefinitionBadRequest
-}
-
-// IsReqInvalid reports whether PublishFlowDefinitionBadRequest is ReqInvalid.
-func (s PublishFlowDefinitionBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidPublishFlowDefinitionBadRequest
-}
-
-// SetEvtInvalid sets PublishFlowDefinitionBadRequest to EvtInvalid.
-func (s *PublishFlowDefinitionBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidPublishFlowDefinitionBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if PublishFlowDefinitionBadRequest is EvtInvalid.
-func (s PublishFlowDefinitionBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from EvtInvalid.
-func NewEvtInvalidPublishFlowDefinitionBadRequest(v EvtInvalid) PublishFlowDefinitionBadRequest {
-	var s PublishFlowDefinitionBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetFlowdefInvalid sets PublishFlowDefinitionBadRequest to FlowdefInvalid.
-func (s *PublishFlowDefinitionBadRequest) SetFlowdefInvalid(v FlowdefInvalid) {
-	s.Type = FlowdefInvalidPublishFlowDefinitionBadRequest
-	s.FlowdefInvalid = v
-}
-
-// GetFlowdefInvalid returns FlowdefInvalid and true boolean if PublishFlowDefinitionBadRequest is FlowdefInvalid.
-func (s PublishFlowDefinitionBadRequest) GetFlowdefInvalid() (v FlowdefInvalid, ok bool) {
-	if !s.IsFlowdefInvalid() {
-		return v, false
-	}
-	return s.FlowdefInvalid, true
-}
-
-// NewFlowdefInvalidPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from FlowdefInvalid.
-func NewFlowdefInvalidPublishFlowDefinitionBadRequest(v FlowdefInvalid) PublishFlowDefinitionBadRequest {
-	var s PublishFlowDefinitionBadRequest
-	s.SetFlowdefInvalid(v)
-	return s
-}
-
-// SetReqInvalid sets PublishFlowDefinitionBadRequest to ReqInvalid.
-func (s *PublishFlowDefinitionBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidPublishFlowDefinitionBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if PublishFlowDefinitionBadRequest is ReqInvalid.
-func (s PublishFlowDefinitionBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from ReqInvalid.
-func NewReqInvalidPublishFlowDefinitionBadRequest(v ReqInvalid) PublishFlowDefinitionBadRequest {
-	var s PublishFlowDefinitionBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*PublishFlowDefinitionBadRequest) publishFlowDefinitionRes()         {}
-func (*PublishFlowDefinitionBadRequest) publishPlatformFlowDefinitionRes() {}
-
-// PublishFlowDefinitionConflict represents sum type.
-type PublishFlowDefinitionConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                    PublishFlowDefinitionConflictType
-	FlowdefRevisionConflict FlowdefRevisionConflict
-}
-
-// PublishFlowDefinitionConflictType is oneOf type of PublishFlowDefinitionConflict.
-type PublishFlowDefinitionConflictType string
-
-// Possible values for PublishFlowDefinitionConflictType.
-const (
-	FlowdefRevisionConflictPublishFlowDefinitionConflict PublishFlowDefinitionConflictType = "flowdef.revision_conflict"
-)
-
-// IsFlowdefRevisionConflict reports whether PublishFlowDefinitionConflict is FlowdefRevisionConflict.
-func (s PublishFlowDefinitionConflict) IsFlowdefRevisionConflict() bool {
-	return s.Type == FlowdefRevisionConflictPublishFlowDefinitionConflict
-}
-
-// SetFlowdefRevisionConflict sets PublishFlowDefinitionConflict to FlowdefRevisionConflict.
-func (s *PublishFlowDefinitionConflict) SetFlowdefRevisionConflict(v FlowdefRevisionConflict) {
-	s.Type = FlowdefRevisionConflictPublishFlowDefinitionConflict
-	s.FlowdefRevisionConflict = v
-}
-
-// GetFlowdefRevisionConflict returns FlowdefRevisionConflict and true boolean if PublishFlowDefinitionConflict is FlowdefRevisionConflict.
-func (s PublishFlowDefinitionConflict) GetFlowdefRevisionConflict() (v FlowdefRevisionConflict, ok bool) {
-	if !s.IsFlowdefRevisionConflict() {
-		return v, false
-	}
-	return s.FlowdefRevisionConflict, true
-}
-
-// NewFlowdefRevisionConflictPublishFlowDefinitionConflict returns new PublishFlowDefinitionConflict from FlowdefRevisionConflict.
-func NewFlowdefRevisionConflictPublishFlowDefinitionConflict(v FlowdefRevisionConflict) PublishFlowDefinitionConflict {
-	var s PublishFlowDefinitionConflict
-	s.SetFlowdefRevisionConflict(v)
-	return s
-}
-
-func (*PublishFlowDefinitionConflict) publishFlowDefinitionRes()         {}
-func (*PublishFlowDefinitionConflict) publishPlatformFlowDefinitionRes() {}
-
-// PublishFlowDefinitionForbidden represents sum type.
-type PublishFlowDefinitionForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                    PublishFlowDefinitionForbiddenType
-	AuthProjectMismatch     AuthProjectMismatch
-	AuthScopeInsufficient   AuthScopeInsufficient
-	FlowdefPermissionDenied FlowdefPermissionDenied
-}
-
-// PublishFlowDefinitionForbiddenType is oneOf type of PublishFlowDefinitionForbidden.
-type PublishFlowDefinitionForbiddenType string
-
-// Possible values for PublishFlowDefinitionForbiddenType.
-const (
-	AuthProjectMismatchPublishFlowDefinitionForbidden     PublishFlowDefinitionForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientPublishFlowDefinitionForbidden   PublishFlowDefinitionForbiddenType = "auth.scope_insufficient"
-	FlowdefPermissionDeniedPublishFlowDefinitionForbidden PublishFlowDefinitionForbiddenType = "flowdef.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether PublishFlowDefinitionForbidden is AuthProjectMismatch.
-func (s PublishFlowDefinitionForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchPublishFlowDefinitionForbidden
-}
-
-// IsAuthScopeInsufficient reports whether PublishFlowDefinitionForbidden is AuthScopeInsufficient.
-func (s PublishFlowDefinitionForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientPublishFlowDefinitionForbidden
-}
-
-// IsFlowdefPermissionDenied reports whether PublishFlowDefinitionForbidden is FlowdefPermissionDenied.
-func (s PublishFlowDefinitionForbidden) IsFlowdefPermissionDenied() bool {
-	return s.Type == FlowdefPermissionDeniedPublishFlowDefinitionForbidden
-}
-
-// SetAuthProjectMismatch sets PublishFlowDefinitionForbidden to AuthProjectMismatch.
-func (s *PublishFlowDefinitionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchPublishFlowDefinitionForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishFlowDefinitionForbidden is AuthProjectMismatch.
-func (s PublishFlowDefinitionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchPublishFlowDefinitionForbidden returns new PublishFlowDefinitionForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchPublishFlowDefinitionForbidden(v AuthProjectMismatch) PublishFlowDefinitionForbidden {
-	var s PublishFlowDefinitionForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets PublishFlowDefinitionForbidden to AuthScopeInsufficient.
-func (s *PublishFlowDefinitionForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientPublishFlowDefinitionForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if PublishFlowDefinitionForbidden is AuthScopeInsufficient.
-func (s PublishFlowDefinitionForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientPublishFlowDefinitionForbidden returns new PublishFlowDefinitionForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientPublishFlowDefinitionForbidden(v AuthScopeInsufficient) PublishFlowDefinitionForbidden {
-	var s PublishFlowDefinitionForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetFlowdefPermissionDenied sets PublishFlowDefinitionForbidden to FlowdefPermissionDenied.
-func (s *PublishFlowDefinitionForbidden) SetFlowdefPermissionDenied(v FlowdefPermissionDenied) {
-	s.Type = FlowdefPermissionDeniedPublishFlowDefinitionForbidden
-	s.FlowdefPermissionDenied = v
-}
-
-// GetFlowdefPermissionDenied returns FlowdefPermissionDenied and true boolean if PublishFlowDefinitionForbidden is FlowdefPermissionDenied.
-func (s PublishFlowDefinitionForbidden) GetFlowdefPermissionDenied() (v FlowdefPermissionDenied, ok bool) {
-	if !s.IsFlowdefPermissionDenied() {
-		return v, false
-	}
-	return s.FlowdefPermissionDenied, true
-}
-
-// NewFlowdefPermissionDeniedPublishFlowDefinitionForbidden returns new PublishFlowDefinitionForbidden from FlowdefPermissionDenied.
-func NewFlowdefPermissionDeniedPublishFlowDefinitionForbidden(v FlowdefPermissionDenied) PublishFlowDefinitionForbidden {
-	var s PublishFlowDefinitionForbidden
-	s.SetFlowdefPermissionDenied(v)
-	return s
-}
-
-func (*PublishFlowDefinitionForbidden) publishFlowDefinitionRes()         {}
-func (*PublishFlowDefinitionForbidden) publishPlatformFlowDefinitionRes() {}
-
-// PublishFlowDefinitionInternalServerError represents sum type.
-type PublishFlowDefinitionInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                     PublishFlowDefinitionInternalServerErrorType
-	Internal                 Internal
-	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
-}
-
-// PublishFlowDefinitionInternalServerErrorType is oneOf type of PublishFlowDefinitionInternalServerError.
-type PublishFlowDefinitionInternalServerErrorType string
-
-// Possible values for PublishFlowDefinitionInternalServerErrorType.
-const (
-	InternalPublishFlowDefinitionInternalServerError                 PublishFlowDefinitionInternalServerErrorType = "internal"
-	FlowdefSchemaFetchFailedPublishFlowDefinitionInternalServerError PublishFlowDefinitionInternalServerErrorType = "flowdef.schema_fetch_failed"
-)
-
-// IsInternal reports whether PublishFlowDefinitionInternalServerError is Internal.
-func (s PublishFlowDefinitionInternalServerError) IsInternal() bool {
-	return s.Type == InternalPublishFlowDefinitionInternalServerError
-}
-
-// IsFlowdefSchemaFetchFailed reports whether PublishFlowDefinitionInternalServerError is FlowdefSchemaFetchFailed.
-func (s PublishFlowDefinitionInternalServerError) IsFlowdefSchemaFetchFailed() bool {
-	return s.Type == FlowdefSchemaFetchFailedPublishFlowDefinitionInternalServerError
-}
-
-// SetInternal sets PublishFlowDefinitionInternalServerError to Internal.
-func (s *PublishFlowDefinitionInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalPublishFlowDefinitionInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if PublishFlowDefinitionInternalServerError is Internal.
-func (s PublishFlowDefinitionInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalPublishFlowDefinitionInternalServerError returns new PublishFlowDefinitionInternalServerError from Internal.
-func NewInternalPublishFlowDefinitionInternalServerError(v Internal) PublishFlowDefinitionInternalServerError {
-	var s PublishFlowDefinitionInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-// SetFlowdefSchemaFetchFailed sets PublishFlowDefinitionInternalServerError to FlowdefSchemaFetchFailed.
-func (s *PublishFlowDefinitionInternalServerError) SetFlowdefSchemaFetchFailed(v FlowdefSchemaFetchFailed) {
-	s.Type = FlowdefSchemaFetchFailedPublishFlowDefinitionInternalServerError
-	s.FlowdefSchemaFetchFailed = v
-}
-
-// GetFlowdefSchemaFetchFailed returns FlowdefSchemaFetchFailed and true boolean if PublishFlowDefinitionInternalServerError is FlowdefSchemaFetchFailed.
-func (s PublishFlowDefinitionInternalServerError) GetFlowdefSchemaFetchFailed() (v FlowdefSchemaFetchFailed, ok bool) {
-	if !s.IsFlowdefSchemaFetchFailed() {
-		return v, false
-	}
-	return s.FlowdefSchemaFetchFailed, true
-}
-
-// NewFlowdefSchemaFetchFailedPublishFlowDefinitionInternalServerError returns new PublishFlowDefinitionInternalServerError from FlowdefSchemaFetchFailed.
-func NewFlowdefSchemaFetchFailedPublishFlowDefinitionInternalServerError(v FlowdefSchemaFetchFailed) PublishFlowDefinitionInternalServerError {
-	var s PublishFlowDefinitionInternalServerError
-	s.SetFlowdefSchemaFetchFailed(v)
-	return s
-}
-
-func (*PublishFlowDefinitionInternalServerError) publishFlowDefinitionRes()         {}
-func (*PublishFlowDefinitionInternalServerError) publishPlatformFlowDefinitionRes() {}
-
-// PublishFlowDefinitionNotFound represents sum type.
-type PublishFlowDefinitionNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type            PublishFlowDefinitionNotFoundType
-	FlowdefNotFound FlowdefNotFound
-	SchNotFound     SchNotFound
-}
-
-// PublishFlowDefinitionNotFoundType is oneOf type of PublishFlowDefinitionNotFound.
-type PublishFlowDefinitionNotFoundType string
-
-// Possible values for PublishFlowDefinitionNotFoundType.
-const (
-	FlowdefNotFoundPublishFlowDefinitionNotFound PublishFlowDefinitionNotFoundType = "flowdef.not_found"
-	SchNotFoundPublishFlowDefinitionNotFound     PublishFlowDefinitionNotFoundType = "sch.not_found"
-)
-
-// IsFlowdefNotFound reports whether PublishFlowDefinitionNotFound is FlowdefNotFound.
-func (s PublishFlowDefinitionNotFound) IsFlowdefNotFound() bool {
-	return s.Type == FlowdefNotFoundPublishFlowDefinitionNotFound
-}
-
-// IsSchNotFound reports whether PublishFlowDefinitionNotFound is SchNotFound.
-func (s PublishFlowDefinitionNotFound) IsSchNotFound() bool {
-	return s.Type == SchNotFoundPublishFlowDefinitionNotFound
-}
-
-// SetFlowdefNotFound sets PublishFlowDefinitionNotFound to FlowdefNotFound.
-func (s *PublishFlowDefinitionNotFound) SetFlowdefNotFound(v FlowdefNotFound) {
-	s.Type = FlowdefNotFoundPublishFlowDefinitionNotFound
-	s.FlowdefNotFound = v
-}
-
-// GetFlowdefNotFound returns FlowdefNotFound and true boolean if PublishFlowDefinitionNotFound is FlowdefNotFound.
-func (s PublishFlowDefinitionNotFound) GetFlowdefNotFound() (v FlowdefNotFound, ok bool) {
-	if !s.IsFlowdefNotFound() {
-		return v, false
-	}
-	return s.FlowdefNotFound, true
-}
-
-// NewFlowdefNotFoundPublishFlowDefinitionNotFound returns new PublishFlowDefinitionNotFound from FlowdefNotFound.
-func NewFlowdefNotFoundPublishFlowDefinitionNotFound(v FlowdefNotFound) PublishFlowDefinitionNotFound {
-	var s PublishFlowDefinitionNotFound
-	s.SetFlowdefNotFound(v)
-	return s
-}
-
-// SetSchNotFound sets PublishFlowDefinitionNotFound to SchNotFound.
-func (s *PublishFlowDefinitionNotFound) SetSchNotFound(v SchNotFound) {
-	s.Type = SchNotFoundPublishFlowDefinitionNotFound
-	s.SchNotFound = v
-}
-
-// GetSchNotFound returns SchNotFound and true boolean if PublishFlowDefinitionNotFound is SchNotFound.
-func (s PublishFlowDefinitionNotFound) GetSchNotFound() (v SchNotFound, ok bool) {
-	if !s.IsSchNotFound() {
-		return v, false
-	}
-	return s.SchNotFound, true
-}
-
-// NewSchNotFoundPublishFlowDefinitionNotFound returns new PublishFlowDefinitionNotFound from SchNotFound.
-func NewSchNotFoundPublishFlowDefinitionNotFound(v SchNotFound) PublishFlowDefinitionNotFound {
-	var s PublishFlowDefinitionNotFound
-	s.SetSchNotFound(v)
-	return s
-}
-
-func (*PublishFlowDefinitionNotFound) publishFlowDefinitionRes()         {}
-func (*PublishFlowDefinitionNotFound) publishPlatformFlowDefinitionRes() {}
 
 type PublishPlatformApplicationCreated CreateApplicationResponse
 
@@ -112205,7 +104027,7 @@ func (s *RelUnresolvedReferenceDetails) init() RelUnresolvedReferenceDetails {
 //
 // A release owns pointers and metadata, not content: it records which revisions belong together. To
 // get the resource bytes, resolve each `revision_id` through the per-kind read endpoints
-// (`GET /schemas/{schema_id}`, `GET /flow_definitions/{flow_definition_id}`, …).
+// (`GET /schemas/{schema_id}`, `GET /branding/{branding_id}`, …).
 //
 // A release exists on its own and is not tied to an origin. Deploying it is a separate call
 // (`createDeployment` (`POST /deployments`)).
@@ -112343,13 +104165,11 @@ type ReleaseCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString          `json:"correlation_id"`
 	Metadata      OptEventMetadata      `json:"metadata"`
@@ -112454,11 +104274,6 @@ func (s *ReleaseCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ReleaseCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ReleaseCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -112574,11 +104389,6 @@ func (s *ReleaseCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ReleaseCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ReleaseCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -113040,7 +104850,6 @@ type ReleasePointer struct {
 	//
 	//  - `schema` — the document's `objectType`, so `human-user` and `machine-user` are separate
 	//    resources a release pins separately
-	//  - `flow_definition` — the definition's `name`, likewise for `default-login` and `b2b-login`
 	//  - `branding` — always `default`. A project has one branding, so there is nothing to distinguish.
 	//    It is revisioned like everything else, and `revision_id` is what varies between releases.
 	//  - `oauth` — always `default`, likewise: a project has one set of OAuth settings, and
@@ -113096,27 +104905,22 @@ func (s *ReleasePointer) SetRevisionID(val string) {
 //
 // The kind is explicit, not inferred from `revision_id`, because a revision ID does not always
 // identify its kind: a schema's is its `$id`, which may be any URL.
-//
-// `flow_definition` rather than `flow`: a release pins the definitions served at `/flow_definitions`,
-// not the runtime flows at `/flows`.
 // Ref: #
 type ReleasePointerKind string
 
 const (
-	ReleasePointerKindSchema         ReleasePointerKind = "schema"
-	ReleasePointerKindFlowDefinition ReleasePointerKind = "flow_definition"
-	ReleasePointerKindBranding       ReleasePointerKind = "branding"
-	ReleasePointerKindIdp            ReleasePointerKind = "idp"
-	ReleasePointerKindPolicy         ReleasePointerKind = "policy"
-	ReleasePointerKindOAuth          ReleasePointerKind = "oauth"
-	ReleasePointerKindApplication    ReleasePointerKind = "application"
+	ReleasePointerKindSchema      ReleasePointerKind = "schema"
+	ReleasePointerKindBranding    ReleasePointerKind = "branding"
+	ReleasePointerKindIdp         ReleasePointerKind = "idp"
+	ReleasePointerKindPolicy      ReleasePointerKind = "policy"
+	ReleasePointerKindOAuth       ReleasePointerKind = "oauth"
+	ReleasePointerKindApplication ReleasePointerKind = "application"
 )
 
 // AllValues returns all ReleasePointerKind values.
 func (ReleasePointerKind) AllValues() []ReleasePointerKind {
 	return []ReleasePointerKind{
 		ReleasePointerKindSchema,
-		ReleasePointerKindFlowDefinition,
 		ReleasePointerKindBranding,
 		ReleasePointerKindIdp,
 		ReleasePointerKindPolicy,
@@ -113129,8 +104933,6 @@ func (ReleasePointerKind) AllValues() []ReleasePointerKind {
 func (s ReleasePointerKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ReleasePointerKindSchema:
-		return []byte(s), nil
-	case ReleasePointerKindFlowDefinition:
 		return []byte(s), nil
 	case ReleasePointerKindBranding:
 		return []byte(s), nil
@@ -113152,9 +104954,6 @@ func (s *ReleasePointerKind) UnmarshalText(data []byte) error {
 	switch ReleasePointerKind(data) {
 	case ReleasePointerKindSchema:
 		*s = ReleasePointerKindSchema
-		return nil
-	case ReleasePointerKindFlowDefinition:
-		*s = ReleasePointerKindFlowDefinition
 		return nil
 	case ReleasePointerKindBranding:
 		*s = ReleasePointerKindBranding
@@ -113247,13 +105046,11 @@ type ReleaseRevokedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString          `json:"correlation_id"`
 	Metadata      OptEventMetadata      `json:"metadata"`
@@ -113358,11 +105155,6 @@ func (s *ReleaseRevokedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *ReleaseRevokedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *ReleaseRevokedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -113478,11 +105270,6 @@ func (s *ReleaseRevokedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *ReleaseRevokedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *ReleaseRevokedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -114599,13 +106386,11 @@ type RequestAPIEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -114710,11 +106495,6 @@ func (s *RequestAPIEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *RequestAPIEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *RequestAPIEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -114830,11 +106610,6 @@ func (s *RequestAPIEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *RequestAPIEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *RequestAPIEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -115239,7 +107014,6 @@ func (*RequestEntityTooLargeResponse) completeUserPasskeyRegistrationRes()      
 func (*RequestEntityTooLargeResponse) createAuthAttemptChallengeRes()              {}
 func (*RequestEntityTooLargeResponse) createAuthAttemptRes()                       {}
 func (*RequestEntityTooLargeResponse) createDeploymentRes()                        {}
-func (*RequestEntityTooLargeResponse) createFlowRes()                              {}
 func (*RequestEntityTooLargeResponse) createInvitationRes()                        {}
 func (*RequestEntityTooLargeResponse) createMyPasskeyRegistrationRes()             {}
 func (*RequestEntityTooLargeResponse) createMyPersonalAccessTokenRes()             {}
@@ -115248,9 +107022,10 @@ func (*RequestEntityTooLargeResponse) createPlatformAdminRes()                  
 func (*RequestEntityTooLargeResponse) createPlatformAuthAttemptChallengeRes()      {}
 func (*RequestEntityTooLargeResponse) createPlatformAuthAttemptRes()               {}
 func (*RequestEntityTooLargeResponse) createPlatformDeploymentRes()                {}
-func (*RequestEntityTooLargeResponse) createPlatformFlowRes()                      {}
 func (*RequestEntityTooLargeResponse) createPlatformReleaseRes()                   {}
 func (*RequestEntityTooLargeResponse) createPlatformSessionRes()                   {}
+func (*RequestEntityTooLargeResponse) createPlatformSignInRes()                    {}
+func (*RequestEntityTooLargeResponse) createPlatformSignUpRes()                    {}
 func (*RequestEntityTooLargeResponse) createPlatformTeamMembershipRes()            {}
 func (*RequestEntityTooLargeResponse) createPlatformTeamRes()                      {}
 func (*RequestEntityTooLargeResponse) createPlatformUserPasskeyRegistrationRes()   {}
@@ -115273,11 +107048,9 @@ func (*RequestEntityTooLargeResponse) lookupInvitationRes()                     
 func (*RequestEntityTooLargeResponse) publishApplicationRes()                      {}
 func (*RequestEntityTooLargeResponse) publishBrandingRes()                         {}
 func (*RequestEntityTooLargeResponse) publishConnectionRes()                       {}
-func (*RequestEntityTooLargeResponse) publishFlowDefinitionRes()                   {}
 func (*RequestEntityTooLargeResponse) publishPlatformApplicationRes()              {}
 func (*RequestEntityTooLargeResponse) publishPlatformBrandingRes()                 {}
 func (*RequestEntityTooLargeResponse) publishPlatformConnectionRes()               {}
-func (*RequestEntityTooLargeResponse) publishPlatformFlowDefinitionRes()           {}
 func (*RequestEntityTooLargeResponse) publishPlatformPolicyRes()                   {}
 func (*RequestEntityTooLargeResponse) publishPlatformSchemaRes()                   {}
 func (*RequestEntityTooLargeResponse) publishPolicyRes()                           {}
@@ -115311,8 +107084,6 @@ func (*RequestEntityTooLargeResponse) setPlatformUserPasswordRes()              
 func (*RequestEntityTooLargeResponse) setPlatformVariablesRes()                    {}
 func (*RequestEntityTooLargeResponse) setUserPasswordRes()                         {}
 func (*RequestEntityTooLargeResponse) setVariablesRes()                            {}
-func (*RequestEntityTooLargeResponse) submitFlowStepRes()                          {}
-func (*RequestEntityTooLargeResponse) submitPlatformFlowStepRes()                  {}
 func (*RequestEntityTooLargeResponse) updateMyPasskeyRes()                         {}
 func (*RequestEntityTooLargeResponse) updateMyPlatformPasskeyRes()                 {}
 func (*RequestEntityTooLargeResponse) updateMyPlatformUserRes()                    {}
@@ -115325,6 +107096,7 @@ func (*RequestEntityTooLargeResponse) updateTeamRes()                           
 func (*RequestEntityTooLargeResponse) updateUserRes()                              {}
 func (*RequestEntityTooLargeResponse) verifyAuthAttemptChallengeRes()              {}
 func (*RequestEntityTooLargeResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*RequestEntityTooLargeResponse) verifyPlatformSignInRes()                    {}
 func (*RequestEntityTooLargeResponse) verifySignInRes()                            {}
 
 // RevokeDelegationBadRequest represents sum type.
@@ -117452,13 +109224,11 @@ type RoleAssignmentCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString          `json:"correlation_id"`
 	Metadata      OptEventMetadata      `json:"metadata"`
@@ -117563,11 +109333,6 @@ func (s *RoleAssignmentCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *RoleAssignmentCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *RoleAssignmentCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -117683,11 +109448,6 @@ func (s *RoleAssignmentCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *RoleAssignmentCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *RoleAssignmentCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -117943,13 +109703,11 @@ type RoleAssignmentDeletedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString          `json:"correlation_id"`
 	Metadata      OptEventMetadata      `json:"metadata"`
@@ -118054,11 +109812,6 @@ func (s *RoleAssignmentDeletedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *RoleAssignmentDeletedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *RoleAssignmentDeletedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -118174,11 +109927,6 @@ func (s *RoleAssignmentDeletedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *RoleAssignmentDeletedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *RoleAssignmentDeletedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -120122,112 +111870,6 @@ func (s *RotateClientSecretResponse) SetPreviousSecretsEndAt(val time.Time) {
 func (*RotateClientSecretResponse) rotateApplicationClientSecretRes()         {}
 func (*RotateClientSecretResponse) rotatePlatformApplicationClientSecretRes() {}
 
-// A runtime security challenge that must be satisfied before this step's submission is accepted. The
-// engine may also inject gates at runtime based on policy or risk evaluation.
-// Ref: #
-type RuntimeGate struct {
-	// The gate category. Only `captcha` is currently defined. Authenticator ceremonies (e.g. passkey) are
-	// modelled as credential auth_attempts via `x-credential` on a field, not as gates.
-	Kind RuntimeGateKind `json:"kind"`
-	// Implementation identifier. `zitadel_pow` protects sign-up with the built-in proof-of-work solver: a
-	// step that creates its user on submit (`create_user`), and a step carrying a passkey registration
-	// that creates its user, whose attestation carries the proof. External providers are not supported.
-	Provider  string          `json:"provider"`
-	Challenge OptPowChallenge `json:"challenge"`
-	// Reserved provider-specific configuration. The built-in signup gate uses `challenge` and does not
-	// accept caller-selected cost parameters.
-	Config OptRuntimeGateConfig `json:"config"`
-}
-
-// GetKind returns the value of Kind.
-func (s *RuntimeGate) GetKind() RuntimeGateKind {
-	return s.Kind
-}
-
-// GetProvider returns the value of Provider.
-func (s *RuntimeGate) GetProvider() string {
-	return s.Provider
-}
-
-// GetChallenge returns the value of Challenge.
-func (s *RuntimeGate) GetChallenge() OptPowChallenge {
-	return s.Challenge
-}
-
-// GetConfig returns the value of Config.
-func (s *RuntimeGate) GetConfig() OptRuntimeGateConfig {
-	return s.Config
-}
-
-// SetKind sets the value of Kind.
-func (s *RuntimeGate) SetKind(val RuntimeGateKind) {
-	s.Kind = val
-}
-
-// SetProvider sets the value of Provider.
-func (s *RuntimeGate) SetProvider(val string) {
-	s.Provider = val
-}
-
-// SetChallenge sets the value of Challenge.
-func (s *RuntimeGate) SetChallenge(val OptPowChallenge) {
-	s.Challenge = val
-}
-
-// SetConfig sets the value of Config.
-func (s *RuntimeGate) SetConfig(val OptRuntimeGateConfig) {
-	s.Config = val
-}
-
-// Reserved provider-specific configuration. The built-in signup gate uses `challenge` and does not
-// accept caller-selected cost parameters.
-type RuntimeGateConfig map[string]jx.Raw
-
-func (s *RuntimeGateConfig) init() RuntimeGateConfig {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// The gate category. Only `captcha` is currently defined. Authenticator ceremonies (e.g. passkey) are
-// modelled as credential auth_attempts via `x-credential` on a field, not as gates.
-type RuntimeGateKind string
-
-const (
-	RuntimeGateKindCaptcha RuntimeGateKind = "captcha"
-)
-
-// AllValues returns all RuntimeGateKind values.
-func (RuntimeGateKind) AllValues() []RuntimeGateKind {
-	return []RuntimeGateKind{
-		RuntimeGateKindCaptcha,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s RuntimeGateKind) MarshalText() ([]byte, error) {
-	switch s {
-	case RuntimeGateKindCaptcha:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *RuntimeGateKind) UnmarshalText(data []byte) error {
-	switch RuntimeGateKind(data) {
-	case RuntimeGateKindCaptcha:
-		*s = RuntimeGateKindCaptcha
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // Ref: #
 type SSOAuthMethod struct {
 	// Whether the authentication method is enabled.
@@ -120256,48 +111898,6 @@ func (s *SSOAuthMethod) SetEnabled(val bool) {
 // SetProviders sets the value of Providers.
 func (s *SSOAuthMethod) SetProviders(val []string) {
 	s.Providers = val
-}
-
-// An identity provider (an external sign-in such as Google) that a step offers.
-// Ref: #
-type SSOProvider struct {
-	// Provider instance identifier.
-	ID string `json:"id"`
-	// Display name for the provider.
-	Name string `json:"name"`
-	// Template hint for rendering (logo, colors). A client's `idp_hint` that names it selects this
-	// provider when no other provider on the step shares the template.
-	Template string `json:"template"`
-}
-
-// GetID returns the value of ID.
-func (s *SSOProvider) GetID() string {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *SSOProvider) GetName() string {
-	return s.Name
-}
-
-// GetTemplate returns the value of Template.
-func (s *SSOProvider) GetTemplate() string {
-	return s.Template
-}
-
-// SetID sets the value of ID.
-func (s *SSOProvider) SetID(val string) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *SSOProvider) SetName(val string) {
-	s.Name = val
-}
-
-// SetTemplate sets the value of Template.
-func (s *SSOProvider) SetTemplate(val string) {
-	s.Template = val
 }
 
 // Merged schema.
@@ -120923,13 +112523,11 @@ type SchemaCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString         `json:"correlation_id"`
 	Metadata      OptEventMetadata     `json:"metadata"`
@@ -121034,11 +112632,6 @@ func (s *SchemaCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *SchemaCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *SchemaCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -121154,11 +112747,6 @@ func (s *SchemaCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *SchemaCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *SchemaCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -121546,8 +113134,6 @@ func (s *SchemaMetadata) SetInUse(val OptBool) {
 	s.InUse = val
 }
 
-type SchemaURI url.URL
-
 // A schema definition that references an external schema by URL. On creation the server fetches the
 // document, validates it against its meta-schema and stores a copy.
 // Ref: #
@@ -121577,101 +113163,6 @@ func (s *SchemaURL) SetKind(val string) {
 func (s *SchemaURL) SetURL(val url.URL) {
 	s.URL = val
 }
-
-// SearchBadRequest represents sum type.
-type SearchBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                    SearchBadRequestType
-	FlowdefInvalid          FlowdefInvalid
-	FlowdefMissingProjectID FlowdefMissingProjectID
-	ReqInvalid              ReqInvalid
-}
-
-// SearchBadRequestType is oneOf type of SearchBadRequest.
-type SearchBadRequestType string
-
-// Possible values for SearchBadRequestType.
-const (
-	FlowdefInvalidSearchBadRequest          SearchBadRequestType = "flowdef.invalid"
-	FlowdefMissingProjectIDSearchBadRequest SearchBadRequestType = "flowdef.missing_project_id"
-	ReqInvalidSearchBadRequest              SearchBadRequestType = "req.invalid"
-)
-
-// IsFlowdefInvalid reports whether SearchBadRequest is FlowdefInvalid.
-func (s SearchBadRequest) IsFlowdefInvalid() bool { return s.Type == FlowdefInvalidSearchBadRequest }
-
-// IsFlowdefMissingProjectID reports whether SearchBadRequest is FlowdefMissingProjectID.
-func (s SearchBadRequest) IsFlowdefMissingProjectID() bool {
-	return s.Type == FlowdefMissingProjectIDSearchBadRequest
-}
-
-// IsReqInvalid reports whether SearchBadRequest is ReqInvalid.
-func (s SearchBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidSearchBadRequest }
-
-// SetFlowdefInvalid sets SearchBadRequest to FlowdefInvalid.
-func (s *SearchBadRequest) SetFlowdefInvalid(v FlowdefInvalid) {
-	s.Type = FlowdefInvalidSearchBadRequest
-	s.FlowdefInvalid = v
-}
-
-// GetFlowdefInvalid returns FlowdefInvalid and true boolean if SearchBadRequest is FlowdefInvalid.
-func (s SearchBadRequest) GetFlowdefInvalid() (v FlowdefInvalid, ok bool) {
-	if !s.IsFlowdefInvalid() {
-		return v, false
-	}
-	return s.FlowdefInvalid, true
-}
-
-// NewFlowdefInvalidSearchBadRequest returns new SearchBadRequest from FlowdefInvalid.
-func NewFlowdefInvalidSearchBadRequest(v FlowdefInvalid) SearchBadRequest {
-	var s SearchBadRequest
-	s.SetFlowdefInvalid(v)
-	return s
-}
-
-// SetFlowdefMissingProjectID sets SearchBadRequest to FlowdefMissingProjectID.
-func (s *SearchBadRequest) SetFlowdefMissingProjectID(v FlowdefMissingProjectID) {
-	s.Type = FlowdefMissingProjectIDSearchBadRequest
-	s.FlowdefMissingProjectID = v
-}
-
-// GetFlowdefMissingProjectID returns FlowdefMissingProjectID and true boolean if SearchBadRequest is FlowdefMissingProjectID.
-func (s SearchBadRequest) GetFlowdefMissingProjectID() (v FlowdefMissingProjectID, ok bool) {
-	if !s.IsFlowdefMissingProjectID() {
-		return v, false
-	}
-	return s.FlowdefMissingProjectID, true
-}
-
-// NewFlowdefMissingProjectIDSearchBadRequest returns new SearchBadRequest from FlowdefMissingProjectID.
-func NewFlowdefMissingProjectIDSearchBadRequest(v FlowdefMissingProjectID) SearchBadRequest {
-	var s SearchBadRequest
-	s.SetFlowdefMissingProjectID(v)
-	return s
-}
-
-// SetReqInvalid sets SearchBadRequest to ReqInvalid.
-func (s *SearchBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidSearchBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if SearchBadRequest is ReqInvalid.
-func (s SearchBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidSearchBadRequest returns new SearchBadRequest from ReqInvalid.
-func NewReqInvalidSearchBadRequest(v ReqInvalid) SearchBadRequest {
-	var s SearchBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*SearchBadRequest) searchRes() {}
 
 // SearchForbidden represents sum type.
 type SearchForbidden struct {
@@ -121974,8 +113465,8 @@ func (*SearchResponse) searchRes() {}
 // Ref: #
 type SearchResult struct {
 	Type SearchResultType `json:"type"`
-	// The resource's `id`, as its type's own operations take it. For a schema and a flow definition, the
-	// `id` of the newest revision.
+	// The resource's `id`, as its type's own operations take it. For a schema, the `id` of the newest
+	// revision.
 	ID string `json:"id"`
 	// The project the resource belongs to.
 	ProjectID ProjectID `json:"project_id"`
@@ -121984,7 +113475,6 @@ type SearchResult struct {
 	//  - a user: their `display`, else their `identifier`, else their `id`
 	//  - a team: its name
 	//  - a schema: its `title`, else its `objectType`, else its `id`
-	//  - a flow definition: its name
 	//  - a connection: its `display_name`, else its `slug`
 	//  - an application: its `name`, else its `slug`
 	Title string `json:"title"`
@@ -121992,7 +113482,6 @@ type SearchResult struct {
 	//
 	//  - a user shown by their `display`: their `identifier`
 	//  - a schema shown by its `title`: its `objectType`
-	//  - a flow definition: the purposes it handles
 	//  - an identity provider connection shown by its `display_name`: its `slug`
 	//  - an application shown by its `name`: its `slug`
 	Subtitle OptString `json:"subtitle"`
@@ -122054,7 +113543,6 @@ func (s *SearchResult) SetSubtitle(val OptString) {
 //     their `display` name
 //   - `team`: a team, matched on its name
 //   - `schema`: a user schema at its newest revision, matched on its `title` and its `objectType`
-//   - `flow_definition`: a flow definition at its newest revision, matched on its name
 //   - `connection`: a connection, matched on its `slug` and its `display_name`
 //   - `application`: an application, matched on its `slug` and its `name`
 //
@@ -122062,12 +113550,11 @@ func (s *SearchResult) SetSubtitle(val OptString) {
 type SearchResultType string
 
 const (
-	SearchResultTypeUser           SearchResultType = "user"
-	SearchResultTypeTeam           SearchResultType = "team"
-	SearchResultTypeSchema         SearchResultType = "schema"
-	SearchResultTypeFlowDefinition SearchResultType = "flow_definition"
-	SearchResultTypeConnection     SearchResultType = "connection"
-	SearchResultTypeApplication    SearchResultType = "application"
+	SearchResultTypeUser        SearchResultType = "user"
+	SearchResultTypeTeam        SearchResultType = "team"
+	SearchResultTypeSchema      SearchResultType = "schema"
+	SearchResultTypeConnection  SearchResultType = "connection"
+	SearchResultTypeApplication SearchResultType = "application"
 )
 
 // AllValues returns all SearchResultType values.
@@ -122076,7 +113563,6 @@ func (SearchResultType) AllValues() []SearchResultType {
 		SearchResultTypeUser,
 		SearchResultTypeTeam,
 		SearchResultTypeSchema,
-		SearchResultTypeFlowDefinition,
 		SearchResultTypeConnection,
 		SearchResultTypeApplication,
 	}
@@ -122090,8 +113576,6 @@ func (s SearchResultType) MarshalText() ([]byte, error) {
 	case SearchResultTypeTeam:
 		return []byte(s), nil
 	case SearchResultTypeSchema:
-		return []byte(s), nil
-	case SearchResultTypeFlowDefinition:
 		return []byte(s), nil
 	case SearchResultTypeConnection:
 		return []byte(s), nil
@@ -122113,9 +113597,6 @@ func (s *SearchResultType) UnmarshalText(data []byte) error {
 		return nil
 	case SearchResultTypeSchema:
 		*s = SearchResultTypeSchema
-		return nil
-	case SearchResultTypeFlowDefinition:
-		*s = SearchResultTypeFlowDefinition
 		return nil
 	case SearchResultTypeConnection:
 		*s = SearchResultTypeConnection
@@ -122313,7 +113794,6 @@ func (*ServiceUnavailableResponse) createAuthAttemptChallengeRes()              
 func (*ServiceUnavailableResponse) createAuthAttemptHandoffRes()                {}
 func (*ServiceUnavailableResponse) createAuthAttemptRes()                       {}
 func (*ServiceUnavailableResponse) createDeploymentRes()                        {}
-func (*ServiceUnavailableResponse) createFlowRes()                              {}
 func (*ServiceUnavailableResponse) createInvitationRes()                        {}
 func (*ServiceUnavailableResponse) createMyPasskeyRegistrationRes()             {}
 func (*ServiceUnavailableResponse) createMyPersonalAccessTokenRes()             {}
@@ -122323,9 +113803,10 @@ func (*ServiceUnavailableResponse) createPlatformAuthAttemptChallengeRes()      
 func (*ServiceUnavailableResponse) createPlatformAuthAttemptHandoffRes()        {}
 func (*ServiceUnavailableResponse) createPlatformAuthAttemptRes()               {}
 func (*ServiceUnavailableResponse) createPlatformDeploymentRes()                {}
-func (*ServiceUnavailableResponse) createPlatformFlowRes()                      {}
 func (*ServiceUnavailableResponse) createPlatformReleaseRes()                   {}
 func (*ServiceUnavailableResponse) createPlatformSessionRes()                   {}
+func (*ServiceUnavailableResponse) createPlatformSignInRes()                    {}
+func (*ServiceUnavailableResponse) createPlatformSignUpRes()                    {}
 func (*ServiceUnavailableResponse) createPlatformTeamMembershipRes()            {}
 func (*ServiceUnavailableResponse) createPlatformTeamRes()                      {}
 func (*ServiceUnavailableResponse) createPlatformUserPasskeyRegistrationRes()   {}
@@ -122371,8 +113852,6 @@ func (*ServiceUnavailableResponse) getConnectionRevisionRes()                   
 func (*ServiceUnavailableResponse) getDelegationRes()                           {}
 func (*ServiceUnavailableResponse) getDeploymentRes()                           {}
 func (*ServiceUnavailableResponse) getEventRes()                                {}
-func (*ServiceUnavailableResponse) getFlowDefinitionRes()                       {}
-func (*ServiceUnavailableResponse) getFlowStepRes()                             {}
 func (*ServiceUnavailableResponse) getInvitationRes()                           {}
 func (*ServiceUnavailableResponse) getMyPasswordStateRes()                      {}
 func (*ServiceUnavailableResponse) getMyPlatformPasswordStateRes()              {}
@@ -122394,8 +113873,6 @@ func (*ServiceUnavailableResponse) getPlatformConnectionRevisionRes()           
 func (*ServiceUnavailableResponse) getPlatformDelegationRes()                   {}
 func (*ServiceUnavailableResponse) getPlatformDeploymentRes()                   {}
 func (*ServiceUnavailableResponse) getPlatformEventRes()                        {}
-func (*ServiceUnavailableResponse) getPlatformFlowDefinitionRes()               {}
-func (*ServiceUnavailableResponse) getPlatformFlowStepRes()                     {}
 func (*ServiceUnavailableResponse) getPlatformOAuthSettingsRes()                {}
 func (*ServiceUnavailableResponse) getPlatformPolicyRes()                       {}
 func (*ServiceUnavailableResponse) getPlatformPolicyRevisionRes()               {}
@@ -122425,7 +113902,6 @@ func (*ServiceUnavailableResponse) listConnectionRevisionsRes()                 
 func (*ServiceUnavailableResponse) listDeploymentVariablesRes()                 {}
 func (*ServiceUnavailableResponse) listDeploymentsRes()                         {}
 func (*ServiceUnavailableResponse) listEventsRes()                              {}
-func (*ServiceUnavailableResponse) listFlowDefinitionsRes()                     {}
 func (*ServiceUnavailableResponse) listInvitationsRes()                         {}
 func (*ServiceUnavailableResponse) listMyConsentsRes()                          {}
 func (*ServiceUnavailableResponse) listMyIdentityLinksRes()                     {}
@@ -122445,7 +113921,6 @@ func (*ServiceUnavailableResponse) listPlatformConnectionRevisionsRes()         
 func (*ServiceUnavailableResponse) listPlatformDeploymentVariablesRes()         {}
 func (*ServiceUnavailableResponse) listPlatformDeploymentsRes()                 {}
 func (*ServiceUnavailableResponse) listPlatformEventsRes()                      {}
-func (*ServiceUnavailableResponse) listPlatformFlowDefinitionsRes()             {}
 func (*ServiceUnavailableResponse) listPlatformPoliciesRes()                    {}
 func (*ServiceUnavailableResponse) listPlatformPolicyRevisionsRes()             {}
 func (*ServiceUnavailableResponse) listPlatformPreviewsRes()                    {}
@@ -122469,11 +113944,9 @@ func (*ServiceUnavailableResponse) lookupInvitationRes()                        
 func (*ServiceUnavailableResponse) publishApplicationRes()                      {}
 func (*ServiceUnavailableResponse) publishBrandingRes()                         {}
 func (*ServiceUnavailableResponse) publishConnectionRes()                       {}
-func (*ServiceUnavailableResponse) publishFlowDefinitionRes()                   {}
 func (*ServiceUnavailableResponse) publishPlatformApplicationRes()              {}
 func (*ServiceUnavailableResponse) publishPlatformBrandingRes()                 {}
 func (*ServiceUnavailableResponse) publishPlatformConnectionRes()               {}
-func (*ServiceUnavailableResponse) publishPlatformFlowDefinitionRes()           {}
 func (*ServiceUnavailableResponse) publishPlatformPolicyRes()                   {}
 func (*ServiceUnavailableResponse) publishPlatformSchemaRes()                   {}
 func (*ServiceUnavailableResponse) publishPolicyRes()                           {}
@@ -122522,8 +113995,6 @@ func (*ServiceUnavailableResponse) setPlatformUserPasswordRes()                 
 func (*ServiceUnavailableResponse) setPlatformVariablesRes()                    {}
 func (*ServiceUnavailableResponse) setUserPasswordRes()                         {}
 func (*ServiceUnavailableResponse) setVariablesRes()                            {}
-func (*ServiceUnavailableResponse) submitFlowStepRes()                          {}
-func (*ServiceUnavailableResponse) submitPlatformFlowStepRes()                  {}
 func (*ServiceUnavailableResponse) updateMyPasskeyRes()                         {}
 func (*ServiceUnavailableResponse) updateMyPlatformPasskeyRes()                 {}
 func (*ServiceUnavailableResponse) updateMyPlatformUserRes()                    {}
@@ -122536,6 +114007,7 @@ func (*ServiceUnavailableResponse) updateTeamRes()                              
 func (*ServiceUnavailableResponse) updateUserRes()                              {}
 func (*ServiceUnavailableResponse) verifyAuthAttemptChallengeRes()              {}
 func (*ServiceUnavailableResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*ServiceUnavailableResponse) verifyPlatformSignInRes()                    {}
 func (*ServiceUnavailableResponse) verifySignInRes()                            {}
 
 // Merged schema.
@@ -123090,13 +114562,11 @@ type SessionDeletedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString          `json:"correlation_id"`
 	Metadata      OptEventMetadata      `json:"metadata"`
@@ -123201,11 +114671,6 @@ func (s *SessionDeletedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *SessionDeletedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *SessionDeletedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -123321,11 +114786,6 @@ func (s *SessionDeletedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *SessionDeletedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *SessionDeletedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -123642,13 +115102,11 @@ type SessionEstablishedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString              `json:"correlation_id"`
 	Metadata      OptEventMetadata          `json:"metadata"`
@@ -123753,11 +115211,6 @@ func (s *SessionEstablishedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *SessionEstablishedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *SessionEstablishedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -123873,11 +115326,6 @@ func (s *SessionEstablishedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *SessionEstablishedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *SessionEstablishedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -124149,13 +115597,11 @@ type SessionExpiredEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -124260,11 +115706,6 @@ func (s *SessionExpiredEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *SessionExpiredEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *SessionExpiredEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -124380,11 +115821,6 @@ func (s *SessionExpiredEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *SessionExpiredEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *SessionExpiredEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -124674,7 +116110,7 @@ type SessionProofToken string
 //
 // A session is the durable record of a user who has signed in. It accumulates verified authentication
 // factors and exposes `assurance_levels[]`, the set of assurance profiles its current factors satisfy.
-// Sessions are read-only for the client: factors flow in through authentication attempts.
+// Sessions are read-only for the client: factors come in through authentication attempts.
 // Ref: #
 type SessionResponse struct {
 	SessionID SessionID `json:"session_id"`
@@ -126650,11 +118086,6 @@ func (*SetVariablesNotFound) setVariablesRes()         {}
 // One thing the person can do next to get further with a sign-in.
 // Ref: #
 type SignInAction struct {
-	//  - `password`: ask for the login name and the password.
-	//  - `passkey`: ask for a passkey the person has, with `navigator.credentials.get`.
-	//  - `passkey_register`: set up a new passkey, with `navigator.credentials.create`. You get it for a
-	//    sign-up without a password, or because the project requires a second factor and the person has
-	//    none.
 	Type SignInActionType `json:"type"`
 	// What the browser needs for a passkey, in the WebAuthn JSON form that
 	// `PublicKeyCredential.parseRequestOptionsFromJSON` and `parseCreationOptionsFromJSON` read. Send the
@@ -126663,6 +118094,25 @@ type SignInAction struct {
 	// A sign-up that only asked what to show has no options for `passkey_register` yet. Send the person's
 	// `attributes` without a password, and the answer brings them.
 	Options OptSignInActionOptions `json:"options"`
+	// The login name to ask for with a `password`. When it is `read_only`, show it: the person is known,
+	// and only the password is missing.
+	Identifier OptSignInField `json:"identifier"`
+	// How long a new password has to be. Set for a sign-up.
+	PasswordLength OptSignInActionPasswordLength `json:"password_length"`
+	// The provider of a `redirect`.
+	Connection OptSignInConnection `json:"connection"`
+	// Where to send the browser for a `redirect`. Set in the answer to the `verifySignIn` that named the
+	// connection.
+	URL OptString `json:"url"`
+	// A `Set-Cookie` header value to pass on to the browser together with `url`. It ties the provider's
+	// answer to this browser: without it, coming back from the provider signs nobody in. A browser that
+	// calls without the project secret gets the cookie itself, and no `set_cookie`.
+	SetCookie OptString `json:"set_cookie"`
+	// The API a `consent` is for. Absent when the application asked for none.
+	Resource OptString `json:"resource"`
+	// What the application asks for with a `consent`. The person chooses among them. Send the names of the
+	// ticked ones to `verifySignIn`.
+	Scopes []SignInScope `json:"scopes"`
 }
 
 // GetType returns the value of Type.
@@ -126675,6 +118125,41 @@ func (s *SignInAction) GetOptions() OptSignInActionOptions {
 	return s.Options
 }
 
+// GetIdentifier returns the value of Identifier.
+func (s *SignInAction) GetIdentifier() OptSignInField {
+	return s.Identifier
+}
+
+// GetPasswordLength returns the value of PasswordLength.
+func (s *SignInAction) GetPasswordLength() OptSignInActionPasswordLength {
+	return s.PasswordLength
+}
+
+// GetConnection returns the value of Connection.
+func (s *SignInAction) GetConnection() OptSignInConnection {
+	return s.Connection
+}
+
+// GetURL returns the value of URL.
+func (s *SignInAction) GetURL() OptString {
+	return s.URL
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *SignInAction) GetSetCookie() OptString {
+	return s.SetCookie
+}
+
+// GetResource returns the value of Resource.
+func (s *SignInAction) GetResource() OptString {
+	return s.Resource
+}
+
+// GetScopes returns the value of Scopes.
+func (s *SignInAction) GetScopes() []SignInScope {
+	return s.Scopes
+}
+
 // SetType sets the value of Type.
 func (s *SignInAction) SetType(val SignInActionType) {
 	s.Type = val
@@ -126683,6 +118168,94 @@ func (s *SignInAction) SetType(val SignInActionType) {
 // SetOptions sets the value of Options.
 func (s *SignInAction) SetOptions(val OptSignInActionOptions) {
 	s.Options = val
+}
+
+// SetIdentifier sets the value of Identifier.
+func (s *SignInAction) SetIdentifier(val OptSignInField) {
+	s.Identifier = val
+}
+
+// SetPasswordLength sets the value of PasswordLength.
+func (s *SignInAction) SetPasswordLength(val OptSignInActionPasswordLength) {
+	s.PasswordLength = val
+}
+
+// SetConnection sets the value of Connection.
+func (s *SignInAction) SetConnection(val OptSignInConnection) {
+	s.Connection = val
+}
+
+// SetURL sets the value of URL.
+func (s *SignInAction) SetURL(val OptString) {
+	s.URL = val
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *SignInAction) SetSetCookie(val OptString) {
+	s.SetCookie = val
+}
+
+// SetResource sets the value of Resource.
+func (s *SignInAction) SetResource(val OptString) {
+	s.Resource = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *SignInAction) SetScopes(val []SignInScope) {
+	s.Scopes = val
+}
+
+// Merged schema.
+// Ref: #
+type SignInActionNotSupported struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignInActionNotSupportedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignInActionNotSupported) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignInActionNotSupported) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignInActionNotSupported) GetDetails() OptSignInActionNotSupportedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignInActionNotSupported) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignInActionNotSupported) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignInActionNotSupported) SetDetails(val OptSignInActionNotSupportedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignInActionNotSupportedDetails map[string]jx.Raw
+
+func (s *SignInActionNotSupportedDetails) init() SignInActionNotSupportedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // What the browser needs for a passkey, in the WebAuthn JSON form that
@@ -126702,17 +118275,57 @@ func (s *SignInActionOptions) init() SignInActionOptions {
 	return m
 }
 
-//   - `password`: ask for the login name and the password.
+// How long a new password has to be. Set for a sign-up.
+type SignInActionPasswordLength struct {
+	Min int `json:"min"`
+	Max int `json:"max"`
+}
+
+// GetMin returns the value of Min.
+func (s *SignInActionPasswordLength) GetMin() int {
+	return s.Min
+}
+
+// GetMax returns the value of Max.
+func (s *SignInActionPasswordLength) GetMax() int {
+	return s.Max
+}
+
+// SetMin sets the value of Min.
+func (s *SignInActionPasswordLength) SetMin(val int) {
+	s.Min = val
+}
+
+// SetMax sets the value of Max.
+func (s *SignInActionPasswordLength) SetMax(val int) {
+	s.Max = val
+}
+
+//   - `password`: ask for the login name and the password. Without an `identifier` on the action, the
+//     person is known already: ask for the password only.
 //   - `passkey`: ask for a passkey the person has, with `navigator.credentials.get`.
 //   - `passkey_register`: set up a new passkey, with `navigator.credentials.create`. You get it for a
 //     sign-up without a password, or because the project requires a second factor and the person has
-//     none.
+//     none. Together with `skip`, it is an offer.
+//   - `redirect`: sign in with the identity provider in `connection`. One action per provider.
+//   - `collect`: the provider did not say everything an account needs. Ask for the `fields` of the
+//     answer.
+//   - `consent`: another application asked for this sign-in. Ask the person to allow what the action's
+//     `scopes` say.
+//   - `skip`: the person has done enough and is only offered the other actions, for example a passkey
+//     after they signed in with their password. You get no offers unless you list `skip` in `can`.
+//
+// Ref: #
 type SignInActionType string
 
 const (
 	SignInActionTypePassword        SignInActionType = "password"
 	SignInActionTypePasskey         SignInActionType = "passkey"
 	SignInActionTypePasskeyRegister SignInActionType = "passkey_register"
+	SignInActionTypeRedirect        SignInActionType = "redirect"
+	SignInActionTypeCollect         SignInActionType = "collect"
+	SignInActionTypeConsent         SignInActionType = "consent"
+	SignInActionTypeSkip            SignInActionType = "skip"
 )
 
 // AllValues returns all SignInActionType values.
@@ -126721,6 +118334,10 @@ func (SignInActionType) AllValues() []SignInActionType {
 		SignInActionTypePassword,
 		SignInActionTypePasskey,
 		SignInActionTypePasskeyRegister,
+		SignInActionTypeRedirect,
+		SignInActionTypeCollect,
+		SignInActionTypeConsent,
+		SignInActionTypeSkip,
 	}
 }
 
@@ -126732,6 +118349,14 @@ func (s SignInActionType) MarshalText() ([]byte, error) {
 	case SignInActionTypePasskey:
 		return []byte(s), nil
 	case SignInActionTypePasskeyRegister:
+		return []byte(s), nil
+	case SignInActionTypeRedirect:
+		return []byte(s), nil
+	case SignInActionTypeCollect:
+		return []byte(s), nil
+	case SignInActionTypeConsent:
+		return []byte(s), nil
+	case SignInActionTypeSkip:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -126750,10 +118375,77 @@ func (s *SignInActionType) UnmarshalText(data []byte) error {
 	case SignInActionTypePasskeyRegister:
 		*s = SignInActionTypePasskeyRegister
 		return nil
+	case SignInActionTypeRedirect:
+		*s = SignInActionTypeRedirect
+		return nil
+	case SignInActionTypeCollect:
+		*s = SignInActionTypeCollect
+		return nil
+	case SignInActionTypeConsent:
+		*s = SignInActionTypeConsent
+		return nil
+	case SignInActionTypeSkip:
+		*s = SignInActionTypeSkip
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// Merged schema.
+// Ref: #
+type SignInAuthRequestInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignInAuthRequestInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignInAuthRequestInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignInAuthRequestInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignInAuthRequestInvalid) GetDetails() OptSignInAuthRequestInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignInAuthRequestInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignInAuthRequestInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignInAuthRequestInvalid) SetDetails(val OptSignInAuthRequestInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignInAuthRequestInvalidDetails map[string]jx.Raw
+
+func (s *SignInAuthRequestInvalidDetails) init() SignInAuthRequestInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type SignInCan []SignInActionType
 
 // The visitor your server speaks for. The call comes from your server, so without this the project's
 // events have only your server's address and user agent. They keep what you send in
@@ -126784,6 +118476,416 @@ func (s *SignInClient) SetIP(val OptString) {
 // SetUserAgent sets the value of UserAgent.
 func (s *SignInClient) SetUserAgent(val OptString) {
 	s.UserAgent = val
+}
+
+// An identity provider the person can sign in with.
+// Ref: #
+type SignInConnection struct {
+	// The connection's name in your project. Send it to start the sign-in.
+	Slug string `json:"slug"`
+	// What to write on the button.
+	Name string `json:"name"`
+	// The template the connection was made from, to pick a logo.
+	Template OptString `json:"template"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *SignInConnection) GetSlug() string {
+	return s.Slug
+}
+
+// GetName returns the value of Name.
+func (s *SignInConnection) GetName() string {
+	return s.Name
+}
+
+// GetTemplate returns the value of Template.
+func (s *SignInConnection) GetTemplate() OptString {
+	return s.Template
+}
+
+// SetSlug sets the value of Slug.
+func (s *SignInConnection) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetName sets the value of Name.
+func (s *SignInConnection) SetName(val string) {
+	s.Name = val
+}
+
+// SetTemplate sets the value of Template.
+func (s *SignInConnection) SetTemplate(val OptString) {
+	s.Template = val
+}
+
+// Merged schema.
+// Ref: #
+type SignInConsentScopesInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignInConsentScopesInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignInConsentScopesInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignInConsentScopesInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignInConsentScopesInvalid) GetDetails() OptSignInConsentScopesInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignInConsentScopesInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignInConsentScopesInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignInConsentScopesInvalid) SetDetails(val OptSignInConsentScopesInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignInConsentScopesInvalidDetails map[string]jx.Raw
+
+func (s *SignInConsentScopesInvalidDetails) init() SignInConsentScopesInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// One input of a form, read from the user schema. It carries no label: use your own words, or the
+// name.
+// Ref: #
+type SignInField struct {
+	// The property of the user schema. A dot is a level, so send `address.city` as
+	// `{"address": {"city": "…"}}`.
+	Name string `json:"name"`
+	// The input to draw. `select` has its choices in `validation.enum`. Send a `checkbox` as a boolean, a
+	// `number` as a number and a `date_time` as an RFC 3339 timestamp.
+	Type SignInFieldType `json:"type"`
+	// Whether an account needs a value.
+	Required bool `json:"required"`
+	// What to fill in, for example what the identity provider said.
+	Value OptString `json:"value"`
+	// The person cannot change `value`: the identity provider verified it, and it says whose account this
+	// is. Any other value is refused.
+	ReadOnly OptBool `json:"read_only"`
+	// The value of the input's HTML `autocomplete` attribute.
+	Autocomplete OptString `json:"autocomplete"`
+	// What the browser can check while the person types. The server checks the same rules again.
+	Validation OptSignInFieldValidation `json:"validation"`
+}
+
+// GetName returns the value of Name.
+func (s *SignInField) GetName() string {
+	return s.Name
+}
+
+// GetType returns the value of Type.
+func (s *SignInField) GetType() SignInFieldType {
+	return s.Type
+}
+
+// GetRequired returns the value of Required.
+func (s *SignInField) GetRequired() bool {
+	return s.Required
+}
+
+// GetValue returns the value of Value.
+func (s *SignInField) GetValue() OptString {
+	return s.Value
+}
+
+// GetReadOnly returns the value of ReadOnly.
+func (s *SignInField) GetReadOnly() OptBool {
+	return s.ReadOnly
+}
+
+// GetAutocomplete returns the value of Autocomplete.
+func (s *SignInField) GetAutocomplete() OptString {
+	return s.Autocomplete
+}
+
+// GetValidation returns the value of Validation.
+func (s *SignInField) GetValidation() OptSignInFieldValidation {
+	return s.Validation
+}
+
+// SetName sets the value of Name.
+func (s *SignInField) SetName(val string) {
+	s.Name = val
+}
+
+// SetType sets the value of Type.
+func (s *SignInField) SetType(val SignInFieldType) {
+	s.Type = val
+}
+
+// SetRequired sets the value of Required.
+func (s *SignInField) SetRequired(val bool) {
+	s.Required = val
+}
+
+// SetValue sets the value of Value.
+func (s *SignInField) SetValue(val OptString) {
+	s.Value = val
+}
+
+// SetReadOnly sets the value of ReadOnly.
+func (s *SignInField) SetReadOnly(val OptBool) {
+	s.ReadOnly = val
+}
+
+// SetAutocomplete sets the value of Autocomplete.
+func (s *SignInField) SetAutocomplete(val OptString) {
+	s.Autocomplete = val
+}
+
+// SetValidation sets the value of Validation.
+func (s *SignInField) SetValidation(val OptSignInFieldValidation) {
+	s.Validation = val
+}
+
+// The input to draw. `select` has its choices in `validation.enum`. Send a `checkbox` as a boolean, a
+// `number` as a number and a `date_time` as an RFC 3339 timestamp.
+type SignInFieldType string
+
+const (
+	SignInFieldTypeText     SignInFieldType = "text"
+	SignInFieldTypeEmail    SignInFieldType = "email"
+	SignInFieldTypePassword SignInFieldType = "password"
+	SignInFieldTypeTel      SignInFieldType = "tel"
+	SignInFieldTypeNumber   SignInFieldType = "number"
+	SignInFieldTypeURL      SignInFieldType = "url"
+	SignInFieldTypeDate     SignInFieldType = "date"
+	SignInFieldTypeDateTime SignInFieldType = "date_time"
+	SignInFieldTypeHidden   SignInFieldType = "hidden"
+	SignInFieldTypeCheckbox SignInFieldType = "checkbox"
+	SignInFieldTypeSelect   SignInFieldType = "select"
+)
+
+// AllValues returns all SignInFieldType values.
+func (SignInFieldType) AllValues() []SignInFieldType {
+	return []SignInFieldType{
+		SignInFieldTypeText,
+		SignInFieldTypeEmail,
+		SignInFieldTypePassword,
+		SignInFieldTypeTel,
+		SignInFieldTypeNumber,
+		SignInFieldTypeURL,
+		SignInFieldTypeDate,
+		SignInFieldTypeDateTime,
+		SignInFieldTypeHidden,
+		SignInFieldTypeCheckbox,
+		SignInFieldTypeSelect,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignInFieldType) MarshalText() ([]byte, error) {
+	switch s {
+	case SignInFieldTypeText:
+		return []byte(s), nil
+	case SignInFieldTypeEmail:
+		return []byte(s), nil
+	case SignInFieldTypePassword:
+		return []byte(s), nil
+	case SignInFieldTypeTel:
+		return []byte(s), nil
+	case SignInFieldTypeNumber:
+		return []byte(s), nil
+	case SignInFieldTypeURL:
+		return []byte(s), nil
+	case SignInFieldTypeDate:
+		return []byte(s), nil
+	case SignInFieldTypeDateTime:
+		return []byte(s), nil
+	case SignInFieldTypeHidden:
+		return []byte(s), nil
+	case SignInFieldTypeCheckbox:
+		return []byte(s), nil
+	case SignInFieldTypeSelect:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignInFieldType) UnmarshalText(data []byte) error {
+	switch SignInFieldType(data) {
+	case SignInFieldTypeText:
+		*s = SignInFieldTypeText
+		return nil
+	case SignInFieldTypeEmail:
+		*s = SignInFieldTypeEmail
+		return nil
+	case SignInFieldTypePassword:
+		*s = SignInFieldTypePassword
+		return nil
+	case SignInFieldTypeTel:
+		*s = SignInFieldTypeTel
+		return nil
+	case SignInFieldTypeNumber:
+		*s = SignInFieldTypeNumber
+		return nil
+	case SignInFieldTypeURL:
+		*s = SignInFieldTypeURL
+		return nil
+	case SignInFieldTypeDate:
+		*s = SignInFieldTypeDate
+		return nil
+	case SignInFieldTypeDateTime:
+		*s = SignInFieldTypeDateTime
+		return nil
+	case SignInFieldTypeHidden:
+		*s = SignInFieldTypeHidden
+		return nil
+	case SignInFieldTypeCheckbox:
+		*s = SignInFieldTypeCheckbox
+		return nil
+	case SignInFieldTypeSelect:
+		*s = SignInFieldTypeSelect
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What the browser can check while the person types. The server checks the same rules again.
+type SignInFieldValidation struct {
+	Format    OptSignInFieldValidationFormat `json:"format"`
+	MinLength OptInt                         `json:"min_length"`
+	MaxLength OptInt                         `json:"max_length"`
+	// The allowed values.
+	Enum []string `json:"enum"`
+	// The only accepted value. On a `checkbox`, `true` means the person has to tick it, as for accepting
+	// terms.
+	Const jx.Raw `json:"const"`
+}
+
+// GetFormat returns the value of Format.
+func (s *SignInFieldValidation) GetFormat() OptSignInFieldValidationFormat {
+	return s.Format
+}
+
+// GetMinLength returns the value of MinLength.
+func (s *SignInFieldValidation) GetMinLength() OptInt {
+	return s.MinLength
+}
+
+// GetMaxLength returns the value of MaxLength.
+func (s *SignInFieldValidation) GetMaxLength() OptInt {
+	return s.MaxLength
+}
+
+// GetEnum returns the value of Enum.
+func (s *SignInFieldValidation) GetEnum() []string {
+	return s.Enum
+}
+
+// GetConst returns the value of Const.
+func (s *SignInFieldValidation) GetConst() jx.Raw {
+	return s.Const
+}
+
+// SetFormat sets the value of Format.
+func (s *SignInFieldValidation) SetFormat(val OptSignInFieldValidationFormat) {
+	s.Format = val
+}
+
+// SetMinLength sets the value of MinLength.
+func (s *SignInFieldValidation) SetMinLength(val OptInt) {
+	s.MinLength = val
+}
+
+// SetMaxLength sets the value of MaxLength.
+func (s *SignInFieldValidation) SetMaxLength(val OptInt) {
+	s.MaxLength = val
+}
+
+// SetEnum sets the value of Enum.
+func (s *SignInFieldValidation) SetEnum(val []string) {
+	s.Enum = val
+}
+
+// SetConst sets the value of Const.
+func (s *SignInFieldValidation) SetConst(val jx.Raw) {
+	s.Const = val
+}
+
+type SignInFieldValidationFormat string
+
+const (
+	SignInFieldValidationFormatEmail    SignInFieldValidationFormat = "email"
+	SignInFieldValidationFormatDateTime SignInFieldValidationFormat = "date-time"
+	SignInFieldValidationFormatUUID     SignInFieldValidationFormat = "uuid"
+	SignInFieldValidationFormatURI      SignInFieldValidationFormat = "uri"
+)
+
+// AllValues returns all SignInFieldValidationFormat values.
+func (SignInFieldValidationFormat) AllValues() []SignInFieldValidationFormat {
+	return []SignInFieldValidationFormat{
+		SignInFieldValidationFormatEmail,
+		SignInFieldValidationFormatDateTime,
+		SignInFieldValidationFormatUUID,
+		SignInFieldValidationFormatURI,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignInFieldValidationFormat) MarshalText() ([]byte, error) {
+	switch s {
+	case SignInFieldValidationFormatEmail:
+		return []byte(s), nil
+	case SignInFieldValidationFormatDateTime:
+		return []byte(s), nil
+	case SignInFieldValidationFormatUUID:
+		return []byte(s), nil
+	case SignInFieldValidationFormatURI:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignInFieldValidationFormat) UnmarshalText(data []byte) error {
+	switch SignInFieldValidationFormat(data) {
+	case SignInFieldValidationFormatEmail:
+		*s = SignInFieldValidationFormatEmail
+		return nil
+	case SignInFieldValidationFormatDateTime:
+		*s = SignInFieldValidationFormatDateTime
+		return nil
+	case SignInFieldValidationFormatUUID:
+		*s = SignInFieldValidationFormatUUID
+		return nil
+	case SignInFieldValidationFormatURI:
+		*s = SignInFieldValidationFormatURI
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Merged schema.
@@ -126831,6 +118933,271 @@ func (s *SignInMethodNotAllowed) SetDetails(val OptSignInMethodNotAllowedDetails
 type SignInMethodNotAllowedDetails map[string]jx.Raw
 
 func (s *SignInMethodNotAllowedDetails) init() SignInMethodNotAllowedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type SignInNoAccount struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignInNoAccountDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignInNoAccount) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignInNoAccount) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignInNoAccount) GetDetails() OptSignInNoAccountDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignInNoAccount) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignInNoAccount) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignInNoAccount) SetDetails(val OptSignInNoAccountDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignInNoAccountDetails map[string]jx.Raw
+
+func (s *SignInNoAccountDetails) init() SignInNoAccountDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type SignInProviderAccountMismatch struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignInProviderAccountMismatchDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignInProviderAccountMismatch) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignInProviderAccountMismatch) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignInProviderAccountMismatch) GetDetails() OptSignInProviderAccountMismatchDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignInProviderAccountMismatch) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignInProviderAccountMismatch) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignInProviderAccountMismatch) SetDetails(val OptSignInProviderAccountMismatchDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignInProviderAccountMismatchDetails map[string]jx.Raw
+
+func (s *SignInProviderAccountMismatchDetails) init() SignInProviderAccountMismatchDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type SignInProviderCancelled struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignInProviderCancelledDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignInProviderCancelled) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignInProviderCancelled) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignInProviderCancelled) GetDetails() OptSignInProviderCancelledDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignInProviderCancelled) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignInProviderCancelled) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignInProviderCancelled) SetDetails(val OptSignInProviderCancelledDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignInProviderCancelledDetails map[string]jx.Raw
+
+func (s *SignInProviderCancelledDetails) init() SignInProviderCancelledDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type SignInProviderDataRejected struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignInProviderDataRejectedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignInProviderDataRejected) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignInProviderDataRejected) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignInProviderDataRejected) GetDetails() OptSignInProviderDataRejectedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignInProviderDataRejected) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignInProviderDataRejected) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignInProviderDataRejected) SetDetails(val OptSignInProviderDataRejectedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignInProviderDataRejectedDetails map[string]jx.Raw
+
+func (s *SignInProviderDataRejectedDetails) init() SignInProviderDataRejectedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type SignInProviderFailed struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignInProviderFailedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignInProviderFailed) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignInProviderFailed) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignInProviderFailed) GetDetails() OptSignInProviderFailedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignInProviderFailed) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignInProviderFailed) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignInProviderFailed) SetDetails(val OptSignInProviderFailedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignInProviderFailedDetails map[string]jx.Raw
+
+func (s *SignInProviderFailedDetails) init() SignInProviderFailedDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -126892,29 +119259,154 @@ func (s *SignInRefusedDetails) init() SignInRefusedDetails {
 	return m
 }
 
-// Where a sign-in stands. When `state` is `done`, set `session_token` as your session cookie.
-// Otherwise draw what `actions` lists.
+// The application the person signs in to, when it sent them to your login with an OAuth authorization
+// request. Show `name` as text, never as markup: for an application nobody registered, it is that
+// application's own claim, and only `document_host` vouches for it.
+// Ref: #
+type SignInRequester struct {
+	ClientID string `json:"client_id"`
+	// Absent for an application nobody registered with the project.
+	ApplicationID OptString `json:"application_id"`
+	Name          string    `json:"name"`
+	// Where the answer goes, which tells an application from one that took its name.
+	RedirectHost string `json:"redirect_host"`
+	// Who serves the document that names this application. Set only when nobody registered it with the
+	// project.
+	DocumentHost OptString `json:"document_host"`
+	// Whether it is one of the project's own applications.
+	FirstParty bool `json:"first_party"`
+	// `true` when any program on the person's device could take this application's name and get the
+	// answer. Warn them to allow only a sign-in they started themselves.
+	Loopback OptBool `json:"loopback"`
+}
+
+// GetClientID returns the value of ClientID.
+func (s *SignInRequester) GetClientID() string {
+	return s.ClientID
+}
+
+// GetApplicationID returns the value of ApplicationID.
+func (s *SignInRequester) GetApplicationID() OptString {
+	return s.ApplicationID
+}
+
+// GetName returns the value of Name.
+func (s *SignInRequester) GetName() string {
+	return s.Name
+}
+
+// GetRedirectHost returns the value of RedirectHost.
+func (s *SignInRequester) GetRedirectHost() string {
+	return s.RedirectHost
+}
+
+// GetDocumentHost returns the value of DocumentHost.
+func (s *SignInRequester) GetDocumentHost() OptString {
+	return s.DocumentHost
+}
+
+// GetFirstParty returns the value of FirstParty.
+func (s *SignInRequester) GetFirstParty() bool {
+	return s.FirstParty
+}
+
+// GetLoopback returns the value of Loopback.
+func (s *SignInRequester) GetLoopback() OptBool {
+	return s.Loopback
+}
+
+// SetClientID sets the value of ClientID.
+func (s *SignInRequester) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetApplicationID sets the value of ApplicationID.
+func (s *SignInRequester) SetApplicationID(val OptString) {
+	s.ApplicationID = val
+}
+
+// SetName sets the value of Name.
+func (s *SignInRequester) SetName(val string) {
+	s.Name = val
+}
+
+// SetRedirectHost sets the value of RedirectHost.
+func (s *SignInRequester) SetRedirectHost(val string) {
+	s.RedirectHost = val
+}
+
+// SetDocumentHost sets the value of DocumentHost.
+func (s *SignInRequester) SetDocumentHost(val OptString) {
+	s.DocumentHost = val
+}
+
+// SetFirstParty sets the value of FirstParty.
+func (s *SignInRequester) SetFirstParty(val bool) {
+	s.FirstParty = val
+}
+
+// SetLoopback sets the value of Loopback.
+func (s *SignInRequester) SetLoopback(val OptBool) {
+	s.Loopback = val
+}
+
+// Where a sign-in stands. When `state` is `done`, set `session_token` as your session cookie when
+// there is one, and go to `redirect_to` when there is one. A browser has its server exchange
+// `handoff_token` first instead. Otherwise draw what `actions` lists.
 // Ref: #
 type SignInResponse struct {
-	AttemptID AttemptID `json:"attempt_id"`
-	// Whether the person is signed in.
+	// What to continue this sign-in with. Absent when an application's request was answered without one.
+	AttemptID OptAttemptID `json:"attempt_id"`
+	// `done` when nothing is left to ask. The person is signed in, unless they refused what an application
+	// asked for.
 	State SignInResponseState `json:"state"`
 	// What the person can do next. Any one of them takes the sign-in further, so draw them all and let the
 	// person choose. Until a first proof succeeded they depend on the project only and say nothing about
 	// the person signing in. Empty once `state` is `done`.
 	Actions []SignInAction `json:"actions"`
+	// Why you still have to ask a person who is known, for the words on your page:
+	//
+	//  - `second_factor`: one proof is not enough for this project.
+	//  - `account_exists`: the provider named somebody who has an account here. They sign in to it with
+	//    one of its own methods.
+	//  - `proof_again`: the person is known from a session, here or at their provider, and has to show
+	//    that it is still them.
+	Reason OptSignInResponseReason `json:"reason"`
+	// Whether a stranger can create an account, so whether to link to your sign-up page. In the answer to
+	// `createSignIn`, and to a `verifySignIn` without a proof, until somebody is known.
+	SignUpOpen OptBool `json:"sign_up_open"`
+	// What to ask the person for, in this order: on a sign-up page, or for the action `collect`. The user
+	// schema decides it, with `x-sign-up`. Send the values as `attributes`.
+	Fields []SignInField `json:"fields"`
 	// What the person has to solve before `createSignUp` creates their account. Set only when you asked
 	// what the sign-up page has to show.
 	Captcha OptSignInResponseCaptcha `json:"captcha"`
 	Session OptSessionResponse       `json:"session"`
-	// The session's token, set once `state` is `done`. Keep it in an `HttpOnly` cookie.
+	// The session's token, set once the person signed in. Keep it in an `HttpOnly` cookie. A browser gets
+	// `handoff_token` instead.
 	SessionToken OptString `json:"session_token"`
-	// When this sign-in can no longer be continued.
-	ExpiresAt time.Time `json:"expires_at"`
+	// What a browser gets once the person signed in. Your server exchanges it for the session with
+	// `exchangeHandoff` (`POST /sessions/exchange`), once.
+	HandoffToken OptString `json:"handoff_token"`
+	// When `handoff_token` can no longer be exchanged.
+	HandoffTokenExpiresAt OptDateTime `json:"handoff_token_expires_at"`
+	// How the project's login looks. A browser gets it when its page opens: in the first answer, and for a
+	// `verifySignIn` without a proof.
+	Branding OptBranding `json:"branding"`
+	// Where to send the browser when an application asked for this sign-in: back to that application, with
+	// the code or the refusal. Set the session's cookie first, because the person is signed in to your
+	// login as well.
+	RedirectTo  OptString          `json:"redirect_to"`
+	RequestedBy OptSignInRequester `json:"requested_by"`
+	// What the application asks your page to open with. Only in the first answer, and only a wish: the
+	// person may do something else.
+	StartWith OptSignInResponseStartWith `json:"start_with"`
+	// When this sign-in can no longer be continued. Set with `attempt_id`.
+	ExpiresAt OptDateTime `json:"expires_at"`
 }
 
 // GetAttemptID returns the value of AttemptID.
-func (s *SignInResponse) GetAttemptID() AttemptID {
+func (s *SignInResponse) GetAttemptID() OptAttemptID {
 	return s.AttemptID
 }
 
@@ -126926,6 +119418,21 @@ func (s *SignInResponse) GetState() SignInResponseState {
 // GetActions returns the value of Actions.
 func (s *SignInResponse) GetActions() []SignInAction {
 	return s.Actions
+}
+
+// GetReason returns the value of Reason.
+func (s *SignInResponse) GetReason() OptSignInResponseReason {
+	return s.Reason
+}
+
+// GetSignUpOpen returns the value of SignUpOpen.
+func (s *SignInResponse) GetSignUpOpen() OptBool {
+	return s.SignUpOpen
+}
+
+// GetFields returns the value of Fields.
+func (s *SignInResponse) GetFields() []SignInField {
+	return s.Fields
 }
 
 // GetCaptcha returns the value of Captcha.
@@ -126943,13 +119450,43 @@ func (s *SignInResponse) GetSessionToken() OptString {
 	return s.SessionToken
 }
 
+// GetHandoffToken returns the value of HandoffToken.
+func (s *SignInResponse) GetHandoffToken() OptString {
+	return s.HandoffToken
+}
+
+// GetHandoffTokenExpiresAt returns the value of HandoffTokenExpiresAt.
+func (s *SignInResponse) GetHandoffTokenExpiresAt() OptDateTime {
+	return s.HandoffTokenExpiresAt
+}
+
+// GetBranding returns the value of Branding.
+func (s *SignInResponse) GetBranding() OptBranding {
+	return s.Branding
+}
+
+// GetRedirectTo returns the value of RedirectTo.
+func (s *SignInResponse) GetRedirectTo() OptString {
+	return s.RedirectTo
+}
+
+// GetRequestedBy returns the value of RequestedBy.
+func (s *SignInResponse) GetRequestedBy() OptSignInRequester {
+	return s.RequestedBy
+}
+
+// GetStartWith returns the value of StartWith.
+func (s *SignInResponse) GetStartWith() OptSignInResponseStartWith {
+	return s.StartWith
+}
+
 // GetExpiresAt returns the value of ExpiresAt.
-func (s *SignInResponse) GetExpiresAt() time.Time {
+func (s *SignInResponse) GetExpiresAt() OptDateTime {
 	return s.ExpiresAt
 }
 
 // SetAttemptID sets the value of AttemptID.
-func (s *SignInResponse) SetAttemptID(val AttemptID) {
+func (s *SignInResponse) SetAttemptID(val OptAttemptID) {
 	s.AttemptID = val
 }
 
@@ -126961,6 +119498,21 @@ func (s *SignInResponse) SetState(val SignInResponseState) {
 // SetActions sets the value of Actions.
 func (s *SignInResponse) SetActions(val []SignInAction) {
 	s.Actions = val
+}
+
+// SetReason sets the value of Reason.
+func (s *SignInResponse) SetReason(val OptSignInResponseReason) {
+	s.Reason = val
+}
+
+// SetSignUpOpen sets the value of SignUpOpen.
+func (s *SignInResponse) SetSignUpOpen(val OptBool) {
+	s.SignUpOpen = val
+}
+
+// SetFields sets the value of Fields.
+func (s *SignInResponse) SetFields(val []SignInField) {
+	s.Fields = val
 }
 
 // SetCaptcha sets the value of Captcha.
@@ -126978,14 +119530,40 @@ func (s *SignInResponse) SetSessionToken(val OptString) {
 	s.SessionToken = val
 }
 
-// SetExpiresAt sets the value of ExpiresAt.
-func (s *SignInResponse) SetExpiresAt(val time.Time) {
-	s.ExpiresAt = val
+// SetHandoffToken sets the value of HandoffToken.
+func (s *SignInResponse) SetHandoffToken(val OptString) {
+	s.HandoffToken = val
 }
 
-func (*SignInResponse) createSignInRes() {}
-func (*SignInResponse) createSignUpRes() {}
-func (*SignInResponse) verifySignInRes() {}
+// SetHandoffTokenExpiresAt sets the value of HandoffTokenExpiresAt.
+func (s *SignInResponse) SetHandoffTokenExpiresAt(val OptDateTime) {
+	s.HandoffTokenExpiresAt = val
+}
+
+// SetBranding sets the value of Branding.
+func (s *SignInResponse) SetBranding(val OptBranding) {
+	s.Branding = val
+}
+
+// SetRedirectTo sets the value of RedirectTo.
+func (s *SignInResponse) SetRedirectTo(val OptString) {
+	s.RedirectTo = val
+}
+
+// SetRequestedBy sets the value of RequestedBy.
+func (s *SignInResponse) SetRequestedBy(val OptSignInRequester) {
+	s.RequestedBy = val
+}
+
+// SetStartWith sets the value of StartWith.
+func (s *SignInResponse) SetStartWith(val OptSignInResponseStartWith) {
+	s.StartWith = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *SignInResponse) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
 
 // What the person has to solve before `createSignUp` creates their account. Set only when you asked
 // what the sign-up page has to show.
@@ -127061,7 +119639,136 @@ func (s *SignInResponseCaptchaProvider) UnmarshalText(data []byte) error {
 	}
 }
 
-// Whether the person is signed in.
+// SignInResponseHeaders wraps SignInResponse with response headers.
+type SignInResponseHeaders struct {
+	CacheControl OptString
+	SetCookie    []string
+	Response     SignInResponse
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *SignInResponseHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *SignInResponseHeaders) GetSetCookie() []string {
+	return s.SetCookie
+}
+
+// GetResponse returns the value of Response.
+func (s *SignInResponseHeaders) GetResponse() SignInResponse {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *SignInResponseHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *SignInResponseHeaders) SetSetCookie(val []string) {
+	s.SetCookie = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SignInResponseHeaders) SetResponse(val SignInResponse) {
+	s.Response = val
+}
+
+func (*SignInResponseHeaders) createPlatformSignInRes() {}
+func (*SignInResponseHeaders) createPlatformSignUpRes() {}
+func (*SignInResponseHeaders) createSignInRes()         {}
+func (*SignInResponseHeaders) createSignUpRes()         {}
+func (*SignInResponseHeaders) verifyPlatformSignInRes() {}
+func (*SignInResponseHeaders) verifySignInRes()         {}
+
+// Why you still have to ask a person who is known, for the words on your page:
+//
+//   - `second_factor`: one proof is not enough for this project.
+//   - `account_exists`: the provider named somebody who has an account here. They sign in to it with
+//     one of its own methods.
+//   - `proof_again`: the person is known from a session, here or at their provider, and has to show
+//     that it is still them.
+type SignInResponseReason string
+
+const (
+	SignInResponseReasonSecondFactor  SignInResponseReason = "second_factor"
+	SignInResponseReasonAccountExists SignInResponseReason = "account_exists"
+	SignInResponseReasonProofAgain    SignInResponseReason = "proof_again"
+)
+
+// AllValues returns all SignInResponseReason values.
+func (SignInResponseReason) AllValues() []SignInResponseReason {
+	return []SignInResponseReason{
+		SignInResponseReasonSecondFactor,
+		SignInResponseReasonAccountExists,
+		SignInResponseReasonProofAgain,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignInResponseReason) MarshalText() ([]byte, error) {
+	switch s {
+	case SignInResponseReasonSecondFactor:
+		return []byte(s), nil
+	case SignInResponseReasonAccountExists:
+		return []byte(s), nil
+	case SignInResponseReasonProofAgain:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignInResponseReason) UnmarshalText(data []byte) error {
+	switch SignInResponseReason(data) {
+	case SignInResponseReasonSecondFactor:
+		*s = SignInResponseReasonSecondFactor
+		return nil
+	case SignInResponseReasonAccountExists:
+		*s = SignInResponseReasonAccountExists
+		return nil
+	case SignInResponseReasonProofAgain:
+		*s = SignInResponseReasonProofAgain
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// What the application asks your page to open with. Only in the first answer, and only a wish: the
+// person may do something else.
+type SignInResponseStartWith struct {
+	// Show the sign-up page.
+	SignUp OptBool `json:"sign_up"`
+	// The `slug` of the provider to go to without a click.
+	Connection OptString `json:"connection"`
+}
+
+// GetSignUp returns the value of SignUp.
+func (s *SignInResponseStartWith) GetSignUp() OptBool {
+	return s.SignUp
+}
+
+// GetConnection returns the value of Connection.
+func (s *SignInResponseStartWith) GetConnection() OptString {
+	return s.Connection
+}
+
+// SetSignUp sets the value of SignUp.
+func (s *SignInResponseStartWith) SetSignUp(val OptBool) {
+	s.SignUp = val
+}
+
+// SetConnection sets the value of Connection.
+func (s *SignInResponseStartWith) SetConnection(val OptString) {
+	s.Connection = val
+}
+
+// `done` when nothing is left to ask. The person is signed in, unless they refused what an application
+// asked for.
 type SignInResponseState string
 
 const (
@@ -127097,6 +119804,114 @@ func (s *SignInResponseState) UnmarshalText(data []byte) error {
 		return nil
 	case SignInResponseStateDone:
 		*s = SignInResponseStateDone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One thing an application asks to be allowed to do.
+// Ref: #
+type SignInScope struct {
+	Name string `json:"name"`
+	// What to show the scope under: the part of `name` before its verb. Absent for `offline_access`.
+	Group OptString `json:"group"`
+	// What the scope lets the application do. `offline` keeps it connected and reaches no API on its own.
+	Access SignInScopeAccess `json:"access"`
+	// Whether the choice starts ticked. Changing and deleting take a deliberate tick.
+	Selected bool `json:"selected"`
+}
+
+// GetName returns the value of Name.
+func (s *SignInScope) GetName() string {
+	return s.Name
+}
+
+// GetGroup returns the value of Group.
+func (s *SignInScope) GetGroup() OptString {
+	return s.Group
+}
+
+// GetAccess returns the value of Access.
+func (s *SignInScope) GetAccess() SignInScopeAccess {
+	return s.Access
+}
+
+// GetSelected returns the value of Selected.
+func (s *SignInScope) GetSelected() bool {
+	return s.Selected
+}
+
+// SetName sets the value of Name.
+func (s *SignInScope) SetName(val string) {
+	s.Name = val
+}
+
+// SetGroup sets the value of Group.
+func (s *SignInScope) SetGroup(val OptString) {
+	s.Group = val
+}
+
+// SetAccess sets the value of Access.
+func (s *SignInScope) SetAccess(val SignInScopeAccess) {
+	s.Access = val
+}
+
+// SetSelected sets the value of Selected.
+func (s *SignInScope) SetSelected(val bool) {
+	s.Selected = val
+}
+
+// What the scope lets the application do. `offline` keeps it connected and reaches no API on its own.
+type SignInScopeAccess string
+
+const (
+	SignInScopeAccessRead    SignInScopeAccess = "read"
+	SignInScopeAccessChange  SignInScopeAccess = "change"
+	SignInScopeAccessDelete  SignInScopeAccess = "delete"
+	SignInScopeAccessOffline SignInScopeAccess = "offline"
+)
+
+// AllValues returns all SignInScopeAccess values.
+func (SignInScopeAccess) AllValues() []SignInScopeAccess {
+	return []SignInScopeAccess{
+		SignInScopeAccessRead,
+		SignInScopeAccessChange,
+		SignInScopeAccessDelete,
+		SignInScopeAccessOffline,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignInScopeAccess) MarshalText() ([]byte, error) {
+	switch s {
+	case SignInScopeAccessRead:
+		return []byte(s), nil
+	case SignInScopeAccessChange:
+		return []byte(s), nil
+	case SignInScopeAccessDelete:
+		return []byte(s), nil
+	case SignInScopeAccessOffline:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignInScopeAccess) UnmarshalText(data []byte) error {
+	switch SignInScopeAccess(data) {
+	case SignInScopeAccessRead:
+		*s = SignInScopeAccessRead
+		return nil
+	case SignInScopeAccessChange:
+		*s = SignInScopeAccessChange
+		return nil
+	case SignInScopeAccessDelete:
+		*s = SignInScopeAccessDelete
+		return nil
+	case SignInScopeAccessOffline:
+		*s = SignInScopeAccessOffline
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -127211,6 +120026,964 @@ func (s *SignUpCaptchaRefusedDetails) init() SignUpCaptchaRefusedDetails {
 
 // Merged schema.
 // Ref: #
+type SignUpChallengeConsumedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category SignUpChallengeConsumedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilSignUpChallengeConsumedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptSignUpChallengeConsumedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                     `json:"delegation_id"`
+	Grantor        OptString                                     `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString      `json:"correlation_id"`
+	Metadata      OptEventMetadata  `json:"metadata"`
+	Payload       EmptyEventPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *SignUpChallengeConsumedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *SignUpChallengeConsumedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *SignUpChallengeConsumedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *SignUpChallengeConsumedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *SignUpChallengeConsumedEvent) GetCategory() SignUpChallengeConsumedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *SignUpChallengeConsumedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *SignUpChallengeConsumedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *SignUpChallengeConsumedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *SignUpChallengeConsumedEvent) GetActorType() OptNilSignUpChallengeConsumedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *SignUpChallengeConsumedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *SignUpChallengeConsumedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *SignUpChallengeConsumedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *SignUpChallengeConsumedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *SignUpChallengeConsumedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *SignUpChallengeConsumedEvent) GetDelegationType() OptSignUpChallengeConsumedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *SignUpChallengeConsumedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *SignUpChallengeConsumedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *SignUpChallengeConsumedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *SignUpChallengeConsumedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *SignUpChallengeConsumedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *SignUpChallengeConsumedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *SignUpChallengeConsumedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *SignUpChallengeConsumedEvent) GetPayload() EmptyEventPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *SignUpChallengeConsumedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *SignUpChallengeConsumedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *SignUpChallengeConsumedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *SignUpChallengeConsumedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *SignUpChallengeConsumedEvent) SetCategory(val SignUpChallengeConsumedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *SignUpChallengeConsumedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *SignUpChallengeConsumedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *SignUpChallengeConsumedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *SignUpChallengeConsumedEvent) SetActorType(val OptNilSignUpChallengeConsumedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *SignUpChallengeConsumedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *SignUpChallengeConsumedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *SignUpChallengeConsumedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *SignUpChallengeConsumedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *SignUpChallengeConsumedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *SignUpChallengeConsumedEvent) SetDelegationType(val OptSignUpChallengeConsumedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *SignUpChallengeConsumedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *SignUpChallengeConsumedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *SignUpChallengeConsumedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *SignUpChallengeConsumedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *SignUpChallengeConsumedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *SignUpChallengeConsumedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *SignUpChallengeConsumedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *SignUpChallengeConsumedEvent) SetPayload(val EmptyEventPayload) {
+	s.Payload = val
+}
+
+type SignUpChallengeConsumedEventActorType string
+
+const (
+	SignUpChallengeConsumedEventActorTypeHuman   SignUpChallengeConsumedEventActorType = "human"
+	SignUpChallengeConsumedEventActorTypeService SignUpChallengeConsumedEventActorType = "service"
+	SignUpChallengeConsumedEventActorTypeSystem  SignUpChallengeConsumedEventActorType = "system"
+	SignUpChallengeConsumedEventActorTypeAgent   SignUpChallengeConsumedEventActorType = "agent"
+)
+
+// AllValues returns all SignUpChallengeConsumedEventActorType values.
+func (SignUpChallengeConsumedEventActorType) AllValues() []SignUpChallengeConsumedEventActorType {
+	return []SignUpChallengeConsumedEventActorType{
+		SignUpChallengeConsumedEventActorTypeHuman,
+		SignUpChallengeConsumedEventActorTypeService,
+		SignUpChallengeConsumedEventActorTypeSystem,
+		SignUpChallengeConsumedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignUpChallengeConsumedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case SignUpChallengeConsumedEventActorTypeHuman:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventActorTypeService:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventActorTypeSystem:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignUpChallengeConsumedEventActorType) UnmarshalText(data []byte) error {
+	switch SignUpChallengeConsumedEventActorType(data) {
+	case SignUpChallengeConsumedEventActorTypeHuman:
+		*s = SignUpChallengeConsumedEventActorTypeHuman
+		return nil
+	case SignUpChallengeConsumedEventActorTypeService:
+		*s = SignUpChallengeConsumedEventActorTypeService
+		return nil
+	case SignUpChallengeConsumedEventActorTypeSystem:
+		*s = SignUpChallengeConsumedEventActorTypeSystem
+		return nil
+	case SignUpChallengeConsumedEventActorTypeAgent:
+		*s = SignUpChallengeConsumedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type SignUpChallengeConsumedEventCategory string
+
+const (
+	SignUpChallengeConsumedEventCategoryRequest SignUpChallengeConsumedEventCategory = "request"
+	SignUpChallengeConsumedEventCategoryAuth    SignUpChallengeConsumedEventCategory = "auth"
+	SignUpChallengeConsumedEventCategorySession SignUpChallengeConsumedEventCategory = "session"
+	SignUpChallengeConsumedEventCategoryAdmin   SignUpChallengeConsumedEventCategory = "admin"
+	SignUpChallengeConsumedEventCategoryEntity  SignUpChallengeConsumedEventCategory = "entity"
+	SignUpChallengeConsumedEventCategorySignal  SignUpChallengeConsumedEventCategory = "signal"
+	SignUpChallengeConsumedEventCategoryPolicy  SignUpChallengeConsumedEventCategory = "policy"
+	SignUpChallengeConsumedEventCategoryAuthz   SignUpChallengeConsumedEventCategory = "authz"
+)
+
+// AllValues returns all SignUpChallengeConsumedEventCategory values.
+func (SignUpChallengeConsumedEventCategory) AllValues() []SignUpChallengeConsumedEventCategory {
+	return []SignUpChallengeConsumedEventCategory{
+		SignUpChallengeConsumedEventCategoryRequest,
+		SignUpChallengeConsumedEventCategoryAuth,
+		SignUpChallengeConsumedEventCategorySession,
+		SignUpChallengeConsumedEventCategoryAdmin,
+		SignUpChallengeConsumedEventCategoryEntity,
+		SignUpChallengeConsumedEventCategorySignal,
+		SignUpChallengeConsumedEventCategoryPolicy,
+		SignUpChallengeConsumedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignUpChallengeConsumedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case SignUpChallengeConsumedEventCategoryRequest:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventCategoryAuth:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventCategorySession:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventCategoryAdmin:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventCategoryEntity:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventCategorySignal:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventCategoryPolicy:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignUpChallengeConsumedEventCategory) UnmarshalText(data []byte) error {
+	switch SignUpChallengeConsumedEventCategory(data) {
+	case SignUpChallengeConsumedEventCategoryRequest:
+		*s = SignUpChallengeConsumedEventCategoryRequest
+		return nil
+	case SignUpChallengeConsumedEventCategoryAuth:
+		*s = SignUpChallengeConsumedEventCategoryAuth
+		return nil
+	case SignUpChallengeConsumedEventCategorySession:
+		*s = SignUpChallengeConsumedEventCategorySession
+		return nil
+	case SignUpChallengeConsumedEventCategoryAdmin:
+		*s = SignUpChallengeConsumedEventCategoryAdmin
+		return nil
+	case SignUpChallengeConsumedEventCategoryEntity:
+		*s = SignUpChallengeConsumedEventCategoryEntity
+		return nil
+	case SignUpChallengeConsumedEventCategorySignal:
+		*s = SignUpChallengeConsumedEventCategorySignal
+		return nil
+	case SignUpChallengeConsumedEventCategoryPolicy:
+		*s = SignUpChallengeConsumedEventCategoryPolicy
+		return nil
+	case SignUpChallengeConsumedEventCategoryAuthz:
+		*s = SignUpChallengeConsumedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type SignUpChallengeConsumedEventDelegationType string
+
+const (
+	SignUpChallengeConsumedEventDelegationTypeDirect    SignUpChallengeConsumedEventDelegationType = "direct"
+	SignUpChallengeConsumedEventDelegationTypeDelegated SignUpChallengeConsumedEventDelegationType = "delegated"
+	SignUpChallengeConsumedEventDelegationTypePatShared SignUpChallengeConsumedEventDelegationType = "pat_shared"
+	SignUpChallengeConsumedEventDelegationTypeExchanged SignUpChallengeConsumedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all SignUpChallengeConsumedEventDelegationType values.
+func (SignUpChallengeConsumedEventDelegationType) AllValues() []SignUpChallengeConsumedEventDelegationType {
+	return []SignUpChallengeConsumedEventDelegationType{
+		SignUpChallengeConsumedEventDelegationTypeDirect,
+		SignUpChallengeConsumedEventDelegationTypeDelegated,
+		SignUpChallengeConsumedEventDelegationTypePatShared,
+		SignUpChallengeConsumedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignUpChallengeConsumedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case SignUpChallengeConsumedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case SignUpChallengeConsumedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignUpChallengeConsumedEventDelegationType) UnmarshalText(data []byte) error {
+	switch SignUpChallengeConsumedEventDelegationType(data) {
+	case SignUpChallengeConsumedEventDelegationTypeDirect:
+		*s = SignUpChallengeConsumedEventDelegationTypeDirect
+		return nil
+	case SignUpChallengeConsumedEventDelegationTypeDelegated:
+		*s = SignUpChallengeConsumedEventDelegationTypeDelegated
+		return nil
+	case SignUpChallengeConsumedEventDelegationTypePatShared:
+		*s = SignUpChallengeConsumedEventDelegationTypePatShared
+		return nil
+	case SignUpChallengeConsumedEventDelegationTypeExchanged:
+		*s = SignUpChallengeConsumedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type SignUpChallengeIssuedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category SignUpChallengeIssuedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilSignUpChallengeIssuedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptSignUpChallengeIssuedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                   `json:"delegation_id"`
+	Grantor        OptString                                   `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString      `json:"correlation_id"`
+	Metadata      OptEventMetadata  `json:"metadata"`
+	Payload       EmptyEventPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *SignUpChallengeIssuedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *SignUpChallengeIssuedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *SignUpChallengeIssuedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *SignUpChallengeIssuedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *SignUpChallengeIssuedEvent) GetCategory() SignUpChallengeIssuedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *SignUpChallengeIssuedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *SignUpChallengeIssuedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *SignUpChallengeIssuedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *SignUpChallengeIssuedEvent) GetActorType() OptNilSignUpChallengeIssuedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *SignUpChallengeIssuedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *SignUpChallengeIssuedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *SignUpChallengeIssuedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *SignUpChallengeIssuedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *SignUpChallengeIssuedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *SignUpChallengeIssuedEvent) GetDelegationType() OptSignUpChallengeIssuedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *SignUpChallengeIssuedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *SignUpChallengeIssuedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *SignUpChallengeIssuedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *SignUpChallengeIssuedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *SignUpChallengeIssuedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *SignUpChallengeIssuedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *SignUpChallengeIssuedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *SignUpChallengeIssuedEvent) GetPayload() EmptyEventPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *SignUpChallengeIssuedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *SignUpChallengeIssuedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *SignUpChallengeIssuedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *SignUpChallengeIssuedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *SignUpChallengeIssuedEvent) SetCategory(val SignUpChallengeIssuedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *SignUpChallengeIssuedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *SignUpChallengeIssuedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *SignUpChallengeIssuedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *SignUpChallengeIssuedEvent) SetActorType(val OptNilSignUpChallengeIssuedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *SignUpChallengeIssuedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *SignUpChallengeIssuedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *SignUpChallengeIssuedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *SignUpChallengeIssuedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *SignUpChallengeIssuedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *SignUpChallengeIssuedEvent) SetDelegationType(val OptSignUpChallengeIssuedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *SignUpChallengeIssuedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *SignUpChallengeIssuedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *SignUpChallengeIssuedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *SignUpChallengeIssuedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *SignUpChallengeIssuedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *SignUpChallengeIssuedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *SignUpChallengeIssuedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *SignUpChallengeIssuedEvent) SetPayload(val EmptyEventPayload) {
+	s.Payload = val
+}
+
+type SignUpChallengeIssuedEventActorType string
+
+const (
+	SignUpChallengeIssuedEventActorTypeHuman   SignUpChallengeIssuedEventActorType = "human"
+	SignUpChallengeIssuedEventActorTypeService SignUpChallengeIssuedEventActorType = "service"
+	SignUpChallengeIssuedEventActorTypeSystem  SignUpChallengeIssuedEventActorType = "system"
+	SignUpChallengeIssuedEventActorTypeAgent   SignUpChallengeIssuedEventActorType = "agent"
+)
+
+// AllValues returns all SignUpChallengeIssuedEventActorType values.
+func (SignUpChallengeIssuedEventActorType) AllValues() []SignUpChallengeIssuedEventActorType {
+	return []SignUpChallengeIssuedEventActorType{
+		SignUpChallengeIssuedEventActorTypeHuman,
+		SignUpChallengeIssuedEventActorTypeService,
+		SignUpChallengeIssuedEventActorTypeSystem,
+		SignUpChallengeIssuedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignUpChallengeIssuedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case SignUpChallengeIssuedEventActorTypeHuman:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventActorTypeService:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventActorTypeSystem:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignUpChallengeIssuedEventActorType) UnmarshalText(data []byte) error {
+	switch SignUpChallengeIssuedEventActorType(data) {
+	case SignUpChallengeIssuedEventActorTypeHuman:
+		*s = SignUpChallengeIssuedEventActorTypeHuman
+		return nil
+	case SignUpChallengeIssuedEventActorTypeService:
+		*s = SignUpChallengeIssuedEventActorTypeService
+		return nil
+	case SignUpChallengeIssuedEventActorTypeSystem:
+		*s = SignUpChallengeIssuedEventActorTypeSystem
+		return nil
+	case SignUpChallengeIssuedEventActorTypeAgent:
+		*s = SignUpChallengeIssuedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type SignUpChallengeIssuedEventCategory string
+
+const (
+	SignUpChallengeIssuedEventCategoryRequest SignUpChallengeIssuedEventCategory = "request"
+	SignUpChallengeIssuedEventCategoryAuth    SignUpChallengeIssuedEventCategory = "auth"
+	SignUpChallengeIssuedEventCategorySession SignUpChallengeIssuedEventCategory = "session"
+	SignUpChallengeIssuedEventCategoryAdmin   SignUpChallengeIssuedEventCategory = "admin"
+	SignUpChallengeIssuedEventCategoryEntity  SignUpChallengeIssuedEventCategory = "entity"
+	SignUpChallengeIssuedEventCategorySignal  SignUpChallengeIssuedEventCategory = "signal"
+	SignUpChallengeIssuedEventCategoryPolicy  SignUpChallengeIssuedEventCategory = "policy"
+	SignUpChallengeIssuedEventCategoryAuthz   SignUpChallengeIssuedEventCategory = "authz"
+)
+
+// AllValues returns all SignUpChallengeIssuedEventCategory values.
+func (SignUpChallengeIssuedEventCategory) AllValues() []SignUpChallengeIssuedEventCategory {
+	return []SignUpChallengeIssuedEventCategory{
+		SignUpChallengeIssuedEventCategoryRequest,
+		SignUpChallengeIssuedEventCategoryAuth,
+		SignUpChallengeIssuedEventCategorySession,
+		SignUpChallengeIssuedEventCategoryAdmin,
+		SignUpChallengeIssuedEventCategoryEntity,
+		SignUpChallengeIssuedEventCategorySignal,
+		SignUpChallengeIssuedEventCategoryPolicy,
+		SignUpChallengeIssuedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignUpChallengeIssuedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case SignUpChallengeIssuedEventCategoryRequest:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventCategoryAuth:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventCategorySession:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventCategoryAdmin:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventCategoryEntity:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventCategorySignal:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventCategoryPolicy:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignUpChallengeIssuedEventCategory) UnmarshalText(data []byte) error {
+	switch SignUpChallengeIssuedEventCategory(data) {
+	case SignUpChallengeIssuedEventCategoryRequest:
+		*s = SignUpChallengeIssuedEventCategoryRequest
+		return nil
+	case SignUpChallengeIssuedEventCategoryAuth:
+		*s = SignUpChallengeIssuedEventCategoryAuth
+		return nil
+	case SignUpChallengeIssuedEventCategorySession:
+		*s = SignUpChallengeIssuedEventCategorySession
+		return nil
+	case SignUpChallengeIssuedEventCategoryAdmin:
+		*s = SignUpChallengeIssuedEventCategoryAdmin
+		return nil
+	case SignUpChallengeIssuedEventCategoryEntity:
+		*s = SignUpChallengeIssuedEventCategoryEntity
+		return nil
+	case SignUpChallengeIssuedEventCategorySignal:
+		*s = SignUpChallengeIssuedEventCategorySignal
+		return nil
+	case SignUpChallengeIssuedEventCategoryPolicy:
+		*s = SignUpChallengeIssuedEventCategoryPolicy
+		return nil
+	case SignUpChallengeIssuedEventCategoryAuthz:
+		*s = SignUpChallengeIssuedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type SignUpChallengeIssuedEventDelegationType string
+
+const (
+	SignUpChallengeIssuedEventDelegationTypeDirect    SignUpChallengeIssuedEventDelegationType = "direct"
+	SignUpChallengeIssuedEventDelegationTypeDelegated SignUpChallengeIssuedEventDelegationType = "delegated"
+	SignUpChallengeIssuedEventDelegationTypePatShared SignUpChallengeIssuedEventDelegationType = "pat_shared"
+	SignUpChallengeIssuedEventDelegationTypeExchanged SignUpChallengeIssuedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all SignUpChallengeIssuedEventDelegationType values.
+func (SignUpChallengeIssuedEventDelegationType) AllValues() []SignUpChallengeIssuedEventDelegationType {
+	return []SignUpChallengeIssuedEventDelegationType{
+		SignUpChallengeIssuedEventDelegationTypeDirect,
+		SignUpChallengeIssuedEventDelegationTypeDelegated,
+		SignUpChallengeIssuedEventDelegationTypePatShared,
+		SignUpChallengeIssuedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignUpChallengeIssuedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case SignUpChallengeIssuedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case SignUpChallengeIssuedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignUpChallengeIssuedEventDelegationType) UnmarshalText(data []byte) error {
+	switch SignUpChallengeIssuedEventDelegationType(data) {
+	case SignUpChallengeIssuedEventDelegationTypeDirect:
+		*s = SignUpChallengeIssuedEventDelegationTypeDirect
+		return nil
+	case SignUpChallengeIssuedEventDelegationTypeDelegated:
+		*s = SignUpChallengeIssuedEventDelegationTypeDelegated
+		return nil
+	case SignUpChallengeIssuedEventDelegationTypePatShared:
+		*s = SignUpChallengeIssuedEventDelegationTypePatShared
+		return nil
+	case SignUpChallengeIssuedEventDelegationTypeExchanged:
+		*s = SignUpChallengeIssuedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
 type SignUpClosed struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -127298,6 +121071,59 @@ func (s *SignUpPolicyName) UnmarshalText(data []byte) error {
 	}
 }
 
+// Merged schema.
+// Ref: #
+type SignUpRateLimited struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignUpRateLimitedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignUpRateLimited) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignUpRateLimited) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignUpRateLimited) GetDetails() OptSignUpRateLimitedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignUpRateLimited) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignUpRateLimited) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignUpRateLimited) SetDetails(val OptSignUpRateLimitedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignUpRateLimitedDetails map[string]jx.Raw
+
+func (s *SignUpRateLimitedDetails) init() SignUpRateLimitedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // Ref: #
 type SortDirection string
 
@@ -127339,1559 +121165,6 @@ func (s *SortDirection) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
-
-// An action a flow author declares on a step of a flow definition: something the user can do on the
-// step, such as submitting the form or following a link. The `name` is sent back in the submit request
-// as `action`; the server resolves the action's declared `kind` to decide how to handle the
-// submission.
-// Ref: #
-type StepAction struct {
-	// Action identifier. Sent back in the submit request as `action`.
-	Name string `json:"name"`
-	// Classifies how the server handles this action. `back` is not declarable: the server injects it into
-	// runtime steps (see `flow-step-action.yaml`) whenever going back is available.
-	//
-	//  - `submit`: collect the step's fields and run validate/dispatch/on_success.
-	//  - `passkey`: issue a WebAuthn assertion challenge; the matching transition fires once the returned
-	//    assertion verifies.
-	//  - `passkey_register`: issue a WebAuthn registration challenge; the matching transition fires once
-	//    the returned attestation verifies.
-	//  - `navigate`: route through the transition without running the input pipeline. Used for
-	//    pure-routing actions declared in the flow definition.
-	Kind StepActionKind `json:"kind"`
-	// Marks this as the default/primary action. The runtime template uses this hint to choose visual
-	// emphasis. At most one action per step should be primary; this is not enforced here.
-	Primary OptBool `json:"primary"`
-	// Optional localization key override for the action's label. When omitted, the server derives a key
-	// from the step and action names. Display text is resolved client-side from a locale dictionary, never
-	// by the server.
-	TextKey OptString `json:"text_key"`
-}
-
-// GetName returns the value of Name.
-func (s *StepAction) GetName() string {
-	return s.Name
-}
-
-// GetKind returns the value of Kind.
-func (s *StepAction) GetKind() StepActionKind {
-	return s.Kind
-}
-
-// GetPrimary returns the value of Primary.
-func (s *StepAction) GetPrimary() OptBool {
-	return s.Primary
-}
-
-// GetTextKey returns the value of TextKey.
-func (s *StepAction) GetTextKey() OptString {
-	return s.TextKey
-}
-
-// SetName sets the value of Name.
-func (s *StepAction) SetName(val string) {
-	s.Name = val
-}
-
-// SetKind sets the value of Kind.
-func (s *StepAction) SetKind(val StepActionKind) {
-	s.Kind = val
-}
-
-// SetPrimary sets the value of Primary.
-func (s *StepAction) SetPrimary(val OptBool) {
-	s.Primary = val
-}
-
-// SetTextKey sets the value of TextKey.
-func (s *StepAction) SetTextKey(val OptString) {
-	s.TextKey = val
-}
-
-// Classifies how the server handles this action. `back` is not declarable: the server injects it into
-// runtime steps (see `flow-step-action.yaml`) whenever going back is available.
-//
-//   - `submit`: collect the step's fields and run validate/dispatch/on_success.
-//   - `passkey`: issue a WebAuthn assertion challenge; the matching transition fires once the returned
-//     assertion verifies.
-//   - `passkey_register`: issue a WebAuthn registration challenge; the matching transition fires once
-//     the returned attestation verifies.
-//   - `navigate`: route through the transition without running the input pipeline. Used for
-//     pure-routing actions declared in the flow definition.
-type StepActionKind string
-
-const (
-	StepActionKindSubmit          StepActionKind = "submit"
-	StepActionKindPasskey         StepActionKind = "passkey"
-	StepActionKindPasskeyRegister StepActionKind = "passkey_register"
-	StepActionKindNavigate        StepActionKind = "navigate"
-)
-
-// AllValues returns all StepActionKind values.
-func (StepActionKind) AllValues() []StepActionKind {
-	return []StepActionKind{
-		StepActionKindSubmit,
-		StepActionKindPasskey,
-		StepActionKindPasskeyRegister,
-		StepActionKindNavigate,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s StepActionKind) MarshalText() ([]byte, error) {
-	switch s {
-	case StepActionKindSubmit:
-		return []byte(s), nil
-	case StepActionKindPasskey:
-		return []byte(s), nil
-	case StepActionKindPasskeyRegister:
-		return []byte(s), nil
-	case StepActionKindNavigate:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *StepActionKind) UnmarshalText(data []byte) error {
-	switch StepActionKind(data) {
-	case StepActionKindSubmit:
-		*s = StepActionKindSubmit
-		return nil
-	case StepActionKindPasskey:
-		*s = StepActionKindPasskey
-		return nil
-	case StepActionKindPasskeyRegister:
-		*s = StepActionKindPasskeyRegister
-		return nil
-	case StepActionKindNavigate:
-		*s = StepActionKindNavigate
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Step-level localization keys. Resolved client-side via the `| t` LiquidJS filter. The server never
-// sends display text, only semantic keys.
-// Ref: #
-type StepTexts struct {
-	// Localization key for the step heading.
-	TitleKey OptString `json:"title_key"`
-	// Localization key for explanatory text: `<step>.description`, or `<step>.description.sso` when the
-	// step offers sign-in providers (`sso_providers`). A client without the `.sso` key falls back to
-	// `<step>.description`.
-	DescriptionKey OptNilString `json:"description_key"`
-}
-
-// GetTitleKey returns the value of TitleKey.
-func (s *StepTexts) GetTitleKey() OptString {
-	return s.TitleKey
-}
-
-// GetDescriptionKey returns the value of DescriptionKey.
-func (s *StepTexts) GetDescriptionKey() OptNilString {
-	return s.DescriptionKey
-}
-
-// SetTitleKey sets the value of TitleKey.
-func (s *StepTexts) SetTitleKey(val OptString) {
-	s.TitleKey = val
-}
-
-// SetDescriptionKey sets the value of DescriptionKey.
-func (s *StepTexts) SetDescriptionKey(val OptNilString) {
-	s.DescriptionKey = val
-}
-
-// SubmitFlowStepBadRequest represents sum type.
-type SubmitFlowStepBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type         SubmitFlowStepBadRequestType
-	FlowResponse FlowResponse
-	ErrorDetails ErrorDetails
-}
-
-// SubmitFlowStepBadRequestType is oneOf type of SubmitFlowStepBadRequest.
-type SubmitFlowStepBadRequestType string
-
-// Possible values for SubmitFlowStepBadRequestType.
-const (
-	FlowResponseSubmitFlowStepBadRequest SubmitFlowStepBadRequestType = "FlowResponse"
-	ErrorDetailsSubmitFlowStepBadRequest SubmitFlowStepBadRequestType = "ErrorDetails"
-)
-
-// IsFlowResponse reports whether SubmitFlowStepBadRequest is FlowResponse.
-func (s SubmitFlowStepBadRequest) IsFlowResponse() bool {
-	return s.Type == FlowResponseSubmitFlowStepBadRequest
-}
-
-// IsErrorDetails reports whether SubmitFlowStepBadRequest is ErrorDetails.
-func (s SubmitFlowStepBadRequest) IsErrorDetails() bool {
-	return s.Type == ErrorDetailsSubmitFlowStepBadRequest
-}
-
-// SetFlowResponse sets SubmitFlowStepBadRequest to FlowResponse.
-func (s *SubmitFlowStepBadRequest) SetFlowResponse(v FlowResponse) {
-	s.Type = FlowResponseSubmitFlowStepBadRequest
-	s.FlowResponse = v
-}
-
-// GetFlowResponse returns FlowResponse and true boolean if SubmitFlowStepBadRequest is FlowResponse.
-func (s SubmitFlowStepBadRequest) GetFlowResponse() (v FlowResponse, ok bool) {
-	if !s.IsFlowResponse() {
-		return v, false
-	}
-	return s.FlowResponse, true
-}
-
-// NewFlowResponseSubmitFlowStepBadRequest returns new SubmitFlowStepBadRequest from FlowResponse.
-func NewFlowResponseSubmitFlowStepBadRequest(v FlowResponse) SubmitFlowStepBadRequest {
-	var s SubmitFlowStepBadRequest
-	s.SetFlowResponse(v)
-	return s
-}
-
-// SetErrorDetails sets SubmitFlowStepBadRequest to ErrorDetails.
-func (s *SubmitFlowStepBadRequest) SetErrorDetails(v ErrorDetails) {
-	s.Type = ErrorDetailsSubmitFlowStepBadRequest
-	s.ErrorDetails = v
-}
-
-// GetErrorDetails returns ErrorDetails and true boolean if SubmitFlowStepBadRequest is ErrorDetails.
-func (s SubmitFlowStepBadRequest) GetErrorDetails() (v ErrorDetails, ok bool) {
-	if !s.IsErrorDetails() {
-		return v, false
-	}
-	return s.ErrorDetails, true
-}
-
-// NewErrorDetailsSubmitFlowStepBadRequest returns new SubmitFlowStepBadRequest from ErrorDetails.
-func NewErrorDetailsSubmitFlowStepBadRequest(v ErrorDetails) SubmitFlowStepBadRequest {
-	var s SubmitFlowStepBadRequest
-	s.SetErrorDetails(v)
-	return s
-}
-
-// SubmitFlowStepBadRequestHeaders wraps SubmitFlowStepBadRequest with response headers.
-type SubmitFlowStepBadRequestHeaders struct {
-	CacheControl OptString
-	SetCookie    []string
-	Response     SubmitFlowStepBadRequest
-}
-
-// GetCacheControl returns the value of CacheControl.
-func (s *SubmitFlowStepBadRequestHeaders) GetCacheControl() OptString {
-	return s.CacheControl
-}
-
-// GetSetCookie returns the value of SetCookie.
-func (s *SubmitFlowStepBadRequestHeaders) GetSetCookie() []string {
-	return s.SetCookie
-}
-
-// GetResponse returns the value of Response.
-func (s *SubmitFlowStepBadRequestHeaders) GetResponse() SubmitFlowStepBadRequest {
-	return s.Response
-}
-
-// SetCacheControl sets the value of CacheControl.
-func (s *SubmitFlowStepBadRequestHeaders) SetCacheControl(val OptString) {
-	s.CacheControl = val
-}
-
-// SetSetCookie sets the value of SetCookie.
-func (s *SubmitFlowStepBadRequestHeaders) SetSetCookie(val []string) {
-	s.SetCookie = val
-}
-
-// SetResponse sets the value of Response.
-func (s *SubmitFlowStepBadRequestHeaders) SetResponse(val SubmitFlowStepBadRequest) {
-	s.Response = val
-}
-
-func (*SubmitFlowStepBadRequestHeaders) submitFlowStepRes() {}
-
-// SubmitFlowStepConflict represents sum type.
-type SubmitFlowStepConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                               SubmitFlowStepConflictType
-	AttAlreadyHandedOff                AttAlreadyHandedOff
-	AttInvalidState                    AttInvalidState
-	AttNotCompleted                    AttNotCompleted
-	AttProofRejected                   AttProofRejected
-	AttStaleChallenge                  AttStaleChallenge
-	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
-	FlowRestartRequired                FlowRestartRequired
-	FlowSSOUserSchemaMismatch          FlowSSOUserSchemaMismatch
-	ProjLastOwner                      ProjLastOwner
-	RelNotDeployed                     RelNotDeployed
-	RelRevoked                         RelRevoked
-	TeamLastAdmin                      TeamLastAdmin
-	UserAlreadyExists                  UserAlreadyExists
-	UserConflict                       UserConflict
-	UserLastSignInMethod               UserLastSignInMethod
-}
-
-// SubmitFlowStepConflictType is oneOf type of SubmitFlowStepConflict.
-type SubmitFlowStepConflictType string
-
-// Possible values for SubmitFlowStepConflictType.
-const (
-	AttAlreadyHandedOffSubmitFlowStepConflict                SubmitFlowStepConflictType = "att.already_handed_off"
-	AttInvalidStateSubmitFlowStepConflict                    SubmitFlowStepConflictType = "att.invalid_state"
-	AttNotCompletedSubmitFlowStepConflict                    SubmitFlowStepConflictType = "att.not_completed"
-	AttProofRejectedSubmitFlowStepConflict                   SubmitFlowStepConflictType = "att.proof_rejected"
-	AttStaleChallengeSubmitFlowStepConflict                  SubmitFlowStepConflictType = "att.stale_challenge"
-	AttUnmetAuthenticationRequirementsSubmitFlowStepConflict SubmitFlowStepConflictType = "att.unmet_authentication_requirements"
-	FlowRestartRequiredSubmitFlowStepConflict                SubmitFlowStepConflictType = "flow.restart_required"
-	FlowSSOUserSchemaMismatchSubmitFlowStepConflict          SubmitFlowStepConflictType = "flow.sso_user_schema_mismatch"
-	ProjLastOwnerSubmitFlowStepConflict                      SubmitFlowStepConflictType = "proj.last_owner"
-	RelNotDeployedSubmitFlowStepConflict                     SubmitFlowStepConflictType = "rel.not_deployed"
-	RelRevokedSubmitFlowStepConflict                         SubmitFlowStepConflictType = "rel.revoked"
-	TeamLastAdminSubmitFlowStepConflict                      SubmitFlowStepConflictType = "team.last_admin"
-	UserAlreadyExistsSubmitFlowStepConflict                  SubmitFlowStepConflictType = "user.already_exists"
-	UserConflictSubmitFlowStepConflict                       SubmitFlowStepConflictType = "user.conflict"
-	UserLastSignInMethodSubmitFlowStepConflict               SubmitFlowStepConflictType = "user.last_sign_in_method"
-)
-
-// IsAttAlreadyHandedOff reports whether SubmitFlowStepConflict is AttAlreadyHandedOff.
-func (s SubmitFlowStepConflict) IsAttAlreadyHandedOff() bool {
-	return s.Type == AttAlreadyHandedOffSubmitFlowStepConflict
-}
-
-// IsAttInvalidState reports whether SubmitFlowStepConflict is AttInvalidState.
-func (s SubmitFlowStepConflict) IsAttInvalidState() bool {
-	return s.Type == AttInvalidStateSubmitFlowStepConflict
-}
-
-// IsAttNotCompleted reports whether SubmitFlowStepConflict is AttNotCompleted.
-func (s SubmitFlowStepConflict) IsAttNotCompleted() bool {
-	return s.Type == AttNotCompletedSubmitFlowStepConflict
-}
-
-// IsAttProofRejected reports whether SubmitFlowStepConflict is AttProofRejected.
-func (s SubmitFlowStepConflict) IsAttProofRejected() bool {
-	return s.Type == AttProofRejectedSubmitFlowStepConflict
-}
-
-// IsAttStaleChallenge reports whether SubmitFlowStepConflict is AttStaleChallenge.
-func (s SubmitFlowStepConflict) IsAttStaleChallenge() bool {
-	return s.Type == AttStaleChallengeSubmitFlowStepConflict
-}
-
-// IsAttUnmetAuthenticationRequirements reports whether SubmitFlowStepConflict is AttUnmetAuthenticationRequirements.
-func (s SubmitFlowStepConflict) IsAttUnmetAuthenticationRequirements() bool {
-	return s.Type == AttUnmetAuthenticationRequirementsSubmitFlowStepConflict
-}
-
-// IsFlowRestartRequired reports whether SubmitFlowStepConflict is FlowRestartRequired.
-func (s SubmitFlowStepConflict) IsFlowRestartRequired() bool {
-	return s.Type == FlowRestartRequiredSubmitFlowStepConflict
-}
-
-// IsFlowSSOUserSchemaMismatch reports whether SubmitFlowStepConflict is FlowSSOUserSchemaMismatch.
-func (s SubmitFlowStepConflict) IsFlowSSOUserSchemaMismatch() bool {
-	return s.Type == FlowSSOUserSchemaMismatchSubmitFlowStepConflict
-}
-
-// IsProjLastOwner reports whether SubmitFlowStepConflict is ProjLastOwner.
-func (s SubmitFlowStepConflict) IsProjLastOwner() bool {
-	return s.Type == ProjLastOwnerSubmitFlowStepConflict
-}
-
-// IsRelNotDeployed reports whether SubmitFlowStepConflict is RelNotDeployed.
-func (s SubmitFlowStepConflict) IsRelNotDeployed() bool {
-	return s.Type == RelNotDeployedSubmitFlowStepConflict
-}
-
-// IsRelRevoked reports whether SubmitFlowStepConflict is RelRevoked.
-func (s SubmitFlowStepConflict) IsRelRevoked() bool {
-	return s.Type == RelRevokedSubmitFlowStepConflict
-}
-
-// IsTeamLastAdmin reports whether SubmitFlowStepConflict is TeamLastAdmin.
-func (s SubmitFlowStepConflict) IsTeamLastAdmin() bool {
-	return s.Type == TeamLastAdminSubmitFlowStepConflict
-}
-
-// IsUserAlreadyExists reports whether SubmitFlowStepConflict is UserAlreadyExists.
-func (s SubmitFlowStepConflict) IsUserAlreadyExists() bool {
-	return s.Type == UserAlreadyExistsSubmitFlowStepConflict
-}
-
-// IsUserConflict reports whether SubmitFlowStepConflict is UserConflict.
-func (s SubmitFlowStepConflict) IsUserConflict() bool {
-	return s.Type == UserConflictSubmitFlowStepConflict
-}
-
-// IsUserLastSignInMethod reports whether SubmitFlowStepConflict is UserLastSignInMethod.
-func (s SubmitFlowStepConflict) IsUserLastSignInMethod() bool {
-	return s.Type == UserLastSignInMethodSubmitFlowStepConflict
-}
-
-// SetAttAlreadyHandedOff sets SubmitFlowStepConflict to AttAlreadyHandedOff.
-func (s *SubmitFlowStepConflict) SetAttAlreadyHandedOff(v AttAlreadyHandedOff) {
-	s.Type = AttAlreadyHandedOffSubmitFlowStepConflict
-	s.AttAlreadyHandedOff = v
-}
-
-// GetAttAlreadyHandedOff returns AttAlreadyHandedOff and true boolean if SubmitFlowStepConflict is AttAlreadyHandedOff.
-func (s SubmitFlowStepConflict) GetAttAlreadyHandedOff() (v AttAlreadyHandedOff, ok bool) {
-	if !s.IsAttAlreadyHandedOff() {
-		return v, false
-	}
-	return s.AttAlreadyHandedOff, true
-}
-
-// NewAttAlreadyHandedOffSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttAlreadyHandedOff.
-func NewAttAlreadyHandedOffSubmitFlowStepConflict(v AttAlreadyHandedOff) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetAttAlreadyHandedOff(v)
-	return s
-}
-
-// SetAttInvalidState sets SubmitFlowStepConflict to AttInvalidState.
-func (s *SubmitFlowStepConflict) SetAttInvalidState(v AttInvalidState) {
-	s.Type = AttInvalidStateSubmitFlowStepConflict
-	s.AttInvalidState = v
-}
-
-// GetAttInvalidState returns AttInvalidState and true boolean if SubmitFlowStepConflict is AttInvalidState.
-func (s SubmitFlowStepConflict) GetAttInvalidState() (v AttInvalidState, ok bool) {
-	if !s.IsAttInvalidState() {
-		return v, false
-	}
-	return s.AttInvalidState, true
-}
-
-// NewAttInvalidStateSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttInvalidState.
-func NewAttInvalidStateSubmitFlowStepConflict(v AttInvalidState) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetAttInvalidState(v)
-	return s
-}
-
-// SetAttNotCompleted sets SubmitFlowStepConflict to AttNotCompleted.
-func (s *SubmitFlowStepConflict) SetAttNotCompleted(v AttNotCompleted) {
-	s.Type = AttNotCompletedSubmitFlowStepConflict
-	s.AttNotCompleted = v
-}
-
-// GetAttNotCompleted returns AttNotCompleted and true boolean if SubmitFlowStepConflict is AttNotCompleted.
-func (s SubmitFlowStepConflict) GetAttNotCompleted() (v AttNotCompleted, ok bool) {
-	if !s.IsAttNotCompleted() {
-		return v, false
-	}
-	return s.AttNotCompleted, true
-}
-
-// NewAttNotCompletedSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttNotCompleted.
-func NewAttNotCompletedSubmitFlowStepConflict(v AttNotCompleted) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetAttNotCompleted(v)
-	return s
-}
-
-// SetAttProofRejected sets SubmitFlowStepConflict to AttProofRejected.
-func (s *SubmitFlowStepConflict) SetAttProofRejected(v AttProofRejected) {
-	s.Type = AttProofRejectedSubmitFlowStepConflict
-	s.AttProofRejected = v
-}
-
-// GetAttProofRejected returns AttProofRejected and true boolean if SubmitFlowStepConflict is AttProofRejected.
-func (s SubmitFlowStepConflict) GetAttProofRejected() (v AttProofRejected, ok bool) {
-	if !s.IsAttProofRejected() {
-		return v, false
-	}
-	return s.AttProofRejected, true
-}
-
-// NewAttProofRejectedSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttProofRejected.
-func NewAttProofRejectedSubmitFlowStepConflict(v AttProofRejected) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetAttProofRejected(v)
-	return s
-}
-
-// SetAttStaleChallenge sets SubmitFlowStepConflict to AttStaleChallenge.
-func (s *SubmitFlowStepConflict) SetAttStaleChallenge(v AttStaleChallenge) {
-	s.Type = AttStaleChallengeSubmitFlowStepConflict
-	s.AttStaleChallenge = v
-}
-
-// GetAttStaleChallenge returns AttStaleChallenge and true boolean if SubmitFlowStepConflict is AttStaleChallenge.
-func (s SubmitFlowStepConflict) GetAttStaleChallenge() (v AttStaleChallenge, ok bool) {
-	if !s.IsAttStaleChallenge() {
-		return v, false
-	}
-	return s.AttStaleChallenge, true
-}
-
-// NewAttStaleChallengeSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttStaleChallenge.
-func NewAttStaleChallengeSubmitFlowStepConflict(v AttStaleChallenge) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetAttStaleChallenge(v)
-	return s
-}
-
-// SetAttUnmetAuthenticationRequirements sets SubmitFlowStepConflict to AttUnmetAuthenticationRequirements.
-func (s *SubmitFlowStepConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
-	s.Type = AttUnmetAuthenticationRequirementsSubmitFlowStepConflict
-	s.AttUnmetAuthenticationRequirements = v
-}
-
-// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if SubmitFlowStepConflict is AttUnmetAuthenticationRequirements.
-func (s SubmitFlowStepConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
-	if !s.IsAttUnmetAuthenticationRequirements() {
-		return v, false
-	}
-	return s.AttUnmetAuthenticationRequirements, true
-}
-
-// NewAttUnmetAuthenticationRequirementsSubmitFlowStepConflict returns new SubmitFlowStepConflict from AttUnmetAuthenticationRequirements.
-func NewAttUnmetAuthenticationRequirementsSubmitFlowStepConflict(v AttUnmetAuthenticationRequirements) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetAttUnmetAuthenticationRequirements(v)
-	return s
-}
-
-// SetFlowRestartRequired sets SubmitFlowStepConflict to FlowRestartRequired.
-func (s *SubmitFlowStepConflict) SetFlowRestartRequired(v FlowRestartRequired) {
-	s.Type = FlowRestartRequiredSubmitFlowStepConflict
-	s.FlowRestartRequired = v
-}
-
-// GetFlowRestartRequired returns FlowRestartRequired and true boolean if SubmitFlowStepConflict is FlowRestartRequired.
-func (s SubmitFlowStepConflict) GetFlowRestartRequired() (v FlowRestartRequired, ok bool) {
-	if !s.IsFlowRestartRequired() {
-		return v, false
-	}
-	return s.FlowRestartRequired, true
-}
-
-// NewFlowRestartRequiredSubmitFlowStepConflict returns new SubmitFlowStepConflict from FlowRestartRequired.
-func NewFlowRestartRequiredSubmitFlowStepConflict(v FlowRestartRequired) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetFlowRestartRequired(v)
-	return s
-}
-
-// SetFlowSSOUserSchemaMismatch sets SubmitFlowStepConflict to FlowSSOUserSchemaMismatch.
-func (s *SubmitFlowStepConflict) SetFlowSSOUserSchemaMismatch(v FlowSSOUserSchemaMismatch) {
-	s.Type = FlowSSOUserSchemaMismatchSubmitFlowStepConflict
-	s.FlowSSOUserSchemaMismatch = v
-}
-
-// GetFlowSSOUserSchemaMismatch returns FlowSSOUserSchemaMismatch and true boolean if SubmitFlowStepConflict is FlowSSOUserSchemaMismatch.
-func (s SubmitFlowStepConflict) GetFlowSSOUserSchemaMismatch() (v FlowSSOUserSchemaMismatch, ok bool) {
-	if !s.IsFlowSSOUserSchemaMismatch() {
-		return v, false
-	}
-	return s.FlowSSOUserSchemaMismatch, true
-}
-
-// NewFlowSSOUserSchemaMismatchSubmitFlowStepConflict returns new SubmitFlowStepConflict from FlowSSOUserSchemaMismatch.
-func NewFlowSSOUserSchemaMismatchSubmitFlowStepConflict(v FlowSSOUserSchemaMismatch) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetFlowSSOUserSchemaMismatch(v)
-	return s
-}
-
-// SetProjLastOwner sets SubmitFlowStepConflict to ProjLastOwner.
-func (s *SubmitFlowStepConflict) SetProjLastOwner(v ProjLastOwner) {
-	s.Type = ProjLastOwnerSubmitFlowStepConflict
-	s.ProjLastOwner = v
-}
-
-// GetProjLastOwner returns ProjLastOwner and true boolean if SubmitFlowStepConflict is ProjLastOwner.
-func (s SubmitFlowStepConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
-	if !s.IsProjLastOwner() {
-		return v, false
-	}
-	return s.ProjLastOwner, true
-}
-
-// NewProjLastOwnerSubmitFlowStepConflict returns new SubmitFlowStepConflict from ProjLastOwner.
-func NewProjLastOwnerSubmitFlowStepConflict(v ProjLastOwner) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetProjLastOwner(v)
-	return s
-}
-
-// SetRelNotDeployed sets SubmitFlowStepConflict to RelNotDeployed.
-func (s *SubmitFlowStepConflict) SetRelNotDeployed(v RelNotDeployed) {
-	s.Type = RelNotDeployedSubmitFlowStepConflict
-	s.RelNotDeployed = v
-}
-
-// GetRelNotDeployed returns RelNotDeployed and true boolean if SubmitFlowStepConflict is RelNotDeployed.
-func (s SubmitFlowStepConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
-	if !s.IsRelNotDeployed() {
-		return v, false
-	}
-	return s.RelNotDeployed, true
-}
-
-// NewRelNotDeployedSubmitFlowStepConflict returns new SubmitFlowStepConflict from RelNotDeployed.
-func NewRelNotDeployedSubmitFlowStepConflict(v RelNotDeployed) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetRelNotDeployed(v)
-	return s
-}
-
-// SetRelRevoked sets SubmitFlowStepConflict to RelRevoked.
-func (s *SubmitFlowStepConflict) SetRelRevoked(v RelRevoked) {
-	s.Type = RelRevokedSubmitFlowStepConflict
-	s.RelRevoked = v
-}
-
-// GetRelRevoked returns RelRevoked and true boolean if SubmitFlowStepConflict is RelRevoked.
-func (s SubmitFlowStepConflict) GetRelRevoked() (v RelRevoked, ok bool) {
-	if !s.IsRelRevoked() {
-		return v, false
-	}
-	return s.RelRevoked, true
-}
-
-// NewRelRevokedSubmitFlowStepConflict returns new SubmitFlowStepConflict from RelRevoked.
-func NewRelRevokedSubmitFlowStepConflict(v RelRevoked) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetRelRevoked(v)
-	return s
-}
-
-// SetTeamLastAdmin sets SubmitFlowStepConflict to TeamLastAdmin.
-func (s *SubmitFlowStepConflict) SetTeamLastAdmin(v TeamLastAdmin) {
-	s.Type = TeamLastAdminSubmitFlowStepConflict
-	s.TeamLastAdmin = v
-}
-
-// GetTeamLastAdmin returns TeamLastAdmin and true boolean if SubmitFlowStepConflict is TeamLastAdmin.
-func (s SubmitFlowStepConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
-	if !s.IsTeamLastAdmin() {
-		return v, false
-	}
-	return s.TeamLastAdmin, true
-}
-
-// NewTeamLastAdminSubmitFlowStepConflict returns new SubmitFlowStepConflict from TeamLastAdmin.
-func NewTeamLastAdminSubmitFlowStepConflict(v TeamLastAdmin) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetTeamLastAdmin(v)
-	return s
-}
-
-// SetUserAlreadyExists sets SubmitFlowStepConflict to UserAlreadyExists.
-func (s *SubmitFlowStepConflict) SetUserAlreadyExists(v UserAlreadyExists) {
-	s.Type = UserAlreadyExistsSubmitFlowStepConflict
-	s.UserAlreadyExists = v
-}
-
-// GetUserAlreadyExists returns UserAlreadyExists and true boolean if SubmitFlowStepConflict is UserAlreadyExists.
-func (s SubmitFlowStepConflict) GetUserAlreadyExists() (v UserAlreadyExists, ok bool) {
-	if !s.IsUserAlreadyExists() {
-		return v, false
-	}
-	return s.UserAlreadyExists, true
-}
-
-// NewUserAlreadyExistsSubmitFlowStepConflict returns new SubmitFlowStepConflict from UserAlreadyExists.
-func NewUserAlreadyExistsSubmitFlowStepConflict(v UserAlreadyExists) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetUserAlreadyExists(v)
-	return s
-}
-
-// SetUserConflict sets SubmitFlowStepConflict to UserConflict.
-func (s *SubmitFlowStepConflict) SetUserConflict(v UserConflict) {
-	s.Type = UserConflictSubmitFlowStepConflict
-	s.UserConflict = v
-}
-
-// GetUserConflict returns UserConflict and true boolean if SubmitFlowStepConflict is UserConflict.
-func (s SubmitFlowStepConflict) GetUserConflict() (v UserConflict, ok bool) {
-	if !s.IsUserConflict() {
-		return v, false
-	}
-	return s.UserConflict, true
-}
-
-// NewUserConflictSubmitFlowStepConflict returns new SubmitFlowStepConflict from UserConflict.
-func NewUserConflictSubmitFlowStepConflict(v UserConflict) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetUserConflict(v)
-	return s
-}
-
-// SetUserLastSignInMethod sets SubmitFlowStepConflict to UserLastSignInMethod.
-func (s *SubmitFlowStepConflict) SetUserLastSignInMethod(v UserLastSignInMethod) {
-	s.Type = UserLastSignInMethodSubmitFlowStepConflict
-	s.UserLastSignInMethod = v
-}
-
-// GetUserLastSignInMethod returns UserLastSignInMethod and true boolean if SubmitFlowStepConflict is UserLastSignInMethod.
-func (s SubmitFlowStepConflict) GetUserLastSignInMethod() (v UserLastSignInMethod, ok bool) {
-	if !s.IsUserLastSignInMethod() {
-		return v, false
-	}
-	return s.UserLastSignInMethod, true
-}
-
-// NewUserLastSignInMethodSubmitFlowStepConflict returns new SubmitFlowStepConflict from UserLastSignInMethod.
-func NewUserLastSignInMethodSubmitFlowStepConflict(v UserLastSignInMethod) SubmitFlowStepConflict {
-	var s SubmitFlowStepConflict
-	s.SetUserLastSignInMethod(v)
-	return s
-}
-
-func (*SubmitFlowStepConflict) submitFlowStepRes()         {}
-func (*SubmitFlowStepConflict) submitPlatformFlowStepRes() {}
-
-// SubmitFlowStepForbidden represents sum type.
-type SubmitFlowStepForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                 SubmitFlowStepForbiddenType
-	FlowProofInvalid     FlowProofInvalid
-	ProjOriginNotAllowed ProjOriginNotAllowed
-	ProjPreviewNotLive   ProjPreviewNotLive
-	SignUpClosed         SignUpClosed
-	UserRootProtected    UserRootProtected
-}
-
-// SubmitFlowStepForbiddenType is oneOf type of SubmitFlowStepForbidden.
-type SubmitFlowStepForbiddenType string
-
-// Possible values for SubmitFlowStepForbiddenType.
-const (
-	FlowProofInvalidSubmitFlowStepForbidden     SubmitFlowStepForbiddenType = "flow.proof_invalid"
-	ProjOriginNotAllowedSubmitFlowStepForbidden SubmitFlowStepForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "proj.preview_not_live"
-	SignUpClosedSubmitFlowStepForbidden         SubmitFlowStepForbiddenType = "sign_up.closed"
-	UserRootProtectedSubmitFlowStepForbidden    SubmitFlowStepForbiddenType = "user.root_protected"
-)
-
-// IsFlowProofInvalid reports whether SubmitFlowStepForbidden is FlowProofInvalid.
-func (s SubmitFlowStepForbidden) IsFlowProofInvalid() bool {
-	return s.Type == FlowProofInvalidSubmitFlowStepForbidden
-}
-
-// IsProjOriginNotAllowed reports whether SubmitFlowStepForbidden is ProjOriginNotAllowed.
-func (s SubmitFlowStepForbidden) IsProjOriginNotAllowed() bool {
-	return s.Type == ProjOriginNotAllowedSubmitFlowStepForbidden
-}
-
-// IsProjPreviewNotLive reports whether SubmitFlowStepForbidden is ProjPreviewNotLive.
-func (s SubmitFlowStepForbidden) IsProjPreviewNotLive() bool {
-	return s.Type == ProjPreviewNotLiveSubmitFlowStepForbidden
-}
-
-// IsSignUpClosed reports whether SubmitFlowStepForbidden is SignUpClosed.
-func (s SubmitFlowStepForbidden) IsSignUpClosed() bool {
-	return s.Type == SignUpClosedSubmitFlowStepForbidden
-}
-
-// IsUserRootProtected reports whether SubmitFlowStepForbidden is UserRootProtected.
-func (s SubmitFlowStepForbidden) IsUserRootProtected() bool {
-	return s.Type == UserRootProtectedSubmitFlowStepForbidden
-}
-
-// SetFlowProofInvalid sets SubmitFlowStepForbidden to FlowProofInvalid.
-func (s *SubmitFlowStepForbidden) SetFlowProofInvalid(v FlowProofInvalid) {
-	s.Type = FlowProofInvalidSubmitFlowStepForbidden
-	s.FlowProofInvalid = v
-}
-
-// GetFlowProofInvalid returns FlowProofInvalid and true boolean if SubmitFlowStepForbidden is FlowProofInvalid.
-func (s SubmitFlowStepForbidden) GetFlowProofInvalid() (v FlowProofInvalid, ok bool) {
-	if !s.IsFlowProofInvalid() {
-		return v, false
-	}
-	return s.FlowProofInvalid, true
-}
-
-// NewFlowProofInvalidSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from FlowProofInvalid.
-func NewFlowProofInvalidSubmitFlowStepForbidden(v FlowProofInvalid) SubmitFlowStepForbidden {
-	var s SubmitFlowStepForbidden
-	s.SetFlowProofInvalid(v)
-	return s
-}
-
-// SetProjOriginNotAllowed sets SubmitFlowStepForbidden to ProjOriginNotAllowed.
-func (s *SubmitFlowStepForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
-	s.Type = ProjOriginNotAllowedSubmitFlowStepForbidden
-	s.ProjOriginNotAllowed = v
-}
-
-// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if SubmitFlowStepForbidden is ProjOriginNotAllowed.
-func (s SubmitFlowStepForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
-	if !s.IsProjOriginNotAllowed() {
-		return v, false
-	}
-	return s.ProjOriginNotAllowed, true
-}
-
-// NewProjOriginNotAllowedSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from ProjOriginNotAllowed.
-func NewProjOriginNotAllowedSubmitFlowStepForbidden(v ProjOriginNotAllowed) SubmitFlowStepForbidden {
-	var s SubmitFlowStepForbidden
-	s.SetProjOriginNotAllowed(v)
-	return s
-}
-
-// SetProjPreviewNotLive sets SubmitFlowStepForbidden to ProjPreviewNotLive.
-func (s *SubmitFlowStepForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
-	s.Type = ProjPreviewNotLiveSubmitFlowStepForbidden
-	s.ProjPreviewNotLive = v
-}
-
-// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if SubmitFlowStepForbidden is ProjPreviewNotLive.
-func (s SubmitFlowStepForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
-	if !s.IsProjPreviewNotLive() {
-		return v, false
-	}
-	return s.ProjPreviewNotLive, true
-}
-
-// NewProjPreviewNotLiveSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from ProjPreviewNotLive.
-func NewProjPreviewNotLiveSubmitFlowStepForbidden(v ProjPreviewNotLive) SubmitFlowStepForbidden {
-	var s SubmitFlowStepForbidden
-	s.SetProjPreviewNotLive(v)
-	return s
-}
-
-// SetSignUpClosed sets SubmitFlowStepForbidden to SignUpClosed.
-func (s *SubmitFlowStepForbidden) SetSignUpClosed(v SignUpClosed) {
-	s.Type = SignUpClosedSubmitFlowStepForbidden
-	s.SignUpClosed = v
-}
-
-// GetSignUpClosed returns SignUpClosed and true boolean if SubmitFlowStepForbidden is SignUpClosed.
-func (s SubmitFlowStepForbidden) GetSignUpClosed() (v SignUpClosed, ok bool) {
-	if !s.IsSignUpClosed() {
-		return v, false
-	}
-	return s.SignUpClosed, true
-}
-
-// NewSignUpClosedSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from SignUpClosed.
-func NewSignUpClosedSubmitFlowStepForbidden(v SignUpClosed) SubmitFlowStepForbidden {
-	var s SubmitFlowStepForbidden
-	s.SetSignUpClosed(v)
-	return s
-}
-
-// SetUserRootProtected sets SubmitFlowStepForbidden to UserRootProtected.
-func (s *SubmitFlowStepForbidden) SetUserRootProtected(v UserRootProtected) {
-	s.Type = UserRootProtectedSubmitFlowStepForbidden
-	s.UserRootProtected = v
-}
-
-// GetUserRootProtected returns UserRootProtected and true boolean if SubmitFlowStepForbidden is UserRootProtected.
-func (s SubmitFlowStepForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
-	if !s.IsUserRootProtected() {
-		return v, false
-	}
-	return s.UserRootProtected, true
-}
-
-// NewUserRootProtectedSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from UserRootProtected.
-func NewUserRootProtectedSubmitFlowStepForbidden(v UserRootProtected) SubmitFlowStepForbidden {
-	var s SubmitFlowStepForbidden
-	s.SetUserRootProtected(v)
-	return s
-}
-
-func (*SubmitFlowStepForbidden) submitFlowStepRes()         {}
-func (*SubmitFlowStepForbidden) submitPlatformFlowStepRes() {}
-
-// SubmitFlowStepInternalServerError represents sum type.
-type SubmitFlowStepInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                     SubmitFlowStepInternalServerErrorType
-	EncKeyDecryptFailed      EncKeyDecryptFailed
-	EncKeyEncryptFailed      EncKeyEncryptFailed
-	EncKeyNotFound           EncKeyNotFound
-	FlowIntegrity            FlowIntegrity
-	ConnEndpointCleartext    ConnEndpointCleartext
-	ConnEndpointsPartial     ConnEndpointsPartial
-	ConnProtocolBlockMissing ConnProtocolBlockMissing
-	ConnScopesMissingOpenid  ConnScopesMissingOpenid
-	Internal                 Internal
-	TknInvalid               TknInvalid
-	EncKeyUnknownAlg         EncKeyUnknownAlg
-}
-
-// SubmitFlowStepInternalServerErrorType is oneOf type of SubmitFlowStepInternalServerError.
-type SubmitFlowStepInternalServerErrorType string
-
-// Possible values for SubmitFlowStepInternalServerErrorType.
-const (
-	EncKeyDecryptFailedSubmitFlowStepInternalServerError      SubmitFlowStepInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyEncryptFailedSubmitFlowStepInternalServerError      SubmitFlowStepInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundSubmitFlowStepInternalServerError           SubmitFlowStepInternalServerErrorType = "enc_key.not_found"
-	FlowIntegritySubmitFlowStepInternalServerError            SubmitFlowStepInternalServerErrorType = "flow.integrity"
-	ConnEndpointCleartextSubmitFlowStepInternalServerError    SubmitFlowStepInternalServerErrorType = "conn.endpoint_cleartext"
-	ConnEndpointsPartialSubmitFlowStepInternalServerError     SubmitFlowStepInternalServerErrorType = "conn.endpoints_partial"
-	ConnProtocolBlockMissingSubmitFlowStepInternalServerError SubmitFlowStepInternalServerErrorType = "conn.protocol_block_missing"
-	ConnScopesMissingOpenidSubmitFlowStepInternalServerError  SubmitFlowStepInternalServerErrorType = "conn.scopes_missing_openid"
-	InternalSubmitFlowStepInternalServerError                 SubmitFlowStepInternalServerErrorType = "internal"
-	TknInvalidSubmitFlowStepInternalServerError               SubmitFlowStepInternalServerErrorType = "tkn.invalid"
-	EncKeyUnknownAlgSubmitFlowStepInternalServerError         SubmitFlowStepInternalServerErrorType = "enc_key.unknown_alg"
-)
-
-// IsEncKeyDecryptFailed reports whether SubmitFlowStepInternalServerError is EncKeyDecryptFailed.
-func (s SubmitFlowStepInternalServerError) IsEncKeyDecryptFailed() bool {
-	return s.Type == EncKeyDecryptFailedSubmitFlowStepInternalServerError
-}
-
-// IsEncKeyEncryptFailed reports whether SubmitFlowStepInternalServerError is EncKeyEncryptFailed.
-func (s SubmitFlowStepInternalServerError) IsEncKeyEncryptFailed() bool {
-	return s.Type == EncKeyEncryptFailedSubmitFlowStepInternalServerError
-}
-
-// IsEncKeyNotFound reports whether SubmitFlowStepInternalServerError is EncKeyNotFound.
-func (s SubmitFlowStepInternalServerError) IsEncKeyNotFound() bool {
-	return s.Type == EncKeyNotFoundSubmitFlowStepInternalServerError
-}
-
-// IsFlowIntegrity reports whether SubmitFlowStepInternalServerError is FlowIntegrity.
-func (s SubmitFlowStepInternalServerError) IsFlowIntegrity() bool {
-	return s.Type == FlowIntegritySubmitFlowStepInternalServerError
-}
-
-// IsConnEndpointCleartext reports whether SubmitFlowStepInternalServerError is ConnEndpointCleartext.
-func (s SubmitFlowStepInternalServerError) IsConnEndpointCleartext() bool {
-	return s.Type == ConnEndpointCleartextSubmitFlowStepInternalServerError
-}
-
-// IsConnEndpointsPartial reports whether SubmitFlowStepInternalServerError is ConnEndpointsPartial.
-func (s SubmitFlowStepInternalServerError) IsConnEndpointsPartial() bool {
-	return s.Type == ConnEndpointsPartialSubmitFlowStepInternalServerError
-}
-
-// IsConnProtocolBlockMissing reports whether SubmitFlowStepInternalServerError is ConnProtocolBlockMissing.
-func (s SubmitFlowStepInternalServerError) IsConnProtocolBlockMissing() bool {
-	return s.Type == ConnProtocolBlockMissingSubmitFlowStepInternalServerError
-}
-
-// IsConnScopesMissingOpenid reports whether SubmitFlowStepInternalServerError is ConnScopesMissingOpenid.
-func (s SubmitFlowStepInternalServerError) IsConnScopesMissingOpenid() bool {
-	return s.Type == ConnScopesMissingOpenidSubmitFlowStepInternalServerError
-}
-
-// IsInternal reports whether SubmitFlowStepInternalServerError is Internal.
-func (s SubmitFlowStepInternalServerError) IsInternal() bool {
-	return s.Type == InternalSubmitFlowStepInternalServerError
-}
-
-// IsTknInvalid reports whether SubmitFlowStepInternalServerError is TknInvalid.
-func (s SubmitFlowStepInternalServerError) IsTknInvalid() bool {
-	return s.Type == TknInvalidSubmitFlowStepInternalServerError
-}
-
-// IsEncKeyUnknownAlg reports whether SubmitFlowStepInternalServerError is EncKeyUnknownAlg.
-func (s SubmitFlowStepInternalServerError) IsEncKeyUnknownAlg() bool {
-	return s.Type == EncKeyUnknownAlgSubmitFlowStepInternalServerError
-}
-
-// SetEncKeyDecryptFailed sets SubmitFlowStepInternalServerError to EncKeyDecryptFailed.
-func (s *SubmitFlowStepInternalServerError) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
-	s.Type = EncKeyDecryptFailedSubmitFlowStepInternalServerError
-	s.EncKeyDecryptFailed = v
-}
-
-// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if SubmitFlowStepInternalServerError is EncKeyDecryptFailed.
-func (s SubmitFlowStepInternalServerError) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
-	if !s.IsEncKeyDecryptFailed() {
-		return v, false
-	}
-	return s.EncKeyDecryptFailed, true
-}
-
-// NewEncKeyDecryptFailedSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from EncKeyDecryptFailed.
-func NewEncKeyDecryptFailedSubmitFlowStepInternalServerError(v EncKeyDecryptFailed) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetEncKeyDecryptFailed(v)
-	return s
-}
-
-// SetEncKeyEncryptFailed sets SubmitFlowStepInternalServerError to EncKeyEncryptFailed.
-func (s *SubmitFlowStepInternalServerError) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
-	s.Type = EncKeyEncryptFailedSubmitFlowStepInternalServerError
-	s.EncKeyEncryptFailed = v
-}
-
-// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if SubmitFlowStepInternalServerError is EncKeyEncryptFailed.
-func (s SubmitFlowStepInternalServerError) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
-	if !s.IsEncKeyEncryptFailed() {
-		return v, false
-	}
-	return s.EncKeyEncryptFailed, true
-}
-
-// NewEncKeyEncryptFailedSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from EncKeyEncryptFailed.
-func NewEncKeyEncryptFailedSubmitFlowStepInternalServerError(v EncKeyEncryptFailed) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetEncKeyEncryptFailed(v)
-	return s
-}
-
-// SetEncKeyNotFound sets SubmitFlowStepInternalServerError to EncKeyNotFound.
-func (s *SubmitFlowStepInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
-	s.Type = EncKeyNotFoundSubmitFlowStepInternalServerError
-	s.EncKeyNotFound = v
-}
-
-// GetEncKeyNotFound returns EncKeyNotFound and true boolean if SubmitFlowStepInternalServerError is EncKeyNotFound.
-func (s SubmitFlowStepInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
-	if !s.IsEncKeyNotFound() {
-		return v, false
-	}
-	return s.EncKeyNotFound, true
-}
-
-// NewEncKeyNotFoundSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from EncKeyNotFound.
-func NewEncKeyNotFoundSubmitFlowStepInternalServerError(v EncKeyNotFound) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetEncKeyNotFound(v)
-	return s
-}
-
-// SetFlowIntegrity sets SubmitFlowStepInternalServerError to FlowIntegrity.
-func (s *SubmitFlowStepInternalServerError) SetFlowIntegrity(v FlowIntegrity) {
-	s.Type = FlowIntegritySubmitFlowStepInternalServerError
-	s.FlowIntegrity = v
-}
-
-// GetFlowIntegrity returns FlowIntegrity and true boolean if SubmitFlowStepInternalServerError is FlowIntegrity.
-func (s SubmitFlowStepInternalServerError) GetFlowIntegrity() (v FlowIntegrity, ok bool) {
-	if !s.IsFlowIntegrity() {
-		return v, false
-	}
-	return s.FlowIntegrity, true
-}
-
-// NewFlowIntegritySubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from FlowIntegrity.
-func NewFlowIntegritySubmitFlowStepInternalServerError(v FlowIntegrity) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetFlowIntegrity(v)
-	return s
-}
-
-// SetConnEndpointCleartext sets SubmitFlowStepInternalServerError to ConnEndpointCleartext.
-func (s *SubmitFlowStepInternalServerError) SetConnEndpointCleartext(v ConnEndpointCleartext) {
-	s.Type = ConnEndpointCleartextSubmitFlowStepInternalServerError
-	s.ConnEndpointCleartext = v
-}
-
-// GetConnEndpointCleartext returns ConnEndpointCleartext and true boolean if SubmitFlowStepInternalServerError is ConnEndpointCleartext.
-func (s SubmitFlowStepInternalServerError) GetConnEndpointCleartext() (v ConnEndpointCleartext, ok bool) {
-	if !s.IsConnEndpointCleartext() {
-		return v, false
-	}
-	return s.ConnEndpointCleartext, true
-}
-
-// NewConnEndpointCleartextSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ConnEndpointCleartext.
-func NewConnEndpointCleartextSubmitFlowStepInternalServerError(v ConnEndpointCleartext) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetConnEndpointCleartext(v)
-	return s
-}
-
-// SetConnEndpointsPartial sets SubmitFlowStepInternalServerError to ConnEndpointsPartial.
-func (s *SubmitFlowStepInternalServerError) SetConnEndpointsPartial(v ConnEndpointsPartial) {
-	s.Type = ConnEndpointsPartialSubmitFlowStepInternalServerError
-	s.ConnEndpointsPartial = v
-}
-
-// GetConnEndpointsPartial returns ConnEndpointsPartial and true boolean if SubmitFlowStepInternalServerError is ConnEndpointsPartial.
-func (s SubmitFlowStepInternalServerError) GetConnEndpointsPartial() (v ConnEndpointsPartial, ok bool) {
-	if !s.IsConnEndpointsPartial() {
-		return v, false
-	}
-	return s.ConnEndpointsPartial, true
-}
-
-// NewConnEndpointsPartialSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ConnEndpointsPartial.
-func NewConnEndpointsPartialSubmitFlowStepInternalServerError(v ConnEndpointsPartial) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetConnEndpointsPartial(v)
-	return s
-}
-
-// SetConnProtocolBlockMissing sets SubmitFlowStepInternalServerError to ConnProtocolBlockMissing.
-func (s *SubmitFlowStepInternalServerError) SetConnProtocolBlockMissing(v ConnProtocolBlockMissing) {
-	s.Type = ConnProtocolBlockMissingSubmitFlowStepInternalServerError
-	s.ConnProtocolBlockMissing = v
-}
-
-// GetConnProtocolBlockMissing returns ConnProtocolBlockMissing and true boolean if SubmitFlowStepInternalServerError is ConnProtocolBlockMissing.
-func (s SubmitFlowStepInternalServerError) GetConnProtocolBlockMissing() (v ConnProtocolBlockMissing, ok bool) {
-	if !s.IsConnProtocolBlockMissing() {
-		return v, false
-	}
-	return s.ConnProtocolBlockMissing, true
-}
-
-// NewConnProtocolBlockMissingSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ConnProtocolBlockMissing.
-func NewConnProtocolBlockMissingSubmitFlowStepInternalServerError(v ConnProtocolBlockMissing) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetConnProtocolBlockMissing(v)
-	return s
-}
-
-// SetConnScopesMissingOpenid sets SubmitFlowStepInternalServerError to ConnScopesMissingOpenid.
-func (s *SubmitFlowStepInternalServerError) SetConnScopesMissingOpenid(v ConnScopesMissingOpenid) {
-	s.Type = ConnScopesMissingOpenidSubmitFlowStepInternalServerError
-	s.ConnScopesMissingOpenid = v
-}
-
-// GetConnScopesMissingOpenid returns ConnScopesMissingOpenid and true boolean if SubmitFlowStepInternalServerError is ConnScopesMissingOpenid.
-func (s SubmitFlowStepInternalServerError) GetConnScopesMissingOpenid() (v ConnScopesMissingOpenid, ok bool) {
-	if !s.IsConnScopesMissingOpenid() {
-		return v, false
-	}
-	return s.ConnScopesMissingOpenid, true
-}
-
-// NewConnScopesMissingOpenidSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ConnScopesMissingOpenid.
-func NewConnScopesMissingOpenidSubmitFlowStepInternalServerError(v ConnScopesMissingOpenid) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetConnScopesMissingOpenid(v)
-	return s
-}
-
-// SetInternal sets SubmitFlowStepInternalServerError to Internal.
-func (s *SubmitFlowStepInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalSubmitFlowStepInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if SubmitFlowStepInternalServerError is Internal.
-func (s SubmitFlowStepInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from Internal.
-func NewInternalSubmitFlowStepInternalServerError(v Internal) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-// SetTknInvalid sets SubmitFlowStepInternalServerError to TknInvalid.
-func (s *SubmitFlowStepInternalServerError) SetTknInvalid(v TknInvalid) {
-	s.Type = TknInvalidSubmitFlowStepInternalServerError
-	s.TknInvalid = v
-}
-
-// GetTknInvalid returns TknInvalid and true boolean if SubmitFlowStepInternalServerError is TknInvalid.
-func (s SubmitFlowStepInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
-	if !s.IsTknInvalid() {
-		return v, false
-	}
-	return s.TknInvalid, true
-}
-
-// NewTknInvalidSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from TknInvalid.
-func NewTknInvalidSubmitFlowStepInternalServerError(v TknInvalid) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetTknInvalid(v)
-	return s
-}
-
-// SetEncKeyUnknownAlg sets SubmitFlowStepInternalServerError to EncKeyUnknownAlg.
-func (s *SubmitFlowStepInternalServerError) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
-	s.Type = EncKeyUnknownAlgSubmitFlowStepInternalServerError
-	s.EncKeyUnknownAlg = v
-}
-
-// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if SubmitFlowStepInternalServerError is EncKeyUnknownAlg.
-func (s SubmitFlowStepInternalServerError) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
-	if !s.IsEncKeyUnknownAlg() {
-		return v, false
-	}
-	return s.EncKeyUnknownAlg, true
-}
-
-// NewEncKeyUnknownAlgSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from EncKeyUnknownAlg.
-func NewEncKeyUnknownAlgSubmitFlowStepInternalServerError(v EncKeyUnknownAlg) SubmitFlowStepInternalServerError {
-	var s SubmitFlowStepInternalServerError
-	s.SetEncKeyUnknownAlg(v)
-	return s
-}
-
-func (*SubmitFlowStepInternalServerError) submitFlowStepRes()         {}
-func (*SubmitFlowStepInternalServerError) submitPlatformFlowStepRes() {}
-
-// SubmitFlowStepNotFound represents sum type.
-type SubmitFlowStepNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                     SubmitFlowStepNotFoundType
-	AttNotFound              AttNotFound
-	DepNotFound              DepNotFound
-	FlowNotFound             FlowNotFound
-	RelNotFound              RelNotFound
-	UserIdentityLinkNotFound UserIdentityLinkNotFound
-	UserNotFound             UserNotFound
-}
-
-// SubmitFlowStepNotFoundType is oneOf type of SubmitFlowStepNotFound.
-type SubmitFlowStepNotFoundType string
-
-// Possible values for SubmitFlowStepNotFoundType.
-const (
-	AttNotFoundSubmitFlowStepNotFound              SubmitFlowStepNotFoundType = "att.not_found"
-	DepNotFoundSubmitFlowStepNotFound              SubmitFlowStepNotFoundType = "dep.not_found"
-	FlowNotFoundSubmitFlowStepNotFound             SubmitFlowStepNotFoundType = "flow.not_found"
-	RelNotFoundSubmitFlowStepNotFound              SubmitFlowStepNotFoundType = "rel.not_found"
-	UserIdentityLinkNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "user.identity_link_not_found"
-	UserNotFoundSubmitFlowStepNotFound             SubmitFlowStepNotFoundType = "user.not_found"
-)
-
-// IsAttNotFound reports whether SubmitFlowStepNotFound is AttNotFound.
-func (s SubmitFlowStepNotFound) IsAttNotFound() bool {
-	return s.Type == AttNotFoundSubmitFlowStepNotFound
-}
-
-// IsDepNotFound reports whether SubmitFlowStepNotFound is DepNotFound.
-func (s SubmitFlowStepNotFound) IsDepNotFound() bool {
-	return s.Type == DepNotFoundSubmitFlowStepNotFound
-}
-
-// IsFlowNotFound reports whether SubmitFlowStepNotFound is FlowNotFound.
-func (s SubmitFlowStepNotFound) IsFlowNotFound() bool {
-	return s.Type == FlowNotFoundSubmitFlowStepNotFound
-}
-
-// IsRelNotFound reports whether SubmitFlowStepNotFound is RelNotFound.
-func (s SubmitFlowStepNotFound) IsRelNotFound() bool {
-	return s.Type == RelNotFoundSubmitFlowStepNotFound
-}
-
-// IsUserIdentityLinkNotFound reports whether SubmitFlowStepNotFound is UserIdentityLinkNotFound.
-func (s SubmitFlowStepNotFound) IsUserIdentityLinkNotFound() bool {
-	return s.Type == UserIdentityLinkNotFoundSubmitFlowStepNotFound
-}
-
-// IsUserNotFound reports whether SubmitFlowStepNotFound is UserNotFound.
-func (s SubmitFlowStepNotFound) IsUserNotFound() bool {
-	return s.Type == UserNotFoundSubmitFlowStepNotFound
-}
-
-// SetAttNotFound sets SubmitFlowStepNotFound to AttNotFound.
-func (s *SubmitFlowStepNotFound) SetAttNotFound(v AttNotFound) {
-	s.Type = AttNotFoundSubmitFlowStepNotFound
-	s.AttNotFound = v
-}
-
-// GetAttNotFound returns AttNotFound and true boolean if SubmitFlowStepNotFound is AttNotFound.
-func (s SubmitFlowStepNotFound) GetAttNotFound() (v AttNotFound, ok bool) {
-	if !s.IsAttNotFound() {
-		return v, false
-	}
-	return s.AttNotFound, true
-}
-
-// NewAttNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from AttNotFound.
-func NewAttNotFoundSubmitFlowStepNotFound(v AttNotFound) SubmitFlowStepNotFound {
-	var s SubmitFlowStepNotFound
-	s.SetAttNotFound(v)
-	return s
-}
-
-// SetDepNotFound sets SubmitFlowStepNotFound to DepNotFound.
-func (s *SubmitFlowStepNotFound) SetDepNotFound(v DepNotFound) {
-	s.Type = DepNotFoundSubmitFlowStepNotFound
-	s.DepNotFound = v
-}
-
-// GetDepNotFound returns DepNotFound and true boolean if SubmitFlowStepNotFound is DepNotFound.
-func (s SubmitFlowStepNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
-	if !s.IsDepNotFound() {
-		return v, false
-	}
-	return s.DepNotFound, true
-}
-
-// NewDepNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from DepNotFound.
-func NewDepNotFoundSubmitFlowStepNotFound(v DepNotFound) SubmitFlowStepNotFound {
-	var s SubmitFlowStepNotFound
-	s.SetDepNotFound(v)
-	return s
-}
-
-// SetFlowNotFound sets SubmitFlowStepNotFound to FlowNotFound.
-func (s *SubmitFlowStepNotFound) SetFlowNotFound(v FlowNotFound) {
-	s.Type = FlowNotFoundSubmitFlowStepNotFound
-	s.FlowNotFound = v
-}
-
-// GetFlowNotFound returns FlowNotFound and true boolean if SubmitFlowStepNotFound is FlowNotFound.
-func (s SubmitFlowStepNotFound) GetFlowNotFound() (v FlowNotFound, ok bool) {
-	if !s.IsFlowNotFound() {
-		return v, false
-	}
-	return s.FlowNotFound, true
-}
-
-// NewFlowNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from FlowNotFound.
-func NewFlowNotFoundSubmitFlowStepNotFound(v FlowNotFound) SubmitFlowStepNotFound {
-	var s SubmitFlowStepNotFound
-	s.SetFlowNotFound(v)
-	return s
-}
-
-// SetRelNotFound sets SubmitFlowStepNotFound to RelNotFound.
-func (s *SubmitFlowStepNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundSubmitFlowStepNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if SubmitFlowStepNotFound is RelNotFound.
-func (s SubmitFlowStepNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from RelNotFound.
-func NewRelNotFoundSubmitFlowStepNotFound(v RelNotFound) SubmitFlowStepNotFound {
-	var s SubmitFlowStepNotFound
-	s.SetRelNotFound(v)
-	return s
-}
-
-// SetUserIdentityLinkNotFound sets SubmitFlowStepNotFound to UserIdentityLinkNotFound.
-func (s *SubmitFlowStepNotFound) SetUserIdentityLinkNotFound(v UserIdentityLinkNotFound) {
-	s.Type = UserIdentityLinkNotFoundSubmitFlowStepNotFound
-	s.UserIdentityLinkNotFound = v
-}
-
-// GetUserIdentityLinkNotFound returns UserIdentityLinkNotFound and true boolean if SubmitFlowStepNotFound is UserIdentityLinkNotFound.
-func (s SubmitFlowStepNotFound) GetUserIdentityLinkNotFound() (v UserIdentityLinkNotFound, ok bool) {
-	if !s.IsUserIdentityLinkNotFound() {
-		return v, false
-	}
-	return s.UserIdentityLinkNotFound, true
-}
-
-// NewUserIdentityLinkNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from UserIdentityLinkNotFound.
-func NewUserIdentityLinkNotFoundSubmitFlowStepNotFound(v UserIdentityLinkNotFound) SubmitFlowStepNotFound {
-	var s SubmitFlowStepNotFound
-	s.SetUserIdentityLinkNotFound(v)
-	return s
-}
-
-// SetUserNotFound sets SubmitFlowStepNotFound to UserNotFound.
-func (s *SubmitFlowStepNotFound) SetUserNotFound(v UserNotFound) {
-	s.Type = UserNotFoundSubmitFlowStepNotFound
-	s.UserNotFound = v
-}
-
-// GetUserNotFound returns UserNotFound and true boolean if SubmitFlowStepNotFound is UserNotFound.
-func (s SubmitFlowStepNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
-	if !s.IsUserNotFound() {
-		return v, false
-	}
-	return s.UserNotFound, true
-}
-
-// NewUserNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from UserNotFound.
-func NewUserNotFoundSubmitFlowStepNotFound(v UserNotFound) SubmitFlowStepNotFound {
-	var s SubmitFlowStepNotFound
-	s.SetUserNotFound(v)
-	return s
-}
-
-func (*SubmitFlowStepNotFound) submitFlowStepRes()         {}
-func (*SubmitFlowStepNotFound) submitPlatformFlowStepRes() {}
-
-// SubmitFlowStepUnauthorized represents sum type.
-type SubmitFlowStepUnauthorized struct {
-	// Type selects the active sum variant, switch on this field.
-	Type              SubmitFlowStepUnauthorizedType
-	FlowCookieExpired FlowCookieExpired
-	FlowCookieInvalid FlowCookieInvalid
-}
-
-// SubmitFlowStepUnauthorizedType is oneOf type of SubmitFlowStepUnauthorized.
-type SubmitFlowStepUnauthorizedType string
-
-// Possible values for SubmitFlowStepUnauthorizedType.
-const (
-	FlowCookieExpiredSubmitFlowStepUnauthorized SubmitFlowStepUnauthorizedType = "flow.cookie_expired"
-	FlowCookieInvalidSubmitFlowStepUnauthorized SubmitFlowStepUnauthorizedType = "flow.cookie_invalid"
-)
-
-// IsFlowCookieExpired reports whether SubmitFlowStepUnauthorized is FlowCookieExpired.
-func (s SubmitFlowStepUnauthorized) IsFlowCookieExpired() bool {
-	return s.Type == FlowCookieExpiredSubmitFlowStepUnauthorized
-}
-
-// IsFlowCookieInvalid reports whether SubmitFlowStepUnauthorized is FlowCookieInvalid.
-func (s SubmitFlowStepUnauthorized) IsFlowCookieInvalid() bool {
-	return s.Type == FlowCookieInvalidSubmitFlowStepUnauthorized
-}
-
-// SetFlowCookieExpired sets SubmitFlowStepUnauthorized to FlowCookieExpired.
-func (s *SubmitFlowStepUnauthorized) SetFlowCookieExpired(v FlowCookieExpired) {
-	s.Type = FlowCookieExpiredSubmitFlowStepUnauthorized
-	s.FlowCookieExpired = v
-}
-
-// GetFlowCookieExpired returns FlowCookieExpired and true boolean if SubmitFlowStepUnauthorized is FlowCookieExpired.
-func (s SubmitFlowStepUnauthorized) GetFlowCookieExpired() (v FlowCookieExpired, ok bool) {
-	if !s.IsFlowCookieExpired() {
-		return v, false
-	}
-	return s.FlowCookieExpired, true
-}
-
-// NewFlowCookieExpiredSubmitFlowStepUnauthorized returns new SubmitFlowStepUnauthorized from FlowCookieExpired.
-func NewFlowCookieExpiredSubmitFlowStepUnauthorized(v FlowCookieExpired) SubmitFlowStepUnauthorized {
-	var s SubmitFlowStepUnauthorized
-	s.SetFlowCookieExpired(v)
-	return s
-}
-
-// SetFlowCookieInvalid sets SubmitFlowStepUnauthorized to FlowCookieInvalid.
-func (s *SubmitFlowStepUnauthorized) SetFlowCookieInvalid(v FlowCookieInvalid) {
-	s.Type = FlowCookieInvalidSubmitFlowStepUnauthorized
-	s.FlowCookieInvalid = v
-}
-
-// GetFlowCookieInvalid returns FlowCookieInvalid and true boolean if SubmitFlowStepUnauthorized is FlowCookieInvalid.
-func (s SubmitFlowStepUnauthorized) GetFlowCookieInvalid() (v FlowCookieInvalid, ok bool) {
-	if !s.IsFlowCookieInvalid() {
-		return v, false
-	}
-	return s.FlowCookieInvalid, true
-}
-
-// NewFlowCookieInvalidSubmitFlowStepUnauthorized returns new SubmitFlowStepUnauthorized from FlowCookieInvalid.
-func NewFlowCookieInvalidSubmitFlowStepUnauthorized(v FlowCookieInvalid) SubmitFlowStepUnauthorized {
-	var s SubmitFlowStepUnauthorized
-	s.SetFlowCookieInvalid(v)
-	return s
-}
-
-func (*SubmitFlowStepUnauthorized) submitFlowStepRes()         {}
-func (*SubmitFlowStepUnauthorized) submitPlatformFlowStepRes() {}
-
-// SubmitPlatformFlowStepBadRequest represents sum type.
-type SubmitPlatformFlowStepBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type         SubmitPlatformFlowStepBadRequestType
-	FlowResponse FlowResponse
-	ErrorDetails ErrorDetails
-}
-
-// SubmitPlatformFlowStepBadRequestType is oneOf type of SubmitPlatformFlowStepBadRequest.
-type SubmitPlatformFlowStepBadRequestType string
-
-// Possible values for SubmitPlatformFlowStepBadRequestType.
-const (
-	FlowResponseSubmitPlatformFlowStepBadRequest SubmitPlatformFlowStepBadRequestType = "FlowResponse"
-	ErrorDetailsSubmitPlatformFlowStepBadRequest SubmitPlatformFlowStepBadRequestType = "ErrorDetails"
-)
-
-// IsFlowResponse reports whether SubmitPlatformFlowStepBadRequest is FlowResponse.
-func (s SubmitPlatformFlowStepBadRequest) IsFlowResponse() bool {
-	return s.Type == FlowResponseSubmitPlatformFlowStepBadRequest
-}
-
-// IsErrorDetails reports whether SubmitPlatformFlowStepBadRequest is ErrorDetails.
-func (s SubmitPlatformFlowStepBadRequest) IsErrorDetails() bool {
-	return s.Type == ErrorDetailsSubmitPlatformFlowStepBadRequest
-}
-
-// SetFlowResponse sets SubmitPlatformFlowStepBadRequest to FlowResponse.
-func (s *SubmitPlatformFlowStepBadRequest) SetFlowResponse(v FlowResponse) {
-	s.Type = FlowResponseSubmitPlatformFlowStepBadRequest
-	s.FlowResponse = v
-}
-
-// GetFlowResponse returns FlowResponse and true boolean if SubmitPlatformFlowStepBadRequest is FlowResponse.
-func (s SubmitPlatformFlowStepBadRequest) GetFlowResponse() (v FlowResponse, ok bool) {
-	if !s.IsFlowResponse() {
-		return v, false
-	}
-	return s.FlowResponse, true
-}
-
-// NewFlowResponseSubmitPlatformFlowStepBadRequest returns new SubmitPlatformFlowStepBadRequest from FlowResponse.
-func NewFlowResponseSubmitPlatformFlowStepBadRequest(v FlowResponse) SubmitPlatformFlowStepBadRequest {
-	var s SubmitPlatformFlowStepBadRequest
-	s.SetFlowResponse(v)
-	return s
-}
-
-// SetErrorDetails sets SubmitPlatformFlowStepBadRequest to ErrorDetails.
-func (s *SubmitPlatformFlowStepBadRequest) SetErrorDetails(v ErrorDetails) {
-	s.Type = ErrorDetailsSubmitPlatformFlowStepBadRequest
-	s.ErrorDetails = v
-}
-
-// GetErrorDetails returns ErrorDetails and true boolean if SubmitPlatformFlowStepBadRequest is ErrorDetails.
-func (s SubmitPlatformFlowStepBadRequest) GetErrorDetails() (v ErrorDetails, ok bool) {
-	if !s.IsErrorDetails() {
-		return v, false
-	}
-	return s.ErrorDetails, true
-}
-
-// NewErrorDetailsSubmitPlatformFlowStepBadRequest returns new SubmitPlatformFlowStepBadRequest from ErrorDetails.
-func NewErrorDetailsSubmitPlatformFlowStepBadRequest(v ErrorDetails) SubmitPlatformFlowStepBadRequest {
-	var s SubmitPlatformFlowStepBadRequest
-	s.SetErrorDetails(v)
-	return s
-}
-
-// SubmitPlatformFlowStepBadRequestHeaders wraps SubmitPlatformFlowStepBadRequest with response headers.
-type SubmitPlatformFlowStepBadRequestHeaders struct {
-	CacheControl OptString
-	SetCookie    []string
-	Response     SubmitPlatformFlowStepBadRequest
-}
-
-// GetCacheControl returns the value of CacheControl.
-func (s *SubmitPlatformFlowStepBadRequestHeaders) GetCacheControl() OptString {
-	return s.CacheControl
-}
-
-// GetSetCookie returns the value of SetCookie.
-func (s *SubmitPlatformFlowStepBadRequestHeaders) GetSetCookie() []string {
-	return s.SetCookie
-}
-
-// GetResponse returns the value of Response.
-func (s *SubmitPlatformFlowStepBadRequestHeaders) GetResponse() SubmitPlatformFlowStepBadRequest {
-	return s.Response
-}
-
-// SetCacheControl sets the value of CacheControl.
-func (s *SubmitPlatformFlowStepBadRequestHeaders) SetCacheControl(val OptString) {
-	s.CacheControl = val
-}
-
-// SetSetCookie sets the value of SetCookie.
-func (s *SubmitPlatformFlowStepBadRequestHeaders) SetSetCookie(val []string) {
-	s.SetCookie = val
-}
-
-// SetResponse sets the value of Response.
-func (s *SubmitPlatformFlowStepBadRequestHeaders) SetResponse(val SubmitPlatformFlowStepBadRequest) {
-	s.Response = val
-}
-
-func (*SubmitPlatformFlowStepBadRequestHeaders) submitPlatformFlowStepRes() {}
 
 // Merged schema.
 // Ref: #
@@ -128989,13 +121262,11 @@ type TeamCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -129100,11 +121371,6 @@ func (s *TeamCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *TeamCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *TeamCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -129220,11 +121486,6 @@ func (s *TeamCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *TeamCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *TeamCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -129480,13 +121741,11 @@ type TeamDeactivatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -129591,11 +121850,6 @@ func (s *TeamDeactivatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *TeamDeactivatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *TeamDeactivatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -129711,11 +121965,6 @@ func (s *TeamDeactivatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *TeamDeactivatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *TeamDeactivatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -130280,13 +122529,11 @@ type TeamMembershipUpdatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString                 `json:"correlation_id"`
 	Metadata      OptEventMetadata             `json:"metadata"`
@@ -130391,11 +122638,6 @@ func (s *TeamMembershipUpdatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *TeamMembershipUpdatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *TeamMembershipUpdatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -130511,11 +122753,6 @@ func (s *TeamMembershipUpdatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *TeamMembershipUpdatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *TeamMembershipUpdatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -131469,13 +123706,11 @@ type TeamUpdatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString     `json:"correlation_id"`
 	Metadata      OptEventMetadata `json:"metadata"`
@@ -131580,11 +123815,6 @@ func (s *TeamUpdatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *TeamUpdatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *TeamUpdatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -131700,11 +123930,6 @@ func (s *TeamUpdatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *TeamUpdatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *TeamUpdatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -132288,6 +124513,59 @@ func (s *TknPatSignInRequiredDetails) init() TknPatSignInRequiredDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type TknRevoked struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptTknRevokedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *TknRevoked) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *TknRevoked) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *TknRevoked) GetDetails() OptTknRevokedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *TknRevoked) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *TknRevoked) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *TknRevoked) SetDetails(val OptTknRevokedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type TknRevokedDetails map[string]jx.Raw
+
+func (s *TknRevokedDetails) init() TknRevokedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // Why the server refused the request for now. Each member names its error code; `req.rate_limited`
 // joins them when the server's own rate limits land. Retry after the number of seconds in the
 // `Retry-After` header.
@@ -132432,6 +124710,8 @@ func (*UnauthorizedResponse) createPlatformAuthAttemptRes()               {}
 func (*UnauthorizedResponse) createPlatformDeploymentRes()                {}
 func (*UnauthorizedResponse) createPlatformReleaseRes()                   {}
 func (*UnauthorizedResponse) createPlatformSessionRes()                   {}
+func (*UnauthorizedResponse) createPlatformSignInRes()                    {}
+func (*UnauthorizedResponse) createPlatformSignUpRes()                    {}
 func (*UnauthorizedResponse) createPlatformTeamMembershipRes()            {}
 func (*UnauthorizedResponse) createPlatformTeamRes()                      {}
 func (*UnauthorizedResponse) createPlatformUserPasskeyRegistrationRes()   {}
@@ -132477,7 +124757,6 @@ func (*UnauthorizedResponse) getConnectionRevisionRes()                   {}
 func (*UnauthorizedResponse) getDelegationRes()                           {}
 func (*UnauthorizedResponse) getDeploymentRes()                           {}
 func (*UnauthorizedResponse) getEventRes()                                {}
-func (*UnauthorizedResponse) getFlowDefinitionRes()                       {}
 func (*UnauthorizedResponse) getInvitationRes()                           {}
 func (*UnauthorizedResponse) getMyPlatformUserRes()                       {}
 func (*UnauthorizedResponse) getMyUserRes()                               {}
@@ -132491,7 +124770,6 @@ func (*UnauthorizedResponse) getPlatformConnectionRevisionRes()           {}
 func (*UnauthorizedResponse) getPlatformDelegationRes()                   {}
 func (*UnauthorizedResponse) getPlatformDeploymentRes()                   {}
 func (*UnauthorizedResponse) getPlatformEventRes()                        {}
-func (*UnauthorizedResponse) getPlatformFlowDefinitionRes()               {}
 func (*UnauthorizedResponse) getPlatformOAuthSettingsRes()                {}
 func (*UnauthorizedResponse) getPlatformPolicyRes()                       {}
 func (*UnauthorizedResponse) getPlatformPolicyRevisionRes()               {}
@@ -132521,7 +124799,6 @@ func (*UnauthorizedResponse) listConnectionRevisionsRes()                 {}
 func (*UnauthorizedResponse) listDeploymentVariablesRes()                 {}
 func (*UnauthorizedResponse) listDeploymentsRes()                         {}
 func (*UnauthorizedResponse) listEventsRes()                              {}
-func (*UnauthorizedResponse) listFlowDefinitionsRes()                     {}
 func (*UnauthorizedResponse) listInvitationsRes()                         {}
 func (*UnauthorizedResponse) listMyPersonalAccessTokensRes()              {}
 func (*UnauthorizedResponse) listPlatformAdminsRes()                      {}
@@ -132530,7 +124807,6 @@ func (*UnauthorizedResponse) listPlatformConnectionRevisionsRes()         {}
 func (*UnauthorizedResponse) listPlatformDeploymentVariablesRes()         {}
 func (*UnauthorizedResponse) listPlatformDeploymentsRes()                 {}
 func (*UnauthorizedResponse) listPlatformEventsRes()                      {}
-func (*UnauthorizedResponse) listPlatformFlowDefinitionsRes()             {}
 func (*UnauthorizedResponse) listPlatformPoliciesRes()                    {}
 func (*UnauthorizedResponse) listPlatformPolicyRevisionsRes()             {}
 func (*UnauthorizedResponse) listPlatformPreviewsRes()                    {}
@@ -132554,11 +124830,9 @@ func (*UnauthorizedResponse) lookupInvitationRes()                        {}
 func (*UnauthorizedResponse) publishApplicationRes()                      {}
 func (*UnauthorizedResponse) publishBrandingRes()                         {}
 func (*UnauthorizedResponse) publishConnectionRes()                       {}
-func (*UnauthorizedResponse) publishFlowDefinitionRes()                   {}
 func (*UnauthorizedResponse) publishPlatformApplicationRes()              {}
 func (*UnauthorizedResponse) publishPlatformBrandingRes()                 {}
 func (*UnauthorizedResponse) publishPlatformConnectionRes()               {}
-func (*UnauthorizedResponse) publishPlatformFlowDefinitionRes()           {}
 func (*UnauthorizedResponse) publishPlatformPolicyRes()                   {}
 func (*UnauthorizedResponse) publishPlatformSchemaRes()                   {}
 func (*UnauthorizedResponse) publishPolicyRes()                           {}
@@ -132612,6 +124886,7 @@ func (*UnauthorizedResponse) updateTeamRes()                              {}
 func (*UnauthorizedResponse) updateUserRes()                              {}
 func (*UnauthorizedResponse) verifyAuthAttemptChallengeRes()              {}
 func (*UnauthorizedResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*UnauthorizedResponse) verifyPlatformSignInRes()                    {}
 func (*UnauthorizedResponse) verifySignInRes()                            {}
 
 // Merged schema.
@@ -134567,8 +126842,8 @@ func (s *UserConflictDetails) init() UserConflictDetails {
 // The settings of a `sign_up` policy, checked before a sign-up creates a user. Every setting is
 // optional; a setting left out switches its rule off, and `{}` switches every rule off. Zitadel's own
 // sign-up protection, a proof of work on every sign-up with a password or a passkey and limits per
-// sign-up flow, applies either way: a policy chooses among challenges and never switches it off.
-// Sign-ups through a sign-in provider are not challenged: each needs an account at the provider.
+// sign-up, applies either way: a policy chooses among challenges and never switches it off. Sign-ups
+// through a sign-in provider are not challenged: each needs an account at the provider.
 // Ref: #
 type UserCreateConfig struct {
 	// Whether strangers can create an account. `false` refuses every sign-up, whatever the login page
@@ -134790,13 +127065,11 @@ type UserCreateFailedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString            `json:"correlation_id"`
 	Metadata      OptEventMetadata        `json:"metadata"`
@@ -134901,11 +127174,6 @@ func (s *UserCreateFailedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *UserCreateFailedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *UserCreateFailedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -135021,11 +127289,6 @@ func (s *UserCreateFailedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *UserCreateFailedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *UserCreateFailedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -135413,13 +127676,11 @@ type UserCreatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString       `json:"correlation_id"`
 	Metadata      OptEventMetadata   `json:"metadata"`
@@ -135524,11 +127785,6 @@ func (s *UserCreatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *UserCreatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *UserCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -135644,11 +127900,6 @@ func (s *UserCreatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *UserCreatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *UserCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -135967,13 +128218,11 @@ type UserDeactivatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString           `json:"correlation_id"`
 	Metadata      OptEventMetadata       `json:"metadata"`
@@ -136078,11 +128327,6 @@ func (s *UserDeactivatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *UserDeactivatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *UserDeactivatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -136198,11 +128442,6 @@ func (s *UserDeactivatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *UserDeactivatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *UserDeactivatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -136512,13 +128751,11 @@ type UserDeletedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString      `json:"correlation_id"`
 	Metadata      OptEventMetadata  `json:"metadata"`
@@ -136623,11 +128860,6 @@ func (s *UserDeletedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *UserDeletedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *UserDeletedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -136743,11 +128975,6 @@ func (s *UserDeletedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *UserDeletedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *UserDeletedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -138354,7 +130581,7 @@ type UserSchema struct {
 	// The JSON Schema version used for this schema.
 	Schema OptString `json:"$schema"`
 	// The type of user this schema describes. This is a customer-chosen name. Every revision of a schema
-	// shares its `objectType`, and flow definitions name the schema they operate on by it.
+	// shares its `objectType`.
 	ObjectType string `json:"objectType"`
 	// Must be `user-schema`. It selects this schema type in a create request.
 	Kind string `json:"kind"`
@@ -138366,11 +130593,14 @@ type UserSchema struct {
 	//
 	// Required when an authentication method that needs identifier-first dispatch (password) is enabled.
 	// Passkey is exempt: discoverable credentials identify the user through the assertion itself, so
-	// passkey-only and API-managed schemas may designate nothing. Flows using identifier-first passkey are
-	// validated at the flow level instead.
+	// passkey-only and API-managed schemas may designate nothing.
 	XMinusIdentifier OptString `json:"x-identifier"`
 	// Ordered leaf property paths whose values, joined with a space, render the user's display name.
 	XMinusDisplay []string `json:"x-display"`
+	// Ordered leaf property paths a sign-up page asks for. Nested leaves are addressed by their dot-joined
+	// attribute path. A property the schema requires is asked for even when the list leaves it out.
+	// Without the list, a sign-up asks for the required ones.
+	XMinusSignMinusUp []string `json:"x-sign-up"`
 	// The user's attributes, as a map. The key is the attribute name and the value is that attribute's
 	// schema.
 	Properties      OptUserSchemaProperties `json:"properties"`
@@ -138410,6 +130640,11 @@ func (s *UserSchema) GetXMinusIdentifier() OptString {
 // GetXMinusDisplay returns the value of XMinusDisplay.
 func (s *UserSchema) GetXMinusDisplay() []string {
 	return s.XMinusDisplay
+}
+
+// GetXMinusSignMinusUp returns the value of XMinusSignMinusUp.
+func (s *UserSchema) GetXMinusSignMinusUp() []string {
+	return s.XMinusSignMinusUp
 }
 
 // GetProperties returns the value of Properties.
@@ -138455,6 +130690,11 @@ func (s *UserSchema) SetXMinusIdentifier(val OptString) {
 // SetXMinusDisplay sets the value of XMinusDisplay.
 func (s *UserSchema) SetXMinusDisplay(val []string) {
 	s.XMinusDisplay = val
+}
+
+// SetXMinusSignMinusUp sets the value of XMinusSignMinusUp.
+func (s *UserSchema) SetXMinusSignMinusUp(val []string) {
+	s.XMinusSignMinusUp = val
 }
 
 // SetProperties sets the value of Properties.
@@ -138804,13 +131044,11 @@ type UserUpdatedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString       `json:"correlation_id"`
 	Metadata      OptEventMetadata   `json:"metadata"`
@@ -138915,11 +131153,6 @@ func (s *UserUpdatedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *UserUpdatedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *UserUpdatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -139035,11 +131268,6 @@ func (s *UserUpdatedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *UserUpdatedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *UserUpdatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -140028,13 +132256,11 @@ type VariableRemovedEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString           `json:"correlation_id"`
 	Metadata      OptEventMetadata       `json:"metadata"`
@@ -140139,11 +132365,6 @@ func (s *VariableRemovedEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *VariableRemovedEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *VariableRemovedEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -140259,11 +132480,6 @@ func (s *VariableRemovedEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *VariableRemovedEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *VariableRemovedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -140674,13 +132890,11 @@ type VariableSetEvent struct {
 	RequestID OptNilString `json:"request_id"`
 	// The ID of the session the event belongs to.
 	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
 	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// sent them. A sign-in shares it from the OAuth authorization request or the first call of the sign-in
+	// to the session and the token it ends with. An invitation shares it with its replacements and its
+	// answer, and a project claim from its start to its completion. The server assigns it and never reads
+	// it from a request. Absent on an event whose request is the whole of its work; `request_id`
 	// correlates those.
 	CorrelationID OptNilString       `json:"correlation_id"`
 	Metadata      OptEventMetadata   `json:"metadata"`
@@ -140785,11 +132999,6 @@ func (s *VariableSetEvent) GetRequestID() OptNilString {
 // GetSessionID returns the value of SessionID.
 func (s *VariableSetEvent) GetSessionID() OptNilString {
 	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *VariableSetEvent) GetFlowID() OptNilString {
-	return s.FlowID
 }
 
 // GetCorrelationID returns the value of CorrelationID.
@@ -140905,11 +133114,6 @@ func (s *VariableSetEvent) SetRequestID(val OptNilString) {
 // SetSessionID sets the value of SessionID.
 func (s *VariableSetEvent) SetSessionID(val OptNilString) {
 	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *VariableSetEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
 }
 
 // SetCorrelationID sets the value of CorrelationID.
@@ -141924,6 +134128,8 @@ type VerifySignInBadRequest struct {
 	SessExchangeConflict        SessExchangeConflict
 	SessInvalidHandoffToken     SessInvalidHandoffToken
 	SessInvalidTTL              SessInvalidTTL
+	SignInConsentScopesInvalid  SignInConsentScopesInvalid
+	SignInAuthRequestInvalid    SignInAuthRequestInvalid
 	UserInvalid                 UserInvalid
 	UserPasswordEmpty           UserPasswordEmpty
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
@@ -141942,6 +134148,8 @@ const (
 	SessExchangeConflictVerifySignInBadRequest        VerifySignInBadRequestType = "sess.exchange_conflict"
 	SessInvalidHandoffTokenVerifySignInBadRequest     VerifySignInBadRequestType = "sess.invalid_handoff_token"
 	SessInvalidTTLVerifySignInBadRequest              VerifySignInBadRequestType = "sess.invalid_ttl"
+	SignInConsentScopesInvalidVerifySignInBadRequest  VerifySignInBadRequestType = "sign_in.consent_scopes_invalid"
+	SignInAuthRequestInvalidVerifySignInBadRequest    VerifySignInBadRequestType = "sign_in.auth_request_invalid"
 	UserInvalidVerifySignInBadRequest                 VerifySignInBadRequestType = "user.invalid"
 	UserPasswordEmptyVerifySignInBadRequest           VerifySignInBadRequestType = "user.password_empty"
 	UserPasswordPolicyViolationVerifySignInBadRequest VerifySignInBadRequestType = "user.password_policy_violation"
@@ -141981,6 +134189,16 @@ func (s VerifySignInBadRequest) IsSessInvalidHandoffToken() bool {
 // IsSessInvalidTTL reports whether VerifySignInBadRequest is SessInvalidTTL.
 func (s VerifySignInBadRequest) IsSessInvalidTTL() bool {
 	return s.Type == SessInvalidTTLVerifySignInBadRequest
+}
+
+// IsSignInConsentScopesInvalid reports whether VerifySignInBadRequest is SignInConsentScopesInvalid.
+func (s VerifySignInBadRequest) IsSignInConsentScopesInvalid() bool {
+	return s.Type == SignInConsentScopesInvalidVerifySignInBadRequest
+}
+
+// IsSignInAuthRequestInvalid reports whether VerifySignInBadRequest is SignInAuthRequestInvalid.
+func (s VerifySignInBadRequest) IsSignInAuthRequestInvalid() bool {
+	return s.Type == SignInAuthRequestInvalidVerifySignInBadRequest
 }
 
 // IsUserInvalid reports whether VerifySignInBadRequest is UserInvalid.
@@ -142150,6 +134368,48 @@ func NewSessInvalidTTLVerifySignInBadRequest(v SessInvalidTTL) VerifySignInBadRe
 	return s
 }
 
+// SetSignInConsentScopesInvalid sets VerifySignInBadRequest to SignInConsentScopesInvalid.
+func (s *VerifySignInBadRequest) SetSignInConsentScopesInvalid(v SignInConsentScopesInvalid) {
+	s.Type = SignInConsentScopesInvalidVerifySignInBadRequest
+	s.SignInConsentScopesInvalid = v
+}
+
+// GetSignInConsentScopesInvalid returns SignInConsentScopesInvalid and true boolean if VerifySignInBadRequest is SignInConsentScopesInvalid.
+func (s VerifySignInBadRequest) GetSignInConsentScopesInvalid() (v SignInConsentScopesInvalid, ok bool) {
+	if !s.IsSignInConsentScopesInvalid() {
+		return v, false
+	}
+	return s.SignInConsentScopesInvalid, true
+}
+
+// NewSignInConsentScopesInvalidVerifySignInBadRequest returns new VerifySignInBadRequest from SignInConsentScopesInvalid.
+func NewSignInConsentScopesInvalidVerifySignInBadRequest(v SignInConsentScopesInvalid) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetSignInConsentScopesInvalid(v)
+	return s
+}
+
+// SetSignInAuthRequestInvalid sets VerifySignInBadRequest to SignInAuthRequestInvalid.
+func (s *VerifySignInBadRequest) SetSignInAuthRequestInvalid(v SignInAuthRequestInvalid) {
+	s.Type = SignInAuthRequestInvalidVerifySignInBadRequest
+	s.SignInAuthRequestInvalid = v
+}
+
+// GetSignInAuthRequestInvalid returns SignInAuthRequestInvalid and true boolean if VerifySignInBadRequest is SignInAuthRequestInvalid.
+func (s VerifySignInBadRequest) GetSignInAuthRequestInvalid() (v SignInAuthRequestInvalid, ok bool) {
+	if !s.IsSignInAuthRequestInvalid() {
+		return v, false
+	}
+	return s.SignInAuthRequestInvalid, true
+}
+
+// NewSignInAuthRequestInvalidVerifySignInBadRequest returns new VerifySignInBadRequest from SignInAuthRequestInvalid.
+func NewSignInAuthRequestInvalidVerifySignInBadRequest(v SignInAuthRequestInvalid) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetSignInAuthRequestInvalid(v)
+	return s
+}
+
 // SetUserInvalid sets VerifySignInBadRequest to UserInvalid.
 func (s *VerifySignInBadRequest) SetUserInvalid(v UserInvalid) {
 	s.Type = UserInvalidVerifySignInBadRequest
@@ -142234,7 +134494,8 @@ func NewUserPasswordTooLongVerifySignInBadRequest(v UserPasswordTooLong) VerifyS
 	return s
 }
 
-func (*VerifySignInBadRequest) verifySignInRes() {}
+func (*VerifySignInBadRequest) verifyPlatformSignInRes() {}
+func (*VerifySignInBadRequest) verifySignInRes()         {}
 
 // VerifySignInConflict represents sum type.
 type VerifySignInConflict struct {
@@ -142499,19 +134760,27 @@ func NewUserAlreadyExistsVerifySignInConflict(v UserAlreadyExists) VerifySignInC
 	return s
 }
 
-func (*VerifySignInConflict) verifySignInRes() {}
+func (*VerifySignInConflict) verifyPlatformSignInRes() {}
+func (*VerifySignInConflict) verifySignInRes()         {}
 
 // VerifySignInForbidden represents sum type.
 type VerifySignInForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                   VerifySignInForbiddenType
-	AuthProjectMismatch    AuthProjectMismatch
-	ProjMismatch           ProjMismatch
-	ProjOriginNotAllowed   ProjOriginNotAllowed
-	ProjPreviewNotLive     ProjPreviewNotLive
-	SignInMethodNotAllowed SignInMethodNotAllowed
-	SignInRefused          SignInRefused
-	UserRootProtected      UserRootProtected
+	Type                          VerifySignInForbiddenType
+	AuthProjectMismatch           AuthProjectMismatch
+	ProjMismatch                  ProjMismatch
+	ProjOriginNotAllowed          ProjOriginNotAllowed
+	ProjPreviewNotLive            ProjPreviewNotLive
+	SignInActionNotSupported      SignInActionNotSupported
+	SignInMethodNotAllowed        SignInMethodNotAllowed
+	SignInNoAccount               SignInNoAccount
+	SignInProviderAccountMismatch SignInProviderAccountMismatch
+	SignInProviderCancelled       SignInProviderCancelled
+	SignInProviderDataRejected    SignInProviderDataRejected
+	SignInProviderFailed          SignInProviderFailed
+	SignInRefused                 SignInRefused
+	SignUpClosed                  SignUpClosed
+	UserRootProtected             UserRootProtected
 }
 
 // VerifySignInForbiddenType is oneOf type of VerifySignInForbidden.
@@ -142519,13 +134788,20 @@ type VerifySignInForbiddenType string
 
 // Possible values for VerifySignInForbiddenType.
 const (
-	AuthProjectMismatchVerifySignInForbidden    VerifySignInForbiddenType = "auth.project_mismatch"
-	ProjMismatchVerifySignInForbidden           VerifySignInForbiddenType = "proj.mismatch"
-	ProjOriginNotAllowedVerifySignInForbidden   VerifySignInForbiddenType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveVerifySignInForbidden     VerifySignInForbiddenType = "proj.preview_not_live"
-	SignInMethodNotAllowedVerifySignInForbidden VerifySignInForbiddenType = "sign_in.method_not_allowed"
-	SignInRefusedVerifySignInForbidden          VerifySignInForbiddenType = "sign_in.refused"
-	UserRootProtectedVerifySignInForbidden      VerifySignInForbiddenType = "user.root_protected"
+	AuthProjectMismatchVerifySignInForbidden           VerifySignInForbiddenType = "auth.project_mismatch"
+	ProjMismatchVerifySignInForbidden                  VerifySignInForbiddenType = "proj.mismatch"
+	ProjOriginNotAllowedVerifySignInForbidden          VerifySignInForbiddenType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveVerifySignInForbidden            VerifySignInForbiddenType = "proj.preview_not_live"
+	SignInActionNotSupportedVerifySignInForbidden      VerifySignInForbiddenType = "sign_in.action_not_supported"
+	SignInMethodNotAllowedVerifySignInForbidden        VerifySignInForbiddenType = "sign_in.method_not_allowed"
+	SignInNoAccountVerifySignInForbidden               VerifySignInForbiddenType = "sign_in.no_account"
+	SignInProviderAccountMismatchVerifySignInForbidden VerifySignInForbiddenType = "sign_in.provider_account_mismatch"
+	SignInProviderCancelledVerifySignInForbidden       VerifySignInForbiddenType = "sign_in.provider_cancelled"
+	SignInProviderDataRejectedVerifySignInForbidden    VerifySignInForbiddenType = "sign_in.provider_data_rejected"
+	SignInProviderFailedVerifySignInForbidden          VerifySignInForbiddenType = "sign_in.provider_failed"
+	SignInRefusedVerifySignInForbidden                 VerifySignInForbiddenType = "sign_in.refused"
+	SignUpClosedVerifySignInForbidden                  VerifySignInForbiddenType = "sign_up.closed"
+	UserRootProtectedVerifySignInForbidden             VerifySignInForbiddenType = "user.root_protected"
 )
 
 // IsAuthProjectMismatch reports whether VerifySignInForbidden is AuthProjectMismatch.
@@ -142548,14 +134824,49 @@ func (s VerifySignInForbidden) IsProjPreviewNotLive() bool {
 	return s.Type == ProjPreviewNotLiveVerifySignInForbidden
 }
 
+// IsSignInActionNotSupported reports whether VerifySignInForbidden is SignInActionNotSupported.
+func (s VerifySignInForbidden) IsSignInActionNotSupported() bool {
+	return s.Type == SignInActionNotSupportedVerifySignInForbidden
+}
+
 // IsSignInMethodNotAllowed reports whether VerifySignInForbidden is SignInMethodNotAllowed.
 func (s VerifySignInForbidden) IsSignInMethodNotAllowed() bool {
 	return s.Type == SignInMethodNotAllowedVerifySignInForbidden
 }
 
+// IsSignInNoAccount reports whether VerifySignInForbidden is SignInNoAccount.
+func (s VerifySignInForbidden) IsSignInNoAccount() bool {
+	return s.Type == SignInNoAccountVerifySignInForbidden
+}
+
+// IsSignInProviderAccountMismatch reports whether VerifySignInForbidden is SignInProviderAccountMismatch.
+func (s VerifySignInForbidden) IsSignInProviderAccountMismatch() bool {
+	return s.Type == SignInProviderAccountMismatchVerifySignInForbidden
+}
+
+// IsSignInProviderCancelled reports whether VerifySignInForbidden is SignInProviderCancelled.
+func (s VerifySignInForbidden) IsSignInProviderCancelled() bool {
+	return s.Type == SignInProviderCancelledVerifySignInForbidden
+}
+
+// IsSignInProviderDataRejected reports whether VerifySignInForbidden is SignInProviderDataRejected.
+func (s VerifySignInForbidden) IsSignInProviderDataRejected() bool {
+	return s.Type == SignInProviderDataRejectedVerifySignInForbidden
+}
+
+// IsSignInProviderFailed reports whether VerifySignInForbidden is SignInProviderFailed.
+func (s VerifySignInForbidden) IsSignInProviderFailed() bool {
+	return s.Type == SignInProviderFailedVerifySignInForbidden
+}
+
 // IsSignInRefused reports whether VerifySignInForbidden is SignInRefused.
 func (s VerifySignInForbidden) IsSignInRefused() bool {
 	return s.Type == SignInRefusedVerifySignInForbidden
+}
+
+// IsSignUpClosed reports whether VerifySignInForbidden is SignUpClosed.
+func (s VerifySignInForbidden) IsSignUpClosed() bool {
+	return s.Type == SignUpClosedVerifySignInForbidden
 }
 
 // IsUserRootProtected reports whether VerifySignInForbidden is UserRootProtected.
@@ -142647,6 +134958,27 @@ func NewProjPreviewNotLiveVerifySignInForbidden(v ProjPreviewNotLive) VerifySign
 	return s
 }
 
+// SetSignInActionNotSupported sets VerifySignInForbidden to SignInActionNotSupported.
+func (s *VerifySignInForbidden) SetSignInActionNotSupported(v SignInActionNotSupported) {
+	s.Type = SignInActionNotSupportedVerifySignInForbidden
+	s.SignInActionNotSupported = v
+}
+
+// GetSignInActionNotSupported returns SignInActionNotSupported and true boolean if VerifySignInForbidden is SignInActionNotSupported.
+func (s VerifySignInForbidden) GetSignInActionNotSupported() (v SignInActionNotSupported, ok bool) {
+	if !s.IsSignInActionNotSupported() {
+		return v, false
+	}
+	return s.SignInActionNotSupported, true
+}
+
+// NewSignInActionNotSupportedVerifySignInForbidden returns new VerifySignInForbidden from SignInActionNotSupported.
+func NewSignInActionNotSupportedVerifySignInForbidden(v SignInActionNotSupported) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetSignInActionNotSupported(v)
+	return s
+}
+
 // SetSignInMethodNotAllowed sets VerifySignInForbidden to SignInMethodNotAllowed.
 func (s *VerifySignInForbidden) SetSignInMethodNotAllowed(v SignInMethodNotAllowed) {
 	s.Type = SignInMethodNotAllowedVerifySignInForbidden
@@ -142665,6 +134997,111 @@ func (s VerifySignInForbidden) GetSignInMethodNotAllowed() (v SignInMethodNotAll
 func NewSignInMethodNotAllowedVerifySignInForbidden(v SignInMethodNotAllowed) VerifySignInForbidden {
 	var s VerifySignInForbidden
 	s.SetSignInMethodNotAllowed(v)
+	return s
+}
+
+// SetSignInNoAccount sets VerifySignInForbidden to SignInNoAccount.
+func (s *VerifySignInForbidden) SetSignInNoAccount(v SignInNoAccount) {
+	s.Type = SignInNoAccountVerifySignInForbidden
+	s.SignInNoAccount = v
+}
+
+// GetSignInNoAccount returns SignInNoAccount and true boolean if VerifySignInForbidden is SignInNoAccount.
+func (s VerifySignInForbidden) GetSignInNoAccount() (v SignInNoAccount, ok bool) {
+	if !s.IsSignInNoAccount() {
+		return v, false
+	}
+	return s.SignInNoAccount, true
+}
+
+// NewSignInNoAccountVerifySignInForbidden returns new VerifySignInForbidden from SignInNoAccount.
+func NewSignInNoAccountVerifySignInForbidden(v SignInNoAccount) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetSignInNoAccount(v)
+	return s
+}
+
+// SetSignInProviderAccountMismatch sets VerifySignInForbidden to SignInProviderAccountMismatch.
+func (s *VerifySignInForbidden) SetSignInProviderAccountMismatch(v SignInProviderAccountMismatch) {
+	s.Type = SignInProviderAccountMismatchVerifySignInForbidden
+	s.SignInProviderAccountMismatch = v
+}
+
+// GetSignInProviderAccountMismatch returns SignInProviderAccountMismatch and true boolean if VerifySignInForbidden is SignInProviderAccountMismatch.
+func (s VerifySignInForbidden) GetSignInProviderAccountMismatch() (v SignInProviderAccountMismatch, ok bool) {
+	if !s.IsSignInProviderAccountMismatch() {
+		return v, false
+	}
+	return s.SignInProviderAccountMismatch, true
+}
+
+// NewSignInProviderAccountMismatchVerifySignInForbidden returns new VerifySignInForbidden from SignInProviderAccountMismatch.
+func NewSignInProviderAccountMismatchVerifySignInForbidden(v SignInProviderAccountMismatch) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetSignInProviderAccountMismatch(v)
+	return s
+}
+
+// SetSignInProviderCancelled sets VerifySignInForbidden to SignInProviderCancelled.
+func (s *VerifySignInForbidden) SetSignInProviderCancelled(v SignInProviderCancelled) {
+	s.Type = SignInProviderCancelledVerifySignInForbidden
+	s.SignInProviderCancelled = v
+}
+
+// GetSignInProviderCancelled returns SignInProviderCancelled and true boolean if VerifySignInForbidden is SignInProviderCancelled.
+func (s VerifySignInForbidden) GetSignInProviderCancelled() (v SignInProviderCancelled, ok bool) {
+	if !s.IsSignInProviderCancelled() {
+		return v, false
+	}
+	return s.SignInProviderCancelled, true
+}
+
+// NewSignInProviderCancelledVerifySignInForbidden returns new VerifySignInForbidden from SignInProviderCancelled.
+func NewSignInProviderCancelledVerifySignInForbidden(v SignInProviderCancelled) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetSignInProviderCancelled(v)
+	return s
+}
+
+// SetSignInProviderDataRejected sets VerifySignInForbidden to SignInProviderDataRejected.
+func (s *VerifySignInForbidden) SetSignInProviderDataRejected(v SignInProviderDataRejected) {
+	s.Type = SignInProviderDataRejectedVerifySignInForbidden
+	s.SignInProviderDataRejected = v
+}
+
+// GetSignInProviderDataRejected returns SignInProviderDataRejected and true boolean if VerifySignInForbidden is SignInProviderDataRejected.
+func (s VerifySignInForbidden) GetSignInProviderDataRejected() (v SignInProviderDataRejected, ok bool) {
+	if !s.IsSignInProviderDataRejected() {
+		return v, false
+	}
+	return s.SignInProviderDataRejected, true
+}
+
+// NewSignInProviderDataRejectedVerifySignInForbidden returns new VerifySignInForbidden from SignInProviderDataRejected.
+func NewSignInProviderDataRejectedVerifySignInForbidden(v SignInProviderDataRejected) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetSignInProviderDataRejected(v)
+	return s
+}
+
+// SetSignInProviderFailed sets VerifySignInForbidden to SignInProviderFailed.
+func (s *VerifySignInForbidden) SetSignInProviderFailed(v SignInProviderFailed) {
+	s.Type = SignInProviderFailedVerifySignInForbidden
+	s.SignInProviderFailed = v
+}
+
+// GetSignInProviderFailed returns SignInProviderFailed and true boolean if VerifySignInForbidden is SignInProviderFailed.
+func (s VerifySignInForbidden) GetSignInProviderFailed() (v SignInProviderFailed, ok bool) {
+	if !s.IsSignInProviderFailed() {
+		return v, false
+	}
+	return s.SignInProviderFailed, true
+}
+
+// NewSignInProviderFailedVerifySignInForbidden returns new VerifySignInForbidden from SignInProviderFailed.
+func NewSignInProviderFailedVerifySignInForbidden(v SignInProviderFailed) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetSignInProviderFailed(v)
 	return s
 }
 
@@ -142689,6 +135126,27 @@ func NewSignInRefusedVerifySignInForbidden(v SignInRefused) VerifySignInForbidde
 	return s
 }
 
+// SetSignUpClosed sets VerifySignInForbidden to SignUpClosed.
+func (s *VerifySignInForbidden) SetSignUpClosed(v SignUpClosed) {
+	s.Type = SignUpClosedVerifySignInForbidden
+	s.SignUpClosed = v
+}
+
+// GetSignUpClosed returns SignUpClosed and true boolean if VerifySignInForbidden is SignUpClosed.
+func (s VerifySignInForbidden) GetSignUpClosed() (v SignUpClosed, ok bool) {
+	if !s.IsSignUpClosed() {
+		return v, false
+	}
+	return s.SignUpClosed, true
+}
+
+// NewSignUpClosedVerifySignInForbidden returns new VerifySignInForbidden from SignUpClosed.
+func NewSignUpClosedVerifySignInForbidden(v SignUpClosed) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetSignUpClosed(v)
+	return s
+}
+
 // SetUserRootProtected sets VerifySignInForbidden to UserRootProtected.
 func (s *VerifySignInForbidden) SetUserRootProtected(v UserRootProtected) {
 	s.Type = UserRootProtectedVerifySignInForbidden
@@ -142710,20 +135168,26 @@ func NewUserRootProtectedVerifySignInForbidden(v UserRootProtected) VerifySignIn
 	return s
 }
 
-func (*VerifySignInForbidden) verifySignInRes() {}
+func (*VerifySignInForbidden) verifyPlatformSignInRes() {}
+func (*VerifySignInForbidden) verifySignInRes()         {}
 
 // VerifySignInInternalServerError represents sum type.
 type VerifySignInInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                    VerifySignInInternalServerErrorType
-	EncKeyDecryptFailed     EncKeyDecryptFailed
-	EncKeyEncryptFailed     EncKeyEncryptFailed
-	EncKeyNotFound          EncKeyNotFound
-	Internal                Internal
-	TknInvalid              TknInvalid
-	TknInvalidTknid         TknInvalidTknid
-	SessTokenCreationFailed SessTokenCreationFailed
-	EncKeyUnknownAlg        EncKeyUnknownAlg
+	Type                     VerifySignInInternalServerErrorType
+	EncKeyDecryptFailed      EncKeyDecryptFailed
+	EncKeyEncryptFailed      EncKeyEncryptFailed
+	EncKeyNotFound           EncKeyNotFound
+	ConnEndpointCleartext    ConnEndpointCleartext
+	ConnEndpointsPartial     ConnEndpointsPartial
+	ConnProtocolBlockMissing ConnProtocolBlockMissing
+	ConnScopesMissingOpenid  ConnScopesMissingOpenid
+	Internal                 Internal
+	TknInvalid               TknInvalid
+	TknInvalidTknid          TknInvalidTknid
+	AttSSOStateInvalid       AttSSOStateInvalid
+	SessTokenCreationFailed  SessTokenCreationFailed
+	EncKeyUnknownAlg         EncKeyUnknownAlg
 }
 
 // VerifySignInInternalServerErrorType is oneOf type of VerifySignInInternalServerError.
@@ -142731,14 +135195,19 @@ type VerifySignInInternalServerErrorType string
 
 // Possible values for VerifySignInInternalServerErrorType.
 const (
-	EncKeyDecryptFailedVerifySignInInternalServerError     VerifySignInInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyEncryptFailedVerifySignInInternalServerError     VerifySignInInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundVerifySignInInternalServerError          VerifySignInInternalServerErrorType = "enc_key.not_found"
-	InternalVerifySignInInternalServerError                VerifySignInInternalServerErrorType = "internal"
-	TknInvalidVerifySignInInternalServerError              VerifySignInInternalServerErrorType = "tkn.invalid"
-	TknInvalidTknidVerifySignInInternalServerError         VerifySignInInternalServerErrorType = "tkn.invalid_tknid"
-	SessTokenCreationFailedVerifySignInInternalServerError VerifySignInInternalServerErrorType = "sess.token_creation_failed"
-	EncKeyUnknownAlgVerifySignInInternalServerError        VerifySignInInternalServerErrorType = "enc_key.unknown_alg"
+	EncKeyDecryptFailedVerifySignInInternalServerError      VerifySignInInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedVerifySignInInternalServerError      VerifySignInInternalServerErrorType = "enc_key.encrypt_failed"
+	EncKeyNotFoundVerifySignInInternalServerError           VerifySignInInternalServerErrorType = "enc_key.not_found"
+	ConnEndpointCleartextVerifySignInInternalServerError    VerifySignInInternalServerErrorType = "conn.endpoint_cleartext"
+	ConnEndpointsPartialVerifySignInInternalServerError     VerifySignInInternalServerErrorType = "conn.endpoints_partial"
+	ConnProtocolBlockMissingVerifySignInInternalServerError VerifySignInInternalServerErrorType = "conn.protocol_block_missing"
+	ConnScopesMissingOpenidVerifySignInInternalServerError  VerifySignInInternalServerErrorType = "conn.scopes_missing_openid"
+	InternalVerifySignInInternalServerError                 VerifySignInInternalServerErrorType = "internal"
+	TknInvalidVerifySignInInternalServerError               VerifySignInInternalServerErrorType = "tkn.invalid"
+	TknInvalidTknidVerifySignInInternalServerError          VerifySignInInternalServerErrorType = "tkn.invalid_tknid"
+	AttSSOStateInvalidVerifySignInInternalServerError       VerifySignInInternalServerErrorType = "att.sso_state_invalid"
+	SessTokenCreationFailedVerifySignInInternalServerError  VerifySignInInternalServerErrorType = "sess.token_creation_failed"
+	EncKeyUnknownAlgVerifySignInInternalServerError         VerifySignInInternalServerErrorType = "enc_key.unknown_alg"
 )
 
 // IsEncKeyDecryptFailed reports whether VerifySignInInternalServerError is EncKeyDecryptFailed.
@@ -142756,6 +135225,26 @@ func (s VerifySignInInternalServerError) IsEncKeyNotFound() bool {
 	return s.Type == EncKeyNotFoundVerifySignInInternalServerError
 }
 
+// IsConnEndpointCleartext reports whether VerifySignInInternalServerError is ConnEndpointCleartext.
+func (s VerifySignInInternalServerError) IsConnEndpointCleartext() bool {
+	return s.Type == ConnEndpointCleartextVerifySignInInternalServerError
+}
+
+// IsConnEndpointsPartial reports whether VerifySignInInternalServerError is ConnEndpointsPartial.
+func (s VerifySignInInternalServerError) IsConnEndpointsPartial() bool {
+	return s.Type == ConnEndpointsPartialVerifySignInInternalServerError
+}
+
+// IsConnProtocolBlockMissing reports whether VerifySignInInternalServerError is ConnProtocolBlockMissing.
+func (s VerifySignInInternalServerError) IsConnProtocolBlockMissing() bool {
+	return s.Type == ConnProtocolBlockMissingVerifySignInInternalServerError
+}
+
+// IsConnScopesMissingOpenid reports whether VerifySignInInternalServerError is ConnScopesMissingOpenid.
+func (s VerifySignInInternalServerError) IsConnScopesMissingOpenid() bool {
+	return s.Type == ConnScopesMissingOpenidVerifySignInInternalServerError
+}
+
 // IsInternal reports whether VerifySignInInternalServerError is Internal.
 func (s VerifySignInInternalServerError) IsInternal() bool {
 	return s.Type == InternalVerifySignInInternalServerError
@@ -142769,6 +135258,11 @@ func (s VerifySignInInternalServerError) IsTknInvalid() bool {
 // IsTknInvalidTknid reports whether VerifySignInInternalServerError is TknInvalidTknid.
 func (s VerifySignInInternalServerError) IsTknInvalidTknid() bool {
 	return s.Type == TknInvalidTknidVerifySignInInternalServerError
+}
+
+// IsAttSSOStateInvalid reports whether VerifySignInInternalServerError is AttSSOStateInvalid.
+func (s VerifySignInInternalServerError) IsAttSSOStateInvalid() bool {
+	return s.Type == AttSSOStateInvalidVerifySignInInternalServerError
 }
 
 // IsSessTokenCreationFailed reports whether VerifySignInInternalServerError is SessTokenCreationFailed.
@@ -142844,6 +135338,90 @@ func NewEncKeyNotFoundVerifySignInInternalServerError(v EncKeyNotFound) VerifySi
 	return s
 }
 
+// SetConnEndpointCleartext sets VerifySignInInternalServerError to ConnEndpointCleartext.
+func (s *VerifySignInInternalServerError) SetConnEndpointCleartext(v ConnEndpointCleartext) {
+	s.Type = ConnEndpointCleartextVerifySignInInternalServerError
+	s.ConnEndpointCleartext = v
+}
+
+// GetConnEndpointCleartext returns ConnEndpointCleartext and true boolean if VerifySignInInternalServerError is ConnEndpointCleartext.
+func (s VerifySignInInternalServerError) GetConnEndpointCleartext() (v ConnEndpointCleartext, ok bool) {
+	if !s.IsConnEndpointCleartext() {
+		return v, false
+	}
+	return s.ConnEndpointCleartext, true
+}
+
+// NewConnEndpointCleartextVerifySignInInternalServerError returns new VerifySignInInternalServerError from ConnEndpointCleartext.
+func NewConnEndpointCleartextVerifySignInInternalServerError(v ConnEndpointCleartext) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetConnEndpointCleartext(v)
+	return s
+}
+
+// SetConnEndpointsPartial sets VerifySignInInternalServerError to ConnEndpointsPartial.
+func (s *VerifySignInInternalServerError) SetConnEndpointsPartial(v ConnEndpointsPartial) {
+	s.Type = ConnEndpointsPartialVerifySignInInternalServerError
+	s.ConnEndpointsPartial = v
+}
+
+// GetConnEndpointsPartial returns ConnEndpointsPartial and true boolean if VerifySignInInternalServerError is ConnEndpointsPartial.
+func (s VerifySignInInternalServerError) GetConnEndpointsPartial() (v ConnEndpointsPartial, ok bool) {
+	if !s.IsConnEndpointsPartial() {
+		return v, false
+	}
+	return s.ConnEndpointsPartial, true
+}
+
+// NewConnEndpointsPartialVerifySignInInternalServerError returns new VerifySignInInternalServerError from ConnEndpointsPartial.
+func NewConnEndpointsPartialVerifySignInInternalServerError(v ConnEndpointsPartial) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetConnEndpointsPartial(v)
+	return s
+}
+
+// SetConnProtocolBlockMissing sets VerifySignInInternalServerError to ConnProtocolBlockMissing.
+func (s *VerifySignInInternalServerError) SetConnProtocolBlockMissing(v ConnProtocolBlockMissing) {
+	s.Type = ConnProtocolBlockMissingVerifySignInInternalServerError
+	s.ConnProtocolBlockMissing = v
+}
+
+// GetConnProtocolBlockMissing returns ConnProtocolBlockMissing and true boolean if VerifySignInInternalServerError is ConnProtocolBlockMissing.
+func (s VerifySignInInternalServerError) GetConnProtocolBlockMissing() (v ConnProtocolBlockMissing, ok bool) {
+	if !s.IsConnProtocolBlockMissing() {
+		return v, false
+	}
+	return s.ConnProtocolBlockMissing, true
+}
+
+// NewConnProtocolBlockMissingVerifySignInInternalServerError returns new VerifySignInInternalServerError from ConnProtocolBlockMissing.
+func NewConnProtocolBlockMissingVerifySignInInternalServerError(v ConnProtocolBlockMissing) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetConnProtocolBlockMissing(v)
+	return s
+}
+
+// SetConnScopesMissingOpenid sets VerifySignInInternalServerError to ConnScopesMissingOpenid.
+func (s *VerifySignInInternalServerError) SetConnScopesMissingOpenid(v ConnScopesMissingOpenid) {
+	s.Type = ConnScopesMissingOpenidVerifySignInInternalServerError
+	s.ConnScopesMissingOpenid = v
+}
+
+// GetConnScopesMissingOpenid returns ConnScopesMissingOpenid and true boolean if VerifySignInInternalServerError is ConnScopesMissingOpenid.
+func (s VerifySignInInternalServerError) GetConnScopesMissingOpenid() (v ConnScopesMissingOpenid, ok bool) {
+	if !s.IsConnScopesMissingOpenid() {
+		return v, false
+	}
+	return s.ConnScopesMissingOpenid, true
+}
+
+// NewConnScopesMissingOpenidVerifySignInInternalServerError returns new VerifySignInInternalServerError from ConnScopesMissingOpenid.
+func NewConnScopesMissingOpenidVerifySignInInternalServerError(v ConnScopesMissingOpenid) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetConnScopesMissingOpenid(v)
+	return s
+}
+
 // SetInternal sets VerifySignInInternalServerError to Internal.
 func (s *VerifySignInInternalServerError) SetInternal(v Internal) {
 	s.Type = InternalVerifySignInInternalServerError
@@ -142907,6 +135485,27 @@ func NewTknInvalidTknidVerifySignInInternalServerError(v TknInvalidTknid) Verify
 	return s
 }
 
+// SetAttSSOStateInvalid sets VerifySignInInternalServerError to AttSSOStateInvalid.
+func (s *VerifySignInInternalServerError) SetAttSSOStateInvalid(v AttSSOStateInvalid) {
+	s.Type = AttSSOStateInvalidVerifySignInInternalServerError
+	s.AttSSOStateInvalid = v
+}
+
+// GetAttSSOStateInvalid returns AttSSOStateInvalid and true boolean if VerifySignInInternalServerError is AttSSOStateInvalid.
+func (s VerifySignInInternalServerError) GetAttSSOStateInvalid() (v AttSSOStateInvalid, ok bool) {
+	if !s.IsAttSSOStateInvalid() {
+		return v, false
+	}
+	return s.AttSSOStateInvalid, true
+}
+
+// NewAttSSOStateInvalidVerifySignInInternalServerError returns new VerifySignInInternalServerError from AttSSOStateInvalid.
+func NewAttSSOStateInvalidVerifySignInInternalServerError(v AttSSOStateInvalid) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetAttSSOStateInvalid(v)
+	return s
+}
+
 // SetSessTokenCreationFailed sets VerifySignInInternalServerError to SessTokenCreationFailed.
 func (s *VerifySignInInternalServerError) SetSessTokenCreationFailed(v SessTokenCreationFailed) {
 	s.Type = SessTokenCreationFailedVerifySignInInternalServerError
@@ -142949,13 +135548,16 @@ func NewEncKeyUnknownAlgVerifySignInInternalServerError(v EncKeyUnknownAlg) Veri
 	return s
 }
 
-func (*VerifySignInInternalServerError) verifySignInRes() {}
+func (*VerifySignInInternalServerError) verifyPlatformSignInRes() {}
+func (*VerifySignInInternalServerError) verifySignInRes()         {}
 
 // VerifySignInNotFound represents sum type.
 type VerifySignInNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         VerifySignInNotFoundType
 	AttNotFound  AttNotFound
+	DepNotFound  DepNotFound
+	ConnNotFound ConnNotFound
 	ProjNotFound ProjNotFound
 	RelNotFound  RelNotFound
 	SessNotFound SessNotFound
@@ -142968,6 +135570,8 @@ type VerifySignInNotFoundType string
 // Possible values for VerifySignInNotFoundType.
 const (
 	AttNotFoundVerifySignInNotFound  VerifySignInNotFoundType = "att.not_found"
+	DepNotFoundVerifySignInNotFound  VerifySignInNotFoundType = "dep.not_found"
+	ConnNotFoundVerifySignInNotFound VerifySignInNotFoundType = "conn.not_found"
 	ProjNotFoundVerifySignInNotFound VerifySignInNotFoundType = "proj.not_found"
 	RelNotFoundVerifySignInNotFound  VerifySignInNotFoundType = "rel.not_found"
 	SessNotFoundVerifySignInNotFound VerifySignInNotFoundType = "sess.not_found"
@@ -142976,6 +135580,14 @@ const (
 
 // IsAttNotFound reports whether VerifySignInNotFound is AttNotFound.
 func (s VerifySignInNotFound) IsAttNotFound() bool { return s.Type == AttNotFoundVerifySignInNotFound }
+
+// IsDepNotFound reports whether VerifySignInNotFound is DepNotFound.
+func (s VerifySignInNotFound) IsDepNotFound() bool { return s.Type == DepNotFoundVerifySignInNotFound }
+
+// IsConnNotFound reports whether VerifySignInNotFound is ConnNotFound.
+func (s VerifySignInNotFound) IsConnNotFound() bool {
+	return s.Type == ConnNotFoundVerifySignInNotFound
+}
 
 // IsProjNotFound reports whether VerifySignInNotFound is ProjNotFound.
 func (s VerifySignInNotFound) IsProjNotFound() bool {
@@ -143013,6 +135625,48 @@ func (s VerifySignInNotFound) GetAttNotFound() (v AttNotFound, ok bool) {
 func NewAttNotFoundVerifySignInNotFound(v AttNotFound) VerifySignInNotFound {
 	var s VerifySignInNotFound
 	s.SetAttNotFound(v)
+	return s
+}
+
+// SetDepNotFound sets VerifySignInNotFound to DepNotFound.
+func (s *VerifySignInNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundVerifySignInNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if VerifySignInNotFound is DepNotFound.
+func (s VerifySignInNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundVerifySignInNotFound returns new VerifySignInNotFound from DepNotFound.
+func NewDepNotFoundVerifySignInNotFound(v DepNotFound) VerifySignInNotFound {
+	var s VerifySignInNotFound
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetConnNotFound sets VerifySignInNotFound to ConnNotFound.
+func (s *VerifySignInNotFound) SetConnNotFound(v ConnNotFound) {
+	s.Type = ConnNotFoundVerifySignInNotFound
+	s.ConnNotFound = v
+}
+
+// GetConnNotFound returns ConnNotFound and true boolean if VerifySignInNotFound is ConnNotFound.
+func (s VerifySignInNotFound) GetConnNotFound() (v ConnNotFound, ok bool) {
+	if !s.IsConnNotFound() {
+		return v, false
+	}
+	return s.ConnNotFound, true
+}
+
+// NewConnNotFoundVerifySignInNotFound returns new VerifySignInNotFound from ConnNotFound.
+func NewConnNotFoundVerifySignInNotFound(v ConnNotFound) VerifySignInNotFound {
+	var s VerifySignInNotFound
+	s.SetConnNotFound(v)
 	return s
 }
 
@@ -143100,12 +135754,16 @@ func NewUserNotFoundVerifySignInNotFound(v UserNotFound) VerifySignInNotFound {
 	return s
 }
 
-func (*VerifySignInNotFound) verifySignInRes() {}
+func (*VerifySignInNotFound) verifyPlatformSignInRes() {}
+func (*VerifySignInNotFound) verifySignInRes()         {}
 
-// The next proof for a sign-in in progress, a password or a passkey.
+// The next step of a sign-in in progress. Send one of `password`, `passkey`, `redirect`, `attributes`,
+// `consent` and `skip`, whichever action the person chose. Send none of them after the person comes
+// back from an identity provider, or when your page was loaded again. `origin` and `client` go with
+// the project secret, as in `createSignIn`.
 // Ref: #
 type VerifySignInRequest struct {
-	Origin AppOrigin       `json:"origin"`
+	Origin OptAppOrigin    `json:"origin"`
 	Client OptSignInClient `json:"client"`
 	// The login name the person typed, with a `password`. You can leave it out after a passkey, which says
 	// who the person is.
@@ -143113,10 +135771,19 @@ type VerifySignInRequest struct {
 	// The password the person typed. Keep it out of your logs.
 	Password OptString            `json:"password"`
 	Passkey  OptPasskeyCredential `json:"passkey"`
+	// Starts a sign-in with an identity provider.
+	Redirect OptVerifySignInRequestRedirect `json:"redirect"`
+	// What the person entered for the action `collect`. It creates the account, tied to the provider they
+	// came back from.
+	Attributes OptVerifySignInRequestAttributes `json:"attributes"`
+	// `true` when the person chose the action `skip`: signs them in without the rest.
+	Skip OptBool `json:"skip"`
+	// What the person answered to the action `consent`.
+	Consent OptVerifySignInRequestConsent `json:"consent"`
 }
 
 // GetOrigin returns the value of Origin.
-func (s *VerifySignInRequest) GetOrigin() AppOrigin {
+func (s *VerifySignInRequest) GetOrigin() OptAppOrigin {
 	return s.Origin
 }
 
@@ -143140,8 +135807,28 @@ func (s *VerifySignInRequest) GetPasskey() OptPasskeyCredential {
 	return s.Passkey
 }
 
+// GetRedirect returns the value of Redirect.
+func (s *VerifySignInRequest) GetRedirect() OptVerifySignInRequestRedirect {
+	return s.Redirect
+}
+
+// GetAttributes returns the value of Attributes.
+func (s *VerifySignInRequest) GetAttributes() OptVerifySignInRequestAttributes {
+	return s.Attributes
+}
+
+// GetSkip returns the value of Skip.
+func (s *VerifySignInRequest) GetSkip() OptBool {
+	return s.Skip
+}
+
+// GetConsent returns the value of Consent.
+func (s *VerifySignInRequest) GetConsent() OptVerifySignInRequestConsent {
+	return s.Consent
+}
+
 // SetOrigin sets the value of Origin.
-func (s *VerifySignInRequest) SetOrigin(val AppOrigin) {
+func (s *VerifySignInRequest) SetOrigin(val OptAppOrigin) {
 	s.Origin = val
 }
 
@@ -143163,6 +135850,142 @@ func (s *VerifySignInRequest) SetPassword(val OptString) {
 // SetPasskey sets the value of Passkey.
 func (s *VerifySignInRequest) SetPasskey(val OptPasskeyCredential) {
 	s.Passkey = val
+}
+
+// SetRedirect sets the value of Redirect.
+func (s *VerifySignInRequest) SetRedirect(val OptVerifySignInRequestRedirect) {
+	s.Redirect = val
+}
+
+// SetAttributes sets the value of Attributes.
+func (s *VerifySignInRequest) SetAttributes(val OptVerifySignInRequestAttributes) {
+	s.Attributes = val
+}
+
+// SetSkip sets the value of Skip.
+func (s *VerifySignInRequest) SetSkip(val OptBool) {
+	s.Skip = val
+}
+
+// SetConsent sets the value of Consent.
+func (s *VerifySignInRequest) SetConsent(val OptVerifySignInRequestConsent) {
+	s.Consent = val
+}
+
+// What the person entered for the action `collect`. It creates the account, tied to the provider they
+// came back from.
+type VerifySignInRequestAttributes map[string]jx.Raw
+
+func (s *VerifySignInRequestAttributes) init() VerifySignInRequestAttributes {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// What the person answered to the action `consent`.
+type VerifySignInRequestConsent struct {
+	// `deny` sends the person back to the application with `error=access_denied` and signs nobody in.
+	Decision VerifySignInRequestConsentDecision `json:"decision"`
+	// The `name` of every scope the person ticked. The application gets no other. Required to `accept`
+	// when any scope reaches an API, and at least one of those has to be in it; anything else gets `400`
+	// with `sign_in.consent_scopes_invalid`.
+	Scopes []string `json:"scopes"`
+}
+
+// GetDecision returns the value of Decision.
+func (s *VerifySignInRequestConsent) GetDecision() VerifySignInRequestConsentDecision {
+	return s.Decision
+}
+
+// GetScopes returns the value of Scopes.
+func (s *VerifySignInRequestConsent) GetScopes() []string {
+	return s.Scopes
+}
+
+// SetDecision sets the value of Decision.
+func (s *VerifySignInRequestConsent) SetDecision(val VerifySignInRequestConsentDecision) {
+	s.Decision = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *VerifySignInRequestConsent) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// `deny` sends the person back to the application with `error=access_denied` and signs nobody in.
+type VerifySignInRequestConsentDecision string
+
+const (
+	VerifySignInRequestConsentDecisionAccept VerifySignInRequestConsentDecision = "accept"
+	VerifySignInRequestConsentDecisionDeny   VerifySignInRequestConsentDecision = "deny"
+)
+
+// AllValues returns all VerifySignInRequestConsentDecision values.
+func (VerifySignInRequestConsentDecision) AllValues() []VerifySignInRequestConsentDecision {
+	return []VerifySignInRequestConsentDecision{
+		VerifySignInRequestConsentDecisionAccept,
+		VerifySignInRequestConsentDecisionDeny,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s VerifySignInRequestConsentDecision) MarshalText() ([]byte, error) {
+	switch s {
+	case VerifySignInRequestConsentDecisionAccept:
+		return []byte(s), nil
+	case VerifySignInRequestConsentDecisionDeny:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *VerifySignInRequestConsentDecision) UnmarshalText(data []byte) error {
+	switch VerifySignInRequestConsentDecision(data) {
+	case VerifySignInRequestConsentDecisionAccept:
+		*s = VerifySignInRequestConsentDecisionAccept
+		return nil
+	case VerifySignInRequestConsentDecisionDeny:
+		*s = VerifySignInRequestConsentDecisionDeny
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Starts a sign-in with an identity provider.
+type VerifySignInRequestRedirect struct {
+	// The `slug` of the action's `connection`.
+	Connection string `json:"connection"`
+	// The page of your login the person comes back to, on the same origin. On that page, call
+	// `verifySignIn` with the same `attempt_id` and no proof. A server keeps the `attempt_id` in a cookie
+	// of its own and never reads it from the address, or a stranger can hand somebody their own sign-in. A
+	// browser is held to its cookie.
+	ReturnTo string `json:"return_to"`
+}
+
+// GetConnection returns the value of Connection.
+func (s *VerifySignInRequestRedirect) GetConnection() string {
+	return s.Connection
+}
+
+// GetReturnTo returns the value of ReturnTo.
+func (s *VerifySignInRequestRedirect) GetReturnTo() string {
+	return s.ReturnTo
+}
+
+// SetConnection sets the value of Connection.
+func (s *VerifySignInRequestRedirect) SetConnection(val string) {
+	s.Connection = val
+}
+
+// SetReturnTo sets the value of ReturnTo.
+func (s *VerifySignInRequestRedirect) SetReturnTo(val string) {
+	s.ReturnTo = val
 }
 
 // VerifySignInTooManyRequests represents sum type.
@@ -143206,7 +136029,8 @@ func NewUserPasswordHashingBusyVerifySignInTooManyRequests(v UserPasswordHashing
 	return s
 }
 
-func (*VerifySignInTooManyRequests) verifySignInRes() {}
+func (*VerifySignInTooManyRequests) verifyPlatformSignInRes() {}
+func (*VerifySignInTooManyRequests) verifySignInRes()         {}
 
 // Ref: #
 type WebhookDelivered struct {
@@ -143283,6 +136107,8 @@ func (*WebhookDelivered) schemaCreatedRes()                      {}
 func (*WebhookDelivered) sessionDeletedRes()                     {}
 func (*WebhookDelivered) sessionEstablishedRes()                 {}
 func (*WebhookDelivered) sessionExpiredRes()                     {}
+func (*WebhookDelivered) signUpChallengeConsumedRes()            {}
+func (*WebhookDelivered) signUpChallengeIssuedRes()              {}
 func (*WebhookDelivered) teamCreatedRes()                        {}
 func (*WebhookDelivered) teamDeactivatedRes()                    {}
 func (*WebhookDelivered) teamMembershipUpdatedRes()              {}
@@ -143370,6 +136196,8 @@ func (*WebhookNotDelivered) schemaCreatedRes()                      {}
 func (*WebhookNotDelivered) sessionDeletedRes()                     {}
 func (*WebhookNotDelivered) sessionEstablishedRes()                 {}
 func (*WebhookNotDelivered) sessionExpiredRes()                     {}
+func (*WebhookNotDelivered) signUpChallengeConsumedRes()            {}
+func (*WebhookNotDelivered) signUpChallengeIssuedRes()              {}
 func (*WebhookNotDelivered) teamCreatedRes()                        {}
 func (*WebhookNotDelivered) teamDeactivatedRes()                    {}
 func (*WebhookNotDelivered) teamMembershipUpdatedRes()              {}

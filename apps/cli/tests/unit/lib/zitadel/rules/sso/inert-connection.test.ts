@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ConfigDocuments } from "@tests/helpers/config";
-import { aFlowOffering, aSchemaListing } from "@tests/helpers/schemas";
+import { aSchemaListing } from "@tests/helpers/schemas";
 import {
   ACME,
   CONNECTION_FILE,
   CONNECTION_PATH,
-  FLOW_FILE,
   SCHEMA_FILE,
   agreeing,
   issuesOf,
@@ -60,15 +59,6 @@ describe("sso/inert-connection", () => {
       rule: "sso/inert-connection",
       why: "a schema lists the connection",
       documents: agreeing(ACME),
-    },
-    {
-      rule: "sso/inert-connection",
-      why: "a flow offers the connection, which sso/provider-id reports",
-      documents: {
-        schemas: { [SCHEMA_FILE]: aSchemaListing(["other"]) },
-        connections: { [CONNECTION_FILE]: ACME },
-        flows: { [FLOW_FILE]: aFlowOffering(["acme"]) },
-      },
     },
     {
       rule: "sso/inert-connection",

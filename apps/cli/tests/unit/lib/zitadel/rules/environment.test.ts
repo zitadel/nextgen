@@ -2,17 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { Issue, ValidationContext } from "@/lib/zitadel";
 import { ENVIRONMENT_RULES } from "@/lib/zitadel/rules/environment";
-import { aBranding, aConfig, aLoginFlow, aStore, aUserSchema } from "@tests/helpers/config";
+import { aBranding, aConfig, aStore, aUserSchema } from "@tests/helpers/config";
 
 /**
  * Where the schema in these tests sits.
  */
 const SCHEMA_PATH = ".zitadel/schemas/staff.json";
-
-/**
- * Where the flow in these tests sits.
- */
-const FLOW_PATH = ".zitadel/flows/login.json";
 
 /**
  * Where the branding in these tests sits.
@@ -23,11 +18,6 @@ const BRANDING_PATH = ".zitadel/branding/brand.json";
  * A schema whose `$id` names an inline variable that nothing sets.
  */
 const SCHEMA_WITH_VARIABLE = aUserSchema({ $id: "https://${SCHEMA_HOST}/staff.json" });
-
-/**
- * A flow naming a variable inline.
- */
-const FLOW_WITH_VARIABLE = { ...aLoginFlow(), audience: { app_ids: ["${FLOW_APP}"] } };
 
 /**
  * A branding whose inline template names a variable.
@@ -56,7 +46,6 @@ describe("ENVIRONMENT_RULES", () => {
   describe("environment/missing-variable", () => {
     it.each([
       ["a schema", { schemas: { "staff.json": SCHEMA_WITH_VARIABLE } }, SCHEMA_PATH, "SCHEMA_HOST"],
-      ["a flow", { flows: { "login.json": FLOW_WITH_VARIABLE } }, FLOW_PATH, "FLOW_APP"],
       [
         "a branding",
         { branding: { "brand.json": BRANDING_WITH_VARIABLE } },
@@ -112,7 +101,6 @@ describe("ENVIRONMENT_RULES", () => {
 
     it.each([
       ["a schema", { schemas: { "staff.json": SCHEMA_WITH_VARIABLE } }, { SCHEMA_HOST: "x.test" }],
-      ["a flow", { flows: { "login.json": FLOW_WITH_VARIABLE } }, { FLOW_APP: "app_1" }],
       [
         "a branding",
         { branding: { "brand.json": BRANDING_WITH_VARIABLE } },

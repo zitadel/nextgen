@@ -1,0 +1,15 @@
+type: array
+uniqueItems: true
+minItems: 1
+maxItems: 32
+items:
+  $ref: sign-in-action-type.yaml
+description: |
+  The actions your login page has a screen for. The answers of this sign-in list
+  no other. When none of them takes the person further, the call answers `403`
+  with `sign_in.action_not_supported` and names what is missing. It never signs
+  a person in with less.
+
+  Remembered with the sign-in, so only its first call takes it. Without it, you
+  get `password`, `passkey` and `passkey_register`.
+example: [password, passkey, passkey_register, redirect, collect, consent, skip]

@@ -14,24 +14,30 @@ import (
 
 func (h *Harness) EnsureAuthAttemptService(t testing.TB) service.AuthAttemptService {
 	t.Helper()
-	policies := h.EnsurePolicyService(t)
 	h.authAttemptService.mutex.Lock()
 	defer h.authAttemptService.mutex.Unlock()
 
 	if h.authAttemptService.value == nil {
-		engine, err := policy.New()
-		require.NoError(t, err)
-		requirements, err := service.NewAuthenticationPolicy(service.NewPolicyGates(engine, policies, policyDecisions(h.EnsureServiceDB(t))), domain.OperationAuthAttemptHandOff)
-		require.NoError(t, err)
 		h.authAttemptService.value = service.NewAuthAttemptService(
 			h.EnsureServiceDB(t),
 			service.SessionStatementsResolver{Pool: h.EnsureServiceDB(t)},
-			service.UserStatementsLookup{Pool: h.EnsureServiceDB(t)},
 			service.StatementsUserRefResolver{Pool: h.EnsureServiceDB(t)},
 			h.EnsureProjectHashers(t),
 			h.ensureHasher(t),
-			requirements,
+			h.newAuthenticationPolicy(t),
 		)
 	}
 	return h.authAttemptService.value
+}
+
+// newAuthenticationPolicy says whether a session may answer an application's
+// request without a page.
+func (h *Harness) newAuthenticationPolicy(t testing.TB) *service.AuthenticationPolicy {
+	t.Helper()
+	engine, err := policy.New()
+	require.NoError(t, err)
+	gates := service.NewPolicyGates(engine, h.EnsurePolicyService(t), policyDecisions(h.EnsureServiceDB(t)))
+	requirements, err := service.NewAuthenticationPolicy(gates, domain.OperationAuthAttemptHandOff)
+	require.NoError(t, err)
+	return requirements
 }

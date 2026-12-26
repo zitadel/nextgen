@@ -114,7 +114,6 @@ password_hasher:
     - drupal7
 
 schema:
-  lru_cache_size: 1000
   # An identifier namespace stamped into schema documents, not an address:
   # nothing under it is fetched. Every base the built-in schemas were ever
   # published under (https://nextgen.com/api/schemas included) keeps

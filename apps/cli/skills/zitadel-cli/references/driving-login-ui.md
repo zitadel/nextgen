@@ -25,9 +25,7 @@ Use host hooks such as `zitadel-field-email`, `zitadel-field-password`, and
 `zitadel-action-submit` when targeting the Lit atoms. Use native shadow-control
 hooks such as `zitadel-input-email`, `zitadel-input-password`, and
 `zitadel-action-submit-button` when filling or clicking the underlying input or
-button. Hooks stay method-named even when the flow engine names a credential
-field `x-auth-methods#<method>`; only the `name` attribute carries that raw
-form key. Enter inside a field submits the step's primary action, but only for
+button. Enter inside a field submits the step's primary action, but only for
 key events that carry `key: "Enter"` — drivers whose synthesized key events
 omit it (some CDP wrappers) should click `zitadel-action-submit` instead.
 
@@ -46,9 +44,8 @@ exercises registration, logout, and login across the supported frameworks.
 
 Repo config is authoritative: edit `zitadel.json` or files under `.zitadel/`,
 then re-run `deploy` (or `deploy --dry-run` to validate and preview the diff
-without publishing). Schema and flow files are synced from
-`.zitadel/schemas/*.json` and `.zitadel/flows/*.json`, and declared
-applications from `.zitadel/applications/<slug>.json`. Login templates
+without publishing). Schema files are synced from
+`.zitadel/schemas/*.json`, and declared applications from `.zitadel/applications/<slug>.json`. Login templates
 (branding) are synced from `.zitadel/branding/`: a single `branding.json`
 descriptor (layout, asset URLs) plus a sibling `login.liquid` LiquidJS
 template referenced as `"liquid_template": { "$file": "./login.liquid" }`. Scaffold them with the
@@ -68,18 +65,8 @@ and is loaded only when the login runs as `variant="page"`. Keep exactly one des
 `.zitadel/branding/` — extra `*.json` files there fail the scan.
 A project created outside the CLI can start from server-provisioned defaults,
 which serve nothing until a deployed release pins them. CLI-created projects are
-authored from local files first. Flows are
-revisioned like branding: an edit is published as a new immutable flow revision
-in the next `deploy`. A flow names its schema by `objectType` in `user_schema`
-and runs against the revision the release pins, so a schema revise needs no
-change to `user_schema` and reaches sign-in with the next `deploy`; one that
-removes or renames a property a step collects needs that step's `fields`
-updated, and `deploy` checks each flow against the schema it names. A login
-pinned by `flow-name` serves the revision of that flow the release pins; an
-unpinned login serves the newest unscoped flow the release pins for its
-purpose, whatever its name. Removing a flow file leaves it out of the next
-release. Policies live in `.zitadel/policies/`: one `<policy>.json`
-per policy, named after its `policy`, holding
+authored from local files first. Policies live in `.zitadel/policies/`: one
+`<policy>.json` per policy, named after its `policy`, holding
 `{"$schema": "../meta/policy.json", "policy": "password",
 "config": {"min_length": 15}}`. `deploy` checks each file against
 `.zitadel/meta/policy.json` (known policy name, only the template's settings,
@@ -101,12 +88,10 @@ operation would look up (`self_service`, `history_matches`), and the expected
 decision (`allowed`, optionally `code` and exactly the `violations`). A case
 of `authentication.test.json` has an `operation` and
 `facts.completed_factors` instead of an `input`. A sign-in that does not
-meet that policy stays on its step with
-`error.unmet_authentication_requirements`. Creating a passkey after a
-provider-only sign-in can first send the browser to the provider again; the
-passkey step shows once more after the return. For the other policies the
-decision and rules hold in the login too; `code` is the API's answer, and a
-flow shows each rule as `error.x-auth-methods#password_<rule>` instead.
+meet that policy is asked for its second factor. Creating a passkey after a
+provider-only sign-in can first send the browser to the provider again. For the
+other policies the decision and rules hold in the login too; `code` is the API's
+answer, and the login shows each rule as `error.password_<rule>` instead.
 `policy test [policy]` evaluates every case on the server against the
 sibling policy file, or with `--release <id>` against the revision that
 release pins; a missing policy is tested as none. It fails with `E_VALIDATION`

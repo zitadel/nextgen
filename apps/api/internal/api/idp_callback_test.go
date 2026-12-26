@@ -21,7 +21,6 @@ import (
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
 	"github.com/zitadel/nextgen/internal/service"
@@ -40,14 +39,14 @@ var spanExporter = func() *tracetest.InMemoryExporter {
 
 type stubSSOCallback struct {
 	calls int
-	in    service.FlowSSOCallbackInput
-	out   service.FlowSSOCallbackOutput
+	in    service.SSOCallbackInput
+	out   service.SSOCallbackOutput
 	err   error
 	// serverSpan is the span context Process ran under.
 	serverSpan trace.SpanContext
 }
 
-func (s *stubSSOCallback) Process(ctx context.Context, in service.FlowSSOCallbackInput) (service.FlowSSOCallbackOutput, error) {
+func (s *stubSSOCallback) Process(ctx context.Context, in service.SSOCallbackInput) (service.SSOCallbackOutput, error) {
 	s.calls++
 	s.in = in
 	s.serverSpan = trace.SpanContextFromContext(ctx)
@@ -66,7 +65,7 @@ func callbackMux(t *testing.T, handler http.Handler) http.Handler {
 
 func TestIDPCallbackHandler(t *testing.T) {
 	t.Parallel()
-	const returnTarget = "https://app.example.com/login?flow=flow-1"
+	const returnTarget = "https://app.example.com/login?sign_in=att_1"
 	tests := []struct {
 		name   string
 		target string
@@ -77,7 +76,7 @@ func TestIDPCallbackHandler(t *testing.T) {
 
 		wantStatus   int
 		wantLocation string
-		wantIn       service.FlowSSOCallbackInput
+		wantIn       service.SSOCallbackInput
 	}{
 		{
 			name:   "code and state redirect to the return target",
@@ -87,7 +86,7 @@ func TestIDPCallbackHandler(t *testing.T) {
 			cookie:       &http.Cookie{Name: "__Host-_zsso", Value: "the-nonce"},
 			wantStatus:   http.StatusSeeOther,
 			wantLocation: returnTarget,
-			wantIn:       service.FlowSSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code", BindingNonce: "the-nonce"},
+			wantIn:       service.SSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code", BindingNonce: "the-nonce"},
 		},
 		{
 			name:         "the SDK proxy's stripped path names the connection too",
@@ -95,7 +94,7 @@ func TestIDPCallbackHandler(t *testing.T) {
 			cookie:       &http.Cookie{Name: "__Host-_zsso", Value: "the-nonce"},
 			wantStatus:   http.StatusSeeOther,
 			wantLocation: returnTarget,
-			wantIn:       service.FlowSSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code", BindingNonce: "the-nonce"},
+			wantIn:       service.SSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code", BindingNonce: "the-nonce"},
 		},
 		{
 			name:         "the RFC 9207 iss is handed through",
@@ -103,7 +102,7 @@ func TestIDPCallbackHandler(t *testing.T) {
 			cookie:       &http.Cookie{Name: "__Host-_zsso", Value: "the-nonce"},
 			wantStatus:   http.StatusSeeOther,
 			wantLocation: returnTarget,
-			wantIn:       service.FlowSSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code", BindingNonce: "the-nonce", Issuer: "https://accounts.google.com"},
+			wantIn:       service.SSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code", BindingNonce: "the-nonce", Issuer: "https://accounts.google.com"},
 		},
 		{
 			name:         "provider error params are handed through",
@@ -111,7 +110,7 @@ func TestIDPCallbackHandler(t *testing.T) {
 			cookie:       &http.Cookie{Name: "__Host-_zsso", Value: "the-nonce"},
 			wantStatus:   http.StatusSeeOther,
 			wantLocation: returnTarget,
-			wantIn: service.FlowSSOCallbackInput{
+			wantIn: service.SSOCallbackInput{
 				ConnectionSlug:   "google",
 				State:            "proj-1.rand",
 				BindingNonce:     "the-nonce",
@@ -125,7 +124,7 @@ func TestIDPCallbackHandler(t *testing.T) {
 			target:       api.IDPCallbackPath("google") + "?state=proj-1.rand&code=the-code",
 			wantStatus:   http.StatusSeeOther,
 			wantLocation: returnTarget,
-			wantIn:       service.FlowSSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code"},
+			wantIn:       service.SSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code"},
 		},
 		{
 			name:         "a cookie under the wrong name is not read",
@@ -133,14 +132,14 @@ func TestIDPCallbackHandler(t *testing.T) {
 			cookie:       &http.Cookie{Name: "_zsso", Value: "the-nonce"},
 			wantStatus:   http.StatusSeeOther,
 			wantLocation: returnTarget,
-			wantIn:       service.FlowSSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code"},
+			wantIn:       service.SSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code"},
 		},
 		{
 			name:       "an invalid state answers the uniform page",
 			target:     api.IDPCallbackPath("google") + "?state=unknown&code=the-code",
 			err:        domain.ErrSSOStateInvalid(),
 			wantStatus: http.StatusBadRequest,
-			wantIn:     service.FlowSSOCallbackInput{ConnectionSlug: "google", State: "unknown", Code: "the-code"},
+			wantIn:     service.SSOCallbackInput{ConnectionSlug: "google", State: "unknown", Code: "the-code"},
 		},
 		{
 			// A target stored before the start-of-sign-in check was as strict
@@ -149,14 +148,14 @@ func TestIDPCallbackHandler(t *testing.T) {
 			target:       api.IDPCallbackPath("google") + "?state=proj-1.rand&code=the-code",
 			storedTarget: "https://app.example.com//evil.example/login",
 			wantStatus:   http.StatusInternalServerError,
-			wantIn:       service.FlowSSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code"},
+			wantIn:       service.SSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code"},
 		},
 		{
 			name:       "an internal error answers the same page",
 			target:     api.IDPCallbackPath("google") + "?state=proj-1.rand&code=the-code",
 			err:        domain.ErrInternal(nil),
 			wantStatus: http.StatusInternalServerError,
-			wantIn:     service.FlowSSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code"},
+			wantIn:     service.SSOCallbackInput{ConnectionSlug: "google", State: "proj-1.rand", Code: "the-code"},
 		},
 	}
 	errorPages := map[int]string{}
@@ -166,7 +165,7 @@ func TestIDPCallbackHandler(t *testing.T) {
 			if tt.storedTarget != "" {
 				stored = tt.storedTarget
 			}
-			stub := &stubSSOCallback{out: service.FlowSSOCallbackOutput{ReturnTarget: stored}, err: tt.err}
+			stub := &stubSSOCallback{out: service.SSOCallbackOutput{ReturnTarget: stored}, err: tt.err}
 			req := httptest.NewRequest(http.MethodGet, tt.target, nil)
 			if tt.cookie != nil {
 				req.AddCookie(tt.cookie)
@@ -204,7 +203,7 @@ func TestIDPCallbackHandler(t *testing.T) {
 // scheme reads that name.
 func TestIDPCallbackHandler_LoopbackHTTPReadsTheUnprefixedCookie(t *testing.T) {
 	t.Parallel()
-	stub := &stubSSOCallback{out: service.FlowSSOCallbackOutput{ReturnTarget: "http://localhost:3000/login"}}
+	stub := &stubSSOCallback{out: service.SSOCallbackOutput{ReturnTarget: "http://localhost:3000/login"}}
 	handler := api.WithRequestHostMiddleware(callbackMux(t, api.NewIDPCallbackHandler(stub)))
 
 	req := httptest.NewRequest(http.MethodGet, "http://localhost:8080"+api.IDPCallbackPath("google")+"?state=proj-1.rand&code=the-code", nil)
@@ -282,7 +281,7 @@ func TestIDPCallbackHandler_LogsAProcessingFailure(t *testing.T) {
 func TestIDPCallbackHandler_SetsTheOperationID(t *testing.T) {
 	t.Parallel()
 	ctx := middleware.WithOperationIDContext(t.Context(), "")
-	stub := &stubSSOCallback{out: service.FlowSSOCallbackOutput{ReturnTarget: "https://app.example.com/login"}}
+	stub := &stubSSOCallback{out: service.SSOCallbackOutput{ReturnTarget: "https://app.example.com/login"}}
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, api.IDPCallbackPath("google")+"?state=proj-1.rand&code=the-code", nil)
 	callbackMux(t, api.NewIDPCallbackHandler(stub)).ServeHTTP(httptest.NewRecorder(), req)
 
@@ -296,7 +295,7 @@ func TestIDPCallbackHandler_SetsTheOperationID(t *testing.T) {
 func TestIDPCallbackHandler_NamesTheServerSpan(t *testing.T) {
 	t.Parallel()
 	ctx := middleware.WithOperationIDContext(t.Context(), "")
-	stub := &stubSSOCallback{out: service.FlowSSOCallbackOutput{ReturnTarget: "https://app.example.com/login"}}
+	stub := &stubSSOCallback{out: service.SSOCallbackOutput{ReturnTarget: "https://app.example.com/login"}}
 	req := httptest.NewRequestWithContext(ctx, http.MethodGet, api.IDPCallbackPath("google")+"?state=proj-1.rand&code=the-code", nil)
 	middleware.WithServerSpan(otel.GetTracerProvider())(callbackMux(t, api.NewIDPCallbackHandler(stub))).ServeHTTP(httptest.NewRecorder(), req)
 
@@ -321,9 +320,9 @@ func TestIDPCallbackHandler_LogsTheFailureBeforeRefusingTheTarget(t *testing.T) 
 	t.Parallel()
 	var logs bytes.Buffer
 	ctx := zlog.WithLoggingContext(t.Context(), slog.New(slog.NewJSONHandler(&logs, nil)))
-	stub := &stubSSOCallback{out: service.FlowSSOCallbackOutput{
+	stub := &stubSSOCallback{out: service.SSOCallbackOutput{
 		ReturnTarget: "https://app.example.com//evil.example/login",
-		Failure:      domain.FlowStepFailed(flowengine.StepErrorSSOFailed, errors.New("the provider answered \"server_error\"")),
+		Failure:      errors.New("the provider answered \"server_error\""),
 		ProjectID:    "proj-1",
 		Slug:         "google",
 	}}
@@ -338,7 +337,6 @@ func TestIDPCallbackHandler_LogsTheFailureBeforeRefusingTheTarget(t *testing.T) 
 	require.NoError(t, json.Unmarshal(lines[0], &failure))
 	require.NoError(t, json.Unmarshal(lines[1], &refusal))
 	assert.Equal(t, "WARN", failure["level"])
-	assert.Equal(t, flowengine.StepErrorSSOFailed, failure["step_error"])
 	assert.Equal(t, "google", failure["slug"])
 	assert.Contains(t, fmt.Sprint(failure["error"]), "server_error")
 	assert.Equal(t, "ERROR", refusal["level"])
@@ -352,8 +350,8 @@ func TestIDPCallbackHandler_LogsTheFailureWhenStoringItFailed(t *testing.T) {
 	var logs bytes.Buffer
 	ctx := zlog.WithLoggingContext(t.Context(), slog.New(slog.NewJSONHandler(&logs, nil)))
 	stub := &stubSSOCallback{
-		out: service.FlowSSOCallbackOutput{
-			Failure:   domain.FlowStepFailed(flowengine.StepErrorSSOFailed, errors.New("the provider answered \"server_error\"")),
+		out: service.SSOCallbackOutput{
+			Failure:   errors.New("the provider answered \"server_error\""),
 			ProjectID: "proj-1",
 			Slug:      "google",
 		},

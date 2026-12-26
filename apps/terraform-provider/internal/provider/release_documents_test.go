@@ -18,16 +18,15 @@ func TestReleaseSameDocuments(t *testing.T) {
 	}
 	model := func(change func(*releaseResourceModel)) *releaseResourceModel {
 		m := &releaseResourceModel{
-			ProjectID:       types.StringValue("proj_1"),
-			ID:              types.StringValue("rel_1"),
-			Schemas:         documents(`{"objectType":"human-user","type":"object"}`),
-			FlowDefinitions: types.ListNull(jsontypes.NormalizedType{}),
-			Connections:     types.ListNull(jsontypes.NormalizedType{}),
-			Applications:    types.ListNull(jsontypes.NormalizedType{}),
-			Policies:        types.ListNull(jsontypes.NormalizedType{}),
-			Branding:        jsontypes.NewNormalizedNull(),
-			OAuth:           jsontypes.NewNormalizedValue(`{"enabled":true}`),
-			Message:         types.StringValue("first"),
+			ProjectID:    types.StringValue("proj_1"),
+			ID:           types.StringValue("rel_1"),
+			Schemas:      documents(`{"objectType":"human-user","type":"object"}`),
+			Connections:  types.ListNull(jsontypes.NormalizedType{}),
+			Applications: types.ListNull(jsontypes.NormalizedType{}),
+			Policies:     types.ListNull(jsontypes.NormalizedType{}),
+			Branding:     jsontypes.NewNormalizedNull(),
+			OAuth:        jsontypes.NewNormalizedValue(`{"enabled":true}`),
+			Message:      types.StringValue("first"),
 		}
 		if change != nil {
 			change(m)

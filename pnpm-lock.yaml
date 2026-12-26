@@ -209,9 +209,6 @@ catalogs:
     '@custom-elements-manifest/analyzer':
       specifier: ^0.11.0
       version: 0.11.0
-    '@dagrejs/dagre':
-      specifier: ^3.1.3
-      version: 3.1.3
     '@edge-runtime/vm':
       specifier: ^5.0.0
       version: 5.0.0
@@ -617,9 +614,6 @@ catalogs:
     workflow:
       specifier: ^5.4.0
       version: 5.5.0
-    xstate:
-      specifier: ^5.33.4
-      version: 5.33.4
     yaml:
       specifier: ^2.9.1
       version: 2.9.1
@@ -975,6 +969,9 @@ importers:
       '@zitadel/cloud-functions':
         specifier: workspace:*
         version: link:../cloud-functions
+      '@zitadel/components':
+        specifier: workspace:*
+        version: link:../../packages/components
       '@zitadel/console':
         specifier: workspace:*
         version: link:../console
@@ -1036,9 +1033,6 @@ importers:
 
   apps/console:
     dependencies:
-      '@dagrejs/dagre':
-        specifier: 'catalog:'
-        version: 3.1.3
       '@fontsource/arimo':
         specifier: 'catalog:'
         version: 5.3.0
@@ -1432,9 +1426,6 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 4.1.12(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@24.19.2)(typescript@6.0.3))(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
-      xstate:
-        specifier: 'catalog:'
-        version: 5.33.4
 
   apps/website:
     dependencies:
@@ -2138,9 +2129,6 @@ importers:
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
-      xstate:
-        specifier: 'catalog:'
-        version: 5.33.4
     devDependencies:
       '@types/cookie-parser':
         specifier: 'catalog:'
@@ -4445,12 +4433,6 @@ packages:
   '@cypress/request@4.0.1':
     resolution: {integrity: sha512-y20e+e6dFYkOUUJLVUZTsJRuTiXZaUQ32WD+R/ux/HBybbTx4ge7cNINcua0pU8+SNkKuRbOF12mBmzuzM8n5w==}
     engines: {node: '>= 14.17.0'}
-
-  '@dagrejs/dagre@3.1.3':
-    resolution: {integrity: sha512-X4aUTwOReZvthaZWOVHqlJ52/ZdhZFEM4+Lh/uR4XooUSLE6p71bcy7MPGzYnNUcNh+nj+i/qJQpCMIdQnSmrg==}
-
-  '@dagrejs/graphlib@4.0.6':
-    resolution: {integrity: sha512-Hjv7hbfmSBMP4nVXMFt4gusqWWHghQF0qNT4V5KHo4Jatvd+2L5VHKFnnIjXVuDnaHIRz7ZuHSnlf0RuZkOwWA==}
 
   '@devframes/hub-ui-onboard@1.4.0':
     resolution: {integrity: sha512-VQ//F58HTu1hlbYlYhw82ozjZxfCp3aunegnzTwpgla00Y/jyNDvckHMIlMf+Ynw3B2kLvSXaumjfEC6Iv88DA==}
@@ -19633,9 +19615,6 @@ packages:
   xmlchars@2.2.0:
     resolution: {integrity: sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==}
 
-  xstate@5.33.4:
-    resolution: {integrity: sha512-eGNMu3BNqU0Z85P+ouYG5OCZqIABU+QsW6vUieFt9p9gOGs3C+BL10Exg7XdRPSXPQKlP6XoYpYf93r9VmW8mQ==}
-
   xtend@4.0.2:
     resolution: {integrity: sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ==}
     engines: {node: '>=0.4'}
@@ -21333,12 +21312,6 @@ snapshots:
       safe-buffer: 5.2.1
       tough-cookie: 5.1.2
       tunnel-agent: 0.6.0
-
-  '@dagrejs/dagre@3.1.3':
-    dependencies:
-      '@dagrejs/graphlib': 4.0.6
-
-  '@dagrejs/graphlib@4.0.6': {}
 
   '@devframes/hub-ui-onboard@1.4.0':
     dependencies:
@@ -40777,8 +40750,6 @@ snapshots:
       js-yaml: 4.3.2
 
   xmlchars@2.2.0: {}
-
-  xstate@5.33.4: {}
 
   xtend@4.0.2: {}
 

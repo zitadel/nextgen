@@ -10,7 +10,7 @@ const STORY_IDENTIFIER = "qwertz@acme.com";
 
 /**
  * `<zitadel-session>` is the post-sign-in "signed in" card
- * — the companion to `<zitadel-login>` for the "go straight to /login" flow.
+ * — the companion to `<zitadel-login>` for the "go straight to /login" case.
  *
  * It fetches the signed-in identity (the user ref's display → identifier
  * chain) from `GET /sessions/me`; here the api-mock seeds that session. The Sign out action calls the real

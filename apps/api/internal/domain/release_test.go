@@ -17,9 +17,9 @@ func pointers() []domain.ReleasePointer {
 			RevisionID: "https://example.com/schemas/default-human-user.json",
 		},
 		{
-			Kind:       domain.ReleasePointerKindFlowDefinition,
-			Handle:     "default-login",
-			RevisionID: "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5",
+			Kind:       domain.ReleasePointerKindApplication,
+			Handle:     "webshop",
+			RevisionID: "apprev_01KWHG09JXA7F0N9WD3P2E4YM5",
 		},
 		{
 			Kind:       domain.ReleasePointerKindBranding,
@@ -35,8 +35,8 @@ func content() domain.ReleaseContent {
 		Schemas: []*domain.JSONSchema{
 			{URL: "https://example.com/schemas/default-human-user.json", ObjectType: new("human-user")},
 		},
-		FlowDefinitions: []*domain.FlowDefinition{{ID: "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5", Name: "default-login"}},
-		Branding:        &domain.Branding{ID: "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"},
+		Applications: []*domain.Application{{RevisionID: "apprev_01KWHG09JXA7F0N9WD3P2E4YM5", Slug: "webshop"}},
+		Branding:     &domain.Branding{ID: "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"},
 	}
 }
 
@@ -52,7 +52,7 @@ func TestNewRelease(t *testing.T) {
 
 	// Sorted by (kind, handle), so the stored order is the hashed order and a
 	// release read back compares equal to one built from the same set.
-	assert.Equal(t, []domain.ReleasePointer{pointers()[2], pointers()[1], pointers()[0]}, release.Pointers)
+	assert.Equal(t, []domain.ReleasePointer{pointers()[1], pointers()[2], pointers()[0]}, release.Pointers)
 }
 
 func TestNewReleaseRejects(t *testing.T) {
@@ -62,7 +62,7 @@ func TestNewReleaseRejects(t *testing.T) {
 	duplicate.Schemas = append(duplicate.Schemas, &domain.JSONSchema{URL: "sch_a_later_revision", ObjectType: new("human-user")})
 
 	blankHandle := content()
-	blankHandle.FlowDefinitions[0].Name = "  "
+	blankHandle.Applications[0].Slug = "  "
 
 	blankRevision := content()
 	blankRevision.Branding.ID = ""
@@ -120,7 +120,7 @@ func TestReleaseContentHashIsGolden(t *testing.T) {
 	t.Parallel()
 
 	assert.Equal(t,
-		"ce1a80ee4eb86957a077b39cf79658ffe433fda522b1b6df7df8453c57522caa",
+		"fb79b22a954615524624a8663ee64810f326ebb73ebe79c8b2ce2724c2ee7a35",
 		domain.ReleaseContentHash(pointers()))
 }
 
@@ -169,13 +169,13 @@ func TestReleaseContentHashSeparatesFields(t *testing.T) {
 func TestReleasePins(t *testing.T) {
 	release := &domain.Release{Pointers: []domain.ReleasePointer{
 		{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: "sch_1"},
-		{Kind: domain.ReleasePointerKindFlowDefinition, Handle: "login", RevisionID: "flowdef_1"},
-		{Kind: domain.ReleasePointerKindFlowDefinition, Handle: "register", RevisionID: "flowdef_2"},
+		{Kind: domain.ReleasePointerKindApplication, Handle: "webshop", RevisionID: "apprev_1"},
+		{Kind: domain.ReleasePointerKindApplication, Handle: "intranet", RevisionID: "apprev_2"},
 	}}
 
 	assert.Equal(t, domain.ReleasePins{
-		"login":    {Kind: domain.ReleasePointerKindFlowDefinition, Handle: "login", RevisionID: "flowdef_1"},
-		"register": {Kind: domain.ReleasePointerKindFlowDefinition, Handle: "register", RevisionID: "flowdef_2"},
-	}, release.Pins(domain.ReleasePointerKindFlowDefinition))
+		"webshop":  {Kind: domain.ReleasePointerKindApplication, Handle: "webshop", RevisionID: "apprev_1"},
+		"intranet": {Kind: domain.ReleasePointerKindApplication, Handle: "intranet", RevisionID: "apprev_2"},
+	}, release.Pins(domain.ReleasePointerKindApplication))
 	assert.Empty(t, release.Pins(domain.ReleasePointerKindBranding))
 }

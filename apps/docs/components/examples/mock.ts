@@ -1,4 +1,4 @@
-// The Flow API the live examples' <zitadel-login> talks to: the handlers of
+// The sign-in API the live examples' <zitadel-login> talks to: the handlers of
 // @zitadel/api-mock in MSW's service worker, the same mock the storybook's
 // orchestrator stories run on. Nothing a reader types leaves the page.
 

@@ -12,7 +12,6 @@ import { Consent } from "@/lib/consent";
 import { ZitadelError } from "@/lib/errors";
 import type { Facts } from "@/cli/core/base";
 import { type SuggestedCommand, WHAT_CHANGED } from "@/lib/suggestion";
-import { publishedIds } from "@/lib/sync/state";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { Output, warnings } from "@/lib/ui";
 import {
@@ -139,20 +138,14 @@ const AMBIGUOUS_SCHEMA_REFUSAL = {
 
 /**
  * The schema the run is about, chosen by `--schema` or as the Project's only
- * one, and the login flows that run against it.
+ * one.
  *
  * @remarks
  * A schema that points at an external URL holds no sign-in methods of its
- * own, so it is refused. A deployed flow may name its schema by the id the
- * platform assigned it, which only `.zitadel/state.json` records, so the
- * configuration every change is made on is read knowing the ids the chosen
- * schema was published as, and no others: the schema is chosen from the files
- * first, so a refusal about the schema comes before anything else, the state
- * file included. Only the chosen schema's ids are read, so an entry the state
- * holds for another schema is no concern of this run, and the files are read
- * once: the schema chosen from them stands, because the ids only matter to the
- * flows. Every file is held to its contract, so a broken file is refused rather
- * than left out of what the run edits.
+ * own, so it is refused. The schema is chosen before the files are held to
+ * their contracts, so a refusal about the schema comes first. Every file is
+ * then held to its contract, so a broken file is refused rather than left out
+ * of what the run edits.
  *
  * A broken schema file is no schema, so a Project whose only (or named)
  * schema is broken would be told it has none. When no schema can be chosen
@@ -207,8 +200,7 @@ export async function readSchemaTarget(input: {
       url: String(schema.body.url),
     });
   }
-  const published = await publishedIds(input.folder, [schema.path]);
-  const config = loaded.withOptions({ published }).refuseBroken(store);
+  const config = loaded.refuseBroken(store);
   const schemaFlag = config.schemas.nameUniquely(schema);
   return {
     cwd: input.folder.rootDir,
@@ -481,8 +473,8 @@ export abstract class SignInMethodCommand extends Telemetered(Promptable(ChangeC
   }
 
   /**
-   * The schema this run changes and the login flows that run against it. Every
-   * `sign-in` and `connection` command reads it first, before it asks or writes anything.
+   * The schema this run changes. Every `sign-in` and `connection` command reads
+   * it first, before it asks or writes anything.
    *
    * @param flags - The run's `--schema` and `--cwd`.
    * @returns What the run read.
@@ -520,12 +512,7 @@ export abstract class SignInMethodCommand extends Telemetered(Promptable(ChangeC
     const edited = change.after.schemas.get(target.schema.path);
     if (
       edited !== undefined &&
-      change.after.schemas.removesLastWayIn({
-        before: change.before,
-        after: change.after,
-        original: target.schema,
-        edited,
-      })
+      change.after.schemas.removesLastWayIn({ original: target.schema, edited })
     ) {
       Consent.assert(consent);
     }
@@ -681,8 +668,7 @@ export abstract class SignInMethodCommand extends Telemetered(Promptable(ChangeC
 
   /**
    * `sign-in password|passkey enable|disable`: set
-   * `x-auth-methods.<method>.enabled` on one schema. Login flows are never
-   * edited, so a change one of them would reject is refused instead.
+   * `x-auth-methods.<method>.enabled` on one schema.
    *
    * @param target - What the run read.
    * @param change - The change.
@@ -727,9 +713,7 @@ export abstract class SignInMethodCommand extends Telemetered(Promptable(ChangeC
 
   /**
    * The facts a toggle's result states, which a dry run and a real run state
-   * alike. Whether the method is offered is judged on the login journey: a
-   * passkey that a register step only enrols is not offered to anyone signing
-   * in.
+   * alike.
    *
    * @param target - What the run read.
    * @param change - The change.
@@ -745,8 +729,6 @@ export abstract class SignInMethodCommand extends Telemetered(Promptable(ChangeC
   ) {
     const schema = target.schema;
     const edited = change.after.schemas.get(schema.path) ?? schema;
-    const offered = !enabled || change.after.schemas.listReachableMethods(edited).includes(method);
-    const notOffered: readonly ToggleableMethod[] = offered ? [] : [method];
 
     return {
       verb: enabled ? "enable" : "disable",
@@ -758,7 +740,6 @@ export abstract class SignInMethodCommand extends Telemetered(Promptable(ChangeC
         method,
         changed: [...change.changedPaths],
         usable: [...edited.usableMethods],
-        not_offered: notOffered,
         notices: change.notices,
       },
     };

@@ -549,20 +549,18 @@ describe("project create", () => {
   it("records the project in zitadel.json", async ({ dir, server }) => {
     aServerCreatingProjects(server);
 
-    await create(dir, "--preset", "passkey-first", "--use-case", "business");
+    await create(dir, "--use-case", "business");
 
     expect(JSON.parse(await readFile(join(dir, "zitadel.json"), "utf8"))).toEqual({
       $schema: PROJECT_FILE_SCHEMA_REF,
       project: "proj_new",
       server: SERVER,
-      preset: "passkey-first",
       useCase: "business",
     });
   });
 
   it.for([
     ".zitadel/schemas/README.md",
-    ".zitadel/flows/README.md",
     ".zitadel/policies/README.md",
     ".zitadel/policies/sign_up.json",
   ])("writes %s for the first deploy", async (file, { dir, server }) => {

@@ -369,11 +369,6 @@ func TestRequireProjectAccess(t *testing.T) {
 			denied: domain.ErrJSONSchemaPermissionDenied().Code,
 		},
 		{
-			name: "flow definition", res: flowDefinitionAccess,
-			readMiss: domain.ErrFlowDefinitionNotFound().Code, writeMiss: domain.ErrFlowDefinitionInvalid(nil, nil).Code,
-			denied: domain.ErrFlowDefinitionPermissionDenied().Code,
-		},
-		{
 			name: "user", res: userAccess,
 			readMiss: domain.ErrUserNotFound().Code, writeMiss: domain.ErrUserInvalid().Code,
 			denied: domain.ErrUserPermissionDenied().Code,

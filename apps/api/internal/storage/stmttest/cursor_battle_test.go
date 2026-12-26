@@ -28,32 +28,6 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/release"
 )
 
-func sampleFlowDefinition(projectID, id, name string) *domain.FlowDefinition {
-	pivotAction := domain.Pivot
-	return &domain.FlowDefinition{
-		ProjectID:     projectID,
-		ID:            id,
-		Name:          name,
-		SchemaVersion: "1.0.0",
-		UserSchema:    "https://example.com/schemas/human-user.json",
-		Purposes: map[domain.FlowDefinitionPurpose]string{
-			domain.FlowDefinitionPurposeLogin: "identifier",
-		},
-		Audience: domain.FlowDefinitionAudience{AppIDs: []string{"app-1"}},
-		Steps: []domain.FlowDefinitionStep{{
-			Name:   "identifier",
-			Fields: []domain.Field{"email"},
-			Actions: []domain.FlowStepAction{
-				{Name: "submit", Kind: domain.FlowActionKindSubmit, TextKey: "identifier.submit", Primary: true},
-			},
-			Transitions: map[string]domain.FlowStepTransition{
-				"submit":   {Target: "done"},
-				"register": {Action: &pivotAction, Target: "register-flow"},
-			},
-		}},
-	}
-}
-
 func newTestEncryptionKey(id, projectID string) *domain.EncryptionKey {
 	return &domain.EncryptionKey{
 		ID:        id,
@@ -94,7 +68,6 @@ func TestCursorBattle_DrainAllListIncarnations(t *testing.T) {
 		t.Run("idp_connection_revisions", func(t *testing.T) { battleIDPConnectionRevisions(t, d) })
 		t.Run("idp_identity_links", func(t *testing.T) { battleIDPIdentityLinks(t, d) })
 		t.Run("applications", func(t *testing.T) { battleApplications(t, d) })
-		t.Run("flow_definitions", func(t *testing.T) { battleFlowDefinitions(t, d) })
 		t.Run("json_schemas", func(t *testing.T) { battleJSONSchemas(t, d) })
 		t.Run("json_schemas_latest", func(t *testing.T) { battleJSONSchemasLatest(t, d) })
 		t.Run("encryption_keys", func(t *testing.T) { battleEncryptionKeys(t, d) })
@@ -664,40 +637,6 @@ func battleOAuthSettings(t *testing.T, d dialect) {
 			opts.Pagination.Cursor = cursor
 			return d.stmts.ListOAuthSettings(unfilteredListCtx(t), opts)
 		}, func(s *domain.OAuthSettings) string { return s.ID })
-		assertDrainMatch(t, want, got)
-	})
-}
-
-func battleFlowDefinitions(t *testing.T, d dialect) {
-	t.Helper()
-	projectID := ensureProject(t, d.stmts)
-	want := make([]string, 0, 5)
-	for i := range 5 {
-		id := "flow-" + uniqueSuffix(t) + "-" + string(rune('a'+i))
-		def := sampleFlowDefinition(projectID, id, "Flow "+string(rune('A'+i)))
-		require.NoError(t, d.stmts.CreateFlowDefinition(t.Context(), def))
-		t.Cleanup(func() { _ = d.stmts.DeleteFlowDefinitionByID(context.Background(), projectID, id) })
-		want = append(want, id)
-	}
-	filter := database.Equal(database.Col(domain.FlowDefinitionFieldProjectID), projectID)
-	orderAsc := database.OrderBy[domain.FlowDefinitionField]{
-		Columns:   []database.Column[domain.FlowDefinitionField]{database.Col(domain.FlowDefinitionFieldID)},
-		Direction: database.OrderAsc,
-	}
-	slices.Sort(want)
-	drainIncarnation(t, want, orderAsc, func(page database.Page[domain.FlowDefinitionField]) (*database.ListResult[*domain.FlowDefinition], error) {
-		return d.stmts.ListFlowDefinitions(unfilteredListCtx(t), &database.ListOptions[domain.FlowDefinitionField]{
-			Filter: filter, Pagination: page,
-		}, service.FlowDefinitionQueryOptions{})
-	}, func(def *domain.FlowDefinition) string { return def.ID }, 2)
-
-	t.Run("default_order", func(t *testing.T) {
-		got := pageAll(t, len(want), nil, func(cursor []byte) (*database.ListResult[*domain.FlowDefinition], error) {
-			return d.stmts.ListFlowDefinitions(unfilteredListCtx(t), &database.ListOptions[domain.FlowDefinitionField]{
-				Filter:     filter,
-				Pagination: database.Page[domain.FlowDefinitionField]{Limit: 2, Cursor: cursor},
-			}, service.FlowDefinitionQueryOptions{})
-		}, func(def *domain.FlowDefinition) string { return def.ID })
 		assertDrainMatch(t, want, got)
 	})
 }

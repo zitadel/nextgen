@@ -23,12 +23,6 @@ const SCHEMA_FILE = ".zitadel/schemas/default-human-user.json";
 const HOSTILE_SCHEMA = "no\u001b[31mpe";
 
 /**
- * What the command warns when passkey is on but no login flow offers it.
- */
-const NOT_OFFERED_WARNING =
-  'No login flow for default-human-user offers passkey yet. In .zitadel/flows/default-login.json, add a "kind": "passkey" action to a step reached from purposes.login, plus a transition under the action\'s name. A "kind": "passkey_register" action does the same for sign-up. See .zitadel/flows/README.md.';
-
-/**
  * A set-up project with passkey turned off, so enabling it has something to do.
  *
  * @returns The project.
@@ -92,8 +86,7 @@ describe("sign-in passkey enable", () => {
             method: "passkey",
             changed: [SCHEMA_FILE],
             usable: ["passkey", "password"],
-            not_offered: ["passkey"],
-            notices: [{ severity: "warning", message: NOT_OFFERED_WARNING }],
+            notices: [],
             title: "Enabled passkey for default-human-user",
             next_args: [
               ["deploy", "--dry-run", "--server", MOCK_SERVER_URL, "--cwd", app.path],
@@ -116,7 +109,7 @@ describe("sign-in passkey enable", () => {
               ),
             ],
           },
-          warnings: [NOT_OFFERED_WARNING],
+          warnings: [],
         });
       });
 
@@ -176,8 +169,7 @@ describe("sign-in passkey enable", () => {
               method: "passkey",
               changed: [SCHEMA_FILE],
               usable: ["passkey", "password"],
-              not_offered: ["passkey"],
-              notices: [{ severity: "warning", message: NOT_OFFERED_WARNING }],
+              notices: [],
               title: "Would enable passkey for default-human-user (dry run)",
               dry_run: true,
               verb: "enable",
@@ -191,7 +183,7 @@ describe("sign-in passkey enable", () => {
                 ),
               ],
             },
-            warnings: [NOT_OFFERED_WARNING],
+            warnings: [],
           });
         });
 
@@ -220,8 +212,7 @@ describe("sign-in passkey enable", () => {
               method: "passkey",
               changed: [SCHEMA_FILE],
               usable: ["passkey", "password"],
-              not_offered: ["passkey"],
-              notices: [{ severity: "warning", message: NOT_OFFERED_WARNING }],
+              notices: [],
               title: "Would enable passkey for default-human-user (dry run)",
               dry_run: true,
               verb: "enable",
@@ -245,7 +236,7 @@ describe("sign-in passkey enable", () => {
                 ),
               ],
             },
-            warnings: [NOT_OFFERED_WARNING],
+            warnings: [],
           });
         });
 
@@ -265,8 +256,7 @@ describe("sign-in passkey enable", () => {
               method: "passkey",
               changed: [],
               usable: ["passkey", "password"],
-              not_offered: ["passkey"],
-              notices: [{ severity: "warning", message: NOT_OFFERED_WARNING }],
+              notices: [],
               title: "Nothing to enable for default-human-user (dry run)",
               dry_run: true,
               verb: "enable",
@@ -280,7 +270,7 @@ describe("sign-in passkey enable", () => {
                 ),
               ],
             },
-            warnings: [NOT_OFFERED_WARNING],
+            warnings: [],
           });
         });
       });
@@ -302,13 +292,12 @@ describe("sign-in passkey enable", () => {
               method: "passkey",
               changed: [],
               usable: ["passkey", "password"],
-              not_offered: ["passkey"],
-              notices: [{ severity: "warning", message: NOT_OFFERED_WARNING }],
+              notices: [],
               title: "Nothing to enable for default-human-user",
               next_args: [],
               next_commands: [],
             },
-            warnings: [NOT_OFFERED_WARNING],
+            warnings: [],
           });
         });
 
@@ -374,14 +363,6 @@ describe("sign-in passkey enable", () => {
         const result = await app.enableMethodRendered("passkey");
 
         expect(result).toPrint(`deploy --dry-run --server ${MOCK_SERVER_URL} --cwd ${app.path}`);
-      });
-
-      it("warns once when no login flow offers passkey yet", async () => {
-        const app = await anAppWithoutPasskey();
-
-        const result = await app.enableMethodRendered("passkey");
-
-        expect(result).toSayOnce(NOT_OFFERED_WARNING);
       });
 
       it("says what it would enable on a dry run, as the envelope titles it", async () => {

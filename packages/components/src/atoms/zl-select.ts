@@ -71,7 +71,7 @@ export class ZlSelect extends FormAtom {
   @property({ type: Boolean }) accessor required = false;
   /**
    * Inline validation message shown under the control (empty = none). Set by
-   * the orchestrator's template when the flow re-renders with a field error;
+   * the orchestrator's template when the step re-renders with a field error;
    * display-only — submission gating lives in `<zitadel-login>`, mirroring
    * `<zl-field>`'s `error` contract so the router treats every field type the
    * same way.

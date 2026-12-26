@@ -1,4 +1,3 @@
-import type { FlowDefinitionEntry } from "@/features/flow-definitions/model";
 import {
   type SchemaEntry,
   schemaAuthMethods,
@@ -52,7 +51,7 @@ export function idpProtocolLabel(protocol: string | undefined): string {
   return PROTOCOL_LABELS[protocol] ?? protocol;
 }
 
-/** A schema or flow that references a connection, for a "Used by" link. */
+/** A schema that references a connection, for a "Used by" link. */
 export interface IdpReference {
   id: string;
   name: string;
@@ -85,13 +84,6 @@ export function schemasUsingIdp(
   schemas: Array<Pick<SchemaEntry, "id" | "schema">>,
 ): IdpReference[] {
   return schemasBySsoProvider(schemas).get(slug) ?? [];
-}
-
-/** The flows whose latest revision has a step listing `slug` in `sso_providers`. */
-export function flowsUsingIdp(slug: string, flows: FlowDefinitionEntry[]): FlowDefinitionEntry[] {
-  return flows.filter((entry) =>
-    (entry.flow_definition.steps ?? []).some((step) => step.sso_providers?.includes(slug)),
-  );
 }
 
 function byName(a: IdpReference, b: IdpReference): number {

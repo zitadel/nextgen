@@ -12,7 +12,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -283,21 +282,6 @@ func exchangeEvents(t *testing.T, ctx context.Context, session *domain.Session) 
 	return written
 }
 
-// The exchange is a service call that names no flow. Its session, its token
-// and its request event join the sign-in through the flow of the attempt the
-// exchange consumed, which storage hands back on the session.
-func TestSessionService_Exchange_StampsTheAttemptsFlow(t *testing.T) {
-	userID := "user_1"
-	ctx := audit.WithActorSlot(t.Context())
-	written := exchangeEvents(t, ctx, &domain.Session{ProjectID: "proj", ID: "sess_1", TokenID: "tkn_1", UserID: &userID, FlowID: "flow_1"})
-
-	for eventType, ev := range written {
-		require.NotNil(t, ev.FlowID, "%s has no flow_id", eventType)
-		assert.Equal(t, "flow_1", *ev.FlowID, "%s", eventType)
-	}
-	assert.Equal(t, "flow_1", middleware.CorrelationFromContext(ctx).Flow(), "the exchange's request event has no flow_id")
-}
-
 // The exchange is the app's call, made with its key. Both events it writes
 // carry that key in token_id, where every event carries the credential its
 // request presented; the token it mints is the token event's entity.
@@ -307,7 +291,7 @@ func TestSessionService_Exchange_KeepsTheCallersToken(t *testing.T) {
 	ctx := audit.WithActorContext(t.Context(), audit.ActorContext{
 		ProjectID: "proj", TokenID: "tkn_caller", ActorType: &caller, Authenticated: true,
 	})
-	written := exchangeEvents(t, ctx, &domain.Session{ProjectID: "proj", ID: "sess_1", TokenID: "tkn_minted", UserID: &userID, FlowID: "flow_1"})
+	written := exchangeEvents(t, ctx, &domain.Session{ProjectID: "proj", ID: "sess_1", TokenID: "tkn_minted", UserID: &userID})
 
 	for eventType, ev := range written {
 		assert.Equal(t, "tkn_caller", ev.TokenID, "%s token_id", eventType)

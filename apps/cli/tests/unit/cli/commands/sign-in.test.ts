@@ -5,18 +5,12 @@ import { describe, expect } from "vitest";
 
 import { COMMANDS } from "@/index";
 import {
-  aPasswordFlow,
   aProject,
   aSchema,
   commandJson,
   commandText,
   DEFAULT_SCHEMA,
-  DONE_STEP,
-  IDENTIFIER_STEP,
-  LOGIN_FLOW_FILE,
-  PASSWORD_STEP,
   SCHEMA_FILE,
-  SUBMIT_ACTION,
   writeProject,
 } from "@tests/helpers/sign-in-methods";
 import { authMethods, type ConfigDocuments } from "@tests/helpers/config";
@@ -48,61 +42,6 @@ const PASSKEY_ONLY = { password: { enabled: false }, passkey: { enabled: true } 
  * Where a schema records whether passkey is enabled.
  */
 const PASSKEY_ENTRY = ["x-auth-methods", "passkey"];
-
-/**
- * The action that signs in with a passkey.
- */
-const PASSKEY_ACTION = { name: "passkey", kind: "passkey", primary: true };
-
-/**
- * A login flow whose only way in is a passkey on the identifier step.
- */
-const PASSKEY_FLOW = {
-  ...aPasswordFlow(),
-  steps: [
-    { ...IDENTIFIER_STEP, actions: [PASSKEY_ACTION], transitions: { passkey: { target: "done" } } },
-    DONE_STEP,
-  ],
-};
-
-/**
- * A login flow that collects the email and finishes, offering no method.
- */
-const NO_METHOD_FLOW = {
-  ...aPasswordFlow(),
-  steps: [{ ...IDENTIFIER_STEP, transitions: { submit: { target: "done" } } }, DONE_STEP],
-};
-
-/**
- * A login flow whose register purpose names a step that does not exist, so it
- * cannot be checked.
- */
-const BROKEN_FLOW = { ...aPasswordFlow(), purposes: { login: "identifier", register: "missing" } };
-
-/**
- * The warning for enabling passkey on the default Project, whose flow offers only a password.
- */
-const PASSKEY_NOT_OFFERED =
-  "No login flow for default-human-user offers passkey yet. " +
-  'In .zitadel/flows/default-human-user-login.json, add a "kind": "passkey" action to a step reached from purposes.login, ' +
-  'plus a transition under the action\'s name. A "kind": "passkey_register" action does the same for sign-up. ' +
-  "See .zitadel/flows/README.md.";
-
-/**
- * The warning for enabling password on a Project whose flow offers only a passkey.
- */
-const PASSWORD_NOT_OFFERED =
-  "No login flow for default-human-user offers password yet. " +
-  'In .zitadel/flows/default-human-user-login.json, add "x-auth-methods#password" ' +
-  'to the fields of a step reached from purposes.login, with a "kind": "submit" action ' +
-  "and a transition under its name. See .zitadel/flows/README.md.";
-
-/**
- * The warning for a schema no flow lets anyone sign in to.
- */
-const NOBODY_CAN_SIGN_IN =
-  "No login flow for default-human-user offers a method it enables, " +
-  "so nobody can sign in until one does.";
 
 /**
  * The warning for a schema left with no way to sign in.
@@ -179,7 +118,7 @@ function nextCommandsOf(level: unknown): string[] {
 describe("sign-in password and passkey", () => {
   describe("when it changes a schema", () => {
     it("reports the schema, the method, whether it changed and what is left", async ({ dir }) => {
-      await writeProject(dir, aProject(BOTH, aPasswordFlow()));
+      await writeProject(dir, aProject(BOTH));
 
       const result = await runCliForTest(commandJson(dir, "sign-in", "passkey", "disable"));
 
@@ -190,13 +129,12 @@ describe("sign-in password and passkey", () => {
           method: "passkey",
           changed: [SCHEMA_FILE],
           usable: ["password"],
-          not_offered: [],
         },
       });
     });
 
     it("lists a dry run and a deploy as the next commands", async ({ dir }) => {
-      await writeProject(dir, aProject(BOTH, aPasswordFlow()));
+      await writeProject(dir, aProject(BOTH));
 
       const result = await runCliForTest(commandJson(dir, "sign-in", "passkey", "disable"));
 
@@ -211,7 +149,7 @@ describe("sign-in password and passkey", () => {
     });
 
     it("carries the headline it draws as data.title", async ({ dir }) => {
-      await writeProject(dir, aProject(BOTH, aPasswordFlow()));
+      await writeProject(dir, aProject(BOTH));
 
       const result = await runCliForTest(commandJson(dir, "sign-in", "passkey", "disable"));
 
@@ -224,7 +162,7 @@ describe("sign-in password and passkey", () => {
       dir,
     }) => {
       const cwd = join(dir, "my project");
-      await writeProject(cwd, aProject(BOTH, aPasswordFlow()));
+      await writeProject(cwd, aProject(BOTH));
 
       const result = await runCliForTest(commandJson(cwd, "sign-in", "passkey", "disable"));
 
@@ -243,7 +181,7 @@ describe("sign-in password and passkey", () => {
     });
 
     it("works with a local server that is not running", async ({ dir }) => {
-      await writeProject(dir, aProject(BOTH, aPasswordFlow()));
+      await writeProject(dir, aProject(BOTH));
 
       const result = await runCliForTest(
         commandJson(dir, "sign-in", "passkey", "disable", "--server", "local"),
@@ -253,7 +191,7 @@ describe("sign-in password and passkey", () => {
     });
 
     it("lists no next commands when nothing changed", async ({ dir }) => {
-      await writeProject(dir, aProject(BOTH, aPasswordFlow()));
+      await writeProject(dir, aProject(BOTH));
 
       const result = await runCliForTest(commandJson(dir, "sign-in", "password", "enable"));
 
@@ -263,133 +201,11 @@ describe("sign-in password and passkey", () => {
     });
   });
 
-  describe("when no flow offers the method", () => {
-    it.for([
-      { method: "passkey", methods: PASSWORD_ONLY, flow: aPasswordFlow(), flags: [] },
-      { method: "password", methods: PASSKEY_ONLY, flow: PASSKEY_FLOW, flags: ["--dry-run"] },
-    ])("lists $method as not offered", async ({ method, methods, flow, flags }, { dir }) => {
-      await writeProject(dir, aProject(methods, flow));
-
-      const result = await runCliForTest(commandJson(dir, "sign-in", method, "enable", ...flags));
-
-      expect(parseJson(result.stdout)).toMatchObject({ data: { not_offered: [method] } });
-    });
-
-    it.for([
-      {
-        method: "passkey",
-        methods: PASSWORD_ONLY,
-        flow: aPasswordFlow(),
-        flags: [],
-        warning: PASSKEY_NOT_OFFERED,
-      },
-      {
-        method: "password",
-        methods: PASSKEY_ONLY,
-        flow: PASSKEY_FLOW,
-        flags: ["--dry-run"],
-        warning: PASSWORD_NOT_OFFERED,
-      },
-    ])(
-      "says what a flow needs to offer $method",
-      async ({ method, methods, flow, flags, warning }, { dir }) => {
-        await writeProject(dir, aProject(methods, flow));
-
-        const result = await runCliForTest(commandJson(dir, "sign-in", method, "enable", ...flags));
-
-        expect(parseJson(result.stdout)).toMatchObject({ warnings: [warning] });
-      },
-    );
-
-    it("does not count a register step that only enrols a passkey", async ({ dir }) => {
-      const enrolling = {
-        ...aPasswordFlow(),
-        purposes: { login: "identifier", register: "register" },
-        steps: [
-          {
-            ...IDENTIFIER_STEP,
-            transitions: { ...IDENTIFIER_STEP.transitions, user_not_found: { target: "register" } },
-          },
-          PASSWORD_STEP,
-          DONE_STEP,
-          {
-            name: "register",
-            fields: ["email"],
-            actions: [{ name: "passkey_register", kind: "passkey_register", primary: true }],
-            transitions: {
-              passkey_register: { target: "done" },
-              user_already_exists: { target: "identifier" },
-            },
-          },
-        ],
-      };
-      await writeProject(dir, aProject(PASSWORD_ONLY, enrolling));
-
-      const result = await runCliForTest(commandJson(dir, "sign-in", "passkey", "enable"));
-
-      expect(parseJson(result.stdout)).toMatchObject({ data: { not_offered: ["passkey"] } });
-    });
-
-    it("warns when no flow offers any method the schema enables", async ({ dir }) => {
-      await writeProject(dir, aProject(BOTH, NO_METHOD_FLOW));
-
-      const result = await runCliForTest(commandJson(dir, "sign-in", "password", "disable"));
-
-      expect(parseJson(result.stdout)).toMatchObject({ warnings: [NOBODY_CAN_SIGN_IN] });
-    });
-
-    it("does not name a flow without a login entry", async ({ dir }) => {
-      await writeProject(dir, {
-        schemas: { "default-human-user.json": aSchema(PASSWORD_ONLY) },
-        flows: {
-          "default-human-user-login.json": aPasswordFlow(),
-          "signup.json": {
-            ...aPasswordFlow(),
-            name: "signup",
-            purposes: { register: "identifier" },
-          },
-        },
-      });
-
-      const result = await runCliForTest(
-        commandJson(dir, "sign-in", "passkey", "enable", "--dry-run"),
-      );
-
-      expect(parseJson(result.stdout)).toMatchObject({ warnings: [PASSKEY_NOT_OFFERED] });
-    });
-
-    it("points at the flows folder when no flow signs anyone in", async ({ dir }) => {
-      await writeProject(
-        dir,
-        aProject(PASSWORD_ONLY, { ...aPasswordFlow(), purposes: { register: "identifier" } }),
-      );
-
-      const result = await runCliForTest(
-        commandJson(dir, "sign-in", "passkey", "enable", "--dry-run"),
-      );
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        warnings: [
-          "No login flow for default-human-user offers passkey yet. " +
-            "In a login flow for default-human-user in .zitadel/flows/, " +
-            'add a "kind": "passkey" action to a step reached from purposes.login, ' +
-            'plus a transition under the action\'s name. A "kind": "passkey_register" action does the same for sign-up. ' +
-            "See .zitadel/flows/README.md.",
-          NOBODY_CAN_SIGN_IN,
-        ],
-      });
-    });
-  });
-
   describe("with --schema", () => {
     const twoSchemas: ConfigDocuments = {
       schemas: {
         "customers.json": aSchema(BOTH, "customers"),
         "staff.json": aSchema(BOTH, "staff"),
-      },
-      flows: {
-        "customers-login.json": aPasswordFlow("customers"),
-        "staff-login.json": aPasswordFlow("staff"),
       },
     };
 
@@ -468,176 +284,6 @@ describe("sign-in password and passkey", () => {
       expect(parseJson(result.stdout)).toMatchObject({
         code: "E_VALIDATION",
         details: { method: "password" },
-      });
-    });
-
-    describe("when a flow still uses the method", () => {
-      it("names the rule and step a disabled method would break", async ({ dir }) => {
-        await writeProject(dir, aProject(BOTH, aPasswordFlow()));
-
-        const result = await runCliForTest(commandJson(dir, "sign-in", "password", "disable"));
-
-        expect(parseJson(result.stdout)).toMatchObject({
-          code: "E_VALIDATION",
-          details: {
-            issues: [expect.objectContaining({ rule: "schema/fields-resolve", step: "password" })],
-          },
-        });
-      });
-
-      it("says which step uses the method and what it keeps without it", async ({ dir }) => {
-        await writeProject(dir, aProject(BOTH, aPasswordFlow()));
-
-        const result = await runCliForTest(commandJson(dir, "sign-in", "password", "disable"));
-
-        expect(parseJson(result.stdout)).toMatchObject({
-          message:
-            "Disabling password in .zitadel/schemas/default-human-user.json would break a login flow that still uses it:\n" +
-            '  - .zitadel/flows/default-human-user-login.json: step "password" collects password\n' +
-            "    Left with no field or sign-in method. Targeted by identifier.submit.",
-        });
-      });
-
-      it("says only the edits the steps need", async ({ dir }) => {
-        await writeProject(dir, aProject(BOTH, aPasswordFlow()));
-
-        const result = await runCliForTest(commandJson(dir, "sign-in", "password", "disable"));
-
-        expect(parseJson(result.stdout)).toMatchObject({
-          hint:
-            "Edit those steps first; login flows are not edited for you. From each step, remove its x-auth-methods#password field. " +
-            "If that leaves a step with no field or sign-in method, delete the step and retarget what points at it. " +
-            `${expectedPublicCliCommand("deploy --dry-run")} checks the edited flow; then run the command again.`,
-        });
-      });
-
-      it("lists each step with what it keeps and what leads to it", async ({ dir }) => {
-        await writeProject(dir, aProject(BOTH, aPasswordFlow()));
-
-        const result = await runCliForTest(commandJson(dir, "sign-in", "password", "disable"));
-
-        expect(parseJson(result.stdout)).toMatchObject({
-          details: {
-            steps: [
-              {
-                path: LOGIN_FLOW_FILE,
-                step: "password",
-                keeps: [],
-                entry_for: [],
-                targeted_by: [{ step: "identifier", transition: "submit" }],
-              },
-            ],
-          },
-        });
-      });
-
-      it("refuses under --dry-run too", async ({ dir }) => {
-        await writeProject(dir, aProject(BOTH, aPasswordFlow()));
-
-        const result = await runCliForTest(
-          commandJson(dir, "sign-in", "password", "disable", "--dry-run"),
-        );
-
-        expect(parseJson(result.stdout)).toMatchObject({
-          details: {
-            issues: [expect.objectContaining({ rule: "schema/fields-resolve", step: "password" })],
-          },
-        });
-      });
-
-      it("writes nothing when it refuses", async ({ dir }) => {
-        await writeProject(dir, aProject(BOTH, aPasswordFlow()));
-
-        await runCliForTest(commandJson(dir, "sign-in", "password", "disable"));
-
-        expect(await readJson(dir, SCHEMA_FILE)).toEqual(aSchema(BOTH));
-      });
-    });
-
-    describe("when disabling passkey would empty an entry step", () => {
-      const passkeyFirst = {
-        ...aPasswordFlow(),
-        purposes: { login: "passkey-first" },
-        steps: [
-          {
-            name: "passkey-first",
-            actions: [PASSKEY_ACTION, { name: "email_fallback", kind: "navigate" }],
-            transitions: { passkey: { target: "done" }, email_fallback: { target: "identifier" } },
-          },
-          {
-            ...IDENTIFIER_STEP,
-            actions: [SUBMIT_ACTION, { name: "passkey", kind: "passkey" }],
-            transitions: { ...IDENTIFIER_STEP.transitions, passkey: { target: "done" } },
-          },
-          PASSWORD_STEP,
-          DONE_STEP,
-        ],
-      };
-
-      it("names the purpose whose entry step it empties, and not what leads from it", async ({
-        dir,
-      }) => {
-        await writeProject(dir, aProject(BOTH, passkeyFirst));
-
-        const result = await runCliForTest(commandJson(dir, "sign-in", "passkey", "disable"));
-
-        expect(parseJson(result.stdout)).toMatchObject({
-          message:
-            "Disabling passkey in .zitadel/schemas/default-human-user.json would break a login flow that still uses it:\n" +
-            '  - .zitadel/flows/default-human-user-login.json: step "passkey-first" offers passkey (action "passkey")\n' +
-            "    Left with no field or sign-in method. Entry step of purposes.login.\n" +
-            '  - .zitadel/flows/default-human-user-login.json: step "identifier" offers passkey (action "passkey")\n' +
-            '    Still has field "email".',
-        });
-      });
-
-      it("says to point the purpose at another step", async ({ dir }) => {
-        await writeProject(dir, aProject(BOTH, passkeyFirst));
-
-        const result = await runCliForTest(commandJson(dir, "sign-in", "passkey", "disable"));
-
-        expect(parseJson(result.stdout)).toMatchObject({
-          hint:
-            "Edit those steps first; login flows are not edited for you. From each step, remove its passkey actions and their transitions. " +
-            "If that leaves a step with no field or sign-in method, delete the step and retarget what points at it. " +
-            `${expectedPublicCliCommand("deploy --dry-run")} checks the edited flow; then run the command again.`,
-        });
-      });
-    });
-
-    it.for([
-      { verb: "enable", method: "passkey", methods: PASSWORD_ONLY },
-      { verb: "disable", method: "password", methods: BOTH },
-    ])(
-      "refuses to $verb while a flow has errors that prevent checking it",
-      async ({ verb, method, methods }, { dir }) => {
-        await writeProject(dir, aProject(methods, BROKEN_FLOW));
-
-        const result = await runCliForTest(commandJson(dir, "sign-in", method, verb));
-
-        expect(parseJson(result.stdout)).toMatchObject({
-          code: "E_VALIDATION",
-          details: { issues: [expect.objectContaining({ rule: "definition" })] },
-        });
-      },
-    );
-
-    it("refuses to disable while a flow file does not match the flow schema", async ({ dir }) => {
-      const malformed = {
-        ...aPasswordFlow(),
-        steps: [
-          IDENTIFIER_STEP,
-          { ...PASSWORD_STEP, fields: "x-auth-methods#password" },
-          DONE_STEP,
-        ],
-      };
-      await writeProject(dir, aProject(BOTH, malformed));
-
-      const result = await runCliForTest(commandJson(dir, "sign-in", "password", "disable"));
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        code: "E_VALIDATION",
-        details: { problems: [expect.objectContaining({ path: LOGIN_FLOW_FILE })] },
       });
     });
 
@@ -838,35 +484,11 @@ describe("sign-in password and passkey", () => {
         expect(parseJson(result.stdout)).not.toHaveProperty("warnings");
       });
     });
-
-    it("does not override a flow that still uses the method", async ({ dir }) => {
-      await writeProject(dir, aProject(BOTH, aPasswordFlow()));
-
-      const result = await runCliForTest(
-        commandJson(dir, "sign-in", "password", "disable", "--force"),
-      );
-
-      expect(parseJson(result.stdout)).toMatchObject({
-        details: {
-          issues: [expect.objectContaining({ rule: "schema/fields-resolve", step: "password" })],
-        },
-      });
-    });
   });
 
   describe("with --dry-run", () => {
-    it("still reports the warnings", async ({ dir }) => {
-      await writeProject(dir, aProject(PASSWORD_ONLY, aPasswordFlow()));
-
-      const result = await runCliForTest(
-        commandJson(dir, "sign-in", "passkey", "enable", "--dry-run"),
-      );
-
-      expect(parseJson(result.stdout)).toMatchObject({ warnings: [PASSKEY_NOT_OFFERED] });
-    });
-
     it("reports the preview as a dry run", async ({ dir }) => {
-      await writeProject(dir, aProject(BOTH, aPasswordFlow()));
+      await writeProject(dir, aProject(BOTH));
 
       const result = await runCliForTest(
         commandJson(dir, "sign-in", "passkey", "disable", "--dry-run"),
@@ -876,7 +498,7 @@ describe("sign-in password and passkey", () => {
     });
 
     it("carries the headline it draws as data.title", async ({ dir }) => {
-      await writeProject(dir, aProject(BOTH, aPasswordFlow()));
+      await writeProject(dir, aProject(BOTH));
 
       const result = await runCliForTest(
         commandJson(dir, "sign-in", "passkey", "disable", "--dry-run"),
@@ -888,7 +510,7 @@ describe("sign-in password and passkey", () => {
     });
 
     it("suggests the real command", async ({ dir }) => {
-      await writeProject(dir, aProject(BOTH, aPasswordFlow()));
+      await writeProject(dir, aProject(BOTH));
 
       const result = await runCliForTest(
         commandJson(dir, "sign-in", "passkey", "disable", "--dry-run"),
@@ -902,7 +524,7 @@ describe("sign-in password and passkey", () => {
     });
 
     it("writes nothing", async ({ dir }) => {
-      await writeProject(dir, aProject(BOTH, aPasswordFlow()));
+      await writeProject(dir, aProject(BOTH));
 
       await runCliForTest(commandJson(dir, "sign-in", "passkey", "disable", "--dry-run"));
 
@@ -910,7 +532,7 @@ describe("sign-in password and passkey", () => {
     });
 
     it("lists the file it would change", async ({ dir }) => {
-      await writeProject(dir, aProject(BOTH, aPasswordFlow()));
+      await writeProject(dir, aProject(BOTH));
 
       const result = await runCliForTest(
         commandJson(dir, "sign-in", "passkey", "disable", "--dry-run"),
@@ -982,7 +604,7 @@ describe("sign-in password and passkey", () => {
 
   it.for([
     { case: "a refusal", documents: aProject(PASSKEY_ONLY) },
-    { case: "a change", documents: aProject(BOTH, aPasswordFlow()) },
+    { case: "a change", documents: aProject(BOTH) },
   ])("only suggests commands that exist after $case", async ({ documents }, { dir }) => {
     await writeProject(dir, documents);
 
@@ -996,7 +618,7 @@ describe("sign-in password and passkey", () => {
   // It used to narrate "password is already enabled for …" and then close on
   // "Nothing to enable for …", which reads as two separate findings.
   it("says a method that is already on once, as the line it closes on", async ({ dir }) => {
-    await writeProject(dir, aProject(BOTH, aPasswordFlow()));
+    await writeProject(dir, aProject(BOTH));
 
     const result = await runCliForTest(commandText(dir, "sign-in", "password", "enable"));
 
@@ -1005,7 +627,7 @@ describe("sign-in password and passkey", () => {
   });
 
   it("still closes on what it found when there was nothing to do", async ({ dir }) => {
-    await writeProject(dir, aProject(BOTH, aPasswordFlow()));
+    await writeProject(dir, aProject(BOTH));
 
     const result = await runCliForTest(commandText(dir, "sign-in", "password", "enable"));
 
@@ -1013,14 +635,14 @@ describe("sign-in password and passkey", () => {
   });
 
   it.for([
-    { method: "password", verb: "enable", methods: BOTH, flow: aPasswordFlow() },
-    { method: "passkey", verb: "enable", methods: BOTH, flow: aPasswordFlow() },
-    { method: "password", verb: "disable", methods: PASSKEY_ONLY, flow: PASSKEY_FLOW },
-    { method: "passkey", verb: "disable", methods: PASSWORD_ONLY, flow: aPasswordFlow() },
+    { method: "password", verb: "enable", methods: BOTH },
+    { method: "passkey", verb: "enable", methods: BOTH },
+    { method: "password", verb: "disable", methods: PASSKEY_ONLY },
+    { method: "passkey", verb: "disable", methods: PASSWORD_ONLY },
   ])(
     "closes a dry run of $method $verb that changes nothing on a headline that says it is one",
-    async ({ method, verb, methods, flow }, { dir }) => {
-      await writeProject(dir, aProject(methods, flow));
+    async ({ method, verb, methods }, { dir }) => {
+      await writeProject(dir, aProject(methods));
 
       const result = await runCliForTest(commandText(dir, "sign-in", method, verb, "--dry-run"));
 

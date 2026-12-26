@@ -139,7 +139,7 @@ func TestSessionCookieNames(t *testing.T) {
 }
 
 // handedOffAttempt seeds a completed, handed-off attempt in project, the state
-// the flow engine leaves behind, and returns its handoff token.
+// a sign-in leaves behind, and returns its handoff token.
 func handedOffAttempt(t *testing.T, project *domain.Project, label string) string {
 	t.Helper()
 	attempt := &domain.AuthAttempt{ProjectID: project.ID, Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}

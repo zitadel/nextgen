@@ -58,6 +58,14 @@ func (h *Harness) NewSignInService(t testing.TB, root domain.RootAccount) servic
 		Variables:   h.EnsureVariableService(t),
 		Keys:        h.EnsureKeyService(t),
 		Turnstile:   service.NewTurnstileVerifier(provider.Client(), provider.URL),
-		Root:        root,
+
+		IDPConnections: h.EnsureIDPConnectionService(t),
+		HTTPClient:     h.EnsureHttpClient(t),
+
+		AuthRequests: service.NewSignInAuthRequests(
+			service.NewAuthRequestService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
+			h.EnsureClientDirectory(t), h.EnsureServiceDB(t), nil),
+		Requirements: h.newAuthenticationPolicy(t),
+		Root:         root,
 	})
 }

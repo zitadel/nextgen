@@ -11,10 +11,9 @@ const (
 	PrefixAuthRequest ResourcePrefix = "authreq"
 	// AuthRequestTTL is how long a request stays open: its binding cookie
 	// lives that long, and its row's expires_at is set that far ahead. It
-	// counts from the authorization endpoint, whatever the flow that answers
-	// the request does: the flow cookie is renewed on every step, the
-	// request is not, so a sign-in that takes longer cannot be answered and
-	// the client starts again (ADR 081, amendment of 2026-12-02). Nothing
+	// counts from the authorization endpoint, whatever the sign-in that answers
+	// the request does, so one that takes longer cannot be answered and the
+	// client starts again (ADR 081, amendment of 2026-12-02). Nothing
 	// deletes an expired row yet.
 	AuthRequestTTL = AuthAttemptTTL
 	// AuthCodeTTL is how long an authorization code can be redeemed.
@@ -67,7 +66,7 @@ func ErrAuthCodeNotIssued() Error {
 
 // AuthRequest is an authorization request the endpoint validated and stored
 // for the login to complete. It records the issuer and the deployment it was
-// resolved from, so the flow it opens reads the same release (ADR 081 §10).
+// resolved from, so the sign-in it opens reads the same release (ADR 081 §10).
 type AuthRequest struct {
 	ProjectID   string
 	ID          string
@@ -115,7 +114,7 @@ type AuthRequest struct {
 	SessionID     string
 	CodeExpiresAt *time.Time
 	// CorrelationID is the chain of requests the authorization request
-	// starts: the flow created for it and the redemption of its code join it
+	// starts: the sign-in that answers it and the redemption of its code join it
 	// (ADR 048, amendment of 2026-11-26). Empty for a request stored before
 	// chains.
 	CorrelationID string

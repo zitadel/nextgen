@@ -24,16 +24,16 @@ function titleOf(root: ParentNode): string {
 }
 
 describe("hydrating a server-rendered login", () => {
-  it("shows the step the server serves for a resumed flow id", async () => {
-    const globalProject = { projectId: "t0-0", proxyPath: "https://flow.test.invalid" };
+  it("shows the step the server serves for a sign-in it resumes", async () => {
+    const globalProject = { projectId: "t0-0", proxyPath: "https://auth.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = await commands.renderServerLogin({
       project: globalProject,
-      resumeFlowId: "flow_123",
+      resumeAttemptId: "att_123",
     });
     const rendered = host.querySelector(widgetTags.login);
-    expect(rendered?.getAttribute("resume-flow-id")).toBe("flow_123");
+    expect(rendered?.getAttribute("resume-attempt-id")).toBe("att_123");
 
     Object.assign(window, {
       _$HY: {
@@ -43,7 +43,7 @@ describe("hydrating a server-rendered login", () => {
       },
     });
     const dispose = hydrate(
-      () => <ZitadelLogin project={globalProject} resumeFlowId="flow_123" />,
+      () => <ZitadelLogin project={globalProject} resumeAttemptId="att_123" />,
       host,
     );
 
@@ -53,15 +53,15 @@ describe("hydrating a server-rendered login", () => {
     host.remove();
   });
 
-  it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
+  it("runs onLoginComplete for a login that finished before the callbacks attached", async () => {
     applyTerminalResume();
-    const globalProject = { projectId: "t2-0", proxyPath: "https://flow.test.invalid" };
+    const globalProject = { projectId: "t2-0", proxyPath: "https://auth.test.invalid" };
     const completed: unknown[] = [];
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = await commands.renderServerLogin({
       project: globalProject,
-      resumeFlowId: "flow_123",
+      resumeAttemptId: "att_123",
     });
 
     Object.assign(window, {
@@ -75,8 +75,8 @@ describe("hydrating a server-rendered login", () => {
       () => (
         <ZitadelLogin
           project={globalProject}
-          resumeFlowId="flow_123"
-          onFlowComplete={(detail) => {
+          resumeAttemptId="att_123"
+          onLoginComplete={(detail) => {
             completed.push(detail);
           }}
         />
@@ -91,7 +91,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step once hydrated", async () => {
-    const globalProject = { projectId: "t1-0", proxyPath: "https://flow.test.invalid" };
+    const globalProject = { projectId: "t1-0", proxyPath: "https://auth.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = await commands.renderServerLogin({
@@ -117,7 +117,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step on a client-only render", async () => {
-    const globalProject = { projectId: "t3-0", proxyPath: "https://flow.test.invalid" };
+    const globalProject = { projectId: "t3-0", proxyPath: "https://auth.test.invalid" };
     const { container, unmount } = render(() => (
       <ZitadelLogin project={globalProject} purpose="register" />
     ));

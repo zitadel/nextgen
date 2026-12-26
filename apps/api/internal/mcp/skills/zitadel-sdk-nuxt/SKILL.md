@@ -87,7 +87,7 @@ plugin and provides the business copy overlay as
 The typed Vue wrappers come from `@zitadel/sdk-nuxt/components`, so one package is enough.
 
 Login and logout pages bind the project handle from `useZitadelProject()` inside
-`<ClientOnly>`; navigation after each flow is driven by the URL props (there is
+`<ClientOnly>`; navigation after a sign-in is driven by the URL props (there is
 no `api-base` attribute):
 
 ```vue
@@ -118,7 +118,7 @@ export default defineEventHandler((event) => {
 });
 ```
 
-To guard a server route, call `ensureAuthenticated(event)` instead. It returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request`, `flow`, or a `flow_purpose` of `profiling`, `reauth` or `link_account` stays. An API route that should answer `401` keeps the `getAuth` check.
+To guard a server route, call `ensureAuthenticated(event)` instead. It returns the signed-in state, so `session` needs no null check. A signed-out visitor is redirected to `loginPath` (default: the `loginPath` of the middleware, else `/login`) with the page in `next`. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. A session that cannot be judged yet answers `503` and never redirects. `ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a sign-in pending through `auth_request` or `sign_in` stays. An API route that should answer `401` keeps the `getAuth` check.
 
 The other middleware options (`ignoredRoutes`, `audience`,
 `allowedAlgorithms`, `clockSkewMs`, the timeouts) go under `zitadel` too, and a
@@ -146,15 +146,15 @@ The widgets are plain custom elements, so each event is a DOM `CustomEvent` that
 
 | Widget event | Fires when | Detail | Widgets |
 | --- | --- | --- | --- |
-| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step }` | Login |
-| `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login |
-| `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login |
-| `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login |
-| `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login |
+| `zitadel-login-step` | The login shows a step, the first one included. | `{ step }` | Login |
+| `zitadel-login-input` | The visitor edits a field. | `{ name, value }` | Login |
+| `zitadel-login-complete` | The sign-in succeeded. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login |
+| `zitadel-login-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login |
+| `zitadel-login-error` | The sign-in failed. | `{ message }` | Login |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session |
 
 ```vue
-<zitadel-login :project="project" post-sign-in-url="/admin" @zitadel-flow-complete="track" />
+<zitadel-login :project="project" post-sign-in-url="/admin" @zitadel-login-complete="track" />
 ```
 
 ## Read these, don't guess
@@ -197,7 +197,7 @@ component attributes against the installed version rather than assuming.
   unknown, not signed out, and its `error` status means no answer yet, so never
   redirect to sign-in on `error` and keep no auth state of your own. A sign-out
   in place updates every component by itself: the hook shares the session with `signOut()` and the stock session and logout
-  components, so it shows their sign-out without another read. It does not read again on the flow-complete event,
+  components, so it shows their sign-out without another read. It does not read again on the `zitadel-login-complete` event,
   which fires before the sign-in is exchanged for the session cookie; an app
   that completes a sign-in in place and exchanges the handoff itself calls
   `refresh` once its exchange is done. It reads the project that

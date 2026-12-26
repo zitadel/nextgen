@@ -223,9 +223,9 @@ describe("branding eject", () => {
 
         const data = await app.deployData();
 
-        // The scaffold's schema, flow, password policy and sign-up policy,
+        // The scaffold's schema, password policy and sign-up policy,
         // plus the ejected branding.
-        expect(data.resources).toBe(5);
+        expect(data.resources).toBe(4);
       });
 
       it("re-deploys the same release once the design is published", async () => {

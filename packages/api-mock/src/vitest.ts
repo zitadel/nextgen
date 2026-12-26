@@ -1,5 +1,5 @@
 /**
- * Vitest fixtures that serve the mock Flow API to a node or jsdom suite through `msw/node`.
+ * Vitest fixtures that serve the mock API to a node or jsdom suite through `msw/node`.
  *
  * A spec imports `test` (or `it`) from here and reads the mock from its context:
  *
@@ -14,8 +14,8 @@
  * ```
  *
  * The `server` fixture starts once per file, and the `mock` fixture gives each test a fresh
- * handler set and clears every overlay, so no branding, provider, session or passkey offer from
- * one test reaches the next. Requests the mock does not serve are errors rather than reaching the
+ * handler set and clears every overlay, so no branding, project setting or session from one
+ * test reaches the next. Requests the mock does not serve are errors rather than reaching the
  * network. jsdom gives the suite a `location`, so a relative `proxyPath` resolves as it would in a
  * browser.
  */
@@ -25,10 +25,8 @@ import { test as base } from "vitest";
 import { clearBranding } from "./branding.js";
 import { setupMockHandlers, type MockHandle } from "./handlers.js";
 import { withSelfHandlers } from "./self-handlers.js";
-import { clearPasskey } from "./passkey.js";
-import { clearTerminalResume } from "./resumed-flow.js";
 import { clearSession } from "./session.js";
-import { clearSsoProviders } from "./sso-providers.js";
+import { clearSignInSettings, clearTerminalResume } from "./sign-in-settings.js";
 
 export type { MockHandle, SetupServer };
 
@@ -51,8 +49,7 @@ export interface MockFileFixtures {
  */
 function clearOverlays(): void {
   clearBranding();
-  clearSsoProviders();
-  clearPasskey();
+  clearSignInSettings();
   clearSession();
   clearTerminalResume();
 }

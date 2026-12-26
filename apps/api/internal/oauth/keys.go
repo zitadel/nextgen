@@ -46,7 +46,7 @@ func (s opServer) Keys(ctx context.Context, _ *op.Request[struct{}]) (_ *op.Resp
 	// keys is what names its request.api. Binding only after a non-empty set
 	// keeps a made-up project ID from writing an event for a project that
 	// does not exist.
-	audit.BindPublicRequest(ctx, projectID, "", "")
+	audit.BindPublicRequest(ctx, projectID, "")
 	response := op.NewResponse(jose.JSONWebKeySet{Keys: keys})
 	response.Header.Set("Cache-Control", fmt.Sprintf("public, max-age=%d", int(s.jwksMaxAge.Seconds())))
 	return response, nil

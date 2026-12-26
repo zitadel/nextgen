@@ -3,11 +3,15 @@ post:
   operationId: flowSignupChallengeConsumed
   summary: flow.signup_challenge.consumed
   description: |
-    A signup proof was spent before attempting user creation.
+    A login flow spent a sign-up proof before attempting user creation.
+
+    Retired: nothing sends this event any more. It stays in the API so
+    stored events still decode.
 
     The body is the event as `GET /events` returns it.
   tags:
     - Event Webhooks
+  deprecated: true
   security: []
   requestBody:
     required: true

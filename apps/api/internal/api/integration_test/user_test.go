@@ -192,7 +192,7 @@ func TestCreateUser(t *testing.T) {
 					// case like maxLength lived on `givenName`, which the
 					// minimal default no longer defines; that enforcement is
 					// covered at the domain layer in
-					// flow_field_validation_test.go.)
+					// sign_in_field_test.go.)
 					name: "missing required email property",
 					userjson: helpers.MustMarshal(t, map[string]any{
 						"schema": test_data.UserSchemaURL,

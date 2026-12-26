@@ -1,5 +1,5 @@
 import { chromium, type FullConfig, type Page, type Request } from "@playwright/test";
-import { flowField } from "@zitadel/testing/playwright";
+import { loginField } from "@zitadel/testing/playwright";
 
 /** How long `/login` must go with no request in flight and no navigation before the dev server counts as settled. */
 const QUIET_MS = 10_000;
@@ -28,7 +28,7 @@ export default async function warmUp(config: FullConfig): Promise<void> {
     const page = await browser.newPage({ baseURL });
     const activity = watchActivity(page);
     await page.goto("/login");
-    await flowField(page, "email", { label: /email/i }).waitFor({ timeout: BUDGET_MS });
+    await loginField(page, "email", { label: /email/i }).waitFor({ timeout: BUDGET_MS });
     await activity.quiet(started);
     await page.close();
     console.log(

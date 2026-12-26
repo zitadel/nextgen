@@ -24,8 +24,8 @@ type actorSlotKey struct{}
 type authorizationKey struct{}
 
 // ActorContext holds server-authoritative WHO/HOW dimensions for event emission (ADR 048 §5).
-// The login flow and the chain of a request are not part of it: they are in
-// the request's [middleware.Correlation], which both emission paths read.
+// The chain of a request is not part of it: it is in the request's
+// [middleware.Correlation], which both emission paths read.
 type ActorContext struct {
 	ProjectID      string
 	TeamID         *string
@@ -80,10 +80,9 @@ func ActorSlotFromContext(ctx context.Context) (*ActorContext, bool) {
 }
 
 // BindPublicRequest stamps project and session onto the actor slot so Path A
-// can emit request.api without a token (the login flow), and names the
-// request's login flow. No-op when projectID is empty or there is no slot.
-// Does not set Authenticated.
-func BindPublicRequest(ctx context.Context, projectID, flowID, sessionID string) {
+// can emit request.api without a token (the sign-in calls of a browser). No-op
+// when projectID is empty or there is no slot. Does not set Authenticated.
+func BindPublicRequest(ctx context.Context, projectID, sessionID string) {
 	if projectID == "" {
 		return
 	}
@@ -92,7 +91,6 @@ func BindPublicRequest(ctx context.Context, projectID, flowID, sessionID string)
 		return
 	}
 	slot.ProjectID = projectID
-	middleware.CorrelationFromContext(ctx).SetFlow(flowID)
 	if sessionID != "" {
 		id := sessionID
 		slot.SessionID = &id
@@ -135,17 +133,8 @@ func BindVisitor(ctx context.Context, ip, userAgent, origin string) {
 	slot.Visitor = &visitor
 }
 
-// BindFlow names the login flow of a request that names none itself: the
-// handoff exchange and the provider's callback, which reach their flow only
-// through the attempt. Every event the request writes from then on carries
-// it, on both paths. No-op when flowID is empty, outside a request, or when
-// the request already names a flow.
-func BindFlow(ctx context.Context, flowID string) {
-	middleware.CorrelationFromContext(ctx).JoinFlow(flowID)
-}
-
 // JoinCorrelation puts the request into the chain of a carrier it read: an
-// authorization request, a login flow, an auth attempt, an invitation or a
+// authorization request, an auth attempt, an invitation or a
 // claim challenge (ADR 048, amendment of 2026-11-26). Every event the request
 // writes from then on carries the chain, on both paths, so call it before the
 // first emit. The first carrier read decides: a request never changes chain.
@@ -287,11 +276,7 @@ func FromContext(ctx context.Context, eventType domain.EventType, category domai
 	ev.Fingerprint = ac.Fingerprint
 	ev.SessionID = ac.SessionID
 	ev.RequestID = ac.RequestID
-	correlation := middleware.CorrelationFromContext(ctx)
-	if flowID := correlation.Flow(); flowID != "" {
-		ev.FlowID = &flowID
-	}
-	if id := correlation.Chain(); id != "" {
+	if id := middleware.CorrelationFromContext(ctx).Chain(); id != "" {
 		ev.CorrelationID = &id
 	}
 	if authorization := AuthorizationFromContext(ctx); authorization != nil {

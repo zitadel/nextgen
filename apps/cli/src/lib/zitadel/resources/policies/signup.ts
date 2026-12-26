@@ -60,6 +60,16 @@ export class SignupPolicy extends Policy {
   }
 
   /**
+   * Whether the policy closes sign-up, so nobody can create an account for
+   * themselves.
+   *
+   * @returns True only when the file says so: left out, sign-up is open.
+   */
+  get closesSignUp(): boolean {
+    return "open" in this.config && this.config.open === false;
+  }
+
+  /**
    * The sign-up policy `project create` writes for a new project.
    *
    * @remarks

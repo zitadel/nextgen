@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	api "go.zitadel.com/zitadel/v5/api"
@@ -68,7 +67,7 @@ func exchangeForSessionCookie(t *testing.T, projectID, projectSecret, handoffTok
 // platformSessionCookie signs the user into the platform project by seeding a
 // handed-off attempt with a verified user factor and exchanging it for the
 // session cookie. For tests where the login mechanics are not the thing under
-// test; TestClaimHappyPath drives the real flow engine instead.
+// test; TestClaimHappyPath signs in for real instead.
 func platformSessionCookie(t *testing.T, userID string) *http.Cookie {
 	t.Helper()
 	return sessionCookieIn(t, harness.EnsurePlatformProject(t), userID)
@@ -101,10 +100,10 @@ func sessionCookieIn(t *testing.T, project *domain.Project, userID string) *http
 }
 
 // TestClaimHappyPath is the ticket's end-to-end leg: init → pending status →
-// a REAL flow-engine password login on the platform project → handoff exchange
+// a REAL password sign-in on the platform project → handoff exchange
 // for the session cookie → complete → completed status, so the claim/complete
-// session precondition (ADR 046 §2) is exercised against a session the flow
-// engine actually minted.
+// session precondition (ADR 046 §2) is exercised against a session a sign-in
+// actually minted.
 func TestClaimHappyPath(t *testing.T) {
 	t.Parallel()
 
@@ -156,53 +155,15 @@ func TestClaimHappyPath(t *testing.T) {
 		EncodedHash: domaintest.Hashed(t, encodedHash),
 	}))
 
-	// Real password login over the flow REST API (password_flow_test shape).
 	platClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, platClient, platform)
-
-	defResp, err := platClient.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(platform.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
-
 	deployPrimary(t, platform.ID)
-	createResp, err := platClient.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		Purpose: api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{ProjectID: api.ProjectID(platform.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
-	flowHeaders := createResp.(*api.FlowResponseHeaders)
-	flowID := flowHeaders.Response.ID
-	zflow := mustExtractZflow(t, flowHeaders.SetCookie)
+	page := visitorAt(platform.ID, primaryOriginForTests)
+	signedIn := page.verify(t, page.start(t, map[string]any{}).AttemptID.Value, map[string]any{"identifier": userEmail, "password": userPass})
+	require.Equal(t, api.SignInResponseStateDone, signedIn.State, helpers.MustMarshal(t, signedIn))
 
-	idResp, err := platClient.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
-		Action: "submit",
-		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
-			"email": jx.Raw(`"` + userEmail + `"`),
-		}),
-	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(platform.ID), FlowID: flowID})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
-	idOK := idResp.(*api.FlowResponseHeaders)
-	require.Equal(t, "password", idOK.Response.Step.Name)
-	zflow = mustExtractZflow(t, idOK.SetCookie)
-
-	pwResp, err := platClient.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
-		Action: "submit",
-		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
-			"x-auth-methods#password": jx.Raw(`"` + userPass + `"`),
-		}),
-	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(platform.ID), FlowID: flowID})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
-	pwOK := pwResp.(*api.FlowResponseHeaders)
-	require.Equal(t, "done", pwOK.Response.Step.Name)
-	handoffToken, hasToken := pwOK.Response.HandoffToken.Get()
-	require.True(t, hasToken, "expected handoff token after successful password login")
-
-	sessionCookie := exchangeForSessionCookie(t, platform.ID, platClient.Token(), handoffToken)
+	sessionCookie := exchangeForSessionCookie(t, platform.ID, platClient.Token(), signedIn.HandoffToken.Value)
 
 	client.SetSessionToken(sessionCookie.Value)
 	completeResp, err := client.CompleteProjectClaim(t.Context(),

@@ -34,7 +34,7 @@ export const ciExcludedFrameworkIds = [
 export const ciFrameworkIds = frameworkIds.filter((id) => !ciExcludedFrameworkIds.includes(id));
 
 /**
- * The runner's `--ci` set (fresh-app matrix, passkey preset, remote https).
+ * The runner's `--ci` set (fresh-app matrix, passkey-first login, remote https).
  * Each journey of it, `<variant>/<framework>`, is a turbo task of its own
  * (`journey:<id>` in e2e/package.json and e2e/turbo.json);
  * frameworks.test.mjs fails when the two disagree.
@@ -43,23 +43,23 @@ export function ciJourneyVariants({ matrix = "full" } = {}) {
   return [
     {
       id: "fresh-app",
-      preset: "",
+      first: "",
       remote: false,
       frameworkIds: matrix === "single" ? ["next"] : [...ciFrameworkIds],
     },
     {
       id: "passkey",
-      preset: "passkey-first",
+      first: "passkey",
       remote: false,
       frameworkIds: ["next"],
     },
     // The app's dev proxy against an https server that answers only to its
     // own name, as the hosted cloud does. React stands for the shared Vite
-    // proxy; passkey-first because the passkey ceremony depends most on the
-    // server seeing the app's origin.
+    // proxy; a passkey first because its ceremony depends most on the server
+    // seeing the app's origin.
     {
       id: "remote",
-      preset: "passkey-first",
+      first: "passkey",
       remote: true,
       frameworkIds: ["react"],
     },

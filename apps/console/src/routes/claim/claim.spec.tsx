@@ -19,7 +19,7 @@ import { server } from "@/test/msw";
  *
  * Same module-boundary mocks as `auth-guard.spec`: the auth module because the
  * screen branches on the session, the widget because `<zitadel-login>` drives
- * real flow requests on mount, which a jsdom spec neither needs nor supports.
+ * real sign-in calls on mount, which a jsdom spec neither needs nor supports.
  */
 const fetchSession = vi.fn();
 

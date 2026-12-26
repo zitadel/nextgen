@@ -6,10 +6,10 @@
 
 - **auth_attempts** — ephemeral state machine exposing the auth *primitives*: start an attempt, issue factor challenges, verify factor proofs, and mint handoff tokens. Lives in `api/` because it's a core protocol surface.
 - **OIDC adapter** — server-side handler for `/authorize` and `/token`. Stores OIDC request context in its own `auth_requests` table and drives `auth_attempts` internally. The auth_attempt has no OIDC-specific payload.
-- **flow engine** — orchestrates the *UI* around those primitives: which step renders when, which screen to show next, when to branch on policy. Does not hold primitives. See [`../flowengine/flow-engine.md`](../flowengine/flow-engine.md).
+- **sign-in calls** — `createSignIn`, `verifySignIn` and `createSignUp` answer what a person can do next, from the user schema and the policies of the release. They hold no primitives. See [ADR 103](../../adrs/103-sign-in-calls-for-an-app-drawn-login.md) and [ADR 104](../../adrs/104-sign-in-calls-from-a-browser.md).
 - **sessions** — durable post-auth container produced by a completed auth_attempt. Carries accumulated factors and `assurance_levels[]`. Detail in [`../flowengine/session-api.md`](../flowengine/session-api.md).
 
-A flow runs on top of auth_attempt primitives without collapsing the resource model. A flow decides *what screen to draw*; an auth_attempt decides *what primitive to offer and what proof to accept*; a session is the durable post-auth outcome. The `/flows/{flow_id}` handle is the flow's own `id` from the latest response — it is distinct from the stable underlying `session_id` and from `auth_attempt_id`, and it may change on pivot or pop.
+The sign-in calls run on top of auth_attempt primitives without collapsing the resource model. The page decides *what screen to draw*; the calls decide *what is left to do*; an auth_attempt decides *what proof to accept*; a session is the durable post-auth outcome. What continues a sign-in is the id of its auth_attempt.
 
 ## Pre-session concepts
 
@@ -50,7 +50,7 @@ POST   /auth_attempts/{id}/handoff                 # terminal: mint handoff_toke
 `POST /auth_attempts` accepts only the project context, the bootstrap challenge
 nonce, and an optional existing session for step-up. A step-up attempt inherits
 the session's verified factors, so it names the session with that session's own
-`session_token` as proof; a `session_id` alone is refused (`POST /flows` alike):
+`session_token` as proof; a `session_id` alone is refused:
 
 ```http
 POST /auth_attempts
@@ -63,7 +63,7 @@ POST /auth_attempts
 ```
 
 `handoff` always yields a `handoff_token`. Who calls it determines the next
-step: direct clients and the flow engine exchange it through `POST /sessions/exchange`,
+step: direct clients and a page in the browser exchange it through `POST /sessions/exchange`,
 while the OIDC adapter consumes it internally to mint an OAuth code.
 
 ### TTL — LOCKED at 15 minutes
@@ -120,7 +120,7 @@ DELETE /sessions/{id}                    # operator revoke (session.delete; idem
 POST   /sessions/query                   # operator list — cursor-paginated, structured filters
 ```
 
-`POST /sessions` is optional — it creates an anonymous shell (no user, no factors) for cases where a `session_id` must be pre-allocated before the user is known. Most clients skip this; the flow engine and direct `auth_attempts` callers create the session implicitly on first completion.
+`POST /sessions` is optional — it creates an anonymous shell (no user, no factors) for cases where a `session_id` must be pre-allocated before the user is known. Most clients skip this; the sign-in calls and direct `auth_attempts` callers create the session implicitly on first completion.
 
 Sessions carry `assurance_levels[]` — every assurance level the current factors
 satisfy. OIDC-specific `acr` and `amr` claims are projected by the OIDC adapter.
@@ -143,102 +143,63 @@ POST /auth_attempts
 
 The attempt proceeds normally (challenges → verify → handoff). On handoff, the session's `factors` and `assurance_levels[]` are updated in place.
 
-## Flow engine integration
+## How the sign-in calls use an attempt
 
-The flow engine is a separate concern from auth_attempts: it decides *which step renders* at each point. A flow step that says "collect password" internally invokes the auth_attempt **Go service layer** (the same code that backs the `POST /auth_attempts/{id}/challenges` HTTP endpoint) with `method: "password"` and presents the resulting challenge to the user. The submission invokes the service-layer equivalent of `POST /auth_attempts/{id}/challenges/{cid}/verify`. **The flow engine never makes HTTP round-trips to its own REST endpoints** — it calls the underlying Go service directly, the same pattern as the OIDC adapter.
+`createSignIn` creates an attempt, or names what a sign-in can start with. `verifySignIn` checks a proof on it: a call with a password invokes the auth_attempt **Go service layer**, the same code that backs `POST /auth_attempts/{id}/challenges` and its `verify`. The calls never make HTTP round-trips to the server's own endpoints, as the OIDC adapter does not.
 
-`auth_attempts` does not return an "available factors" menu for orchestration.
-Step selection remains flow/policy-driven; auth_attempts enforces validity of
-requested methods and proofs.
-
-Integration details and the full state machine of the UI orchestration layer live in [`../flowengine/flow-engine.md`](../flowengine/flow-engine.md).
+Which actions the answer lists comes from the user schema, the policies and what the person has enrolled. The auth_attempt enforces that each method and proof is valid.
 
 ## Sequence Diagrams
 
-Three of these flows share the same `auth_attempts` primitives. They differ in who drives the UI and what the terminal output is.
+Three of these paths share the same `auth_attempts` primitives. They differ in who drives the UI and what the terminal output is.
 
-### Path 1 — Web client via Flow Engine (embedded component + SSR handoff)
+### Path 1 — A login page on the sign-in calls (embedded component + SSR handoff)
 
-The browser loads a Zitadel-hosted login component (or an embedded lit element). The flow engine drives all UI decisions server-side. The customer's backend exchanges the final `handoff_token` for a session.
+The app's page loads the login component, which calls the API from the browser. The server answers what is left to do; the page draws it. The customer's backend exchanges the final `handoff_token` for a session. An app's server that draws its own pages makes the same calls with the project secret and gets the session at once, without a handoff.
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant Browser
-    participant Bootstrap as Bootstrap handler
-    participant FlowEngine as Flow Engine
+    participant SignIn as Sign-in calls
     participant AuthAttempts as auth_attempts svc
     participant SessionDB as Sessions (DB)
     participant CustomerBackend as Customer Backend
 
-    Note over FlowEngine,AuthAttempts: All FlowEngine→AuthAttempts calls are internal Go service calls,<br/>not HTTP. The REST endpoints (POST /auth_attempts/…) are the<br/>public surface for direct-API clients only (Path 2).
+    Note over SignIn,AuthAttempts: Internal Go service calls, not HTTP. The REST endpoints<br/>(POST /auth_attempts/…) are for direct-API clients (Path 2).
 
-    Note over Browser,CustomerBackend: Bootstrap
+    Browser->>SignIn: createSignIn { can: [...] } (Origin header)
+    SignIn->>AuthAttempts: svc.Create(...)
+    AuthAttempts-->>SignIn: attempt
+    SignIn-->>Browser: Set-Cookie: sealed attempt · { attempt_id, state: "in_progress", actions: [password, passkey], branding }
 
-    Browser->>Bootstrap: POST /bootstrap/challenge { project_id, client_type: "browser" }
-    Bootstrap-->>Browser: { challenge_nonce }
+    Note over Browser,CustomerBackend: Factor 1 — login name and password
 
-    Note over Browser,CustomerBackend: Optional — pre-allocate session before user is known
+    Browser->>SignIn: verifySignIn { identifier: "alice@acme.com", password: "…" }
+    SignIn->>AuthAttempts: svc.Verify(attempt, identifier, password)
+    AuthAttempts-->>SignIn: OK — factors written to the attempt
+    SignIn-->>Browser: { state: "in_progress", actions: [passkey], reason: "second_factor" }
 
-    Browser->>SessionDB: POST /sessions { project_id, user_agent }
-    SessionDB-->>Browser: { session_id, session_token, state: "building", assurance_levels: [] }
+    Note over Browser,CustomerBackend: Factor 2 — passkey (the authentication policy requires MFA)
 
-    Note over Browser,CustomerBackend: Start auth attempt (flow engine path)
-
-    Browser->>FlowEngine: POST /flows { project_id, challenge_nonce, session_id? }
-    FlowEngine->>AuthAttempts: svc.Create({ project_id, challenge_nonce, session_id? })
-    AuthAttempts-->>FlowEngine: { attempt_id }
-    FlowEngine->>AuthAttempts: svc.IssueChallenge(attempt_id, { method: "identifier" })
-    AuthAttempts-->>FlowEngine: { challenge_id, method: "identifier" }
-    FlowEngine-->>Browser: Set-Cookie: flow=<encrypted_state> · 200 { step: "identifier" }
-
-    Note over Browser,CustomerBackend: Factor 1 — identifier + password
-
-    Browser->>FlowEngine: POST /flows/{flow_id}/submit { login_name: "alice@acme.com" }
-    FlowEngine->>AuthAttempts: svc.VerifyChallenge(attempt_id, cid, { login_name: "alice@acme.com" })
-    AuthAttempts-->>FlowEngine: OK — identifier verified
-    FlowEngine->>AuthAttempts: svc.IssueChallenge(attempt_id, { method: "password" })
-    AuthAttempts-->>FlowEngine: { challenge_id, method: "password" }
-    FlowEngine-->>Browser: Set-Cookie: flow=<encrypted_state> · 200 { step: "password" }
-
-    Browser->>FlowEngine: POST /flows/{flow_id}/submit { password: "…" }
-    FlowEngine->>AuthAttempts: svc.VerifyChallenge(attempt_id, cid, { password: "…" })
-    AuthAttempts-->>FlowEngine: OK — factor written to auth_attempt
-    FlowEngine-->>Browser: Set-Cookie: flow=<encrypted_state> · 200 { step: "totp" }
-
-    Note over Browser,CustomerBackend: Factor 2 — TOTP (policy required MFA)
-
-    Browser->>FlowEngine: POST /flows/{flow_id}/submit { method: "totp" }
-    FlowEngine->>AuthAttempts: svc.IssueChallenge(attempt_id, { method: "totp" })
-    AuthAttempts-->>FlowEngine: { challenge_id, method: "totp" }
-    Browser->>FlowEngine: POST /flows/{flow_id}/submit { totp: { code: "123456" } }
-    FlowEngine->>AuthAttempts: svc.VerifyChallenge(attempt_id, cid, { totp: { code: "123456" } })
-    AuthAttempts-->>FlowEngine: OK — factor written, assurance_levels[] updated
-    FlowEngine->>AuthAttempts: svc.Handoff(attempt_id)
-    AuthAttempts-->>FlowEngine: { handoff_token, expires_at }
-    FlowEngine-->>Browser: Set-Cookie: flow=<cleared> · 200 { step: "complete", handoff_token: "…", expires_at: "…" }
+    Browser->>SignIn: verifySignIn { passkey: {…} }
+    SignIn->>AuthAttempts: svc.Verify(attempt, passkey)
+    AuthAttempts-->>SignIn: OK — requirements met
+    SignIn->>AuthAttempts: svc.Handoff(attempt)
+    AuthAttempts-->>SignIn: { handoff_token, expires_at }
+    SignIn-->>Browser: { state: "done", handoff_token: "…" }
 
     Browser->>CustomerBackend: POST /auth/callback { handoff_token }
     CustomerBackend->>SessionDB: POST /sessions/exchange { handoff_token } (sk_proj_ auth)
-    SessionDB-->>CustomerBackend: { session_id, session_token, assurance_levels: ["urn:nist:aal:1","urn:nist:aal:2"], factors: {…} }
-
-
-    Browser->>CustomerBackend: POST /auth/callback { handoff_token }
-    CustomerBackend->>SessionDB: POST /sessions/exchange { handoff_token } (sk_proj_ auth)
-    SessionDB-->>CustomerBackend: { session_id, session_token, assurance_levels: ["urn:nist:aal:1","urn:nist:aal:2"], factors: {…} }
+    SessionDB-->>CustomerBackend: { session_id, session_token, factors: {…} }
     CustomerBackend-->>Browser: Set-Cookie: session=… · 302 redirect to app
-
-    Note over Browser,CustomerBackend: Later — read session
-
-    CustomerBackend->>SessionDB: GET /sessions/{id} (Bearer session_token)
-    SessionDB-->>CustomerBackend: { assurance_levels: ["urn:nist:aal:1","urn:nist:aal:2"], factors: {…} }
 ```
 
 ---
 
 ### Path 2 — Direct API client (mobile app, CLI, backend service)
 
-The client owns all UI. It drives `auth_attempts` directly without a flow engine.
+The client owns all UI and picks each challenge itself. It drives `auth_attempts` directly, without the sign-in calls.
 
 ```mermaid
 sequenceDiagram
@@ -307,7 +268,7 @@ sequenceDiagram
     participant Browser
     participant RP as Relying Party
     participant OIDCAdapter as OIDC Adapter
-    participant FlowEngine as Flow Engine
+    participant SignIn as Sign-in calls
     participant AuthService as Auth Service (internal)
     participant DB as Database
 
@@ -322,23 +283,22 @@ sequenceDiagram
     OIDCAdapter-)DB: link attempt_id → auth_request_id
     OIDCAdapter-->>Browser: 302 → /login?attempt_id=… (hosted login UI)
 
-    Note over Browser,DB: Flow engine drives login (same as Path 1, steps omitted)
+    Note over Browser,DB: The login page signs the person in (same as Path 1, steps omitted)
 
-    Browser->>FlowEngine: POST /flows { attempt_id }
-    FlowEngine-->>Browser: { step: "identifier" }
-    Note right of Browser: … identifier → password → totp steps …
-    FlowEngine-->>Browser: { step: "complete" }
+    Browser->>SignIn: createSignIn { auth_request_id }
+    SignIn-->>Browser: { state: "in_progress", actions: [...] }
+    Note right of Browser: … login name, password, second factor …
 
-    Note over Browser,DB: Terminal — final submit triggers handoff internally
-    FlowEngine-)AuthService: mint_handoff(attempt_id) → handoff_token
-    AuthService--)FlowEngine: { handoff_token }
-    FlowEngine-)OIDCAdapter: exchange handoff_token (internal)
+    Note over Browser,DB: Terminal — the last proof triggers the handoff internally
+    SignIn-)AuthService: mint_handoff(attempt_id) → handoff_token
+    AuthService--)SignIn: { handoff_token }
+    SignIn-)OIDCAdapter: exchange handoff_token (internal)
     OIDCAdapter-)DB: SELECT auth_request WHERE attempt_id = …
     DB--)OIDCAdapter: { acr_values, redirect_uri, state, nonce, … }
     OIDCAdapter-)DB: SELECT assurance_levels FROM sessions WHERE id = … (verify assurance_levels[] ⊇ acr_values)
     DB--)OIDCAdapter: { assurance_levels: ["urn:nist:aal:1","urn:nist:aal:2"] } ✓
-    OIDCAdapter--)FlowEngine: { code, redirect_uri: "https://app.acme.com/callback?code=…&state=…" }
-    FlowEngine-->>Browser: 302 → https://app.acme.com/callback?code=…&state=…
+    OIDCAdapter--)SignIn: { code, redirect_uri: "https://app.acme.com/callback?code=…&state=…" }
+    SignIn-->>Browser: { state: "done", redirect_to: "https://app.acme.com/callback?code=…&state=…" }
 
     Note over Browser,DB: RP exchanges code for tokens
 
@@ -360,7 +320,7 @@ sequenceDiagram
     participant Browser
     participant RP as Relying Party
     participant OIDCAdapter as OIDC Adapter
-    participant FlowEngine as Flow Engine
+    participant SignIn as Sign-in calls
     participant AuthService as Auth Service (internal)
     participant DB as Database
 
@@ -379,29 +339,25 @@ sequenceDiagram
     OIDCAdapter-)DB: link attempt_id → auth_request_id
     OIDCAdapter-->>Browser: 302 → /login?attempt_id=… (step-up UI — identifier/password skipped)
 
-    Note over Browser,DB: Flow engine resolves acr_values from auth_request, renders only missing factor
+    Note over Browser,DB: The sign-in calls read acr_values from the auth_request and list only the missing factor
 
-    Browser->>FlowEngine: POST /flows { attempt_id }
-    Note right of FlowEngine: lookup auth_request via attempt_id → acr_values = aal:2<br/>policy_check: session has password, only totp missing
-    FlowEngine-->>Browser: { step: "totp" }
+    Browser->>SignIn: createSignIn { auth_request_id, continue_session }
+    Note right of SignIn: auth_request → acr_values = aal:2<br/>the session has a password, only totp is missing
+    SignIn-->>Browser: { state: "in_progress", actions: [totp] }
 
-    Browser->>FlowEngine: POST /flows/{flow_id}/submit { method: "totp" }
-    FlowEngine-)AuthService: issue_challenge(method: "totp")
-    AuthService--)FlowEngine: { challenge_id }
-    Browser->>FlowEngine: POST /flows/{flow_id}/submit { totp: { code: "123456" } }
-    FlowEngine-)AuthService: verify_challenge(challenge_id, totp: { code: "123456" })
+    Browser->>SignIn: verifySignIn { totp: { code: "123456" } }
+    SignIn-)AuthService: verify(attempt, totp)
     AuthService-)DB: write totp factor, recompute assurance_levels[]
     DB--)AuthService: assurance_levels: ["urn:nist:aal:1","urn:nist:aal:2"]
-    AuthService--)FlowEngine: OK
-    FlowEngine-->>Browser: { step: "complete" }
+    AuthService--)SignIn: OK
 
-    FlowEngine-)AuthService: mint_handoff(attempt_id) → handoff_token
-    AuthService--)FlowEngine: { handoff_token }
-    FlowEngine-)OIDCAdapter: exchange handoff_token (internal)
+    SignIn-)AuthService: mint_handoff(attempt_id) → handoff_token
+    AuthService--)SignIn: { handoff_token }
+    SignIn-)OIDCAdapter: exchange handoff_token (internal)
     OIDCAdapter-)DB: SELECT auth_request WHERE attempt_id = …
     OIDCAdapter-)DB: SELECT assurance_levels FROM sessions WHERE id = … → assurance_levels[] ⊇ aal:2 ✓
-    OIDCAdapter--)FlowEngine: { code, redirect_uri }
-    FlowEngine-->>Browser: 302 → https://app.acme.com/callback?code=…&state=…
+    OIDCAdapter--)SignIn: { code, redirect_uri }
+    SignIn-->>Browser: { state: "done", redirect_to: "https://app.acme.com/callback?code=…&state=…" }
 
     Browser->>RP: GET /callback?code=…
     RP->>OIDCAdapter: POST /token { code, … }
@@ -447,5 +403,5 @@ sequenceDiagram
 - [`credentials.md`](credentials.md) — bootstrap nonce, handoff token hardening
 - [`authz.md`](authz.md) — who can create an auth_attempt
 - [`conventions.md`](conventions.md#idempotency-shipped) — Category B retry semantics
-- [`../flowengine/flow-engine.md`](../flowengine/flow-engine.md) — UI orchestration on top of these primitives
+- [ADR 104](../../adrs/104-sign-in-calls-from-a-browser.md) — the sign-in calls on top of these primitives
 - [`../flowengine/session-api.md`](../flowengine/session-api.md) — durable sessions, ACR/AAL

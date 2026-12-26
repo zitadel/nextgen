@@ -132,7 +132,6 @@ func TestProjectService_Create(t *testing.T) {
 					},
 				)
 				statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any())
-				statements.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any())
 			},
 			expectedOrigins: make([]domain.Origin, 0),
 		},
@@ -158,7 +157,6 @@ func TestProjectService_Create(t *testing.T) {
 				statements.EXPECT().CreateSigningKey(gomock.Any(), gomock.Any()).Times(1)
 				statements.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any())
 				statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any())
-				statements.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any())
 			},
 			expectedOrigins: []domain.Origin{
 				{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview},
@@ -182,9 +180,8 @@ func TestProjectService_Create(t *testing.T) {
 				statements.EXPECT().CreateEncryptionKey(gomock.Any(), gomock.Any()).Times(4)
 				statements.EXPECT().CreateSigningKey(gomock.Any(), gomock.Any()).Times(1)
 				statements.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any())
-				// No schema/flow-definition seeding when seedDefaults is false.
+				// No schema seeding when seedDefaults is false.
 				statements.EXPECT().CreateJSONSchema(gomock.Any(), gomock.Any()).Times(0)
-				statements.EXPECT().CreateFlowDefinition(gomock.Any(), gomock.Any()).Times(0)
 			},
 			expectedOrigins: make([]domain.Origin, 0),
 		},

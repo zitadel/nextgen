@@ -62,7 +62,7 @@ func DesignatedDisplay(document []byte) []string {
 	return entries
 }
 
-// ErrSchemaDesignationInvalid reports an x-identifier / x-display designation
+// ErrSchemaDesignationInvalid reports an x-identifier, x-display or x-sign-up designation
 // the user meta-schema cannot check itself (ADR 058 §1–§2): the named
 // property must exist, be a leaf, and — for x-identifier — carry
 // project-scoped uniqueness; a schema that enables an auth method needing
@@ -76,16 +76,14 @@ func validateUserSchemaDesignations(schema map[string]any) error {
 	identifier, _ := schema[SchemaAnnotationIdentifier].(string)
 	hasIdentifier := identifier != ""
 
-	// Password verification is unreachable without a prior identifier (the
-	// flow state machine dispatches identifier before password), so enabling
-	// it without a designation is a schema error, not a runtime surprise.
+	// Password verification is unreachable without an identifier to find the
+	// user by, so enabling it without a designation is a schema error, not a
+	// runtime surprise.
 	// Passkey is deliberately NOT in this trigger: discoverable credentials
 	// identify the user through the assertion itself, so passkey-only (and
-	// API-managed) schemas legitimately designate nothing. A flow that picks
-	// the identifier-first passkey pattern instead is checked at the flow
-	// level, where the on_success manifest requires the identifier upstream.
+	// API-managed) schemas legitimately designate nothing.
 	// magic_link, otp and sso are enable-able in the meta-schema but not in
-	// this trigger yet: they are not wired in the flow engine, and ADR 058
+	// this trigger yet: no sign-in uses the first two, and ADR 058
 	// defers them ("magic link and OTP join password there when they
 	// arrive") — extend the trigger when those methods land.
 	if enabled, _ := maputil.GetNested[bool](schema, []string{SchemaAnnotationAuthMethods, "password", "enabled"}); enabled && !hasIdentifier {
@@ -102,15 +100,24 @@ func validateUserSchemaDesignations(schema map[string]any) error {
 		}
 	}
 
-	if display, ok := schema[SchemaAnnotationDisplay].([]any); ok {
-		for _, entry := range display {
-			path, ok := entry.(string)
-			if !ok || path == "" {
-				return fmt.Errorf("%w: %q entries must be non-empty property paths", ErrSchemaDesignationInvalid, SchemaAnnotationDisplay)
-			}
-			if _, err := designatedLeaf(schema, path, SchemaAnnotationDisplay); err != nil {
-				return err
-			}
+	for _, keyword := range []string{SchemaAnnotationDisplay, SchemaAnnotationSignUp} {
+		if err := validateDesignatedLeaves(schema, keyword); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateDesignatedLeaves checks a keyword that lists property paths.
+func validateDesignatedLeaves(schema map[string]any, keyword string) error {
+	entries, _ := schema[keyword].([]any)
+	for _, entry := range entries {
+		path, ok := entry.(string)
+		if !ok || path == "" {
+			return fmt.Errorf("%w: %q entries must be non-empty property paths", ErrSchemaDesignationInvalid, keyword)
+		}
+		if _, err := designatedLeaf(schema, path, keyword); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -177,9 +184,9 @@ func isObjectShaped(prop map[string]any) bool {
 // declaresScalarType reports whether a property schema locally proves its
 // values are non-null scalars via the `type` keyword: one scalar type name,
 // optionally in a union with "null" (the nullable idiom). Exactly one
-// non-null type is required, matching the flow resolver's reduction —
+// non-null type is required, matching how a login field is derived —
 // SchemaReader.JSONType rejects multi-type unions, so accepting one here
-// would designate an identifier no flow could ever render as a field. JSON
+// would designate an identifier no login could ever draw as a field. JSON
 // Schema keywords are conjunctive, so a local scalar type cannot be widened
 // by `$ref`, `allOf`, or any other keyword the property carries; without
 // the local proof the shape is indeterminate — an untyped property (or one

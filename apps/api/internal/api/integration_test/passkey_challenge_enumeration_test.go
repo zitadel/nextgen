@@ -5,13 +5,11 @@ package integration_test
 import (
 	"encoding/base64"
 	"encoding/json"
-	"maps"
+	"net"
 	"net/url"
-	"slices"
 	"testing"
 
 	"github.com/descope/virtualwebauthn"
-	"github.com/go-faster/jx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
@@ -79,183 +77,80 @@ func seedHolder(t *testing.T, project *domain.Project, team *domain.Team, discov
 	return h
 }
 
-// passkeyAfterIdentifierFlowDefinition mirrors the passkey-first preset's
-// alternative path: an email, then a password step that also offers a
-// passkey. A password leads to a step that offers a passkey as a second check.
-func passkeyAfterIdentifierFlowDefinition(userSchema string) api.FlowDefinition {
-	return api.FlowDefinition{
-		Name:       "passkey-after-identifier",
-		UserSchema: userSchema,
-		Purposes:   api.FlowDefinitionPurposes{"login": "identifier"},
-		Steps: []api.FlowDefinitionStep{
-			{
-				Name:   "identifier",
-				Fields: []string{"email"},
-				Actions: []api.StepAction{
-					{Name: "submit", Kind: api.StepActionKindSubmit, Primary: api.NewOptBool(true)},
-				},
-				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
-					"submit": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("password")},
-				}),
-			},
-			{
-				Name:   "password",
-				Fields: []string{"x-auth-methods#password"},
-				Actions: []api.StepAction{
-					{Name: "submit", Kind: api.StepActionKindSubmit, Primary: api.NewOptBool(true)},
-					{Name: "passkey", Kind: api.StepActionKindPasskey},
-				},
-				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
-					"submit":  api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("second")},
-					"passkey": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
-				}),
-			},
-			{
-				Name: "second",
-				Actions: []api.StepAction{
-					{Name: "passkey", Kind: api.StepActionKindPasskey, Primary: api.NewOptBool(true)},
-				},
-				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
-					"passkey": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
-				}),
-			},
-			{Name: "done", Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteShow)},
-		},
-	}
-}
-
-// enumFlow drives one flow of [passkeyAfterIdentifierFlowDefinition].
-type enumFlow struct {
+// enumAttempt is a sign-in through the auth attempt API, on a page at origin.
+type enumAttempt struct {
 	client *helpers.ApiClient
-	id     string
-	zflow  string
+	id     api.AttemptID
 	origin *url.URL
 }
 
-func startEnumFlow(t *testing.T, client *helpers.ApiClient, project *domain.Project, origin *url.URL) *enumFlow {
+func startEnumAttempt(t *testing.T, client *helpers.ApiClient, project *domain.Project, email string) enumAttempt {
 	t.Helper()
-	resp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		Purpose: api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
-	headers := resp.(*api.FlowResponseHeaders)
-	require.Equal(t, "identifier", headers.Response.Step.Name)
-	return &enumFlow{client: client, id: headers.Response.ID, zflow: mustExtractZflow(t, headers.SetCookie), origin: origin}
+	a := enumAttempt{client: client, id: newAttempt(t, client, project), origin: passkeyOrigin(t, harness.EnsureTestServer(t).URL)}
+	verifyAttemptProof(t, client, a.id, api.ChallengeMethodIdentifier, identifierProof(email))
+	return a
 }
 
-// submit posts the request and returns the flow's response: a 200, or a 400
-// that renders the step again with an error.
-func (f *enumFlow) submit(t *testing.T, req *api.FlowSubmitRequest) *api.FlowResponse {
+func (a enumAttempt) password(t *testing.T) {
 	t.Helper()
-	resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), f.zflow), req,
-		api.SubmitFlowStepParams{ProjectID: f.client.ProjectID(t), FlowID: f.id, Origin: api.NewOptURI(*f.origin)})
-	require.NoError(t, err)
-	switch r := resp.(type) {
-	case *api.FlowResponseHeaders:
-		f.zflow = mustExtractZflow(t, r.SetCookie)
-		return &r.Response
-	case *api.SubmitFlowStepBadRequestHeaders:
-		require.Equal(t, api.FlowResponseSubmitFlowStepBadRequest, r.Response.Type, helpers.MustMarshal(t, resp))
-		f.zflow = mustExtractZflow(t, r.SetCookie)
-		return &r.Response.FlowResponse
-	default:
-		t.Fatalf("unexpected flow response: %s", helpers.MustMarshal(t, resp))
-		return nil
-	}
-}
-
-func (f *enumFlow) identify(t *testing.T, email string) {
-	t.Helper()
-	resp := f.submit(t, &api.FlowSubmitRequest{
-		Action: "submit",
-		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"email": jx.Raw(`"` + email + `"`)}),
+	verifyAttemptProof(t, a.client, a.id, api.ChallengeMethodPassword, &api.VerifyChallengeRequest{
+		OneOf: api.NewPasswordProofVerifyChallengeRequestSum(api.PasswordProof{Password: enumPassword}),
 	})
-	require.Equal(t, "password", resp.Step.Name)
 }
 
-func (f *enumFlow) password(t *testing.T) {
+// issuePasskey asks for a passkey challenge.
+func (a enumAttempt) issuePasskey(t *testing.T) (api.ChallengeID, api.PasskeyChallengePayloadPublicKey) {
 	t.Helper()
-	resp := f.submit(t, &api.FlowSubmitRequest{
-		Action: "submit",
-		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"x-auth-methods#password": jx.Raw(`"` + enumPassword + `"`)}),
-	})
-	require.Equal(t, "second", resp.Step.Name)
-}
-
-// issuePasskey asks for the step's passkey challenge and returns its id and
-// the WebAuthn request options the browser would get.
-func (f *enumFlow) issuePasskey(t *testing.T) (string, map[string]any) {
-	t.Helper()
-	resp := f.submit(t, &api.FlowSubmitRequest{Action: "passkey"})
-	require.True(t, resp.Step.Challenge.Set, "expected a passkey challenge: %s", helpers.MustMarshal(t, resp))
-	challenge := resp.Step.Challenge.Value
-	challengeID, ok := challenge.ChallengeID.Get()
-	require.True(t, ok)
-	require.True(t, challenge.Options.Set)
-	raw, err := json.Marshal(challenge.Options.Value)
-	require.NoError(t, err)
-	var options map[string]any
-	require.NoError(t, json.Unmarshal(raw, &options))
-	return challengeID, options
-}
-
-// assertWith signs the challenge with h's authenticator and submits it.
-func (f *enumFlow) assertWith(t *testing.T, challengeID string, options map[string]any, h passkeyHolder) *api.FlowResponse {
-	t.Helper()
-	raw, err := json.Marshal(options)
-	require.NoError(t, err)
-	assertionOpts, err := virtualwebauthn.ParseAssertionOptions(string(raw))
-	require.NoError(t, err)
-	rp := virtualwebauthn.RelyingParty{ID: f.origin.Hostname(), Name: "Test", Origin: f.origin.String()}
-	assertion := virtualwebauthn.CreateAssertionResponse(rp, h.auth, h.cred, *assertionOpts)
-	var proof api.FlowSubmitRequestChallengeResponseProof
-	require.NoError(t, json.Unmarshal([]byte(assertion), &proof))
-	return f.submit(t, &api.FlowSubmitRequest{
-		Action: "passkey",
-		ChallengeResponse: api.NewOptFlowSubmitRequestChallengeResponse(api.FlowSubmitRequestChallengeResponse{
-			ChallengeID: api.NewOptString(challengeID),
-			Method:      api.NewOptString("passkey"),
-			Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(proof),
+	res, err := a.client.CreateAuthAttemptChallenge(t.Context(), &api.IssueChallengeRequest{
+		Method: api.ChallengeMethodPasskey,
+		PasskeyOptions: api.NewOptIssueChallengeRequestPasskeyOptions(api.IssueChallengeRequestPasskeyOptions{
+			RpID:      api.NewOptString(a.origin.Hostname()),
+			RpOrigins: []url.URL{*a.origin},
 		}),
-	})
+	}, api.CreateAuthAttemptChallengeParams{ProjectID: a.client.ProjectID(t), AttemptID: a.id})
+	require.NoError(t, err)
+	require.IsType(t, &api.ChallengeResponse{}, res, helpers.MustMarshal(t, res))
+	challenge := res.(*api.ChallengeResponse)
+	payload, ok := challenge.Payload.Get()
+	require.True(t, ok)
+	return challenge.ChallengeID, payload.PasskeyChallengePayload.PublicKey
 }
 
-func allowCredentialIDs(t *testing.T, options map[string]any) []string {
+// assertWith signs the challenge with h's authenticator and sends the proof.
+func (a enumAttempt) assertWith(t *testing.T, id api.ChallengeID, options api.PasskeyChallengePayloadPublicKey, h passkeyHolder) api.VerifyAuthAttemptChallengeRes {
 	t.Helper()
-	list, _ := options["allowCredentials"].([]any)
-	ids := make([]string, 0, len(list))
-	for _, item := range list {
-		descriptor, ok := item.(map[string]any)
-		require.True(t, ok)
-		id, _ := descriptor["id"].(string)
-		ids = append(ids, id)
+	challenge, err := base64.RawURLEncoding.DecodeString(options.Challenge)
+	require.NoError(t, err)
+	rp := virtualwebauthn.RelyingParty{ID: a.origin.Hostname(), Name: "Test", Origin: a.origin.String()}
+	assertion := virtualwebauthn.CreateAssertionResponse(rp, h.auth, h.cred, virtualwebauthn.AssertionOptions{
+		Challenge: challenge, RelyingPartyID: a.origin.Hostname(),
+	})
+	var passkey api.PasskeyProofPasskey
+	require.NoError(t, json.Unmarshal([]byte(assertion), &passkey.Assertion))
+	res, err := a.client.VerifyAuthAttemptChallenge(t.Context(), &api.VerifyChallengeRequest{
+		OneOf: api.NewPasskeyProofVerifyChallengeRequestSum(api.PasskeyProof{Passkey: passkey}),
+	}, api.VerifyAuthAttemptChallengeParams{ProjectID: a.client.ProjectID(t), AttemptID: a.id, ChallengeID: id})
+	require.NoError(t, err)
+	return res
+}
+
+func requireAttemptCompleted(t *testing.T, res api.VerifyAuthAttemptChallengeRes) {
+	t.Helper()
+	require.IsType(t, &api.AuthAttemptResponse{}, res, helpers.MustMarshal(t, res))
+	require.Equal(t, api.AuthAttemptResponseStateCompleted, res.(*api.AuthAttemptResponse).State)
+}
+
+func allowCredentialIDs(options api.PasskeyChallengePayloadPublicKey) []string {
+	ids := make([]string, 0, len(options.AllowedCredentials))
+	for _, credential := range options.AllowedCredentials {
+		ids = append(ids, credential.ID)
 	}
 	return ids
 }
 
-// shape is the challenge without its random value: what a caller can compare
-// between two users.
-func shape(t *testing.T, options map[string]any) map[string]any {
-	t.Helper()
-	out := maps.Clone(options)
-	delete(out, "challenge")
-	return out
-}
-
 func TestPasskeyChallengeListsCredentialsOnlyAfterACheck(t *testing.T) {
-	testServer := harness.EnsureTestServer(t)
 	project, team := attemptProject(t)
 	client := attemptClient(t, project)
-	origin := passkeyOrigin(t, testServer.URL)
-
-	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		FlowDefinition: passkeyAfterIdentifierFlowDefinition(defaultSchemaURL()),
-	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
-	deployPrimary(t, project.ID)
-
 	holder := seedPasskeyHolder(t, project, team)
 	other := seedPasskeyHolder(t, project, team)
 	withoutPasskey := passkeyHolder{id: "user_" + helpers.RandString(10), email: helpers.RandString(10) + "@example.com"}
@@ -263,63 +158,35 @@ func TestPasskeyChallengeListsCredentialsOnlyAfterACheck(t *testing.T) {
 	setAttemptPassword(t, project, withoutPasskey.id, enumPassword)
 
 	t.Run("identifier alone lists no credential ids, the same for every user", func(t *testing.T) {
-		withFlow := startEnumFlow(t, client, project, origin)
-		withFlow.identify(t, holder.email)
-		_, withOptions := withFlow.issuePasskey(t)
-
-		withoutFlow := startEnumFlow(t, client, project, origin)
-		withoutFlow.identify(t, withoutPasskey.email)
-		_, withoutOptions := withoutFlow.issuePasskey(t)
-
-		assert.Empty(t, allowCredentialIDs(t, withOptions), "a user with a passkey")
-		assert.Empty(t, allowCredentialIDs(t, withoutOptions), "a user without a passkey")
-		assert.Equal(t, shape(t, withoutOptions), shape(t, withOptions))
+		_, with := startEnumAttempt(t, client, project, holder.email).issuePasskey(t)
+		_, without := startEnumAttempt(t, client, project, withoutPasskey.email).issuePasskey(t)
+		assert.Empty(t, allowCredentialIDs(with), "a user with a passkey")
+		// All a caller can compare between two users but the random value.
+		with.Challenge, without.Challenge = "", ""
+		assert.Equal(t, without, with)
 	})
 
 	t.Run("identified user signs in with their own discoverable passkey", func(t *testing.T) {
-		flow := startEnumFlow(t, client, project, origin)
-		flow.identify(t, holder.email)
-		challengeID, options := flow.issuePasskey(t)
-
-		resp := flow.assertWith(t, challengeID, options, holder)
-		token, ok := resp.HandoffToken.Get()
-		require.True(t, ok, "expected a handoff token: %s", helpers.MustMarshal(t, resp))
-		require.NotEmpty(t, token)
+		attempt := startEnumAttempt(t, client, project, holder.email)
+		id, options := attempt.issuePasskey(t)
+		requireAttemptCompleted(t, attempt.assertWith(t, id, options, holder))
 	})
 
-	t.Run("another user's valid passkey fails and signs no one in", func(t *testing.T) {
-		flow := startEnumFlow(t, client, project, origin)
-		flow.identify(t, holder.email)
-		challengeID, options := flow.issuePasskey(t)
-
-		resp := flow.assertWith(t, challengeID, options, other)
-		_, handedOff := resp.HandoffToken.Get()
-		require.False(t, handedOff, "another user's passkey signed someone in: %s", helpers.MustMarshal(t, resp))
-		require.Equal(t, "password", resp.Step.Name, "the flow stays on the step")
-		rejected, _ := resp.Step.Error.Get()
-
-		// An invalid passkey of the identified user's own looks the same.
-		invalid := flow.assertWith(t, challengeID, options, passkeyHolder{
+	t.Run("another user's valid passkey fails like an invalid one", func(t *testing.T) {
+		attempt := startEnumAttempt(t, client, project, holder.email)
+		id, options := attempt.issuePasskey(t)
+		requireRejection(t, attempt.assertWith(t, id, options, other))
+		requireRejection(t, attempt.assertWith(t, id, options, passkeyHolder{
 			id: holder.id, auth: holder.auth, cred: virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2),
-		})
-		invalidErr, _ := invalid.Step.Error.Get()
-		require.NotEmpty(t, invalidErr)
-		require.Equal(t, invalidErr, rejected, "another user's passkey must fail like an invalid one")
+		}))
 	})
 
 	t.Run("after a completed password check the challenge lists the user's credential ids", func(t *testing.T) {
-		flow := startEnumFlow(t, client, project, origin)
-		flow.identify(t, holder.email)
-		flow.password(t)
-		challengeID, options := flow.issuePasskey(t)
-
-		ids := allowCredentialIDs(t, options)
-		assert.True(t, slices.Contains(ids, base64.RawURLEncoding.EncodeToString(holder.cred.ID)), "allowCredentials %v", ids)
-		assert.Len(t, ids, 1)
-
-		resp := flow.assertWith(t, challengeID, options, holder)
-		_, ok := resp.HandoffToken.Get()
-		require.True(t, ok, "expected a handoff token: %s", helpers.MustMarshal(t, resp))
+		attempt := startEnumAttempt(t, client, project, holder.email)
+		attempt.password(t)
+		id, options := attempt.issuePasskey(t)
+		assert.Equal(t, []string{base64.RawURLEncoding.EncodeToString(holder.cred.ID)}, allowCredentialIDs(options))
+		requireAttemptCompleted(t, attempt.assertWith(t, id, options, holder))
 	})
 
 	// A security key that is not discoverable answers only a challenge that
@@ -327,57 +194,16 @@ func TestPasskeyChallengeListsCredentialsOnlyAfterACheck(t *testing.T) {
 	// and works as the second check after the password.
 	t.Run("a non-discoverable key works only after a completed check", func(t *testing.T) {
 		key := seedSecurityKeyHolder(t, project, team)
+		attempt := startEnumAttempt(t, client, project, key.email)
+		id, options := attempt.issuePasskey(t)
+		requireRejection(t, attempt.assertWith(t, id, options, key))
 
-		before := startEnumFlow(t, client, project, origin)
-		before.identify(t, key.email)
-		challengeID, options := before.issuePasskey(t)
-		resp := before.assertWith(t, challengeID, options, key)
-		_, handedOff := resp.HandoffToken.Get()
-		require.False(t, handedOff, "a non-discoverable key signed in on the identifier alone: %s", helpers.MustMarshal(t, resp))
-		require.Equal(t, "password", resp.Step.Name)
-
-		after := startEnumFlow(t, client, project, origin)
-		after.identify(t, key.email)
-		after.password(t)
-		challengeID, options = after.issuePasskey(t)
-		require.Equal(t, []string{base64.RawURLEncoding.EncodeToString(key.cred.ID)}, allowCredentialIDs(t, options))
-		resp = after.assertWith(t, challengeID, options, key)
-		_, ok := resp.HandoffToken.Get()
-		require.True(t, ok, "expected a handoff token: %s", helpers.MustMarshal(t, resp))
+		attempt = startEnumAttempt(t, client, project, key.email)
+		attempt.password(t)
+		id, options = attempt.issuePasskey(t)
+		require.Equal(t, []string{base64.RawURLEncoding.EncodeToString(key.cred.ID)}, allowCredentialIDs(options))
+		requireAttemptCompleted(t, attempt.assertWith(t, id, options, key))
 	})
-}
-
-// The auth attempt API issues the same challenge as a flow.
-func TestAuthAttemptPasskeyChallengeListsCredentialsOnlyAfterACheck(t *testing.T) {
-	project, team := attemptProject(t)
-	client := attemptClient(t, project)
-	holder := seedPasskeyHolder(t, project, team)
-	origin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
-
-	issue := func(t *testing.T, attemptID api.AttemptID) []api.PasskeyChallengePayloadPublicKeyAllowedCredentialsItem {
-		t.Helper()
-		resp, err := client.CreateAuthAttemptChallenge(t.Context(), &api.IssueChallengeRequest{
-			Method: api.ChallengeMethodPasskey,
-			PasskeyOptions: api.NewOptIssueChallengeRequestPasskeyOptions(api.IssueChallengeRequestPasskeyOptions{
-				RpID:      api.NewOptString(origin.Hostname()),
-				RpOrigins: []url.URL{*origin},
-			}),
-		}, api.CreateAuthAttemptChallengeParams{ProjectID: client.ProjectID(t), AttemptID: attemptID})
-		require.NoError(t, err)
-		require.IsType(t, &api.ChallengeResponse{}, resp, helpers.MustMarshal(t, resp))
-		payload, ok := resp.(*api.ChallengeResponse).Payload.Get()
-		require.True(t, ok)
-		return payload.PasskeyChallengePayload.PublicKey.AllowedCredentials
-	}
-
-	attemptID := newAttempt(t, client, project)
-	verifyAttemptProof(t, client, attemptID, api.ChallengeMethodIdentifier, identifierProof(holder.email))
-	assert.Empty(t, issue(t, attemptID), "identifier alone")
-
-	verifyAttemptProof(t, client, attemptID, api.ChallengeMethodPassword, &api.VerifyChallengeRequest{
-		OneOf: api.NewPasswordProofVerifyChallengeRequestSum(api.PasswordProof{Password: enumPassword}),
-	})
-	assert.Len(t, issue(t, attemptID), 1, "after a completed password check")
 }
 
 // A usernameless passkey proof names its user by a handle the client chose,
@@ -425,11 +251,19 @@ func TestAuthAttemptPasskeyProofWithMalformedUserHandleIsRejected(t *testing.T) 
 				OneOf: api.NewPasskeyProofVerifyChallengeRequestSum(api.PasskeyProof{Passkey: passkey}),
 			}, api.VerifyAuthAttemptChallengeParams{ProjectID: client.ProjectID(t), AttemptID: attemptID, ChallengeID: issued.ChallengeID})
 			require.NoError(t, err)
-			// Named 409 (att.proof_rejected) decodes as the operation's 409 type;
-			// the bug this pins answered a 500 instead.
-			rejected, ok := verified.(*api.VerifyAuthAttemptChallengeConflict)
-			require.True(t, ok, "expected a rejected proof, got %s", helpers.MustMarshal(t, verified))
-			require.Equal(t, api.ErrorCode("att.proof_rejected"), api.ErrorCode(rejected.Type), helpers.MustMarshal(t, rejected))
+			// The bug this pins answered a 500 instead.
+			requireRejection(t, verified)
 		})
 	}
+}
+
+// passkeyOrigin is the Origin a browser sends for the test server when it is
+// opened at localhost. WebAuthn takes no IP address as a relying-party id, so
+// a passkey test sends this rather than the server's 127.0.0.1 address.
+func passkeyOrigin(t *testing.T, serverURL string) *url.URL {
+	t.Helper()
+	u, err := url.Parse(serverURL)
+	require.NoError(t, err)
+	u.Host = net.JoinHostPort("localhost", u.Port())
+	return u
 }

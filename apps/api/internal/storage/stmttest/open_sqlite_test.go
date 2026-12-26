@@ -24,9 +24,6 @@ func init() {
 		func(ctx context.Context, pool dbtest.Pool, projectID, url string, objectType *string, createdAt time.Time) error {
 			return sqlite.InsertJSONSchemaAt(ctx, pool, projectID, url, objectType, createdAt)
 		},
-		func(ctx context.Context, pool dbtest.Pool, projectID, id, name string, createdAt time.Time) error {
-			return sqlite.InsertFlowDefinitionAt(ctx, pool, projectID, id, name, createdAt)
-		},
 		func(ctx context.Context, pool dbtest.Pool, projectID, id, userID, encodedHash string, createdAt time.Time) error {
 			return sqlite.InsertUserPasswordAt(ctx, pool, projectID, id, userID, encodedHash, createdAt)
 		},

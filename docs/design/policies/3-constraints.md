@@ -19,9 +19,7 @@ value of its setting:
 With no instance, or an empty `config`, `rules` is empty: nothing is
 enforced, so nothing is announced.
 
-The shape is the one the flow field's `validation` object already uses
-(`{ "min_length": 12, "max_length": 32 }`, an absent key meaning no rule),
-and a denial's `violations` uses it too. A client renders the hint before
+A denial's `violations` uses the same shape, an absent key meaning no rule. A client renders the hint before
 submit and the error after it from the same keys.
 
 ## The invariant
@@ -44,41 +42,31 @@ that sense; the first one brings a disclosure marker, required on every rule,
 and drops out of both `constraints` and the denial detail.
 
 Client-side validation is UX, never enforcement. The server re-checks
-everything: the flow engine's payload validation and the policy gate are the
-same check at different costs, deliberately.
+everything at the policy gate.
 
-## Delivery through the flow engine
+## Delivery through the sign-in calls
 
-For flows, the flow engine embeds constraints in the step it already sends;
-no new endpoint, and the client contract does not change:
+A sign-up answers the rules with the action that asks for the password; no
+new endpoint:
 
 ```json
-{ "min_length": 12, "max_length": 32 }
+{ "type": "password", "password_length": { "min": 12, "max": 32 } }
 ```
 
-On every step where the password is saved (registration, a reset), the
-`x-auth-methods#password` field's `validation` carries the project's
-`min_length`, and `max_length` as the lower of the policy's value and the
-domain cap of 64, so a form knows the cap even when no policy is set. Where
-the password is verified instead (a login), the field carries no length
-rules: a stored password that predates a stricter policy must still sign in.
-The field validator re-checks the rules on submit, counting the NFC-normalized
-candidate in code points, before the domain operation and the full policy
-evaluation run, so a candidate below the minimum is refused on the step that
-collects it. The flow engine reads the bounds through `flowengine.PasswordPolicy`
-(`service.PasswordPolicy.PasswordLengthBounds`) when it resolves a step's
-fields, at render and at submit. Whether the user chooses the password there
-is the `chooses` field of the purpose's entry in `passwordPurposes` (register
-and recovery choose, sign-in does not); the autocomplete token beside it only
-tells a password manager what the form asks for. What the bounds disclose is
-in [ADR 066](../../adrs/066-operation-policies.md#what-a-step-discloses).
+`createSignUp` without `attributes` says what the page has to ask for. Its
+`password` action carries the project's `min_length`, and `max_length` as the
+lower of the policy's value and the domain cap of 64, so a form knows the cap
+even when no policy is set. Where the password is verified instead (a
+sign-in), the action carries no length rules: a stored password that predates
+a stricter policy must still sign in. The bounds come from
+`service.PasswordPolicy.PasswordLengthBounds`. What the bounds disclose is in
+[ADR 066](../../adrs/066-operation-policies.md#what-a-step-discloses).
 
 ## The read endpoint (not built yet)
 
-For clients not driven by the flow engine, a custom login on the SDK or a
-self-service password change inside a customer application, the same
-projection needs a read endpoint, unauthenticated because the login form is
-pre-auth.
+For a password a person chooses outside a sign-up, such as a self-service
+change inside a customer application, the same projection needs a read
+endpoint.
 
 ```http
 GET /policies/password/constraints

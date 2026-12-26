@@ -106,18 +106,19 @@ function projectAttributes(props: {
 }
 
 /**
- * Renders the `<zitadel-login>` sign-in flow widget.
+ * Renders the `<zitadel-login>` sign-in widget.
  *
- * Use it on the page that signs visitors in. It starts a flow for the given purpose, or resumes
- * one, and renders every screen of it, so the app builds none of them. The component assigns the
+ * Use it on the page that signs visitors in. It starts a sign-in or a sign-up, or resumes one, and
+ * renders every screen of it, so the app builds none of them. The component assigns the
  * {@link ZitadelProject} handle as a property in the browser, writes the project coordinates as
  * attributes (so they are in server markup), and forwards the `zitadel-*` events of the widget to
  * the optional callbacks. The callbacks and the handle need the component to run in the browser,
- * inside a `clientEntry`. The `purpose` defaults to `login`.
+ * inside a `clientEntry`. Without a `purpose` the page's `purpose` query parameter decides, and
+ * then the sign-in screen opens.
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`.
+ * `zitadel-login-complete` and `zitadel-login-redirect` carry `waitUntil`.
  *
  * @param handle - The component's handle, whose props are {@link ZitadelLoginProps}.
  * @returns The render function.
@@ -138,6 +139,9 @@ export function ZitadelLogin(handle: Handle<ZitadelLoginProps>) {
     if (element) {
       assignGiven(element, {
         lang: props.lang,
+        steps: props.steps,
+        first: props.first,
+        offerPasskey: props.offerPasskey,
         variant: props.variant,
         theme: props.theme,
         suppressHeader: props.suppressHeader,
@@ -155,6 +159,9 @@ export function ZitadelLogin(handle: Handle<ZitadelLoginProps>) {
         {...projectAttributes(props)}
         {...serverOnly({
           lang: props.lang,
+          steps: props.steps,
+          first: props.first,
+          "offer-passkey": flagAttr(props.offerPasskey),
           variant: props.variant,
           theme: props.theme,
           "suppress-header": flagAttr(props.suppressHeader),
@@ -163,48 +170,47 @@ export function ZitadelLogin(handle: Handle<ZitadelLoginProps>) {
         })}
         project={onClient(props.project)}
         locales={onClient(props.locales)}
+        solveCaptcha={onClient(props.solveCaptcha)}
         purpose={props.purpose}
-        flow-name={props.flowName}
-        flow-purpose={props.flowPurpose}
         account-name={props.accountName}
-        team-id={props.teamId}
+        user-schema={props.userSchema}
         post-sign-in-url={props.postSignInUrl || undefined}
-        resume-flow-id={props.resumeFlowId || undefined}
+        resume-attempt-id={props.resumeAttemptId || undefined}
         mix={[
           ref((node: ZitadelLoginElement, signal) => {
             element = node;
             node.addEventListener(
-              "zitadel-flow-step",
+              "zitadel-login-step",
               (event) => {
-                withDetail(event, handle.props.onFlowStep);
+                withDetail(event, handle.props.onLoginStep);
               },
               { signal },
             );
             node.addEventListener(
-              "zitadel-flow-input",
+              "zitadel-login-input",
               (event) => {
-                withDetail(event, handle.props.onFlowInput);
+                withDetail(event, handle.props.onLoginInput);
               },
               { signal },
             );
             node.addEventListener(
-              "zitadel-flow-complete",
+              "zitadel-login-complete",
               (event) => {
-                withDetail(event, handle.props.onFlowComplete);
+                withDetail(event, handle.props.onLoginComplete);
               },
               { signal },
             );
             node.addEventListener(
-              "zitadel-flow-redirect",
+              "zitadel-login-redirect",
               (event) => {
-                withDetail(event, handle.props.onFlowRedirect);
+                withDetail(event, handle.props.onLoginRedirect);
               },
               { signal },
             );
             node.addEventListener(
-              "zitadel-flow-error",
+              "zitadel-login-error",
               (event) => {
-                withDetail(event, handle.props.onFlowError);
+                withDetail(event, handle.props.onLoginError);
               },
               { signal },
             );

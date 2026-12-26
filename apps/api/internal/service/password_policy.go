@@ -9,7 +9,6 @@ import (
 
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -64,11 +63,8 @@ func NewPasswordPolicy(gates *PolicyGates, verifier crypto.HashVerifier, pool St
 
 var _ PasswordGate = (*PasswordPolicy)(nil)
 
-var _ flowengine.PasswordPolicy = (*PasswordPolicy)(nil)
-
-// PasswordLengthBounds implements [flowengine.PasswordPolicy]: the length
-// bounds of the project's policy, which a flow step that asks for a new
-// password shows and checks before the gate does. Without a policy, or for a
+// PasswordLengthBounds are the length bounds of the project's policy, which a
+// page that asks for a new password shows. Without a policy, or for a
 // bound it leaves unset, the minimum is 0 and the maximum is the domain cap.
 // Like the gate, it fails closed when the policy cannot be read.
 func (p *PasswordPolicy) PasswordLengthBounds(ctx context.Context, projectID string) (minLength, maxLength int, err error) {

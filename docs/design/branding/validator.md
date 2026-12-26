@@ -13,13 +13,13 @@ The component runs no template validator. It parses and renders the template, an
 
 ## Structural validity (design)
 
-A template is structurally valid if, for every reachable step, required fields and gates have matching `<zl-*>` tags. The design is a static pass before render, with `{% mandatory_gates %}` patching gaps at runtime. Only the runtime half exists.
+A template is structurally valid if, for every reachable step, required fields have matching `<zl-*>` tags. The design is a static pass before render, with `{% mandatory_gates %}` patching gaps at runtime. Only the runtime half exists.
 
 ```mermaid
 flowchart TB
     T[Template string]
     T --> SEC["Security (XSS, CSP, filters)"]
-    T --> STR["Structural (fields, gates, atoms)"]
+    T --> STR["Structural (fields, atoms)"]
     SEC --> OK[Allowed to run]
     STR --> OK
 ```
@@ -30,7 +30,7 @@ flowchart TB
 |---|---|---|---|
 | XSS, auto-escape, banned filters (`raw`), CSP enforcement, DOMPurify sanitisation | **Security** | [`../flowengine/template-security.md`](../flowengine/template-security.md) | Server-side on save. Non-negotiable. |
 | `{% mandatory_gates %}` emitted, template parses | **Authoring** (shipped) | `@zitadel/config/template` | `zitadel plan` / `apply`. |
-| Required fields/gates present, one primary action, no unknown atoms | **Structural** (design) | Atom manifests + flow definition | Not built. |
+| Required fields present, one primary action, no unknown atoms | **Structural** (design) | Atom manifests + the login's steps | Not built. |
 
 Authoritative XSS/CSP rules live in `template-security.md`. This file is capability coverage only.
 
@@ -64,13 +64,12 @@ Manifests are the single source of truth for parts, slots, and what an atom bind
 
 ## Static validation (design)
 
-Given a flow definition (from the flow engine) and a template:
+Given the steps the login can show for a project's user schemas, and a template:
 
 1. Walk the Liquid AST, noting every `<zl-*>` tag with its bound `name=` or `action=` attribute and the surrounding control flow (`{% if step.name == "password" %}` scopes the element to one branch).
-2. For each step the flow can emit, project the template to the elements reachable in that branch.
+2. For each of those steps, project the template to the elements reachable in that branch.
 3. Against the projected set, assert:
    - Every required entry in `fields` has exactly one matching field atom (`<zl-field>`, `<zl-select>` or `<zl-checkbox>`) of that `name`.
-   - Every required entry in `gates` has exactly one matching `satisfies_gate` consumer.
    - Exactly one primary `<zl-button>` is reachable.
    - Every secondary entry in `actions` has at most one matching affordance.
    - A trailing `{% mandatory_gates %}` tag is present.
@@ -84,8 +83,6 @@ Shipped (`packages/components/src/orchestrator/mandatory-gates.ts`). `{% mandato
 
 - Any required `fields[*]` with no `<zl-field>`, `<zl-select>` or `<zl-checkbox>` of that name.
 - The step's primary action as a `<zl-button>`, if no primary button was rendered.
-
-It does not append gate consumers.
 
 On the `consent` step (`step.consent`) it also puts back the summary of what is asked, `<zl-consent>`, when the template rendered none. That one goes before the template's first `<zl-button>` and not at the marker, which the built-in templates place after the actions: nobody is asked to allow a client they are not shown. For the same reason, one the template did render shows the step's own client, hosts, API, warning and scopes, whatever the template set; the template's words stay.
 
@@ -112,5 +109,4 @@ No template validator runs in the component at paint time; it checks the brandin
 ## See also
 
 - [`templates.md`](templates.md)
-- [`../flowengine/flow-engine-nodes.md`](../flowengine/flow-engine-nodes.md)
 - [`../flowengine/template-security.md`](../flowengine/template-security.md)

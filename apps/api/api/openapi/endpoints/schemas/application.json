@@ -20,7 +20,7 @@
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_-]*$",
       "maxLength": 64,
-      "description": "Stable identifier of the application, unique within the project and\nfixed for its life. Flows and other documents reference it.\n",
+      "description": "Stable identifier of the application, unique within the project and\nfixed for its life. Other documents reference it.\n",
       "examples": [
         "shop"
       ]

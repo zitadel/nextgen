@@ -74,18 +74,8 @@ export class ProjectConfig {
   }
 
   /**
-   * The sign-in preset `project create` recorded; absent means password-first, the `project create`
-   * default.
-   *
-   * @returns The preset, or `undefined` when none was recorded.
-   */
-  get preset(): string | undefined {
-    return typeof this.data.preset === "string" ? this.data.preset : undefined;
-  }
-
-  /**
    * The use case `project create` recorded. It is guidance only, like the field itself:
-   * behaviour lives in the generated schema and flow files.
+   * behaviour lives in the generated schema file.
    *
    * @returns The use case, or `undefined` when none was recorded.
    */

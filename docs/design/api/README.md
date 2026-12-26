@@ -39,12 +39,12 @@ Individual decisions are marked inline in each doc:
 
 - [`../glossary.md`](../glossary.md) — canonical vocabulary.
 - [`../platform/`](../platform/README.md) — platform lifecycle: claim, configuration surface, setup-CLI secret storage, `npx zitadel push`.
-- [`../flowengine/`](../flowengine/README.md) — flow engine (UI orchestration), session API, user schema, bot detection.
+- [`../flowengine/`](../flowengine/README.md) — session API, bot detection, template security.
 
 ## Relationship to the other doc sets
 
 - **api/** is the protocol surface: what HTTP shapes exist, what each credential can do, how scope resolves.
-- **flowengine/** is the UI-orchestration layer that runs *on top of* the auth primitives in [`authn-and-auth-flows.md`](authn-and-auth-flows.md). Flows decide *which step renders when*; auth_attempts expose the primitives flows call into.
+- **The sign-in calls** ([ADR 103](../../adrs/103-sign-in-calls-for-an-app-drawn-login.md), [ADR 104](../../adrs/104-sign-in-calls-from-a-browser.md)) run *on top of* the auth primitives in [`authn-and-auth-flows.md`](authn-and-auth-flows.md). They answer what a person can do next; auth_attempts expose the primitives they call into.
 - **platform/** is the customer-lifecycle layer: how a project comes into being anonymously, how it attaches to a Team at claim, how `zitadel.json` configures it from source control.
 
 ## Draft API specs
@@ -55,8 +55,8 @@ for this design PR live in:
 - [`../platform/api/claim-api.yaml`](../platform/api/claim-api.yaml)
 - [`../platform/api/config-api.yaml`](../platform/api/config-api.yaml)
 
-The former flow-engine and session sketches were deleted once the shipped spec
-under `api/openapi/endpoints/{flow,sessions}/` became the contract of record.
+The former session sketch was deleted once the shipped spec under
+`api/openapi/endpoints/sessions/` became the contract of record.
 Design sketches for flat api_keys, imports, and capabilities are not yet written.
 Events are partially specified in [ADR 049](../../adrs/049-events-api-retention-export.md);
 OpenAPI sketch pending.

@@ -79,10 +79,8 @@ type Harness struct {
 
 	schemaService         dependency[*service.SchemaService]
 	sessionService        dependency[service.SessionService]
-	flowService           dependency[service.FlowService]
 	authAttemptService    dependency[service.AuthAttemptService]
 	projectService        dependency[service.ProjectService]
-	flowDefinitionService dependency[service.FlowDefinitionService]
 	userService           dependency[service.UserService]
 	teamService           dependency[*service.TeamService]
 	brandingService       dependency[*service.BrandingService]
@@ -99,7 +97,6 @@ type Harness struct {
 	invitationService     dependency[*service.InvitationService]
 
 	schemaStore     dependency[domain.JSONSchemaStore]
-	schemaResolver  dependency[*domain.JSONSchemaResolver]
 	schemaValidator dependency[*domain.SchemaValidator]
 
 	testData dependency[*test_data.TestData]

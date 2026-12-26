@@ -53,7 +53,7 @@ const reloadPollerScript = `<script>
  *
  * `@zitadel/api-mock`'s public dir is served statically so MSW finds
  * `mockServiceWorker.js` at the site root (the orchestrator stories mock the
- * Flow API through `msw-storybook-addon`).
+ * sign-in calls through `msw-storybook-addon`).
  */
 const config: StorybookConfig = {
   framework: "@storybook/web-components-vite",

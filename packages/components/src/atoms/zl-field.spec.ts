@@ -68,17 +68,6 @@ describe("<zl-field> aria wiring", () => {
     expect(field.formValue).toBe("autofilled@acme.com");
   });
 
-  it("normalises the auth-method credential name in the input testid", async () => {
-    const field = mount(
-      `<zl-field name="x-auth-methods#password" type="password" data-testid="zitadel-field-password"></zl-field>`,
-    );
-    await field.updateComplete;
-    const input = field.shadowRoot?.querySelector("input") as HTMLInputElement;
-    // The hook is method-named; the form key stays raw.
-    expect(input.getAttribute("data-testid")).toBe("zitadel-input-password");
-    expect(input.getAttribute("name")).toBe("x-auth-methods#password");
-  });
-
   it("labels the input and marks a required field", async () => {
     const field = mount(`<zl-field name="email" label="Email" required></zl-field>`);
     await field.updateComplete;

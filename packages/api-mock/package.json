@@ -55,8 +55,7 @@
     "@zitadel/config": "workspace:*",
     "cookie-parser": "catalog:",
     "express": "catalog:",
-    "tslib": "catalog:",
-    "xstate": "catalog:"
+    "tslib": "catalog:"
   },
   "peerDependencies": {
     "msw": "catalog:"

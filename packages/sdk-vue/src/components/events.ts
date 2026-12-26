@@ -1,8 +1,8 @@
 /**
  * Resolves the callback for one widget event, so a `.once` template listener keeps working.
  *
- * Vue compiles `@flow-complete="h"` to the `onFlowComplete` prop, which the component declares, but
- * it compiles `@flow-complete.once="h"` to `onFlowCompleteOnce` alone. That key is not a declared
+ * Vue compiles `@login-complete="h"` to the `onLoginComplete` prop, which the component declares, but
+ * it compiles `@login-complete.once="h"` to `onLoginCompleteOnce` alone. That key is not a declared
  * prop, so it arrives in `attrs` and nothing would ever read it: with an `emits` option Vue's own
  * `emit` resolved the suffix, and these components call the callback directly instead, to forward
  * what it returns to the detail's `waitUntil`. The returned lookup therefore falls back to the

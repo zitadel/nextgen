@@ -36,6 +36,6 @@ Required attributes:
 - `zitadel.source` — must be `"cli"`
 - `zitadel.default_user` — must be `true`
 
-## Login flow note
+## Signing in with a username
 
-Auth attempts resolve users by attribute name + value (e.g. `UserProof{AttributeName: "username", LoginName: "admin"}`). The flow definition used in your demo must collect **username** as the identifier field, not only email. Default scaffolded flows often use email; adjust the flow or add a username-based login flow for these users.
+Auth attempts resolve users by attribute name + value (e.g. `UserProof{AttributeName: "username", LoginName: "admin"}`). The login asks for the attribute the user schema names in `x-identifier`. The default schema names `email`: set it to `username` to sign these users in.

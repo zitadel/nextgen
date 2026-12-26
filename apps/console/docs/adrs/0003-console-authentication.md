@@ -21,9 +21,9 @@ the bearer and the secret is dropped."_ This ADR designs that login.
 
 The platform already has everything a console sign-in needs:
 
-- `<zitadel-login>` (the Lit orchestrator in `@zitadel/components`) runs the
-  flow API and, on a terminal `complete: "show"` step, exchanges its
-  `handoff_token` (`POST /sessions/exchange`) for the `__nextgen_session`
+- `<zitadel-login>` (the Lit orchestrator in `@zitadel/components`) calls
+  `createSignIn` and its two siblings and, once the person is signed in,
+  exchanges the `handoff_token` of the answer (`POST /sessions/exchange`) for the `__nextgen_session`
   HttpOnly cookie, then navigates to `post-sign-in-url`.
 - `@zitadel/sdk-react` wraps the widget as real React components
   (`ZitadelLogin`, …) for client-side SPAs — exactly what the console is.
@@ -155,9 +155,9 @@ does not change.
   > theme light and dark; `/login` passes the console's resolved theme to the
   > widget (`src/routes/login.tsx`).
 - **Full-page reload on sign-in.** The widget's document navigation reboots
-  the SPA with the cookie present. Accepted; an `onFlowComplete` +
+  the SPA with the cookie present. Accepted; an `onLoginComplete` +
   `router.navigate` in-SPA handoff is possible later.
-- **Identity project vs protected project.** The login flow runs against the
+- **Identity project vs protected project.** The login runs against the
   reserved platform project discovered through `runtime.json`, in
   development as in production (the `VITE_CONSOLE_PROJECT_ID` override was
   removed in #1345, as asked in #1300). Data calls may

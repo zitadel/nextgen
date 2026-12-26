@@ -256,29 +256,6 @@ func TestBrandingStatements_Create_DualWriteResourceScope(t *testing.T) {
 	})
 }
 
-func TestFlowDefinitionStatements_CreateDelete_DualWriteResourceScope(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
-		projectID := ensureProject(t, d.stmts)
-		flowID := "flowdef_" + uniqueSuffix(t)
-		require.NoError(t, d.stmts.CreateFlowDefinition(t.Context(), sampleFlowDefinition(projectID, flowID, "Default Login")))
-
-		scope, err := d.stmts.GetResourceScope(t.Context(), domain.ResourceKindFlowDefinition, flowID)
-		require.NoError(t, err)
-		assert.Equal(t, domain.ResourceKindFlowDefinition, scope.ResourceKind)
-		assert.Equal(t, projectID, scope.ProjectID)
-
-		otherProjectID := ensureProject(t, d.stmts)
-		require.NoError(t, d.stmts.DeleteFlowDefinitionByID(t.Context(), otherProjectID, flowID))
-		scope, err = d.stmts.GetResourceScope(t.Context(), domain.ResourceKindFlowDefinition, flowID)
-		require.NoError(t, err)
-		assert.Equal(t, projectID, scope.ProjectID)
-
-		require.NoError(t, d.stmts.DeleteFlowDefinitionByID(t.Context(), projectID, flowID))
-		_, err = d.stmts.GetResourceScope(t.Context(), domain.ResourceKindFlowDefinition, flowID)
-		assert.ErrorIs(t, err, new(database.NoRowFoundError))
-	})
-}
-
 func TestSessionStatements_CreateDelete_DualWriteResourceScope(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)

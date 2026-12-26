@@ -58,7 +58,7 @@ func (w *statusCapturingWriter) Flush() {
 }
 
 // WithRequestEventMiddleware enqueues Path A request.api events after the
-// handler when project_id is known (authenticated API, public login/flow, or
+// handler when project_id is known (authenticated API, public sign-in calls, or
 // POST /projects after the new id is stamped). Probes (livez, readyz) leave
 // project_id empty and are skipped.
 func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Handler {

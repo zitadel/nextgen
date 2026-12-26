@@ -22,15 +22,15 @@ func TestBundleValidationError(t *testing.T) {
 				Err:    domain.ErrJSONSchemaInvalid().WithMessage("bad schema"),
 			},
 			{
-				Kind:   domain.ReleasePointerKindFlowDefinition,
+				Kind:   domain.ReleasePointerKindIDP,
 				Index:  1,
-				Handle: "login",
-				Err:    domain.ErrFlowDefinitionInvalid("no purposes", nil),
+				Handle: "google",
+				Err:    domain.ErrIDPProtocolBlockMissing("oidc"),
 			},
 		},
 	}
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "schema[0]")
-	assert.Contains(t, err.Error(), "flow_definition[1]")
+	assert.Contains(t, err.Error(), "idp[1]")
 	assert.Len(t, err.Resources, 2)
 }

@@ -51,11 +51,6 @@ func TestListEvents_FilterPlans(t *testing.T) {
 			search: "SEARCH events USING INDEX idx_events_project_session_category (project_id=? AND session_id=? AND category=?",
 		},
 		{
-			name:   "one login flow",
-			filter: database.Equal(database.Col(domain.EventFieldFlowID), "flow_1"),
-			search: "SEARCH events USING INDEX idx_events_project_flow (project_id=? AND flow_id=?",
-		},
-		{
 			name:   "one chain",
 			filter: database.Equal(database.Col(domain.EventFieldCorrelationID), "chain_1"),
 			search: "SEARCH events USING INDEX idx_events_project_correlation (project_id=? AND correlation_id=?",

@@ -3,7 +3,6 @@ import { anOidcConnection, type ConfigDocuments } from "@tests/helpers/config";
 import {
   ACME,
   CONNECTION_PATH,
-  FLOW_PATH,
   SCHEMA_FILE,
   SCHEMA_PATH,
   aRequiringSchema,
@@ -17,8 +16,8 @@ describe("sso/impossible-auto-creation-data", () => {
       rule: "sso/impossible-auto-creation-data",
       severity: "warning",
       documents: agreeing(ACME, { schemas: { [SCHEMA_FILE]: aRequiringSchema() } }),
-      file: FLOW_PATH,
-      message: `step "identifier": "acme" creates users automatically, but a user of ${SCHEMA_PATH} must end up with "phone" and claim_mapping of ${CONNECTION_PATH} maps no claim to it`,
+      file: CONNECTION_PATH,
+      message: `"acme" creates users automatically, but a user of ${SCHEMA_PATH} must end up with "phone" and claim_mapping maps no claim to it`,
     },
   ] satisfies readonly {
     readonly rule: string;

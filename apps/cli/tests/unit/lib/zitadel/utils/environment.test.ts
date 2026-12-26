@@ -25,8 +25,8 @@ describe("environmentReferences", () => {
 
   it("merges both conventions and deduplicates", () => {
     const bundle = {
-      ".zitadel/flows/login.json": { gate: { secret_env: "CAPTCHA_SECRET" } },
-      ".zitadel/flows/register.json": {
+      ".zitadel/connections/acme.json": { gate: { secret_env: "CAPTCHA_SECRET" } },
+      ".zitadel/connections/google.json": {
         gate: { issuer: "${GATE_ISSUER}", secret_env: "GATE_SECRET" },
       },
       server: "${ZITADEL_API_BASE}",

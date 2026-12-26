@@ -1,4 +1,3 @@
-import { SyncStateError } from "@/lib/sync/errors";
 import { mkdir } from "node:fs/promises";
 import { runCommand } from "@tests/helpers/run-cli";
 import { join } from "node:path";
@@ -19,7 +18,7 @@ import { BrokenFilesError, type Change, DiskStore, Schemas, UserSchema } from "@
 import { answering, type Person } from "@tests/helpers/keyboard";
 import { recordLog } from "@tests/fixtures/log";
 import { aSchema, SCHEMA_FILE } from "@tests/helpers/sign-in-methods";
-import { aLoginFlow, anOidcConnection, aUserSchema } from "@tests/helpers/config";
+import { anOidcConnection, aUserSchema } from "@tests/helpers/config";
 import { it } from "@tests/fixtures";
 import {
   defaultSchema,
@@ -63,8 +62,7 @@ const CANCELLED = 130;
 const NEW_SCHEMA_FILE = ".zitadel/schemas/employees.json";
 
 /**
- * A Project whose only enabled method is passkey, with no flows to stop the
- * change.
+ * A Project whose only enabled method is passkey.
  *
  * @param dir - The directory to write the Project into.
  * @returns The Project's directory.
@@ -567,7 +565,7 @@ describe("SignInMethodCommand", () => {
       const cwd = await aPasskeyOnlyProject(dir);
       const read = await target(cwd);
       const talk = answering();
-      const unrelated = new Error("the flows are broken");
+      const unrelated = new Error("the disk is broken");
 
       const error = await rejectionOf(() => {
         return new ChangeWriter([], CONFIG).confirming(read, () => {
@@ -815,9 +813,7 @@ describe("readSchemaTarget", () => {
       expect(read).toMatchObject({ schema: { name: "employees" } });
     });
 
-    it("chooses the one whose objectType --schema names, as a flow's user_schema does", async ({
-      dir,
-    }) => {
+    it("chooses the one whose objectType --schema names", async ({ dir }) => {
       const cwd = await setUpProject(dir, {
         customers: { ...defaultSchema, objectType: "customer" },
         employees: { ...defaultSchema, objectType: "employee" },
@@ -935,18 +931,6 @@ describe("readSchemaTarget", () => {
   });
 
   describe("with no schema", () => {
-    it("refuses the Project before reading a state file it cannot read", async ({ dir }) => {
-      const cwd = await makeProject(dir);
-      await writeJson(cwd, ".zitadel/state.json", { resources: [] });
-
-      const error = await rejectionOf(() => {
-        return target(cwd);
-      });
-
-      expect(error).toBeInstanceOf(ZitadelError);
-      expect(error).toMatchObject({ code: "E_NOT_FOUND" });
-    });
-
     it("suggests creating the Project", async ({ dir }) => {
       const cwd = await makeProject(dir);
 
@@ -967,7 +951,6 @@ describe("readSchemaTarget", () => {
           remote: { kind: "schema-url", url: "https://schemas.test.invalid/remote.json" },
         },
       });
-      await writeJson(cwd, ".zitadel/state.json", { resources: [] });
 
       const error = await rejectionOf(() => {
         return target(cwd);
@@ -1109,28 +1092,9 @@ describe("readSchemaTarget", () => {
     });
   });
 
-  describe("with a state file", () => {
-    it("finds the flows that name the schema by the id it was published as", async ({ dir }) => {
-      const cwd = await makeProject(dir, {
-        schemas: { customers: { ...defaultSchema, $id: "https://a.test/customers.json" } },
-        flows: { login: aLoginFlow({ name: "login", userSchema: "sch_PUBLISHED" }) },
-      });
-      await writeJson(cwd, ".zitadel/state.json", {
-        resources: { ".zitadel/schemas/customers.json": { id: "sch_PUBLISHED" } },
-      });
-
-      const read = await target(cwd);
-
-      expect(read.config.flows.findForSchema(read.schema)).toEqual([
-        expect.objectContaining({ path: ".zitadel/flows/login.json" }),
-      ]);
-    });
-
+  describe("with one schema", () => {
     it("reads the configuration once", async ({ dir }) => {
       const cwd = await makeProject(dir, { schemas: { customers: defaultSchema } });
-      await writeJson(cwd, ".zitadel/state.json", {
-        resources: { ".zitadel/schemas/customers.json": { id: "sch_PUBLISHED" } },
-      });
       const reads = vi.spyOn(DiskStore.prototype, "read");
 
       await target(cwd);
@@ -1140,29 +1104,6 @@ describe("readSchemaTarget", () => {
           return kind === "schemas";
         }),
       ).toHaveLength(1);
-    });
-
-    it("ignores a malformed entry the state holds for another schema", async ({ dir }) => {
-      const cwd = await makeProject(dir, { schemas: { customers: defaultSchema } });
-      await writeJson(cwd, ".zitadel/state.json", {
-        resources: { ".zitadel/schemas/other.json": { id: 7 } },
-      });
-
-      const read = await target(cwd);
-
-      expect(read.schema.path).toBe(".zitadel/schemas/customers.json");
-    });
-
-    it("refuses one it cannot read rather than guess the schema's flows", async ({ dir }) => {
-      const cwd = await makeProject(dir, { schemas: { customers: defaultSchema } });
-      await writeJson(cwd, ".zitadel/state.json", { resources: [] });
-
-      const error = await rejectionOf(() => {
-        return target(cwd);
-      });
-
-      expect(error).toBeInstanceOf(SyncStateError);
-      expect(error).toMatchObject({ code: "E_VALIDATION" });
     });
   });
 });

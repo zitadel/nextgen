@@ -32,35 +32,18 @@ func newMockedReleaseService(t *testing.T) (service.ReleaseService, *servicemock
 		AnyTimes()
 	statementer.EXPECT().Statements().Return(statements).AnyTimes()
 	statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-	return service.NewReleaseService(service.NewPool(pool), nil, nil, nil, nil, nil, nil, nil, testBuiltinBases), statements
+	return service.NewReleaseService(service.NewPool(pool), nil, nil, nil, nil, nil, nil, testBuiltinBases), statements
 }
 
 // testBuiltinBases is the built-in schema namespace the release tests run
 // under: example.com rows are outside it, so pointers resolve as written.
 var testBuiltinBases = domain.NewBuiltinSchemaBases("https://schemas.test/builtin/v1", "https://schemas.test/builtin/v0")
 
-// loginFlow collects email, which human-user-v2.json dropped.
-func loginFlow() *domain.FlowDefinition {
-	return &domain.FlowDefinition{
-		ProjectID:  "proj_1",
-		ID:         "flowdef_1",
-		Name:       "default-login",
-		UserSchema: "human-user",
-		Purposes:   map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"},
-		Steps: []domain.FlowDefinitionStep{
-			{
-				Name:        "identify",
-				Fields:      []domain.Field{"email"},
-				Actions:     []domain.FlowStepAction{{Name: "submit", Kind: domain.FlowActionKindSubmit, Primary: true}},
-				Transitions: map[string]domain.FlowStepTransition{"submit": {Target: "done"}},
-			},
-			{Name: "done", Complete: new(domain.FlowStepCompleteRedirect)},
-		},
-	}
-}
+// schemaNamingGoogle signs its users in with the google connection.
+const schemaNamingGoogle = "https://example.com/human-user-google.json"
 
 // expectHandleReads stubs the per-kind revision reads that resolve a handle:
-// a schema by its objectType, a flow definition by its name, and branding by
+// a schema by its objectType, a connection by its slug, and branding by
 // nothing at all.
 func expectHandleReads(statements *servicemocks.MockAllStatements) {
 	statements.EXPECT().
@@ -74,18 +57,15 @@ func expectHandleReads(statements *servicemocks.MockAllStatements) {
 				"properties": {"email": {"type": "string", "format": "email", "x-unique": "team"}}}`),
 		}, nil).AnyTimes()
 	statements.EXPECT().
-		GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.com/human-user-v2.json").
+		GetJSONSchemaByID(gomock.Any(), "proj_1", schemaNamingGoogle).
 		Return(&domain.JSONSchema{
 			ProjectID:  "proj_1",
-			URL:        "https://example.com/human-user-v2.json",
+			URL:        schemaNamingGoogle,
 			ObjectType: new("human-user"),
 			Schema: []byte(`{"type": "object",
-				"x-auth-methods": {"password": {"enabled": true}},
+				"x-auth-methods": {"sso": {"enabled": true, "providers": ["google"]}},
 				"properties": {"name": {"type": "string"}}}`),
 		}, nil).AnyTimes()
-	statements.EXPECT().
-		GetFlowDefinitionByID(gomock.Any(), "proj_1", "flowdef_1").
-		Return(loginFlow(), nil).AnyTimes()
 	statements.EXPECT().
 		GetIDPConnectionRevision(gomock.Any(), "proj_1", "connrev_1").
 		Return(&domain.IDPConnection{ProjectID: "proj_1", ID: "idp_1", Slug: "google", RevisionID: "connrev_1",
@@ -100,7 +80,7 @@ func releaseInput() service.CreateReleaseInput {
 		ProjectID: "proj_1",
 		Pointers: []service.CreateReleasePointer{
 			{Kind: domain.ReleasePointerKindSchema, RevisionID: "https://example.com/human-user.json"},
-			{Kind: domain.ReleasePointerKindFlowDefinition, RevisionID: "flowdef_1"},
+			{Kind: domain.ReleasePointerKindIDP, RevisionID: "connrev_1"},
 			{Kind: domain.ReleasePointerKindBranding, RevisionID: "brnd_1"},
 		},
 		Message: new("initial import"),
@@ -132,7 +112,7 @@ func TestReleaseServiceCreateResolvesHandles(t *testing.T) {
 	// leads whatever order the caller sent.
 	assert.Equal(t, []domain.ReleasePointer{
 		{Kind: domain.ReleasePointerKindBranding, Handle: "default", RevisionID: "brnd_1"},
-		{Kind: domain.ReleasePointerKindFlowDefinition, Handle: "default-login", RevisionID: "flowdef_1"},
+		{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_1"},
 		{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: "https://example.com/human-user.json"},
 	}, result.Release.Pointers)
 }
@@ -248,13 +228,13 @@ func TestReleaseServiceCreateRejectsDeletedProject(t *testing.T) {
 func TestReleaseServiceCreateRejectsUnknownRevision(t *testing.T) {
 	svc, statements := newMockedReleaseService(t)
 	statements.EXPECT().
-		GetFlowDefinitionByID(gomock.Any(), "proj_1", "flowdef_gone").
+		GetJSONSchemaByID(gomock.Any(), "proj_1", "https://example.com/gone.json").
 		Return(nil, new(database.NoRowFoundError))
 
 	_, err := svc.Create(t.Context(), service.CreateReleaseInput{
 		ProjectID: "proj_1",
 		Pointers: []service.CreateReleasePointer{
-			{Kind: domain.ReleasePointerKindFlowDefinition, RevisionID: "flowdef_gone"},
+			{Kind: domain.ReleasePointerKindSchema, RevisionID: "https://example.com/gone.json"},
 		},
 	})
 	require.Error(t, err)
@@ -264,7 +244,7 @@ func TestReleaseServiceCreateRejectsUnknownRevision(t *testing.T) {
 	assert.Equal(t, domain.ErrReleaseRevisionNotFound(nil).Code, domErr.Code)
 	// The detail names the pointer, since a release pins many and the code
 	// alone does not say which one failed.
-	assert.Contains(t, domErr.Details, "flowdef_gone")
+	assert.Contains(t, domErr.Details, "https://example.com/gone.json")
 }
 
 // A schema registered by URL whose document was never parsed declares no
@@ -289,7 +269,7 @@ func TestReleaseServiceCreateRejectsSchemaWithoutObjectType(t *testing.T) {
 	assert.Equal(t, domain.ErrReleaseRevisionUnpinnable(nil).Code, domErr.Code)
 }
 
-func TestReleaseServiceCreateRejectsMissingUserSchema(t *testing.T) {
+func TestReleaseServiceCreateRejectsMissingConnection(t *testing.T) {
 	svc, statements := newMockedReleaseService(t)
 	expectHandleReads(statements)
 	statements.EXPECT().
@@ -299,7 +279,7 @@ func TestReleaseServiceCreateRejectsMissingUserSchema(t *testing.T) {
 	_, err := svc.Create(t.Context(), service.CreateReleaseInput{
 		ProjectID: "proj_1",
 		Pointers: []service.CreateReleasePointer{
-			{Kind: domain.ReleasePointerKindFlowDefinition, RevisionID: "flowdef_1"},
+			{Kind: domain.ReleasePointerKindSchema, RevisionID: schemaNamingGoogle},
 			{Kind: domain.ReleasePointerKindBranding, RevisionID: "brnd_1"},
 		},
 	})
@@ -317,7 +297,7 @@ func TestReleaseServiceCreateReturnsExistingWithoutValidating(t *testing.T) {
 
 	result, err := svc.Create(t.Context(), service.CreateReleaseInput{
 		ProjectID: "proj_1",
-		Pointers:  []service.CreateReleasePointer{{Kind: domain.ReleasePointerKindFlowDefinition, RevisionID: "flowdef_1"}},
+		Pointers:  []service.CreateReleasePointer{{Kind: domain.ReleasePointerKindSchema, RevisionID: schemaNamingGoogle}},
 	})
 	require.NoError(t, err)
 	assert.Same(t, existing, result.Release)
@@ -355,23 +335,6 @@ func TestReleaseServiceCreateRejectsUnknownIDPRevision(t *testing.T) {
 		Pointers:  []service.CreateReleasePointer{{Kind: domain.ReleasePointerKindIDP, RevisionID: "connrev_gone"}},
 	})
 	assert.ErrorIs(t, err, domain.ErrReleaseRevisionNotFound(nil))
-}
-
-func TestReleaseServiceCreateRejectsFlowNotFittingItsSchema(t *testing.T) {
-	svc, statements := newMockedReleaseService(t)
-	expectHandleReads(statements)
-	statements.EXPECT().
-		GetReleaseByContentHash(gomock.Any(), "proj_1", gomock.Any()).
-		Return(nil, new(database.NoRowFoundError))
-
-	_, err := svc.Create(t.Context(), service.CreateReleaseInput{
-		ProjectID: "proj_1",
-		Pointers: []service.CreateReleasePointer{
-			{Kind: domain.ReleasePointerKindFlowDefinition, RevisionID: "flowdef_1"},
-			{Kind: domain.ReleasePointerKindSchema, RevisionID: "https://example.com/human-user-v2.json"},
-		},
-	})
-	assert.ErrorIs(t, err, domain.ErrReleaseInvalid(nil, nil))
 }
 
 // Two revisions of one resource cannot both be pinned: the release would

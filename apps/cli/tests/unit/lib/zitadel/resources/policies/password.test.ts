@@ -119,7 +119,7 @@ describe("PasswordPolicy.withMinLength", () => {
   ])("keeps the same policy when %s", (_case, minLength) => {
     const edit = KEPT.withMinLength(minLength);
 
-    expect(edit).toEqual({ document: KEPT, changed: false, skipped: [] });
+    expect(edit).toEqual({ document: KEPT, changed: false });
   });
 
   it("keeps the same policy when none is asked of a policy without a minimum", () => {
@@ -127,7 +127,7 @@ describe("PasswordPolicy.withMinLength", () => {
 
     const edit = policy.withMinLength(null);
 
-    expect(edit).toEqual({ document: policy, changed: false, skipped: [] });
+    expect(edit).toEqual({ document: policy, changed: false });
   });
 
   it("drops the minimum for an explicit none, keeping the other settings", () => {

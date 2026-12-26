@@ -5,7 +5,6 @@
 
 import type { schemaConfigSchema } from "@zitadel/config/schemas";
 
-import type { ZitadelConfig } from "@/lib/zitadel/config";
 import type { ContractValue } from "@/lib/zitadel/resources/document";
 import type { UserSchema } from "@/lib/zitadel/resources/schemas/schema";
 
@@ -33,17 +32,15 @@ export type AuthMethodsValue = InlineSchemaValue["x-auth-methods"];
 export type PropertiesValue = NonNullable<InlineSchemaValue["properties"]>;
 
 /**
- * The ways a user can sign in that a flow can offer, in the order a schema
- * lists them.
+ * The ways a user can sign in, in the order a schema lists them.
  *
  * @remarks
- * The meta-schema accepts other methods, but nothing in a flow can use them
- * yet.
+ * The meta-schema accepts other methods, but no sign-in can use them yet.
  */
 export const SIGN_IN_METHODS = ["passkey", "password", "sso"] as const;
 
 /**
- * A way a user can sign in that a flow can offer.
+ * A way a user can sign in.
  */
 export type SignInMethod = (typeof SIGN_IN_METHODS)[number];
 
@@ -51,8 +48,7 @@ export type SignInMethod = (typeof SIGN_IN_METHODS)[number];
  * The methods switched on and off by a flag alone.
  *
  * @remarks
- * SSO is not one of them: a provider needs credentials, a connection file and
- * flow edits.
+ * SSO is not one of them: a provider needs credentials and a connection file.
  */
 export const TOGGLEABLE_METHODS = [
   "password",
@@ -71,19 +67,9 @@ export type ToggleableMethod = (typeof TOGGLEABLE_METHODS)[number];
 export type EnabledMethods = { readonly [M in ToggleableMethod]: boolean };
 
 /**
- * An edit to one user schema, and the configuration before and after it.
+ * An edit to one user schema.
  */
 export type SchemaEdit = {
-  /**
-   * The configuration the edit was made on.
-   */
-  readonly before: ZitadelConfig;
-
-  /**
-   * The configuration as the edit leaves it.
-   */
-  readonly after: ZitadelConfig;
-
   /**
    * The schema as it was.
    */

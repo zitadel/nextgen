@@ -572,7 +572,7 @@ func decodeCredentialID(s string) []byte {
 // `{"publicKey": ...}` envelope) that the browser passes to
 // navigator.credentials.get(). It reconstructs the options from the persisted
 // challenge fields rather than the discarded ceremony output (see
-// CreatePasskeyChallenge), so the flow engine and the auth-attempt REST API can
+// CreatePasskeyChallenge), so the sign-in calls and the auth-attempt REST API can
 // share one mapping.
 func BuildPasskeyRequestOptions(c *AuthChallengePasskey) ([]byte, error) {
 	challenge, err := base64.RawURLEncoding.DecodeString(c.Challenge)

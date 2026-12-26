@@ -9,7 +9,7 @@ users in through Zitadel.
 
 ## Main components
 
-- {@link ZitadelLogin} renders the sign-in (or register) flow. Use it on your login
+- {@link ZitadelLogin} renders the sign-in or sign-up screens. Use it on your login
   and register pages; `purpose` picks which.
 - {@link ZitadelLogout} renders a sign-out button that ends the session and then
   navigates. Use it wherever a bare "Sign out" action is enough.
@@ -34,10 +34,8 @@ component's JSX, not built at render time from a tag name. What happens where:
 
 - **Server-rendered markup.** The attribute-backed configuration is emitted into
   the HTML: `project-id`, `proxy-path`, `url`, `publishable-key`, and the
-  per-widget attributes such as `purpose`, `flow-name`, `resume-flow-id` and
-  `post-sign-out-url`. `flowPurpose`, `accountName` and `teamId` are written as the
-  `flow-purpose`, `account-name` and `team-id` attributes, and no attribute is written when one
-  is unset. Under Qwik Router the server markup is resumed rather
+  per-widget attributes such as `purpose`, `steps`, `account-name`, `user-schema`,
+  `resume-attempt-id` and `post-sign-out-url`. An unset option writes no attribute. Under Qwik Router the server markup is resumed rather
   than re-rendered, so these attributes are what the widget reads the moment it
   upgrades. The publishable key is safe to expose by design.
 - **Browser only.** The custom elements are defined when `@zitadel/components`
@@ -52,7 +50,7 @@ component's JSX, not built at render time from a tag name. What happens where:
   has to forward that path to the API.
 - **Events and the QRL callbacks.** Each `on...$` prop is a Qwik QRL. Qwik loads
   the handler the first time it is needed and runs it asynchronously, and the widgets
-  navigate right after `zitadel-flow-complete`, `zitadel-flow-redirect` and
+  navigate right after `zitadel-login-complete`, `zitadel-login-redirect` and
   `zitadel-signout` without waiting for it. Async work in a callback, such as a
   handoff-token exchange, can therefore be cut off when the page changes, and an
   event that fires before the wrapper attaches its listeners can be missed.

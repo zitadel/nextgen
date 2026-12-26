@@ -1,0 +1,19 @@
+title: SignInConnection
+type: object
+description: An identity provider the person can sign in with.
+required:
+  - slug
+  - name
+properties:
+  slug:
+    type: string
+    description: The connection's name in your project. Send it to start the sign-in.
+    example: google
+  name:
+    type: string
+    description: What to write on the button.
+    example: Google
+  template:
+    type: string
+    description: The template the connection was made from, to pick a logo.
+    example: google

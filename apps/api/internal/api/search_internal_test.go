@@ -283,12 +283,11 @@ func TestSearch_APersonsTokenSearchesTheTypesItsScopesCover(t *testing.T) {
 func TestSearchReadScopesAreTheListsOwn(t *testing.T) {
 	t.Parallel()
 	lists := map[domain.SearchResultType]string{
-		domain.SearchResultTypeUser:           "QueryUsers",
-		domain.SearchResultTypeTeam:           "QueryTeams",
-		domain.SearchResultTypeSchema:         "ListSchemas",
-		domain.SearchResultTypeFlowDefinition: "ListFlowDefinitions",
-		domain.SearchResultTypeIDP:            "QueryConnections",
-		domain.SearchResultTypeApplication:    "QueryApplications",
+		domain.SearchResultTypeUser:        "QueryUsers",
+		domain.SearchResultTypeTeam:        "QueryTeams",
+		domain.SearchResultTypeSchema:      "ListSchemas",
+		domain.SearchResultTypeIDP:         "QueryConnections",
+		domain.SearchResultTypeApplication: "QueryApplications",
 	}
 	spec := bundledOperations(t)
 	for _, resultType := range api.SearchResultTypeUser.AllValues() {

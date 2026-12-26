@@ -8,7 +8,6 @@ import (
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
-	"github.com/zitadel/nextgen/internal/storage/flowdefinition"
 )
 
 // Variables returns the set deploymentID froze. A deployment that was never
@@ -184,16 +183,6 @@ func releasePointerDocument(ctx context.Context, stmts AllStatements, projectID 
 			return nil, revisionReadError(err)
 		}
 		return schema.Schema, nil
-	case domain.ReleasePointerKindFlowDefinition:
-		definition, err := stmts.GetFlowDefinitionByID(ctx, projectID, pointer.RevisionID)
-		if err != nil {
-			return nil, revisionReadError(err)
-		}
-		raw, err := flowdefinition.Marshal(definition)
-		if err != nil {
-			return nil, domain.ErrInternal(err).WithMessage("failed to read a flow definition")
-		}
-		return raw, nil
 	case domain.ReleasePointerKindIDP:
 		connection, err := stmts.GetIDPConnectionRevision(ctx, projectID, pointer.RevisionID)
 		if err != nil {

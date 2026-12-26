@@ -7,10 +7,6 @@ type FieldBinding[T any] struct {
 	SQLName  string
 	Accessor func(*T) any
 	Coerce   func(any) (any, error)
-	// ParamCast is an optional Postgres type cast appended after bound
-	// placeholders for this column (e.g. "::myschema.my_enum"). Empty means
-	// no cast. Spanner ignores this field.
-	ParamCast string
 	// Nullable marks columns that can hold SQL NULL. Keyset compares over
 	// nullable columns need null-aware SQL, and ORDER BY states their NULL
 	// position explicitly (ASC NULLS FIRST / DESC NULLS LAST on every dialect).
@@ -60,11 +56,6 @@ func (s Schema[F, T]) binding(field F) FieldBinding[T] {
 // SQLName returns the SQL column name for col.
 func (s Schema[F, T]) SQLName(col Column[F]) string {
 	return s.binding(col.Field()).SQLName
-}
-
-// ParamCast returns the optional Postgres parameter cast for col.
-func (s Schema[F, T]) ParamCast(col Column[F]) string {
-	return s.binding(col.Field()).ParamCast
 }
 
 // SQLSuffix returns the SQL that closes col's inline-bound computed expression.

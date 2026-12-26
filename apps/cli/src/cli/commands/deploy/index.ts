@@ -15,7 +15,6 @@ import {
   abbreviate,
   deployMessage,
   MESSAGE_MAX_LENGTH,
-  type Lockout,
   messageTooLong,
   Publisher,
 } from "@/lib/publish";
@@ -453,16 +452,12 @@ export default class Deploy extends Telemetered(
    * @param lockouts - What the lockout check found.
    * @returns The question, or `undefined` when nobody is locked out.
    */
-  private async lockoutQuestion(lockouts: readonly Lockout[]): Promise<string | undefined> {
+  private async lockoutQuestion(lockouts: readonly string[]): Promise<string | undefined> {
     if (lockouts.length === 0) {
       return undefined;
     }
     for (const lockout of lockouts) {
-      warnings.report(
-        lockout.fix === undefined
-          ? lockout.message
-          : `${lockout.message}: ${this.suggest(lockout.fix)}`,
-      );
+      warnings.report(lockout);
     }
     return `Deploy to ${await this.projectOnServer()} even though the users above will not be able to sign in?`;
   }

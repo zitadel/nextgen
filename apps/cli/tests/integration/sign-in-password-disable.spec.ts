@@ -18,11 +18,6 @@ const SCHEMA = "default-human-user";
 const SCHEMA_FILE = ".zitadel/schemas/default-human-user.json";
 
 /**
- * The login flow that still asks for a password.
- */
-const FLOW_FILE = ".zitadel/flows/default-login.json";
-
-/**
  * A schema name no project holds, with an escape sequence in it.
  */
 const HOSTILE_SCHEMA = "no\u001b[31mpe";
@@ -44,33 +39,27 @@ const LEFT_WITH_NONE_WARNING =
 const WOULD_LEAVE_NONE_WARNING =
   "default-human-user would be left with no way to sign in. Its users can only be managed through the API.";
 
-/**
- * What the command warns when no login flow offers a method the schema enables.
- */
-const NO_ACTIVE_FLOW_WARNING =
-  "No login flow for default-human-user offers a method it enables, so nobody can sign in until one does.";
-
 describe("sign-in password disable", () => {
   describe("against an invalid server", () => {
     describe("that is not a zitadel api", () => {
-      it("refuses without reaching for the server", async () => {
+      it("still turns password off, because it never reaches for the server", async () => {
         const app = await aSetUpApp();
         platform.isNotZitadel();
 
         const result = await app.disableMethod("password");
 
-        expect(result).toFailWith("E_VALIDATION");
+        expect(result).toSucceed();
       });
     });
 
     describe("that is down", () => {
-      it("refuses without reaching for the server", async () => {
+      it("still turns password off, because it never reaches for the server", async () => {
         const app = await aSetUpApp();
         platform.isUnavailable();
 
         const result = await app.disableMethod("password");
 
-        expect(result).toFailWith("E_VALIDATION");
+        expect(result).toSucceed();
       });
     });
   });
@@ -87,6 +76,49 @@ describe("sign-in password disable", () => {
     });
 
     describe("--json", () => {
+      it("turns password off", async () => {
+        const app = await aSetUpApp();
+
+        const result = await app.disableMethod("password");
+
+        expect(JSON.parse(result.stdout)).toEqual({
+          cli_version: cliVersion.version,
+          command: "sign-in:password:disable",
+          source: "",
+          status: "ok",
+          data: {
+            schema: SCHEMA,
+            file: SCHEMA_FILE,
+            method: "password",
+            changed: [SCHEMA_FILE],
+            usable: ["passkey"],
+            notices: [],
+            title: "Disabled password for default-human-user",
+            next_args: [
+              ["deploy", "--dry-run", "--server", MOCK_SERVER_URL, "--cwd", app.path],
+              [
+                "deploy",
+                "--message",
+                "<what changed>",
+                "--server",
+                MOCK_SERVER_URL,
+                "--cwd",
+                app.path,
+              ],
+            ],
+            next_commands: [
+              expectedPublicCliCommand(
+                `deploy --dry-run --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
+              ),
+              expectedPublicCliCommand(
+                `deploy --message '<what changed>' --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
+              ),
+            ],
+          },
+          warnings: [],
+        });
+      });
+
       it("turns password off when it was the last way to sign in and --force was given", async () => {
         const app = await aSetUpApp();
         await app.signsInOnlyWith("password");
@@ -104,7 +136,6 @@ describe("sign-in password disable", () => {
             method: "password",
             changed: [SCHEMA_FILE],
             usable: [],
-            not_offered: [],
             notices: [{ severity: "warning", message: LEFT_WITH_NONE_WARNING }],
             title: "Disabled password for default-human-user",
             next_args: [
@@ -265,85 +296,6 @@ describe("sign-in password disable", () => {
         });
       });
 
-      describe("while a login flow still asks for a password", () => {
-        it("is refused, naming each step that does", async () => {
-          const app = await aSetUpApp();
-
-          const result = await app.disableMethod("password");
-
-          expect(JSON.parse(result.stdout)).toEqual({
-            status: "error",
-            cli_version: cliVersion.version,
-            command: "sign-in:password:disable",
-            source: "",
-            code: "E_VALIDATION",
-            message: `Disabling password in ${SCHEMA_FILE} would break a login flow that still uses it:\n  - ${FLOW_FILE}: step "password" collects password\n    Left with no field or sign-in method. Targeted by identifier.submit, register.user_already_exists.\n  - ${FLOW_FILE}: step "register-password" collects password\n    Left with no field or sign-in method. Targeted by register.submit.`,
-            hint: `Edit those steps first; login flows are not edited for you. From each step, remove its x-auth-methods#password field. If that leaves a step with no field or sign-in method, delete the step and retarget what points at it. ${expectedPublicCliCommand("deploy --dry-run")} checks the edited flow; then run the command again.`,
-            next_commands: [
-              expectedPublicCliCommand(
-                `deploy --dry-run --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
-              ),
-            ],
-            details: {
-              file: SCHEMA_FILE,
-              issues: [
-                {
-                  path: FLOW_FILE,
-                  rule: "schema/fields-resolve",
-                  message: 'step "password": "password" is not an enabled authentication method',
-                  step: "password",
-                },
-                {
-                  path: FLOW_FILE,
-                  rule: "schema/fields-resolve",
-                  message:
-                    'step "register-password": "password" is not an enabled authentication method',
-                  step: "register-password",
-                },
-              ],
-              steps: [
-                {
-                  path: FLOW_FILE,
-                  step: "password",
-                  keeps: [],
-                  entry_for: [],
-                  targeted_by: [
-                    { step: "identifier", transition: "submit" },
-                    { step: "register", transition: "user_already_exists" },
-                    { step: "register-password", transition: "user_already_exists" },
-                  ],
-                },
-                {
-                  path: FLOW_FILE,
-                  step: "register-password",
-                  keeps: [],
-                  entry_for: [],
-                  targeted_by: [{ step: "register", transition: "submit" }],
-                },
-              ],
-            },
-          });
-        });
-
-        it("leaves the project as it was", async () => {
-          const app = await aSetUpApp();
-          const files = await app.snapshot();
-
-          await app.disableMethod("password");
-
-          expect(await files.changes()).toMatchObject(NO_CHANGES);
-        });
-
-        it("leaves nothing to publish", async () => {
-          const app = await aSetUpApp();
-          const before = await app.publishData();
-
-          await app.disableMethod("password");
-
-          expect((await app.deployData()).content_hash).toBe(before.content_hash);
-        });
-      });
-
       describe("when password is already off", () => {
         it("succeeds, with nothing to disable", async () => {
           const app = await aSetUpApp();
@@ -362,13 +314,12 @@ describe("sign-in password disable", () => {
               method: "password",
               changed: [],
               usable: ["passkey"],
-              not_offered: [],
-              notices: [{ severity: "warning", message: NO_ACTIVE_FLOW_WARNING }],
+              notices: [],
               title: "Nothing to disable for default-human-user",
               next_args: [],
               next_commands: [],
             },
-            warnings: [NO_ACTIVE_FLOW_WARNING],
+            warnings: [],
           });
         });
 
@@ -401,7 +352,6 @@ describe("sign-in password disable", () => {
               method: "password",
               changed: [SCHEMA_FILE],
               usable: [],
-              not_offered: [],
               notices: [{ severity: "warning", message: WOULD_LEAVE_NONE_WARNING }],
               title: "Would disable password for default-human-user (dry run)",
               dry_run: true,
@@ -456,8 +406,7 @@ describe("sign-in password disable", () => {
               method: "password",
               changed: [],
               usable: ["passkey"],
-              not_offered: [],
-              notices: [{ severity: "warning", message: NO_ACTIVE_FLOW_WARNING }],
+              notices: [],
               title: "Nothing to disable for default-human-user (dry run)",
               dry_run: true,
               verb: "disable",
@@ -471,21 +420,42 @@ describe("sign-in password disable", () => {
                 ),
               ],
             },
-            warnings: [NO_ACTIVE_FLOW_WARNING],
+            warnings: [],
           });
+        });
+      });
+
+      describe("once deployed", () => {
+        it("publishes password as off", async () => {
+          const app = await aSetUpApp();
+
+          await app.disableMethod("password");
+
+          expect(await app.authMethodsOnceDeployed()).toHaveProperty("password", {
+            enabled: false,
+          });
+        });
+
+        it("keeps passkey on", async () => {
+          const app = await aSetUpApp();
+
+          await app.disableMethod("password");
+
+          expect(await app.authMethodsOnceDeployed()).toHaveProperty("passkey", { enabled: true });
+        });
+
+        it("leaves nothing left to deploy", async () => {
+          const app = await aSetUpApp();
+
+          await app.disableMethod("password");
+
+          const [first, again] = await app.releasesOfTwoDeploys();
+          expect(again).toBe(first);
         });
       });
     });
 
     describe("rendered for a terminal", () => {
-      it("says which flow step still asks for a password", async () => {
-        const app = await aSetUpApp();
-
-        const result = await app.disableMethodRendered("password");
-
-        expect(result).toSay('step "password"');
-      });
-
       it("says there was nothing to disable", async () => {
         const app = await aSetUpApp();
         await app.hasTurnedOffByHand("password");

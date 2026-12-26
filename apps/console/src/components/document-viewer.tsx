@@ -25,7 +25,7 @@ const ACCENT_TAB = "data-[state=active]:bg-accent";
  * button and the CLI hint beneath it.
  *
  * Read-only is the whole point of the panel rather than a limitation of it:
- * schemas and flow definitions are configuration edited through the CLI, never
+ * schemas and connections are configuration edited through the CLI, never
  * in the portal (decisions log D0b), so the screen's job is to show the
  * document an operator would edit and name the command that applies it.
  *

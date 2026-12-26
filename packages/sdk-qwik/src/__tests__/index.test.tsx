@@ -43,7 +43,7 @@ import {
   LogoutConfigHarness,
   SessionConfigHarness,
 } from "./config-parity-harness";
-import { PasswordToggleHarness, ResumeFlowIdHarness } from "./login-prop-harness";
+import { PasswordToggleHarness, ResumeAttemptIdHarness } from "./login-prop-harness";
 import { resume, serverMarkup } from "./resume-server-markup";
 import { UnsetPropHarness } from "./unset-prop-harness";
 import {
@@ -286,16 +286,16 @@ describe("ZitadelLogin", () => {
     expect(el!.lang).toBe("de");
   });
 
-  it("forwards resumeFlowId to the widget", async () => {
-    const host = await renderWidget(<ZitadelLogin project={project} resumeFlowId="flow_123" />);
+  it("forwards resumeAttemptId to the widget", async () => {
+    const host = await renderWidget(<ZitadelLogin project={project} resumeAttemptId="att_123" />);
     const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.resumeFlowId).toBe("flow_123");
+    expect(el!.resumeAttemptId).toBe("att_123");
   });
 
-  it("reads a null resumeFlowId as no handle", async () => {
-    const host = await renderWidget(<ZitadelLogin project={project} resumeFlowId={null} />);
+  it("reads a null resumeAttemptId as no handle", async () => {
+    const host = await renderWidget(<ZitadelLogin project={project} resumeAttemptId={null} />);
     const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
-    expect(el!.resumeFlowId).toBe("");
+    expect(el!.resumeAttemptId).toBe("");
   });
 
   it.each(Object.entries(ZITADEL_LOGIN_EVENT_HANDLERS))(
@@ -336,7 +336,7 @@ describe("ZitadelLogin", () => {
         project={{ projectId: "qr-1", proxyPath: "/__nextgen", url: "http://auth.test" }}
         purpose="register"
         postSignInUrl="/profile"
-        flowName="signup"
+        userSchema="customer"
         suppressHeader
         suppressPasswordToggle
       />,
@@ -349,7 +349,7 @@ describe("ZitadelLogin", () => {
         "url",
         "purpose",
         "post-sign-in-url",
-        "flow-name",
+        "user-schema",
         "suppress-header",
         "suppress-password-toggle",
       ]),
@@ -359,7 +359,7 @@ describe("ZitadelLogin", () => {
       url: "http://auth.test",
       purpose: "register",
       "post-sign-in-url": "/profile",
-      "flow-name": "signup",
+      "user-schema": "customer",
       "suppress-header": "",
       "suppress-password-toggle": "",
     });
@@ -387,13 +387,13 @@ describe("ZitadelLogin", () => {
       <ZitadelLogin
         projectId="t9-0"
         proxyPath=""
-        onFlowStep$={$((detail: object) => {
+        onLoginStep$={$((detail: object) => {
           received.push(detail as Record<string, unknown>);
         })}
       />,
     );
     const el = host.querySelector<ZitadelLoginElement>(widgetTags.login);
-    await dispatchUntilForwarded(el!, "zitadel-flow-step", { probe: 1 }, received);
+    await dispatchUntilForwarded(el!, "zitadel-login-step", { probe: 1 }, received);
     expect(el!.getAttribute("proxy-path")).toBe("/");
     expect(el!.proxyPath).toBe("/");
   });
@@ -584,13 +584,13 @@ describe("ZitadelSession", () => {
 });
 
 describe("hydrating a server-rendered login", () => {
-  it("shows the step the server serves for a resumed flow id", async () => {
-    const globalProject = { projectId: "t33-0", proxyPath: "https://flow.test.invalid" };
+  it("shows the step the server serves for a sign-in it resumes", async () => {
+    const globalProject = { projectId: "t33-0", proxyPath: "https://auth.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
-    host.innerHTML = await serverMarkup({ project: globalProject, resumeFlowId: "flow_123" });
+    host.innerHTML = await serverMarkup({ project: globalProject, resumeAttemptId: "att_123" });
     const rendered = host.querySelector(widgetTags.login);
-    expect(rendered?.getAttribute("resume-flow-id")).toBe("flow_123");
+    expect(rendered?.getAttribute("resume-attempt-id")).toBe("att_123");
 
     resume(host);
 
@@ -600,7 +600,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step once hydrated", async () => {
-    const globalProject = { projectId: "t32-0", proxyPath: "https://flow.test.invalid" };
+    const globalProject = { projectId: "t32-0", proxyPath: "https://auth.test.invalid" };
     const host = document.createElement("div");
     document.body.appendChild(host);
     host.innerHTML = await serverMarkup({ project: globalProject, purpose: "register" });
@@ -622,7 +622,7 @@ describe("a login with a keyed project handle", () => {
   it("shows the sign-in step for a project that carries a publishable key", async () => {
     const keyedProject = {
       projectId: "t30-0",
-      proxyPath: "https://flow.test.invalid",
+      proxyPath: "https://auth.test.invalid",
       publishableKey: "pk_test_123",
     };
     const host = await renderWidget(<ZitadelLogin project={keyedProject} />);
@@ -659,6 +659,9 @@ describe("unset props keep the element's defaults", () => {
     ["suppressHeader", false],
     ["lang", ""],
     ["suppressPasswordToggle", false],
+    ["steps", "two"],
+    ["first", "password"],
+    ["offerPasskey", false],
   ] as const)("ZitadelLogin keeps the default %s", async (prop, expected) => {
     const host = await renderWidget(<ZitadelLogin project={project} />);
     await macrotask();
@@ -700,6 +703,9 @@ describe("props that become unset restore the element's defaults", () => {
     ["suppressHeader", true, false],
     ["lang", "de", ""],
     ["suppressPasswordToggle", true, false],
+    ["steps", "one", "two"],
+    ["first", "passkey", "password"],
+    ["offerPasskey", true, false],
   ] as const)("ZitadelLogin restores the default %s", async (prop, given, expected) => {
     const value = createSignal<string | boolean | undefined>(given);
     const host = await renderWidget(<UnsetPropHarness widget="login" prop={prop} value={value} />);
@@ -736,14 +742,14 @@ describe("props that become unset restore the element's defaults", () => {
   });
 
   it("drops the handle when the prop goes from a value back to unset", async () => {
-    const handle = createSignal<string | undefined>("flow_123");
-    const host = await renderWidget(<ResumeFlowIdHarness handle={handle} />);
+    const handle = createSignal<string | undefined>("att_123");
+    const host = await renderWidget(<ResumeAttemptIdHarness handle={handle} />);
     const el = () => widgetIn(host, widgetTags.login);
-    await expect.poll(() => el().resumeFlowId).toBe("flow_123");
+    await expect.poll(() => el().resumeAttemptId).toBe("att_123");
 
     handle.value = undefined;
 
-    await expect.poll(() => el().resumeFlowId).toBe("");
+    await expect.poll(() => el().resumeAttemptId).toBe("");
   });
 });
 

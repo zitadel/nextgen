@@ -20,6 +20,25 @@ func (h *Handler) resolveRuntime(ctx context.Context, projectID, origin string) 
 	return service.WithRuntimeResolution(ctx, resolution), nil
 }
 
+// admitOrigin refuses a request Origin the project does not admit. When the
+// runtime resolver is unwired (unit tests), skip — same soft-skip as
+// resolveRuntime. Production always wires WithRuntimeResolver.
+//
+// It returns the project it read, nil when it read none.
+func (h *Handler) admitOrigin(ctx context.Context, projectID, origin string) (*domain.Project, error) {
+	if h.runtime == nil {
+		return nil, nil
+	}
+	project, err := h.projectService.Get(ctx, projectID, service.ProjectQueryOptions{})
+	if err != nil {
+		return nil, domain.ErrInternal(err)
+	}
+	if _, err = h.runtime.Gate(ctx, project, origin); err != nil {
+		return nil, err
+	}
+	return project, nil
+}
+
 // resolvePrimaryRuntime puts the project's newest primary deployment on the
 // context, ignoring the request's Origin.
 func (h *Handler) resolvePrimaryRuntime(ctx context.Context, projectID string) (context.Context, error) {
@@ -29,42 +48,6 @@ func (h *Handler) resolvePrimaryRuntime(ctx context.Context, projectID string) (
 	resolution, err := h.runtime.ResolvePrimary(ctx, projectID)
 	if err != nil {
 		return ctx, err
-	}
-	return service.WithRuntimeResolution(ctx, resolution), nil
-}
-
-// withSealedRuntime puts the sealed release back on the context and refuses
-// when it was revoked since create. No-op when nothing was sealed.
-func (h *Handler) withSealedRuntime(ctx context.Context, projectID, deploymentID, releaseID string) (context.Context, error) {
-	if releaseID == "" || h.releaseService == nil {
-		return ctx, nil
-	}
-	if deploymentID != "" && h.pool != nil {
-		dep, rel, err := h.pool.Statements().GetDeploymentWithRelease(ctx, projectID, deploymentID)
-		if err == nil && rel != nil && rel.ID == releaseID {
-			if rel.Revoked() {
-				return ctx, domain.ErrReleaseRevoked()
-			}
-			return service.WithRuntimeResolution(ctx, &service.RuntimeResolution{
-				Deployment: dep,
-				Release:    rel,
-			}), nil
-		}
-	}
-	release, err := h.releaseService.Get(ctx, projectID, releaseID)
-	if err != nil {
-		return ctx, err
-	}
-	if release.Revoked() {
-		return ctx, domain.ErrReleaseRevoked()
-	}
-	resolution := &service.RuntimeResolution{Release: release}
-	if deploymentID != "" && h.pool != nil {
-		dep, err := h.pool.Statements().GetDeploymentByID(ctx, projectID, deploymentID)
-		if err != nil {
-			return ctx, err
-		}
-		resolution.Deployment = dep
 	}
 	return service.WithRuntimeResolution(ctx, resolution), nil
 }

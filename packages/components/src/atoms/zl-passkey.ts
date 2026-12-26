@@ -82,7 +82,7 @@ const TIMEOUT_GRACE_MS = 1000;
  * pending UI entirely.
  *
  * The orchestrator listens for `zl-passkey-result` to auto-submit the
- * proof via `challenge_response` on the flow submit body.
+ * proof with the step.
  *
  * Two modes:
  * - `ceremony="authenticate"` → `navigator.credentials.get()` (login)

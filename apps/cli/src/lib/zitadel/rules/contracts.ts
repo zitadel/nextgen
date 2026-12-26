@@ -99,9 +99,6 @@ export const CONTRACT_RULES: readonly Rule[] = [
   documentRule("schema", (config) => {
     return config.schemas.all;
   }),
-  documentRule("flow", (config) => {
-    return config.flows.all;
-  }),
   documentRule("connection", (config) => {
     return config.connections.all;
   }),

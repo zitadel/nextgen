@@ -26,18 +26,18 @@ export interface ZitadelTestFixtures {
   seed: {
     user(input?: SeedUserInput): Promise<SeededUser>;
     users(count: number, template?: SeedUsersTemplate): Promise<SeededUser[]>;
-    /** Unused email+password for registration flows — creates nothing. */
+    /** Unused email+password for registration specs — creates nothing. */
     identity(): Identity;
-    /** Seeded user + headless real-flow login; password flows only. */
+    /** Seeded user + a real sign-in without a browser; password only. */
     session(input?: SeedSessionInput): Promise<MintedSession>;
   };
   /**
    * Start the test authenticated: a fresh user, a real session minted through
-   * the flow API, and its cookie injected into a dedicated browser context,
+   * the sign-in API, and its cookie injected into a dedicated browser context,
    * under the server's name ({@link browserSessionCookieName}) and under the
    * project's ({@link sessionCookieName}) for its `baseURL`, so it signs the
    * app in whichever cookie its proxy reads. The default `page`
-   * stays signed out for login-flow tests. Requires `use.baseURL` (every withZitadel
+   * stays signed out for login tests. Requires `use.baseURL` (every withZitadel
    * consumer sets it).
    */
   authenticatedPage: AuthenticatedPage;
@@ -70,7 +70,7 @@ export const test = base.extend<ZitadelTestFixtures, ZitadelWorkerFixtures>({
       // Wait, don't read-once: the supervisor's Playwright readiness URL is
       // the instance's /readyz, which answers as soon as the *server* and its
       // database are up — the handshake lands only after *bootstrap*
-      // (project, schema, flows) completes a moment later. Suites with an
+      // (project, schema) completes a moment later. Suites with an
       // `app` entry never see the gap (the app runner waits for the handshake
       // before the app reports ready), but in app-less mode the first worker
       // can get here first. Bootstrap after readiness is seconds at most, so
@@ -136,23 +136,23 @@ export { expect } from "@playwright/test";
 export { applyAppEnvTemplate, nextAppEnv, viteAppEnv } from "./app-env";
 export type { AppEnvTemplate } from "./app-env";
 export {
-  clickFlowAction,
-  fillFlowField,
-  flowAction,
-  flowField,
+  clickLoginAction,
+  fillLoginField,
+  loginAction,
+  loginField,
   loginWithPassword,
   loginWithPasskey,
   registerWithPassword,
   registerWithPasskey,
-} from "./flows";
+} from "./login";
 export type {
-  FlowActionOptions,
-  FlowFieldOptions,
+  LoginActionOptions,
   LoginCredentials,
+  LoginFieldOptions,
   PasswordRegistrationDetails,
   ProfileEntry,
   RegistrationDetails,
-} from "./flows";
+} from "./login";
 export { enableVirtualPasskey } from "./passkey";
 export type { VirtualPasskey } from "./passkey";
 export { withZitadel } from "./playwright-config";

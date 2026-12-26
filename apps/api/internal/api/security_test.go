@@ -95,8 +95,10 @@ func TestHandleOAuth2(t *testing.T) {
 	}
 
 	// Every operation of the runtime plane but the exchange of a handoff needs
-	// the project secret. On a server of the caller's own machine, the CLI
-	// opens an attempt on the platform project with the publishable key.
+	// the project secret, except that a login page makes the sign-in calls
+	// itself: there the publishable key counts as no credential. On a server of
+	// the caller's own machine, the CLI opens an attempt on the platform project
+	// with the publishable key.
 	localSignIn := []api.OperationName{
 		api.CreateAuthAttemptOperation,
 		api.CreateAuthAttemptChallengeOperation,
@@ -133,9 +135,12 @@ func TestHandleOAuth2(t *testing.T) {
 
 				operation := api.OperationName(row.op)
 				_, err := handler.HandleOAuth2(t.Context(), operation, api.OAuth2{Token: "raw-bearer"})
-				if operation == api.ExchangeHandoffOperation || tc.opens != nil && tc.opens(operation) {
+				switch {
+				case operation == api.ExchangeHandoffOperation || tc.opens != nil && tc.opens(operation):
 					require.NoError(t, err, operation)
-				} else {
+				case signInOperations[operation]:
+					require.ErrorIs(t, err, ogenerrors.ErrSkipServerSecurity, operation)
+				default:
 					require.ErrorIs(t, err, domain.ErrAuthUnauthorized(nil), operation)
 				}
 			}

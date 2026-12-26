@@ -11,9 +11,8 @@ module that compiles two things into one k6 binary:
   apply. Tags are bounded by construction: `op`, `lane`, and k6's `name`/`url`
   set to the operation id, never a path. A failed operation is counted on the
   module's `nextgen_errors` counter, tagged `op`, `lane`, `status_class` and
-  the error-details `code` (or `flow.step_error` for a step re-served with an
-  error key), so it appears in the summary as a classified error rather than
-  as a log line. The module reads its target from the k6 process environment,
+  the error-details `code`, so it appears in the summary as a classified error
+  rather than as a log line. The module reads its target from the k6 process environment,
   never from `__ENV`: the sweep passes it to the child process and runs k6
   with `--include-system-env-vars=false`, so the project secret shows up
   neither in a process listing nor to the script.

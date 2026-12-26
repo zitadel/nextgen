@@ -46,7 +46,6 @@
     "storybook": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:",
-    "xstate": "catalog:"
+    "vitest": "catalog:"
   }
 }

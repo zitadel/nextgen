@@ -1,9 +1,9 @@
 # Component Capability Map
 
 > **Status:** Design reference. The component columns name shipped atoms; rows marked *not built* have no atom yet.
-> **See also:** [Branding and Templates](README.md) · [Templates](templates.md) · [Step Response Shape](../flowengine/flow-engine-nodes.md) · [User Schema Integration](../flowengine/user-schema.md)
+> **See also:** [Branding and Templates](README.md) · [Templates](templates.md) · [the step's type](../../../packages/components/src/orchestrator/step.ts)
 
-This document maps flow-engine capabilities to frontend components for design
+This document maps what a login step can hold to frontend components for design
 and implementation planning. Schema field names describe the data being
 collected; they do not usually imply distinct visual components. Most fields are
 variants of the same input atom.
@@ -65,7 +65,7 @@ Supported field input types:
 
 ## Action Capabilities
 
-A runtime action's `kind` is one of `submit`, `passkey`, `passkey_register`, `navigate`, `back`. `back` is injected by the engine and cannot be declared in a flow definition. The bundled template picks the rendering from `primary` and the action's `name`:
+A runtime action's `kind` is one of `submit`, `passkey`, `passkey_register`, `navigate`, `back`. The component adds `back` itself wherever an earlier screen exists. The bundled template picks the rendering from `primary` and the action's `name`:
 
 | Action | Rendering | Design purpose |
 |---|---|---|
@@ -77,15 +77,15 @@ A runtime action's `kind` is one of `submit`, `passkey`, `passkey_register`, `na
 | Actions of kind `back` | No visible control. The browser's back gesture submits it | Return to the previous step. |
 | Any other secondary action | `zl-button` (`hierarchy="secondary"`) | Alternative paths, such as falling back from passkey to password. |
 
-## Gate And Supporting Capabilities
+## Supporting Capabilities
 
 | Capability | Component | Design purpose |
 |---|---|---|
-| `captcha` gate | *not built* | Bot-protection block. Should fit into forms without looking like a normal user-data field. |
-| `challenge` (passkey) | `zl-passkey` | Runs the WebAuthn ceremony for a pending challenge. Passkeys are modelled as a challenge on the step, not as a gate. |
+| Sign-up captcha | *no atom* | The built-in proof of work runs while the person fills in the form and shows nothing. A page that uses its own widget hands the token over through `solveCaptcha`. |
+| `challenge` (passkey) | `zl-passkey` | Runs the WebAuthn ceremony for a pending challenge. |
 | `sso_providers` | `zl-sso-providers` | Provider button group or list. Supports SSO-first or SSO-secondary layouts. |
-| `consent` | `zl-consent` | What an OAuth client asks the visitor to allow, on the step the server inserts before it answers a client that is not the project's own: who asks, the host the answer goes to, the API, and the scopes as choices in a section per access (view, create and change, delete) and staying connected apart (reading starts ticked), each section closed to one line that grants all of it and says how much of it is granted until the visitor opens it; for a client nobody registered, the host that vouches for its name, and a warning when the answer goes to the visitor's own device. The safety net puts it back when a template leaves it out, and puts what the step says (who asks, the hosts, the API, the warning and the choices) into every one a template renders. |
-| `messages` | *not built* | Informational or warning notices. The component passes an empty list today. |
+| `consent` | `zl-consent` | What an OAuth client asks the visitor to allow, on the step shown before the server answers a client that is not the project's own: who asks, the host the answer goes to, the API, and the scopes as choices in a section per access (view, create and change, delete) and staying connected apart (reading starts ticked), each section closed to one line that grants all of it and says how much of it is granted until the visitor opens it; for a client nobody registered, the host that vouches for its name, and a warning when the answer goes to the visitor's own device. The safety net puts it back when a template leaves it out, and puts what the step says (who asks, the hosts, the API, the warning and the choices) into every one a template renders. |
+| `messages` | `zl-alert` | Informational notices, such as why the login moved to another screen by itself. |
 | `errors` | `zl-alert` for step-level errors; the field atom's `error` attribute for field-level ones | Step-level or form-level errors. |
 | `texts.title_key` | Template heading | Screen title, rendered by the Liquid template into the card's `header` slot. |
 | `texts.description_key` | Template body copy | Supporting explanatory copy, rendered by the Liquid template. |

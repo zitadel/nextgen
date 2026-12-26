@@ -132,7 +132,7 @@ export class OAuthSettings extends ConfigDocument<OAuthSettingsValue> {
    */
   withEnabled(enabled: boolean): Edit<OAuthSettings> {
     if (this.enabled === enabled) {
-      return { document: this, changed: false, skipped: [] };
+      return { document: this, changed: false };
     }
     return {
       document: OAuthSettings.build(
@@ -140,7 +140,6 @@ export class OAuthSettings extends ConfigDocument<OAuthSettingsValue> {
         this.editedStatus,
       ),
       changed: true,
-      skipped: [],
     };
   }
 

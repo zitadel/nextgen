@@ -5,11 +5,11 @@ import ts from "typescript";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type {
-  ZitadelFlowCompleteDetail,
-  ZitadelFlowErrorDetail,
-  ZitadelFlowInputDetail,
-  ZitadelFlowRedirectDetail,
-  ZitadelFlowStepDetail,
+  ZitadelLoginCompleteDetail,
+  ZitadelLoginErrorDetail,
+  ZitadelLoginInputDetail,
+  ZitadelLoginRedirectDetail,
+  ZitadelLoginStepDetail,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
@@ -57,14 +57,14 @@ describe("@zitadel/sdk-tanstack-start/components exports", () => {
     expect(names.filter((name) => !sdkReactNames.includes(name))).toEqual([]);
     expect(names).toEqual(
       [
-        "ZitadelFlowBehavior",
-        "ZitadelFlowPurpose",
-        "ZitadelFlowStep",
-        "ZitadelFlowCompleteDetail",
-        "ZitadelFlowErrorDetail",
-        "ZitadelFlowInputDetail",
-        "ZitadelFlowRedirectDetail",
-        "ZitadelFlowStepDetail",
+        "ZitadelLoginBehavior",
+        "ZitadelSignInPurpose",
+        "ZitadelLoginStep",
+        "ZitadelLoginCompleteDetail",
+        "ZitadelLoginErrorDetail",
+        "ZitadelLoginInputDetail",
+        "ZitadelLoginRedirectDetail",
+        "ZitadelLoginStepDetail",
         "ZitadelLoginProps",
         "ZitadelLogoutProps",
         "ZitadelSessionProps",
@@ -87,11 +87,11 @@ describe("@zitadel/sdk-tanstack-start/components exports", () => {
   }, 120_000);
 
   it("exports the widget event details and props as @zitadel/sdk-react's", () => {
-    expectTypeOf<ZitadelFlowStepDetail>().toEqualTypeOf<sdkReact.ZitadelFlowStepDetail>();
-    expectTypeOf<ZitadelFlowInputDetail>().toEqualTypeOf<sdkReact.ZitadelFlowInputDetail>();
-    expectTypeOf<ZitadelFlowCompleteDetail>().toEqualTypeOf<sdkReact.ZitadelFlowCompleteDetail>();
-    expectTypeOf<ZitadelFlowRedirectDetail>().toEqualTypeOf<sdkReact.ZitadelFlowRedirectDetail>();
-    expectTypeOf<ZitadelFlowErrorDetail>().toEqualTypeOf<sdkReact.ZitadelFlowErrorDetail>();
+    expectTypeOf<ZitadelLoginStepDetail>().toEqualTypeOf<sdkReact.ZitadelLoginStepDetail>();
+    expectTypeOf<ZitadelLoginInputDetail>().toEqualTypeOf<sdkReact.ZitadelLoginInputDetail>();
+    expectTypeOf<ZitadelLoginCompleteDetail>().toEqualTypeOf<sdkReact.ZitadelLoginCompleteDetail>();
+    expectTypeOf<ZitadelLoginRedirectDetail>().toEqualTypeOf<sdkReact.ZitadelLoginRedirectDetail>();
+    expectTypeOf<ZitadelLoginErrorDetail>().toEqualTypeOf<sdkReact.ZitadelLoginErrorDetail>();
     expectTypeOf<ZitadelSignoutDetail>().toEqualTypeOf<sdkReact.ZitadelSignoutDetail>();
     expectTypeOf<ZitadelLoginProps>().toEqualTypeOf<sdkReact.ZitadelLoginProps>();
     expectTypeOf<ZitadelLogoutProps>().toEqualTypeOf<sdkReact.ZitadelLogoutProps>();

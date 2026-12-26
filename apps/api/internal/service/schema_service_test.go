@@ -38,7 +38,7 @@ func newMockedSchemaServiceWithPool(
 	pool := servicemocks.NewMockStatementPool(ctrl)
 	statements := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(statements).AnyTimes()
-	resolver := domain.NewJSONSchemaResolver(nil, 0, 0, nil, nil)
+	resolver := domain.NewJSONSchemaResolver(0, 0, nil, nil)
 	return service.NewSchemaService(service.NewPool(pool), resolver, validator, testSchemaBases), statements, pool
 }
 
@@ -480,7 +480,7 @@ func TestSchemaService_FetchesBeforeTheTransaction(t *testing.T) {
 			return nil
 		}).AnyTimes()
 
-	resolver := domain.NewJSONSchemaResolver(nil, 0, 0, origin.Client(), nil)
+	resolver := domain.NewJSONSchemaResolver(0, 0, origin.Client(), nil)
 	validator, err := domain.NewSchemaValidator(conflictSchemaBase)
 	require.NoError(t, err)
 	svc := service.NewSchemaService(service.NewPool(pool), resolver, validator, testSchemaBases)

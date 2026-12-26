@@ -56,10 +56,9 @@ resource "zitadel_variable" "secret" {
 }
 
 resource "zitadel_release" "this" {
-  schemas          = [jsonencode(%[3]s)]
-  flow_definitions = [file(%[2]q)]
-  oauth            = jsonencode({ enabled = true })
-  message          = "acceptance test"
+  schemas = [jsonencode(%[2]s)]
+  oauth   = jsonencode({ enabled = true })
+  message = "acceptance test"
 }
 
 resource "zitadel_deployment" "primary" {
@@ -70,11 +69,11 @@ resource "zitadel_deployment" "primary" {
 
 resource "zitadel_user" "ada" {
   schema     = zitadel_release.this.revision_ids["schema/human-user"]
-  attributes = jsonencode(%[4]s)
+  attributes = jsonencode(%[3]s)
 }
 
 resource "zitadel_team" "ops" {
-  name = %[5]q
+  name = %[4]q
 }
 
 resource "zitadel_team_membership" "ada_ops" {
@@ -101,7 +100,7 @@ data "zitadel_team" "ops" {
 data "zitadel_project" "this" {
   depends_on = [zitadel_project_origin.app]
 }
-`, filepath.Join(testdata, "human-user.json"), filepath.Join(testdata, "default-login.json"), schema, attributes, team)
+`, filepath.Join(testdata, "human-user.json"), schema, attributes, team)
 	}
 
 	var firstReleaseID string
@@ -115,7 +114,7 @@ data "zitadel_project" "this" {
 					resource.TestCheckResourceAttr("zitadel_release.this", "project_id", project.ID),
 					resource.TestCheckResourceAttrSet("zitadel_release.this", "content_hash"),
 					resource.TestCheckResourceAttr("zitadel_release.this", "revoked", "false"),
-					resource.TestCheckResourceAttr("zitadel_release.this", "pointers.#", "3"),
+					resource.TestCheckResourceAttr("zitadel_release.this", "pointers.#", "2"),
 					resource.TestCheckResourceAttrSet("zitadel_release.this", "revision_ids.oauth/default"),
 					resource.TestCheckResourceAttrPair("zitadel_deployment.primary", "release_id", "zitadel_release.this", "id"),
 					resource.TestCheckResourceAttr("zitadel_deployment.primary", "status", "live"),

@@ -12,14 +12,13 @@ import {
  * The directories a release is built from, the only paths a deploy diffs.
  *
  * @remarks
- * Not the whole of `.zitadel/`: `state.json` and `meta/` are not published,
- * and `.zitadel/secret` or `.zitadel/local/`, left untracked but not ignored,
+ * Not the whole of `.zitadel/`: `meta/` is not published, and
+ * `.zitadel/secret` or `.zitadel/local/`, left untracked but not ignored,
  * would otherwise be marked for the diff and their contents printed. The
  * policies are diffed by {@link CONFIG_GLOBS} instead of by directory.
  */
 const CONFIG_PATHS = [
   `${CONFIG_DIRECTORIES.schemas}/`,
-  `${CONFIG_DIRECTORIES.flows}/`,
   `${CONFIG_DIRECTORIES.branding}/`,
   `${CONFIG_DIRECTORIES.connections}/`,
   `${CONFIG_DIRECTORIES.applications}/`,
@@ -126,7 +125,7 @@ function isCarriedByRelease(path: string, referenced: readonly string[]): boolea
  * @remarks
  * The same files a deploy diffs ({@link CONFIG_PATHS}, the policy files and
  * what the bundle inlines), so a file no release carries, such as
- * `.zitadel/state.json` or an app file, cannot make the diff unreliable.
+ * `.zitadel/meta/project.json` or an app file, cannot make the diff unreliable.
  *
  * @param cwd - The project root.
  * @param referenced - The files the bundle inlines from outside the configuration's directories.

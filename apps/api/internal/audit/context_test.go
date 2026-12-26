@@ -43,19 +43,17 @@ func TestFromContext_WithActor(t *testing.T) {
 	assert.Equal(t, "req_abc", *ev.RequestID)
 }
 
-// Path B Emit reads FromContext. Public login/flow only stamps the mutable
+// Path B Emit reads FromContext. Public login only stamps the mutable
 // slot (BindPublicRequest); the value actor context stays empty.
 func TestFromContext_ReadsActorSlot(t *testing.T) {
 	ctx := WithActorSlot(t.Context())
-	ctx = middleware.WithRequestIDContext(ctx, "req_flow")
-	BindPublicRequest(ctx, "proj_1", "flow_1", "sess_1")
+	ctx = middleware.WithRequestIDContext(ctx, "req_public")
+	BindPublicRequest(ctx, "proj_1", "sess_1")
 
 	ev := FromContext(ctx, domain.EventTypeUserCreated, domain.EventCategoryEntity)
 	assert.Equal(t, "proj_1", ev.ProjectID)
 	require.NotNil(t, ev.RequestID)
-	assert.Equal(t, "req_flow", *ev.RequestID)
-	require.NotNil(t, ev.FlowID)
-	assert.Equal(t, "flow_1", *ev.FlowID)
+	assert.Equal(t, "req_public", *ev.RequestID)
 	require.NotNil(t, ev.SessionID)
 	assert.Equal(t, "sess_1", *ev.SessionID)
 }
@@ -82,33 +80,31 @@ func TestFromContext_FillsRequestIDWhenActorOmitsIt(t *testing.T) {
 
 func TestBindPublicRequest_StampsSlot(t *testing.T) {
 	ctx := WithActorSlot(t.Context())
-	ctx = middleware.WithRequestIDContext(ctx, "req_flow")
-	BindPublicRequest(ctx, "proj_1", "flow_1", "sess_1")
+	ctx = middleware.WithRequestIDContext(ctx, "req_public")
+	BindPublicRequest(ctx, "proj_1", "sess_1")
 
 	slot, ok := ActorSlotFromContext(ctx)
 	require.True(t, ok)
 	assert.Equal(t, "proj_1", slot.ProjectID)
-	assert.Equal(t, "flow_1", middleware.CorrelationFromContext(ctx).Flow())
 	require.NotNil(t, slot.SessionID)
 	assert.Equal(t, "sess_1", *slot.SessionID)
 	require.NotNil(t, slot.RequestID)
-	assert.Equal(t, "req_flow", *slot.RequestID)
+	assert.Equal(t, "req_public", *slot.RequestID)
 	assert.False(t, slot.Authenticated)
 }
 
 func TestBindPublicRequest_EmptyProjectIsNoop(t *testing.T) {
 	ctx := WithActorSlot(t.Context())
-	BindPublicRequest(ctx, "", "flow_1", "sess_1")
+	BindPublicRequest(ctx, "", "sess_1")
 
 	slot, ok := ActorSlotFromContext(ctx)
 	require.True(t, ok)
 	assert.Empty(t, slot.ProjectID)
-	assert.Empty(t, middleware.CorrelationFromContext(ctx).Flow())
 	assert.Nil(t, slot.SessionID)
 }
 
 func TestBindPublicRequest_NoSlotIsNoop(t *testing.T) {
-	BindPublicRequest(t.Context(), "proj_1", "flow_1", "sess_1")
+	BindPublicRequest(t.Context(), "proj_1", "sess_1")
 }
 
 func TestBindPublicClient_StampsSlot(t *testing.T) {
@@ -134,37 +130,14 @@ func TestBindPublicClient_NoSlotIsNoop(t *testing.T) {
 	BindPublicClient(t.Context(), "app_1")
 }
 
-func TestBindFlow_StampsOnlyTheFlowOfARequestWithNone(t *testing.T) {
-	ctx := WithActorSlot(t.Context())
-	slot, ok := ActorSlotFromContext(ctx)
-	require.True(t, ok)
-	slot.ProjectID = "proj_1"
-	correlation := middleware.CorrelationFromContext(ctx)
-
-	BindFlow(ctx, "")
-	assert.Empty(t, correlation.Flow())
-
-	BindFlow(ctx, "flow_1")
-	assert.Equal(t, "flow_1", correlation.Flow())
-	assert.Equal(t, "proj_1", slot.ProjectID)
-	assert.Nil(t, slot.SessionID)
-
-	// The flow a request names itself stays.
-	BindFlow(ctx, "flow_2")
-	assert.Equal(t, "flow_1", correlation.Flow())
-
-	BindFlow(t.Context(), "flow_1") // outside a request: a no-op
-}
-
 // The security handler stamps the actor on a context of its own, a copy. A
-// flow and a chain the handler learns afterwards still reach the domain
-// events it writes, as they reach the request event: both read the request's
-// one correlation.
+// chain the handler learns afterwards still reaches the domain events it
+// writes, as it reaches the request event: both read the request's one
+// correlation.
 func TestFromContext_AuthenticatedRequestCarriesWhatItBoundLater(t *testing.T) {
 	request := WithActorSlot(middleware.WithCorrelation(t.Context()))
 	handler := WithActorContext(request, ActorContext{ProjectID: "proj_1", Authenticated: true})
 
-	BindFlow(handler, "flow_1")
 	JoinCorrelation(handler, "chain_1")
 
 	slot, ok := ActorSlotFromContext(request)
@@ -173,8 +146,6 @@ func TestFromContext_AuthenticatedRequestCarriesWhatItBoundLater(t *testing.T) {
 		"domain event":  FromContext(handler, domain.EventTypeUserCreated, domain.EventCategoryEntity),
 		"request event": FromContext(WithActorContext(request, *slot), domain.EventTypeRequestAPI, domain.EventCategoryRequest),
 	} {
-		require.NotNil(t, ev.FlowID, name)
-		assert.Equal(t, "flow_1", *ev.FlowID, name)
 		require.NotNil(t, ev.CorrelationID, name)
 		assert.Equal(t, "chain_1", *ev.CorrelationID, name)
 	}

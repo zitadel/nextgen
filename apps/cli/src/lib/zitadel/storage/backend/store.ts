@@ -95,24 +95,9 @@ export abstract class Store implements ConfigStore {
     const names = await this.fs.promises
       .readdir(this.root.resolve(directory).toString())
       .catch((error: unknown) => {
-        // Only an absent directory means the project has none: a permission
-        // failure, or a file where the directory should be, reported as "no
-        // files" would hide what is there and let a later write fail instead.
-        const code = Store.errnoOf(error);
-        if (code === "ENOENT") {
-          return [];
-        }
-        throw Store.unreadable(directory, code);
+        return Store.noFiles(directory, error);
       });
-    // The filter makes a fresh list, so sorting it changes nothing anyone else holds.
-    const files = names
-      .map((name) => {
-        return String(name);
-      })
-      .filter((name) => {
-        return name.endsWith(".json");
-      })
-      .sort();
+    const files = Store.jsonFilesOf(names);
     // Every read settles before any failure is raised, and the first failure
     // in path order is the one raised, so which bad file is named never
     // depends on which read finished first.
@@ -127,6 +112,21 @@ export abstract class Store implements ConfigStore {
       }
       return reading.value;
     });
+  }
+
+  /**
+   * List the `*.json` files in a directory without reading them.
+   *
+   * @param directory - The project-relative directory.
+   * @returns The files' names, in order; none when the directory is not there.
+   * @throws {@link ConfigError} When the directory cannot be read.
+   */
+  listJsonFiles(directory: string): readonly string[] {
+    try {
+      return Store.jsonFilesOf(this.fs.readdirSync(this.root.resolve(directory).toString()));
+    } catch (error) {
+      return Store.noFiles(directory, error);
+    }
   }
 
   /**
@@ -394,6 +394,46 @@ export abstract class Store implements ConfigStore {
       throw secretReference(ref);
     }
     return target;
+  }
+
+  /**
+   * The `*.json` names of a directory's listing, in order.
+   *
+   * @param names - The names, as the filesystem lists them.
+   * @returns The names that count as configuration files.
+   */
+  private static jsonFilesOf(names: readonly unknown[]): readonly string[] {
+    // The filter makes a fresh list, so sorting it changes nothing anyone else holds.
+    return names
+      .map((name) => {
+        return String(name);
+      })
+      .filter((name) => {
+        return name.endsWith(".json");
+      })
+      .sort();
+  }
+
+  /**
+   * What a directory that could not be listed holds: nothing when it is not
+   * there.
+   *
+   * @remarks
+   * Only an absent directory means the project has none: a permission failure,
+   * or a file where the directory should be, reported as "no files" would hide
+   * what is there and let a later write fail instead.
+   *
+   * @param directory - The project-relative directory.
+   * @param error - What listing it failed with.
+   * @returns No files.
+   * @throws {@link ConfigError} When it failed for any other reason.
+   */
+  private static noFiles(directory: string, error: unknown): readonly string[] {
+    const code = Store.errnoOf(error);
+    if (code === "ENOENT") {
+      return [];
+    }
+    throw Store.unreadable(directory, code);
   }
 
   /**

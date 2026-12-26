@@ -17,9 +17,9 @@ import (
 // that it can deploy.
 const primaryOriginForTests = "https://deployed.acme.test"
 
-// deployPrimary deploys a release of what the project holds now. A flow opened
-// with no origin, and a management call, then serve those revisions. Call it
-// again after publishing something the next request should serve.
+// deployPrimary deploys a release of what the project holds now, which every
+// sign-in and management call is then served from. Call it again after publishing
+// something the next request should serve.
 func deployPrimary(t *testing.T, projectID string) {
 	t.Helper()
 	deployPrimaryLeavingOut(t, projectID, func(domain.ReleasePointer) bool { return false })
@@ -72,13 +72,6 @@ func projectContent(t *testing.T, ctx context.Context, projectID string) domain.
 	schemas.Items = slices.DeleteFunc(schemas.Items, func(schema *domain.JSONSchema) bool {
 		return schema.ObjectType == nil || *schema.ObjectType == ""
 	})
-	flows, err := harness.EnsureFlowDefinitionService(t).List(ctx, service.ListFlowDefinitionsRequest{
-		ProjectID:             projectID,
-		LatestRevisionPerName: true,
-		Limit:                 100,
-	})
-	require.NoError(t, err)
-	require.Empty(t, flows.NextPageToken)
 	connections, err := harness.EnsureIDPConnectionService(t).List(ctx, service.ListIDPConnectionsInput{
 		ProjectID: projectID,
 		Limit:     100,
@@ -102,11 +95,10 @@ func projectContent(t *testing.T, ctx context.Context, projectID string) domain.
 		branding = brandings.Items[0]
 	}
 	return domain.ReleaseContent{
-		Schemas:         schemas.Items,
-		FlowDefinitions: flows.Items,
-		IDPConnections:  connections.Items,
-		Policies:        policies.Items,
-		Branding:        branding,
+		Schemas:        schemas.Items,
+		IDPConnections: connections.Items,
+		Policies:       policies.Items,
+		Branding:       branding,
 	}
 }
 

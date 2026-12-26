@@ -1,3 +1,4 @@
+import { getDefaultHumanUserSchema, SETUP_USE_CASES } from "@zitadel/config/defaults";
 import { describe, expect, it } from "vitest";
 
 import { de } from "./orchestrator/locales/de.js";
@@ -21,16 +22,37 @@ describe("built-in locale dictionaries", () => {
     (_, locale) => {
       for (const key of [
         "identifier.description.custom_identifier",
-        "notice.user_not_found.custom_identifier",
         "passkey-first.action.email_fallback",
         "notice.user_already_exists",
-        "error.invalid_credentials",
+        "error.sign_in_refused",
         "error.password_incorrect",
-        "error.passkey_not_registered",
+        "error.passkey_invalid",
       ]) {
         expect(locale[key], key).toBeDefined();
         expect(locale[key], key).not.toMatch(/mail/i);
       }
     },
   );
+
+  // A field without words shows its own name in English, in every language.
+  // `sign-in-driver.spec.ts` checks the words of the screens themselves.
+  it.each(Object.entries(builtinLocales))(
+    "names every field of the schemas a new project starts with (%s)",
+    (_, locale) => {
+      for (const useCase of SETUP_USE_CASES) {
+        const { properties = {} } = getDefaultHumanUserSchema({ useCase });
+        for (const name of Object.keys(properties)) {
+          expect(locale, useCase).toHaveProperty([`register.field.${name}`]);
+        }
+      }
+    },
+  );
+
+  it.each(Object.entries(builtinLocales))("words a provider's button (%s)", (_, locale) => {
+    // `<zl-sso-providers>` puts the provider's name in the place of `{name}`. A
+    // translation without it would render the same label for every provider.
+    expect(locale["sso.continue_with"]).toContain("{name}");
+    expect(locale["sso.divider"]).toBeTruthy();
+    expect(locale["sso.redirect.title"]).toBeTruthy();
+  });
 });

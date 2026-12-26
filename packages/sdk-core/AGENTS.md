@@ -11,12 +11,12 @@ project configuration from `@zitadel/sdk-core/config`.
 - **Import `@zitadel/api` only in `sdk-core`.** The generated client changes
   with the OpenAPI document; an SDK must not change with it.
 - **Declare a name an app can see by hand,** never re-export a generated type
-  (`ZitadelFlowStep`, or `ZitadelProject` in `config.ts`).
+  (`ZitadelLoginStep`, or `ZitadelProject` in `config.ts`).
 - **Keep the generated data types for self data** (`useMy<Resource>` and
   `getMe()`), so the SDK does not track the OpenAPI document by hand.
 - **Add a check next to every hand-written type** that the generated type still
   fits it (`types.spec.ts`, `config.spec.ts`), and keep the field set small.
-- **Keep a field out of `ZitadelFlowStep` unless an app needs it.** A
+- **Keep a field out of `ZitadelLoginStep` unless an app needs it.** A
   first-party app that needs more names the generated type itself.
 - **Mark a helper that only SDKs use `@internal`** (`widgetTags`,
   `standardAttributes`, the `*EventMap` types); no SDK re-exports it.
@@ -28,7 +28,7 @@ project configuration from `@zitadel/sdk-core/config`.
 ## Growing the public types
 
 - **Handle a closed union the server may grow with a default branch:**
-  `ZitadelFlowPurpose`, `ZitadelFlowBehavior`, `ZitadelSessionStatus` and
+  `ZitadelSignInPurpose`, `ZitadelLoginBehavior`, `ZitadelSessionStatus` and
   `ZitadelSessionErrorCode`; say so in the TSDoc of each.
 - **Add a new field to an options or state interface as optional,** so no
   existing caller breaks; an output type only gains fields.
@@ -80,7 +80,7 @@ Known limits of every resource hook, from
 - The server renders `loading` and does not send the session to the browser, because there is no server
   seeding yet.
 - The session store is a view of `Session` from `@zitadel/components/session`, and account stores follow it.
-  Nothing listens to `zitadel-signout`, and nothing reads on `zitadel-flow-complete`.
+  Nothing listens to `zitadel-signout`, and nothing reads on `zitadel-login-complete`.
 - A host that does its own handoff exchange calls `refresh()` after it. Other tabs do not hear that sign-in.
 - A sign-out through the middleware's sign-out route reaches no other tab; only the components and `signOut()` announce one.
 

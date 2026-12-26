@@ -125,19 +125,18 @@ const AuthzGrantorTypeConfig = "config"
 type ResourceKind string
 
 const (
-	ResourceKindProject        ResourceKind = "project"
-	ResourceKindTeam           ResourceKind = "team"
-	ResourceKindUser           ResourceKind = "user"
-	ResourceKindSchema         ResourceKind = "schema"
-	ResourceKindBranding       ResourceKind = "branding"
-	ResourceKindFlowDefinition ResourceKind = "flow_definition"
-	ResourceKindSession        ResourceKind = "session"
-	ResourceKindRelease        ResourceKind = "release"
-	ResourceKindIDPConnection  ResourceKind = "idp_connection"
-	ResourceKindDeployment     ResourceKind = "deployment"
-	ResourceKindPolicy         ResourceKind = "policy"
-	ResourceKindApplication    ResourceKind = "application"
-	ResourceKindOAuthSettings  ResourceKind = "oauth_settings"
+	ResourceKindProject       ResourceKind = "project"
+	ResourceKindTeam          ResourceKind = "team"
+	ResourceKindUser          ResourceKind = "user"
+	ResourceKindSchema        ResourceKind = "schema"
+	ResourceKindBranding      ResourceKind = "branding"
+	ResourceKindSession       ResourceKind = "session"
+	ResourceKindRelease       ResourceKind = "release"
+	ResourceKindIDPConnection ResourceKind = "idp_connection"
+	ResourceKindDeployment    ResourceKind = "deployment"
+	ResourceKindPolicy        ResourceKind = "policy"
+	ResourceKindApplication   ResourceKind = "application"
+	ResourceKindOAuthSettings ResourceKind = "oauth_settings"
 )
 
 func (k ResourceKind) String() string { return string(k) }

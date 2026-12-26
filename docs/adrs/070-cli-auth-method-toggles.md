@@ -9,6 +9,11 @@
 > **Amendment (2026-12-16):** renamed to `zitadel sign-in {password,passkey} {enable,disable}`
 > and `zitadel connection {add,remove} <provider>`, and the custom provider is
 > now `oidc` (§7). The commands below use the new names.
+> **Amendment (2026-12-24):** stored login flows are gone
+> ([ADR 104](104-sign-in-calls-from-a-browser.md) §10). `connection add` and
+> `connection remove` change the user schema and the connection only, the two
+> refusals of §3 about a login flow no longer exist, and §4 is reversed: a login
+> offers every method the schema turns on, so enabling one is enough.
 > **Context:** [#1488](https://github.com/zitadel/nextgen/issues/1488)
 > **Relates to:** [ADR 064](064-cli-resource-commands.md)
 

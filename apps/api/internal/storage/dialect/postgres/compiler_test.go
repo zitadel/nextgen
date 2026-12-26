@@ -11,12 +11,9 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/authz"
-	"github.com/zitadel/nextgen/internal/storage/flowdefinition"
 )
 
 const testProjectQuery = "SELECT id, created_at, updated_at FROM zitadel_nextgen.projects"
-
-const testFlowDefinitionQuery = "SELECT project_id, id, name FROM zitadel_nextgen.flow_definitions"
 
 func compileFilterOnly[F ~uint8, T any](t *testing.T, filter database.Filter[F], schema database.Schema[F, T]) (string, []any) {
 	t.Helper()
@@ -110,8 +107,8 @@ func TestCompileReadCompareGreater(t *testing.T) {
 func TestCompileReadStringContains(t *testing.T) {
 	t.Parallel()
 
-	sql, args := compileFlowDefinitionRead(t, &database.ListOptions[domain.FlowDefinitionField]{
-		Filter: database.StringContains(database.Col(domain.FlowDefinitionFieldName), "login"),
+	sql, args := compileTeamRead(t, &database.ListOptions[domain.TeamField]{
+		Filter: database.StringContains(database.Col(domain.TeamFieldName), "login"),
 	})
 
 	assert.Contains(t, sql, "WHERE name LIKE '%' || $1 || '%'")
@@ -122,25 +119,13 @@ func TestCompileReadStringContains(t *testing.T) {
 func TestCompileReadStringEqualFold(t *testing.T) {
 	t.Parallel()
 
-	sql, args := compileFlowDefinitionRead(t, &database.ListOptions[domain.FlowDefinitionField]{
-		Filter: database.StringEqualFold(database.Col(domain.FlowDefinitionFieldName), "Login"),
+	sql, args := compileTeamRead(t, &database.ListOptions[domain.TeamField]{
+		Filter: database.StringEqualFold(database.Col(domain.TeamFieldName), "Login"),
 	})
 
 	assert.Contains(t, sql, "WHERE LOWER(name) = LOWER($1)")
 	require.Len(t, args, 1)
 	assert.Equal(t, "Login", args[0])
-}
-
-func TestCompileArrayContains(t *testing.T) {
-	t.Parallel()
-
-	sql, args := compileFilterOnly(t,
-		database.ArrayContains(database.Col(domain.FlowDefinitionFieldPurposes), "login"),
-		flowdefinition.Schema,
-	)
-	assert.Equal(t, "$1::zitadel_nextgen.flow_definition_purposes = ANY(purposes)", sql)
-	require.Len(t, args, 1)
-	assert.Equal(t, "login", args[0])
 }
 
 func TestCompileFilterNil(t *testing.T) {
@@ -421,10 +406,10 @@ func TestCompileCompareFilterTuple(t *testing.T) {
 func TestCompileStringFilter(t *testing.T) {
 	t.Parallel()
 
-	col := database.Col(domain.FlowDefinitionFieldName)
+	col := database.Col(domain.TeamFieldName)
 	tests := []struct {
 		name    string
-		filter  *database.StringFilter[domain.FlowDefinitionField]
+		filter  *database.StringFilter[domain.TeamField]
 		wantSQL string
 		wantArg any
 	}{
@@ -490,7 +475,7 @@ func TestCompileStringFilter(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			sql, args := compileFilterOnly(t, tt.filter, flowdefinition.Schema)
+			sql, args := compileFilterOnly(t, tt.filter, teamSchema)
 			assert.Equal(t, tt.wantSQL, sql)
 			require.Len(t, args, 1)
 			assert.Equal(t, tt.wantArg, args[0])
@@ -626,11 +611,11 @@ func compileProjectRead(t *testing.T, opts *database.ListOptions[domain.ProjectF
 	return compiler.String(), compiler.args
 }
 
-func compileFlowDefinitionRead(t *testing.T, opts *database.ListOptions[domain.FlowDefinitionField]) (string, []any) {
+func compileTeamRead(t *testing.T, opts *database.ListOptions[domain.TeamField]) (string, []any) {
 	t.Helper()
 
 	var compiler statementCompiler
-	err := compileRead(&compiler, testFlowDefinitionQuery, opts, flowdefinition.Schema)
+	err := compileRead(&compiler, "SELECT project_id, id, name FROM zitadel_nextgen.teams", opts, teamSchema)
 	require.NoError(t, err)
 	return compiler.String(), compiler.args
 }

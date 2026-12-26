@@ -11,7 +11,7 @@ type Needs = Fact<"flags" | "choice" | "target">;
 /**
  * What the step is given by the command.
  */
-type Deps = Pick<EnableServices, "ask" | "dryRun">;
+type Deps = Pick<EnableServices, "ask">;
 
 /**
  * Settles which provider the run adds, asking for what the flags left out of a
@@ -47,14 +47,13 @@ export class SelectConnection extends WizardStep<
    * @returns The provider and the options the edit is made with.
    */
   async run(needs: Needs): Promise<Fact<"selection" | "provider" | "options">> {
-    const selection = await needs.choice.resolve(needs.target, this.deps.ask);
+    const selection = await needs.choice.resolve(needs.target.config, this.deps.ask);
     return {
       selection,
       provider: providerOf(selection),
       options: {
         clientId: needs.flags.clientId,
         given: needs.choice.givenSettings(selection),
-        dryRun: this.deps.dryRun,
       },
     };
   }

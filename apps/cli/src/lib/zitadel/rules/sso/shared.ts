@@ -80,6 +80,54 @@ export function standing(config: ZitadelConfig): readonly Standing[] {
 }
 
 /**
+ * A provider a schema lets people sign in with, whose connection creates
+ * users of that schema.
+ */
+type CreatingOffer = {
+  /**
+   * The schema that offers the provider.
+   */
+  readonly schema: UserSchema;
+
+  /**
+   * The provider's slug, as the schema lists it.
+   */
+  readonly slug: string;
+
+  /**
+   * The connection it stands for.
+   */
+  readonly connection: Connection;
+};
+
+/**
+ * Every provider a schema offers whose connection creates users, once per
+ * schema.
+ *
+ * @remarks
+ * What a connection's mapping has to fill depends on the schema of the user it
+ * creates, so the rules about creating users judge the pair. A schema with SSO
+ * switched off offers nothing. A provider with no connection is reported by
+ * sso/connection-resolves, and one whose connection only signs people in
+ * creates no user to judge.
+ *
+ * @param config - The configuration.
+ * @returns The offers, schema by schema, each in the order it lists them.
+ */
+export function creatingOffers(config: ZitadelConfig): readonly CreatingOffer[] {
+  return config.schemas.all.flatMap((schema) => {
+    const slugs = schema.isSsoEnabled ? [...new Set(schema.providers)] : [];
+    return slugs.flatMap((slug) => {
+      const connection = config.connections.find(slug);
+      if (connection === undefined || !connection.createsUsers) {
+        return [];
+      }
+      return [{ schema, slug, connection }];
+    });
+  });
+}
+
+/**
  * The claims a connection reads by name: its mappings, then its
  * verifications that name a claim rather than always verify.
  *
@@ -152,7 +200,7 @@ export function knownSlugs(config: ZitadelConfig): readonly string[] {
  * gives.
  *
  * @param config - The configuration.
- * @param slug - The slug, as a schema or a flow writes it.
+ * @param slug - The slug, as a schema writes it.
  * @returns Whether a broken connection file holds the slug, in its body or,
  *   when the body has none, in its file name.
  */

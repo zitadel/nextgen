@@ -13,7 +13,7 @@ import (
 
 // The platform has its own paths (api/cmd/gen_platform_paths): /platform for
 // its record and /platform/<resource> for each of its users (the signed-in
-// person at /platform/users/me), teams, sessions, flows, identity providers
+// person at /platform/users/me), teams, sessions, sign-ins, identity providers
 // and the rest that is available on the platform (x-zitadel-availability). The platform is none of the projects, so no client names its project.
 // It is still a project inside the server, so each path is served by the
 // platform project's operation: the router puts the request on that path

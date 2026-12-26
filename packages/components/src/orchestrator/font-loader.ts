@@ -31,7 +31,7 @@ const registries = new WeakMap<Document, Map<ShadowRoot, string>>();
 
 /**
  * Inject the tenant's `branding.typography.font_url` stylesheet. Pass `null`/`undefined`
- * to withdraw this surface's registration (e.g. when a flow resolves with no
+ * to withdraw this surface's registration (e.g. when a sign-in answers with no
  * tenant font); the link disappears once no surface registers a URL.
  */
 export function applyFontUrl(shadowRoot: ShadowRoot, fontUrl: string | null | undefined): void {

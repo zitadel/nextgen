@@ -189,7 +189,7 @@ value:
 `
 
 // yamlScalar renders s as a single-quoted YAML scalar. Error messages are free
-// text and several contain ": " ("flow definition: not found"), which YAML
+// text and several contain ": " ("release: not found"), which YAML
 // parses as a nested mapping when left bare.
 func yamlScalar(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
@@ -1293,8 +1293,8 @@ var transportErrors = []string{
 // as auth.unauthorized. A security handler that cannot introspect the
 // credential (the token or key store failed) answers with the status of the
 // fault instead (OgenErrorHandler): unavailable, not_implemented, or internal
-// for the rest. An operation with `security: []` — the health probes,
-// the pre-authentication flow steps — has no requirement to fail, so listing
+// for the rest. An operation with `security: []` — the health probes —
+// has no requirement to fail, so listing
 // these codes there would advertise answers it cannot give. Over-advertising is
 // harmless to decode, but it costs the typed models the precision that makes
 // them worth generating.
@@ -1433,31 +1433,9 @@ var operationExcludedErrors = map[string][]string{
 	// domain.ErrInternal, as create already validated the stored relation, and
 	// an inactive accepting user into auth.unauthorized.
 	"acceptInvitation": {"domain.ErrRoleAssignmentInvalid", "domain.ErrRoleAssignmentPrincipalNotFound"},
-	// The flow engine catches a stale parked SSO row with errors.Is and renders
-	// the step; the analysis cannot see that check prune the error. The SSO
-	// resolver turns a user schema the project does not hold into
-	// domain.ErrInternal (storedUserSchemaMatches), so sch.not_found never
-	// reaches the response. A closed sign-up renders the step too, with
-	// error.sso_creation_disabled.
-	// The analysis follows UserAction.Apply to every action, so it also picks
-	// up the errors of removing a passkey and ending sessions, which no flow
-	// runs.
-	"getFlowStep": {"domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrSignUpClosed", "domain.ErrUserPasskeyNotFound", "domain.ErrUserSignInRequired"},
-	// All are consumed in the state machine's sso branch: a missing
-	// connection becomes flow.invalid_action, an unavailable provider
-	// re-renders the step with error.sso_unavailable, and a parked row that is
-	// gone renders the step again. sch.not_found is remapped as for
-	// getFlowStep.
-	"submitFlowStep": {"domain.ErrFlowSSOUnavailable", "domain.ErrIDPConnectionNotFound", "domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrUserPasskeyNotFound", "domain.ErrUserSignInRequired"},
 	// An administrator's removal asks for no proof; the analysis follows
 	// DeletePasskeyUserAction.Apply into the user's own checks.
 	"deleteUserPasskey": {"domain.ErrAuthAttemptUnmetAuthenticationRequirements", "domain.ErrUserSignInRequired"},
-	// The identifier lookup of the flow path turns a bound user schema the
-	// project does not hold into domain.ErrInternal (resolveIdentifier), so
-	// sch.not_found never reaches the response.
-	"verifyAuthAttemptChallenge": {"domain.ErrJSONSchemaNotFound"},
-	// sch.not_found is remapped as for verifyAuthAttemptChallenge.
-	"completeUserPasskeyRegistration": {"domain.ErrJSONSchemaNotFound"},
 	// Create and revise run the engine's connection parse after the schema
 	// check. The schema already refuses a missing protocol block, scopes
 	// without openid, and a cleartext endpoint as req.invalid, so only the
@@ -1467,24 +1445,6 @@ var operationExcludedErrors = map[string][]string{
 		"domain.ErrIDPEndpointCleartext",
 		"domain.ErrIDPProtocolBlockMissing",
 		"domain.ErrIDPScopesMissingOpenID",
-	},
-	// A new flow has no parked SSO row, so the collection step's prefill
-	// returns before it reads the attempt's row or a connection. A
-	// session_token that introspection rejects is refused as req.invalid
-	// (provenSessionID), so tkn.revoked never reaches the response. The live
-	// session check turns a missing revision of the definition's user schema,
-	// which the flow resolved a moment earlier, into domain.ErrInternal
-	// (sessionMayAnswer).
-	"createFlow": {
-		"domain.ErrAuthAttemptNotFound",
-		"domain.ErrFlowRestartRequired",
-		"domain.ErrIDPConnectionNotFound",
-		"domain.ErrIDPEndpointCleartext",
-		"domain.ErrIDPEndpointsPartial",
-		"domain.ErrIDPProtocolBlockMissing",
-		"domain.ErrIDPScopesMissingOpenID",
-		"domain.ErrJSONSchemaNotFound",
-		"domain.ErrTokenRevoked",
 	},
 	// A session_token that introspection rejects is refused as
 	// att.invalid_request (provenSessionID), so the token's own codes never

@@ -229,7 +229,7 @@ func TestPolicyService_EvaluateCoversEveryTemplate(t *testing.T) {
 			case domain.PolicyPassword:
 				in.PasswordSet = &service.PasswordSetEvaluation{Password: "x", SelfService: true}
 			case domain.PolicySignUp:
-				in.UserCreate = &service.UserCreateEvaluation{SolvedChallenge: domain.SignupGateProvider}
+				in.UserCreate = &service.UserCreateEvaluation{SolvedChallenge: domain.SignupChallengeProofOfWork}
 			case domain.PolicyClientAdmission:
 				in.ClientAdmit = &service.ClientAdmitEvaluation{ClientID: "https://client.example.com/oauth/client-metadata.json"}
 			case domain.PolicyAuthentication:

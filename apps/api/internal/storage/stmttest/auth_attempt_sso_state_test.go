@@ -450,8 +450,9 @@ func TestAuthAttemptStatements_MarkSSOCallbackCollision(t *testing.T) {
 		}
 		require.NoError(t, d.stmts.SetSSOCallbackResult(t.Context(), projectID, sso.Check.StateHash, result))
 
-		require.ErrorIs(t, d.stmts.MarkSSOCallbackCollision(t.Context(), projectID, attempt.ID, "ch_other", "user_9"), domain.ErrSSOStateInvalid())
-		require.NoError(t, d.stmts.MarkSSOCallbackCollision(t.Context(), projectID, attempt.ID, sso.Check.ID, "user_9"))
+		marker := domain.SSOCallbackResult{CollisionUserID: "user_9", ConnectionRevisionID: "connrev_1", IdentifierKnown: true}
+		require.ErrorIs(t, d.stmts.MarkSSOCallbackCollision(t.Context(), projectID, attempt.ID, "ch_other", marker), domain.ErrSSOStateInvalid())
+		require.NoError(t, d.stmts.MarkSSOCallbackCollision(t.Context(), projectID, attempt.ID, sso.Check.ID, marker))
 
 		got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)
 		require.NoError(t, err)
@@ -460,10 +461,10 @@ func TestAuthAttemptStatements_MarkSSOCallbackCollision(t *testing.T) {
 		assert.Equal(t, sso.Check.ID, parked.ID)
 		// The provider's subject, claims and verification data are gone: the row
 		// holds only the marker a retry reconciles from.
-		assert.Equal(t, &domain.SSOCallbackResult{CollisionUserID: "user_9"}, parked.Result)
+		assert.Equal(t, &marker, parked.Result)
 
 		require.NoError(t, d.stmts.DeleteSSOCallback(t.Context(), projectID, attempt.ID, sso.Check.ID))
-		require.ErrorIs(t, d.stmts.MarkSSOCallbackCollision(t.Context(), projectID, attempt.ID, sso.Check.ID, "user_9"), domain.ErrSSOStateInvalid(),
+		require.ErrorIs(t, d.stmts.MarkSSOCallbackCollision(t.Context(), projectID, attempt.ID, sso.Check.ID, marker), domain.ErrSSOStateInvalid(),
 			"a settled row is refused")
 	})
 }

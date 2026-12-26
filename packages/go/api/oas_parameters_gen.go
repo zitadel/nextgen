@@ -113,18 +113,6 @@ type CreateDeploymentParams struct {
 	ProjectID ProjectID
 }
 
-// CreateFlowParams is parameters of createFlow operation.
-type CreateFlowParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// Standard browser `Origin` header. Selects the deployment that serves this attempt: matched against
-	// the project's origin patterns and live previews, then against the deployment that origin serves.
-	// Browsers send it automatically; no client action is required. Absent when the caller is not a
-	// browser.
-	Origin OptURI `json:",omitempty,omitzero"`
-}
-
 // CreateInvitationParams is parameters of createInvitation operation.
 type CreateInvitationParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -167,13 +155,20 @@ type CreatePlatformAuthAttemptHandoffParams struct {
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
 }
 
-// CreatePlatformFlowParams is parameters of createPlatformFlow operation.
-type CreatePlatformFlowParams struct {
-	// Standard browser `Origin` header. Selects the deployment that serves this attempt: matched against
-	// the project's origin patterns and live previews, then against the deployment that origin serves.
-	// Browsers send it automatically; no client action is required. Absent when the caller is not a
-	// browser.
-	Origin OptURI `json:",omitempty,omitzero"`
+// CreatePlatformSignInParams is parameters of createPlatformSignIn operation.
+type CreatePlatformSignInParams struct {
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
+}
+
+// CreatePlatformSignUpParams is parameters of createPlatformSignUp operation.
+type CreatePlatformSignUpParams struct {
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }
 
 // CreatePlatformTeamMembershipParams is parameters of createPlatformTeamMembership operation.
@@ -250,6 +245,10 @@ type CreateSignInParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }
 
 // CreateSignUpParams is parameters of createSignUp operation.
@@ -257,6 +256,10 @@ type CreateSignUpParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }
 
 // CreateTeamParams is parameters of createTeam operation.
@@ -591,27 +594,6 @@ type GetEventParams struct {
 	ProjectID ProjectID
 }
 
-// GetFlowDefinitionParams is parameters of getFlowDefinition operation.
-type GetFlowDefinitionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns.
-	FlowDefinitionID string
-}
-
-// GetFlowStepParams is parameters of getFlowStep operation.
-type GetFlowStepParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
-	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
-	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
-	// response.
-	FlowID string
-}
-
 // GetInvitationParams is parameters of getInvitation operation.
 type GetInvitationParams struct {
 	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
@@ -725,21 +707,6 @@ type GetPlatformDeploymentParams struct {
 type GetPlatformEventParams struct {
 	// The event ID (`evt_<opaque>`): the `id` that `listEvents` (`GET /events`) returns.
 	EventID string
-}
-
-// GetPlatformFlowDefinitionParams is parameters of getPlatformFlowDefinition operation.
-type GetPlatformFlowDefinitionParams struct {
-	// The `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns.
-	FlowDefinitionID string
-}
-
-// GetPlatformFlowStepParams is parameters of getPlatformFlowStep operation.
-type GetPlatformFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
-	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
-	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
-	// response.
-	FlowID string
 }
 
 // GetPlatformOAuthSettingsParams is parameters of getPlatformOAuthSettings operation.
@@ -1069,8 +1036,6 @@ type ListEventsParams struct {
 	ClientID OptString `json:",omitempty,omitzero"`
 	// Only events of this session ID.
 	SessionID OptString `json:",omitempty,omitzero"`
-	// Only events of this login flow ID.
-	FlowID OptString `json:",omitempty,omitzero"`
 	// Only events of this chain: the requests that one sign-in, invitation or project claim took, whoever
 	// sent them. Read the ID from the `correlation_id` of an event in the chain. Events recorded by a
 	// server version before this filter existed are not matched; they leave the list as retention removes
@@ -1109,34 +1074,6 @@ type ListEventsParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
-}
-
-// ListFlowDefinitionsParams is parameters of listFlowDefinitions operation.
-type ListFlowDefinitionsParams struct {
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// Only flow definitions with this purpose, for example `login`.
-	Purpose OptListFlowDefinitionsPurpose `json:",omitempty,omitzero"`
-	// The flow name to filter by. Every revision of a flow shares its `name`, so the result is that flow's
-	// revisions, newest by creation time first.
-	Name OptString `json:",omitempty,omitzero"`
-	// Which revisions to return. Every revision of a flow shares its `name`, so publishing a definition
-	// under an existing `name` adds a new revision.
-	//
-	// `all` (the default) returns every revision: the full history an export, an audit or a GitOps diff
-	// needs. `latest` returns the newest revision of each `name`, which is one entry per flow.
-	//
-	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
-	Revisions OptListFlowDefinitionsRevisions `json:",omitempty,omitzero"`
-	// Related entities to embed on each returned flow definition.
-	Expand []FlowDefinitionExpand `json:",omitempty"`
 }
 
 // ListInvitationsParams is parameters of listInvitations operation.
@@ -1370,8 +1307,6 @@ type ListPlatformEventsParams struct {
 	ClientID OptString `json:",omitempty,omitzero"`
 	// Only events of this session ID.
 	SessionID OptString `json:",omitempty,omitzero"`
-	// Only events of this login flow ID.
-	FlowID OptString `json:",omitempty,omitzero"`
 	// Only events of this chain: the requests that one sign-in, invitation or project claim took, whoever
 	// sent them. Read the ID from the `correlation_id` of an event in the chain. Events recorded by a
 	// server version before this filter existed are not matched; they leave the list as retention removes
@@ -1410,31 +1345,6 @@ type ListPlatformEventsParams struct {
 	PageToken OptPageToken `json:",omitempty,omitzero"`
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
-}
-
-// ListPlatformFlowDefinitionsParams is parameters of listPlatformFlowDefinitions operation.
-type ListPlatformFlowDefinitionsParams struct {
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// Only flow definitions with this purpose, for example `login`.
-	Purpose OptListPlatformFlowDefinitionsPurpose `json:",omitempty,omitzero"`
-	// The flow name to filter by. Every revision of a flow shares its `name`, so the result is that flow's
-	// revisions, newest by creation time first.
-	Name OptString `json:",omitempty,omitzero"`
-	// Which revisions to return. Every revision of a flow shares its `name`, so publishing a definition
-	// under an existing `name` adds a new revision.
-	//
-	// `all` (the default) returns every revision: the full history an export, an audit or a GitOps diff
-	// needs. `latest` returns the newest revision of each `name`, which is one entry per flow.
-	//
-	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
-	Revisions OptListPlatformFlowDefinitionsRevisions `json:",omitempty,omitzero"`
-	// Related entities to embed on each returned flow definition.
-	Expand []FlowDefinitionExpand `json:",omitempty"`
 }
 
 // ListPlatformPoliciesParams is parameters of listPlatformPolicies operation.
@@ -1758,13 +1668,6 @@ type PublishConnectionParams struct {
 	ProjectID ProjectID
 }
 
-// PublishFlowDefinitionParams is parameters of publishFlowDefinition operation.
-type PublishFlowDefinitionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-}
-
 // PublishPlatformApplicationParams is parameters of publishPlatformApplication operation.
 type PublishPlatformApplicationParams struct {
 	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
@@ -2056,37 +1959,6 @@ type SetVariablesParams struct {
 	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
-// SubmitFlowStepParams is parameters of submitFlowStep operation.
-type SubmitFlowStepParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
-	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
-	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
-	// response.
-	FlowID string
-	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
-	// WebAuthn relying-party ID and the allowed origin from this value. A `return_target` is bound to it
-	// as well: it must be on this origin, and the callback route is built under it (see External sign-in
-	// above). Browsers send it automatically on the fetch POST; no client action is required.
-	Origin OptURI `json:",omitempty,omitzero"`
-}
-
-// SubmitPlatformFlowStepParams is parameters of submitPlatformFlowStep operation.
-type SubmitPlatformFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
-	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
-	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
-	// response.
-	FlowID string
-	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
-	// WebAuthn relying-party ID and the allowed origin from this value. A `return_target` is bound to it
-	// as well: it must be on this origin, and the callback route is built under it (see External sign-in
-	// above). Browsers send it automatically on the fetch POST; no client action is required.
-	Origin OptURI `json:",omitempty,omitzero"`
-}
-
 // UpdateMyPasskeyParams is parameters of updateMyPasskey operation.
 type UpdateMyPasskeyParams struct {
 	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
@@ -2179,6 +2051,16 @@ type VerifyPlatformAuthAttemptChallengeParams struct {
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
 }
 
+// VerifyPlatformSignInParams is parameters of verifyPlatformSignIn operation.
+type VerifyPlatformSignInParams struct {
+	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
+	AttemptID AttemptID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
+}
+
 // VerifySignInParams is parameters of verifySignIn operation.
 type VerifySignInParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -2186,4 +2068,8 @@ type VerifySignInParams struct {
 	ProjectID ProjectID
 	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
 	AttemptID AttemptID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }

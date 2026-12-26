@@ -1,6 +1,6 @@
 post:
   operationId: createSignUp
-  x-zitadel-availability: project
+  x-zitadel-availability: both
   x-zitadel-plane: app
   x-zitadel-returns-secret: true
   summary: Create an account from your own sign-up page
@@ -9,9 +9,10 @@ post:
     (`POST /users`) for people your application already knows.
 
     Call it without `attributes` before you draw the page. It creates no account
-    and answers what the project asks for: the `actions` to offer and the
-    `captcha`. Then send what the person entered, with the `attempt_id` of that
-    answer.
+    and answers what the project asks for: the `fields` of the form, the
+    `actions` to offer and the `captcha`. Then send what the person entered,
+    with the `attempt_id` of that answer. For the action `redirect`, call
+    `verifySignIn` with that `attempt_id` instead.
 
     With a `password`, this call creates the account. Without one, it answers the
     action `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`)
@@ -23,14 +24,17 @@ post:
     again before a retry. One that was not solved answers `403` with
     `sign_up.captcha_refused`.
 
-    Call it from your server with the project secret.
+    Your server calls it with the project secret, the sign-up page in the
+    browser without one, as `createSignIn`.
   tags:
     - Sign In
   security:
+    - {}
     - oauth2:
         - auth_attempt.write
   parameters:
     - $ref: ../../components/parameters/project-id-path.yaml
+    - $ref: ../../components/parameters/sign-in-origin.yaml
   requestBody:
     required: true
     content:
@@ -40,6 +44,11 @@ post:
   responses:
     '200':
       description: Where the sign-in stands.
+      headers:
+        Set-Cookie:
+          $ref: ../../components/headers/set-cookie-sign-in.yaml
+        Cache-Control:
+          $ref: ../../components/headers/cache-control-private-no-store.yaml
       content:
         application/json:
           schema:

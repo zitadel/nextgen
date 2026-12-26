@@ -1,7 +1,5 @@
 import { dirname, join } from "node:path";
 
-import defaultLogin from "@zitadel/config/defaults/default-login.json" with { type: "json" };
-
 import {
   CONFIG_DIRECTORIES,
   type ConfigFile,
@@ -28,7 +26,7 @@ export type ConfigDocuments = Partial<Readonly<Record<ConfigKind, DocumentsByNam
 
 /**
  * One configuration file as a store reads it, at `.zitadel/<directory>/<name>`,
- * for a test of a single document (`Flow.of(aFile("flows", "login.json", body))`).
+ * for a test of a single document (`UserSchema.of(aFile("schemas", "user.json", body))`).
  *
  * @param kind - The kind of document.
  * @param name - The file's name under that kind's directory.
@@ -64,7 +62,6 @@ export function configFiles(documents: ConfigDocuments = {}): {
 } {
   return {
     schemas: filesOf(documents, "schemas"),
-    flows: filesOf(documents, "flows"),
     connections: filesOf(documents, "connections"),
     policies: filesOf(documents, "policies"),
     branding: filesOf(documents, "branding"),
@@ -259,46 +256,6 @@ export function aBranding(overrides: JsonObject = {}): JsonObject {
  */
 export function anOAuthSettings(overrides: JsonObject = {}): JsonObject {
   return { enabled: true, ...overrides };
-}
-
-/**
- * What a test changes of the default login flow.
- */
-export type LoginFlowOptions = Readonly<{
-  /**
-   * The flow's name.
-   */
-  name?: string;
-  /**
-   * The schema the flow signs users of in, by object type or revision id.
-   */
-  userSchema?: string;
-  /**
-   * The fields its identifier step collects.
-   */
-  collects?: readonly string[];
-}>;
-
-/**
- * The default login flow the CLI scaffolds: an identifier step collecting the
- * email, then a password.
- *
- * @param options - The name, the schema and the identifier step's fields to set.
- * @returns The flow document.
- */
-export function aLoginFlow(options: LoginFlowOptions = {}): JsonObject {
-  const { name = defaultLogin.name, userSchema = defaultLogin.user_schema, collects } = options;
-  return {
-    ...defaultLogin,
-    name,
-    user_schema: userSchema,
-    steps: defaultLogin.steps.map((step) => {
-      if (step.name === "identifier" && collects !== undefined) {
-        return { ...step, fields: collects };
-      }
-      return step;
-    }),
-  };
 }
 
 /**

@@ -111,11 +111,18 @@ export type Authentication = "none" | "secret" | "person" | "session";
 // the browser, through the framework SDK's proxy, which carries the cookie.
 // A person's own operation (x-zitadel-self) takes no project secret, which is
 // no person: its bearer is a token issued for the person, and its sample is
-// the browser's unless a bearer is chosen.
+// the browser's unless a bearer is chosen. A call a login page makes without a
+// credential and its application's server with the project secret (the sign-in
+// calls) is shown as the server's: the page's own goes through the SDKs.
 export function authentication(operation: OperationObject, request?: RequestData): Authentication {
   const requirements = operation.security ?? [];
   if (requirements.length === 0 || requirements.some((item) => Object.keys(item).length === 0)) {
-    return "none";
+    const extensions = operation as Record<string, unknown>;
+    return requirements.some((item) => "oauth2" in item) &&
+      extensions["x-zitadel-plane"] === "app" &&
+      extensions["x-zitadel-platform-of"] === undefined
+      ? "secret"
+      : "none";
   }
   // The playground's selected provider writes Authorization for oauth2,
   // including when its input is empty. Session auth adds no header: the

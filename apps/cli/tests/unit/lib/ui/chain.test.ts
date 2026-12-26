@@ -38,9 +38,9 @@ describe("Chain", () => {
   // step as a glyph of consola's choosing, which is the chain's marks in name
   // only.
   it("writes a wizard's narration, with the mark it would have drawn", ({ terminal }) => {
-    scripted().narrate("i", "the flow was edited by hand");
+    scripted().narrate("i", "the file was edited by hand");
 
-    expect(printed(terminal)).toBe("i  the flow was edited by hand\n");
+    expect(printed(terminal)).toBe("i  the file was edited by hand\n");
   });
 
   it.for([
@@ -49,10 +49,10 @@ describe("Chain", () => {
   ] as const)(
     "writes %s to stderr, where a normal command puts it",
     ([_kind, mark], { terminal }) => {
-      scripted().narrate(mark, "the flow was edited by hand");
+      scripted().narrate(mark, "the file was edited by hand");
 
       expect(printed(terminal)).toBe("");
-      expect(stripAnsi(terminal.errors())).toContain("the flow was edited by hand");
+      expect(stripAnsi(terminal.errors())).toContain("the file was edited by hand");
     },
   );
 

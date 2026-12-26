@@ -1,30 +1,27 @@
-import type {
-  CreateFlow201Step,
-  CreateFlow201StepComplete,
-  CreateFlowBodyPurpose,
-} from "@zitadel/api/generated/model";
+import type { SignInPurpose } from "@zitadel/api/runtime/sign-in-options";
+import type { LoginStep } from "@zitadel/components";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
   flagAttr,
   proxyPathAttr,
   standardAttributes,
-  type ZitadelFlowBehavior,
-  type ZitadelFlowPurpose,
-  type ZitadelFlowStep,
+  type ZitadelLoginBehavior,
+  type ZitadelSignInPurpose,
+  type ZitadelLoginStep,
 } from "../types.js";
 
-describe("the flow contract the SDKs declare themselves", () => {
-  it("has exactly the purposes the API accepts", () => {
-    expectTypeOf<ZitadelFlowPurpose>().toEqualTypeOf<CreateFlowBodyPurpose>();
+describe("the login contract the SDKs declare themselves", () => {
+  it("has exactly the purposes a login page URL can carry", () => {
+    expectTypeOf<ZitadelSignInPurpose>().toEqualTypeOf<SignInPurpose>();
   });
 
-  it("has exactly the completion behaviors the API sends", () => {
-    expectTypeOf<ZitadelFlowBehavior>().toEqualTypeOf<CreateFlow201StepComplete>();
+  it("has exactly the ways the widget ends a login", () => {
+    expectTypeOf<ZitadelLoginBehavior>().toEqualTypeOf<NonNullable<LoginStep["complete"]>>();
   });
 
-  it("is something every step the API sends can be read as", () => {
-    expectTypeOf<CreateFlow201Step>().toExtend<ZitadelFlowStep>();
+  it("is something every step of the widget can be read as", () => {
+    expectTypeOf<LoginStep>().toExtend<ZitadelLoginStep>();
   });
 });
 

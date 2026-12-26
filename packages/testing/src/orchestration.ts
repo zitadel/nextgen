@@ -1,4 +1,4 @@
-import type { SetupPreset, SetupUseCase } from "@zitadel/config/defaults";
+import type { SetupUseCase } from "@zitadel/config/defaults";
 
 import type { AppEnvTemplate } from "./app-env";
 
@@ -23,7 +23,6 @@ export interface SupervisorConfig {
   dir?: string;
   keep?: boolean;
   projectName?: string;
-  preset?: SetupPreset;
   useCase?: SetupUseCase;
   timeoutMs?: number;
 }

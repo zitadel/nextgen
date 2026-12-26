@@ -21,17 +21,17 @@ export const PasswordToggleHarness = component$<{
 });
 
 /**
- * Renders a `ZitadelLogin` whose `resumeFlowId` is bound to a signal the spec owns, so the spec
- * can drive the handle from a flow id back to unset.
+ * Renders a `ZitadelLogin` whose `resumeAttemptId` is bound to a signal the spec owns, so the spec
+ * can drive the handle from an attempt id back to unset.
  *
  * It lives outside the spec because Qwik loads a component's QRL by importing its module, and
  * re-importing a spec file would re-run that file's `describe` calls.
  *
- * @param props.handle - The signal holding the flow id; the spec writes `undefined` to it.
- * @returns The login widget with `resumeFlowId` bound to `handle`.
+ * @param props.handle - The signal holding the attempt id; the spec writes `undefined` to it.
+ * @returns The login widget with `resumeAttemptId` bound to `handle`.
  */
-export const ResumeFlowIdHarness = component$<{
+export const ResumeAttemptIdHarness = component$<{
   handle: Signal<string | undefined>;
 }>((props) => {
-  return <ZitadelLogin project={project} resumeFlowId={props.handle.value} />;
+  return <ZitadelLogin project={project} resumeAttemptId={props.handle.value} />;
 });

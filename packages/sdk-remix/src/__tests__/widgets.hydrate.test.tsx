@@ -41,21 +41,21 @@ async function hydrated(props: LoginEntryProps) {
 }
 
 describe("hydrating a server-rendered login", () => {
-  it("shows the step the server serves for a resumed flow id", async () => {
-    const project = { projectId: "t0-0", proxyPath: "https://flow.test.invalid" };
-    const page = await hydrated({ project, resumeFlowId: "flow_123" });
+  it("shows the step the server serves for a sign-in it resumes", async () => {
+    const project = { projectId: "t0-0", proxyPath: "https://auth.test.invalid" };
+    const page = await hydrated({ project, resumeAttemptId: "att_123" });
 
     await vi.waitFor(() => expect(titleOf(page.host)).toBe("Sign in"), { timeout: 30_000 });
-    expect(page.rendered?.getAttribute("resume-flow-id")).toBe("flow_123");
+    expect(page.rendered?.getAttribute("resume-attempt-id")).toBe("att_123");
     expect(page.host.querySelector(widgetTags.login)).toBe(page.rendered);
     page.dispose();
   });
 
-  it("runs onFlowComplete for a flow that finished before the callbacks attached", async () => {
+  it("runs onLoginComplete for a login that finished before the callbacks attached", async () => {
     applyTerminalResume();
-    const project = { projectId: "t2-0", proxyPath: "https://flow.test.invalid" };
+    const project = { projectId: "t2-0", proxyPath: "https://auth.test.invalid" };
     completed.length = 0;
-    const page = await hydrated({ project, resumeFlowId: "flow_123" });
+    const page = await hydrated({ project, resumeAttemptId: "att_123" });
 
     await vi.waitFor(() => expect(completed).toHaveLength(1));
     expect(completed[0]).toBeTruthy();
@@ -63,7 +63,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step once hydrated", async () => {
-    const project = { projectId: "t1-0", proxyPath: "https://flow.test.invalid" };
+    const project = { projectId: "t1-0", proxyPath: "https://auth.test.invalid" };
     const page = await hydrated({ project, purpose: "register" });
 
     await vi.waitFor(() => expect(titleOf(page.host)).toBe("Create your account"), {
@@ -73,7 +73,7 @@ describe("hydrating a server-rendered login", () => {
   });
 
   it("shows the register step on a client-only render", async () => {
-    const project = { projectId: "t3-0", proxyPath: "https://flow.test.invalid" };
+    const project = { projectId: "t3-0", proxyPath: "https://auth.test.invalid" };
     const { container, cleanup } = render(<ZitadelLogin project={project} purpose="register" />);
 
     await vi.waitFor(() => expect(titleOf(container)).toBe("Create your account"), {

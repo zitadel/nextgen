@@ -1,4 +1,3 @@
-import type { SetupServer } from "msw/node";
 import { describe, expect } from "vitest";
 
 import { it } from "@tests/fixtures";
@@ -8,14 +7,13 @@ import { validateStep } from "@/lib/publish/steps/validate";
 import {
   aBranding,
   aConfig,
-  aLoginFlow,
   anOidcConnection,
   aPasswordPolicy,
   aStore,
   aUserSchema,
   PASSWORD_POLICY,
 } from "@tests/helpers/config";
-import { answering, refusal, type Sent, answeringVariables } from "@tests/helpers/api-answers";
+import { answeringVariables } from "@tests/helpers/api-answers";
 import { SECRET_VARIABLE } from "@tests/helpers/records";
 import { aSchemaListing } from "@tests/helpers/schemas";
 import { aStepContext } from "@tests/helpers/step-context";
@@ -35,40 +33,6 @@ const LITERAL_SECRET = anOidcConnection({ oidc: { client_secret: "a-literal-secr
  * The project's variables, holding the secret the default connection names.
  */
 const ACME_SECRET_HELD = { ACME_CLIENT_SECRET: SECRET_VARIABLE };
-
-/**
- * A configuration of the shipped user schema and a login flow whose identifier
- * step collects `collects` for the schema `userSchema`.
- *
- * @param userSchema - What the flow names as its user schema.
- * @param collects - The fields the identifier step collects.
- * @returns The configuration.
- */
-function aFlowNaming(userSchema: string, collects: readonly string[]) {
-  return aConfig({
-    schemas: { "human-user.json": aUserSchema() },
-    flows: { "default-login.json": aLoginFlow({ userSchema, collects }) },
-  });
-}
-
-/**
- * Answers the project's schema listing with the latest revision of each of
- * `objectTypes`.
- *
- * @param server - The test's MSW server.
- * @param objectTypes - The object types the project holds.
- * @returns The listings that arrived, oldest first.
- */
-function aProjectHolding(server: SetupServer, ...objectTypes: string[]): readonly Sent[] {
-  return answering(server, "listSchemas", ({ url }) => {
-    return {
-      schemas: objectTypes.includes(url.searchParams.get("object_type") ?? "")
-        ? [{ id: "sch_1" }]
-        : [],
-      next_page_token: null,
-    };
-  });
-}
 
 describe("validateStep", () => {
   it("passes when every referenced variable resolves and every kind is valid", async () => {
@@ -266,7 +230,7 @@ describe("validateStep", () => {
     });
 
     it("words the hint of a refusal without claiming the server enforces every rule", async () => {
-      const config = aConfig({ flows: { "login.json": { name: "bad" } } });
+      const config = aConfig({ schemas: { "user.json": { objectType: "user" } } });
 
       const error = await rejectionOf(() => {
         return validateStep.run(aStepContext({ config }));
@@ -283,7 +247,13 @@ describe("validateStep", () => {
       answeringVariables(server, ACME_SECRET_HELD);
       const config = aConfig({
         schemas: { "staff.json": aSchemaListing(["acme"]) },
-        connections: { "acme.json": anOidcConnection({ subject_claim: "email" }) },
+        connections: {
+          "acme.json": anOidcConnection({
+            subject_claim: "email",
+            claim_mapping: { email: "email" },
+            oidc: { scopes: ["openid", "email"] },
+          }),
+        },
       });
 
       const unlisted = await validateStep.run(aStepContext({ config, deployedUnknown: true }));
@@ -373,7 +343,9 @@ describe("validateStep", () => {
     it("passes an oidc block naming every endpoint", async ({ server }) => {
       answeringVariables(server, ACME_SECRET_HELD);
       const complete = anOidcConnection({
+        claim_mapping: { email: "email" },
         oidc: {
+          scopes: ["openid", "email"],
           authorization_endpoint: "https://sso.acme.example/auth",
           jwks_uri: "https://sso.acme.example/jwks",
           token_endpoint: "https://sso.acme.example/token",
@@ -420,167 +392,6 @@ describe("validateStep", () => {
 
       expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({ code: "E_CREDENTIAL_MISSING" });
-    });
-  });
-
-  describe("with a flow naming its user_schema", () => {
-    it("resolves the schema by its objectType, so a field the schema lacks is refused", async () => {
-      const config = aFlowNaming("human-user", ["phone_number"]);
-
-      const error = await rejectionOf(() => {
-        return validateStep.run(aStepContext({ config }));
-      });
-
-      expect(error).toBeInstanceOf(PublishError);
-      expect(error).toMatchObject({
-        code: "E_VALIDATION",
-        details: {
-          issues: [
-            expect.objectContaining({
-              message: expect.stringContaining("not a property in the user schema"),
-            }),
-          ],
-        },
-      });
-    });
-
-    it("lists the steps a refusal names under its issue", async () => {
-      const flow = aLoginFlow({ userSchema: "human-user" });
-      const config = aConfig({
-        schemas: { "human-user.json": aUserSchema() },
-        flows: {
-          "default-login.json": {
-            ...flow,
-            steps: [{ name: "identifier", sso_providers: ["google", "google"] }],
-          },
-        },
-      });
-
-      const error = await rejectionOf(() => {
-        return validateStep.run(aStepContext({ config }));
-      });
-
-      expect(error).toMatchObject({
-        details: {
-          issues: expect.arrayContaining([
-            expect.objectContaining({
-              steps: ["identifier"],
-              path: ".zitadel/flows/default-login.json",
-            }),
-          ]),
-        },
-      });
-    });
-
-    it("accepts a field the named schema declares", async () => {
-      const config = aFlowNaming("human-user", ["email"]);
-
-      const result = await validateStep.run(aStepContext({ config }));
-
-      expect(result).toEqual(ACCEPTED);
-    });
-
-    it("skips the schema-dependent rules for a schema only the project holds", async ({
-      server,
-    }) => {
-      aProjectHolding(server, "server-schema");
-      const config = aFlowNaming("server-schema", ["phone_number"]);
-
-      const result = await validateStep.run(aStepContext({ config }));
-
-      expect(result).toEqual(ACCEPTED);
-    });
-
-    it("asks the project for the latest revision of a schema the configuration lacks", async ({
-      server,
-    }) => {
-      const listed = aProjectHolding(server, "server-schema");
-      const config = aFlowNaming("server-schema", ["phone_number"]);
-
-      await validateStep.run(aStepContext({ config }));
-
-      expect(
-        listed.map(({ url }) => {
-          return Object.fromEntries(url.searchParams);
-        }),
-      ).toEqual([
-        {
-          object_type: "server-schema",
-          revisions: "latest",
-          limit: "1",
-        },
-      ]);
-    });
-
-    it("refuses a user_schema neither the configuration nor the project holds", async ({
-      server,
-    }) => {
-      aProjectHolding(server);
-      const config = aFlowNaming("missing-schema", ["email"]);
-
-      const error = await rejectionOf(() => {
-        return validateStep.run(aStepContext({ config }));
-      });
-
-      expect(error).toBeInstanceOf(PublishError);
-      expect(error).toMatchObject({
-        code: "E_VALIDATION",
-        details: {
-          issues: [
-            {
-              path: ".zitadel/flows/default-login.json",
-              rule: "release/user-schema-resolves",
-              message:
-                'user_schema "missing-schema" is not the objectType of a schema in .zitadel/schemas/ ("human-user") or in the project.',
-            },
-          ],
-        },
-      });
-    });
-
-    it("refuses a file its contract refuses before it asks the project anything", async ({
-      server,
-    }) => {
-      answering(server, "listSchemas", refusal(503, "unavailable"));
-      const config = aConfig({
-        schemas: { "human-user.json": aUserSchema(), "a.json": { objectType: "a" } },
-        flows: { "default-login.json": aLoginFlow({ userSchema: "missing", collects: ["email"] }) },
-      });
-
-      const error = await rejectionOf(() => {
-        return validateStep.run(aStepContext({ config }));
-      });
-
-      expect(error).toMatchObject({
-        code: "E_VALIDATION",
-        message: expect.stringContaining(".zitadel/schemas/a.json"),
-      });
-    });
-
-    it.for(["sch_01J000000000000000000000", "https://schemas.zitadel.com/human-user/v1"])(
-      "leaves a user_schema that is a schema id (%s) to the server",
-      async (reference, { server }) => {
-        const listed = aProjectHolding(server);
-        const config = aFlowNaming(reference, ["email"]);
-
-        await validateStep.run(aStepContext({ config }));
-
-        expect(listed).toEqual([]);
-      },
-    );
-
-    it("leaves a user_schema to the server when the configuration holds a schema-url entry", async ({
-      server,
-    }) => {
-      const listed = aProjectHolding(server);
-      const config = aConfig({
-        schemas: { "human.json": { kind: "schema-url", url: "https://example.com/human.json" } },
-        flows: { "default-login.json": aLoginFlow({ userSchema: "fetched-schema" }) },
-      });
-
-      await validateStep.run(aStepContext({ config }));
-
-      expect(listed).toEqual([]);
     });
   });
 

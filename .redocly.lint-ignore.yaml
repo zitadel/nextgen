@@ -38,16 +38,6 @@ apps/api/api/openapi/openapi-spec.yaml:
     # answers 400 `req.invalid` from the pattern, and the router's literal `me` takes the path.
     - '#/paths/~1projects~1{project_id}~1users~1me~1passkeys~1{passkey_id}'
     - '#/paths/~1platform~1users~1me~1passkeys~1{passkey_id}'
-apps/api/api/openapi/components/flows/flow-definition-step.yaml:
-  no-required-schema-properties-undefined:
-    # Every name is a step property defined at the schema root; each arm of the
-    # rejection `not` only tests whether it is present, which is how the dialect
-    # states the step shapes the engine cannot run without breaking codegen.
-    - '#/not/anyOf/0/anyOf/0/not/required/0'
-    - '#/not/anyOf/0/anyOf/1/properties/transitions/not/required/0'
-    - '#/not/anyOf/1/required/0'
-    - '#/not/anyOf/2/not/required/0'
-    - '#/not/anyOf/2/properties/transitions/not/required/0'
 # rule/path-id-parameter-pattern: ID path parameters that predate the rule and
 # take any string. Each entry goes when its resource gets an ID schema with a
 # pattern (components/schemas/<resource>-id.yaml) and the parameter $refs it.
@@ -62,14 +52,6 @@ apps/api/api/openapi/components/parameters/branding-id.yaml:
 apps/api/api/openapi/components/parameters/event-id.yaml:
   rule/path-id-parameter-pattern:
     # No event-id schema yet.
-    - '#/schema/pattern'
-apps/api/api/openapi/components/parameters/flow-definition-id.yaml:
-  rule/path-id-parameter-pattern:
-    # No flow-definition-id schema yet.
-    - '#/schema/pattern'
-apps/api/api/openapi/components/parameters/flow-id.yaml:
-  rule/path-id-parameter-pattern:
-    # No flow-id schema yet.
     - '#/schema/pattern'
 apps/api/api/openapi/components/parameters/connection-id.yaml:
   rule/path-id-parameter-pattern:

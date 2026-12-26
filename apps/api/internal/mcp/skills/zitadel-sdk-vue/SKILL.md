@@ -74,9 +74,9 @@ Logout and the signed-in session card need no project prop either:
 <ZitadelSession />
 ```
 
-- `purpose` on `ZitadelLogin` is `"login"` by default (also accepts the other
-  flow purposes, e.g. registration).
-- `postSignInUrl` / `postSignOutUrl` are where the browser lands after the flow.
+- `ZitadelLogin` opens the sign-in screen by default; set `purpose` to
+  `"register"` on a sign-up page.
+- `postSignInUrl` / `postSignOutUrl` are where the browser lands afterwards.
 - The widgets call `${proxyPath}/…` **same-origin** (default `/__nextgen`), so
   your host must proxy that path to the Zitadel backend. For local development
   you can instead point `proxyPath` straight at the backend cross-origin, e.g.
@@ -90,7 +90,7 @@ Logout and the signed-in session card need no project prop either:
   no answer yet, so never redirect to sign-in on `error` and keep no auth state
   of your own. A sign-out in place updates every component by itself: the hook shares the session with `signOut()` and the stock session and logout
   components, so it shows their sign-out without another read. It does not read again on
-  the flow-complete event, which fires before the sign-in is exchanged for the
+  the `zitadel-login-complete` event, which fires before the sign-in is exchanged for the
   session cookie; an app that completes a sign-in in place and exchanges the
   handoff itself calls `refresh` once its exchange is done. It reads the project
   that `configureZitadel()` set up in this browser page. A mounted hook also
@@ -160,12 +160,16 @@ export default defineConfig({
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle from `configureZitadel(...)`. Wins over `projectId` and `proxyPath`. |
 | `projectId` | `string` | unset | Login, Logout, Session | Project id, read only when no project handle is passed and the app registers no project. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
-| `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Flow purpose. |
-| `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
+| `purpose` | `"login"` or `"register"` | unset | Login | Screen to open. Unset reads the `purpose` query parameter of the page, and then opens the sign-in screen. |
+| `steps` | `"one"` or `"two"` | `"two"` | Login | Asks for the login name and the password on one screen or on two. |
+| `first` | `"password"` or `"passkey"` | `"password"` | Login | The way to sign in that is offered first where the project allows both. |
+| `offerPasskey` | `boolean` | `false` | Login | Asks people who signed in with a password and have no passkey yet to add one. They can skip it. |
+| `solveCaptcha` | `() => Promise<string>` | unset | Login | Resolves with the token of the project's own captcha, such as Cloudflare Turnstile. Zitadel's own captcha needs no function. |
+| `userSchema` | `string` | unset | Login | The user schema a new account gets, by its `objectType`. Needed only in a project with several. |
 | `postSignInUrl` | `string` | unset | Login | Where to navigate after a completed sign-in. When the page's `next` query parameter names a path on the same origin, as the server SDKs' middleware sets it for a signed-out visit to a protected route, the widget returns there instead. |
 | `forcePostSignInUrl` | `boolean` | `false` | Login | Navigates to `postSignInUrl` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own. |
 | `postSignOutUrl` | `string` | unset | Logout, Session | Where to navigate after sign-out. |
-| `resumeFlowId` | `string` or `null` | unset | Login | An existing flow's id to resume instead of starting a new flow; unset, `null` or `""` falls back to the `flow` query parameter, and an id that no longer resolves starts a new flow. |
+| `resumeAttemptId` | `string` or `null` | unset | Login | The id of a sign-in to resume instead of starting a new one; unset, `null` or `""` falls back to the `sign_in` query parameter, and a sign-in that is over starts a new one. |
 | `variant` | `"widget"` or `"page"` | `"widget"` | Login, Session | `widget` is content-sized and paints no page chrome; `page` claims the viewport, paints the surface background and loads the brand font, and on Login focuses the first field. |
 | `theme` | `"light"`, `"dark"` or `"auto"` | unset | Login, Logout, Session | Colour mode. Unset follows the tenant's branding theme on Login, then the variant default (`dark` for `page`, `auto` for `widget`); Logout defaults to `auto`. `auto` follows `prefers-color-scheme`. |
 | `suppressHeader` | `boolean` | `false` | Login, Session | Visually hides the widget's own heading block while keeping it in the accessibility tree, for pages that already carry the heading. |
@@ -179,18 +183,18 @@ Each widget event reaches the callback in the last column, which receives the ev
 
 | Widget event | Fires when | Detail | Widgets | Callback |
 | --- | --- | --- | --- | --- |
-| `zitadel-flow-step` | Login shows a step, the first one included. | `{ step }` | Login | `@flowStep` |
-| `zitadel-flow-input` | The visitor edits a field. | `{ name, value }` | Login | `@flowInput` |
-| `zitadel-flow-complete` | The flow reaches a terminal step. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `@flowComplete` |
-| `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `@flowRedirect` |
-| `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `@flowError` |
+| `zitadel-login-step` | The login shows a step, the first one included. | `{ step }` | Login | `@loginStep` |
+| `zitadel-login-input` | The visitor edits a field. | `{ name, value }` | Login | `@loginInput` |
+| `zitadel-login-complete` | The sign-in succeeded. | `{ behavior, redirect_uri?, handoff_token?, handoff_token_expires_at? }` | Login | `@loginComplete` |
+| `zitadel-login-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `@loginRedirect` |
+| `zitadel-login-error` | The sign-in failed. | `{ message }` | Login | `@loginError` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `@signout` |
 
 ```vue
-<ZitadelLogin :project="project" theme="light" @flowComplete="track" />
+<ZitadelLogin :project="project" theme="light" @loginComplete="track" />
 ```
 
-The `zitadel-flow-complete` and `zitadel-flow-redirect` details carry a `waitUntil(promise)`; call it from your handler to make the widget wait for your async work before it navigates.
+The `zitadel-login-complete` and `zitadel-login-redirect` details carry a `waitUntil(promise)`; call it from your handler to make the widget wait for your async work before it navigates.
 
 ## Read these, don't guess
 
@@ -216,7 +220,7 @@ evolve.
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
   not build the login URL or call the sessions API by hand. The README has the options.
-- **Server rendering.** A plugin-only app resolves the project in the browser, so if your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
+- **Server rendering.** A plugin-only app resolves the project in the browser, so if your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the login.
 - **Production SPA deployment is not yet supported.** The same-origin proxy path
   must come from your hosting platform (see ADR 036 and zitadel/nextgen#560).
   The dev proxy under Integrate covers local development only.

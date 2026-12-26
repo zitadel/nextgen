@@ -26,8 +26,8 @@ type Deps = Pick<EnableServices, "ask" | "developmentBuild" | "suggest" | "again
 
 /**
  * Works out the whole change before anything is asked or written, so every
- * refusal comes first: a connection that would step on another, a region the
- * edits cannot write, or a flow `deploy` would then reject (ADR 070 section 3).
+ * refusal comes first: a connection that would step on another, or a region the
+ * edits cannot write (ADR 070 section 3).
  */
 export class PlanChange extends WizardStep<
   "plan",

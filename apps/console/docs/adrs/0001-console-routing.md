@@ -1,10 +1,14 @@
 # Console ADR 0001: Routing
 
 > **Status:** Accepted
-> **Date:** 2026-06-29 (accepted 2026-06-30; amended 2026-08-11, 2026-09-28, 2026-10-04, 2026-11-05, 2026-11-12)
+> **Date:** 2026-06-29 (accepted 2026-06-30; amended 2026-08-11, 2026-09-28, 2026-10-04, 2026-11-05, 2026-11-12, 2026-12-24)
 > **Scope:** `apps/console` only. See [`apps/console/AGENTS.md`](../../AGENTS.md).
 > **Context:** Console shell layout, navigation, and resource list pages
 > (issue [#440](https://github.com/zitadel/nextgen/issues/440)).
+>
+> **Amendment (2026-12-24):** stored login flows are retired
+> ([root ADR 104 §10](../../../../docs/adrs/104-sign-in-calls-from-a-browser.md#10-stored-flows-end)),
+> so the Console has no `flow-definitions` routes any more.
 
 ## Context
 

@@ -1,6 +1,9 @@
 # ADR 013: Passkey Action Contract
 
-> **Status:** Proposed
+> **Status:** Superseded by [ADR 104](104-sign-in-calls-from-a-browser.md) §10,
+> which retires the flow engine (originally Proposed). A passkey is an action of
+> the sign-in calls, with its options in the answer
+> ([ADR 103](103-sign-in-calls-for-an-app-drawn-login.md) §1).
 > **Date:** 2026-05-12
 > **Context:** Flow engine actions, WebAuthn/FIDO2, passkey authentication and registration
 
@@ -164,8 +167,8 @@ This requires adding `mediation` to the `step.challenge` schema and teaching
 the `<zl-passkey>` component to handle the conditional credential request
 lifecycle (abort on email input focus, etc.).
 
-[flow-engine.md]: ../design/flowengine/flow-engine.md
-[flow-engine-nodes.md]: ../design/flowengine/flow-engine-nodes.md
+[flow-engine.md]: https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/flow-engine.md
+[flow-engine-nodes.md]: https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/flow-engine-nodes.md
 [session-api.md]: ../design/flowengine/session-api.md
-[ext-factors]: ../design/flowengine/flow-engine-external-auth-factors.md
-[user-schema.md]: ../design/flowengine/user-schema.md
+[ext-factors]: https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/flow-engine-external-auth-factors.md
+[user-schema.md]: https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/docs/design/flowengine/user-schema.md

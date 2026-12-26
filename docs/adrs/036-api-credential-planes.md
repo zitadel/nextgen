@@ -392,5 +392,6 @@ One exception is for a server on the developer's own machine, whose
 publishable key opens an attempt, its challenges and its handoff, because the
 CLI signs the local admin in with that key and holds no secret of that project.
 
-An attempt that a login flow opened belongs to the flow, which hands it off
-itself. The attempt operations answer `404` for it.
+An attempt that a sign-in call opened belongs to the browser that started it
+([ADR 104](104-sign-in-calls-from-a-browser.md)), and the calls hand it off
+themselves. The attempt operations answer `404` for it.

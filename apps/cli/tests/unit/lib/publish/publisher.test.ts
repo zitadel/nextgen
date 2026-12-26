@@ -28,7 +28,7 @@ import { rejectionOf } from "@tests/helpers/thrown-value";
  * A bundle already built and checked, as `prepare` hands one over.
  */
 const PREPARED: PreparedRelease = {
-  bundle: { schemas: [], flow_definitions: [], connections: [] },
+  bundle: { schemas: [], connections: [] },
   resourceCount: 0,
   report: {},
   warnings: [],
@@ -430,7 +430,7 @@ describe("Publisher.prepare", () => {
       dir,
     }) => {
       await aProjectWithAnEmailSubject(dir);
-      await new DiskStore(dir).write(aFile("flows", "login.json", { name: "bad" }), "create");
+      await new DiskStore(dir).write(aFile("schemas", "bad.json", { objectType: "bad" }), "create");
 
       const error = await rejectionOf(() => {
         return aPublisherListing(server, BROKEN_LISTING, client).prepare(aDryRunOf(dir));

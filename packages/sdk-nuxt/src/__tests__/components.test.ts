@@ -73,7 +73,7 @@ describe("the widgets @zitadel/sdk-nuxt/components re-exports", () => {
   it("shows the register step on a client-only render", async () => {
     const project = configureZitadel({
       projectId: "proj-global",
-      proxyPath: "https://flow.test.invalid",
+      proxyPath: "https://auth.test.invalid",
     });
 
     const { container, unmount } = render(ZitadelLogin, {

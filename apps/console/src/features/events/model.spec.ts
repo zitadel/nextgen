@@ -5,8 +5,8 @@ import {
   AROUND_MINUTES,
   ATTEMPT_LIFETIME_MS,
   belongingWith,
-  flowPlaces,
-  flowSummary,
+  chainPlaces,
+  signInSummary,
   formatSpan,
   inOccurrenceOrder,
   SIGNIN_OUTCOME_TYPES,
@@ -154,7 +154,6 @@ describe("parseEventsSearch", () => {
       operation: undefined,
       request: undefined,
       session: undefined,
-      flow: undefined,
       device: undefined,
       status: undefined,
     });
@@ -168,7 +167,7 @@ describe("parseEventsSearch", () => {
       actor: "user_1",
       resource: "user_2",
       request: " req_1 ",
-      flow: "",
+      chain: "",
       session: 7,
       unknown: "x",
       // The API's names, which the URL does not use, and the team, which the
@@ -186,7 +185,7 @@ describe("parseEventsSearch", () => {
       resource: "user_2",
       request: "req_1",
     });
-    expect(parsed.flow).toBeUndefined();
+    expect(parsed.chain).toBeUndefined();
     expect(parsed.session).toBeUndefined();
     for (const key of ["unknown", "client_id", "fingerprint", "team_id", "entity_type"]) {
       expect(parsed).not.toHaveProperty(key);
@@ -230,7 +229,7 @@ describe("parseEventsSearch", () => {
         resource: "user_2",
         request: "req_1",
         session: "sess_1",
-        flow: "flow_1",
+        chain: "corr_1",
         resource_type: "user",
         client: "app_1",
         device: "fp_1",
@@ -249,7 +248,7 @@ describe("parseEventsSearch", () => {
       operation: undefined,
       request: "req_1",
       session: "sess_1",
-      flow: "flow_1",
+      chain: "corr_1",
       device: "fp_1",
       status: undefined,
     });
@@ -311,7 +310,7 @@ describe("servedSearch", () => {
       resource: "user_2",
       request: "req_1",
       session: "sess_1",
-      flow: "flow_1",
+      chain: "corr_1",
       since: "1h",
     };
     expect(servedSearch(search)).toEqual(search);
@@ -329,7 +328,7 @@ describe("servedSearch", () => {
       resource: "user_2",
       request: "req_1",
       session: "sess_1",
-      flow: "flow_1",
+      chain: "corr_1",
       since: "7d",
     };
     expect(servedSearch(search)).toBe(search);
@@ -366,7 +365,6 @@ describe("eventsQuery", () => {
         resource: "user_2",
         request: "req_1",
         session: "sess_1",
-        flow: "flow_1",
         resource_type: "user",
         client: "app_1",
         chain: "chain_1",
@@ -386,7 +384,6 @@ describe("eventsQuery", () => {
       client_id: "app_1",
       request_id: "req_1",
       session_id: "sess_1",
-      flow_id: "flow_1",
       correlation_id: "chain_1",
       fingerprint: "fp_1",
       operation_id: undefined,
@@ -523,7 +520,7 @@ describe("narrowing by one value", () => {
         entity_id: "user_2",
         request_id: "req_1",
         session_id: null,
-        flow_id: "",
+        correlation_id: "",
       }),
     );
     expect(carried.map(({ filter, value }) => [filter.key, value])).toEqual([
@@ -545,9 +542,9 @@ describe("narrowing by one value", () => {
     ).toContainEqual(["chain", "corr_6c1f0d2be4a94c0f9a3d5b7e8f102a4c"]);
   });
 
-  it("follows a request, a session, a login flow or a chain through every view", () => {
+  it("follows a request, a session or a chain through every view", () => {
     const current = parseEventsSearch({ category: "entity" });
-    for (const key of ["request", "session", "flow", "chain"] as const) {
+    for (const key of ["request", "session", "chain"] as const) {
       expect(narrowedBy(current, key, "id_1")).toMatchObject({
         view: "all",
         category: ["entity"],
@@ -607,7 +604,6 @@ describe("narrowing by one value", () => {
       "client",
       "request",
       "session",
-      "flow",
       "chain",
       "device",
     ] as const;
@@ -645,7 +641,9 @@ describe("narrowing by one value", () => {
     ).toBe(1);
     expect(filterCount(parseEventsSearch({ type: ["user.created", "user.deleted"] }))).toBe(1);
     expect(
-      filterCount(parseEventsSearch({ category: "auth", since: "1h", actor: "user_1", flow: "f" })),
+      filterCount(
+        parseEventsSearch({ category: "auth", since: "1h", actor: "user_1", chain: "c" }),
+      ),
     ).toBe(4);
   });
 });
@@ -677,7 +675,6 @@ describe("what gives way, on every way into a list", () => {
       "entity_type",
       "event_type",
       "fingerprint",
-      "flow_id",
       "operation_id",
       "request_id",
       "session_id",
@@ -810,13 +807,12 @@ describe("searchMeanings", () => {
     expect(meanings("evt_01ABC")).toEqual(["event evt_01ABC"]);
   });
 
-  it("reads a request, a chain, a session and a login flow by their prefix", () => {
+  it("reads a request, a chain, a session and an application by their prefix", () => {
     expect(meanings("req_1")).toEqual(["request req_1"]);
     expect(meanings("corr_0af7651916cd43dd8448eb211c80319c")).toEqual([
       "chain corr_0af7651916cd43dd8448eb211c80319c",
     ]);
     expect(meanings("sess_1")).toEqual(["session sess_1"]);
-    expect(meanings("flow_1")).toEqual(["flow flow_1"]);
     expect(meanings("app_1")).toEqual(["client app_1"]);
   });
 
@@ -924,10 +920,10 @@ describe("eventsCsv", () => {
     ]);
     const [header, row, end] = csv.split("\r\n");
     expect(header).toBe(
-      "id,occurred_at,created_at,event_type,category,actor_id,actor_type,entity_type,entity_id,user_id,client_id,request_id,session_id,flow_id,correlation_id,fingerprint,payload",
+      "id,occurred_at,created_at,event_type,category,actor_id,actor_type,entity_type,entity_id,user_id,client_id,request_id,session_id,correlation_id,fingerprint,payload",
     );
     expect(row).toBe(
-      'evt_1,2026-11-10T08:15:43Z,2026-11-10T08:15:43Z,user.deleted,entity,user_1,,user,user_2,user_2,,,,,,,"{""note"":""a \\""quoted\\"", value""}"',
+      'evt_1,2026-11-10T08:15:43Z,2026-11-10T08:15:43Z,user.deleted,entity,user_1,,user,user_2,user_2,,,,,,"{""note"":""a \\""quoted\\"", value""}"',
     );
     expect(end).toBe("");
   });
@@ -1050,7 +1046,7 @@ describe("chipFilters", () => {
 
 describe("the sign-ins", () => {
   const at = (seconds: number) => new Date(Date.UTC(2026, 10, 10, 8, 0, seconds)).toISOString();
-  /** A step of one login flow, `seconds` after 08:00. */
+  /** A step of one sign-in, `seconds` after 08:00. */
   function step(
     id: string,
     type: string,
@@ -1063,7 +1059,7 @@ describe("the sign-ins", () => {
       category: "auth",
       occurred_at: at(seconds),
       created_at: at(seconds),
-      flow_id: "flow_1",
+      correlation_id: "corr_1",
       ...overrides,
     });
   }
@@ -1141,7 +1137,7 @@ describe("the sign-ins", () => {
     expect(signinOf(event({ event_type: "user.created" }))).toBeUndefined();
   });
 
-  it("tells a login flow from its events: what it came to, whose, how and how long", () => {
+  it("tells a sign-in from its events: what it came to, whose, how and how long", () => {
     const signUp = [
       step("evt_1", "auth.attempt.created", 0),
       step("evt_2", "auth.sso.exchange.succeeded", 19),
@@ -1155,7 +1151,7 @@ describe("the sign-ins", () => {
       }),
     ];
     const now = new Date(at(30));
-    expect(flowSummary(signUp, { complete: true, now })).toEqual({
+    expect(signInSummary(signUp, { complete: true, now })).toEqual({
       title: "Signed up with single sign-on",
       outcome: "signed_in",
       userId: "user_1",
@@ -1169,45 +1165,55 @@ describe("the sign-ins", () => {
     ];
     const expired = new Date(Date.parse(at(0)) + ATTEMPT_LIFETIME_MS + 1);
     // Refused, while the visitor may still try again: in progress.
-    expect(flowSummary(password, { complete: true, now })?.outcome).toBe("in_progress");
-    expect(flowSummary(password, { complete: true, now: expired })?.title).toBe("Sign-in failed");
-    // Not all of the flow is at hand: a success could follow the failure.
-    expect(flowSummary(password, { complete: false, now: expired })?.outcome).toBeUndefined();
+    expect(signInSummary(password, { complete: true, now })?.outcome).toBe("in_progress");
+    expect(signInSummary(password, { complete: true, now: expired })?.title).toBe("Sign-in failed");
+    // Not all of the chain is at hand: a success could follow the failure.
+    expect(signInSummary(password, { complete: false, now: expired })?.outcome).toBeUndefined();
     // A retry that passed is a sign-in.
     const retried = [
       ...password,
       step("evt_3", "auth.check.succeeded", 9, { payload: { check_type: "Password" } }),
       step("evt_4", "session.established", 10, { user_id: "user_1", payload: {} }),
     ];
-    expect(flowSummary(retried, { complete: true, now })?.title).toBe("Signed in with a password");
+    expect(signInSummary(retried, { complete: true, now })?.title).toBe(
+      "Signed in with a password",
+    );
 
     // Nothing after the attempt: abandoned once it has expired, until then in progress.
     const started = [step("evt_1", "auth.attempt.created", 0)];
-    expect(flowSummary(started, { complete: true, now })?.outcome).toBe("in_progress");
+    expect(signInSummary(started, { complete: true, now })?.outcome).toBe("in_progress");
     const later = new Date(Date.parse(at(0)) + ATTEMPT_LIFETIME_MS + 1);
-    expect(flowSummary(started, { complete: true, now: later })?.title).toBe("Sign-in abandoned");
-    // Not all of the flow is at hand: what is missing could have ended it.
-    expect(flowSummary(started, { complete: false, now: later })).toMatchObject({
-      title: "This login flow",
+    expect(signInSummary(started, { complete: true, now: later })?.title).toBe("Sign-in abandoned");
+    // Not all of the chain is at hand: what is missing could have ended it.
+    expect(signInSummary(started, { complete: false, now: later })).toMatchObject({
+      title: "This sign-in",
       outcome: undefined,
     });
-    expect(flowSummary([], { complete: true, now })).toBeUndefined();
+    expect(signInSummary([], { complete: true, now })).toBeUndefined();
+    // A chain that is no sign-in, as a project claim's.
+    expect(
+      signInSummary([event({ event_type: "claim.challenge_created" })], { complete: true, now }),
+    ).toBeUndefined();
   });
 
-  it("marks an attempt abandoned when its flow never finished before it expired", () => {
+  it("marks an attempt abandoned when its sign-in never finished before it expired", () => {
     const loadedAt = new Date(Date.parse(at(0)) + ATTEMPT_LIFETIME_MS + 1000);
-    const left = step("evt_left", "auth.attempt.created", 0, { flow_id: "flow_left" });
-    // A step taken and then left: the flow still never ended.
-    const checked = step("evt_checked", "auth.check.succeeded", 5, { flow_id: "flow_left" });
-    const went = step("evt_went", "auth.attempt.created", 0, { flow_id: "flow_went" });
-    const handedOff = step("evt_handed", "auth.attempt.handed_off", 4, { flow_id: "flow_went" });
+    const left = step("evt_left", "auth.attempt.created", 0, { correlation_id: "corr_left" });
+    // A step taken and then left: the sign-in still never ended.
+    const checked = step("evt_checked", "auth.check.succeeded", 5, { correlation_id: "corr_left" });
+    const went = step("evt_went", "auth.attempt.created", 0, { correlation_id: "corr_went" });
+    const handedOff = step("evt_handed", "auth.attempt.handed_off", 4, {
+      correlation_id: "corr_went",
+    });
     // Refused (no account, a wrong password): it ended, and its own row says how.
-    const refusedAttempt = step("evt_refused", "auth.attempt.created", 0, { flow_id: "flow_no" });
+    const refusedAttempt = step("evt_refused", "auth.attempt.created", 0, {
+      correlation_id: "corr_no",
+    });
     const refused = step("evt_no", "auth.check.failed", 3, {
-      flow_id: "flow_no",
+      correlation_id: "corr_no",
       payload: { check_type: "User" },
     });
-    const fresh = step("evt_fresh", "auth.attempt.created", 950, { flow_id: "flow_fresh" });
+    const fresh = step("evt_fresh", "auth.attempt.created", 950, { correlation_id: "corr_fresh" });
     const rows = [fresh, handedOff, refused, checked, refusedAttempt, went, left];
 
     expect(abandonedAttempts(rows, { view: "all" }, loadedAt)).toEqual(new Set(["evt_left"]));
@@ -1216,7 +1222,7 @@ describe("the sign-ins", () => {
     );
     // A filter beyond the view and the time could hide what finished it.
     expect(abandonedAttempts(rows, { view: "audit", category: ["auth"] }, loadedAt).size).toBe(0);
-    // A range that ends before now may stop short of what ended a flow.
+    // A range that ends before now may stop short of what ended a sign-in.
     expect(abandonedAttempts(rows, { view: "all", to: at(600) }, loadedAt).size).toBe(0);
     expect(
       abandonedAttempts(rows, { view: "audit", type: ["auth.attempt.created"] }, loadedAt).size,
@@ -1224,19 +1230,19 @@ describe("the sign-ins", () => {
     expect(abandonedAttempts(rows, { view: "signins" }, loadedAt).size).toBe(0);
   });
 
-  it("finds the loaded rows of an open event's login flow, or else of its request", () => {
+  it("finds the loaded rows of an open event's chain, or else of its request", () => {
     const rows = [
       step("evt_a", "auth.attempt.created", 0, { request_id: "req_1" }),
       step("evt_b", "auth.check.succeeded", 1, { request_id: "req_2" }),
-      step("evt_c", "auth.attempt.created", 2, { flow_id: "flow_2", request_id: "req_2" }),
-      event({ id: "evt_d", request_id: "req_3", flow_id: null }),
-      event({ id: "evt_e", request_id: "req_3", flow_id: null }),
+      step("evt_c", "auth.attempt.created", 2, { correlation_id: "corr_2", request_id: "req_2" }),
+      event({ id: "evt_d", request_id: "req_3", correlation_id: null }),
+      event({ id: "evt_e", request_id: "req_3", correlation_id: null }),
     ];
-    expect(belongingWith(rows, rows[1])).toEqual({ ids: new Set(["evt_a"]), by: "login flow" });
+    expect(belongingWith(rows, rows[1])).toEqual({ ids: new Set(["evt_a"]), by: "chain" });
     expect(belongingWith(rows, rows[3])).toEqual({ ids: new Set(["evt_e"]), by: "request" });
     expect(belongingWith(rows, undefined).ids.size).toBe(0);
     expect(
-      belongingWith(rows, event({ id: "evt_x", request_id: null, flow_id: null })).ids.size,
+      belongingWith(rows, event({ id: "evt_x", request_id: null, correlation_id: null })).ids.size,
     ).toBe(0);
   });
 
@@ -1253,11 +1259,11 @@ describe("the sign-ins", () => {
     ]);
   });
 
-  it("places a login flow's steps to the millisecond, one offset per request", () => {
+  it("places a sign-in's steps to the millisecond, one offset per request", () => {
     const ms = (iso: string) => ({ occurred_at: iso, created_at: iso });
     // A password sign-in as preview.zitadel.com stored it: the request event
     // at the request's start, its other events as they were stored.
-    const flow = [
+    const chain = [
       step("evt_req1", "request.api", 0, {
         category: "request",
         request_id: "req_1",
@@ -1284,7 +1290,7 @@ describe("the sign-ins", () => {
         ...ms("2026-11-12T23:34:01.050Z"),
       }),
     ];
-    const { offsets, spanMs } = flowPlaces(flow);
+    const { offsets, spanMs } = chainPlaces(chain);
     expect(Object.fromEntries(offsets)).toEqual({
       evt_req1: 0,
       // Stored 23 ms into its request, not a step of its own.
@@ -1295,10 +1301,10 @@ describe("the sign-ins", () => {
     });
     // To where the last event, or the last request, ended.
     expect(spanMs).toBe(10_158);
-    expect(flowPlaces(flow.slice(0, 4)).spanMs).toBe(9709 + 412);
-    expect(flowPlaces([]).spanMs).toBe(0);
+    expect(chainPlaces(chain.slice(0, 4)).spanMs).toBe(9709 + 412);
+    expect(chainPlaces([]).spanMs).toBe(0);
     expect(
-      flowSummary(flow, { complete: true, now: new Date("2026-11-12T23:35:00Z") })?.durationMs,
+      signInSummary(chain, { complete: true, now: new Date("2026-11-12T23:35:00Z") })?.durationMs,
     ).toBe(10_158);
     expect(formatSpan(spanMs)).toBe("10 s");
   });

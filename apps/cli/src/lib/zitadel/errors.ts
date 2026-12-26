@@ -1,9 +1,7 @@
 import type { ProviderSelection } from "@zitadel/config/idp";
 
 import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/lib-error";
-import type { FlowIssue, FlowMethodUse } from "@/lib/zitadel/rules/types";
 import type { UserSchema } from "@/lib/zitadel/resources/schemas/schema";
-import type { ToggleableMethod } from "@/lib/zitadel/resources/schemas/types";
 import type { JsonObject } from "@/lib/zitadel/types";
 
 /**
@@ -23,13 +21,8 @@ export type ConfigReason =
   | "file-blocked"
   | "file-exists"
   | "file-unreadable"
-  | "flows-broken"
-  | "flows-unchecked"
   | "invalid-handle"
   | "json-not-object"
-  | "passkey-in-use"
-  | "password-in-use"
-  | "no-flow-for-schema"
   | "no-provider"
   | "no-sign-in-left"
   | "nothing-to-deploy"
@@ -51,9 +44,6 @@ export type ConfigReason =
   | "slug-taken-by-catalog-file"
   | "slug-taken-by-file"
   | "slug-taken-elsewhere"
-  | "sso-action-collision"
-  | "sso-lossy-rename"
-  | "sso-rename-to-action"
   | "uneditable-region"
   | "unusable-setting"
   | "broken-files";
@@ -483,7 +473,7 @@ export class FileExistsError extends ConflictError {
  *
  * @remarks
  * A connection may hold a client id someone registered with the vendor and a
- * slug the schemas and flows already name, so the file is the developer's,
+ * slug the schemas already name, so the file is the developer's,
  * with or without `force`. The provider is kept, so the caller can say how to
  * enable it with the connection that is there.
  */
@@ -617,206 +607,5 @@ export class UnusableSettingError extends ConfigError {
       details: { file: path, slug },
     });
     this.path = path;
-  }
-}
-
-/**
- * What every {@link BrokenFlows} report carries.
- */
-type BrokenFlowsBase = {
-  /**
-   * The user schema the change edits.
-   */
-  readonly file: string;
-
-  /**
-   * The line the listed issues follow.
-   */
-  readonly heading: string;
-
-  /**
-   * Every issue, as the server's flow rules word it.
-   */
-  readonly issues: readonly FlowIssue[];
-};
-
-/**
- * What a {@link BrokenFlowsError} reports: issues a change brings or a flow
- * already has, or a method being disabled that steps still use.
- */
-export type BrokenFlows =
-  | (BrokenFlowsBase & {
-      readonly kind: "broken";
-
-      /**
-       * Set when the flows could not be checked at all, because one already
-       * fails, so the issues are those flows' own and not the change's.
-       */
-      readonly unchecked?: true;
-    })
-  | (BrokenFlowsBase & {
-      readonly kind: "method-in-use";
-
-      /**
-       * The method being disabled.
-       */
-      readonly method: ToggleableMethod;
-
-      /**
-       * The steps that use the method being disabled.
-       *
-       * @remarks
-       * Each is listed in place of the issues on it; any other issue is listed
-       * as the server's rules word it.
-       */
-      readonly uses: readonly FlowMethodUse[];
-    });
-
-/**
- * A change a login flow would no longer validate after, or one that cannot be
- * judged because a flow already fails.
- *
- * @remarks
- * Its details name each issue and, for a method being disabled, each step that
- * still uses it.
- */
-export class BrokenFlowsError extends ConfigError {
-  /**
-   * The class's name, which a log or a stack trace shows.
-   */
-  override readonly name: string = "BrokenFlowsError";
-
-  /**
-   * The method being disabled, when the failure is a step still using it.
-   */
-  readonly method: ToggleableMethod | undefined;
-
-  /**
-   * The steps that use the method being disabled; none for a report of issues
-   * alone.
-   */
-  readonly uses: readonly FlowMethodUse[];
-
-  /**
-   * Make the failure for these issues.
-   *
-   * @param input - The schema, the heading, the issues, and the steps
-   *   that use a method being disabled.
-   */
-  constructor(input: BrokenFlows) {
-    const uses = BrokenFlowsError.usesOf(input);
-    const unexplained = input.issues.filter((item) => {
-      return !uses.some((use) => {
-        return use.path === item.path && use.step === item.issue.step;
-      });
-    });
-    const unexplainedLines = unexplained.map((item) => {
-      return `${item.path}: ${item.issue.message}`;
-    });
-    const lines = [...uses.map(BrokenFlowsError.useLine), ...unexplainedLines];
-    const listed = lines.map((line) => {
-      return `  - ${line}`;
-    });
-    const issues = input.issues.map((item): JsonObject => {
-      const issue = item.issue;
-      if (issue.step === undefined) {
-        return { path: item.path, rule: issue.rule, message: issue.message };
-      }
-      return { path: item.path, rule: issue.rule, message: issue.message, step: issue.step };
-    });
-    super([input.heading, ...listed].join("\n"), {
-      reason: BrokenFlowsError.reasonOf(input),
-      details: BrokenFlowsError.detailsOf(input, issues),
-    });
-    this.method = input.kind === "method-in-use" ? input.method : undefined;
-    this.uses = uses;
-  }
-
-  /**
-   * Why a report is a failure to judge, a failure it brings, or a method in
-   * use.
-   *
-   * @param input - The report.
-   * @returns The reason.
-   */
-  private static reasonOf(input: BrokenFlows): ConfigReason {
-    if (input.kind === "method-in-use") {
-      return input.method === "password" ? "password-in-use" : "passkey-in-use";
-    }
-    return input.unchecked === true ? "flows-unchecked" : "flows-broken";
-  }
-
-  /**
-   * The steps a report says use a method being disabled.
-   *
-   * @param input - The report.
-   * @returns The steps; none for a report of issues alone.
-   */
-  private static usesOf(input: BrokenFlows): readonly FlowMethodUse[] {
-    if (input.kind === "broken") {
-      return [];
-    }
-    return input.uses;
-  }
-
-  /**
-   * The details a report carries for a `--json` reader.
-   *
-   * @param input - The report.
-   * @param issues - Its issues, as the details list them.
-   * @returns The schema and the issues, and for a method in use, each step.
-   */
-  private static detailsOf(input: BrokenFlows, issues: readonly JsonObject[]): JsonObject {
-    if (input.kind === "broken") {
-      return { file: input.file, issues };
-    }
-    const steps = input.uses.map((use): JsonObject => {
-      const targetedBy = use.targetedBy.map((item): JsonObject => {
-        if (item.purpose === undefined) {
-          return { step: item.step, transition: item.transition };
-        }
-        return { step: item.step, transition: item.transition, purpose: item.purpose };
-      });
-      return {
-        path: use.path,
-        step: use.step,
-        keeps: use.keeps,
-        entry_for: use.entryFor,
-        targeted_by: targetedBy,
-      };
-    });
-    return { file: input.file, issues, steps };
-  }
-
-  /**
-   * How a step that uses a method being disabled is listed.
-   *
-   * @remarks
-   * Only a step left with nothing says what starts on it and leads to it, since
-   * it is the one to go.
-   *
-   * @param use - The step.
-   * @returns Its line.
-   */
-  private static useLine(use: FlowMethodUse): string {
-    const at = `${use.path}: step ${JSON.stringify(use.step)} ${use.uses}`;
-    if (use.keeps.length > 0) {
-      return `${at}\n    Still has ${use.keeps.join(", ")}.`;
-    }
-    const purposes = use.entryFor.map((purpose) => {
-      return `purposes.${purpose}`;
-    });
-    const transitions = use.staying.map((item) => {
-      if (item.purpose === undefined) {
-        return `${item.step}.${item.transition}`;
-      }
-      return `${item.step}.${item.transition} (via purposes.${item.purpose})`;
-    });
-    const entry = `Entry step of ${purposes.join(", ")}.`;
-    const targeted = `Targeted by ${transitions.join(", ")}.`;
-    const entryNotes = purposes.length > 0 ? [entry] : [];
-    const targetedNotes = transitions.length > 0 ? [targeted] : [];
-    const notes = ["Left with no field or sign-in method.", ...entryNotes, ...targetedNotes];
-    return [at, notes.join(" ")].join("\n    ");
   }
 }

@@ -108,7 +108,7 @@ bundle in [`openapi-list-conventions.test.mjs`](../../../../scripts/openapi-list
   `limit` schema); `list-pagination` gates it.
 - Sort a query by its own `<resource>-sort-field` enum, not its filter's enum;
   `query-sort-field` gates it.
-- Name a collection's segment as a plural snake_case noun (`/flow_definitions`);
+- Name a collection's segment as a plural snake_case noun (`/role_assignments`);
   `collection-plural` gates it.
 - Name a departure in that test's `KNOWN_VIOLATIONS` (to fix) or `EXEMPT` (by
   design), with its reason; an entry that finds nothing fails the test.
@@ -188,12 +188,6 @@ no command answers to.
   person's token is answered with; `TestPersonOperationsListScopeInsufficient`
   holds the server's list of operations that take a person's token to the
   marker.
-
-## Cookies only a browser carries — `x-zitadel-cookie`
-
-- An operation that reads a cookie whose name depends on the request, which
-  no cookie parameter can declare, names it in `x-zitadel-cookie`
-  (`_zflow_{flow_id}`); the CLI refuses to call it.
 
 ## A person's own operations — `x-zitadel-self`
 

@@ -488,8 +488,9 @@ describe("Operation.uncallable", () => {
     expect(operationById("listMyProjects").uncallable).toBeUndefined();
   });
 
-  it("refuses what reads a cookie only a browser carries", () => {
-    expect(operationById("getFlowStep").uncallable).toMatch(/_zflow_\{flow_id\} cookie/);
+  it("calls what a login page makes without a credential as the application's server, with the secret", () => {
+    expect(operationById("createSignIn").auth).toBe("secret");
+    expect(operationById("createSignIn").uncallable).toBeUndefined();
   });
 });
 

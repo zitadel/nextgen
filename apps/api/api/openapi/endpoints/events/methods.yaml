@@ -37,7 +37,7 @@ get:
 
     Filters combine. These are answered from an index and fill their pages: no
     filter, `category`, `event_type`, `status_class`, `operation_id` with or
-    without `status_class`, `request_id`, `flow_id`, `correlation_id`, and `session_id`,
+    without `status_class`, `request_id`, `correlation_id`, and `session_id`,
     `entity_id`, `user_id`, `actor_id` or `entity_type` with or without
     `category`, each with or without the time bounds. Any other filter or combination is
     matched event by event, over at most a few thousand events per request.
@@ -105,11 +105,6 @@ get:
     - name: session_id
       in: query
       description: Only events of this session ID.
-      schema:
-        type: string
-    - name: flow_id
-      in: query
-      description: Only events of this login flow ID.
       schema:
         type: string
     - name: correlation_id

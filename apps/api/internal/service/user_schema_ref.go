@@ -3,8 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
-	"net/url"
 
 	"github.com/ianlancetaylor/jsonschema"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -19,77 +17,6 @@ type userSchemaStatements interface {
 	userSchemaReader
 	ListJSONSchemas(ctx context.Context, filter *database.ListOptions[domain.JSONSchemaField], opts JSONSchemaQueryOptions) (*database.ListResult[*domain.JSONSchema], error)
 	ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error)
-}
-
-// resolveUserSchema returns the user schema revision ref names. ref is an
-// objectType, or a schema id (`$id` URL or minted sch_ id) that stands for
-// its objectType. A `$id` under one of the built-in bases resolves under
-// every base bases knows (domain.BuiltinSchemaBases).
-//
-// The revision is the one the request's release pins for the handle.
-func resolveUserSchema(ctx context.Context, stmts userSchemaStatements, bases domain.BuiltinSchemaBases, projectID, ref string) (*domain.JSONSchema, error) {
-	pins, err := runtimePins(ctx, domain.ReleasePointerKindSchema)
-	if err != nil {
-		return nil, err
-	}
-	var (
-		loaded *domain.JSONSchema
-		handle string
-	)
-	if isUserSchemaID(ref) {
-		loaded, err = bases.GetJSONSchema(ctx, stmts, projectID, ref)
-		handle, err = schemaObjectType(loaded, err)
-	} else {
-		handle = ref
-	}
-	if err != nil {
-		return nil, err
-	}
-	pin, ok := pins[handle]
-	if !ok {
-		return nil, domain.ErrInternal(nil).WithMessage(fmt.Sprintf("release does not pin user schema %q", handle))
-	}
-	if loaded != nil && loaded.URL == pin.RevisionID {
-		return loaded, nil
-	}
-	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
-	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
-		return nil, domain.ErrInternal(err).WithMessage(fmt.Sprintf("release pins a missing user schema %q", handle))
-	}
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to get schema from database")
-	}
-	return schema, nil
-}
-
-func userSchemaHandle(ctx context.Context, stmts userSchemaStatements, bases domain.BuiltinSchemaBases, projectID, ref string) (string, error) {
-	if !isUserSchemaID(ref) {
-		return ref, nil
-	}
-	return schemaObjectType(bases.GetJSONSchema(ctx, stmts, projectID, ref))
-}
-
-// newestUserSchema is the catalog read for flow-definition create and release
-// build, which name a schema no release pins yet.
-func newestUserSchema(ctx context.Context, stmts userSchemaStatements, bases domain.BuiltinSchemaBases, projectID, ref string) (*domain.JSONSchema, error) {
-	handle, err := userSchemaHandle(ctx, stmts, bases, projectID, ref)
-	if err != nil {
-		return nil, err
-	}
-	result, err := stmts.ListJSONSchemas(WithAuthzListUnrestricted(ctx), &database.ListOptions[domain.JSONSchemaField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.JSONSchemaFieldProjectID), projectID),
-			database.Equal(database.Col(domain.JSONSchemaFieldObjectType), handle),
-		),
-		Pagination: database.Page[domain.JSONSchemaField]{Limit: 1},
-	}, JSONSchemaQueryOptions{LatestRevisionPerObjectType: true})
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to list schemas from database")
-	}
-	if len(result.Items) == 0 {
-		return nil, domain.ErrJSONSchemaNotFound()
-	}
-	return result.Items[0], nil
 }
 
 // userSchemaObjectType returns the objectType the schema id (`$id` URL or
@@ -140,27 +67,6 @@ func schemaObjectType(schema *domain.JSONSchema, err error) (string, error) {
 	return *schema.ObjectType, nil
 }
 
-// sameUserSchema reports whether a user's schema id and a flow's schema id are
-// revisions of one user schema. A user keeps the revision it was created under
-// (users.schema_url) while a flow runs against the revision it resolved, and every
-// republish mints a new id, so comparing the ids directly would treat each
-// existing user as a user of another schema once the schema changes (#1507:
-// users on older revisions keep signing in). Equal ids need no read.
-func sameUserSchema(ctx context.Context, stmts userSchemaReader, projectID, userSchemaID, flowSchemaID string) (bool, error) {
-	if userSchemaID == flowSchemaID {
-		return true, nil
-	}
-	userType, err := userSchemaObjectType(ctx, stmts, projectID, userSchemaID)
-	if err != nil {
-		return false, err
-	}
-	flowType, err := userSchemaObjectType(ctx, stmts, projectID, flowSchemaID)
-	if err != nil {
-		return false, err
-	}
-	return userType == flowType, nil
-}
-
 // userSchemaRevisionURLs returns the id of every revision of the user schema
 // schemaID is a revision of. A user keeps the revision it was created under
 // (users.schema_url), so a lookup scoped to one schema must accept them all
@@ -177,14 +83,6 @@ func userSchemaRevisionURLs(ctx context.Context, stmts userSchemaStatements, pro
 		return nil, domain.ErrInternal(nil).WithMessage("bound user schema has no revisions")
 	}
 	return urls, nil
-}
-
-func isUserSchemaID(ref string) bool {
-	if domain.PrefixJSONSchema.Matches(ref) {
-		return true
-	}
-	u, err := url.Parse(ref)
-	return err == nil && u.IsAbs()
 }
 
 // PinnedSignIn is the set of ways in a user's schema, as the release that

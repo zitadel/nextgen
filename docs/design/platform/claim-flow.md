@@ -262,8 +262,7 @@ These let agents perform preview deploys, E2E test runs, and similar automation 
 - [Project Secret](secret.md) — what the project secret is and how it rotates at claim
 - [Configuration Surface](configuration-surface.md) — uploaded configs are preserved across claim
 - [Claim API](api/claim-api.yaml) — HTTP surface for `/projects/{projectId}/claim/*`
-- [Flow Engine — Storage](../flowengine/flow-engine-storage.md) — session storage that must survive reparenting
-- [Session API](../flowengine/session-api.md) — session tokens that must remain valid
+- [Session API](../flowengine/session-api.md) — sessions and session tokens that must remain valid
 - [`../api/credentials.md`](../api/credentials.md) — canonical credential taxonomy
 - [`../api/authn-and-auth-flows.md`](../api/authn-and-auth-flows.md) — bootstrap challenge disambiguation (per-session nonce vs project creation)
 - [`../glossary.md`](../glossary.md) — vocabulary; team as a universal tenant-grouping

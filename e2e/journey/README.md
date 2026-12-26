@@ -59,8 +59,8 @@ One CI journey alone, on the release's npm tarballs as CI runs it:
 - `--framework <id>` runs one framework (any id in `frameworkIds` in
   `scripts/frameworks.mjs`, e.g. `next`, `sveltekit`, `qwik-router`) instead of
   the full matrix.
-- `--preset <id>` passes a sign-in preset to `project create` (e.g.
-  `passkey-first`).
+- `--first <method>` gives the app's login the option `first`, `password` or
+  `passkey`. Left out, the login keeps its default, a password.
 - `--remote` runs `project create` with `--server https://zitadel.test:<port>`, a local
   https edge (`scripts/https-edge.mjs`) in front of the same local runtime,
   instead of `--server local`. The edge behaves like Vercel's: it completes
@@ -96,8 +96,8 @@ Useful environment overrides:
   puts arguments after `--` into every task's cache key, so the journey's
   dependencies would rebuild instead of coming from the cache.
 - `JOURNEY_ENABLE_PASSKEY=0` as a local-only escape hatch while debugging
-  passkey setup. CI must run passkey coverage — the `passkey-first` preset
-  lane, which is the only shipped preset whose flow offers a passkey.
+  passkey setup. CI must run passkey coverage: the lane whose login offers a
+  passkey first.
 
 ### Phase timings
 
@@ -146,13 +146,11 @@ runs execute framework suites in parallel.
   id and not its secret, which is in `.zitadel/secret` and `.env.local`, the
   app depends on the SDK package, and Zitadel packages resolve from the
   temporary registry.
-- Password-only account: register with email/password, skip passkey setup, log
-  out, and log in again with password.
-- Passkey account (`--preset passkey-first` only): register through the entry
-  step's email fallback with a passkey, log out, and log in again with one tap.
-  The default `password-first` flow offers no passkey action, so this journey
-  does not apply to it.
-- Remote https lane (`--remote`; in CI: React, `--preset passkey-first`): the
+- Password-only account: register with email/password, log out, and log in
+  again with password.
+- Passkey account (`--first passkey` only): register through the first screen's
+  email fallback with a passkey, log out, and log in again with one tap.
+- Remote https lane (`--remote`; in CI: React, `--first passkey`): the
   passkey journey runs through the app's dev proxy against the local https
   edge. The edge answers only to `zitadel.test` and replaces the forwarded
   headers, as the hosted cloud does, so this lane proves the proxy addresses

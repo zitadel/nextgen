@@ -16,7 +16,7 @@ func TestRoundTrip(t *testing.T) {
 
 	pointers := []domain.ReleasePointer{
 		{Kind: domain.ReleasePointerKindBranding, Handle: "default", RevisionID: "brnd_1"},
-		{Kind: domain.ReleasePointerKindFlowDefinition, Handle: "default-login", RevisionID: "flowdef_1"},
+		{Kind: domain.ReleasePointerKindPolicy, Handle: "password", RevisionID: "pol_1"},
 		{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: "https://example.com/s.json"},
 	}
 	metadata := domain.ReleaseMetadata{
@@ -84,6 +84,24 @@ func TestToDomainRejectsUnknownKind(t *testing.T) {
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "webhook")
+}
+
+// A release from before login flows went still pins one. It stays readable, and
+// the pointer to what is no longer there is left out.
+func TestToDomainSkipsAPinnedLoginFlow(t *testing.T) {
+	t.Parallel()
+
+	got, err := release.ToDomain(release.Row{
+		ID: "rel_1",
+		Pointers: []byte(`[
+			{"kind":"flow_definition","handle":"default-login","revision_id":"flowdef_1"},
+			{"kind":"schema","handle":"human-user","revision_id":"sch_1"}
+		]`),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []domain.ReleasePointer{
+		{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: "sch_1"},
+	}, got.Pointers)
 }
 
 // The metadata document is open-ended by design: a field added by a newer

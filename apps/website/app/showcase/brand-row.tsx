@@ -17,7 +17,7 @@ import { FileCard } from "./file-card";
 import { LoginPreview } from "./login-preview";
 import { ThemeIcon, usePageLight } from "../theme-toggle";
 import { BAR_BUTTON, SEGMENTS, segment, WINDOW_INSET } from "../window";
-import { brandStep, loginAfterFlowChange } from "./sessions";
+import { brandStep, oneScreenLogin } from "./sessions";
 import { Step } from "./step";
 
 /**
@@ -165,7 +165,7 @@ export function BrandRow({ index, count }: { index: number; count: number }) {
   const [chosen, setChosen] = useState<boolean>();
   const light = chosen ?? pageLight;
   const [screen, setScreen] = useState(0);
-  const { url, screens } = loginAfterFlowChange;
+  const { url, screens } = oneScreenLogin;
   const change = (part: Partial<BrandChoice>) => {
     setChoice((current) => ({ ...current, ...part }));
     setShowResult(true);

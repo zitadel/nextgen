@@ -45,9 +45,8 @@ export interface InstanceHandle {
    */
   projectSecret: string;
   /**
-   * First registered app origin. Flow submissions enforce the project's
-   * origin allowlist, so headless drivers (seedSession) send it as the
-   * Origin header the way a browser request through the app would.
+   * First registered app origin. A sign-in runs on one of the project's
+   * origins, so headless drivers (seedSession) name it as the login page's.
    */
   appOrigin?: string;
   /**
@@ -83,7 +82,7 @@ export interface SeededUser {
   password: string;
 }
 
-/** An unused identity: seeded nowhere, ready for registration-flow specs. */
+/** An unused identity: seeded nowhere, ready for registration specs. */
 export interface Identity {
   email: string;
   password: string;
@@ -113,10 +112,8 @@ export interface MintedSession {
 export interface SeedSessionInput extends SeedUserInput {
   /** Mint for an existing user instead of seeding a fresh one. */
   user?: SeededUser;
-  /** Specific flow definition; the project default when omitted. */
-  flowDefinitionName?: string;
   /**
-   * Origin header for the flow calls (must be on the project's allowlist).
+   * The origin to sign in on (must be on the project's allowlist).
    * Defaults to the handle's registered app origin; the Playwright fixtures
    * pass the suite's baseURL.
    */
@@ -141,9 +138,9 @@ export interface ConnectedZitadel {
   /** A unique unused email+password — nothing is created on the instance. */
   identity(): Identity;
   /**
-   * Seed (or take) a user and drive the real login flow headlessly to a
-   * session: tests inject `cookie` to start authenticated, backend tests use
-   * `sessionToken` directly. Password flows only.
+   * Seed (or take) a user and really sign them in, without a browser: tests
+   * inject `cookie` to start authenticated, backend tests use `sessionToken`
+   * directly. Fails when the project asks for more than a password.
    */
   seedSession(input?: SeedSessionInput): Promise<MintedSession>;
 }

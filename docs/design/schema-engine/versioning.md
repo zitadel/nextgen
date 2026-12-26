@@ -1,7 +1,7 @@
 # Schema versioning
 
 > **Status:** Draft
-> **See also:** [Flow engine](../flowengine/flow-engine.md), [Schema engine readme](./README.md)
+> **See also:** [Schema engine readme](./README.md)
 > This document describes **how versions of a schema can be defined and managed**.
 > It does not describe anything about the contents of those schemas.
 
@@ -99,7 +99,7 @@ no version beyond `v1`, so it names every server version's copy at once.
   never fetches the published one.
 - **Editors stay on local copies.** `zitadel setup` writes the Meta-Schemas
   into a project's `.zitadel/meta/`, with the schema of `zitadel.json`, and
-  `zitadel.json`, the flow and the branding files point their `$schema` there,
+  `zitadel.json`, the policy and the branding files point their `$schema` there,
   so an editor validates against the version the developer runs, offline.
   Nothing points an editor at the published copies until the decision below
   is made. A user schema's `metaSchema` is no editor pointer: it is the

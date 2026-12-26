@@ -419,7 +419,6 @@ export class Change {
     const before = this.before;
     const documents: readonly AnyDocument[] = [
       ...before.schemas.all,
-      ...before.flows.all,
       ...before.connections.all,
       ...before.policies.all,
       ...before.policies.tests,

@@ -1,7 +1,7 @@
 /**
  * The dialect meta-schemas `zitadel project create` copies into a project's
- * `.zitadel/meta/` so the flow/schema dialect is machine-readable offline:
- * editors validate flow files against `flow-definition.json` via a relative
+ * `.zitadel/meta/` so the dialect of its files is machine-readable offline:
+ * editors validate a policy file against `policy.json` via a relative
  * `$schema` pointer, and agents read the dialect files before authoring
  * edits — no docs crawl, no hosted schema required.
  *
@@ -23,7 +23,6 @@ import applicationMetaSchema from "../meta-schemas/application.json" with { type
 import authMethodMetaSchema from "../meta-schemas/auth-method.json" with { type: "json" };
 import authMethodsMetaSchema from "../meta-schemas/auth-methods.json" with { type: "json" };
 import brandingMetaSchema from "../meta-schemas/branding.json" with { type: "json" };
-import flowDefinitionMetaSchema from "../meta-schemas/flow-definition.json" with { type: "json" };
 import idpConnectionMetaSchema from "../meta-schemas/connection.json" with { type: "json" };
 import oauthSettingsMetaSchema from "../meta-schemas/oauth-settings.json" with { type: "json" };
 import policyMetaSchema from "../meta-schemas/policy.json" with { type: "json" };
@@ -36,12 +35,6 @@ import projectConfigSchema from "./project-config.schema.json" with { type: "jso
 
 /** Project-relative directory `project create` writes the meta-schemas to. */
 export const META_SCHEMA_DIR = ".zitadel/meta";
-
-/**
- * The `$schema` value scaffolded flow files carry, relative to
- * `.zitadel/flows/` — resolves to `{@link META_SCHEMA_DIR}/flow-definition.json`.
- */
-export const FLOW_FILE_SCHEMA_REF = "../meta/flow-definition.json";
 
 /**
  * The `$schema` value scaffolded branding files carry, relative to
@@ -83,7 +76,6 @@ export type MetaSchemaFile = { name: string; body: object };
  */
 export function metaSchemaFiles(): ReadonlyArray<MetaSchemaFile> {
   return [
-    { name: "flow-definition.json", body: flowDefinitionMetaSchema as object },
     { name: "user-schema.json", body: userSchemaMetaSchema as object },
     { name: "user-property.json", body: userPropertyMetaSchema as object },
     { name: "property-name.json", body: propertyNameMetaSchema as object },

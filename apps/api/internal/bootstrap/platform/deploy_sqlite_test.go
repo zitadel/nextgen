@@ -18,7 +18,6 @@ import (
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/service"
-	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dbtest"
 )
 
@@ -30,8 +29,8 @@ var testBuild = time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 
 // TestEnsureDeployedSQLiteServesTheServersBundle runs the start-up bootstrap
 // against real services: the release the server's bundle builds into carries
-// the platform user schema and the default login flows, it is live on the
-// console origin, and a restart that changes nothing deploys nothing.
+// the platform user schema and the default policies, it is live on the console
+// origin, and a restart that changes nothing deploys nothing.
 func TestEnsureDeployedSQLiteServesTheServersBundle(t *testing.T) {
 	ctx := t.Context()
 	dbPool, stop, err := dbtest.SQLite(ctx)
@@ -70,17 +69,7 @@ func TestEnsureDeployedSQLiteServesTheServersBundle(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 1, kinds[domain.ReleasePointerKindSchema], "the platform user schema")
-	assert.Positive(t, kinds[domain.ReleasePointerKindFlowDefinition], "the default login flows")
 	assert.Equal(t, 2, kinds[domain.ReleasePointerKindPolicy], "the recommended password policy and the default sign-up policy")
-
-	// The project starts empty: everything it serves came with the release.
-	flows, err := pool.Statements().ListFlowDefinitions(
-		service.WithAuthzListUnrestricted(ctx),
-		&database.ListOptions[domain.FlowDefinitionField]{
-			Filter: database.Equal(database.Col(domain.FlowDefinitionFieldProjectID), domain.PlatformProjectID),
-		}, service.FlowDefinitionQueryOptions{})
-	require.NoError(t, err)
-	assert.Len(t, flows.Items, kinds[domain.ReleasePointerKindFlowDefinition])
 
 	// Stored under an id the build minted, as for any project's schema, and the
 	// platform variant, not the default (its shape is pinned in
@@ -92,7 +81,7 @@ func TestEnsureDeployedSQLiteServesTheServersBundle(t *testing.T) {
 }
 
 // A server started with oauth.enabled deploys the platform issuer's OAuth
-// settings with the login flows, and a restart keeps both.
+// settings with the policies, and a restart keeps both.
 func TestEnsureDeployedSQLiteKeepsOAuthAcrossRestarts(t *testing.T) {
 	ctx := t.Context()
 	dbPool, stop, err := dbtest.SQLite(ctx)
@@ -112,7 +101,7 @@ func TestEnsureDeployedSQLiteKeepsOAuthAcrossRestarts(t *testing.T) {
 	release, err := releases.Get(ctx, domain.PlatformProjectID, served[0].ReleaseID)
 	require.NoError(t, err)
 	require.Len(t, release.Pins(domain.ReleasePointerKindOauth), 1, "the OAuth settings are pinned")
-	assert.NotEmpty(t, release.Pins(domain.ReleasePointerKindFlowDefinition), "the login flows stay")
+	assert.Len(t, release.Pins(domain.ReleasePointerKindPolicy), 2, "the policies stay")
 }
 
 // A server started with oauth.client_document_hosts deploys the platform
@@ -298,11 +287,10 @@ func newTestReleases(t *testing.T, pool *service.DB, keys service.KeyService) (s
 	engine, err := policy.New()
 	require.NoError(t, err)
 
-	schemaService := service.NewSchemaService(pool, domain.NewJSONSchemaResolver(nil, 10, 0, nil, base), validator, bases)
+	schemaService := service.NewSchemaService(pool, domain.NewJSONSchemaResolver(10, 0, nil, base), validator, bases)
 	releases := service.NewReleaseService(
 		pool,
 		schemaService,
-		service.NewFlowDefinitionService(pool, validator, nil, bases),
 		service.NewBrandingService(pool),
 		service.NewIDPConnectionService(pool, validator),
 		service.NewApplicationService(pool, validator, secrets.NewRandomSecretGenerator(), service.NewVariableService(pool, keys), keys),

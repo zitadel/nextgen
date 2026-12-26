@@ -123,10 +123,6 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 	case strings.HasPrefix(e.Code, domain.PrefixSignIn.ErrorCodePrefix("")),
 		strings.HasPrefix(e.Code, domain.PrefixSignUp.ErrorCodePrefix("")):
 		return signInErrorResponse(e)
-	case strings.HasPrefix(e.Code, domain.PrefixFlow.ErrorCodePrefix("")):
-		return flowErrorResponse(e)
-	case strings.HasPrefix(e.Code, domain.PrefixFlowDefinition.ErrorCodePrefix("")):
-		return flowDefinitionErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixSession.ErrorCodePrefix("")):
 		return sessionErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixJSONSchema.ErrorCodePrefix("")):
@@ -275,7 +271,9 @@ func OgenErrorHandler(retryAfter time.Duration) ogenerrors.ErrorHandler {
 		switch {
 		case status >= http.StatusInternalServerError:
 			errlog.LogFault(ctx, logged)
-		case ssoMisconfigured(logged):
+		case errors.Is(logged, domain.ErrSignInProviderDataRejected()):
+			// The SSO setup produced it, not the person: the operator should
+			// see it.
 			errlog.LogLevel(ctx, slog.LevelWarn, logged)
 		default:
 			errlog.Log(ctx, logged)

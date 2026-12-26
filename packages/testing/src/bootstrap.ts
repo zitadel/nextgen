@@ -1,11 +1,5 @@
 import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
-import {
-  DEFAULT_FLOW_SCHEMA_URI,
-  getDefaultHumanUserSchemaBody,
-  getDefaultLoginFlow,
-  type SetupPreset,
-  type SetupUseCase,
-} from "@zitadel/config/defaults";
+import { getDefaultHumanUserSchemaBody, type SetupUseCase } from "@zitadel/config/defaults";
 
 export interface BootstrapProjectOptions {
   baseUrl: string;
@@ -15,7 +9,6 @@ export interface BootstrapProjectOptions {
    * origin check rejects forwarded requests from unregistered origins.
    */
   appOrigins?: string[];
-  preset?: SetupPreset;
   useCase?: SetupUseCase;
 }
 
@@ -25,7 +18,6 @@ export interface BootstrappedProject {
   /** The browser-plane credential the server issues with every project. */
   previewSecret: string;
   schemaId: string;
-  flowId: string;
 }
 
 const DEFAULT_PROJECT_NAME = "zitadel-testing";
@@ -34,13 +26,13 @@ const DEFAULT_PROJECT_NAME = "zitadel-testing";
  * Server-side half of `zitadel project create`, without writing any file:
  * `POST /projects` is unauthenticated and mints the projectSecret used as the
  * bearer for everything else; the schema is uploaded without `$id` so the
- * server assigns an opaque id, which the flow must then reference.
+ * server assigns an opaque id.
  */
 /**
  * A deployment needs a primary origin. A loopback origin is always admitted, so
  * listing this one opens nothing up.
  */
-const FALLBACK_APP_ORIGIN = "http://localhost:3000";
+export const FALLBACK_APP_ORIGIN = "http://localhost:3000";
 
 export async function bootstrapProject(
   options: BootstrapProjectOptions,
@@ -59,26 +51,11 @@ export async function bootstrapProject(
   });
   const client = createZitadelApi(new ZitadelClient({ baseUrl, token: project.project_secret }));
 
-  const schemaBody = getDefaultHumanUserSchemaBody({
-    preset: options.preset,
-    useCase: options.useCase,
-  });
+  const schemaBody = getDefaultHumanUserSchemaBody({ useCase: options.useCase });
   const schema = await client.publishSchema(project.id, schemaBody);
 
-  const flowBody = getDefaultLoginFlow({
-    preset: options.preset,
-    useCase: options.useCase,
-  });
-  const flow = await client.publishFlowDefinition(project.id, {
-    schema_uri: DEFAULT_FLOW_SCHEMA_URI,
-    flow_definition: flowBody,
-  });
-
   const release = await client.createRelease(project.id, {
-    pointers: [
-      { kind: "schema", revision_id: schema.id },
-      { kind: "flow_definition", revision_id: flow.id },
-    ],
+    pointers: [{ kind: "schema", revision_id: schema.id }],
   });
   await client.createDeployment(project.id, { release_id: release.id, targets: "primary" });
 
@@ -87,6 +64,5 @@ export async function bootstrapProject(
     projectSecret: project.project_secret,
     previewSecret: project.preview_secret,
     schemaId: schema.id,
-    flowId: flow.id,
   };
 }

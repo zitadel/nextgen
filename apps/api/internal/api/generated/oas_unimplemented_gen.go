@@ -107,10 +107,10 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 // Add the missing resource to the bundle.
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
-// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
-// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
-// Request a token with that scope. An empty kind needs no scope.
+// bundle carries a resource of: `schema.write`, `branding.write`, `connection.write`,
+// `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create endpoints do.
+// A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a token with
+// that scope. An empty kind needs no scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -152,10 +152,10 @@ func (UnimplementedHandler) BuildPlatformRelease(ctx context.Context, req *Build
 // Add the missing resource to the bundle.
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
-// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
-// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
-// Request a token with that scope. An empty kind needs no scope.
+// bundle carries a resource of: `schema.write`, `branding.write`, `connection.write`,
+// `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create endpoints do.
+// A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a token with
+// that scope. An empty kind needs no scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -446,61 +446,6 @@ func (UnimplementedHandler) CreateAuthAttemptHandoff(ctx context.Context, params
 //
 // POST /projects/{project_id}/deployments
 func (UnimplementedHandler) CreateDeployment(ctx context.Context, req *CreateDeploymentRequest, params CreateDeploymentParams) (r CreateDeploymentRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CreateFlow implements createFlow operation.
-//
-// Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
-// first step.
-//
-// The flow endpoints are the runtime calls the login component (`<zitadel-login>`) makes, step by
-// step. It starts a flow here, renders the step it gets back, and submits the user's input with
-// `submitFlowStep` (`POST /flows/{flow_id}/submit`) to get the next step. This call creates a new
-// session implicitly, unless `session_id` is provided together with that session's `session_token`
-// (for step-up or reauthentication on an existing session).
-//
-// The browser `Origin` header selects which deployment serves this attempt. The server checks the
-// origin against the project's origin patterns and live previews, and the deployment that origin
-// serves is the target: the project's newest primary deployment when it names a primary origin, or the
-// newest live deployment to a preview URL. A deployment is a release, the immutable bundle of the
-// project's configuration, made live at an origin. The deployment's release supplies flow definitions,
-// user schemas and branding. The resolved deployment is sealed into the flow's cookie so later steps
-// keep the same configuration.
-//
-//   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
-//     the project lists no origins. Add the origin with `zitadel origin add`.
-//   - An origin that matches a preview pattern with no live preview answers `403` with
-//     `proj.preview_not_live`. Run `zitadel preview` on the branch.
-//   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
-//     `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
-//   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
-//     deployment can name it. Add it with `zitadel origin add <origin> --kind primary`, then run
-//     `zitadel deploy`.
-//   - A revoked release answers `409` with `rel.revoked`.
-//
-// A request with no `Origin` passes the check, and so does the server's own origin, from which its
-// console previews a project's login. Both are served the project's newest primary deployment unless
-// the project lists that origin; with no primary deployment they answer `409` with `rel.no_default`. A
-// loopback origin passes the check and is its own target. A step submitted from the server's own
-// origin is still refused unless the project lists it.
-//
-// The response contains an `id` field, the flow handle. Use it as the path parameter for all
-// subsequent `/flows/{flow_id}/submit` calls.
-//
-// The response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`, containing the flow's
-// orchestration state (current step, collected data, history). The server is stateless between
-// requests: all flow state lives in this cookie. The browser sends it automatically on subsequent
-// requests. Each flow has a cookie of its own, so two sign-ins in one browser do not end each other. A
-// browser keeps at most three: starting a flow deletes the oldest flow cookies the request carried
-// beyond that, and ends their flows.
-//
-// A flow for an authorization request can end as it starts: the step is terminal, with
-// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
-// `auth_request_id`.
-//
-// POST /projects/{project_id}/flows
-func (UnimplementedHandler) CreateFlow(ctx context.Context, req *CreateFlowRequest, params CreateFlowParams) (r CreateFlowRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -831,64 +776,6 @@ func (UnimplementedHandler) CreatePlatformDeployment(ctx context.Context, req *C
 	return r, ht.ErrNotImplemented
 }
 
-// CreatePlatformFlow implements createPlatformFlow operation.
-//
-// Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
-// first step.
-//
-// The flow endpoints are the runtime calls the login component (`<zitadel-login>`) makes, step by
-// step. It starts a flow here, renders the step it gets back, and submits the user's input with
-// `submitFlowStep` (`POST /flows/{flow_id}/submit`) to get the next step. This call creates a new
-// session implicitly, unless `session_id` is provided together with that session's `session_token`
-// (for step-up or reauthentication on an existing session).
-//
-// The browser `Origin` header selects which deployment serves this attempt. The server checks the
-// origin against the project's origin patterns and live previews, and the deployment that origin
-// serves is the target: the project's newest primary deployment when it names a primary origin, or the
-// newest live deployment to a preview URL. A deployment is a release, the immutable bundle of the
-// project's configuration, made live at an origin. The deployment's release supplies flow definitions,
-// user schemas and branding. The resolved deployment is sealed into the flow's cookie so later steps
-// keep the same configuration.
-//
-//   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
-//     the project lists no origins. Add the origin with `zitadel origin add`.
-//   - An origin that matches a preview pattern with no live preview answers `403` with
-//     `proj.preview_not_live`. Run `zitadel preview` on the branch.
-//   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
-//     `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
-//   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
-//     deployment can name it. Add it with `zitadel origin add <origin> --kind primary`, then run
-//     `zitadel deploy`.
-//   - A revoked release answers `409` with `rel.revoked`.
-//
-// A request with no `Origin` passes the check, and so does the server's own origin, from which its
-// console previews a project's login. Both are served the project's newest primary deployment unless
-// the project lists that origin; with no primary deployment they answer `409` with `rel.no_default`. A
-// loopback origin passes the check and is its own target. A step submitted from the server's own
-// origin is still refused unless the project lists it.
-//
-// The response contains an `id` field, the flow handle. Use it as the path parameter for all
-// subsequent `/flows/{flow_id}/submit` calls.
-//
-// The response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`, containing the flow's
-// orchestration state (current step, collected data, history). The server is stateless between
-// requests: all flow state lives in this cookie. The browser sends it automatically on subsequent
-// requests. Each flow has a cookie of its own, so two sign-ins in one browser do not end each other. A
-// browser keeps at most three: starting a flow deletes the oldest flow cookies the request carried
-// beyond that, and ends their flows.
-//
-// A flow for an authorization request can end as it starts: the step is terminal, with
-// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
-// `auth_request_id`.
-//
-// The platform's own `createFlow`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/flows
-func (UnimplementedHandler) CreatePlatformFlow(ctx context.Context, req *CreateFlowRequest, params CreatePlatformFlowParams) (r CreatePlatformFlowRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CreatePlatformRelease implements createPlatformRelease operation.
 //
 // Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
@@ -896,29 +783,20 @@ func (UnimplementedHandler) CreatePlatformFlow(ctx context.Context, req *CreateF
 //
 // A release is a snapshot of the project's configuration: it pins one revision of each resource it
 // includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
-// `publishFlowDefinition` (`POST /flow_definitions`) returns.
+// the revision, for example the `id` that `publishBranding` (`POST /branding`) returns.
 //
 // Each revision must exist in the project and is recorded under the handle it declares. The release
 // must be complete and consistent:
 //
-//   - Every handle its revisions name must be in the release: a flow's `user_schema`, and the identity
-//     provider (IdP) connections named by a flow step's `sso_providers` or a schema's
-//     `x-auth-methods.sso.providers`. A missing one answers `rel.unresolved_reference`, naming the
-//     resource and the handle, for example `flow_definition default-login: user_schema
-//     human-user not found`. Add the missing revision to the request.
-//   - Every flow is validated as on save, against the user schema revision in the release. A flow that
-//     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
-//     again.
+//   - Every handle its revisions name must be in the release: the identity provider (IdP) connections
+//     named by a schema's `x-auth-methods.sso.providers`. A missing one answers
+//     `rel.unresolved_reference`, naming the resource and the handle, for example
+//     `schema human-user: x-auth-methods.sso.providers google not found`. Add the missing revision to
+//     the request.
 //   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
-//     Each flow of such a schema must also reach a step with a `passkey` action under its `login`
-//     purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
-//     flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
-//     fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
-//     that count in `details`.
 //
 // The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 // `200` with the existing release. A new release answers `201`.
@@ -969,6 +847,63 @@ func (UnimplementedHandler) CreatePlatformRelease(ctx context.Context, req *Crea
 //
 // POST /platform/sessions
 func (UnimplementedHandler) CreatePlatformSession(ctx context.Context, req *CreateSessionRequest) (r CreatePlatformSessionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreatePlatformSignIn implements createPlatformSignIn operation.
+//
+// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+// With a correct password and no second factor required, this one call returns the session.
+//
+// A wrong password and an unknown login name answer the same `403` with `sign_in.refused`.
+//
+// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// There are two ways to call it, and the project's rules are the same for both:
+//
+//   - From your server, with the project secret. The body says which login page and which visitor it is
+//     about, and the answer has the session.
+//   - From the login page in the browser, with no credential. The `Origin` header and the connection
+//     say it instead. The answer ties the sign-in to this browser with a cookie, and ends with a
+//     `handoff_token` that your server exchanges for the session (`exchangeHandoff`, `POST
+//     /sessions/exchange`), so no script ever holds the session's token. The SDKs do that exchange for
+//     you.
+//
+// The platform's own `createSignIn`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/sign_ins
+func (UnimplementedHandler) CreatePlatformSignIn(ctx context.Context, req *CreateSignInRequest, params CreatePlatformSignInParams) (r CreatePlatformSignInRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreatePlatformSignUp implements createPlatformSignUp operation.
+//
+// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+// your application already knows.
+//
+// Call it without `attributes` before you draw the page. It creates no account and answers what the
+// project asks for: the `fields` of the form, the `actions` to offer and the `captcha`. Then send what
+// the person entered, with the `attempt_id` of that answer. For the action `redirect`, call
+// `verifySignIn` with that `attempt_id` instead.
+//
+// With a `password`, this call creates the account. Without one, it answers the action
+// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+// together with the passkey the person set up.
+//
+// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+// `sign_up.captcha_refused`.
+//
+// Your server calls it with the project secret, the sign-up page in the browser without one, as
+// `createSignIn`.
+//
+// The platform's own `createSignUp`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/sign_ups
+func (UnimplementedHandler) CreatePlatformSignUp(ctx context.Context, req *CreateSignUpRequest, params CreatePlatformSignUpParams) (r CreatePlatformSignUpRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1102,8 +1037,8 @@ func (UnimplementedHandler) CreatePlatformUserPasskeyRegistration(ctx context.Co
 // credential here: a secret names no person whose team could own the project.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
-// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
-// from `.zitadel/`.
+// project starts with a default user schema. The CLI sets it to `false` and uploads its own from
+// `.zitadel/`.
 //
 // POST /projects
 func (UnimplementedHandler) CreateProject(ctx context.Context, req *CreateProjectRequest) (r CreateProjectRes, _ error) {
@@ -1142,29 +1077,20 @@ func (UnimplementedHandler) CreateProjectClaim(ctx context.Context, params Creat
 //
 // A release is a snapshot of the project's configuration: it pins one revision of each resource it
 // includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
-// `publishFlowDefinition` (`POST /flow_definitions`) returns.
+// the revision, for example the `id` that `publishBranding` (`POST /branding`) returns.
 //
 // Each revision must exist in the project and is recorded under the handle it declares. The release
 // must be complete and consistent:
 //
-//   - Every handle its revisions name must be in the release: a flow's `user_schema`, and the identity
-//     provider (IdP) connections named by a flow step's `sso_providers` or a schema's
-//     `x-auth-methods.sso.providers`. A missing one answers `rel.unresolved_reference`, naming the
-//     resource and the handle, for example `flow_definition default-login: user_schema
-//     human-user not found`. Add the missing revision to the request.
-//   - Every flow is validated as on save, against the user schema revision in the release. A flow that
-//     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
-//     again.
+//   - Every handle its revisions name must be in the release: the identity provider (IdP) connections
+//     named by a schema's `x-auth-methods.sso.providers`. A missing one answers
+//     `rel.unresolved_reference`, naming the resource and the handle, for example
+//     `schema human-user: x-auth-methods.sso.providers google not found`. Add the missing revision to
+//     the request.
 //   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
-//     Each flow of such a schema must also reach a step with a `passkey` action under its `login`
-//     purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
-//     flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
-//     fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
-//     that count in `details`.
 //
 // The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 // `200` with the existing release. A new release answers `201`.
@@ -1250,10 +1176,19 @@ func (UnimplementedHandler) CreateSession(ctx context.Context, req *CreateSessio
 // Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
 // With a correct password and no second factor required, this one call returns the session.
 //
-// Call it from your server with the project secret. A wrong password and an unknown login name answer
-// the same `403` with `sign_in.refused`.
+// A wrong password and an unknown login name answer the same `403` with `sign_in.refused`.
 //
 // When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// There are two ways to call it, and the project's rules are the same for both:
+//
+//   - From your server, with the project secret. The body says which login page and which visitor it is
+//     about, and the answer has the session.
+//   - From the login page in the browser, with no credential. The `Origin` header and the connection
+//     say it instead. The answer ties the sign-in to this browser with a cookie, and ends with a
+//     `handoff_token` that your server exchanges for the session (`exchangeHandoff`, `POST
+//     /sessions/exchange`), so no script ever holds the session's token. The SDKs do that exchange for
+//     you.
 //
 // POST /projects/{project_id}/sign_ins
 func (UnimplementedHandler) CreateSignIn(ctx context.Context, req *CreateSignInRequest, params CreateSignInParams) (r CreateSignInRes, _ error) {
@@ -1266,8 +1201,9 @@ func (UnimplementedHandler) CreateSignIn(ctx context.Context, req *CreateSignInR
 // your application already knows.
 //
 // Call it without `attributes` before you draw the page. It creates no account and answers what the
-// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
-// the `attempt_id` of that answer.
+// project asks for: the `fields` of the form, the `actions` to offer and the `captcha`. Then send what
+// the person entered, with the `attempt_id` of that answer. For the action `redirect`, call
+// `verifySignIn` with that `attempt_id` instead.
 //
 // With a `password`, this call creates the account. Without one, it answers the action
 // `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
@@ -1278,7 +1214,8 @@ func (UnimplementedHandler) CreateSignIn(ctx context.Context, req *CreateSignInR
 // sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
 // `sign_up.captcha_refused`.
 //
-// Call it from your server with the project secret.
+// Your server calls it with the project secret, the sign-up page in the browser without one, as
+// `createSignIn`.
 //
 // POST /projects/{project_id}/sign_ups
 func (UnimplementedHandler) CreateSignUp(ctx context.Context, req *CreateSignUpRequest, params CreateSignUpParams) (r CreateSignUpRes, _ error) {
@@ -1897,8 +1834,7 @@ func (UnimplementedHandler) DeleteVariable(ctx context.Context, params DeleteVar
 // policy alone, so it can be `true` for such a handoff.
 //
 // The decision and the names of the failed rules hold wherever the operation runs. `code` and
-// `violations` are what an API call answers. A login flow shows the same rules as field errors on the
-// password field (`error.x-auth-methods#password_<rule>` in `step.error`).
+// `violations` are what an API call answers.
 //
 // This operation does not choose which policy a project or release applies. Read that policy, for
 // example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.
@@ -1935,8 +1871,7 @@ func (UnimplementedHandler) EvaluatePlatformPolicy(ctx context.Context, req Eval
 // policy alone, so it can be `true` for such a handoff.
 //
 // The decision and the names of the failed rules hold wherever the operation runs. `code` and
-// `violations` are what an API call answers. A login flow shows the same rules as field errors on the
-// password field (`error.x-auth-methods#password_<rule>` in `step.error`).
+// `violations` are what an API call answers.
 //
 // This operation does not choose which policy a project or release applies. Read that policy, for
 // example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.
@@ -2056,7 +1991,8 @@ func (UnimplementedHandler) GetApplicationRevision(ctx context.Context, params G
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// An attempt that a login flow opened answers `404`: the flow completes it itself.
+// An attempt that `createSignIn` or `createSignUp` started answers `404`: continue it with
+// `verifySignIn`.
 //
 // GET /projects/{project_id}/auth_attempts/{attempt_id}
 func (UnimplementedHandler) GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (r GetAuthAttemptRes, _ error) {
@@ -2140,46 +2076,6 @@ func (UnimplementedHandler) GetDeployment(ctx context.Context, params GetDeploym
 //
 // GET /projects/{project_id}/events/{event_id}
 func (UnimplementedHandler) GetEvent(ctx context.Context, params GetEventParams) (r GetEventRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetFlowDefinition implements getFlowDefinition operation.
-//
-// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
-// (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
-//
-// GET /projects/{project_id}/flow_definitions/{flow_definition_id}
-func (UnimplementedHandler) GetFlowDefinition(ctx context.Context, params GetFlowDefinitionParams) (r GetFlowDefinitionRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetFlowStep implements getFlowStep operation.
-//
-// Returns the current step of a flow without advancing it. Use it to render the step again after a
-// page reload or a network error.
-//
-// The flow endpoints are the runtime calls the login component (`<zitadel-login>`) makes, step by
-// step. `createFlow` (`POST /flows`) starts a flow, and `submitFlowStep`
-// (`POST /flows/{flow_id}/submit`) advances it.
-//
-// For a sign-up step, prepares `step.gates.signup_pow.challenge`: one that creates its user on submit,
-// or one carrying a passkey registration that creates its user. Reuses challenges with more than a
-// minute remaining; otherwise issues a new one. If this render resolves parked SSO state, it first
-// returns the updated cookie; fetch the step again to obtain its puzzle.
-//
-// A render that resolves an external sign-in can complete the flow. When the release's
-// `authentication` policy does not allow that, the response is the step with
-// `error.unmet_authentication_requirements` and no `handoff_token`, as `submitFlowStep` describes.
-//
-// The browser sends the flow's cookie, `_zflow_{flow_id}`, which `createFlow` or the last submit set.
-// A request without it, or whose cookie holds another flow, answers `404` with `flow.not_found`.
-//
-// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
-// `Origin`. If that release was revoked since the attempt started, the response is `409` with
-// `rel.revoked`.
-//
-// GET /projects/{project_id}/flows/{flow_id}
-func (UnimplementedHandler) GetFlowStep(ctx context.Context, params GetFlowStepParams) (r GetFlowStepRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2453,7 +2349,8 @@ func (UnimplementedHandler) GetPlatformApplicationRevision(ctx context.Context, 
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// An attempt that a login flow opened answers `404`: the flow completes it itself.
+// An attempt that `createSignIn` or `createSignUp` started answers `404`: continue it with
+// `verifySignIn`.
 //
 // The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -2558,52 +2455,6 @@ func (UnimplementedHandler) GetPlatformDeployment(ctx context.Context, params Ge
 //
 // GET /platform/events/{event_id}
 func (UnimplementedHandler) GetPlatformEvent(ctx context.Context, params GetPlatformEventParams) (r GetPlatformEventRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetPlatformFlowDefinition implements getPlatformFlowDefinition operation.
-//
-// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
-// (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
-//
-// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/flow_definitions/{flow_definition_id}
-func (UnimplementedHandler) GetPlatformFlowDefinition(ctx context.Context, params GetPlatformFlowDefinitionParams) (r GetPlatformFlowDefinitionRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetPlatformFlowStep implements getPlatformFlowStep operation.
-//
-// Returns the current step of a flow without advancing it. Use it to render the step again after a
-// page reload or a network error.
-//
-// The flow endpoints are the runtime calls the login component (`<zitadel-login>`) makes, step by
-// step. `createFlow` (`POST /flows`) starts a flow, and `submitFlowStep`
-// (`POST /flows/{flow_id}/submit`) advances it.
-//
-// For a sign-up step, prepares `step.gates.signup_pow.challenge`: one that creates its user on submit,
-// or one carrying a passkey registration that creates its user. Reuses challenges with more than a
-// minute remaining; otherwise issues a new one. If this render resolves parked SSO state, it first
-// returns the updated cookie; fetch the step again to obtain its puzzle.
-//
-// A render that resolves an external sign-in can complete the flow. When the release's
-// `authentication` policy does not allow that, the response is the step with
-// `error.unmet_authentication_requirements` and no `handoff_token`, as `submitFlowStep` describes.
-//
-// The browser sends the flow's cookie, `_zflow_{flow_id}`, which `createFlow` or the last submit set.
-// A request without it, or whose cookie holds another flow, answers `404` with `flow.not_found`.
-//
-// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
-// `Origin`. If that release was revoked since the attempt started, the response is `409` with
-// `rel.revoked`.
-//
-// The platform's own `getFlowStep`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/flows/{flow_id}
-func (UnimplementedHandler) GetPlatformFlowStep(ctx context.Context, params GetPlatformFlowStepParams) (r GetPlatformFlowStepRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3128,30 +2979,16 @@ func (UnimplementedHandler) ListDeployments(ctx context.Context, params ListDepl
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
-// `flow_id`, `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type`
-// with or without `category`, each with or without the time bounds. Any other filter or combination is
-// matched event by event, over at most a few thousand events per request. Such a page can hold fewer
-// events than `limit`, or none, and still carry `next_page_token`: keep passing the token until a
-// response has none.
+// `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type` with or
+// without `category`, each with or without the time bounds. Any other filter or combination is matched
+// event by event, over at most a few thousand events per request. Such a page can hold fewer events
+// than `limit`, or none, and still carry `next_page_token`: keep passing the token until a response
+// has none.
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
 // GET /projects/{project_id}/events
 func (UnimplementedHandler) ListEvents(ctx context.Context, params ListEventsParams) (r ListEventsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListFlowDefinitions implements listFlowDefinitions operation.
-//
-// Lists the project's flow definitions with their configurations, newest by creation time first. A
-// flow definition sets which step of a sign-in renders when, and which fields each step collects.
-//
-// The `id` of an entry is the flow definition ID that `getFlowDefinition`
-// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
-// flow.
-//
-// GET /projects/{project_id}/flow_definitions
-func (UnimplementedHandler) ListFlowDefinitions(ctx context.Context, params ListFlowDefinitionsParams) (r ListFlowDefinitionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3520,11 +3357,11 @@ func (UnimplementedHandler) ListPlatformDeployments(ctx context.Context, params 
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
-// `flow_id`, `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type`
-// with or without `category`, each with or without the time bounds. Any other filter or combination is
-// matched event by event, over at most a few thousand events per request. Such a page can hold fewer
-// events than `limit`, or none, and still carry `next_page_token`: keep passing the token until a
-// response has none.
+// `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type` with or
+// without `category`, each with or without the time bounds. Any other filter or combination is matched
+// event by event, over at most a few thousand events per request. Such a page can hold fewer events
+// than `limit`, or none, and still carry `next_page_token`: keep passing the token until a response
+// has none.
 //
 // The platform's own `listEvents`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -3533,23 +3370,6 @@ func (UnimplementedHandler) ListPlatformDeployments(ctx context.Context, params 
 //
 // GET /platform/events
 func (UnimplementedHandler) ListPlatformEvents(ctx context.Context, params ListPlatformEventsParams) (r ListPlatformEventsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListPlatformFlowDefinitions implements listPlatformFlowDefinitions operation.
-//
-// Lists the project's flow definitions with their configurations, newest by creation time first. A
-// flow definition sets which step of a sign-in renders when, and which fields each step collects.
-//
-// The `id` of an entry is the flow definition ID that `getFlowDefinition`
-// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
-// flow.
-//
-// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/flow_definitions
-func (UnimplementedHandler) ListPlatformFlowDefinitions(ctx context.Context, params ListPlatformFlowDefinitionsParams) (r ListPlatformFlowDefinitionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3929,8 +3749,9 @@ func (UnimplementedHandler) PublishApplication(ctx context.Context, req *CreateA
 // PublishBranding implements publishBranding operation.
 //
 // Publishes a new immutable branding revision for the project, and records a `branding.created` event.
-// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
-// carry the branding revision the request's release pins.
+// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. The answers of
+// `createSignIn` (`POST /sign_ins`) and `createSignUp` (`POST /sign_ups`) carry the branding revision
+// the request's release pins.
 //
 // The `id` of the new revision is the revision ID a release pins for `kind: branding`.
 //
@@ -3966,7 +3787,7 @@ func (UnimplementedHandler) PublishBranding(ctx context.Context, req *Branding, 
 // its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
 // assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
 // for the project's existing users with the JWT bearer grant. A connection with only an `id_jag` block
-// has no `protocol` and signs nobody in, so a user schema or flow that names it is refused when it is
+// has no `protocol` and signs nobody in, so a user schema that names it is refused when it is
 // released. On the platform project, the block lets an organization's people use Zitadel's MCP
 // endpoint, read-only, as their own platform users. A project trusts an issuer on one connection at
 // most: a second `id_jag` block with the same issuer is refused with `409 conn.issuer_taken`. A
@@ -3987,29 +3808,6 @@ func (UnimplementedHandler) PublishBranding(ctx context.Context, req *Branding, 
 //
 // POST /projects/{project_id}/connections
 func (UnimplementedHandler) PublishConnection(ctx context.Context, req *PublishConnectionRequest, params PublishConnectionParams) (r PublishConnectionRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PublishFlowDefinition implements publishFlowDefinition operation.
-//
-// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
-// records a `flowdef.created` event.
-//
-// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
-// journey, such as registration, login or password reset. The body follows the flow definition schema,
-// which includes the flow's purpose, audience and steps.
-//
-// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-// `kind: flow_definition`.
-//
-// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-// newest by creation time first.
-//
-// [flow definition]: /docs/concepts/flows-and-schemas
-//
-// POST /projects/{project_id}/flow_definitions
-func (UnimplementedHandler) PublishFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest, params PublishFlowDefinitionParams) (r PublishFlowDefinitionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4055,8 +3853,9 @@ func (UnimplementedHandler) PublishPlatformApplication(ctx context.Context, req 
 // PublishPlatformBranding implements publishPlatformBranding operation.
 //
 // Publishes a new immutable branding revision for the project, and records a `branding.created` event.
-// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
-// carry the branding revision the request's release pins.
+// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. The answers of
+// `createSignIn` (`POST /sign_ins`) and `createSignUp` (`POST /sign_ups`) carry the branding revision
+// the request's release pins.
 //
 // The `id` of the new revision is the revision ID a release pins for `kind: branding`.
 //
@@ -4095,7 +3894,7 @@ func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Br
 // its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
 // assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
 // for the project's existing users with the JWT bearer grant. A connection with only an `id_jag` block
-// has no `protocol` and signs nobody in, so a user schema or flow that names it is refused when it is
+// has no `protocol` and signs nobody in, so a user schema that names it is refused when it is
 // released. On the platform project, the block lets an organization's people use Zitadel's MCP
 // endpoint, read-only, as their own platform users. A project trusts an issuer on one connection at
 // most: a second `id_jag` block with the same issuer is refused with `409 conn.issuer_taken`. A
@@ -4119,32 +3918,6 @@ func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Br
 //
 // POST /platform/connections
 func (UnimplementedHandler) PublishPlatformConnection(ctx context.Context, req *PublishConnectionRequest) (r PublishPlatformConnectionRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PublishPlatformFlowDefinition implements publishPlatformFlowDefinition operation.
-//
-// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
-// records a `flowdef.created` event.
-//
-// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
-// journey, such as registration, login or password reset. The body follows the flow definition schema,
-// which includes the flow's purpose, audience and steps.
-//
-// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-// `kind: flow_definition`.
-//
-// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-// newest by creation time first.
-//
-// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// [flow definition]: /docs/concepts/flows-and-schemas
-//
-// POST /platform/flow_definitions
-func (UnimplementedHandler) PublishPlatformFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest) (r PublishPlatformFlowDefinitionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5073,14 +4846,13 @@ func (UnimplementedHandler) RotatePlatformApplicationClientSecret(ctx context.Co
 //     from three characters on
 //   - `team`: its name
 //   - `schema`: the `title` and the `objectType` of a user schema
-//   - `flow_definition`: its name
 //   - `connection`: the `slug` and the `display_name` of a connection
 //   - `application`: the `slug` and the `name` of an application, at its newest revision
 //
 // A user matches from the start of a value. Every other type matches from the start of a name or of a
 // word in it, so `staff` finds "Partner Staff" and `sso` finds `partner-sso`. Matching ignores case. A
-// `query` that is the `id` of a resource of a requested type finds that one. A schema and a flow
-// definition are found at their newest revision.
+// `query` that is the `id` of a resource of a requested type finds that one. A schema is found at its
+// newest revision.
 //
 // `project_id` names the project to search. Without it, a project secret searches its own project, and
 // a console session searches the projects the person can act on: the ones `listMyProjects`
@@ -5092,9 +4864,8 @@ func (UnimplementedHandler) RotatePlatformApplicationClientSecret(ctx context.Co
 // Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 // preview secret is refused, as on every management operation. An access token issued for a person
 // also needs the read scope of each type it names in `types`, the one that type's own list names:
-// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `connection.read` or
-// `application.read`. Without one the request answers `403` `auth.scope_insufficient` and names the
-// scope.
+// `user.read`, `team.read`, `schema.read`, `connection.read` or `application.read`. Without one the
+// request answers `403` `auth.scope_insufficient` and names the scope.
 //
 // Results come best match first, at most `limit_per_type` of each type across every searched project,
 // and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page
@@ -5155,10 +4926,10 @@ func (UnimplementedHandler) SetPlatformTeamRole(ctx context.Context, req *SetTea
 // `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
 //
 // The password policy is the one in the release that serves the caller's `Origin`, chosen as
-// `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
-// one on a primary origin the newest primary deployment's. A request with no `Origin`, or from the
-// console when the project does not list the console's origin, gets the project's newest primary
-// deployment.
+// `createSignIn` (`POST /sign_ins`) chooses it. A frontend on a preview URL gets that preview's
+// policy, and one on a primary origin the newest primary deployment's. A request with no `Origin`, or
+// from the console when the project does not list the console's origin, gets the project's newest
+// primary deployment.
 //
 // If the request is refused:
 //
@@ -5239,10 +5010,10 @@ func (UnimplementedHandler) SetPlatformVariables(ctx context.Context, req Update
 // `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
 //
 // The password policy is the one in the release that serves the caller's `Origin`, chosen as
-// `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
-// one on a primary origin the newest primary deployment's. A request with no `Origin`, or from the
-// console when the project does not list the console's origin, gets the project's newest primary
-// deployment.
+// `createSignIn` (`POST /sign_ins`) chooses it. A frontend on a preview URL gets that preview's
+// policy, and one on a primary origin the newest primary deployment's. A request with no `Origin`, or
+// from the console when the project does not list the console's origin, gets the project's newest
+// primary deployment.
 //
 // If the request is refused:
 //
@@ -5296,211 +5067,6 @@ func (UnimplementedHandler) SetUserPassword(ctx context.Context, req *SetUserPas
 //
 // PATCH /projects/{project_id}/variables
 func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariablesRequest, params SetVariablesParams) (r SetVariablesRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// SubmitFlowStep implements submitFlowStep operation.
-//
-// Submits the user's input for the current step of a flow. The server validates it, processes it (for
-// example, verifies a credential), advances the flow through any invisible steps, and returns the next
-// visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
-// makes, step by step; `createFlow` (`POST /flows`) starts a flow.
-//
-// The browser sends the flow's encrypted `HttpOnly` cookie, `_zflow_{flow_id}`, and the response sets
-// it again with the new flow state. The server is stateless: all orchestration state is carried in
-// this cookie between requests. A request without it answers `401` with `flow.cookie_invalid`.
-//
-// Sign-up additionally requires a single-use `gate_proofs.signup_pow` solution for
-// `step.gates.signup_pow`: a password sign-up (`create_user`) sends it with the submit, and a passkey
-// registration that creates its user sends it with the attestation in `challenge_response`. Pending
-// challenges and rate counters are stored on the server. Invalid or spent proofs return
-// `403 flow.proof_invalid`; exhausted per-flow budgets return `429 flow.rate_limited`. GET the current
-// step to obtain or refresh its challenge before solving. Start and Submit announce the gate without a
-// puzzle.
-//
-// Important: The `id` in the response may differ from the `id` used in the request. This happens when
-// a flow pivots (pushes a new flow onto the stack) or when a stacked flow completes (auto-pops to the
-// parent flow). Always use the `id` from the latest response for the next request: the cookie moves
-// with it, to `_zflow_{id}`, and the response deletes the one under the old `id`.
-//
-// # Flow completion
-//
-// When `step.type` is `complete`, the flow is terminal. The `step.behavior` field tells the frontend
-// what to do:
-//
-//	`behavior` | Action
-//	-----------+-----------------------------------------------------------
-//	`redirect` | Navigate to `redirect_uri` (OIDC/SAML auth request done).
-//	`show`     | Render the step as a success screen, such as registration.
-//
-// A `complete` step is only returned when the entire flow stack is done. If a stacked flow (for
-// example, recovery pivoted from login) finishes, the server auto-pops to the parent flow and returns
-// the parent's next step. The frontend never sees a `complete` for intermediate flows.
-//
-// # External sign-in
-//
-// `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
-// server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
-//
-//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
-//     window restarts at this submission; the external sign-in and the return must complete within it.
-//   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
-//     `Path=/`, `SameSite=Lax`.
-//   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
-//   - When the request host is http loopback (local development, where Safari rejects `Secure`), it is
-//     `_zsso` with no `Secure`; the `__Host-` prefix is dropped because it requires `Secure`.
-//
-// An identity provider (an external sign-in such as Google) whose `client_id` is a `${{ NAME }}`
-// reference has it filled from the project's variables. A provider the server cannot start a sign-in
-// with, including a reference with no variable behind it, re-renders the step with
-// `error.sso_unavailable`.
-//
-// A submission of another action may carry `return_target` too. The server reads it only after the
-// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
-// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
-// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
-// provider did not report an authentication during the flow.
-//
-//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
-//     authorize request carries `max_age=0`, so the provider authenticates the user again.
-//   - After the return the step is shown again, and the user submits the action again. A return with an
-//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
-//   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
-//     when the sign-in after the return is not recent either, the step is returned with
-//     `error.unmet_authentication_requirements`.
-//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
-//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
-//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
-//
-// The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
-// policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
-// `handoff_token`. The user then verifies another check, such as a passkey after a password, or
-// repeats a passkey with user verification. A step that asks for the identifier continues on a new
-// auth attempt, so the user identifies again there. The refusal is recorded as a
-// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
-//
-// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
-// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
-// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
-// count. Without such a check, the response is the step of the action with
-// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
-// completes a check and asks again.
-//
-// A login flow started for a session checks a password against the session's user, when the flow's
-// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
-// in the flow.
-//
-// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
-// `Origin`. If that release was revoked since the attempt started, the response is `409` with
-// `rel.revoked`.
-//
-// POST /projects/{project_id}/flows/{flow_id}/submit
-func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitFlowStepParams) (r SubmitFlowStepRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// SubmitPlatformFlowStep implements submitPlatformFlowStep operation.
-//
-// Submits the user's input for the current step of a flow. The server validates it, processes it (for
-// example, verifies a credential), advances the flow through any invisible steps, and returns the next
-// visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
-// makes, step by step; `createFlow` (`POST /flows`) starts a flow.
-//
-// The browser sends the flow's encrypted `HttpOnly` cookie, `_zflow_{flow_id}`, and the response sets
-// it again with the new flow state. The server is stateless: all orchestration state is carried in
-// this cookie between requests. A request without it answers `401` with `flow.cookie_invalid`.
-//
-// Sign-up additionally requires a single-use `gate_proofs.signup_pow` solution for
-// `step.gates.signup_pow`: a password sign-up (`create_user`) sends it with the submit, and a passkey
-// registration that creates its user sends it with the attestation in `challenge_response`. Pending
-// challenges and rate counters are stored on the server. Invalid or spent proofs return
-// `403 flow.proof_invalid`; exhausted per-flow budgets return `429 flow.rate_limited`. GET the current
-// step to obtain or refresh its challenge before solving. Start and Submit announce the gate without a
-// puzzle.
-//
-// Important: The `id` in the response may differ from the `id` used in the request. This happens when
-// a flow pivots (pushes a new flow onto the stack) or when a stacked flow completes (auto-pops to the
-// parent flow). Always use the `id` from the latest response for the next request: the cookie moves
-// with it, to `_zflow_{id}`, and the response deletes the one under the old `id`.
-//
-// # Flow completion
-//
-// When `step.type` is `complete`, the flow is terminal. The `step.behavior` field tells the frontend
-// what to do:
-//
-//	`behavior` | Action
-//	-----------+-----------------------------------------------------------
-//	`redirect` | Navigate to `redirect_uri` (OIDC/SAML auth request done).
-//	`show`     | Render the step as a success screen, such as registration.
-//
-// A `complete` step is only returned when the entire flow stack is done. If a stacked flow (for
-// example, recovery pivoted from login) finishes, the server auto-pops to the parent flow and returns
-// the parent's next step. The frontend never sees a `complete` for intermediate flows.
-//
-// # External sign-in
-//
-// `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
-// server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
-//
-//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
-//     window restarts at this submission; the external sign-in and the return must complete within it.
-//   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
-//     `Path=/`, `SameSite=Lax`.
-//   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
-//   - When the request host is http loopback (local development, where Safari rejects `Secure`), it is
-//     `_zsso` with no `Secure`; the `__Host-` prefix is dropped because it requires `Secure`.
-//
-// An identity provider (an external sign-in such as Google) whose `client_id` is a `${{ NAME }}`
-// reference has it filled from the project's variables. A provider the server cannot start a sign-in
-// with, including a reference with no variable behind it, re-renders the step with
-// `error.sso_unavailable`.
-//
-// A submission of another action may carry `return_target` too. The server reads it only after the
-// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
-// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
-// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
-// provider did not report an authentication during the flow.
-//
-//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
-//     authorize request carries `max_age=0`, so the provider authenticates the user again.
-//   - After the return the step is shown again, and the user submits the action again. A return with an
-//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
-//   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
-//     when the sign-in after the return is not recent either, the step is returned with
-//     `error.unmet_authentication_requirements`.
-//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
-//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
-//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
-//
-// The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
-// policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
-// `handoff_token`. The user then verifies another check, such as a passkey after a password, or
-// repeats a passkey with user verification. A step that asks for the identifier continues on a new
-// auth attempt, so the user identifies again there. The refusal is recorded as a
-// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
-//
-// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
-// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
-// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
-// count. Without such a check, the response is the step of the action with
-// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
-// completes a check and asks again.
-//
-// A login flow started for a session checks a password against the session's user, when the flow's
-// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
-// in the flow.
-//
-// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
-// `Origin`. If that release was revoked since the attempt started, the response is `409` with
-// `rel.revoked`.
-//
-// The platform's own `submitFlowStep`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/flows/{flow_id}/submit
-func (UnimplementedHandler) SubmitPlatformFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitPlatformFlowStepParams) (r SubmitPlatformFlowStepRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5776,11 +5342,73 @@ func (UnimplementedHandler) VerifyPlatformAuthAttemptChallenge(ctx context.Conte
 	return r, ht.ErrNotImplemented
 }
 
+// VerifyPlatformSignIn implements verifyPlatformSignIn operation.
+//
+// Takes the next step of a sign-in in progress, the one the person chose from the last answer's
+// `actions`:
+//
+//   - a password, or the browser's answer to the passkey `options`. For a sign-up without a password,
+//     that answer creates the account.
+//   - `redirect`, to sign in with an identity provider. The answer has the `url` to go to. The provider
+//     sends the person back to `return_to`; call this again from there, without a proof.
+//   - `attributes`, for what the provider did not say.
+//
+// Without any of them, it answers where the sign-in stands, with fresh passkey `options`. A provider
+// that failed, or a person who said no there, is one `403` with `sign_in.provider_failed` or
+// `sign_in.provider_cancelled`, and the call after it lists the actions again.
+//
+// Somebody you ask to prove again who they are (`reason` is `proof_again`) is asked by the provider as
+// well. If they come back with another account, that is a `403` with
+// `sign_in.provider_account_mismatch`. If they need a passkey and the provider does not say that they
+// signed in there just now, it is a `409` with `att.unmet_authentication_requirements`. Both are said
+// once, too.
+//
+// When the provider names somebody who has an account already, nobody is signed in: the actions are
+// then the ways that person proves the account is theirs.
+//
+// Your server calls it with the project secret, the login page in the browser without one, as
+// `createSignIn`. A browser continues only the sign-ins whose cookie it holds; any other `attempt_id`
+// is a `404`.
+//
+// A sign-in keeps the settings it started with. What you deploy meanwhile applies to the next one.
+//
+// The platform's own `verifySignIn`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/sign_ins/{attempt_id}/verify
+func (UnimplementedHandler) VerifyPlatformSignIn(ctx context.Context, req *VerifySignInRequest, params VerifyPlatformSignInParams) (r VerifyPlatformSignInRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // VerifySignIn implements verifySignIn operation.
 //
-// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
-// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
-// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
+// Takes the next step of a sign-in in progress, the one the person chose from the last answer's
+// `actions`:
+//
+//   - a password, or the browser's answer to the passkey `options`. For a sign-up without a password,
+//     that answer creates the account.
+//   - `redirect`, to sign in with an identity provider. The answer has the `url` to go to. The provider
+//     sends the person back to `return_to`; call this again from there, without a proof.
+//   - `attributes`, for what the provider did not say.
+//
+// Without any of them, it answers where the sign-in stands, with fresh passkey `options`. A provider
+// that failed, or a person who said no there, is one `403` with `sign_in.provider_failed` or
+// `sign_in.provider_cancelled`, and the call after it lists the actions again.
+//
+// Somebody you ask to prove again who they are (`reason` is `proof_again`) is asked by the provider as
+// well. If they come back with another account, that is a `403` with
+// `sign_in.provider_account_mismatch`. If they need a passkey and the provider does not say that they
+// signed in there just now, it is a `409` with `att.unmet_authentication_requirements`. Both are said
+// once, too.
+//
+// When the provider names somebody who has an account already, nobody is signed in: the actions are
+// then the ways that person proves the account is theirs.
+//
+// Your server calls it with the project secret, the login page in the browser without one, as
+// `createSignIn`. A browser continues only the sign-ins whose cookie it holds; any other `attempt_id`
+// is a `404`.
+//
+// A sign-in keeps the settings it started with. What you deploy meanwhile applies to the next one.
 //
 // POST /projects/{project_id}/sign_ins/{attempt_id}/verify
 func (UnimplementedHandler) VerifySignIn(ctx context.Context, req *VerifySignInRequest, params VerifySignInParams) (r VerifySignInRes, _ error) {

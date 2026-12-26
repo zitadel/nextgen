@@ -16,22 +16,17 @@
 import type { Liquid } from "liquidjs";
 
 import { MANDATORY_GATES_TAG } from "@zitadel/config/template-tags";
-import type {
-  CreateFlow201Step,
-  CreateFlow201StepConsentScopesItem,
-  CreateFlow201StepFieldsItem,
-} from "@zitadel/api/generated/model";
-import type { FlowError } from "./template-context.js";
+import type { LoginError } from "./template-context.js";
 import type { Locale } from "./locales/en.js";
 import {
   CUSTOM_IDENTIFIER_SUFFIX,
   REQUESTING_CLIENT_SUFFIX,
   type Translations,
 } from "./locales/index.js";
-import { hookName } from "../internal/hook-name.js";
 import { upperFirst, usableLanguage } from "../internal/text-case.js";
 import { consentChoices } from "./consent-choices.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
+import type { LoginConsentScope, LoginField, LoginStep } from "./step.js";
 import defaultTemplate from "./templates/default.liquid";
 
 const TEMPLATE_NAMES = {
@@ -59,11 +54,11 @@ export type CreateLiquidOptions = {
 
 /**
  * Maps catalog `error.*` keys with no `_<rule>` suffix (so
- * {@link localiseFlowErrorKeys} can't derive the field from the key itself)
+ * {@link localiseErrorKeys} can't derive the field from the key itself)
  * to their field name — the credential errors with bespoke catalog copy
- * (`error.email_exists`, `error.invalid_credentials`, …). Rule-suffixed keys
+ * (`error.sign_in_refused`, `error.password_incorrect`). Rule-suffixed keys
  * (`error.<field>_<rule>`) derive their field from the key. Consumed only by
- * {@link localiseFlowErrorKeys}, which stamps the resolved `field` onto the
+ * {@link localiseErrorKeys}, which stamps the resolved `field` onto the
  * error; the template filters (`fieldError` / `formLevelError`) then route by
  * that `field`, and an error whose field the step omits is downgraded to a
  * fieldless banner message.
@@ -71,10 +66,9 @@ export type CreateLiquidOptions = {
 const fieldErrorKeys: Record<string, string> = {
   "error.email_required": "email",
   "error.email_invalid": "email",
-  "error.email_exists": "email",
   "error.password_required": "password",
   "error.password_incorrect": "password",
-  "error.invalid_credentials": "password",
+  "error.sign_in_refused": "password",
 };
 
 /**
@@ -123,14 +117,15 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
     "t",
     function tFilter(this: { context?: RenderScope }, key: unknown, ...args: unknown[]) {
       const requested = stringify(key);
-      // A step that offers providers asks for `<step>.description.sso` (see
-      // `buildStep`). Only the steps whose plain text would mislead have one:
-      // every other step, and any locale written before the key existed, shows
-      // the plain description, which is also the key to add when both miss.
+      // A step that offers providers asks for `<step>.description.sso`, or
+      // `.providers` when it offers nothing else. Only the steps whose plain
+      // text would mislead have one: every other step, and any locale without
+      // the key, shows the plain description, which is also the key to add
+      // when both miss.
       const lookupKey = locale[requested] === undefined ? plainDescription(requested) : requested;
       let template =
         locale[lookupKey] ??
-        injectedKeyFallback(locale, lookupKey) ??
+        backFallback(locale, lookupKey) ??
         fieldLabelFallback(lookupKey, language) ??
         consentScopeFallback(lookupKey);
       if (template === undefined) {
@@ -153,8 +148,7 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
     if (!Array.isArray(scopes)) return [];
     return scopes
       .map((scope) => {
-        const { name, text_key: key } = (scope ??
-          {}) as Partial<CreateFlow201StepConsentScopesItem>;
+        const { name, text_key: key } = (scope ?? {}) as Partial<LoginConsentScope>;
         const lookupKey = stringify(key);
         return locale[lookupKey] ?? consentScopeFallback(lookupKey) ?? stringify(name);
       })
@@ -194,7 +188,7 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
   engine.registerFilter("fieldRuleHint", (help: unknown, field: unknown) => {
     const text = stringify(help);
     if (text !== "") return text;
-    const { type, validation } = (field ?? {}) as Partial<CreateFlow201StepFieldsItem>;
+    const { type, validation } = (field ?? {}) as Partial<LoginField>;
     const minLength = validation?.min_length;
     if (type !== "password" || minLength === undefined || minLength <= 0) return "";
     const template = pluralTemplate(locale, "hint.field_min_length", minLength, language);
@@ -232,7 +226,7 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
     const name = stringify(fieldName);
     if (!Array.isArray(errors)) return "";
     for (const item of errors) {
-      const err = item as FlowError;
+      const err = item as LoginError;
       if (err.field !== name) continue;
       // A catalog key localises through the active dictionary; a pre-localised
       // generic field error (no catalog entry) carries its `message` verbatim.
@@ -242,22 +236,14 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
   });
 
   /**
-   * Automation-hook token for a field name: strips the
-   * `x-auth-methods#` credential prefix so testids stay method-named
-   * (`zitadel-field-password`), while the `name` attribute keeps the
-   * raw wire key. See hookName for the contract.
-   */
-  engine.registerFilter("testid", (fieldName: unknown) => hookName(stringify(fieldName)));
-
-  /**
    * True when the error should render as `<zl-alert>`, not on a field. A
-   * field-scoped error (`field` set by {@link localiseFlowErrorKeys} when the
-   * step renders that field) routes inline instead; everything else — engine
-   * errors, and orphaned field errors already downgraded to a fieldless
-   * message — falls to the banner.
+   * field-scoped error (`field` set by {@link localiseErrorKeys} when the
+   * step renders that field) routes inline instead; everything else, also a
+   * field's error that was downgraded to a fieldless message, falls to the
+   * banner.
    */
   engine.registerFilter("formLevelError", (err: unknown) => {
-    return !(err as FlowError)?.field;
+    return !(err as LoginError)?.field;
   });
 
   // `{% mandatory_gates %}` — emits a unique marker comment that the
@@ -277,35 +263,25 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
 }
 
 /**
- * Fallbacks for text keys the flow engine derives from tenant-chosen step
- * names (`<step>.action.back` for the injected back action — see
- * `internal/domain/flow_state_machine.go` `buildStep`). Step names are open,
- * so no dictionary can enumerate them; a missing step-specific key falls back
- * to its generic entry instead of leaking the raw key into the UI.
+ * Every step can say "back" in its own words, `<step>.action.back`, and says
+ * `action.back` where the dictionary has none for it.
  */
-const INJECTED_KEY_FALLBACKS: ReadonlyArray<{ suffix: string; fallback: string }> = [
-  { suffix: ".action.back", fallback: "action.back" },
-];
-
-function injectedKeyFallback(locale: Locale, key: string): string | undefined {
-  for (const { suffix, fallback } of INJECTED_KEY_FALLBACKS) {
-    if (key.endsWith(suffix)) return locale[fallback];
-  }
-  return undefined;
+function backFallback(locale: Locale, key: string): string | undefined {
+  return key.endsWith(".action.back") ? locale["action.back"] : undefined;
 }
 
-/** A description's key without the `.sso` a step that offers providers asks for. */
+/** A description's key without what a step that offers providers adds to it. */
 function plainDescription(key: string): string {
-  return key.endsWith(".description.sso") ? key.slice(0, -".sso".length) : key;
+  return key.replace(/\.description\.(?:sso|providers)$/, ".description");
 }
 
-type StepTexts = NonNullable<CreateFlow201Step["texts"]>;
+type StepTexts = LoginStep["texts"];
 
 /**
  * A step's texts as the template renders them: its description is replaced by
  * the first of these variants that applies and that the texts have.
  *
- * 1. `<step>.description.client`, in a flow that answers an OAuth client's
+ * 1. `<step>.description.client`, when the sign-in answers an OAuth client's
  *    authorization request (`forClient`): which application the visitor signs
  *    in to. The texts decide which steps say it, so a step a provider's
  *    sign-in lands on keeps its own description. An app that sets the variant
@@ -321,11 +297,11 @@ type StepTexts = NonNullable<CreateFlow201Step["texts"]>;
  */
 export function stepTexts(
   texts: StepTexts,
-  fields: readonly CreateFlow201StepFieldsItem[],
+  fields: readonly LoginField[],
   translations: Pick<Translations, "texts" | "isHidden">,
   forClient = false,
 ): StepTexts {
-  const plain = plainDescription(texts.description_key ?? "");
+  const plain = plainDescription(texts.description_key);
   if (!plain.endsWith(".description")) return texts;
   const locale = translations.texts;
 
@@ -341,31 +317,11 @@ export function stepTexts(
 }
 
 /**
- * The key a step's `notice` renders with. Like {@link stepTexts}, a step that
- * collects an identifier other than an email address asks for the
- * `notice.<reason>.custom_identifier` variant where the locale has one: the
- * register step a sign-in moved to sign-up says the email had no account, and
- * points at an email field it does not show.
- *
- * A step that does not collect the identifier, such as the password step a
- * sign-up moves to sign-in, cannot tell: `step.identifier` carries no type.
- * Its notices are worded for any identifier instead.
- */
-export function stepNotice(
-  notice: string,
-  fields: readonly CreateFlow201StepFieldsItem[],
-  locale: Locale,
-): string {
-  const variant = `${notice}${CUSTOM_IDENTIFIER_SUFFIX}`;
-  return collectsCustomIdentifier(fields) && locale[variant] !== undefined ? variant : notice;
-}
-
-/**
  * Whether the step collects the user's identifier and it is not an email
  * address. The server marks the identifier field `autocomplete="username"`
- * whatever its type (`field.yaml`), so that token finds it.
+ * whatever its type, so that token finds it.
  */
-function collectsCustomIdentifier(fields: readonly CreateFlow201StepFieldsItem[]): boolean {
+function collectsCustomIdentifier(fields: readonly LoginField[]): boolean {
   const identifier = fields.find((field) =>
     (field.autocomplete ?? "").toLowerCase().split(/\s+/).includes("username"),
   );
@@ -373,22 +329,19 @@ function collectsCustomIdentifier(fields: readonly CreateFlow201StepFieldsItem[]
 }
 
 /**
- * Fallback for field-label keys (`<step>.field.<name>` — see
- * `FlowField.TextKey` in `internal/domain/flow_field_resolver.go`). Both
- * halves are tenant-chosen (step names and schema property names), so no
- * catalog can enumerate the keys; a miss renders a humanised property name
+ * Fallback for field-label keys (`<step>.field.<name>`). A field is named by
+ * the project's user schema, so no catalog can enumerate the keys; a miss
+ * renders a humanised property name
  * ("dateOfBirth" → "Date of birth") instead of leaking the raw key into the
  * form. Sub-keys like `.placeholder`/`.help` are excluded — they resolve
  * through their own filters, which stay empty on a miss.
  */
 function fieldLabelFallback(key: string, language?: string): string | undefined {
   const marker = ".field.";
-  // Last occurrence: step names are tenant-chosen and may themselves
-  // contain ".field."; the property name always follows the final marker.
-  const index = key.lastIndexOf(marker);
+  const index = key.indexOf(marker);
   if (index === -1) return undefined;
   const field = key.slice(index + marker.length);
-  if (field === "" || field.includes(".")) return undefined;
+  if (field === "" || /\.(?:placeholder|help)$/.test(field)) return undefined;
   return upperFirst(humaniseFieldName(field, language), language);
 }
 
@@ -416,13 +369,12 @@ function pluralTemplate(
 /** What a render's scope lets a filter read. */
 type RenderScope = { getSync?: (path: string[]) => unknown };
 
-/** Where a text names the OAuth client the flow answers. */
+/** Where a text names the OAuth client the sign-in answers. */
 const CLIENT_PLACEHOLDER = "{client}";
 
 /**
- * Fills `{client}` in a text with the name of the client the flow answers:
- * the consent step's, else the flow's own. In a flow that answers no client
- * the placeholder stays as it is.
+ * Fills `{client}` in a text with the name of the client the sign-in answers.
+ * Where it answers none, the placeholder stays as it is.
  *
  * The name is read from the render's context and not from an argument of the
  * template's, so a template that passes the visitor's name to every title
@@ -431,7 +383,7 @@ const CLIENT_PLACEHOLDER = "{client}";
 function nameClient(text: string, scope: RenderScope | undefined): string {
   if (!text.includes(CLIENT_PLACEHOLDER)) return text;
   const read = (path: string[]) => scope?.getSync?.(path);
-  const name = read(["consent", "client", "name"]) ?? read(["client", "name"]);
+  const name = read(["client", "name"]);
   // A function, so a `$` in the name is not read as a replacement pattern.
   return typeof name === "string" ? text.replaceAll(CLIENT_PLACEHOLDER, () => name) : text;
 }
@@ -440,8 +392,7 @@ function nameClient(text: string, scope: RenderScope | undefined): string {
 const CONSENT_SCOPE_PREFIX = "consent.scope.";
 
 /**
- * Fallback for the lines of the consent step (`consent.scope.<scope>`, see
- * `consentStep` in `internal/flowengine/auth_request.go`). An API defines its
+ * Fallback for the lines of the consent step (`consent.scope.<scope>`). An API defines its
  * own scopes, so no catalog can enumerate the keys; a miss renders the scope
  * as the token will carry it rather than the raw key.
  */
@@ -450,7 +401,7 @@ function consentScopeFallback(key: string): string | undefined {
   return key.slice(CONSENT_SCOPE_PREFIX.length) || undefined;
 }
 
-export type FlowErrorKeyContext = {
+export type ErrorKeyContext = {
   locale: Locale;
   /** Step name, for `<step>.field.<name>` label lookups. */
   stepName: string;
@@ -473,20 +424,16 @@ export type FlowErrorKeyContext = {
 };
 
 /** The validation a step field carries, as the API generates it. */
-type FieldValidation = NonNullable<CreateFlow201StepFieldsItem["validation"]>;
+type FieldValidation = NonNullable<LoginField["validation"]>;
 
 /**
- * Rule-suffix fallbacks for the server's field-validation keys
- * (`error.<field>_<rule>` — see `FlowFieldValidationError.TextKey` in
- * `internal/domain/flow_field_resolver.go`). Field names come from the
- * tenant's user schema, so no catalog can enumerate the specific keys;
- * a miss resolves to the rule's generic entry, interpolated with the
- * field's label (`{0}`). The server spells the format rule `_invalid`
- * (the catalog's existing convention, e.g. `error.email_invalid`), so
- * that suffix takes the format wording; `_unknown_field` (a submitted
- * name that is not a step field) takes the catch-all.
+ * Rule-suffix fallbacks for the keys of a field's errors
+ * (`error.<field>_<rule>`). Field names come from the project's user schema,
+ * so no catalog can enumerate the specific keys; a miss resolves to the
+ * rule's generic entry, interpolated with the field's label (`{0}`). A value
+ * the server refuses is `_invalid`.
  */
-const FLOW_ERROR_RULE_FALLBACKS: ReadonlyArray<{
+const ERROR_RULE_FALLBACKS: ReadonlyArray<{
   suffix: string;
   generic: string;
   /**
@@ -506,41 +453,38 @@ const FLOW_ERROR_RULE_FALLBACKS: ReadonlyArray<{
     generic: "error.field_max_length",
     withBound: { key: "error.field_max_length_value", bound: (v) => v.max_length },
   },
-  { suffix: "_format", generic: "error.field_format" },
   { suffix: "_invalid", generic: "error.field_format" },
-  { suffix: "_unknown_field", generic: "error.field_invalid" },
 ];
 
-const FLOW_ERROR_CATCH_ALL_KEY = "error.field_invalid";
+const ERROR_CATCH_ALL_KEY = "error.field_invalid";
 
 /**
- * Localises a `step.error` payload of `error.*` catalog keys —
- * field-validation violations and general engine failures (e.g.
- * `error.invalid_credentials`, `error.passkey_invalid`) alike.
+ * Localises a `step.error` payload of `error.*` catalog keys, those about a
+ * field and those about the whole step (e.g. `error.passkey_invalid`) alike.
  * Returns `null` unless EVERY `"; "`-joined segment is an `error.*` key
  * — the caller keeps any other payload verbatim.
  *
  * Keys the locale knows pass through as `text_key` entries: the template
  * localises them via `| t`, and `fieldErrorKeys` routes the known ones
  * inline to their field. Unknown keys with a recognised rule suffix are
- * pre-localised here from their generic {@link FLOW_ERROR_RULE_FALLBACKS}
+ * pre-localised here from their generic {@link ERROR_RULE_FALLBACKS}
  * entry; unknown keys without one pass through as `text_key` (matching
  * `| t`'s behaviour for non-validation keys such as
  * `error.sign_in_server`, which localises via `.title`/`.body`).
  */
-export function localiseFlowErrorKeys(raw: string, ctx: FlowErrorKeyContext): FlowError[] | null {
+export function localiseErrorKeys(raw: string, ctx: ErrorKeyContext): LoginError[] | null {
   const segments = raw.split("; ");
   if (!segments.every((segment) => segment.startsWith("error."))) return null;
   // A malformed tag makes `Intl` throw, so the tag is checked once here.
   const scope = { ...ctx, language: usableLanguage(ctx.language) };
-  return segments.map((key) => localiseFlowErrorKey(key, scope));
+  return segments.map((key) => localiseErrorKey(key, scope));
 }
 
-function localiseFlowErrorKey(key: string, ctx: FlowErrorKeyContext): FlowError {
+function localiseErrorKey(key: string, ctx: ErrorKeyContext): LoginError {
   // An inline-routed key can only render on its field; when the step
   // doesn't carry that field, fall through to the pre-localised message
   // paths so the error surfaces as a banner instead of vanishing.
-  const inlineField = renderedField(fieldErrorKeys[key], ctx.fields);
+  const inlineField = fieldErrorKeys[key];
   const orphanedInline =
     inlineField !== undefined && ctx.fields !== undefined && !ctx.fields.includes(inlineField);
   if (!orphanedInline && ctx.locale[key] !== undefined) {
@@ -550,7 +494,7 @@ function localiseFlowErrorKey(key: string, ctx: FlowErrorKeyContext): FlowError 
     // alert filters.
     return inlineField !== undefined ? { field: inlineField, text_key: key } : { text_key: key };
   }
-  for (const { suffix, generic, withBound } of FLOW_ERROR_RULE_FALLBACKS) {
+  for (const { suffix, generic, withBound } of ERROR_RULE_FALLBACKS) {
     if (!key.endsWith(suffix)) continue;
     const field = key.slice("error.".length, key.length - suffix.length);
     if (field === "") break;
@@ -568,7 +512,7 @@ function localiseFlowErrorKey(key: string, ctx: FlowErrorKeyContext): FlowError 
       boundTemplate !== undefined && bound !== undefined
         ? interpolate(boundTemplate, [label, String(bound)])
         : interpolate(
-            ctx.locale[generic] ?? ctx.locale[FLOW_ERROR_CATCH_ALL_KEY] ?? "Please check {0}.",
+            ctx.locale[generic] ?? ctx.locale[ERROR_CATCH_ALL_KEY] ?? "Please check {0}.",
             [label],
           ),
       ctx.language,
@@ -580,40 +524,22 @@ function localiseFlowErrorKey(key: string, ctx: FlowErrorKeyContext): FlowError 
     return rendered ? { field, message } : { message };
   }
   // Orphaned inline key without a recognised rule suffix (e.g.
-  // `error.email_exists`): surface its catalog copy as a banner message.
+  // `error.sign_in_refused`): surface its catalog copy as a banner message.
   if (orphanedInline && ctx.locale[key] !== undefined) {
     return { message: ctx.locale[key] };
   }
   return { text_key: key };
 }
 
-/**
- * The step field a {@link fieldErrorKeys} entry lands on. A sign-in method's
- * field is keyed by its schema pointer (`x-auth-methods#password`), so
- * `password` resolves to that when the step has no plain `password` field.
- */
-function renderedField(
-  mapped: string | undefined,
-  fields: readonly string[] | undefined,
-): string | undefined {
-  if (mapped === undefined || fields === undefined || fields.includes(mapped)) return mapped;
-  const pointer = `x-auth-methods#${mapped}`;
-  return fields.includes(pointer) ? pointer : mapped;
-}
-
 /** `<step>.field.<name>` from the locale, else a humanised field name. */
-function fieldLabel(ctx: FlowErrorKeyContext, field: string): string {
+function fieldLabel(ctx: ErrorKeyContext, field: string): string {
   const fromStep = ctx.locale[`${ctx.stepName}.field.${field}`];
   return fromStep ?? humaniseFieldName(field, ctx.language);
 }
 
-/**
- * `x-auth-methods#password` → "password", `givenName` → "given name",
- * `date_of_birth` → "date of birth".
- */
+/** `givenName` → "given name", `address.postal_code` → "address postal code". */
 function humaniseFieldName(field: string, language?: string): string {
-  const afterHash = field.includes("#") ? (field.split("#").pop() as string) : field;
-  return afterHash
+  return field
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/[_.-]+/g, " ")
     .trim()
@@ -633,7 +559,7 @@ function stringify(value: unknown): string {
 
 /**
  * Positional `{n}` substitution shared by the `| t` filter and the
- * pre-localising fallback in {@link localiseFlowErrorKeys}, so both
+ * pre-localising fallback in {@link localiseErrorKeys}, so both
  * produce byte-identical output for the same template and args.
  */
 function interpolate(template: string, args: readonly string[]): string {

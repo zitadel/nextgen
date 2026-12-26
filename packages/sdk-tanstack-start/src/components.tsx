@@ -10,15 +10,14 @@
  * events surface as typed callbacks.
  *
  * TanStack Start server-renders every route, and `@lit/react` emits a bare tag with none of the
- * props on the server. The browser defines the elements before React hydrates, so a
- * server-rendered `<zitadel-login>` would upgrade with the element defaults (purpose `login`,
- * no project) and start a flow before hydration applies the real props. Each component here
- * therefore renders nothing on the server and during hydration, and mounts the widget right
- * after, with every prop in place before the element starts its flow. On a client-side
- * navigation it mounts at once. The edge build of `@zitadel/components` defines no elements, so
- * importing this entry on an edge runtime is safe. An element that must not upgrade early is the reason the components are not rendered
- * as a bare server tag: a widget that starts its flow with defaults could not be corrected
- * afterwards.
+ * props on the server. The browser defines the elements before React hydrates, so a server-rendered
+ * `<zitadel-login>` would upgrade with the element defaults (the sign-in screen, no project) and
+ * start before hydration applies the real props. Each component here therefore renders nothing on
+ * the server and during hydration, and mounts the widget right after, with every prop in place
+ * before the element starts the sign-in. On a client-side navigation it mounts at once. The edge
+ * build of `@zitadel/components` defines no elements, so importing this entry on an edge runtime is
+ * safe. An element that must not upgrade early is the reason the components are not rendered as a
+ * bare server tag: a widget that starts with defaults could not be corrected afterwards.
  *
  * @module
  */
@@ -51,14 +50,14 @@ export { businessLocales } from "@zitadel/components";
  * not exported by sdk-react.
  */
 export type {
-  ZitadelFlowPurpose,
-  ZitadelFlowStep,
-  ZitadelFlowBehavior,
-  ZitadelFlowCompleteDetail,
-  ZitadelFlowErrorDetail,
-  ZitadelFlowInputDetail,
-  ZitadelFlowRedirectDetail,
-  ZitadelFlowStepDetail,
+  ZitadelSignInPurpose,
+  ZitadelLoginStep,
+  ZitadelLoginBehavior,
+  ZitadelLoginCompleteDetail,
+  ZitadelLoginErrorDetail,
+  ZitadelLoginInputDetail,
+  ZitadelLoginRedirectDetail,
+  ZitadelLoginStepDetail,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
@@ -153,11 +152,11 @@ function clientOnly<P, R>(Component: Widget<P, R>, displayName: string): Widget<
 /**
  * Renders the sign-in and sign-up widget, mounted on the client only.
  *
- * It is the `ZitadelLogin` component of `@zitadel/sdk-react` with the same props, events and
- * ref, wrapped so that it renders nothing on the server and during hydration. A server-rendered
- * `<zitadel-login>` would upgrade with the element defaults (purpose `login`, no project) and
- * start a flow before hydration applied the real props. Mounting after hydration gives the
- * element every prop before it starts its flow. On a client-side navigation it mounts at once.
+ * It is the `ZitadelLogin` component of `@zitadel/sdk-react` with the same props, events and ref,
+ * wrapped so that it renders nothing on the server and during hydration. A server-rendered
+ * `<zitadel-login>` would upgrade with the element defaults (the sign-in screen, no project) and
+ * start before hydration applied the real props. Mounting after hydration gives the element every
+ * prop before it starts the sign-in. On a client-side navigation it mounts at once.
  *
  * Use it on the login and register pages, with the project handle from
  * {@link client!configureZitadel}. The widget talks to the backend through the same-origin

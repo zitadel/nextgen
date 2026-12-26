@@ -3,25 +3,8 @@ import { type LucideIcon, Moon, Sun, SunMoon } from "lucide-react";
 import type { PreviewJourney, PreviewState } from "@/features/branding/components/login-preview";
 import type { BrandingRevision } from "@/features/branding/branding-palette";
 
-/** A flow the preview can run, the purposes it serves, and its terminal screen. */
-export type PreviewFlow = { name: string; label: string; purposes: string[]; successStep?: string };
-
-/**
- * The step a flow ends on a screen with: its one `complete: "show"` step. A
- * flow that declares none, or several, leaves the choice to the element.
- */
-export function successStepName(
-  steps: { name: string; complete?: string }[] = [],
-): string | undefined {
-  const shown = steps.filter((step) => step.complete === "show");
-  return shown.length === 1 ? shown[0]?.name : undefined;
-}
-
-// Passkey is absent: it needs a step the flow only reaches after an
-// identifier, which the preview cannot ask for (the element shows the entry
-// step in a chosen state; a later step exists only once the server has walked
-// the flow to it), and a tab that renders the sign-in step under another name
-// claims a journey it does not preview.
+// The steps after the first are absent: the preview submits nothing, so the
+// element can only show the screen a sign-in or a sign-up opens with.
 export const JOURNEYS: { id: PreviewJourney; label: string }[] = [
   { id: "register", label: "Sign up" },
   { id: "login", label: "Sign in" },

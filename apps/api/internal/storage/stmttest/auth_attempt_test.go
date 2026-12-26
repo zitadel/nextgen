@@ -85,6 +85,43 @@ func TestAuthAttemptStatements_DeleteUserAuthAttempts(t *testing.T) {
 	})
 }
 
+func TestAuthAttemptStatements_DeleteAuthAttemptsCreatedBefore(t *testing.T) {
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		// What other tests left goes first, so the numbers below are this one's.
+		_, err := d.stmts.DeleteAuthAttemptsCreatedBefore(t.Context(), time.Now().Add(time.Hour), 1<<20)
+		require.NoError(t, err)
+
+		projectID := ensureProject(t, d.stmts)
+		_, oldest := handoffCompletedAttempt(t, d.stmts, projectID, nil)
+		time.Sleep(5 * time.Millisecond)
+		older := attemptWithPassword(t, d.stmts, ensureProject(t, d.stmts), "user_"+uniqueSuffix(t))
+		time.Sleep(5 * time.Millisecond)
+		newest := createBareAttempt(t, d.stmts, projectID)
+
+		for _, step := range []struct {
+			before        time.Time
+			limit         uint32
+			deleted, left int
+		}{
+			{before: oldest.CreatedAt, limit: 10, deleted: 0, left: 3},
+			{before: newest.CreatedAt, limit: 1, deleted: 1, left: 2},
+			{before: newest.CreatedAt, limit: 10, deleted: 1, left: 1},
+		} {
+			deleted, err := d.stmts.DeleteAuthAttemptsCreatedBefore(t.Context(), step.before, step.limit)
+			require.NoError(t, err)
+			assert.EqualValues(t, step.deleted, deleted)
+			for i, attempt := range []*domain.AuthAttempt{newest, older, oldest} {
+				_, err := d.stmts.GetAuthAttemptByID(t.Context(), attempt.ProjectID, attempt.ID)
+				if i < step.left {
+					assert.NoError(t, err)
+				} else {
+					assert.ErrorIs(t, err, domain.ErrAuthAttemptNotFound())
+				}
+			}
+		}
+	})
+}
+
 func TestAuthAttemptStatements_Get(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		t.Run("by_id_returns_handed_off_attempt", func(t *testing.T) {
@@ -168,26 +205,53 @@ func TestAuthAttemptStatements_RuntimeSealRoundTrip(t *testing.T) {
 	})
 }
 
-// An attempt keeps the flow that created it and the chain it belongs to,
-// which the handoff exchange joins before it writes its events; one stored
-// without either keeps none.
-func TestAuthAttemptStatements_FlowIDRoundTrip(t *testing.T) {
+// An attempt keeps the chain it belongs to, which the handoff exchange joins
+// before it writes its events; one stored without it keeps none.
+func TestAuthAttemptStatements_CorrelationIDRoundTrip(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)
-		inFlow := &domain.AuthAttempt{ProjectID: projectID, FlowID: "flow_roundtrip1", CorrelationID: "chain_roundtrip1"}
-		require.NoError(t, d.stmts.CreateAuthAttempt(t.Context(), inFlow))
-		direct := &domain.AuthAttempt{ProjectID: projectID}
-		require.NoError(t, d.stmts.CreateAuthAttempt(t.Context(), direct))
+		chained := &domain.AuthAttempt{ProjectID: projectID, CorrelationID: "chain_roundtrip1"}
+		require.NoError(t, d.stmts.CreateAuthAttempt(t.Context(), chained))
+		alone := &domain.AuthAttempt{ProjectID: projectID}
+		require.NoError(t, d.stmts.CreateAuthAttempt(t.Context(), alone))
 
-		got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, inFlow.ID)
+		got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, chained.ID)
 		require.NoError(t, err)
-		assert.Equal(t, "flow_roundtrip1", got.FlowID)
 		assert.Equal(t, "chain_roundtrip1", got.CorrelationID, "the chain the exchange and the callback join")
 
-		got, err = d.stmts.GetAuthAttemptByID(t.Context(), projectID, direct.ID)
+		got, err = d.stmts.GetAuthAttemptByID(t.Context(), projectID, alone.ID)
 		require.NoError(t, err)
-		assert.Empty(t, got.FlowID)
 		assert.Empty(t, got.CorrelationID, "an attempt stored without a chain reads back none")
+	})
+}
+
+// Only an attempt the sign-in calls started keeps something for them, and an
+// empty one still tells it apart from an attempt they do not continue.
+func TestAuthAttemptStatements_SignInRoundTrip(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		for _, signIn := range []*domain.AttemptSignIn{
+			nil,
+			{},
+			{Can: []domain.SignInActionType{domain.SignInActionPassword, domain.SignInActionRedirect}, Schema: "customer"},
+		} {
+			attempt := &domain.AuthAttempt{ProjectID: projectID, SignIn: signIn}
+			require.NoError(t, d.stmts.CreateAuthAttempt(t.Context(), attempt))
+			got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)
+			require.NoError(t, err)
+			assert.Equal(t, signIn, got.SignIn)
+
+			changed := &domain.AttemptSignIn{AuthRequestID: "authreq_1", ShownClient: "digest", MaxAge: new(time.Minute)}
+			err = d.stmts.SetAuthAttemptSignIn(t.Context(), projectID, attempt.ID, changed)
+			if signIn == nil {
+				require.ErrorIs(t, err, domain.ErrAuthAttemptNotFound(), "an attempt of another surface is no sign-in")
+				continue
+			}
+			require.NoError(t, err)
+			got, err = d.stmts.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)
+			require.NoError(t, err)
+			assert.Equal(t, changed, got.SignIn)
+		}
 	})
 }
 

@@ -11,6 +11,8 @@ content:
         - $ref: '../../../../../components/schemas/errors/sess-exchange_conflict.yaml'
         - $ref: '../../../../../components/schemas/errors/sess-invalid_handoff_token.yaml'
         - $ref: '../../../../../components/schemas/errors/sess-invalid_ttl.yaml'
+        - $ref: '../../../../../components/schemas/errors/sign_in-consent_scopes_invalid.yaml'
+        - $ref: '../../../../../components/schemas/errors/sign_in-auth_request_invalid.yaml'
         - $ref: '../../../../../components/schemas/errors/user-invalid.yaml'
         - $ref: '../../../../../components/schemas/errors/user-password_empty.yaml'
         - $ref: '../../../../../components/schemas/errors/user-password_policy_violation.yaml'
@@ -25,6 +27,8 @@ content:
           sess.exchange_conflict: '../../../../../components/schemas/errors/sess-exchange_conflict.yaml'
           sess.invalid_handoff_token: '../../../../../components/schemas/errors/sess-invalid_handoff_token.yaml'
           sess.invalid_ttl: '../../../../../components/schemas/errors/sess-invalid_ttl.yaml'
+          sign_in.consent_scopes_invalid: '../../../../../components/schemas/errors/sign_in-consent_scopes_invalid.yaml'
+          sign_in.auth_request_invalid: '../../../../../components/schemas/errors/sign_in-auth_request_invalid.yaml'
           user.invalid: '../../../../../components/schemas/errors/user-invalid.yaml'
           user.password_empty: '../../../../../components/schemas/errors/user-password_empty.yaml'
           user.password_policy_violation: '../../../../../components/schemas/errors/user-password_policy_violation.yaml'
@@ -44,6 +48,10 @@ content:
         $ref: '../../../../../components/examples/errors/sess-invalid_handoff_token.yaml'
       sess.invalid_ttl:
         $ref: '../../../../../components/examples/errors/sess-invalid_ttl.yaml'
+      sign_in.consent_scopes_invalid:
+        $ref: '../../../../../components/examples/errors/sign_in-consent_scopes_invalid.yaml'
+      sign_in.auth_request_invalid:
+        $ref: '../../../../../components/examples/errors/sign_in-auth_request_invalid.yaml'
       user.invalid:
         $ref: '../../../../../components/examples/errors/user-invalid.yaml'
       user.password_empty:

@@ -18,4 +18,4 @@
 "@zitadel/sdk-vue": minor
 ---
 
-Add `accountName`, `flowPurpose` and `teamId` to `signIn()`, the server `ensureAuthenticated()`, the `signedIn()` route guards and `<zitadel-login>`, to pre-fill the sign-in field, open a screen such as `register`, and scope the sign-in to a team; see [the SDK docs](https://zitadel.com/docs/sdks/react).
+Add `accountName` and `purpose` to `signIn()`, the server `ensureAuthenticated()`, the `signedIn()` route guards and `<zitadel-login>`, to pre-fill the sign-in field and open the sign-up screen; see [the SDK docs](https://zitadel.com/docs/sdks/react).

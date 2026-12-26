@@ -730,10 +730,10 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 // Add the missing resource to the bundle.
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
-// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
-// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
-// Request a token with that scope. An empty kind needs no scope.
+// bundle carries a resource of: `schema.write`, `branding.write`, `connection.write`,
+// `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create endpoints do.
+// A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a token with
+// that scope. An empty kind needs no scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -953,10 +953,10 @@ func (s *Server) handleBuildPlatformReleaseRequest(args [0]string, argsEscaped b
 // Add the missing resource to the bundle.
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
-// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
-// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
-// Request a token with that scope. An empty kind needs no scope.
+// bundle carries a resource of: `schema.write`, `branding.write`, `connection.write`,
+// `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create endpoints do.
+// A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a token with
+// that scope. An empty kind needs no scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -3411,214 +3411,6 @@ func (s *Server) handleCreateDeploymentRequest(args [1]string, argsEscaped bool,
 	}
 }
 
-// handleCreateFlowRequest handles createFlow operation.
-//
-// Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
-// first step.
-//
-// The flow endpoints are the runtime calls the login component (`<zitadel-login>`) makes, step by
-// step. It starts a flow here, renders the step it gets back, and submits the user's input with
-// `submitFlowStep` (`POST /flows/{flow_id}/submit`) to get the next step. This call creates a new
-// session implicitly, unless `session_id` is provided together with that session's `session_token`
-// (for step-up or reauthentication on an existing session).
-//
-// The browser `Origin` header selects which deployment serves this attempt. The server checks the
-// origin against the project's origin patterns and live previews, and the deployment that origin
-// serves is the target: the project's newest primary deployment when it names a primary origin, or the
-// newest live deployment to a preview URL. A deployment is a release, the immutable bundle of the
-// project's configuration, made live at an origin. The deployment's release supplies flow definitions,
-// user schemas and branding. The resolved deployment is sealed into the flow's cookie so later steps
-// keep the same configuration.
-//
-//   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
-//     the project lists no origins. Add the origin with `zitadel origin add`.
-//   - An origin that matches a preview pattern with no live preview answers `403` with
-//     `proj.preview_not_live`. Run `zitadel preview` on the branch.
-//   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
-//     `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
-//   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
-//     deployment can name it. Add it with `zitadel origin add <origin> --kind primary`, then run
-//     `zitadel deploy`.
-//   - A revoked release answers `409` with `rel.revoked`.
-//
-// A request with no `Origin` passes the check, and so does the server's own origin, from which its
-// console previews a project's login. Both are served the project's newest primary deployment unless
-// the project lists that origin; with no primary deployment they answer `409` with `rel.no_default`. A
-// loopback origin passes the check and is its own target. A step submitted from the server's own
-// origin is still refused unless the project lists it.
-//
-// The response contains an `id` field, the flow handle. Use it as the path parameter for all
-// subsequent `/flows/{flow_id}/submit` calls.
-//
-// The response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`, containing the flow's
-// orchestration state (current step, collected data, history). The server is stateless between
-// requests: all flow state lives in this cookie. The browser sends it automatically on subsequent
-// requests. Each flow has a cookie of its own, so two sign-ins in one browser do not end each other. A
-// browser keeps at most three: starting a flow deletes the oldest flow cookies the request carried
-// beyond that, and ends their flows.
-//
-// A flow for an authorization request can end as it starts: the step is terminal, with
-// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
-// `auth_request_id`.
-//
-// POST /projects/{project_id}/flows
-func (s *Server) handleCreateFlowRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createFlow"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/flows"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), CreateFlowOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: CreateFlowOperation,
-			ID:   "createFlow",
-		}
-	)
-	params, err := decodeCreateFlowParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodeCreateFlowRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response CreateFlowRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    CreateFlowOperation,
-			OperationSummary: "Start a flow",
-			OperationID:      "createFlow",
-			Body:             request,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
-				{
-					Name: "Origin",
-					In:   "header",
-				}: params.Origin,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = *CreateFlowRequest
-			Params   = CreateFlowParams
-			Response = CreateFlowRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackCreateFlowParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.CreateFlow(ctx, request, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.CreateFlow(ctx, request, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeCreateFlowResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleCreateInvitationRequest handles createInvitation operation.
 //
 // Creates an invitation for a project, or replaces an existing one, and returns the invitation and its
@@ -5670,213 +5462,6 @@ func (s *Server) handleCreatePlatformDeploymentRequest(args [0]string, argsEscap
 	}
 }
 
-// handleCreatePlatformFlowRequest handles createPlatformFlow operation.
-//
-// Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
-// first step.
-//
-// The flow endpoints are the runtime calls the login component (`<zitadel-login>`) makes, step by
-// step. It starts a flow here, renders the step it gets back, and submits the user's input with
-// `submitFlowStep` (`POST /flows/{flow_id}/submit`) to get the next step. This call creates a new
-// session implicitly, unless `session_id` is provided together with that session's `session_token`
-// (for step-up or reauthentication on an existing session).
-//
-// The browser `Origin` header selects which deployment serves this attempt. The server checks the
-// origin against the project's origin patterns and live previews, and the deployment that origin
-// serves is the target: the project's newest primary deployment when it names a primary origin, or the
-// newest live deployment to a preview URL. A deployment is a release, the immutable bundle of the
-// project's configuration, made live at an origin. The deployment's release supplies flow definitions,
-// user schemas and branding. The resolved deployment is sealed into the flow's cookie so later steps
-// keep the same configuration.
-//
-//   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
-//     the project lists no origins. Add the origin with `zitadel origin add`.
-//   - An origin that matches a preview pattern with no live preview answers `403` with
-//     `proj.preview_not_live`. Run `zitadel preview` on the branch.
-//   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
-//     `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
-//   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
-//     deployment can name it. Add it with `zitadel origin add <origin> --kind primary`, then run
-//     `zitadel deploy`.
-//   - A revoked release answers `409` with `rel.revoked`.
-//
-// A request with no `Origin` passes the check, and so does the server's own origin, from which its
-// console previews a project's login. Both are served the project's newest primary deployment unless
-// the project lists that origin; with no primary deployment they answer `409` with `rel.no_default`. A
-// loopback origin passes the check and is its own target. A step submitted from the server's own
-// origin is still refused unless the project lists it.
-//
-// The response contains an `id` field, the flow handle. Use it as the path parameter for all
-// subsequent `/flows/{flow_id}/submit` calls.
-//
-// The response also sets an encrypted `HttpOnly` cookie, `_zflow_{id}`, containing the flow's
-// orchestration state (current step, collected data, history). The server is stateless between
-// requests: all flow state lives in this cookie. The browser sends it automatically on subsequent
-// requests. Each flow has a cookie of its own, so two sign-ins in one browser do not end each other. A
-// browser keeps at most three: starting a flow deletes the oldest flow cookies the request carried
-// beyond that, and ends their flows.
-//
-// A flow for an authorization request can end as it starts: the step is terminal, with
-// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
-// `auth_request_id`.
-//
-// The platform's own `createFlow`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/flows
-func (s *Server) handleCreatePlatformFlowRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createPlatformFlow"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/platform/flows"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), CreatePlatformFlowOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: CreatePlatformFlowOperation,
-			ID:   "createPlatformFlow",
-		}
-	)
-	params, err := decodeCreatePlatformFlowParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodeCreatePlatformFlowRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response CreatePlatformFlowRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    CreatePlatformFlowOperation,
-			OperationSummary: "Start a flow on the platform",
-			OperationID:      "createPlatformFlow",
-			Body:             request,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "Origin",
-					In:   "header",
-				}: params.Origin,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = *CreateFlowRequest
-			Params   = CreatePlatformFlowParams
-			Response = CreatePlatformFlowRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackCreatePlatformFlowParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.CreatePlatformFlow(ctx, request, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.CreatePlatformFlow(ctx, request, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeCreatePlatformFlowResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
 // handleCreatePlatformReleaseRequest handles createPlatformRelease operation.
 //
 // Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
@@ -5884,29 +5469,20 @@ func (s *Server) handleCreatePlatformFlowRequest(args [0]string, argsEscaped boo
 //
 // A release is a snapshot of the project's configuration: it pins one revision of each resource it
 // includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
-// `publishFlowDefinition` (`POST /flow_definitions`) returns.
+// the revision, for example the `id` that `publishBranding` (`POST /branding`) returns.
 //
 // Each revision must exist in the project and is recorded under the handle it declares. The release
 // must be complete and consistent:
 //
-//   - Every handle its revisions name must be in the release: a flow's `user_schema`, and the identity
-//     provider (IdP) connections named by a flow step's `sso_providers` or a schema's
-//     `x-auth-methods.sso.providers`. A missing one answers `rel.unresolved_reference`, naming the
-//     resource and the handle, for example `flow_definition default-login: user_schema
-//     human-user not found`. Add the missing revision to the request.
-//   - Every flow is validated as on save, against the user schema revision in the release. A flow that
-//     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
-//     again.
+//   - Every handle its revisions name must be in the release: the identity provider (IdP) connections
+//     named by a schema's `x-auth-methods.sso.providers`. A missing one answers
+//     `rel.unresolved_reference`, naming the resource and the handle, for example
+//     `schema human-user: x-auth-methods.sso.providers google not found`. Add the missing revision to
+//     the request.
 //   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
-//     Each flow of such a schema must also reach a step with a `passkey` action under its `login`
-//     purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
-//     flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
-//     fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
-//     that count in `details`.
 //
 // The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 // `200` with the existing release. A new release answers `201`.
@@ -6308,6 +5884,451 @@ func (s *Server) handleCreatePlatformSessionRequest(args [0]string, argsEscaped 
 	}
 
 	if err := encodeCreatePlatformSessionResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCreatePlatformSignInRequest handles createPlatformSignIn operation.
+//
+// Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
+// With a correct password and no second factor required, this one call returns the session.
+//
+// A wrong password and an unknown login name answer the same `403` with `sign_in.refused`.
+//
+// When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// There are two ways to call it, and the project's rules are the same for both:
+//
+//   - From your server, with the project secret. The body says which login page and which visitor it is
+//     about, and the answer has the session.
+//   - From the login page in the browser, with no credential. The `Origin` header and the connection
+//     say it instead. The answer ties the sign-in to this browser with a cookie, and ends with a
+//     `handoff_token` that your server exchanges for the session (`exchangeHandoff`, `POST
+//     /sessions/exchange`), so no script ever holds the session's token. The SDKs do that exchange for
+//     you.
+//
+// The platform's own `createSignIn`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/sign_ins
+func (s *Server) handleCreatePlatformSignInRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createPlatformSignIn"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/platform/sign_ins"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), CreatePlatformSignInOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreatePlatformSignInOperation,
+			ID:   "createPlatformSignIn",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, CreatePlatformSignInOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{},
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeCreatePlatformSignInParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreatePlatformSignInRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreatePlatformSignInRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreatePlatformSignInOperation,
+			OperationSummary: "Sign a person in from your own login on the platform",
+			OperationID:      "createPlatformSignIn",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Origin",
+					In:   "header",
+				}: params.Origin,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *CreateSignInRequest
+			Params   = CreatePlatformSignInParams
+			Response = CreatePlatformSignInRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCreatePlatformSignInParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreatePlatformSignIn(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreatePlatformSignIn(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCreatePlatformSignInResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCreatePlatformSignUpRequest handles createPlatformSignUp operation.
+//
+// Creates an account for a stranger and signs them in. Use `createUser` (`POST /users`) for people
+// your application already knows.
+//
+// Call it without `attributes` before you draw the page. It creates no account and answers what the
+// project asks for: the `fields` of the form, the `actions` to offer and the `captcha`. Then send what
+// the person entered, with the `attempt_id` of that answer. For the action `redirect`, call
+// `verifySignIn` with that `attempt_id` instead.
+//
+// With a `password`, this call creates the account. Without one, it answers the action
+// `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
+// together with the passkey the person set up.
+//
+// The project's `sign_up` policy decides whether sign-up is open and which captcha applies. A closed
+// sign-up answers `403` with `sign_up.closed`. A solved captcha is good for one try, also when the
+// sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
+// `sign_up.captcha_refused`.
+//
+// Your server calls it with the project secret, the sign-up page in the browser without one, as
+// `createSignIn`.
+//
+// The platform's own `createSignUp`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/sign_ups
+func (s *Server) handleCreatePlatformSignUpRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createPlatformSignUp"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/platform/sign_ups"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), CreatePlatformSignUpOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreatePlatformSignUpOperation,
+			ID:   "createPlatformSignUp",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, CreatePlatformSignUpOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{},
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeCreatePlatformSignUpParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreatePlatformSignUpRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreatePlatformSignUpRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreatePlatformSignUpOperation,
+			OperationSummary: "Create an account from your own sign-up page on the platform",
+			OperationID:      "createPlatformSignUp",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Origin",
+					In:   "header",
+				}: params.Origin,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *CreateSignUpRequest
+			Params   = CreatePlatformSignUpParams
+			Response = CreatePlatformSignUpRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCreatePlatformSignUpParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreatePlatformSignUp(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreatePlatformSignUp(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCreatePlatformSignUpResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -7261,8 +7282,8 @@ func (s *Server) handleCreatePlatformUserPasskeyRegistrationRequest(args [1]stri
 // credential here: a secret names no person whose team could own the project.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
-// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
-// from `.zitadel/`.
+// project starts with a default user schema. The CLI sets it to `false` and uploads its own from
+// `.zitadel/`.
 //
 // POST /projects
 func (s *Server) handleCreateProjectRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -7658,29 +7679,20 @@ func (s *Server) handleCreateProjectClaimRequest(args [1]string, argsEscaped boo
 //
 // A release is a snapshot of the project's configuration: it pins one revision of each resource it
 // includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
-// `publishFlowDefinition` (`POST /flow_definitions`) returns.
+// the revision, for example the `id` that `publishBranding` (`POST /branding`) returns.
 //
 // Each revision must exist in the project and is recorded under the handle it declares. The release
 // must be complete and consistent:
 //
-//   - Every handle its revisions name must be in the release: a flow's `user_schema`, and the identity
-//     provider (IdP) connections named by a flow step's `sso_providers` or a schema's
-//     `x-auth-methods.sso.providers`. A missing one answers `rel.unresolved_reference`, naming the
-//     resource and the handle, for example `flow_definition default-login: user_schema
-//     human-user not found`. Add the missing revision to the request.
-//   - Every flow is validated as on save, against the user schema revision in the release. A flow that
-//     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
-//     again.
+//   - Every handle its revisions name must be in the release: the identity provider (IdP) connections
+//     named by a schema's `x-auth-methods.sso.providers`. A missing one answers
+//     `rel.unresolved_reference`, naming the resource and the handle, for example
+//     `schema human-user: x-auth-methods.sso.providers google not found`. Add the missing revision to
+//     the request.
 //   - With `mfa_enforced: true` in the `authentication` policy, the `factor_enrollment` policy must set
 //     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
 //     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
 //     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
-//     Each flow of such a schema must also reach a step with a `passkey` action under its `login`
-//     purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
-//     flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
-//     fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
-//     that count in `details`.
 //
 // The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 // `200` with the existing release. A new release answers `201`.
@@ -8363,10 +8375,19 @@ func (s *Server) handleCreateSessionRequest(args [1]string, argsEscaped bool, w 
 // Starts a sign-in from a login page you draw yourself, and checks the password when you send one.
 // With a correct password and no second factor required, this one call returns the session.
 //
-// Call it from your server with the project secret. A wrong password and an unknown login name answer
-// the same `403` with `sign_in.refused`.
+// A wrong password and an unknown login name answer the same `403` with `sign_in.refused`.
 //
 // When `state` is `in_progress`, continue with `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// There are two ways to call it, and the project's rules are the same for both:
+//
+//   - From your server, with the project secret. The body says which login page and which visitor it is
+//     about, and the answer has the session.
+//   - From the login page in the browser, with no credential. The `Origin` header and the connection
+//     say it instead. The answer ties the sign-in to this browser with a cookie, and ends with a
+//     `handoff_token` that your server exchanges for the session (`exchangeHandoff`, `POST
+//     /sessions/exchange`), so no script ever holds the session's token. The SDKs do that exchange for
+//     you.
 //
 // POST /projects/{project_id}/sign_ins
 func (s *Server) handleCreateSignInRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -8464,6 +8485,7 @@ func (s *Server) handleCreateSignInRequest(args [1]string, argsEscaped bool, w h
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
+				{},
 				{0b00000001},
 			} {
 				for i, mask := range requirement {
@@ -8526,6 +8548,10 @@ func (s *Server) handleCreateSignInRequest(args [1]string, argsEscaped bool, w h
 					Name: "project_id",
 					In:   "path",
 				}: params.ProjectID,
+				{
+					Name: "Origin",
+					In:   "header",
+				}: params.Origin,
 			},
 			Raw: r,
 		}
@@ -8572,8 +8598,9 @@ func (s *Server) handleCreateSignInRequest(args [1]string, argsEscaped bool, w h
 // your application already knows.
 //
 // Call it without `attributes` before you draw the page. It creates no account and answers what the
-// project asks for: the `actions` to offer and the `captcha`. Then send what the person entered, with
-// the `attempt_id` of that answer.
+// project asks for: the `fields` of the form, the `actions` to offer and the `captcha`. Then send what
+// the person entered, with the `attempt_id` of that answer. For the action `redirect`, call
+// `verifySignIn` with that `attempt_id` instead.
 //
 // With a `password`, this call creates the account. Without one, it answers the action
 // `passkey_register`, and `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`) creates the account
@@ -8584,7 +8611,8 @@ func (s *Server) handleCreateSignInRequest(args [1]string, argsEscaped bool, w h
 // sign-up then fails, so ask again before a retry. One that was not solved answers `403` with
 // `sign_up.captcha_refused`.
 //
-// Call it from your server with the project secret.
+// Your server calls it with the project secret, the sign-up page in the browser without one, as
+// `createSignIn`.
 //
 // POST /projects/{project_id}/sign_ups
 func (s *Server) handleCreateSignUpRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -8682,6 +8710,7 @@ func (s *Server) handleCreateSignUpRequest(args [1]string, argsEscaped bool, w h
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
+				{},
 				{0b00000001},
 			} {
 				for i, mask := range requirement {
@@ -8744,6 +8773,10 @@ func (s *Server) handleCreateSignUpRequest(args [1]string, argsEscaped bool, w h
 					Name: "project_id",
 					In:   "path",
 				}: params.ProjectID,
+				{
+					Name: "Origin",
+					In:   "header",
+				}: params.Origin,
 			},
 			Raw: r,
 		}
@@ -13476,8 +13509,7 @@ func (s *Server) handleDeleteVariableRequest(args [2]string, argsEscaped bool, w
 // policy alone, so it can be `true` for such a handoff.
 //
 // The decision and the names of the failed rules hold wherever the operation runs. `code` and
-// `violations` are what an API call answers. A login flow shows the same rules as field errors on the
-// password field (`error.x-auth-methods#password_<rule>` in `step.error`).
+// `violations` are what an API call answers.
 //
 // This operation does not choose which policy a project or release applies. Read that policy, for
 // example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.
@@ -13710,8 +13742,7 @@ func (s *Server) handleEvaluatePlatformPolicyRequest(args [0]string, argsEscaped
 // policy alone, so it can be `true` for such a handoff.
 //
 // The decision and the names of the failed rules hold wherever the operation runs. `code` and
-// `violations` are what an API call answers. A login flow shows the same rules as field errors on the
-// password field (`error.x-auth-methods#password_<rule>` in `step.error`).
+// `violations` are what an API call answers.
 //
 // This operation does not choose which policy a project or release applies. Read that policy, for
 // example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.
@@ -14832,7 +14863,8 @@ func (s *Server) handleGetApplicationRevisionRequest(args [2]string, argsEscaped
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// An attempt that a login flow opened answers `404`: the flow completes it itself.
+// An attempt that `createSignIn` or `createSignUp` started answers `404`: continue it with
+// `verifySignIn`.
 //
 // GET /projects/{project_id}/auth_attempts/{attempt_id}
 func (s *Server) handleGetAuthAttemptRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -16275,384 +16307,6 @@ func (s *Server) handleGetEventRequest(args [2]string, argsEscaped bool, w http.
 	}
 
 	if err := encodeGetEventResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleGetFlowDefinitionRequest handles getFlowDefinition operation.
-//
-// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
-// (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
-//
-// GET /projects/{project_id}/flow_definitions/{flow_definition_id}
-func (s *Server) handleGetFlowDefinitionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getFlowDefinition"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/flow_definitions/{flow_definition_id}"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), GetFlowDefinitionOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: GetFlowDefinitionOperation,
-			ID:   "getFlowDefinition",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, GetFlowDefinitionOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, GetFlowDefinitionOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeGetFlowDefinitionParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response GetFlowDefinitionRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    GetFlowDefinitionOperation,
-			OperationSummary: "Get a flow definition by ID",
-			OperationID:      "getFlowDefinition",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
-				{
-					Name: "flow_definition_id",
-					In:   "path",
-				}: params.FlowDefinitionID,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = GetFlowDefinitionParams
-			Response = GetFlowDefinitionRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackGetFlowDefinitionParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetFlowDefinition(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.GetFlowDefinition(ctx, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeGetFlowDefinitionResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleGetFlowStepRequest handles getFlowStep operation.
-//
-// Returns the current step of a flow without advancing it. Use it to render the step again after a
-// page reload or a network error.
-//
-// The flow endpoints are the runtime calls the login component (`<zitadel-login>`) makes, step by
-// step. `createFlow` (`POST /flows`) starts a flow, and `submitFlowStep`
-// (`POST /flows/{flow_id}/submit`) advances it.
-//
-// For a sign-up step, prepares `step.gates.signup_pow.challenge`: one that creates its user on submit,
-// or one carrying a passkey registration that creates its user. Reuses challenges with more than a
-// minute remaining; otherwise issues a new one. If this render resolves parked SSO state, it first
-// returns the updated cookie; fetch the step again to obtain its puzzle.
-//
-// A render that resolves an external sign-in can complete the flow. When the release's
-// `authentication` policy does not allow that, the response is the step with
-// `error.unmet_authentication_requirements` and no `handoff_token`, as `submitFlowStep` describes.
-//
-// The browser sends the flow's cookie, `_zflow_{flow_id}`, which `createFlow` or the last submit set.
-// A request without it, or whose cookie holds another flow, answers `404` with `flow.not_found`.
-//
-// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
-// `Origin`. If that release was revoked since the attempt started, the response is `409` with
-// `rel.revoked`.
-//
-// GET /projects/{project_id}/flows/{flow_id}
-func (s *Server) handleGetFlowStepRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getFlowStep"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/flows/{flow_id}"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), GetFlowStepOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: GetFlowStepOperation,
-			ID:   "getFlowStep",
-		}
-	)
-	params, err := decodeGetFlowStepParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response GetFlowStepRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    GetFlowStepOperation,
-			OperationSummary: "Get the current step of a flow",
-			OperationID:      "getFlowStep",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
-				{
-					Name: "flow_id",
-					In:   "path",
-				}: params.FlowID,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = GetFlowStepParams
-			Response = GetFlowStepRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackGetFlowStepParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetFlowStep(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.GetFlowStep(ctx, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeGetFlowStepResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -19832,7 +19486,8 @@ func (s *Server) handleGetPlatformApplicationRevisionRequest(args [1]string, arg
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// An attempt that a login flow opened answers `404`: the flow completes it itself.
+// An attempt that `createSignIn` or `createSignUp` started answers `404`: continue it with
+// `verifySignIn`.
 //
 // The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -21268,382 +20923,6 @@ func (s *Server) handleGetPlatformEventRequest(args [1]string, argsEscaped bool,
 	}
 
 	if err := encodeGetPlatformEventResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleGetPlatformFlowDefinitionRequest handles getPlatformFlowDefinition operation.
-//
-// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
-// (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
-//
-// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/flow_definitions/{flow_definition_id}
-func (s *Server) handleGetPlatformFlowDefinitionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPlatformFlowDefinition"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/platform/flow_definitions/{flow_definition_id}"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), GetPlatformFlowDefinitionOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: GetPlatformFlowDefinitionOperation,
-			ID:   "getPlatformFlowDefinition",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, GetPlatformFlowDefinitionOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, GetPlatformFlowDefinitionOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeGetPlatformFlowDefinitionParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response GetPlatformFlowDefinitionRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    GetPlatformFlowDefinitionOperation,
-			OperationSummary: "Get a flow definition by ID on the platform",
-			OperationID:      "getPlatformFlowDefinition",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "flow_definition_id",
-					In:   "path",
-				}: params.FlowDefinitionID,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = GetPlatformFlowDefinitionParams
-			Response = GetPlatformFlowDefinitionRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackGetPlatformFlowDefinitionParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetPlatformFlowDefinition(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.GetPlatformFlowDefinition(ctx, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeGetPlatformFlowDefinitionResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleGetPlatformFlowStepRequest handles getPlatformFlowStep operation.
-//
-// Returns the current step of a flow without advancing it. Use it to render the step again after a
-// page reload or a network error.
-//
-// The flow endpoints are the runtime calls the login component (`<zitadel-login>`) makes, step by
-// step. `createFlow` (`POST /flows`) starts a flow, and `submitFlowStep`
-// (`POST /flows/{flow_id}/submit`) advances it.
-//
-// For a sign-up step, prepares `step.gates.signup_pow.challenge`: one that creates its user on submit,
-// or one carrying a passkey registration that creates its user. Reuses challenges with more than a
-// minute remaining; otherwise issues a new one. If this render resolves parked SSO state, it first
-// returns the updated cookie; fetch the step again to obtain its puzzle.
-//
-// A render that resolves an external sign-in can complete the flow. When the release's
-// `authentication` policy does not allow that, the response is the step with
-// `error.unmet_authentication_requirements` and no `handoff_token`, as `submitFlowStep` describes.
-//
-// The browser sends the flow's cookie, `_zflow_{flow_id}`, which `createFlow` or the last submit set.
-// A request without it, or whose cookie holds another flow, answers `404` with `flow.not_found`.
-//
-// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
-// `Origin`. If that release was revoked since the attempt started, the response is `409` with
-// `rel.revoked`.
-//
-// The platform's own `getFlowStep`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/flows/{flow_id}
-func (s *Server) handleGetPlatformFlowStepRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPlatformFlowStep"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/platform/flows/{flow_id}"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), GetPlatformFlowStepOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: GetPlatformFlowStepOperation,
-			ID:   "getPlatformFlowStep",
-		}
-	)
-	params, err := decodeGetPlatformFlowStepParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response GetPlatformFlowStepRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    GetPlatformFlowStepOperation,
-			OperationSummary: "Get the current step of a flow on the platform",
-			OperationID:      "getPlatformFlowStep",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "flow_id",
-					In:   "path",
-				}: params.FlowID,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = GetPlatformFlowStepParams
-			Response = GetPlatformFlowStepRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackGetPlatformFlowStepParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetPlatformFlowStep(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.GetPlatformFlowStep(ctx, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeGetPlatformFlowStepResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -27752,11 +27031,11 @@ func (s *Server) handleListDeploymentsRequest(args [1]string, argsEscaped bool, 
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
-// `flow_id`, `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type`
-// with or without `category`, each with or without the time bounds. Any other filter or combination is
-// matched event by event, over at most a few thousand events per request. Such a page can hold fewer
-// events than `limit`, or none, and still carry `next_page_token`: keep passing the token until a
-// response has none.
+// `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type` with or
+// without `category`, each with or without the time bounds. Any other filter or combination is matched
+// event by event, over at most a few thousand events per request. Such a page can hold fewer events
+// than `limit`, or none, and still carry `next_page_token`: keep passing the token until a response
+// has none.
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
@@ -27946,10 +27225,6 @@ func (s *Server) handleListEventsRequest(args [1]string, argsEscaped bool, w htt
 					In:   "query",
 				}: params.SessionID,
 				{
-					Name: "flow_id",
-					In:   "query",
-				}: params.FlowID,
-				{
 					Name: "correlation_id",
 					In:   "query",
 				}: params.CorrelationID,
@@ -28033,240 +27308,6 @@ func (s *Server) handleListEventsRequest(args [1]string, argsEscaped bool, w htt
 	}
 
 	if err := encodeListEventsResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleListFlowDefinitionsRequest handles listFlowDefinitions operation.
-//
-// Lists the project's flow definitions with their configurations, newest by creation time first. A
-// flow definition sets which step of a sign-in renders when, and which fields each step collects.
-//
-// The `id` of an entry is the flow definition ID that `getFlowDefinition`
-// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
-// flow.
-//
-// GET /projects/{project_id}/flow_definitions
-func (s *Server) handleListFlowDefinitionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listFlowDefinitions"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/flow_definitions"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), ListFlowDefinitionsOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: ListFlowDefinitionsOperation,
-			ID:   "listFlowDefinitions",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, ListFlowDefinitionsOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, ListFlowDefinitionsOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeListFlowDefinitionsParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response ListFlowDefinitionsRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    ListFlowDefinitionsOperation,
-			OperationSummary: "List flow definitions",
-			OperationID:      "listFlowDefinitions",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "limit",
-					In:   "query",
-				}: params.Limit,
-				{
-					Name: "page_token",
-					In:   "query",
-				}: params.PageToken,
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
-				{
-					Name: "purpose",
-					In:   "query",
-				}: params.Purpose,
-				{
-					Name: "name",
-					In:   "query",
-				}: params.Name,
-				{
-					Name: "revisions",
-					In:   "query",
-				}: params.Revisions,
-				{
-					Name: "expand",
-					In:   "query",
-				}: params.Expand,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = ListFlowDefinitionsParams
-			Response = ListFlowDefinitionsRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackListFlowDefinitionsParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.ListFlowDefinitions(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.ListFlowDefinitions(ctx, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeListFlowDefinitionsResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -32245,11 +31286,11 @@ func (s *Server) handleListPlatformDeploymentsRequest(args [0]string, argsEscape
 //
 // Filters combine. These are answered from an index and fill their pages: no filter, `category`,
 // `event_type`, `status_class`, `operation_id` with or without `status_class`, `request_id`,
-// `flow_id`, `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type`
-// with or without `category`, each with or without the time bounds. Any other filter or combination is
-// matched event by event, over at most a few thousand events per request. Such a page can hold fewer
-// events than `limit`, or none, and still carry `next_page_token`: keep passing the token until a
-// response has none.
+// `correlation_id`, and `session_id`, `entity_id`, `user_id`, `actor_id` or `entity_type` with or
+// without `category`, each with or without the time bounds. Any other filter or combination is matched
+// event by event, over at most a few thousand events per request. Such a page can hold fewer events
+// than `limit`, or none, and still carry `next_page_token`: keep passing the token until a response
+// has none.
 //
 // The platform's own `listEvents`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -32438,10 +31479,6 @@ func (s *Server) handleListPlatformEventsRequest(args [0]string, argsEscaped boo
 					In:   "query",
 				}: params.SessionID,
 				{
-					Name: "flow_id",
-					In:   "query",
-				}: params.FlowID,
-				{
 					Name: "correlation_id",
 					In:   "query",
 				}: params.CorrelationID,
@@ -32525,239 +31562,6 @@ func (s *Server) handleListPlatformEventsRequest(args [0]string, argsEscaped boo
 	}
 
 	if err := encodeListPlatformEventsResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleListPlatformFlowDefinitionsRequest handles listPlatformFlowDefinitions operation.
-//
-// Lists the project's flow definitions with their configurations, newest by creation time first. A
-// flow definition sets which step of a sign-in renders when, and which fields each step collects.
-//
-// The `id` of an entry is the flow definition ID that `getFlowDefinition`
-// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
-// flow.
-//
-// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/flow_definitions
-func (s *Server) handleListPlatformFlowDefinitionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPlatformFlowDefinitions"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.HTTPRouteKey.String("/platform/flow_definitions"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), ListPlatformFlowDefinitionsOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: ListPlatformFlowDefinitionsOperation,
-			ID:   "listPlatformFlowDefinitions",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, ListPlatformFlowDefinitionsOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-		{
-			sctx, ok, err := s.securitySessionCookie(ctx, ListPlatformFlowDefinitionsOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "SessionCookie",
-					Err:              err,
-				}
-				defer recordError("Security:SessionCookie", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 1
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodeListPlatformFlowDefinitionsParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-
-	var response ListPlatformFlowDefinitionsRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    ListPlatformFlowDefinitionsOperation,
-			OperationSummary: "List flow definitions on the platform",
-			OperationID:      "listPlatformFlowDefinitions",
-			Body:             nil,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "limit",
-					In:   "query",
-				}: params.Limit,
-				{
-					Name: "page_token",
-					In:   "query",
-				}: params.PageToken,
-				{
-					Name: "purpose",
-					In:   "query",
-				}: params.Purpose,
-				{
-					Name: "name",
-					In:   "query",
-				}: params.Name,
-				{
-					Name: "revisions",
-					In:   "query",
-				}: params.Revisions,
-				{
-					Name: "expand",
-					In:   "query",
-				}: params.Expand,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = struct{}
-			Params   = ListPlatformFlowDefinitionsParams
-			Response = ListPlatformFlowDefinitionsRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackListPlatformFlowDefinitionsParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.ListPlatformFlowDefinitions(ctx, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.ListPlatformFlowDefinitions(ctx, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeListPlatformFlowDefinitionsResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -37415,8 +36219,9 @@ func (s *Server) handlePublishApplicationRequest(args [1]string, argsEscaped boo
 // handlePublishBrandingRequest handles publishBranding operation.
 //
 // Publishes a new immutable branding revision for the project, and records a `branding.created` event.
-// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
-// carry the branding revision the request's release pins.
+// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. The answers of
+// `createSignIn` (`POST /sign_ins`) and `createSignUp` (`POST /sign_ups`) carry the branding revision
+// the request's release pins.
 //
 // The `id` of the new revision is the revision ID a release pins for `kind: branding`.
 //
@@ -37645,7 +36450,7 @@ func (s *Server) handlePublishBrandingRequest(args [1]string, argsEscaped bool, 
 // its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
 // assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
 // for the project's existing users with the JWT bearer grant. A connection with only an `id_jag` block
-// has no `protocol` and signs nobody in, so a user schema or flow that names it is refused when it is
+// has no `protocol` and signs nobody in, so a user schema that names it is refused when it is
 // released. On the platform project, the block lets an organization's people use Zitadel's MCP
 // endpoint, read-only, as their own platform users. A project trusts an issuer on one connection at
 // most: a second `id_jag` block with the same issuer is refused with `409 conn.issuer_taken`. A
@@ -37854,222 +36659,6 @@ func (s *Server) handlePublishConnectionRequest(args [1]string, argsEscaped bool
 	}
 
 	if err := encodePublishConnectionResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handlePublishFlowDefinitionRequest handles publishFlowDefinition operation.
-//
-// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
-// records a `flowdef.created` event.
-//
-// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
-// journey, such as registration, login or password reset. The body follows the flow definition schema,
-// which includes the flow's purpose, audience and steps.
-//
-// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-// `kind: flow_definition`.
-//
-// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-// newest by creation time first.
-//
-// [flow definition]: /docs/concepts/flows-and-schemas
-//
-// POST /projects/{project_id}/flow_definitions
-func (s *Server) handlePublishFlowDefinitionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("publishFlowDefinition"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/flow_definitions"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), PublishFlowDefinitionOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: PublishFlowDefinitionOperation,
-			ID:   "publishFlowDefinition",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, PublishFlowDefinitionOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-	params, err := decodePublishFlowDefinitionParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodePublishFlowDefinitionRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response PublishFlowDefinitionRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    PublishFlowDefinitionOperation,
-			OperationSummary: "Publish a flow definition",
-			OperationID:      "publishFlowDefinition",
-			Body:             request,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = *CreateFlowDefinitionRequest
-			Params   = PublishFlowDefinitionParams
-			Response = PublishFlowDefinitionRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackPublishFlowDefinitionParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PublishFlowDefinition(ctx, request, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.PublishFlowDefinition(ctx, request, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodePublishFlowDefinitionResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -38313,8 +36902,9 @@ func (s *Server) handlePublishPlatformApplicationRequest(args [0]string, argsEsc
 // handlePublishPlatformBrandingRequest handles publishPlatformBranding operation.
 //
 // Publishes a new immutable branding revision for the project, and records a `branding.created` event.
-// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
-// carry the branding revision the request's release pins.
+// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. The answers of
+// `createSignIn` (`POST /sign_ins`) and `createSignUp` (`POST /sign_ups`) carry the branding revision
+// the request's release pins.
 //
 // The `id` of the new revision is the revision ID a release pins for `kind: branding`.
 //
@@ -38531,7 +37121,7 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 // its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
 // assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
 // for the project's existing users with the JWT bearer grant. A connection with only an `id_jag` block
-// has no `protocol` and signs nobody in, so a user schema or flow that names it is refused when it is
+// has no `protocol` and signs nobody in, so a user schema that names it is refused when it is
 // released. On the platform project, the block lets an organization's people use Zitadel's MCP
 // endpoint, read-only, as their own platform users. A project trusts an issuer on one connection at
 // most: a second `id_jag` block with the same issuer is refused with `409 conn.issuer_taken`. A
@@ -38728,210 +37318,6 @@ func (s *Server) handlePublishPlatformConnectionRequest(args [0]string, argsEsca
 	}
 
 	if err := encodePublishPlatformConnectionResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handlePublishPlatformFlowDefinitionRequest handles publishPlatformFlowDefinition operation.
-//
-// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
-// records a `flowdef.created` event.
-//
-// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
-// journey, such as registration, login or password reset. The body follows the flow definition schema,
-// which includes the flow's purpose, audience and steps.
-//
-// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-// `kind: flow_definition`.
-//
-// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-// newest by creation time first.
-//
-// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// [flow definition]: /docs/concepts/flows-and-schemas
-//
-// POST /platform/flow_definitions
-func (s *Server) handlePublishPlatformFlowDefinitionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("publishPlatformFlowDefinition"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/platform/flow_definitions"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), PublishPlatformFlowDefinitionOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: PublishPlatformFlowDefinitionOperation,
-			ID:   "publishPlatformFlowDefinition",
-		}
-	)
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			sctx, ok, err := s.securityOAuth2(ctx, PublishPlatformFlowDefinitionOperation, r)
-			if err != nil {
-				err = &ogenerrors.SecurityError{
-					OperationContext: opErrContext,
-					Security:         "OAuth2",
-					Err:              err,
-				}
-				defer recordError("Security:OAuth2", err)
-				s.cfg.ErrorHandler(ctx, w, r, err)
-				return
-			}
-			if ok {
-				satisfied[0] |= 1 << 0
-				ctx = sctx
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			err = &ogenerrors.SecurityError{
-				OperationContext: opErrContext,
-				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
-			}
-			defer recordError("Security", err)
-			s.cfg.ErrorHandler(ctx, w, r, err)
-			return
-		}
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodePublishPlatformFlowDefinitionRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response PublishPlatformFlowDefinitionRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    PublishPlatformFlowDefinitionOperation,
-			OperationSummary: "Publish a flow definition on the platform",
-			OperationID:      "publishPlatformFlowDefinition",
-			Body:             request,
-			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
-		}
-
-		type (
-			Request  = *CreateFlowDefinitionRequest
-			Params   = struct{}
-			Response = PublishPlatformFlowDefinitionRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			nil,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PublishPlatformFlowDefinition(ctx, request)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.PublishPlatformFlowDefinition(ctx, request)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodePublishPlatformFlowDefinitionResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -47925,14 +46311,13 @@ func (s *Server) handleRotatePlatformApplicationClientSecretRequest(args [1]stri
 //     from three characters on
 //   - `team`: its name
 //   - `schema`: the `title` and the `objectType` of a user schema
-//   - `flow_definition`: its name
 //   - `connection`: the `slug` and the `display_name` of a connection
 //   - `application`: the `slug` and the `name` of an application, at its newest revision
 //
 // A user matches from the start of a value. Every other type matches from the start of a name or of a
 // word in it, so `staff` finds "Partner Staff" and `sso` finds `partner-sso`. Matching ignores case. A
-// `query` that is the `id` of a resource of a requested type finds that one. A schema and a flow
-// definition are found at their newest revision.
+// `query` that is the `id` of a resource of a requested type finds that one. A schema is found at its
+// newest revision.
 //
 // `project_id` names the project to search. Without it, a project secret searches its own project, and
 // a console session searches the projects the person can act on: the ones `listMyProjects`
@@ -47944,9 +46329,8 @@ func (s *Server) handleRotatePlatformApplicationClientSecretRequest(args [1]stri
 // Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 // preview secret is refused, as on every management operation. An access token issued for a person
 // also needs the read scope of each type it names in `types`, the one that type's own list names:
-// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `connection.read` or
-// `application.read`. Without one the request answers `403` `auth.scope_insufficient` and names the
-// scope.
+// `user.read`, `team.read`, `schema.read`, `connection.read` or `application.read`. Without one the
+// request answers `403` `auth.scope_insufficient` and names the scope.
 //
 // Results come best match first, at most `limit_per_type` of each type across every searched project,
 // and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page
@@ -48433,10 +46817,10 @@ func (s *Server) handleSetPlatformTeamRoleRequest(args [2]string, argsEscaped bo
 // `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
 //
 // The password policy is the one in the release that serves the caller's `Origin`, chosen as
-// `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
-// one on a primary origin the newest primary deployment's. A request with no `Origin`, or from the
-// console when the project does not list the console's origin, gets the project's newest primary
-// deployment.
+// `createSignIn` (`POST /sign_ins`) chooses it. A frontend on a preview URL gets that preview's
+// policy, and one on a primary origin the newest primary deployment's. A request with no `Origin`, or
+// from the console when the project does not list the console's origin, gets the project's newest
+// primary deployment.
 //
 // If the request is refused:
 //
@@ -48925,10 +47309,10 @@ func (s *Server) handleSetPlatformVariablesRequest(args [0]string, argsEscaped b
 // `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
 //
 // The password policy is the one in the release that serves the caller's `Origin`, chosen as
-// `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
-// one on a primary origin the newest primary deployment's. A request with no `Origin`, or from the
-// console when the project does not list the console's origin, gets the project's newest primary
-// deployment.
+// `createSignIn` (`POST /sign_ins`) chooses it. A frontend on a preview URL gets that preview's
+// policy, and one on a primary origin the newest primary deployment's. A request with no `Origin`, or
+// from the console when the project does not list the console's origin, gets the project's newest
+// primary deployment.
 //
 // If the request is refused:
 //
@@ -49393,521 +47777,6 @@ func (s *Server) handleSetVariablesRequest(args [1]string, argsEscaped bool, w h
 	}
 
 	if err := encodeSetVariablesResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleSubmitFlowStepRequest handles submitFlowStep operation.
-//
-// Submits the user's input for the current step of a flow. The server validates it, processes it (for
-// example, verifies a credential), advances the flow through any invisible steps, and returns the next
-// visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
-// makes, step by step; `createFlow` (`POST /flows`) starts a flow.
-//
-// The browser sends the flow's encrypted `HttpOnly` cookie, `_zflow_{flow_id}`, and the response sets
-// it again with the new flow state. The server is stateless: all orchestration state is carried in
-// this cookie between requests. A request without it answers `401` with `flow.cookie_invalid`.
-//
-// Sign-up additionally requires a single-use `gate_proofs.signup_pow` solution for
-// `step.gates.signup_pow`: a password sign-up (`create_user`) sends it with the submit, and a passkey
-// registration that creates its user sends it with the attestation in `challenge_response`. Pending
-// challenges and rate counters are stored on the server. Invalid or spent proofs return
-// `403 flow.proof_invalid`; exhausted per-flow budgets return `429 flow.rate_limited`. GET the current
-// step to obtain or refresh its challenge before solving. Start and Submit announce the gate without a
-// puzzle.
-//
-// Important: The `id` in the response may differ from the `id` used in the request. This happens when
-// a flow pivots (pushes a new flow onto the stack) or when a stacked flow completes (auto-pops to the
-// parent flow). Always use the `id` from the latest response for the next request: the cookie moves
-// with it, to `_zflow_{id}`, and the response deletes the one under the old `id`.
-//
-// # Flow completion
-//
-// When `step.type` is `complete`, the flow is terminal. The `step.behavior` field tells the frontend
-// what to do:
-//
-//	`behavior` | Action
-//	-----------+-----------------------------------------------------------
-//	`redirect` | Navigate to `redirect_uri` (OIDC/SAML auth request done).
-//	`show`     | Render the step as a success screen, such as registration.
-//
-// A `complete` step is only returned when the entire flow stack is done. If a stacked flow (for
-// example, recovery pivoted from login) finishes, the server auto-pops to the parent flow and returns
-// the parent's next step. The frontend never sees a `complete` for intermediate flows.
-//
-// # External sign-in
-//
-// `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
-// server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
-//
-//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
-//     window restarts at this submission; the external sign-in and the return must complete within it.
-//   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
-//     `Path=/`, `SameSite=Lax`.
-//   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
-//   - When the request host is http loopback (local development, where Safari rejects `Secure`), it is
-//     `_zsso` with no `Secure`; the `__Host-` prefix is dropped because it requires `Secure`.
-//
-// An identity provider (an external sign-in such as Google) whose `client_id` is a `${{ NAME }}`
-// reference has it filled from the project's variables. A provider the server cannot start a sign-in
-// with, including a reference with no variable behind it, re-renders the step with
-// `error.sso_unavailable`.
-//
-// A submission of another action may carry `return_target` too. The server reads it only after the
-// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
-// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
-// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
-// provider did not report an authentication during the flow.
-//
-//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
-//     authorize request carries `max_age=0`, so the provider authenticates the user again.
-//   - After the return the step is shown again, and the user submits the action again. A return with an
-//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
-//   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
-//     when the sign-in after the return is not recent either, the step is returned with
-//     `error.unmet_authentication_requirements`.
-//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
-//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
-//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
-//
-// The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
-// policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
-// `handoff_token`. The user then verifies another check, such as a passkey after a password, or
-// repeats a passkey with user verification. A step that asks for the identifier continues on a new
-// auth attempt, so the user identifies again there. The refusal is recorded as a
-// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
-//
-// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
-// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
-// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
-// count. Without such a check, the response is the step of the action with
-// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
-// completes a check and asks again.
-//
-// A login flow started for a session checks a password against the session's user, when the flow's
-// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
-// in the flow.
-//
-// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
-// `Origin`. If that release was revoked since the attempt started, the response is `409` with
-// `rel.revoked`.
-//
-// POST /projects/{project_id}/flows/{flow_id}/submit
-func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("submitFlowStep"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/projects/{project_id}/flows/{flow_id}/submit"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), SubmitFlowStepOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: SubmitFlowStepOperation,
-			ID:   "submitFlowStep",
-		}
-	)
-	params, err := decodeSubmitFlowStepParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodeSubmitFlowStepRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response SubmitFlowStepRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    SubmitFlowStepOperation,
-			OperationSummary: "Submit a flow step",
-			OperationID:      "submitFlowStep",
-			Body:             request,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "project_id",
-					In:   "path",
-				}: params.ProjectID,
-				{
-					Name: "flow_id",
-					In:   "path",
-				}: params.FlowID,
-				{
-					Name: "Origin",
-					In:   "header",
-				}: params.Origin,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = *FlowSubmitRequest
-			Params   = SubmitFlowStepParams
-			Response = SubmitFlowStepRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackSubmitFlowStepParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.SubmitFlowStep(ctx, request, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.SubmitFlowStep(ctx, request, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeSubmitFlowStepResponse(response, w, span); err != nil {
-		defer recordError("EncodeResponse", err)
-		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
-			s.cfg.ErrorHandler(ctx, w, r, err)
-		}
-		return
-	}
-}
-
-// handleSubmitPlatformFlowStepRequest handles submitPlatformFlowStep operation.
-//
-// Submits the user's input for the current step of a flow. The server validates it, processes it (for
-// example, verifies a credential), advances the flow through any invisible steps, and returns the next
-// visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
-// makes, step by step; `createFlow` (`POST /flows`) starts a flow.
-//
-// The browser sends the flow's encrypted `HttpOnly` cookie, `_zflow_{flow_id}`, and the response sets
-// it again with the new flow state. The server is stateless: all orchestration state is carried in
-// this cookie between requests. A request without it answers `401` with `flow.cookie_invalid`.
-//
-// Sign-up additionally requires a single-use `gate_proofs.signup_pow` solution for
-// `step.gates.signup_pow`: a password sign-up (`create_user`) sends it with the submit, and a passkey
-// registration that creates its user sends it with the attestation in `challenge_response`. Pending
-// challenges and rate counters are stored on the server. Invalid or spent proofs return
-// `403 flow.proof_invalid`; exhausted per-flow budgets return `429 flow.rate_limited`. GET the current
-// step to obtain or refresh its challenge before solving. Start and Submit announce the gate without a
-// puzzle.
-//
-// Important: The `id` in the response may differ from the `id` used in the request. This happens when
-// a flow pivots (pushes a new flow onto the stack) or when a stacked flow completes (auto-pops to the
-// parent flow). Always use the `id` from the latest response for the next request: the cookie moves
-// with it, to `_zflow_{id}`, and the response deletes the one under the old `id`.
-//
-// # Flow completion
-//
-// When `step.type` is `complete`, the flow is terminal. The `step.behavior` field tells the frontend
-// what to do:
-//
-//	`behavior` | Action
-//	-----------+-----------------------------------------------------------
-//	`redirect` | Navigate to `redirect_uri` (OIDC/SAML auth request done).
-//	`show`     | Render the step as a success screen, such as registration.
-//
-// A `complete` step is only returned when the entire flow stack is done. If a stacked flow (for
-// example, recovery pivoted from login) finishes, the server auto-pops to the parent flow and returns
-// the parent's next step. The frontend never sees a `complete` for intermediate flows.
-//
-// # External sign-in
-//
-// `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
-// server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
-//
-//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
-//     window restarts at this submission; the external sign-in and the return must complete within it.
-//   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
-//     `Path=/`, `SameSite=Lax`.
-//   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
-//   - When the request host is http loopback (local development, where Safari rejects `Secure`), it is
-//     `_zsso` with no `Secure`; the `__Host-` prefix is dropped because it requires `Secure`.
-//
-// An identity provider (an external sign-in such as Google) whose `client_id` is a `${{ NAME }}`
-// reference has it filled from the project's variables. A provider the server cannot start a sign-in
-// with, including a reference with no variable behind it, re-renders the step with
-// `error.sso_unavailable`.
-//
-// A submission of another action may carry `return_target` too. The server reads it only after the
-// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
-// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
-// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
-// provider did not report an authentication during the flow.
-//
-//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
-//     authorize request carries `max_age=0`, so the provider authenticates the user again.
-//   - After the return the step is shown again, and the user submits the action again. A return with an
-//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
-//   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
-//     when the sign-in after the return is not recent either, the step is returned with
-//     `error.unmet_authentication_requirements`.
-//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
-//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
-//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
-//
-// The release the flow started under can hold an `authentication` policy, for example with
-// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
-// policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
-// `handoff_token`. The user then verifies another check, such as a passkey after a password, or
-// repeats a passkey with user verification. A step that asks for the identifier continues on a new
-// auth attempt, so the user identifies again there. The refusal is recorded as a
-// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
-//
-// A `passkey_register` action that adds a passkey to an existing user needs a check the user completed
-// in this flow: a password, a passkey or an external sign-in. A password on the same step is checked
-// first. The checks of the session a flow was started for (`createFlow` with `session_id`) do not
-// count. Without such a check, the response is the step of the action with
-// `error.unmet_authentication_requirements` and no challenge, and no passkey is stored. The user
-// completes a check and asks again.
-//
-// A login flow started for a session checks a password against the session's user, when the flow's
-// user schema is theirs, so its first step needs no identifier. The flow hands off only after a check
-// in the flow.
-//
-// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
-// `Origin`. If that release was revoked since the attempt started, the response is `409` with
-// `rel.revoked`.
-//
-// The platform's own `submitFlowStep`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/flows/{flow_id}/submit
-func (s *Server) handleSubmitPlatformFlowStepRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
-	statusWriter := &codeRecorder{ResponseWriter: w}
-	w = statusWriter
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("submitPlatformFlowStep"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.HTTPRouteKey.String("/platform/flows/{flow_id}/submit"),
-	}
-	// Add attributes from config.
-	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
-
-	// Start a span for this request.
-	ctx, span := s.cfg.Tracer.Start(r.Context(), SubmitPlatformFlowStepOperation,
-		trace.WithAttributes(otelAttrs...),
-		serverSpanKind,
-	)
-	defer span.End()
-
-	// Add Labeler to context.
-	labeler := &Labeler{attrs: otelAttrs}
-	ctx = contextWithLabeler(ctx, labeler)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		elapsedDuration := time.Since(startTime)
-
-		attrSet := labeler.AttributeSet()
-		attrs := attrSet.ToSlice()
-		code := statusWriter.status
-		if code != 0 {
-			codeAttr := semconv.HTTPResponseStatusCode(code)
-			attrs = append(attrs, codeAttr)
-			span.SetAttributes(attrs...)
-		}
-		attrOpt := metric.WithAttributes(attrs...)
-
-		// Increment request counter.
-		s.requests.Add(ctx, 1, attrOpt)
-
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
-	}()
-
-	var (
-		recordError = func(stage string, err error) {
-			span.RecordError(err)
-
-			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
-			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
-			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
-			// max redirects exceeded), in which case status MUST be set to Error.
-			code := statusWriter.status
-			if code < 100 || code >= 500 {
-				span.SetStatus(codes.Error, stage)
-			}
-
-			attrSet := labeler.AttributeSet()
-			attrs := attrSet.ToSlice()
-			if code != 0 {
-				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
-			}
-
-			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
-		}
-		err          error
-		opErrContext = ogenerrors.OperationContext{
-			Name: SubmitPlatformFlowStepOperation,
-			ID:   "submitPlatformFlowStep",
-		}
-	)
-	params, err := decodeSubmitPlatformFlowStepParams(args, argsEscaped, r)
-	if err != nil {
-		err = &ogenerrors.DecodeParamsError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeParams", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	var rawBody []byte
-	request, rawBody, close, err := s.decodeSubmitPlatformFlowStepRequest(r)
-	if err != nil {
-		err = &ogenerrors.DecodeRequestError{
-			OperationContext: opErrContext,
-			Err:              err,
-		}
-		defer recordError("DecodeRequest", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-	defer func() {
-		if err := close(); err != nil {
-			recordError("CloseRequest", err)
-		}
-	}()
-
-	var response SubmitPlatformFlowStepRes
-	if m := s.cfg.Middleware; m != nil {
-		mreq := middleware.Request{
-			Context:          ctx,
-			OperationName:    SubmitPlatformFlowStepOperation,
-			OperationSummary: "Submit a flow step on the platform",
-			OperationID:      "submitPlatformFlowStep",
-			Body:             request,
-			RawBody:          rawBody,
-			Params: middleware.Parameters{
-				{
-					Name: "flow_id",
-					In:   "path",
-				}: params.FlowID,
-				{
-					Name: "Origin",
-					In:   "header",
-				}: params.Origin,
-			},
-			Raw: r,
-		}
-
-		type (
-			Request  = *FlowSubmitRequest
-			Params   = SubmitPlatformFlowStepParams
-			Response = SubmitPlatformFlowStepRes
-		)
-		response, err = middleware.HookMiddleware[
-			Request,
-			Params,
-			Response,
-		](
-			m,
-			mreq,
-			unpackSubmitPlatformFlowStepParams,
-			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.SubmitPlatformFlowStep(ctx, request, params)
-				return response, err
-			},
-		)
-	} else {
-		response, err = s.h.SubmitPlatformFlowStep(ctx, request, params)
-	}
-	if err != nil {
-		defer recordError("Internal", err)
-		s.cfg.ErrorHandler(ctx, w, r, err)
-		return
-	}
-
-	if err := encodeSubmitPlatformFlowStepResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -52650,11 +50519,271 @@ func (s *Server) handleVerifyPlatformAuthAttemptChallengeRequest(args [2]string,
 	}
 }
 
+// handleVerifyPlatformSignInRequest handles verifyPlatformSignIn operation.
+//
+// Takes the next step of a sign-in in progress, the one the person chose from the last answer's
+// `actions`:
+//
+//   - a password, or the browser's answer to the passkey `options`. For a sign-up without a password,
+//     that answer creates the account.
+//   - `redirect`, to sign in with an identity provider. The answer has the `url` to go to. The provider
+//     sends the person back to `return_to`; call this again from there, without a proof.
+//   - `attributes`, for what the provider did not say.
+//
+// Without any of them, it answers where the sign-in stands, with fresh passkey `options`. A provider
+// that failed, or a person who said no there, is one `403` with `sign_in.provider_failed` or
+// `sign_in.provider_cancelled`, and the call after it lists the actions again.
+//
+// Somebody you ask to prove again who they are (`reason` is `proof_again`) is asked by the provider as
+// well. If they come back with another account, that is a `403` with
+// `sign_in.provider_account_mismatch`. If they need a passkey and the provider does not say that they
+// signed in there just now, it is a `409` with `att.unmet_authentication_requirements`. Both are said
+// once, too.
+//
+// When the provider names somebody who has an account already, nobody is signed in: the actions are
+// then the ways that person proves the account is theirs.
+//
+// Your server calls it with the project secret, the login page in the browser without one, as
+// `createSignIn`. A browser continues only the sign-ins whose cookie it holds; any other `attempt_id`
+// is a `404`.
+//
+// A sign-in keeps the settings it started with. What you deploy meanwhile applies to the next one.
+//
+// The platform's own `verifySignIn`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/sign_ins/{attempt_id}/verify
+func (s *Server) handleVerifyPlatformSignInRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("verifyPlatformSignIn"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/platform/sign_ins/{attempt_id}/verify"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), VerifyPlatformSignInOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: VerifyPlatformSignInOperation,
+			ID:   "verifyPlatformSignIn",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, VerifyPlatformSignInOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{},
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodeVerifyPlatformSignInParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeVerifyPlatformSignInRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response VerifyPlatformSignInRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    VerifyPlatformSignInOperation,
+			OperationSummary: "Continue a sign-in with the next step on the platform",
+			OperationID:      "verifyPlatformSignIn",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "attempt_id",
+					In:   "path",
+				}: params.AttemptID,
+				{
+					Name: "Origin",
+					In:   "header",
+				}: params.Origin,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *VerifySignInRequest
+			Params   = VerifyPlatformSignInParams
+			Response = VerifyPlatformSignInRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackVerifyPlatformSignInParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.VerifyPlatformSignIn(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.VerifyPlatformSignIn(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeVerifyPlatformSignInResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleVerifySignInRequest handles verifySignIn operation.
 //
-// Checks the next proof of a sign-in in progress: a password, or the browser's answer to the passkey
-// `options` the sign-in returned last. For a sign-up without a password, that answer creates the
-// account. Without a proof, it answers where the sign-in stands, with fresh `options`.
+// Takes the next step of a sign-in in progress, the one the person chose from the last answer's
+// `actions`:
+//
+//   - a password, or the browser's answer to the passkey `options`. For a sign-up without a password,
+//     that answer creates the account.
+//   - `redirect`, to sign in with an identity provider. The answer has the `url` to go to. The provider
+//     sends the person back to `return_to`; call this again from there, without a proof.
+//   - `attributes`, for what the provider did not say.
+//
+// Without any of them, it answers where the sign-in stands, with fresh passkey `options`. A provider
+// that failed, or a person who said no there, is one `403` with `sign_in.provider_failed` or
+// `sign_in.provider_cancelled`, and the call after it lists the actions again.
+//
+// Somebody you ask to prove again who they are (`reason` is `proof_again`) is asked by the provider as
+// well. If they come back with another account, that is a `403` with
+// `sign_in.provider_account_mismatch`. If they need a passkey and the provider does not say that they
+// signed in there just now, it is a `409` with `att.unmet_authentication_requirements`. Both are said
+// once, too.
+//
+// When the provider names somebody who has an account already, nobody is signed in: the actions are
+// then the ways that person proves the account is theirs.
+//
+// Your server calls it with the project secret, the login page in the browser without one, as
+// `createSignIn`. A browser continues only the sign-ins whose cookie it holds; any other `attempt_id`
+// is a `404`.
+//
+// A sign-in keeps the settings it started with. What you deploy meanwhile applies to the next one.
 //
 // POST /projects/{project_id}/sign_ins/{attempt_id}/verify
 func (s *Server) handleVerifySignInRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -52752,6 +50881,7 @@ func (s *Server) handleVerifySignInRequest(args [2]string, argsEscaped bool, w h
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
+				{},
 				{0b00000001},
 			} {
 				for i, mask := range requirement {
@@ -52805,7 +50935,7 @@ func (s *Server) handleVerifySignInRequest(args [2]string, argsEscaped bool, w h
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    VerifySignInOperation,
-			OperationSummary: "Continue a sign-in with the next proof",
+			OperationSummary: "Continue a sign-in with the next step",
 			OperationID:      "verifySignIn",
 			Body:             request,
 			RawBody:          rawBody,
@@ -52818,6 +50948,10 @@ func (s *Server) handleVerifySignInRequest(args [2]string, argsEscaped bool, w h
 					Name: "attempt_id",
 					In:   "path",
 				}: params.AttemptID,
+				{
+					Name: "Origin",
+					In:   "header",
+				}: params.Origin,
 			},
 			Raw: r,
 		}

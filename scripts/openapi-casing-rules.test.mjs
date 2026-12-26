@@ -69,7 +69,7 @@ test("camelCase past the first word is reported", async () => {
 });
 
 test("legitimate header, cookie, and RFC names are left alone", async () => {
-  // Idempotency-Key, Origin, _zflow, S256, Bearer, RSA-OAEP-256 and the
+  // Idempotency-Key, Origin, _zauth, S256, Bearer, RSA-OAEP-256 and the
   // device_code URN are fixed by HTTP and RFC vocabularies. Requiring
   // snake_case rather than rejecting camelCase would fail all of them.
   assert.deepEqual(await wireProblems("clean.yaml"), []);

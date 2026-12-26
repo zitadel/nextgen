@@ -1,5 +1,5 @@
 /**
- * Vitest fixtures that serve the mock Flow API to a browser-mode suite through `msw/browser`.
+ * Vitest fixtures that serve the mock API to a browser-mode suite through `msw/browser`.
  * Node and jsdom suites use `./vitest` instead.
  *
  * A spec imports `test` (or `it`) from here and reads the mock from its context:
@@ -27,10 +27,8 @@ import { test as base } from "vitest";
 import { clearBranding } from "./branding.js";
 import { setupMockHandlers, type MockHandle } from "./handlers.js";
 import { withSelfHandlers } from "./self-handlers.js";
-import { clearPasskey } from "./passkey.js";
-import { clearTerminalResume } from "./resumed-flow.js";
 import { clearSession } from "./session.js";
-import { clearSsoProviders } from "./sso-providers.js";
+import { clearSignInSettings, clearTerminalResume } from "./sign-in-settings.js";
 
 export type { MockHandle, SetupWorker };
 
@@ -59,8 +57,7 @@ const DEV_SERVER_MODULES = /^\/(?:@|src\/|node_modules\/)/;
  */
 function clearOverlays(): void {
   clearBranding();
-  clearSsoProviders();
-  clearPasskey();
+  clearSignInSettings();
   clearSession();
   clearTerminalResume();
 }

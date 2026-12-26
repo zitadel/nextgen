@@ -28,17 +28,13 @@ func TestWithSessionStateNoStore(t *testing.T) {
 		{name: "head is not the state operation", method: http.MethodHead, path: "/sessions/me", status: http.StatusOK},
 		{name: "session child path", method: http.MethodGet, path: "/sessions/me/details", status: http.StatusOK},
 		{name: "other operation", method: http.MethodGet, path: "/users/me", status: http.StatusOK},
-		// Flow steps can carry the single-use handoff token.
-		{name: "flow step render", method: http.MethodGet, path: "/flows/flow_1", status: http.StatusOK, wantHeader: sessionStateCacheControl},
-		{name: "flow step render error", method: http.MethodGet, path: "/flows/flow_1", status: http.StatusGone, wantHeader: sessionStateCacheControl},
-		{name: "flow step submit", method: http.MethodPost, path: "/flows/flow_1/submit", status: http.StatusOK, wantHeader: sessionStateCacheControl},
-		{name: "flow step submit rejected", method: http.MethodPost, path: "/flows/flow_1/submit", status: http.StatusBadRequest, wantHeader: sessionStateCacheControl},
-		{name: "flow start", method: http.MethodPost, path: "/flows", status: http.StatusCreated, wantHeader: sessionStateCacheControl},
-		{name: "flow child path", method: http.MethodGet, path: "/flows/flow_1/other", status: http.StatusOK},
-		{name: "flow submit read", method: http.MethodGet, path: "/flows/flow_1/submit", status: http.StatusOK},
-		// Neither spelling is a prefix of another collection's name.
-		{name: "flow definition", method: http.MethodGet, path: "/flow_definitions/flowdef_1", status: http.StatusOK},
-		{name: "longer first segment", method: http.MethodGet, path: "/flowsx/flow_1", status: http.StatusOK},
+		// A finished sign-in carries the single-use handoff token.
+		{name: "sign-in start", method: http.MethodPost, path: "/sign_ins", status: http.StatusOK, wantHeader: sessionStateCacheControl},
+		{name: "sign-in step refused", method: http.MethodPost, path: "/sign_ins/att_1/verify", status: http.StatusForbidden, wantHeader: sessionStateCacheControl},
+		{name: "sign-up", method: http.MethodPost, path: "/sign_ups", status: http.StatusOK, wantHeader: sessionStateCacheControl},
+		{name: "sign-in child path", method: http.MethodGet, path: "/sign_ins/att_1/other", status: http.StatusOK},
+		{name: "sign-in step read", method: http.MethodGet, path: "/sign_ins/att_1/verify", status: http.StatusOK},
+		{name: "longer first segment", method: http.MethodPost, path: "/sign_insx", status: http.StatusOK},
 	}
 	// Each operation answers under its project, and the platform's own under
 	// /platform; a path naming neither is no operation of either.

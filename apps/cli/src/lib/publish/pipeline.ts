@@ -1,5 +1,4 @@
 import type { DeploymentService, SchemaService, UserService, VariableService } from "@/lib/backend";
-import type { Suggestion } from "@/lib/suggestion";
 import type { ConfigStore, ConfigurationBundle, ZitadelConfig } from "@/lib/zitadel";
 
 /**
@@ -22,10 +21,10 @@ export type RunEnvironment = { readonly [name: string]: string | undefined };
  */
 export type Learned = {
   /**
-   * Whether the schemas or flows differ from the live release: set by the diff
-   * step when it can tell, and left unset when it cannot.
+   * Whether the schemas differ from the live release: set by the diff step when
+   * it can tell, and left unset when it cannot.
    */
-  readonly schemasOrFlowsChanged?: boolean;
+  readonly schemasChanged?: boolean;
   /**
    * The kinds of configuration that differ from the live release, as the event
    * catalog names them: set by the diff step when it can tell, and left unset
@@ -40,7 +39,6 @@ export type Learned = {
  */
 export type ConfigurationType =
   | "user_schema"
-  | "login_flow"
   | "identity_provider"
   | "policy"
   | "branding"
@@ -109,19 +107,6 @@ export type StepContext = {
 };
 
 /**
- * An existing user this publish would leave unable to sign in, as the person
- * reads it.
- *
- * @remarks
- * `fix` is the command that repairs it, left for the running command to
- * render: only the command knows the scope it runs in.
- */
-export type Lockout = {
-  readonly message: string;
-  readonly fix?: Suggestion;
-};
-
-/**
  * What a step adds to its command's `--json` data, such as the diff step's
  * `diff`. A step with nothing to add returns nothing.
  */
@@ -142,7 +127,7 @@ export type StepResult = {
   readonly data?: StepReport;
   readonly warnings?: readonly string[];
   readonly notices?: readonly string[];
-  readonly lockouts?: readonly Lockout[];
+  readonly lockouts?: readonly string[];
   readonly learned?: Learned;
 };
 
@@ -153,7 +138,7 @@ export type StepsOutcome = {
   readonly data: StepReport;
   readonly warnings: readonly string[];
   readonly notices: readonly string[];
-  readonly lockouts: readonly Lockout[];
+  readonly lockouts: readonly string[];
   /**
    * What the steps learned in all.
    */

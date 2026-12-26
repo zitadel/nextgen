@@ -28,41 +28,39 @@ func opError(t *testing.T, err error) *OpError {
 	return oe
 }
 
-// TestLoginClassifiesErrorDetails: a 400 error-details body on POST /flows
-// becomes an OpError carrying the body's code and the status class.
+// TestLoginClassifiesErrorDetails: a refused password is a 403 error-details
+// body, and becomes an OpError of the verify carrying its code and status class.
 func TestLoginClassifiesErrorDetails(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		_, _ = w.Write([]byte(`{"code":"flow.invalid_purpose","message":"unknown purpose"}`))
+		if r.URL.Path == "/api/v1/projects/p/sign_ins" {
+			_, _ = w.Write([]byte(`{"attempt_id":"att_1","state":"in_progress","actions":[]}`))
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"code":"sign_in.refused","message":"The sign-in was refused."}`))
 	}))
 	defer srv.Close()
 
-	_, err := Login(t.Context(), newClient(t, srv), Target{ProjectID: "p"})
+	_, err := Login(t.Context(), newClient(t, srv), Target{ProjectID: "p", Origin: "http://localhost:3000", Email: "nobody", Password: "wrong"})
 	oe := opError(t, err)
-	if oe.Op != OpCreateFlow || oe.Status != 400 || oe.Code != "flow.invalid_purpose" || oe.StatusClass() != "4xx" {
+	if oe.Op != OpVerifyPassword || oe.Status != 403 || oe.Code != "sign_in.refused" || oe.StatusClass() != "4xx" {
 		t.Errorf("classified as %+v", oe)
 	}
 }
 
-// TestLoginClassifiesStepError: a rejected input is a 200 that re-serves
-// the step with an error key, and must count as a failure of the submit.
-func TestLoginClassifiesStepError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+// TestLoginClassifiesUnfinishedSignIn: a sign-in the password alone does not
+// finish is a 200, and must count as a failure of the verify.
+func TestLoginClassifiesUnfinishedSignIn(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		http.SetCookie(w, &http.Cookie{Name: "_zflow_flow_1", Value: "sealed", Path: "/"})
-		if r.URL.Path == "/api/v1/projects/p/flows" {
-			w.WriteHeader(http.StatusCreated)
-			_, _ = w.Write([]byte(`{"id":"flow_1","session_id":"sess_1","step":{"name":"identifier","type":"form","fields":[],"actions":[],"gates":{}}}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"id":"flow_1","session_id":"sess_1","step":{"name":"identifier","type":"form","error":"error.email_invalid","fields":[],"actions":[],"gates":{}}}`))
+		_, _ = w.Write([]byte(`{"attempt_id":"att_1","state":"in_progress","actions":[]}`))
 	}))
 	defer srv.Close()
 
-	_, err := Login(t.Context(), newClient(t, srv), Target{ProjectID: "p", Email: "nobody"})
+	_, err := Login(t.Context(), newClient(t, srv), Target{ProjectID: "p", Origin: "http://localhost:3000", Email: "somebody", Password: "right"})
 	oe := opError(t, err)
-	if oe.Op != OpSubmitIdent || oe.Status != 200 || oe.Code != CodeStepError || oe.StatusClass() != "2xx" {
+	if oe.Op != OpVerifyPassword || oe.Status != 200 || oe.Code != CodeUnexpectedResponse || oe.StatusClass() != "2xx" {
 		t.Errorf("classified as %+v", oe)
 	}
 }
@@ -97,8 +95,8 @@ func TestClassifyTransport(t *testing.T) {
 
 // TestClassifiesDefaultErrorResponse: an error response keeps the server's
 // code instead of collapsing to unexpected_response, whether the spec lists
-// its status (403 on GET /users/{id}, 500 on POST /flows) or not (429, which
-// the client returns as its error).
+// its status (403 on GET /users/{id}, 500 on POST /sign_ins) or not (429,
+// which the client returns as its error).
 func TestClassifiesDefaultErrorResponse(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -111,10 +109,10 @@ func TestClassifiesDefaultErrorResponse(t *testing.T) {
 			_, err := GetUser(t.Context(), c, Target{UserID: "user_1"})
 			return err
 		}, OpGetUser},
-		{"create_flow 500", 500, "internal", func(c *api.Client) error {
-			_, err := Login(t.Context(), c, Target{ProjectID: "p"})
+		{"create_sign_in 500", 500, "internal", func(c *api.Client) error {
+			_, err := Login(t.Context(), c, Target{ProjectID: "p", Origin: "http://localhost:3000"})
 			return err
-		}, OpCreateFlow},
+		}, OpCreateSignIn},
 		{"get_user 429, a status the spec does not list", 429, "req.rate_limited", func(c *api.Client) error {
 			_, err := GetUser(t.Context(), c, Target{UserID: "user_1"})
 			return err
@@ -132,24 +130,5 @@ func TestClassifiesDefaultErrorResponse(t *testing.T) {
 				t.Errorf("classified as %+v", oe)
 			}
 		})
-	}
-}
-
-// TestFlowCookieSkipsTheCookiesStartingAFlowDeletes: the k6 module rebuilds
-// Set-Cookie from a map, so a deletion of an older flow's cookie can come
-// first. The live cookie is the one with a value.
-func TestFlowCookieSkipsTheCookiesStartingAFlowDeletes(t *testing.T) {
-	got, err := flowCookie([]string{
-		"_zflow_flow_old=; Path=/; Max-Age=0",
-		"_zflow_flow_new=sealed; Path=/; HttpOnly",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Name != "_zflow_flow_new" || got.Value != "sealed" {
-		t.Fatalf("flow cookie = %s=%s, want _zflow_flow_new=sealed", got.Name, got.Value)
-	}
-	if _, err := flowCookie([]string{"_zflow_flow_old=; Path=/; Max-Age=0"}); err == nil {
-		t.Fatal("a response that only deletes flow cookies carried a flow cookie")
 	}
 }

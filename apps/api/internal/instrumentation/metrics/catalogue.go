@@ -45,8 +45,6 @@ const (
 
 	KeyChainResolutionDuration = "zitadel.crypto.key_chain.resolution.duration"
 
-	FlowStepTransitions = "zitadel.flow.step.transitions"
-
 	AuditInsertDuration = "zitadel.audit.insert.duration"
 	AuditEventsWritten  = "zitadel.audit.events.written"
 
@@ -249,28 +247,6 @@ const (
 	KeyKindProject KeyKind = "project"
 )
 
-// FlowOperation is the flow engine entry point a transition went through.
-type FlowOperation string
-
-const (
-	FlowStart  FlowOperation = "start"
-	FlowSubmit FlowOperation = "submit"
-	FlowRender FlowOperation = "render"
-)
-
-// FlowResult is where a flow operation left the flow.
-type FlowResult string
-
-const (
-	// FlowStep is an ordinary step the client has to act on.
-	FlowStep FlowResult = "step"
-	// FlowComplete is a terminal step: the flow has finished.
-	FlowComplete FlowResult = "complete"
-	// FlowFailed is an operation that returned an error and left the flow
-	// where it was.
-	FlowFailed FlowResult = "error"
-)
-
 // AuditSource is the route an audit event took into storage.
 type AuditSource string
 
@@ -412,14 +388,6 @@ func Catalogue() []Instrument {
 			Description: "Duration of unwrapping an encryption key that was not in the crypter cache, including resolving any wrapping key that is not cached either. Only a resolution that produced a crypter is recorded; a failed unwrap is not. Reading the key row is a storage statement and is part of db.client.operation.duration.",
 			Attributes: []Attribute{
 				{Key: KeyKindKey, Description: "What wraps the key. A project-wrapped resolution includes resolving its project KEK when that is not cached, which is also recorded as a master-wrapped resolution of its own, so do not sum the two kinds.", Values: values(KeyKindMaster, KeyKindProject)},
-			},
-		},
-		{
-			Name: FlowStepTransitions, Kind: KindCounter, Unit: "{transition}",
-			Description: "Flow engine operations, by entry point and where they left the flow. Step names are defined per project and are deliberately not an attribute.",
-			Attributes: []Attribute{
-				{Key: OperationKey, Description: "Flow engine entry point.", Values: values(FlowStart, FlowSubmit, FlowRender)},
-				{Key: ResultKey, Description: "Where the flow was left.", Values: values(FlowStep, FlowComplete, FlowFailed)},
 			},
 		},
 		{

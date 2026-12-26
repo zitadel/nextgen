@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	api "go.zitadel.com/zitadel/v5/api"
 
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
@@ -123,4 +124,29 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 		status, body = reservedBearerCall(t, h, decodePAT(t, body).Token, http.MethodGet, "/platform/users/me", "")
 		assert.Equal(t, http.StatusOK, status, body)
 	})
+}
+
+// TestRootAccountAddsNoPasskeyInASignIn is ADR 098 §2 for a sign-in. A project
+// that asks for a second factor has people set up a passkey in the middle of
+// it, and whoever has the root account's password must not add one that way.
+func TestRootAccountAddsNoPasskeyInASignIn(t *testing.T) {
+	t.Parallel()
+	const password = "correct-horse-battery-staple"
+	rootID, otherID := "user_"+helpers.RandString(10), "user_"+helpers.RandString(10)
+	// A deployment of its own: the policy reaches everyone on the platform.
+	h := &helpers.Harness{DB: harness.DB, RootUserID: rootID}
+	platform := h.EnsurePlatformProject(t)
+	client, err := helpers.NewApiClient(h.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	h.SetProjectSecretOnApiClient(t, client, platform)
+	for _, id := range []string{rootID, otherID} {
+		createRootUser(t, h, platform.ID, id, id+"@example.com")
+		setAttemptPassword(t, platform, id, password)
+	}
+	publishMFAPoliciesWith(t, client, platform)
+	deployPrimary(t, platform.ID)
+
+	app := &loginApp{client: client, project: platform, origin: primaryOriginForTests}
+	app.refused(t, app.signIn(t, rootID+"@example.com", password), "user.root_protected")
+	app.asks(t, app.signIn(t, otherID+"@example.com", password), api.SignInActionTypePasskeyRegister)
 }

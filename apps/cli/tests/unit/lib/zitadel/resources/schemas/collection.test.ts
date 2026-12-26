@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   AmbiguousSchemaError,
-  BrokenFlowsError,
   NoSignInLeftError,
   RefusedEditError,
   SchemaNotFoundError,
@@ -10,12 +9,10 @@ import {
 } from "@/lib/zitadel";
 import { aConfig, authMethods, aUserSchema } from "@tests/helpers/config";
 import {
-  aFlowOffering,
   aMethodEdit,
   aSchemaEdit,
   aSchemaListing,
   aUserSchemaWithout,
-  HUMAN_USER,
 } from "@tests/helpers/schemas";
 import { thrownBy } from "@tests/helpers/thrown-value";
 
@@ -28,21 +25,6 @@ const SCHEMA_FILE = "customers.json";
  * Where the schema in these tests sits.
  */
 const SCHEMA_PATH = `.zitadel/schemas/${SCHEMA_FILE}`;
-
-/**
- * The file name of the first flow in these tests.
- */
-const FLOW_FILE = "login.json";
-
-/**
- * Where the first flow in these tests sits.
- */
-const FLOW_PATH = `.zitadel/flows/${FLOW_FILE}`;
-
-/**
- * The file name of a second flow.
- */
-const OTHER_FLOW_FILE = "flow-1.json";
 
 /**
  * A schema whose file name is another schema's objectType.
@@ -69,56 +51,6 @@ const SEVERAL_SCHEMAS = {
     "customers.json": aUserSchema({ objectType: "customer" }),
     "employees.json": aUserSchema({ objectType: "employee" }),
   },
-};
-
-/**
- * What a flow names when it runs against a schema other than the one in these
- * tests.
- */
-const OTHER_SCHEMA = "staff";
-
-/**
- * A flow whose login journey collects a password.
- */
-const PASSWORD_FLOW = {
-  name: "password-login",
-  user_schema: HUMAN_USER,
-  purposes: { login: "password" },
-  steps: [{ name: "password", fields: ["x-auth-methods#password"] }],
-};
-
-/**
- * A flow whose login journey offers a passkey.
- */
-const PASSKEY_FLOW = {
-  name: "passkey-login",
-  user_schema: HUMAN_USER,
-  purposes: { login: "passkey" },
-  steps: [{ name: "passkey", actions: [{ name: "passkey", kind: "passkey" }] }],
-};
-
-/**
- * A flow whose login journey asks for an identifier, then a password.
- */
-const LOGIN_FLOW = {
-  name: "login",
-  user_schema: HUMAN_USER,
-  purposes: { login: "identifier" },
-  steps: [
-    {
-      name: "identifier",
-      fields: ["email"],
-      actions: [{ name: "submit", kind: "submit", primary: true }],
-      transitions: { submit: { target: "password" } },
-    },
-    {
-      name: "password",
-      fields: ["x-auth-methods#password"],
-      actions: [{ name: "submit", kind: "submit", primary: true }],
-      transitions: { submit: { target: "done" } },
-    },
-    { name: "done", complete: "show" },
-  ],
 };
 
 /**
@@ -178,10 +110,7 @@ describe("Schemas.enable", () => {
   });
 
   it("writes nothing for a method already on", () => {
-    const config = aConfig({
-      schemas: { [SCHEMA_FILE]: aUserSchema() },
-      flows: { [FLOW_FILE]: LOGIN_FLOW },
-    });
+    const config = aConfig({ schemas: { [SCHEMA_FILE]: aUserSchema() } });
     const schema = config.schemas.resolve();
 
     const change = config.schemas.enable(schema, "password");
@@ -197,23 +126,6 @@ describe("Schemas.enable", () => {
     config.schemas.enable(schema, "passkey");
 
     expect(config.schemas.resolve().body).toEqual(before);
-  });
-
-  it("warns when no login flow offers the method it enabled", () => {
-    const config = aConfig({
-      schemas: { [SCHEMA_FILE]: aUserSchema() },
-      flows: { [FLOW_FILE]: LOGIN_FLOW },
-    });
-    const schema = config.schemas.resolve();
-
-    const change = config.schemas.enable(schema, "passkey");
-
-    expect(change.notices).toEqual([
-      {
-        severity: WARNING,
-        message: expect.stringContaining("No login flow for customers offers passkey yet."),
-      },
-    ]);
   });
 
   it.each([
@@ -264,25 +176,6 @@ describe("Schemas.disable", () => {
     expect(change.changed).toBe(false);
   });
 
-  it("refuses to turn off a method a login flow still uses", () => {
-    const config = aConfig({
-      schemas: {
-        [SCHEMA_FILE]: aUserSchema({ "x-auth-methods": authMethods("password", "passkey") }),
-      },
-      flows: { [FLOW_FILE]: LOGIN_FLOW },
-    });
-    const schema = config.schemas.resolve();
-
-    const error = thrownBy(() => {
-      return config.schemas.disable(schema, "password");
-    });
-
-    expect(error).toBeInstanceOf(BrokenFlowsError);
-    expect(error).toMatchObject({
-      details: { steps: [{ path: FLOW_PATH, step: "password" }] },
-    });
-  });
-
   it("refuses to turn off the last way to sign in", () => {
     const config = aConfig({ schemas: { [SCHEMA_FILE]: aUserSchema() } });
     const schema = config.schemas.resolve();
@@ -297,20 +190,6 @@ describe("Schemas.disable", () => {
       usable: ["password"],
       alternatives: ["passkey"],
     });
-  });
-
-  it("refuses a flow that still uses the method before the last way to sign in", () => {
-    const config = aConfig({
-      schemas: { [SCHEMA_FILE]: aUserSchema() },
-      flows: { [FLOW_FILE]: LOGIN_FLOW },
-    });
-    const schema = config.schemas.resolve();
-
-    const error = thrownBy(() => {
-      return config.schemas.disable(schema, "password");
-    });
-
-    expect(error).toBeInstanceOf(BrokenFlowsError);
   });
 
   it("turns off the last way to sign in when forced", () => {
@@ -337,67 +216,6 @@ describe("Schemas.disable", () => {
           "customers is left with no way to sign in. Its users can only be managed through the API.",
       },
     ]);
-  });
-});
-
-describe("Schemas.listReachableMethods", () => {
-  it("counts only methods a flow offers", () => {
-    const config = aConfig({
-      schemas: {
-        [SCHEMA_FILE]: aUserSchema({ "x-auth-methods": authMethods("password", "passkey") }),
-      },
-      flows: { [FLOW_FILE]: PASSWORD_FLOW },
-    });
-    const schema = config.schemas.resolve();
-
-    const reachable = config.schemas.listReachableMethods(schema);
-
-    expect(reachable).toEqual(["password"]);
-  });
-
-  it("is empty when the flow offers nothing the schema enables", () => {
-    const methods = { password: { enabled: false }, passkey: { enabled: true } };
-    const config = aConfig({
-      schemas: { [SCHEMA_FILE]: aUserSchema({ "x-auth-methods": methods }) },
-      flows: { [FLOW_FILE]: PASSWORD_FLOW },
-    });
-    const schema = config.schemas.resolve();
-
-    const reachable = config.schemas.listReachableMethods(schema);
-
-    expect(reachable).toEqual([]);
-  });
-
-  it("counts SSO on a step that names a provider the schema enables", () => {
-    const config = aConfig({
-      schemas: { [SCHEMA_FILE]: aSchemaListing(["google"]) },
-      flows: { [FLOW_FILE]: aFlowOffering(["google"]) },
-    });
-    const schema = config.schemas.resolve();
-
-    const reachable = config.schemas.listReachableMethods(schema);
-
-    expect(reachable).toEqual(["sso"]);
-  });
-
-  it.each([
-    [
-      "a flow that runs against another schema",
-      aUserSchema(),
-      { ...PASSWORD_FLOW, user_schema: OTHER_SCHEMA },
-    ],
-    [
-      "SSO for a provider the schema does not enable",
-      aSchemaListing(["google"]),
-      aFlowOffering(["github"]),
-    ],
-  ])("does not count %s", (_case, body, flow) => {
-    const config = aConfig({ schemas: { [SCHEMA_FILE]: body }, flows: { [FLOW_FILE]: flow } });
-    const schema = config.schemas.resolve();
-
-    const reachable = config.schemas.listReachableMethods(schema);
-
-    expect(reachable).toEqual([]);
   });
 });
 
@@ -521,7 +339,7 @@ describe("Schemas.assertSignInLeft", () => {
 
   it.each([
     ["SSO without a provider", { sso: { enabled: true } }],
-    ["a method the login engine cannot serve", { otp: { enabled: true } }],
+    ["a method sign-in cannot serve", { otp: { enabled: true } }],
   ])("does not count %s as a way in", (_case, others) => {
     const methods = { password: { enabled: true }, ...others };
     const config = aConfig({
@@ -538,109 +356,23 @@ describe("Schemas.assertSignInLeft", () => {
 });
 
 describe("Schemas.describeSignIn", () => {
-  it("says nothing when an enabled method is offered", () => {
+  it.each([
+    ["enables a method", "passkey", true],
+    ["leaves another way in", "passkey", false],
+  ] as const)("says nothing of an edit that %s", (_edit, method, enabled) => {
+    const methods = authMethods("password", ...(enabled ? [] : [method]));
     const config = aConfig({
-      schemas: {
-        [SCHEMA_FILE]: aUserSchema({ "x-auth-methods": { password: { enabled: false } } }),
-      },
-      flows: { [FLOW_FILE]: PASSWORD_FLOW },
+      schemas: { [SCHEMA_FILE]: aUserSchema({ "x-auth-methods": methods }) },
     });
-    const edit = aMethodEdit(config, "password", true);
+    const edit = aMethodEdit(config, method, enabled);
 
-    const notices = config.schemas.describeSignIn(edit, "password");
+    const notices = config.schemas.describeSignIn(edit);
 
     expect(notices).toEqual([]);
   });
 
-  it("says no login flow offers a method that was enabled, and where to offer it", () => {
-    const config = aConfig({
-      schemas: { [SCHEMA_FILE]: aUserSchema() },
-      flows: { [FLOW_FILE]: PASSWORD_FLOW },
-    });
-    const edit = aMethodEdit(config, "passkey", true);
-
-    const notices = config.schemas.describeSignIn(edit, "passkey");
-
-    expect(notices).toEqual([
-      {
-        severity: WARNING,
-        message: `No login flow for customers offers passkey yet. In ${FLOW_PATH}, add a "kind": "passkey" action to a step reached from purposes.login, plus a transition under the action's name. A "kind": "passkey_register" action does the same for sign-up. See .zitadel/flows/README.md.`,
-      },
-    ]);
-  });
-
-  it("says how to offer a password", () => {
-    const config = aConfig({
-      schemas: { [SCHEMA_FILE]: aUserSchema({ "x-auth-methods": authMethods("passkey") }) },
-      flows: { [FLOW_FILE]: PASSKEY_FLOW },
-    });
-    const edit = aMethodEdit(config, "password", true);
-
-    const notices = config.schemas.describeSignIn(edit, "password");
-
-    expect(notices).toEqual([
-      {
-        severity: WARNING,
-        message: `No login flow for customers offers password yet. In ${FLOW_PATH}, add "x-auth-methods#password" to the fields of a step reached from purposes.login, with a "kind": "submit" action and a transition under its name. See .zitadel/flows/README.md.`,
-      },
-    ]);
-  });
-
-  it("names every login flow the method could go in", () => {
-    const config = aConfig({
-      schemas: { [SCHEMA_FILE]: aUserSchema() },
-      flows: { [FLOW_FILE]: PASSWORD_FLOW, [OTHER_FLOW_FILE]: PASSWORD_FLOW },
-    });
-    const edit = aMethodEdit(config, "passkey", true);
-
-    const notices = config.schemas.describeSignIn(edit, "passkey");
-
-    expect(notices).toContainEqual({
-      severity: WARNING,
-      message: expect.stringContaining(`In ${FLOW_PATH} or .zitadel/flows/${OTHER_FLOW_FILE}, add`),
-    });
-  });
-
-  it("points at the flows directory when no flow signs anyone in", () => {
-    const config = aConfig({
-      schemas: { [SCHEMA_FILE]: aUserSchema() },
-      flows: { [FLOW_FILE]: { ...PASSWORD_FLOW, purposes: { register: "password" } } },
-    });
-    const edit = aMethodEdit(config, "passkey", true);
-
-    const notices = config.schemas.describeSignIn(edit, "passkey");
-
-    expect(notices).toContainEqual({
-      severity: WARNING,
-      message: expect.stringContaining("In a login flow for customers in .zitadel/flows/, add"),
-    });
-  });
-
-  it("says nobody can sign in when no flow offers any method the schema enables", () => {
-    const config = aConfig({
-      schemas: {
-        [SCHEMA_FILE]: aUserSchema({ "x-auth-methods": authMethods("password", "passkey") }),
-      },
-      flows: { [FLOW_FILE]: PASSKEY_FLOW },
-    });
-    const edit = aMethodEdit(config, "passkey", false);
-
-    const notices = config.schemas.describeSignIn(edit);
-
-    expect(notices).toEqual([
-      {
-        severity: WARNING,
-        message:
-          "No login flow for customers offers a method it enables, so nobody can sign in until one does.",
-      },
-    ]);
-  });
-
   it("says a schema left with no way in is managed only through the API", () => {
-    const config = aConfig({
-      schemas: { [SCHEMA_FILE]: aUserSchema() },
-      flows: { [FLOW_FILE]: PASSWORD_FLOW },
-    });
+    const config = aConfig({ schemas: { [SCHEMA_FILE]: aUserSchema() } });
     const edit = aMethodEdit(config, "password", false);
 
     const notices = config.schemas.describeSignIn(edit);
@@ -657,13 +389,10 @@ describe("Schemas.describeSignIn", () => {
 
 describe("Schemas.describeSignIn for a preview", () => {
   it("says a schema would be left with no way in", () => {
-    const config = aConfig({
-      schemas: { [SCHEMA_FILE]: aUserSchema() },
-      flows: { [FLOW_FILE]: PASSWORD_FLOW },
-    });
+    const config = aConfig({ schemas: { [SCHEMA_FILE]: aUserSchema() } });
     const edit = aMethodEdit(config, "password", false);
 
-    const notices = config.schemas.describeSignIn(edit, undefined, true);
+    const notices = config.schemas.describeSignIn(edit, true);
 
     expect(notices).toEqual([
       {
@@ -714,7 +443,7 @@ describe("Schemas.resolve", () => {
   describe("with several schemas", () => {
     it.each([
       ["its file name", "employees", EMPLOYEES_FILE],
-      ["its objectType, as a flow's user_schema names it", "employee", EMPLOYEES_FILE],
+      ["its objectType", "employee", EMPLOYEES_FILE],
       ["<file>.json, which never matches an objectType", "customer.json", CUSTOMER_FILE],
       ["a path to its file", ".zitadel/schemas/employees.json", EMPLOYEES_FILE],
     ])("picks the schema by %s", (_how, requested, path) => {

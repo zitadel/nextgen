@@ -19,12 +19,12 @@ type Inspection = {
 
 /**
  * Verifies the project's configuration in `.zitadel/` against every rule
- * `ZitadelConfig.validate` holds it to: each schema, flow, connection, policy
- * and branding file's contract, the server's flow rules, and how the files
- * agree. These are the rules `deploy` validates with, except that doctor holds
- * no environment, so the variables an environment must hold are not checked
- * here and `deploy` may refuse what doctor passes. An error fails the check;
- * a warning, when nothing fails, makes it a warning.
+ * `ZitadelConfig.validate` holds it to: each schema, connection, policy and
+ * branding file's contract, and how the files agree. These are the rules
+ * `deploy` validates with, except that doctor holds no environment, so the
+ * variables an environment must hold are not checked here and `deploy` may
+ * refuse what doctor passes. An error fails the check; a warning, when nothing
+ * fails, makes it a warning.
  *
  * Like `deploy`, it stops warning about a connection the project already has
  * when a connection's subject claim is one the user can change: the server

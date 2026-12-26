@@ -61,7 +61,7 @@ func TestLog_level(t *testing.T) {
 		{"client error", domain.ErrProjectNotFound(), false, "INFO"},
 		{"client error, client gone", domain.ErrProjectNotFound(), true, "INFO"},
 		{"server fault", domain.ErrInternal(errors.New("disk on fire")), false, "ERROR"},
-		{"unavailable", domain.ErrFlowSSOUnavailable(errors.New("timeout")), false, "ERROR"},
+		{"unavailable", domain.ErrUnavailable(), false, "ERROR"},
 		{"server fault, client gone", domain.ErrInternal(fmt.Errorf("write: %w", &net.OpError{Op: "write", Err: errors.New("broken pipe")})), true, "WARN"},
 		{"server write deadline", domain.ErrInternal(fmt.Errorf("write: %w", os.ErrDeadlineExceeded)), true, "ERROR"},
 	} {

@@ -11,17 +11,17 @@
  * templates live in `__fixtures__/legacy-designs/` so that promise stays
  * tested until the chrome is removed.
  */
-import type { CreateFlow201Step } from "@zitadel/api/generated/model";
 import { BRANDING_DESIGNS, getDefaultBrandingConfig } from "@zitadel/config/defaults";
 import { describe, expect, it } from "vitest";
 
 import heroTemplate from "./__fixtures__/legacy-designs/hero.liquid";
 import splitRightTemplate from "./__fixtures__/legacy-designs/split-right.liquid";
 import splitTemplate from "./__fixtures__/legacy-designs/split.liquid";
-import { createLiquidEngine, localiseFlowErrorKeys } from "./liquid.js";
+import { createLiquidEngine, localiseErrorKeys } from "./liquid.js";
 import { en } from "./locales/en.js";
 import { mandatoryGatesMarkerComment, patchMandatoryGates } from "./mandatory-gates.js";
 import { createSanitiser } from "./sanitiser/index.js";
+import type { LoginStep } from "./step.js";
 import { TEMPLATE_NAMES } from "./template-names.js";
 
 const sanitiser = await createSanitiser();
@@ -43,25 +43,25 @@ const locale: Record<string, string> = {
   "action.use_another_account": "Use another account",
 };
 
-const step: CreateFlow201Step = {
+const step: LoginStep = {
   name: "identifier",
+  purpose: "login",
+  texts: { title_key: "identifier.title", description_key: "identifier.description" },
   fields: [
     { name: "email", type: "email", text_key: "identifier.field.email", required: true },
-    { name: "remember", type: "checkbox", text_key: "identifier.field.remember" },
+    { name: "remember", type: "checkbox", text_key: "identifier.field.remember", required: false },
   ],
   actions: [
     { name: "submit", kind: "submit", text_key: "submit.continue", primary: true },
     { name: "register", kind: "navigate", text_key: "identifier.action.register.link" },
     { name: "recover", kind: "navigate", text_key: "action.recover" },
   ],
-  gates: {},
 };
 
 const context = {
   step: { name: step.name, texts: { title_key: "identifier.title" } },
   fields: step.fields,
   actions: step.actions,
-  gates: [],
   messages: [],
   errors: [],
   identity: null,
@@ -105,8 +105,8 @@ async function renderDesign(design: string): Promise<string> {
  * template decides what it shows: on the sign-in password step the avatar and
  * the way back to change the account; on sign-up the way back without the
  * avatar, since no account exists yet; on the SSO conflict step, which has its
- * own way out (`sign_in`), the avatar alone. Sign-up is read from the engine's
- * purpose, which marks the password field `new-password`, not from step names.
+ * own way out (`sign_in`), the avatar alone. Sign-up is read from the password
+ * field, which is marked `new-password` there, not from step names.
  */
 describe("account chip", () => {
   const passwordStep = {
@@ -126,11 +126,9 @@ describe("account chip", () => {
     ],
     identifier: { value: "Maya@Example.com" },
   };
-  // A custom flow's name for its sign-up password step: only the purpose says
-  // it is one.
   const signUpStep = {
     ...passwordStep,
-    step: { name: "choose-secret", texts: { title_key: "identifier.title" } },
+    step: { name: "register-password", texts: { title_key: "identifier.title" } },
     fields: [{ ...passwordStep.fields[0], autocomplete: "new-password" }],
   };
   const conflictStep = {
@@ -242,7 +240,7 @@ describe("branding design catalog", () => {
   });
 
   describe.each([...BRANDING_DESIGNS])("%s with identity providers", (design) => {
-    /** The step as the engine renders it once a connection is enabled. */
+    /** The step as the login draws it once a connection is enabled. */
     const withProviders = {
       ...context,
       sso_providers: [
@@ -314,10 +312,10 @@ describe("branding design catalog", () => {
   });
 
   /**
-   * A failed provider sign-in comes back as a plain step error key the engine's
-   * callback stored on the originating step (`flow_sso_callback.go`), and the
-   * step shows it like any other form-level error: the key's `.title` and
-   * `.body`, through the same localisation the orchestrator applies.
+   * A failed provider sign-in is a plain step error key (`providerErrorKey` in
+   * sign-in-driver.ts), and the step shows it like any other form-level error:
+   * the key's `.title` and `.body`, through the same localisation the
+   * orchestrator applies.
    */
   describe.each([...BRANDING_DESIGNS, "default.liquid"])(
     "%s after a failed provider return",
@@ -337,7 +335,7 @@ describe("branding design catalog", () => {
 
       async function render(stepError: string): Promise<string> {
         const engine = await createLiquidEngine({ locale: engineLocale });
-        const errors = localiseFlowErrorKeys(stepError, {
+        const errors = localiseErrorKeys(stepError, {
           locale: en,
           stepName: step.name ?? "",
           fields: (step.fields ?? []).map((field) => field.name),
@@ -440,15 +438,15 @@ describe("branding design catalog", () => {
     expect(centered).toContain('src="https://cdn.example.com/logo.svg"');
   });
 
-  // The step after the flow moved between sign-in and sign-up by itself
-  // carries a notice, which <zitadel-login> lifts into `messages`.
+  // The step after the login moved from sign-up to sign-in by itself carries a
+  // notice, which <zitadel-login> lifts into `messages`.
   it("every shipped design shows a notice, as information", async () => {
     const engine = await createLiquidEngine({
-      locale: { ...locale, "notice.user_not_found": "No account" },
+      locale: { ...locale, "notice.user_already_exists": "No account" },
     });
     const withNotice = {
       ...context,
-      messages: [{ level: "info", text_key: "notice.user_not_found" }],
+      messages: [{ level: "info", text_key: "notice.user_already_exists" }],
     };
     for (const design of BRANDING_DESIGNS) {
       const html = sanitiser.sanitise(engine.parseAndRenderSync(templateFor(design), withNotice));
@@ -469,9 +467,10 @@ describe("the consent step's summary in the shipped designs", () => {
     step: { name: "consent", texts: { title_key: "consent.title" } },
     fields: [],
     actions: [
-      { name: "accept", kind: "submit", text_key: "consent.action.accept", primary: true },
-      { name: "deny", kind: "submit", text_key: "consent.action.deny" },
+      { name: "accept", kind: "navigate", text_key: "consent.action.accept", primary: true },
+      { name: "deny", kind: "navigate", text_key: "consent.action.deny" },
     ],
+    client: { name: "Acme Reports" },
     consent: {
       client: {
         client_id: "client_1",

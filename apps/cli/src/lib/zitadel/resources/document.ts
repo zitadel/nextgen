@@ -24,7 +24,6 @@ export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
  */
 const DOCUMENT_KINDS = [
   "schema",
-  "flow",
   "connection",
   "policy",
   "policy-test",
@@ -117,83 +116,11 @@ export type DocumentContract<Schema extends ZodType> = {
 };
 
 /**
- * A region an edit did not write as it would have, because it was changed by
- * hand: left alone entirely (`hand-edited`), or edited with the routes the
- * developer wrote kept as they are (`routes-kept`). A flow with a passkey step
- * where a provider sign-in still ends without it is named too
- * (`skips-passkey`).
- */
-export type SkippedRegion =
-  | {
-      /**
-       * The step that was left alone, such as `sso-conflict`.
-       */
-      readonly step: string;
-
-      /**
-       * Where in the file, such as `steps.sso-conflict`.
-       */
-      readonly region: `steps.${string}`;
-
-      /**
-       * Why it was left alone.
-       */
-      readonly reason: "hand-edited";
-
-      /**
-       * Where the command routes a provider sign-in, for the password step.
-       */
-      readonly signIn?: string;
-    }
-  | {
-      /**
-       * The passkey step.
-       */
-      readonly step: string;
-
-      /**
-       * Where in the file, such as `steps.passkey`.
-       */
-      readonly region: `steps.${string}`;
-
-      /**
-       * A provider sign-in can end without asking for the passkey.
-       */
-      readonly reason: "skips-passkey";
-
-      /**
-       * The routes that do, such as `password.sso_authenticated`.
-       */
-      readonly routes: readonly string[];
-    }
-  | {
-      /**
-       * The step that was edited, such as `identifier`.
-       */
-      readonly step: string;
-
-      /**
-       * Where in the file, such as `steps.identifier`.
-       */
-      readonly region: `steps.${string}`;
-
-      /**
-       * The step was edited, but routes the developer wrote were kept.
-       */
-      readonly reason: "routes-kept";
-
-      /**
-       * The outcomes whose routes were kept, such as `sso_authenticated`.
-       */
-      readonly routes: readonly string[];
-    };
-
-/**
  * What an edit made of a document: every `with…` and `without…` returns one.
  *
  * @remarks
  * An edit that changes nothing hands back the document it was given, so a
- * rerun is a no-op; what it left alone is said either way.
+ * rerun is a no-op.
  *
  * @typeParam Document - What was edited.
  */
@@ -208,11 +135,6 @@ export type Edit<Document> = {
    * False when the edit changed nothing.
    */
   readonly changed: boolean;
-
-  /**
-   * The regions the edit left alone because they were changed by hand.
-   */
-  readonly skipped: readonly SkippedRegion[];
 };
 
 /**
@@ -458,8 +380,8 @@ export abstract class ConfigDocument<Value = unknown> {
    * @remarks
    * What the contract refuses is never one of these: such a file is a
    * {@link BrokenFile}, not a document. A finding that needs other files,
-   * such as a flow naming a schema that is not there, is never one of these
-   * either. A check that needs what the context does not give is skipped. A
+   * such as a schema listing a provider with no connection, is never one of
+   * these either. A check that needs what the context does not give is skipped. A
    * kind with nothing to add keeps this, which finds nothing.
    *
    * @param _context - What some checks need beyond the file, such as the store

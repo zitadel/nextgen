@@ -30,9 +30,8 @@ const ROW =
  * What a command writes into the app, in a terminal in the app's folder: the
  * command at its prompt, typed once it is on screen, then the new files
  * it leaves printed one by one (typing.tsx), each path, added, with what it
- * is; the user model and the login
- * flow, which the next steps edit, in the accent. A page's row is a button
- * that opens it in the browser beside (`onOpen`), `open` the one it shows.
+ * is; the user model, which the next step edits, in the accent. A page's row
+ * is a button that opens it in the browser beside (`onOpen`), `open` the one it shows.
  */
 export function FileTree({
   scaffold,

@@ -14,8 +14,16 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// JobNameSessionsGC is the periodic job that reaps expired sessions (#881).
+// JobNameSessionsGC is the periodic job that reaps expired sessions (#881) and
+// the sign-ins nobody finished.
 const JobNameSessionsGC = "sessions.gc"
+
+// authAttemptRetention is how long an attempt that opens nothing any more stays
+// ([domain.AuthAttemptTTL]), so that a page left open is told that its sign-in
+// expired rather than that there was none. An attempt holds what the person
+// entered, up to the account a passkey sign-up waits with, so it goes sooner
+// than the other rows.
+const authAttemptRetention = time.Hour
 
 // maxSessionsGCBatchSize caps batch_size at uint32 so Pagination.Limit cannot
 // wrap to an unbounded page.
@@ -73,9 +81,9 @@ func (c SessionsGCConfig) Validate() error {
 
 // SessionsGC is the sessions.gc Perform handler: filter-delete expired
 // sessions, emit session.expired (system actor), and delete the authorization
-// requests and refresh grants that expired, draining batches until a short page
-// or the context ends. A refresh grant outlives the session (ADR 082) and goes
-// by its own expiry.
+// requests and refresh grants that expired and the auth attempts nobody
+// finished, draining batches until a short page or the context ends. A refresh
+// grant outlives the session (ADR 082) and goes by its own expiry.
 //
 // It does not import internal/jobs (jobs already imports service); the server
 // wraps Perform as a jobs.Handler at RegisterWorker.
@@ -98,16 +106,17 @@ func (g *SessionsGC) Perform(ctx context.Context) error {
 	stmts := g.pool.Statements()
 	return errors.Join(
 		g.expireSessions(ctx),
-		g.dropExpired(ctx, "authorization requests", stmts.DeleteAuthRequestsExpiredBefore),
-		g.dropExpired(ctx, "refresh grants", stmts.DeleteRefreshGrantsExpiredBefore),
+		g.dropExpired(ctx, "authorization requests", expiredRowRetention, stmts.DeleteAuthRequestsExpiredBefore),
+		g.dropExpired(ctx, "refresh grants", expiredRowRetention, stmts.DeleteRefreshGrantsExpiredBefore),
+		g.dropExpired(ctx, "auth attempts", authAttemptRetention, stmts.DeleteAuthAttemptsCreatedBefore),
 	)
 }
 
-// dropExpired deletes the rows that expired longer than expiredRowRetention
-// ago, in batches of batchSize. They leave without an event: whatever they
-// allowed ended when they expired.
-func (g *SessionsGC) dropExpired(ctx context.Context, name string, deleteBatch func(ctx context.Context, before time.Time, limit uint32) (int64, error)) error {
-	before := time.Now().Add(-expiredRowRetention)
+// dropExpired deletes the rows deleteBatch finds older than retention, in
+// batches of batchSize. They leave without an event: whatever they allowed
+// ended when they expired.
+func (g *SessionsGC) dropExpired(ctx context.Context, name string, retention time.Duration, deleteBatch func(ctx context.Context, before time.Time, limit uint32) (int64, error)) error {
+	before := time.Now().Add(-retention)
 	total := int64(0)
 	for {
 		if err := ctx.Err(); err != nil {

@@ -129,11 +129,9 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 		if err != nil {
 			return err
 		}
-		// The exchange is a service call that names no flow: it reaches its
-		// flow and its chain through the attempt it consumed. Bound before
-		// the first emit, so its domain events and its request event carry
-		// them alike.
-		audit.BindFlow(ctx, session.FlowID)
+		// The exchange reaches its chain through the attempt it consumed.
+		// Joined before the first emit, so its domain events and its request
+		// event carry it alike.
 		audit.JoinCorrelation(ctx, session.CorrelationID)
 		specs := make([]audit.EmitSpec, 0, 3)
 		if revokedTokenID != "" {

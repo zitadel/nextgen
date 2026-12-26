@@ -32,18 +32,16 @@ var (
 type KnownSchemaKind string
 
 const (
-	SchemaKindUser           KnownSchemaKind = "user"
-	SchemaKindFlowDefinition KnownSchemaKind = "flow-definition"
-	SchemaKindIDPConnection  KnownSchemaKind = "connection"
-	SchemaKindApplication    KnownSchemaKind = "application"
+	SchemaKindUser          KnownSchemaKind = "user"
+	SchemaKindIDPConnection KnownSchemaKind = "connection"
+	SchemaKindApplication   KnownSchemaKind = "application"
 )
 
-// todo: handling multiple versions of the meta-schemas, e.g. "flow-definition-v1.2.3.json" or "flow-definition/1.2.3/schema.json"?
+// todo: handling multiple versions of the meta-schemas, e.g. "user-schema-v1.2.3.json" or "user-schema/1.2.3/schema.json"?
 var schemaKindFilenames = map[KnownSchemaKind]string{
-	SchemaKindUser:           "user-schema.json",
-	SchemaKindFlowDefinition: "flow-definition.json",
-	SchemaKindIDPConnection:  "connection.json",
-	SchemaKindApplication:    "application.json",
+	SchemaKindUser:          "user-schema.json",
+	SchemaKindIDPConnection: "connection.json",
+	SchemaKindApplication:   "application.json",
 }
 
 // SchemaValidator validates a tenant schema document against the
@@ -51,7 +49,7 @@ var schemaKindFilenames = map[KnownSchemaKind]string{
 type SchemaValidator struct {
 	// compiledSchemas holds all compiled meta-schemas keyed by their canonical URI.
 	compiledSchemas map[string]*jsonschema.Schema
-	// latestURIByKind maps a schema kind stem (e.g. "flow-definition") to the
+	// latestURIByKind maps a schema kind stem (e.g. "user") to the
 	// canonical URI of its latest known version.
 	latestSchemaURIByKind map[KnownSchemaKind]string
 	// builtinBases names the meta-schemas under the canonical base and under
@@ -112,7 +110,7 @@ func NewSchemaValidator(builtinPublicBase string) (*SchemaValidator, error) {
 }
 
 // ValidateAgainstMetaSchema validates the given tenant schema document against the appropriate meta-schema based on its declared "kind" property.
-// At the moment, only "user-schema" and "flow-definition" are supported.
+// At the moment, only "user-schema" is supported.
 func (v *SchemaValidator) ValidateAgainstMetaSchema(schemaBs []byte) error {
 	var schema map[string]any
 	if err := json.Unmarshal(schemaBs, &schema); err != nil {
@@ -135,7 +133,7 @@ func (v *SchemaValidator) ValidateAgainstMetaSchema(schemaBs []byte) error {
 
 	// Designation rules cross-reference other parts of the document (property
 	// existence, uniqueness scope, enabled auth methods), which the meta
-	// JSON Schema cannot express — same pattern as flow-definition validation.
+	// JSON Schema cannot express.
 	if kind, _ := schema["kind"].(string); kind == SchemaDocumentKindUser {
 		if err := validateUserSchemaDesignations(schema); err != nil {
 			return err
@@ -149,12 +147,12 @@ func (v *SchemaValidator) ValidateAgainstMetaSchema(schemaBs []byte) error {
 //
 // Example usage:
 //
-//	flowDefSchema, err := validator.GetBuiltinSchema(SchemaKindFlowDefinition)
+//	connectionSchema, err := validator.GetBuiltinSchema(uri)
 //	if err != nil {
 //		return err
 //	}
-//	if err := flowDefSchema.Validate(flowDefinition); err != nil {
-//		return fmt.Errorf("flow definition invalid: %w", err)
+//	if err := connectionSchema.Validate(connection); err != nil {
+//		return fmt.Errorf("connection invalid: %w", err)
 //	}
 //
 // todo: support fetching compiled schema by version as well when multiple versions of the meta-schemas are available.
@@ -170,7 +168,7 @@ func (v *SchemaValidator) GetBuiltinSchema(uri string) (*jsonschema.Schema, erro
 }
 
 // LatestSchemaURI returns the canonical URI of the latest registered version
-// for the given kind stem (e.g. "flow-definition", "user-schema").
+// for the given kind stem (e.g. "user", "connection").
 // This is useful for fetching the latest version of a schema when it's optional to provide a version.
 func (v *SchemaValidator) LatestSchemaURI(kind KnownSchemaKind) (string, error) {
 	uri, ok := v.latestSchemaURIByKind[kind]
@@ -242,7 +240,7 @@ func ValidationLocation(ve *types.ValidationError) string {
 // on, an array item by its index (phones.0.fax), which only a failure from
 // [locateItemFailures] carries. complete reports that the location was walked
 // to its end through objects alone: a failure inside an array item is named but
-// not complete, as no flow field addresses an item.
+// not complete, as no login field addresses an item.
 func ValidationErrAttributeKey(ve *types.ValidationError, doc map[string]any) (key AttributeKey, complete bool) {
 	if ve.Loc == nil {
 		return "", true

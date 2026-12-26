@@ -46,7 +46,7 @@ type contextAdmission interface {
 }
 
 // Settings are the OAuth settings of an issuer's project, with the
-// deployment and release they were read from, so a flow the issuer opens
+// deployment and release they were read from, so a sign-in the issuer opens
 // keeps reading that release.
 type Settings struct {
 	Enabled      bool
@@ -122,7 +122,7 @@ func (s *server) withIssuer(next http.Handler) http.Handler {
 			// The project admitted the request, so its request.api names it
 			// (ADR 048 §5). An issuer the project does not admit records none:
 			// anyone can make up a project ID.
-			audit.BindPublicRequest(ctx, state.issuer.ProjectID, "", "")
+			audit.BindPublicRequest(ctx, state.issuer.ProjectID, "")
 		} else {
 			state.issuer = Issuer{}
 		}

@@ -139,9 +139,6 @@ func MarshalWire(e *domain.Event) ([]byte, error) {
 	if e.SessionID != nil {
 		m["session_id"] = *e.SessionID
 	}
-	if e.FlowID != nil {
-		m["flow_id"] = *e.FlowID
-	}
 	if e.CorrelationID != nil {
 		m["correlation_id"] = *e.CorrelationID
 	}

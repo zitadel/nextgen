@@ -12,7 +12,7 @@ import { PM } from "@/lib/pm";
 import { LocalServerError } from "@/lib/server";
 import { shellCommand, type Suggested, suggestedCommandOf } from "@/lib/suggestion";
 import { CliPackage } from "@/lib/upgrade";
-import { CONFIG_DIRECTORIES, PASSWORD_FIELD } from "@/lib/zitadel";
+import { CONFIG_DIRECTORIES } from "@/lib/zitadel";
 
 /**
  * A suggestion as a row writes it: a flag that takes a boolean may be a
@@ -47,9 +47,6 @@ export type Advice = Readonly<{
 /** One row of advice for each of these reasons. */
 type Wordings<Reason extends string> = Readonly<Record<Reason, Advice>>;
 
-/** The check a developer runs to see every error a flow has. */
-const DRY_RUN = [{ id: "deploy", flags: { dryRun: true } }] as const;
-
 /**
  * What the CLI says of every reason a lib error states, one row each. A reason
  * with no row fails typecheck, and a reason with two rows fails typecheck too.
@@ -83,9 +80,6 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "The server and this CLI are different versions; a server from before the API moved under /api/v1 answers every call so. Run the CLI release that matches the server, or upgrade the server.",
   },
   "backend-failed": {},
-  "backend-flow-unnamed": {
-    hint: "Run `flow-definition list` to see the flows this project has.",
-  },
   "backend-method-not-offered": {
     hint: "Pass -X with one of {offered}.",
     next: [{ id: "api:ls", flags: { json: true } }],
@@ -248,13 +242,6 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
   "file-unreadable": {
     hint: "Check that the file is readable, then run the command again.",
   },
-  "flows-broken": {
-    hint: "Fix the steps named above, then run the command again.",
-  },
-  "flows-unchecked": {
-    hint: "Fix those errors first (`zitadel deploy --dry-run` reports them too), then run the command again.",
-    next: DRY_RUN,
-  },
   "git-failed": {},
   "connection-oidc-incomplete": {
     hint: "Describe the connection, e.g. {example}",
@@ -275,17 +262,6 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "A handle must be a single name, without slashes or dots that climb out of its directory.",
   },
   "json-not-object": {},
-  "passkey-in-use": {
-    hint: "Edit those steps first; login flows are not edited for you. From each step, remove its passkey actions and their transitions. If that leaves a step with no field or sign-in method, delete the step and retarget what points at it. `zitadel deploy --dry-run` checks the edited flow; then run the command again.",
-    next: DRY_RUN,
-  },
-  "password-in-use": {
-    hint: `Edit those steps first; login flows are not edited for you. From each step, remove its ${PASSWORD_FIELD} field. If that leaves a step with no field or sign-in method, delete the step and retarget what points at it. \`zitadel deploy --dry-run\` checks the edited flow; then run the command again.`,
-    next: DRY_RUN,
-  },
-  "no-flow-for-schema": {
-    hint: "The provider is offered by a flow, and none of the files under .zitadel/flows/ names this schema. Check that the flow's user_schema names the schema's objectType.",
-  },
   "no-free-port": {
     hint: "Free a port, or choose one with --port.",
     next: [{ id: "start", flags: { port: 9080 } }],
@@ -320,7 +296,7 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     next: [{ id: "start" }],
   },
   "nothing-to-deploy": {
-    hint: "Add a schema, flow, policy, branding, application or OAuth settings under .zitadel/, or run `zitadel project create` to start from a default configuration.",
+    hint: "Add a schema, policy, branding, application or OAuth settings under .zitadel/, or run `zitadel project create` to start from a default configuration.",
   },
   "outside-config": {
     hint: "Files are only written and removed inside .zitadel/.",
@@ -556,7 +532,7 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "Setup keeps an existing policy file and deploys it, so fix it against .zitadel/meta/policy.json or move it aside to start from the default.",
   },
   "slug-taken": {
-    hint: "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. Choose another slug for this connection, then move the schemas and flows that name the old one to it.",
+    hint: "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. Choose another slug for this connection, then move the schemas that name the old one to it.",
   },
   "slug-taken-by-catalog-file": {
     hint: "Rename or remove that file, then run the command again.",
@@ -565,22 +541,10 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "Rename or remove that file, or choose another slug, then run the command again.",
   },
   "slug-taken-elsewhere": {
-    hint: "Point it at the provider if it is that connection. Otherwise change its slug, in the file and in the schemas and flows that name it, then run the command again.",
-  },
-  "sso-action-collision": {
-    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run connection add again.',
-  },
-  "sso-lossy-rename": {
-    hint: 'Remove purpose and action from the transition "{transition}" on step "{step}", then run connection add again.',
-  },
-  "sso-rename-to-action": {
-    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run connection add again.',
+    hint: "Point it at the provider if it is that connection. Otherwise change its slug, in the file and in the schemas that name it, then run the command again.",
   },
   "start-in-progress": {
     hint: "Wait for it to finish, or delete {lock_file} if no start is running.",
-  },
-  "sync-state-unreadable": {
-    hint: "The file records which platform resource each local file was synced as. Fix or remove it, then run this command again.",
   },
   "ttl-invalid": {
     hint: "Use a whole number followed by s, m, h or d, e.g. 7d, 12h or 90m.",

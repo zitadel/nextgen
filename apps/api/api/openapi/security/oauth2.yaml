@@ -21,9 +21,6 @@ flows:
       team_membership.write: Permission to change the roles of team members
       team_membership.delete: Permission to remove members from teams
       platform.read: Permission to read the platform's own settings, such as its admins
-      flow_definition.read: Permission to read flow definitions
-      flow_definition.write: Permission to create and manage flow definitions
-      flow_definition.delete: Permission to delete flow definitions
       project.read: Permission to read projects
       project.write: Permission to create and manage projects
       role_assignment.create: Permission to create role assignments
@@ -88,9 +85,6 @@ flows:
       team_membership.write: Permission to change the roles of team members
       team_membership.delete: Permission to remove members from teams
       platform.read: Permission to read the platform's own settings, such as its admins
-      flow_definition.read: Permission to read flow definitions
-      flow_definition.write: Permission to create and manage flow definitions
-      flow_definition.delete: Permission to delete flow definitions
       project.read: Permission to read projects
       project.write: Permission to create and manage projects
       role_assignment.create: Permission to create role assignments

@@ -102,8 +102,8 @@ export function userTeams(user: Record<string, unknown>): UserTeam[] {
 }
 
 /**
- * Whether the user has no way to sign in: none of the credentials the sign-in
- * flow verifies (a password, a passkey, a linked provider account). What the
+ * Whether the user has no way to sign in: none of the credentials a
+ * sign-in verifies (a password, a passkey, a linked provider account). What the
  * schema enables does not count, only what the user holds. A list that could
  * not be read is not taken as empty.
  */

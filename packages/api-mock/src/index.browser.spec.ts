@@ -3,14 +3,14 @@
  * `msw/browser` entry point used by the dev playground) intercepts the
  * orval client's requests under real Chromium.
  *
- * The full contract suite lives in `index.spec.ts` and runs in node
+ * The full contract suite lives in `sign-in.spec.ts` and runs in node
  * mode against `msw/node`. This file only covers the browser substrate.
  */
 import { ZitadelClient } from "@zitadel/api/runtime/client";
-import { createFlow, submitFlowStep } from "@zitadel/api/generated/endpoints/zitadelNextGen";
+import { createSignIn, verifySignIn } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import { beforeEach, describe, expect } from "vitest";
 
-import { clearBranding, PASSWORD_FIELD, resetFlow, setupMock } from "./index.js";
+import { clearBranding, resetMock, setupMock } from "./index.js";
 import { test } from "./msw-test.js";
 
 const PROJECT_ID = "proj_demo";
@@ -18,31 +18,21 @@ const PROJECT_ID = "proj_demo";
 const client = new ZitadelClient({ baseUrl: window.location.origin });
 
 beforeEach(() => {
-  resetFlow();
+  resetMock();
   clearBranding();
 });
 
 describe("setupMock (browser)", () => {
-  test("walks the split sign-in -> done under msw/browser", async ({ worker }) => {
+  test("signs somebody in under msw/browser", async ({ worker }) => {
     setupMock(worker);
 
-    const start = await createFlow(client, PROJECT_ID, { purpose: "login" });
-    expect(start.step.name).toBe("identifier");
-    expect(start.step.fields?.map((f) => f.name)).toEqual(["email"]);
+    const start = await createSignIn(client, PROJECT_ID, { can: ["password"] });
+    expect(start.actions[0]?.identifier?.name).toBe("email");
 
-    const password = await submitFlowStep(client, PROJECT_ID, start.id, {
-      session_token: start.session_token,
-      action: "submit",
-      fields: { email: "alice@acme.com" },
+    const done = await verifySignIn(client, PROJECT_ID, String(start.attempt_id), {
+      identifier: "alice@acme.com",
+      password: "hunter2",
     });
-    expect(password.step.name).toBe("password");
-
-    const done = await submitFlowStep(client, PROJECT_ID, start.id, {
-      session_token: password.session_token,
-      action: "submit",
-      fields: { [PASSWORD_FIELD]: "hunter2" },
-    });
-    expect(done.step.name).toBe("done");
-    expect(done.step.complete).toBe("show");
+    expect(done.state).toBe("done");
   });
 });

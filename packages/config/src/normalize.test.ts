@@ -4,12 +4,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
-  FLOW_STEP_DEFAULTS,
   CONNECTION_DEFAULTS,
-  normalizeFlowBody,
   normalizeConnectionBody,
   normalizeSchemaBody,
-  STEP_ACTION_DEFAULTS,
   USER_PROPERTY_DEFAULTS,
 } from "./normalize";
 
@@ -34,103 +31,6 @@ function declaredDefaults(
       .map(([name, property]) => [name, property.default]),
   );
 }
-
-describe("normalizeFlowBody", () => {
-  it("drops an empty audience in both wire shapes", () => {
-    expect(normalizeFlowBody({ name: "login", audience: {} })).toEqual({ name: "login" });
-    expect(normalizeFlowBody({ name: "login", audience: { team_ids: [], app_ids: [] } })).toEqual({
-      name: "login",
-    });
-    expect(normalizeFlowBody({ name: "login", audience: { team_ids: null } })).toEqual({
-      name: "login",
-    });
-  });
-
-  it("keeps a non-empty audience verbatim", () => {
-    const body = { name: "login", audience: { team_ids: ["team_1"] } };
-    expect(normalizeFlowBody(body)).toEqual(body);
-  });
-
-  it("keeps an audience with unknown keys", () => {
-    const body = { name: "login", audience: { org_ids: [] } };
-    expect(normalizeFlowBody(body)).toEqual(body);
-  });
-
-  it("strips detail-envelope keys", () => {
-    expect(
-      normalizeFlowBody({
-        id: "flow_1",
-        project_id: "proj_1",
-        created_at: "2026-01-01T00:00:00Z",
-        updated_at: "2026-01-01T00:00:00Z",
-        name: "login",
-      }),
-    ).toEqual({ name: "login" });
-  });
-
-  it("strips the local-only $schema editor pointer", () => {
-    expect(normalizeFlowBody({ $schema: "../meta/flow-definition.json", name: "login" })).toEqual({
-      name: "login",
-    });
-  });
-
-  it("does not mutate its input and is idempotent", () => {
-    const body = { name: "login", audience: {} };
-    const once = normalizeFlowBody(body);
-    expect(body).toEqual({ name: "login", audience: {} });
-    expect(normalizeFlowBody(once)).toEqual(once);
-  });
-
-  it("strips the step and action defaults a step spells out", () => {
-    const body = {
-      name: "login",
-      steps: [
-        {
-          name: "identifier",
-          fields: [],
-          gates: {},
-          sso_providers: [],
-          actions: [
-            { name: "submit", kind: "submit", primary: true },
-            { name: "register", kind: "navigate", primary: false },
-          ],
-        },
-        { name: "done", actions: [] },
-      ],
-    };
-
-    expect(normalizeFlowBody(body)).toEqual({
-      name: "login",
-      steps: [
-        {
-          name: "identifier",
-          actions: [
-            { name: "submit", kind: "submit", primary: true },
-            { name: "register", kind: "navigate" },
-          ],
-        },
-        { name: "done" },
-      ],
-    });
-    expect(body.steps[0]?.actions[1]).toHaveProperty("primary", false);
-  });
-
-  it("keeps step values that are not the default", () => {
-    const step = { name: "identifier", fields: ["email"], sso_providers: ["google"] };
-
-    expect(normalizeFlowBody({ steps: [step] })).toEqual({ steps: [step] });
-  });
-
-  it("matches the defaults declared by the flow-definition meta-schema", () => {
-    const defs = metaSchema("flow-definition.json").$defs as Record<
-      string,
-      { properties: Record<string, { default?: unknown }> }
-    >;
-
-    expect(declaredDefaults(defs.FlowDefinitionStep?.properties)).toEqual(FLOW_STEP_DEFAULTS);
-    expect(declaredDefaults(defs.StepAction?.properties)).toEqual(STEP_ACTION_DEFAULTS);
-  });
-});
 
 describe("normalizeConnectionBody", () => {
   const authored = {

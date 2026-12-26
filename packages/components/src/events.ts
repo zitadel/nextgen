@@ -13,11 +13,11 @@ export type { SessionChange, SessionChangeDetail } from "./session/broadcast.js"
  * {@link SessionChangeDetail}.
  */
 export const DISPATCHED_EVENTS = [
-  "zitadel-flow-complete",
-  "zitadel-flow-error",
-  "zitadel-flow-input",
-  "zitadel-flow-redirect",
-  "zitadel-flow-step",
+  "zitadel-login-complete",
+  "zitadel-login-error",
+  "zitadel-login-input",
+  "zitadel-login-redirect",
+  "zitadel-login-step",
   "zitadel-session-error",
   "zitadel-signout",
 ] as const;

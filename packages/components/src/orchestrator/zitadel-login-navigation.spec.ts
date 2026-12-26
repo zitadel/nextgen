@@ -1,35 +1,36 @@
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
-import type { CreateFlow201, CreateFlowBodyPurpose } from "@zitadel/api/generated/model";
-import { clearBranding, PASSWORD_FIELD, setupMockHandlers } from "@zitadel/api-mock";
+import { applySignInSettings, clearSignInSettings, setupMockHandlers } from "@zitadel/api-mock";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import "./zitadel-login.js";
 import type { ZlAlert } from "../atoms/zl-alert.js";
 import type { ZlField } from "../atoms/zl-field.js";
+import { PASSWORD_FIELD } from "./sign-in-driver.js";
+import type { LoginPurpose, LoginStep } from "./step.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
 
 const server = setupServer();
 let mock = setupMockHandlers();
 let element: ZitadelLogin;
-let steps: CreateFlow201["step"][];
+let steps: LoginStep[];
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 
 beforeEach(() => {
   _resetConfigForTesting();
-  clearBranding();
+  clearSignInSettings();
   mock = setupMockHandlers({ accounts: ["known@example.com"] });
   server.resetHandlers(...mock.handlers);
   steps = [];
   element = document.createElement("zitadel-login");
   element.project = configureZitadel({
-    proxyPath: "https://flow.test.invalid",
+    proxyPath: "https://sign-in.test.invalid",
     projectId: "demo-project",
   });
-  element.addEventListener("zitadel-flow-step", (event) => {
-    steps.push((event as CustomEvent<{ step: CreateFlow201["step"] }>).detail.step);
+  element.addEventListener("zitadel-login-step", (event) => {
+    steps.push((event as CustomEvent<{ step: LoginStep }>).detail.step);
   });
 });
 
@@ -56,7 +57,7 @@ async function transition(action: () => void): Promise<void> {
   expect(element.getAttribute("aria-busy")).toBe("false");
 }
 
-async function mount(purpose: CreateFlowBodyPurpose = "login"): Promise<void> {
+async function mount(purpose: LoginPurpose = "login"): Promise<void> {
   element.purpose = purpose;
   await transition(() => document.body.appendChild(element));
 }
@@ -74,7 +75,7 @@ function clickLink(action: "register" | "sign_in"): void {
   );
   link!.click();
   // Even a click ignored while busy must not follow href="#" and add a
-  // browser-history entry outside the flow's own back-navigation sentinel.
+  // browser-history entry outside the login's own back-navigation sentinel.
   expect(click?.defaultPrevented).toBe(true);
 }
 
@@ -92,6 +93,14 @@ function submitForm(): void {
   root()
     .querySelector("form")!
     .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+}
+
+/** Fills both pages of a sign-up with an email that has an account. */
+async function signUpWithTakenEmail(): Promise<void> {
+  enter("email", "known@example.com");
+  await transition(submitForm);
+  enter(PASSWORD_FIELD, "correct-horse-battery-staple");
+  await transition(submitForm);
 }
 
 function expectEntry(purpose: "login" | "register"): void {
@@ -123,12 +132,12 @@ describe("<zitadel-login> purpose navigation", () => {
       await mount(initial);
       expectEntry(initial);
       expectNoBanner();
-      const actions: string[] = [];
+      const calls = [initial === "login" ? "createSignIn" : "createSignUp"];
       let purpose = initial;
 
       for (let i = 0; i < 6; i++) {
         const action = purpose === "login" ? "register" : "sign_in";
-        actions.push(action);
+        calls.push(action === "register" ? "createSignUp" : "createSignIn");
         // Empty required fields must not prevent explicit navigation.
         await transition(() => clickLink(action));
         purpose = purpose === "login" ? "register" : "login";
@@ -137,12 +146,7 @@ describe("<zitadel-login> purpose navigation", () => {
         expect(root().querySelector("zl-field[invalid]")).toBeNull();
       }
 
-      expect(mock.getCaptured().filter((request) => request.kind === "createFlow")).toHaveLength(1);
-      expect(
-        mock
-          .getCaptured()
-          .flatMap((request) => (request.kind === "submitFlowStep" ? [request.body.action] : [])),
-      ).toEqual(actions);
+      expect(mock.getCaptured().map(({ kind }) => kind)).toEqual(calls);
     },
   );
 
@@ -152,7 +156,7 @@ describe("<zitadel-login> purpose navigation", () => {
     const pending = new Promise<void>((resolve) => {
       release = resolve;
     });
-    mock.delayNextSubmitUntil(pending);
+    mock.delayNextSignInCallUntil(pending);
 
     try {
       clickLink("register");
@@ -169,9 +173,7 @@ describe("<zitadel-login> purpose navigation", () => {
 
     expectEntry("register");
     expectNoBanner();
-    expect(mock.getCaptured().filter((request) => request.kind === "submitFlowStep")).toHaveLength(
-      1,
-    );
+    expect(mock.getCaptured().map(({ kind }) => kind)).toEqual(["createSignIn", "createSignUp"]);
   });
 
   it("clears validation errors when the visitor chooses another purpose", async () => {
@@ -191,7 +193,8 @@ describe("<zitadel-login> purpose navigation", () => {
   });
 
   it("does not carry a failed sign-in banner across explicit purpose switches", async () => {
-    element.resumeFlowId = mock.returnFromProvider({
+    applySignInSettings({ providers: [{ slug: "google", name: "Google" }] });
+    element.resumeAttemptId = mock.returnFromProvider({
       provider: "google",
       email: "known@example.com",
       error: "access_denied",
@@ -208,51 +211,46 @@ describe("<zitadel-login> purpose navigation", () => {
     expectNoBanner();
   });
 
-  it("explains an unknown email switching to sign-up, then retires the notice on manual navigation", async () => {
+  it("keeps the typed login name when the visitor goes to the sign-up and back", async () => {
     await mount();
     enter("email", "new@example.com");
-    await transition(submitForm);
+    await transition(() => clickLink("register"));
     expectEntry("register");
-    expect(steps.at(-1)?.notice).toBe("notice.user_not_found");
-    const notice = root().querySelector<ZlAlert>("zl-alert[data-zl-step-message]");
-    expect(notice?.severity).toBe("info");
-    expect(notice?.textContent).toContain("We couldn't find an account for that email");
-    expect(root().querySelector("zl-alert[data-zl-step-error]")).toBeNull();
+    expect(root().querySelector<ZlField>('zl-field[name="email"]')?.value).toBe("new@example.com");
 
     enter("email", "corrected@example.com");
-    await element.updateComplete;
-    expect(root().querySelector("zl-alert[data-zl-step-message]")).toBe(notice);
     await transition(() => clickLink("sign_in"));
     expectEntry("login");
-    expectNoBanner();
     expect(root().querySelector<ZlField>('zl-field[name="email"]')?.value).toBe(
       "corrected@example.com",
     );
+  });
+
+  it("goes back to the sign-in and says so when nobody can sign up", async () => {
+    await mount();
+    applySignInSettings({ signUpOpen: false });
+
     await transition(() => clickLink("register"));
-    expectEntry("register");
-    expectNoBanner();
+
+    expect(steps.at(-1)).toMatchObject({ name: "identifier", error: "error.sign_up_closed" });
+    expect(root().querySelector("zl-alert[data-zl-step-error]")?.textContent?.trim()).toBeTruthy();
+    // The link that led here is gone.
+    expect(root().querySelector('a[data-action="register"]')).toBeNull();
   });
 
   it("shows no notice in any language when the host sets its English text to an empty string", async () => {
-    element.locales = { en: { "notice.user_not_found": "" } };
+    element.locales = { en: { "notice.user_already_exists": "" } };
     element.lang = "de";
-    await mount();
-    enter("email", "new@example.com");
-    await transition(submitForm);
-    expect(steps.at(-1)).toMatchObject({
-      name: "register",
-      purpose: "register",
-      notice: "notice.user_not_found",
-    });
+    await mount("register");
+    await signUpWithTakenEmail();
+
+    expect(steps.at(-1)?.notice).toBe("notice.user_already_exists");
     expect(root().querySelector("zl-alert[data-zl-step-message]")).toBeNull();
   });
 
   it("explains an existing email switching to sign-in, then clears the notice on the next step", async () => {
     await mount("register");
-    enter("email", "known@example.com");
-    enter("given_name", "Known");
-    enter("family_name", "User");
-    await transition(submitForm);
+    await signUpWithTakenEmail();
 
     expect(steps.at(-1)).toMatchObject({
       name: "password",

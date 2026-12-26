@@ -1,8 +1,7 @@
 # The documents of the project's .zitadel/ directory, as the zitadel CLI
 # deploys them. Any document can also be written with jsonencode().
 resource "zitadel_release" "shop" {
-  schemas          = [file("${path.module}/.zitadel/schemas/human-user.json")]
-  flow_definitions = [file("${path.module}/.zitadel/flows/default-login.json")]
+  schemas = [file("${path.module}/.zitadel/schemas/human-user.json")]
 
   connections = [jsonencode({
     slug         = "google"

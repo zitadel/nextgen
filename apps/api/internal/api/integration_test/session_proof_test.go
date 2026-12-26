@@ -7,16 +7,15 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
 // A step-up sign-in runs against an existing session and inherits its verified
-// factors, so both entry points that accept a session_id require that
-// session's own token. A session id alone, or with another session's token, is
-// refused before any attempt or flow is linked to the session.
+// factors, so a caller that names a session_id also sends that session's own
+// token. A session id alone, or with another session's token, is refused before
+// any attempt is linked to the session. A sign-in takes no session_id at all.
 func TestStepUpRequiresSessionProof(t *testing.T) {
 	project, _ := attemptProject(t)
 	client := attemptClient(t, project)
@@ -35,10 +34,10 @@ func TestStepUpRequiresSessionProof(t *testing.T) {
 		return resp
 	}
 
-	t.Run("auth attempt: session id alone is refused", func(t *testing.T) {
+	t.Run("session id alone is refused", func(t *testing.T) {
 		requireAttemptRefused(t, createAttempt(t, own.Session.SessionID, nil))
 	})
-	t.Run("auth attempt: the session's own token links the attempt", func(t *testing.T) {
+	t.Run("the session's own token links the attempt", func(t *testing.T) {
 		resp := createAttempt(t, own.Session.SessionID, &own.SessionToken)
 		require.IsType(t, &api.AuthAttemptResponse{}, resp, helpers.MustMarshal(t, resp))
 		linked, ok := resp.(*api.AuthAttemptResponse).SessionID.Get()
@@ -46,39 +45,6 @@ func TestStepUpRequiresSessionProof(t *testing.T) {
 		assert.Equal(t, own.Session.SessionID, linked)
 	})
 
-	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		FlowDefinition: combinedPasswordFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)),
-	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
-
-	deployPrimary(t, project.ID)
-	startFlow := func(t *testing.T, sessionID string, token *string) api.CreateFlowRes {
-		t.Helper()
-		req := &api.CreateFlowRequest{
-			Purpose:   api.CreateFlowRequestPurposeLogin,
-			SessionID: api.NewOptString(sessionID),
-		}
-		if token != nil {
-			req.SessionToken = api.NewOptSessionProofToken(api.SessionProofToken(*token))
-		}
-		resp, err := client.CreateFlow(t.Context(), req, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
-		require.NoError(t, err)
-		return resp
-	}
-
-	t.Run("flow: session id alone is refused", func(t *testing.T) {
-		// createFlow declares its 400 explicitly, so the refusal decodes as
-		// CreateFlowBadRequest (ErrorDetails) rather than the default error union.
-		resp := startFlow(t, string(own.Session.SessionID), nil)
-		refused, ok := resp.(*api.CreateFlowBadRequest)
-		require.True(t, ok, "expected a refusal, got %s", helpers.MustMarshal(t, resp))
-		require.Equal(t, api.ErrorCode("req.invalid"), api.ErrorCode(refused.Type), helpers.MustMarshal(t, refused))
-	})
-	t.Run("flow: the session's own token starts the flow", func(t *testing.T) {
-		resp := startFlow(t, string(own.Session.SessionID), &own.SessionToken)
-		require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
-	})
 }
 
 // newAnonymousSession creates a building session over HTTP, so its

@@ -62,7 +62,6 @@ type ReleaseService interface {
 type releaseService struct {
 	v2Pool   *DB
 	schemas  *SchemaService
-	flows    *flowDefinitionService
 	branding *BrandingService
 	idps     *idpConnectionService
 	// applications writes the applications a release declares.
@@ -74,13 +73,11 @@ type releaseService struct {
 	builtinBases domain.BuiltinSchemaBases
 }
 
-// NewReleaseService wires Build's kind writers. flows, idps and applications
-// are the concretes from NewFlowDefinitionService, NewIDPConnectionService and
-// NewApplicationService.
+// NewReleaseService wires Build's kind writers. idps and applications are the
+// concretes from NewIDPConnectionService and NewApplicationService.
 func NewReleaseService(
 	v2Pool *DB,
 	schemas *SchemaService,
-	flows *flowDefinitionService,
 	branding *BrandingService,
 	idps *idpConnectionService,
 	applications *applicationService,
@@ -91,7 +88,6 @@ func NewReleaseService(
 	return &releaseService{
 		v2Pool:       v2Pool,
 		schemas:      schemas,
-		flows:        flows,
 		branding:     branding,
 		idps:         idps,
 		applications: applications,
@@ -362,13 +358,6 @@ func (s *releaseService) loadContent(ctx context.Context, projectID string, requ
 				return content, mapRevisionLookupError(err, pointer)
 			}
 			content.Schemas = append(content.Schemas, schema)
-
-		case domain.ReleasePointerKindFlowDefinition:
-			definition, err := stmts.GetFlowDefinitionByID(ctx, projectID, pointer.RevisionID)
-			if err != nil {
-				return content, mapRevisionLookupError(err, pointer)
-			}
-			content.FlowDefinitions = append(content.FlowDefinitions, definition)
 
 		case domain.ReleasePointerKindIDP:
 			connection, err := stmts.GetIDPConnectionRevision(ctx, projectID, pointer.RevisionID)

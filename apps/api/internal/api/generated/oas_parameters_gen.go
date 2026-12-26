@@ -1481,142 +1481,6 @@ func decodeCreateDeploymentParams(args [1]string, argsEscaped bool, r *http.Requ
 	return params, nil
 }
 
-// CreateFlowParams is parameters of createFlow operation.
-type CreateFlowParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// Standard browser `Origin` header. Selects the deployment that serves this attempt: matched against
-	// the project's origin patterns and live previews, then against the deployment that origin serves.
-	// Browsers send it automatically; no client action is required. Absent when the caller is not a
-	// browser.
-	Origin OptURI `json:",omitempty,omitzero"`
-}
-
-func unpackCreateFlowParams(packed middleware.Parameters) (params CreateFlowParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "project_id",
-			In:   "path",
-		}
-		params.ProjectID = packed[key].(ProjectID)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "Origin",
-			In:   "header",
-		}
-		if v, ok := packed[key]; ok {
-			params.Origin = v.(OptURI)
-		}
-	}
-	return params
-}
-
-func decodeCreateFlowParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateFlowParams, _ error) {
-	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: project_id.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "project_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				var paramsDotProjectIDVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotProjectIDVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.ProjectID = ProjectID(paramsDotProjectIDVal)
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.ProjectID.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "project_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode header: Origin.
-	if err := func() error {
-		cfg := uri.HeaderParameterDecodingConfig{
-			Name:    "Origin",
-			Explode: false,
-		}
-		if err := h.HasParam(cfg); err == nil {
-			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOriginVal url.URL
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToURL(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotOriginVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Origin.SetTo(paramsDotOriginVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "Origin",
-			In:   "header",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
 // CreateInvitationParams is parameters of createInvitation operation.
 type CreateInvitationParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -2100,29 +1964,28 @@ func decodeCreatePlatformAuthAttemptHandoffParams(args [1]string, argsEscaped bo
 	return params, nil
 }
 
-// CreatePlatformFlowParams is parameters of createPlatformFlow operation.
-type CreatePlatformFlowParams struct {
-	// Standard browser `Origin` header. Selects the deployment that serves this attempt: matched against
-	// the project's origin patterns and live previews, then against the deployment that origin serves.
-	// Browsers send it automatically; no client action is required. Absent when the caller is not a
-	// browser.
-	Origin OptURI `json:",omitempty,omitzero"`
+// CreatePlatformSignInParams is parameters of createPlatformSignIn operation.
+type CreatePlatformSignInParams struct {
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }
 
-func unpackCreatePlatformFlowParams(packed middleware.Parameters) (params CreatePlatformFlowParams) {
+func unpackCreatePlatformSignInParams(packed middleware.Parameters) (params CreatePlatformSignInParams) {
 	{
 		key := middleware.ParameterKey{
 			Name: "Origin",
 			In:   "header",
 		}
 		if v, ok := packed[key]; ok {
-			params.Origin = v.(OptURI)
+			params.Origin = v.(OptString)
 		}
 	}
 	return params
 }
 
-func decodeCreatePlatformFlowParams(args [0]string, argsEscaped bool, r *http.Request) (params CreatePlatformFlowParams, _ error) {
+func decodeCreatePlatformSignInParams(args [0]string, argsEscaped bool, r *http.Request) (params CreatePlatformSignInParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
 	// Decode header: Origin.
 	if err := func() error {
@@ -2132,14 +1995,14 @@ func decodeCreatePlatformFlowParams(args [0]string, argsEscaped bool, r *http.Re
 		}
 		if err := h.HasParam(cfg); err == nil {
 			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOriginVal url.URL
+				var paramsDotOriginVal string
 				if err := func() error {
 					val, err := d.DecodeValue()
 					if err != nil {
 						return err
 					}
 
-					c, err := conv.ToURL(val)
+					c, err := conv.ToString(val)
 					if err != nil {
 						return err
 					}
@@ -2152,6 +2015,125 @@ func decodeCreatePlatformFlowParams(args [0]string, argsEscaped bool, r *http.Re
 				params.Origin.SetTo(paramsDotOriginVal)
 				return nil
 			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     512,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Origin",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// CreatePlatformSignUpParams is parameters of createPlatformSignUp operation.
+type CreatePlatformSignUpParams struct {
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
+}
+
+func unpackCreatePlatformSignUpParams(packed middleware.Parameters) (params CreatePlatformSignUpParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "Origin",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeCreatePlatformSignUpParams(args [0]string, argsEscaped bool, r *http.Request) (params CreatePlatformSignUpParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode header: Origin.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     512,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
 				return err
 			}
 		}
@@ -2843,6 +2825,10 @@ type CreateSignInParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }
 
 func unpackCreateSignInParams(packed middleware.Parameters) (params CreateSignInParams) {
@@ -2853,10 +2839,20 @@ func unpackCreateSignInParams(packed middleware.Parameters) (params CreateSignIn
 		}
 		params.ProjectID = packed[key].(ProjectID)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Origin",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptString)
+		}
+	}
 	return params
 }
 
 func decodeCreateSignInParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateSignInParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
 	// Decode path: project_id.
 	if err := func() error {
 		param := args[0]
@@ -2917,6 +2913,72 @@ func decodeCreateSignInParams(args [1]string, argsEscaped bool, r *http.Request)
 			Err:  err,
 		}
 	}
+	// Decode header: Origin.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     512,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Origin",
+			In:   "header",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
@@ -2925,6 +2987,10 @@ type CreateSignUpParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }
 
 func unpackCreateSignUpParams(packed middleware.Parameters) (params CreateSignUpParams) {
@@ -2935,10 +3001,20 @@ func unpackCreateSignUpParams(packed middleware.Parameters) (params CreateSignUp
 		}
 		params.ProjectID = packed[key].(ProjectID)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Origin",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptString)
+		}
+	}
 	return params
 }
 
 func decodeCreateSignUpParams(args [1]string, argsEscaped bool, r *http.Request) (params CreateSignUpParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
 	// Decode path: project_id.
 	if err := func() error {
 		param := args[0]
@@ -2996,6 +3072,72 @@ func decodeCreateSignUpParams(args [1]string, argsEscaped bool, r *http.Request)
 		return params, &ogenerrors.DecodeParamError{
 			Name: "project_id",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode header: Origin.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     512,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Origin",
+			In:   "header",
 			Err:  err,
 		}
 	}
@@ -7781,281 +7923,6 @@ func decodeGetEventParams(args [2]string, argsEscaped bool, r *http.Request) (pa
 	return params, nil
 }
 
-// GetFlowDefinitionParams is parameters of getFlowDefinition operation.
-type GetFlowDefinitionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// The `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns.
-	FlowDefinitionID string
-}
-
-func unpackGetFlowDefinitionParams(packed middleware.Parameters) (params GetFlowDefinitionParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "project_id",
-			In:   "path",
-		}
-		params.ProjectID = packed[key].(ProjectID)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "flow_definition_id",
-			In:   "path",
-		}
-		params.FlowDefinitionID = packed[key].(string)
-	}
-	return params
-}
-
-func decodeGetFlowDefinitionParams(args [2]string, argsEscaped bool, r *http.Request) (params GetFlowDefinitionParams, _ error) {
-	// Decode path: project_id.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "project_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				var paramsDotProjectIDVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotProjectIDVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.ProjectID = ProjectID(paramsDotProjectIDVal)
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.ProjectID.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "project_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode path: flow_definition_id.
-	if err := func() error {
-		param := args[1]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "flow_definition_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.FlowDefinitionID = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "flow_definition_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// GetFlowStepParams is parameters of getFlowStep operation.
-type GetFlowStepParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
-	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
-	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
-	// response.
-	FlowID string
-}
-
-func unpackGetFlowStepParams(packed middleware.Parameters) (params GetFlowStepParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "project_id",
-			In:   "path",
-		}
-		params.ProjectID = packed[key].(ProjectID)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "flow_id",
-			In:   "path",
-		}
-		params.FlowID = packed[key].(string)
-	}
-	return params
-}
-
-func decodeGetFlowStepParams(args [2]string, argsEscaped bool, r *http.Request) (params GetFlowStepParams, _ error) {
-	// Decode path: project_id.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "project_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				var paramsDotProjectIDVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotProjectIDVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.ProjectID = ProjectID(paramsDotProjectIDVal)
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.ProjectID.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "project_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode path: flow_id.
-	if err := func() error {
-		param := args[1]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "flow_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.FlowID = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "flow_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
 // GetInvitationParams is parameters of getInvitation operation.
 type GetInvitationParams struct {
 	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
@@ -9408,141 +9275,6 @@ func decodeGetPlatformEventParams(args [1]string, argsEscaped bool, r *http.Requ
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "event_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// GetPlatformFlowDefinitionParams is parameters of getPlatformFlowDefinition operation.
-type GetPlatformFlowDefinitionParams struct {
-	// The `id` that `publishFlowDefinition` (`POST /flow_definitions`) returns.
-	FlowDefinitionID string
-}
-
-func unpackGetPlatformFlowDefinitionParams(packed middleware.Parameters) (params GetPlatformFlowDefinitionParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "flow_definition_id",
-			In:   "path",
-		}
-		params.FlowDefinitionID = packed[key].(string)
-	}
-	return params
-}
-
-func decodeGetPlatformFlowDefinitionParams(args [1]string, argsEscaped bool, r *http.Request) (params GetPlatformFlowDefinitionParams, _ error) {
-	// Decode path: flow_definition_id.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "flow_definition_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.FlowDefinitionID = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "flow_definition_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// GetPlatformFlowStepParams is parameters of getPlatformFlowStep operation.
-type GetPlatformFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
-	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
-	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
-	// response.
-	FlowID string
-}
-
-func unpackGetPlatformFlowStepParams(packed middleware.Parameters) (params GetPlatformFlowStepParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "flow_id",
-			In:   "path",
-		}
-		params.FlowID = packed[key].(string)
-	}
-	return params
-}
-
-func decodeGetPlatformFlowStepParams(args [1]string, argsEscaped bool, r *http.Request) (params GetPlatformFlowStepParams, _ error) {
-	// Decode path: flow_id.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "flow_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.FlowID = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "flow_id",
 			In:   "path",
 			Err:  err,
 		}
@@ -14098,8 +13830,6 @@ type ListEventsParams struct {
 	ClientID OptString `json:",omitempty,omitzero"`
 	// Only events of this session ID.
 	SessionID OptString `json:",omitempty,omitzero"`
-	// Only events of this login flow ID.
-	FlowID OptString `json:",omitempty,omitzero"`
 	// Only events of this chain: the requests that one sign-in, invitation or project claim took, whoever
 	// sent them. Read the ID from the `correlation_id` of an event in the chain. Events recorded by a
 	// server version before this filter existed are not matched; they leave the list as retention removes
@@ -14200,15 +13930,6 @@ func unpackListEventsParams(packed middleware.Parameters) (params ListEventsPara
 		}
 		if v, ok := packed[key]; ok {
 			params.SessionID = v.(OptString)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "flow_id",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.FlowID = v.(OptString)
 		}
 	}
 	{
@@ -14663,47 +14384,6 @@ func decodeListEventsParams(args [1]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "session_id",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: flow_id.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "flow_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotFlowIDVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotFlowIDVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.FlowID.SetTo(paramsDotFlowIDVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "flow_id",
 			In:   "query",
 			Err:  err,
 		}
@@ -15335,531 +15015,6 @@ func decodeListEventsParams(args [1]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "limit",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// ListFlowDefinitionsParams is parameters of listFlowDefinitions operation.
-type ListFlowDefinitionsParams struct {
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// Only flow definitions with this purpose, for example `login`.
-	Purpose OptListFlowDefinitionsPurpose `json:",omitempty,omitzero"`
-	// The flow name to filter by. Every revision of a flow shares its `name`, so the result is that flow's
-	// revisions, newest by creation time first.
-	Name OptString `json:",omitempty,omitzero"`
-	// Which revisions to return. Every revision of a flow shares its `name`, so publishing a definition
-	// under an existing `name` adds a new revision.
-	//
-	// `all` (the default) returns every revision: the full history an export, an audit or a GitOps diff
-	// needs. `latest` returns the newest revision of each `name`, which is one entry per flow.
-	//
-	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
-	Revisions OptListFlowDefinitionsRevisions `json:",omitempty,omitzero"`
-	// Related entities to embed on each returned flow definition.
-	Expand []FlowDefinitionExpand `json:",omitempty"`
-}
-
-func unpackListFlowDefinitionsParams(packed middleware.Parameters) (params ListFlowDefinitionsParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "limit",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Limit = v.(OptLimit)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "page_token",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.PageToken = v.(OptPageToken)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "project_id",
-			In:   "path",
-		}
-		params.ProjectID = packed[key].(ProjectID)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "purpose",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Purpose = v.(OptListFlowDefinitionsPurpose)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "name",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Name = v.(OptString)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "revisions",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Revisions = v.(OptListFlowDefinitionsRevisions)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "expand",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Expand = v.([]FlowDefinitionExpand)
-		}
-	}
-	return params
-}
-
-func decodeListFlowDefinitionsParams(args [1]string, argsEscaped bool, r *http.Request) (params ListFlowDefinitionsParams, _ error) {
-	q := uri.NewQueryDecoder(r.URL.Query())
-	// Set default value for query: limit.
-	{
-		val := int(20)
-		params.Limit.SetTo(Limit(val))
-	}
-	// Decode query: limit.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotLimitVal Limit
-				if err := func() error {
-					var paramsDotLimitValVal int
-					if err := func() error {
-						val, err := d.DecodeValue()
-						if err != nil {
-							return err
-						}
-
-						c, err := conv.ToInt(val)
-						if err != nil {
-							return err
-						}
-
-						paramsDotLimitValVal = c
-						return nil
-					}(); err != nil {
-						return err
-					}
-					paramsDotLimitVal = Limit(paramsDotLimitValVal)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Limit.SetTo(paramsDotLimitVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Limit.Get(); ok {
-					if err := func() error {
-						if err := value.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "limit",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: page_token.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "page_token",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotPageTokenVal PageToken
-				if err := func() error {
-					var paramsDotPageTokenValVal string
-					if err := func() error {
-						val, err := d.DecodeValue()
-						if err != nil {
-							return err
-						}
-
-						c, err := conv.ToString(val)
-						if err != nil {
-							return err
-						}
-
-						paramsDotPageTokenValVal = c
-						return nil
-					}(); err != nil {
-						return err
-					}
-					paramsDotPageTokenVal = PageToken(paramsDotPageTokenValVal)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.PageToken.SetTo(paramsDotPageTokenVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "page_token",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode path: project_id.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "project_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				var paramsDotProjectIDVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotProjectIDVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.ProjectID = ProjectID(paramsDotProjectIDVal)
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.ProjectID.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "project_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode query: purpose.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "purpose",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotPurposeVal ListFlowDefinitionsPurpose
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotPurposeVal = ListFlowDefinitionsPurpose(c)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Purpose.SetTo(paramsDotPurposeVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Purpose.Get(); ok {
-					if err := func() error {
-						if err := value.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "purpose",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: name.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "name",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotNameVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotNameVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Name.SetTo(paramsDotNameVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Name.Get(); ok {
-					if err := func() error {
-						if err := (validate.String{
-							MinLength:     0,
-							MinLengthSet:  false,
-							MaxLength:     0,
-							MaxLengthSet:  false,
-							Email:         false,
-							Hostname:      false,
-							Regex:         regexMap["^[a-z][a-z0-9-]*$"],
-							MinNumeric:    0,
-							MinNumericSet: false,
-							MaxNumeric:    0,
-							MaxNumericSet: false,
-						}).Validate(string(value)); err != nil {
-							return errors.Wrap(err, "string")
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "name",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Set default value for query: revisions.
-	{
-		val := ListFlowDefinitionsRevisions("all")
-		params.Revisions.SetTo(val)
-	}
-	// Decode query: revisions.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "revisions",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotRevisionsVal ListFlowDefinitionsRevisions
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotRevisionsVal = ListFlowDefinitionsRevisions(c)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Revisions.SetTo(paramsDotRevisionsVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Revisions.Get(); ok {
-					if err := func() error {
-						if err := value.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "revisions",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: expand.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "expand",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				params.Expand = nil
-				return d.DecodeArray(func(d uri.Decoder) error {
-					var paramsDotExpandVal FlowDefinitionExpand
-					if err := func() error {
-						val, err := d.DecodeValue()
-						if err != nil {
-							return err
-						}
-
-						c, err := conv.ToString(val)
-						if err != nil {
-							return err
-						}
-
-						paramsDotExpandVal = FlowDefinitionExpand(c)
-						return nil
-					}(); err != nil {
-						return err
-					}
-					params.Expand = append(params.Expand, paramsDotExpandVal)
-					return nil
-				})
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				var failures []validate.FieldError
-				for i, elem := range params.Expand {
-					if err := func() error {
-						if err := elem.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						failures = append(failures, validate.FieldError{
-							Name:  fmt.Sprintf("[%d]", i),
-							Error: err,
-						})
-					}
-				}
-				if len(failures) > 0 {
-					return &validate.Error{Fields: failures}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "expand",
 			In:   "query",
 			Err:  err,
 		}
@@ -19561,8 +18716,6 @@ type ListPlatformEventsParams struct {
 	ClientID OptString `json:",omitempty,omitzero"`
 	// Only events of this session ID.
 	SessionID OptString `json:",omitempty,omitzero"`
-	// Only events of this login flow ID.
-	FlowID OptString `json:",omitempty,omitzero"`
 	// Only events of this chain: the requests that one sign-in, invitation or project claim took, whoever
 	// sent them. Read the ID from the `correlation_id` of an event in the chain. Events recorded by a
 	// server version before this filter existed are not matched; they leave the list as retention removes
@@ -19656,15 +18809,6 @@ func unpackListPlatformEventsParams(packed middleware.Parameters) (params ListPl
 		}
 		if v, ok := packed[key]; ok {
 			params.SessionID = v.(OptString)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "flow_id",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.FlowID = v.(OptString)
 		}
 	}
 	{
@@ -20059,47 +19203,6 @@ func decodeListPlatformEventsParams(args [0]string, argsEscaped bool, r *http.Re
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "session_id",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: flow_id.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "flow_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotFlowIDVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotFlowIDVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.FlowID.SetTo(paramsDotFlowIDVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "flow_id",
 			In:   "query",
 			Err:  err,
 		}
@@ -20731,461 +19834,6 @@ func decodeListPlatformEventsParams(args [0]string, argsEscaped bool, r *http.Re
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "limit",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// ListPlatformFlowDefinitionsParams is parameters of listPlatformFlowDefinitions operation.
-type ListPlatformFlowDefinitionsParams struct {
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// Only flow definitions with this purpose, for example `login`.
-	Purpose OptListPlatformFlowDefinitionsPurpose `json:",omitempty,omitzero"`
-	// The flow name to filter by. Every revision of a flow shares its `name`, so the result is that flow's
-	// revisions, newest by creation time first.
-	Name OptString `json:",omitempty,omitzero"`
-	// Which revisions to return. Every revision of a flow shares its `name`, so publishing a definition
-	// under an existing `name` adds a new revision.
-	//
-	// `all` (the default) returns every revision: the full history an export, an audit or a GitOps diff
-	// needs. `latest` returns the newest revision of each `name`, which is one entry per flow.
-	//
-	// A `page_token` is bound to the mode it was issued in and is rejected by the other.
-	Revisions OptListPlatformFlowDefinitionsRevisions `json:",omitempty,omitzero"`
-	// Related entities to embed on each returned flow definition.
-	Expand []FlowDefinitionExpand `json:",omitempty"`
-}
-
-func unpackListPlatformFlowDefinitionsParams(packed middleware.Parameters) (params ListPlatformFlowDefinitionsParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "limit",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Limit = v.(OptLimit)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "page_token",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.PageToken = v.(OptPageToken)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "purpose",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Purpose = v.(OptListPlatformFlowDefinitionsPurpose)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "name",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Name = v.(OptString)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "revisions",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Revisions = v.(OptListPlatformFlowDefinitionsRevisions)
-		}
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "expand",
-			In:   "query",
-		}
-		if v, ok := packed[key]; ok {
-			params.Expand = v.([]FlowDefinitionExpand)
-		}
-	}
-	return params
-}
-
-func decodeListPlatformFlowDefinitionsParams(args [0]string, argsEscaped bool, r *http.Request) (params ListPlatformFlowDefinitionsParams, _ error) {
-	q := uri.NewQueryDecoder(r.URL.Query())
-	// Set default value for query: limit.
-	{
-		val := int(20)
-		params.Limit.SetTo(Limit(val))
-	}
-	// Decode query: limit.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotLimitVal Limit
-				if err := func() error {
-					var paramsDotLimitValVal int
-					if err := func() error {
-						val, err := d.DecodeValue()
-						if err != nil {
-							return err
-						}
-
-						c, err := conv.ToInt(val)
-						if err != nil {
-							return err
-						}
-
-						paramsDotLimitValVal = c
-						return nil
-					}(); err != nil {
-						return err
-					}
-					paramsDotLimitVal = Limit(paramsDotLimitValVal)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Limit.SetTo(paramsDotLimitVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Limit.Get(); ok {
-					if err := func() error {
-						if err := value.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "limit",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: page_token.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "page_token",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotPageTokenVal PageToken
-				if err := func() error {
-					var paramsDotPageTokenValVal string
-					if err := func() error {
-						val, err := d.DecodeValue()
-						if err != nil {
-							return err
-						}
-
-						c, err := conv.ToString(val)
-						if err != nil {
-							return err
-						}
-
-						paramsDotPageTokenValVal = c
-						return nil
-					}(); err != nil {
-						return err
-					}
-					paramsDotPageTokenVal = PageToken(paramsDotPageTokenValVal)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.PageToken.SetTo(paramsDotPageTokenVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "page_token",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: purpose.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "purpose",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotPurposeVal ListPlatformFlowDefinitionsPurpose
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotPurposeVal = ListPlatformFlowDefinitionsPurpose(c)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Purpose.SetTo(paramsDotPurposeVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Purpose.Get(); ok {
-					if err := func() error {
-						if err := value.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "purpose",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: name.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "name",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotNameVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotNameVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Name.SetTo(paramsDotNameVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Name.Get(); ok {
-					if err := func() error {
-						if err := (validate.String{
-							MinLength:     0,
-							MinLengthSet:  false,
-							MaxLength:     0,
-							MaxLengthSet:  false,
-							Email:         false,
-							Hostname:      false,
-							Regex:         regexMap["^[a-z][a-z0-9-]*$"],
-							MinNumeric:    0,
-							MinNumericSet: false,
-							MaxNumeric:    0,
-							MaxNumericSet: false,
-						}).Validate(string(value)); err != nil {
-							return errors.Wrap(err, "string")
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "name",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Set default value for query: revisions.
-	{
-		val := ListPlatformFlowDefinitionsRevisions("all")
-		params.Revisions.SetTo(val)
-	}
-	// Decode query: revisions.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "revisions",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotRevisionsVal ListPlatformFlowDefinitionsRevisions
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotRevisionsVal = ListPlatformFlowDefinitionsRevisions(c)
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Revisions.SetTo(paramsDotRevisionsVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if value, ok := params.Revisions.Get(); ok {
-					if err := func() error {
-						if err := value.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						return err
-					}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "revisions",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	// Decode query: expand.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "expand",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				params.Expand = nil
-				return d.DecodeArray(func(d uri.Decoder) error {
-					var paramsDotExpandVal FlowDefinitionExpand
-					if err := func() error {
-						val, err := d.DecodeValue()
-						if err != nil {
-							return err
-						}
-
-						c, err := conv.ToString(val)
-						if err != nil {
-							return err
-						}
-
-						paramsDotExpandVal = FlowDefinitionExpand(c)
-						return nil
-					}(); err != nil {
-						return err
-					}
-					params.Expand = append(params.Expand, paramsDotExpandVal)
-					return nil
-				})
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				var failures []validate.FieldError
-				for i, elem := range params.Expand {
-					if err := func() error {
-						if err := elem.Validate(); err != nil {
-							return err
-						}
-						return nil
-					}(); err != nil {
-						failures = append(failures, validate.FieldError{
-							Name:  fmt.Sprintf("[%d]", i),
-							Error: err,
-						})
-					}
-				}
-				if len(failures) > 0 {
-					return &validate.Error{Fields: failures}
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "expand",
 			In:   "query",
 			Err:  err,
 		}
@@ -26514,88 +25162,6 @@ func decodePublishConnectionParams(args [1]string, argsEscaped bool, r *http.Req
 	return params, nil
 }
 
-// PublishFlowDefinitionParams is parameters of publishFlowDefinition operation.
-type PublishFlowDefinitionParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-}
-
-func unpackPublishFlowDefinitionParams(packed middleware.Parameters) (params PublishFlowDefinitionParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "project_id",
-			In:   "path",
-		}
-		params.ProjectID = packed[key].(ProjectID)
-	}
-	return params
-}
-
-func decodePublishFlowDefinitionParams(args [1]string, argsEscaped bool, r *http.Request) (params PublishFlowDefinitionParams, _ error) {
-	// Decode path: project_id.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "project_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				var paramsDotProjectIDVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotProjectIDVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.ProjectID = ProjectID(paramsDotProjectIDVal)
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.ProjectID.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "project_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
 // PublishPlatformApplicationParams is parameters of publishPlatformApplication operation.
 type PublishPlatformApplicationParams struct {
 	// Optional retry key for safe retries of the call. Retries carrying the same key within the call
@@ -30390,322 +28956,6 @@ func decodeSetVariablesParams(args [1]string, argsEscaped bool, r *http.Request)
 	return params, nil
 }
 
-// SubmitFlowStepParams is parameters of submitFlowStep operation.
-type SubmitFlowStepParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
-	// `zitadel project create` also prints as `project_id`.
-	ProjectID ProjectID
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
-	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
-	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
-	// response.
-	FlowID string
-	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
-	// WebAuthn relying-party ID and the allowed origin from this value. A `return_target` is bound to it
-	// as well: it must be on this origin, and the callback route is built under it (see External sign-in
-	// above). Browsers send it automatically on the fetch POST; no client action is required.
-	Origin OptURI `json:",omitempty,omitzero"`
-}
-
-func unpackSubmitFlowStepParams(packed middleware.Parameters) (params SubmitFlowStepParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "project_id",
-			In:   "path",
-		}
-		params.ProjectID = packed[key].(ProjectID)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "flow_id",
-			In:   "path",
-		}
-		params.FlowID = packed[key].(string)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "Origin",
-			In:   "header",
-		}
-		if v, ok := packed[key]; ok {
-			params.Origin = v.(OptURI)
-		}
-	}
-	return params
-}
-
-func decodeSubmitFlowStepParams(args [2]string, argsEscaped bool, r *http.Request) (params SubmitFlowStepParams, _ error) {
-	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: project_id.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "project_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				var paramsDotProjectIDVal string
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToString(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotProjectIDVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.ProjectID = ProjectID(paramsDotProjectIDVal)
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.ProjectID.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "project_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode path: flow_id.
-	if err := func() error {
-		param := args[1]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "flow_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.FlowID = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "flow_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode header: Origin.
-	if err := func() error {
-		cfg := uri.HeaderParameterDecodingConfig{
-			Name:    "Origin",
-			Explode: false,
-		}
-		if err := h.HasParam(cfg); err == nil {
-			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOriginVal url.URL
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToURL(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotOriginVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Origin.SetTo(paramsDotOriginVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "Origin",
-			In:   "header",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// SubmitPlatformFlowStepParams is parameters of submitPlatformFlowStep operation.
-type SubmitPlatformFlowStepParams struct {
-	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
-	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
-	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
-	// response.
-	FlowID string
-	// Standard browser `Origin` header. When a step issues a passkey challenge, the server derives the
-	// WebAuthn relying-party ID and the allowed origin from this value. A `return_target` is bound to it
-	// as well: it must be on this origin, and the callback route is built under it (see External sign-in
-	// above). Browsers send it automatically on the fetch POST; no client action is required.
-	Origin OptURI `json:",omitempty,omitzero"`
-}
-
-func unpackSubmitPlatformFlowStepParams(packed middleware.Parameters) (params SubmitPlatformFlowStepParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "flow_id",
-			In:   "path",
-		}
-		params.FlowID = packed[key].(string)
-	}
-	{
-		key := middleware.ParameterKey{
-			Name: "Origin",
-			In:   "header",
-		}
-		if v, ok := packed[key]; ok {
-			params.Origin = v.(OptURI)
-		}
-	}
-	return params
-}
-
-func decodeSubmitPlatformFlowStepParams(args [1]string, argsEscaped bool, r *http.Request) (params SubmitPlatformFlowStepParams, _ error) {
-	h := uri.NewHeaderDecoder(r.Header)
-	// Decode path: flow_id.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "flow_id",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.FlowID = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "flow_id",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode header: Origin.
-	if err := func() error {
-		cfg := uri.HeaderParameterDecodingConfig{
-			Name:    "Origin",
-			Explode: false,
-		}
-		if err := h.HasParam(cfg); err == nil {
-			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOriginVal url.URL
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToURL(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotOriginVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.Origin.SetTo(paramsDotOriginVal)
-				return nil
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "Origin",
-			In:   "header",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
 // UpdateMyPasskeyParams is parameters of updateMyPasskey operation.
 type UpdateMyPasskeyParams struct {
 	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
@@ -32048,6 +30298,167 @@ func decodeVerifyPlatformAuthAttemptChallengeParams(args [2]string, argsEscaped 
 	return params, nil
 }
 
+// VerifyPlatformSignInParams is parameters of verifyPlatformSignIn operation.
+type VerifyPlatformSignInParams struct {
+	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
+	AttemptID AttemptID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
+}
+
+func unpackVerifyPlatformSignInParams(packed middleware.Parameters) (params VerifyPlatformSignInParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "attempt_id",
+			In:   "path",
+		}
+		params.AttemptID = packed[key].(AttemptID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Origin",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeVerifyPlatformSignInParams(args [1]string, argsEscaped bool, r *http.Request) (params VerifyPlatformSignInParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode path: attempt_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "attempt_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotAttemptIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotAttemptIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.AttemptID = AttemptID(paramsDotAttemptIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.AttemptID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "attempt_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode header: Origin.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     512,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Origin",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // VerifySignInParams is parameters of verifySignIn operation.
 type VerifySignInParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -32055,6 +30466,10 @@ type VerifySignInParams struct {
 	ProjectID ProjectID
 	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
 	AttemptID AttemptID
+	// The browser sets it. Without the project secret it is required and says where the login page runs,
+	// so it has to be one of the project's origins. With the secret it is ignored, and the body's `origin`
+	// says so.
+	Origin OptString `json:",omitempty,omitzero"`
 }
 
 func unpackVerifySignInParams(packed middleware.Parameters) (params VerifySignInParams) {
@@ -32072,10 +30487,20 @@ func unpackVerifySignInParams(packed middleware.Parameters) (params VerifySignIn
 		}
 		params.AttemptID = packed[key].(AttemptID)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Origin",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Origin = v.(OptString)
+		}
+	}
 	return params
 }
 
 func decodeVerifySignInParams(args [2]string, argsEscaped bool, r *http.Request) (params VerifySignInParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
 	// Decode path: project_id.
 	if err := func() error {
 		param := args[0]
@@ -32193,6 +30618,72 @@ func decodeVerifySignInParams(args [2]string, argsEscaped bool, r *http.Request)
 		return params, &ogenerrors.DecodeParamError{
 			Name: "attempt_id",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode header: Origin.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOriginVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOriginVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Origin.SetTo(paramsDotOriginVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Origin.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     512,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Origin",
+			In:   "header",
 			Err:  err,
 		}
 	}

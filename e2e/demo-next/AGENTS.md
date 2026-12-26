@@ -37,9 +37,8 @@ On each framework, the lanes prove that:
   unauthenticated traffic back to `/login`.
 
 The real lane adds registration, password sign-in and authenticated
-navigation against real storage. It covers no passkeys: it seeds the shipped
-`password-first` flow, and the journey's `passkey-first` lane covers the
-passkey round trip.
+navigation against real storage. It covers no passkeys: the
+journey's `passkey-first` lane covers the passkey round trip.
 
 ## What does not
 

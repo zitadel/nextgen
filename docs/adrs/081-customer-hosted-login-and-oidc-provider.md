@@ -43,7 +43,7 @@ The customer's other apps, third-party apps and MCP clients
 ([#375](https://github.com/zitadel/nextgen/issues/375)) need a sign-in they
 can redirect to. The server has no OIDC endpoint yet, and the widget never
 sends the `auth_request_id` that `POST /flows` stores
-([`flow.go`](../../apps/api/internal/api/flow.go)). Apps keep generated files and
+([`flow.go`](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/apps/api/internal/api/flow.go)). Apps keep generated files and
 pinned packages for months, and Next.js reads its generated `matcher` at
 build time
 ([`next/index.ts`](../../apps/cli/src/lib/orca/patchers/rule/next/index.ts)),
@@ -296,7 +296,7 @@ screen. On the wire they are ordinary steps with reserved names,
 `account_choice` and `consent`, which the flow-definition meta-schema lists
 as reserved and the validator refuses, as it refuses the engine-injected
 `back` action
-([`flow_definition_validator.go`](../../apps/api/internal/domain/flow_definition_validator.go)).
+([`flow_definition_validator.go`](https://github.com/zitadel/nextgen/blob/f4a3aa52a7924b8b83506fab893d40cdb01471a5/apps/api/internal/domain/flow_definition_validator.go)).
 Their payload is documented with the step: the app's name, logo and redirect
 host (§8), the requested scopes with their text keys (ADR 082 §5), the
 accounts to choose from, and accept and deny actions. A widget template or a
@@ -727,3 +727,24 @@ This replaces one statement of the amendment of 2026-12-02 to §8.5: a session
 from a password sign-in no longer answers under a policy that sets
 `mfa_enforced`. Still not evaluated: the factors a definition asks for beyond
 its user schema, and `acr_values`.
+
+## Amendment (2026-12-24): a sign-in answers a request, not a flow
+
+Stored login flows are retired
+([ADR 104 §10](104-sign-in-calls-from-a-browser.md#10-stored-flows-end)), so
+`createSignIn` and `createSignUp` take the `auth_request_id`
+([ADR 104 §5](104-sign-in-calls-from-a-browser.md#5-another-apps-sign-in-request)).
+What this ADR decides about a request, its client, consent and a live session
+still holds. Three things read differently:
+
+- **§8.3, the cookie:** each sign-in has a cookie of its own,
+  `__Host-_zsignin_{attempt_id}`, at most three per browser. The amendment of
+  2026-12-02 describes `_zflow_{flow_id}`, which is gone with
+  `x-zitadel-cookie`.
+- **§8.6 and §11:** `requested_by` names the client on every answer, and
+  consent is the `consent` action. A page that cannot draw it is refused, so it
+  cannot be skipped. `<zitadel-login>` still shows consent as a step to its
+  templates and in `zitadel-login-step`, formerly `zitadel-flow-step`.
+- **§8.5:** `purpose` and the definition no longer choose who may sign in. The
+  user schemas the release pins do. A request that ran out fails with
+  `sign_in.auth_request_invalid`, formerly `flow.auth_request_invalid`.
