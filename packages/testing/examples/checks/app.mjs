@@ -146,19 +146,23 @@ const FOOTER = `<footer><form action="/newsletter">
 
 const plain = (name) => name.split("#").at(-1);
 
+/** Text as a page shows it, whatever somebody typed or Zitadel answered. */
+const html = (text) =>
+  String(text).replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+
 function stepPage({ step }) {
   const inputs = step.fields.map((field) => {
     const name = plain(field.name);
-    const label = LABELS[name] ?? name.replaceAll("_", " ");
-    const value = typeof field.value === "string" ? ` value="${field.value}"` : "";
+    const label = html(LABELS[name] ?? name.replaceAll("_", " "));
+    const value = typeof field.value === "string" ? ` value="${html(field.value)}"` : "";
     return field.type === "checkbox"
-      ? `<label><input type="checkbox" name="${name}" required> I accept the ${label}</label>`
-      : `<label>${label} <input type="${field.type}" name="${name}" autocomplete="${field.autocomplete ?? ""}"${value} required></label>`;
+      ? `<label><input type="checkbox" name="${html(name)}" required> I accept the ${label}</label>`
+      : `<label>${label} <input type="${html(field.type)}" name="${html(name)}" autocomplete="${html(field.autocomplete ?? "")}"${value} required></label>`;
   });
   const button = ({ name, kind }) =>
     kind === "navigate" && !WORDS[name]
       ? `<a href="/${name === "register" ? "sign-up" : "sign-in"}">${name === "register" ? "Create an account" : "I have an account"}</a>`
-      : `<button name="action" value="${name}"${kind === "submit" ? " disabled" : " formnovalidate"}>${WORDS[name] ?? name}</button>`;
+      : `<button name="action" value="${html(name)}"${kind === "submit" ? " disabled" : " formnovalidate"}>${html(WORDS[name] ?? name)}</button>`;
   const bait = `<input name="website" tabindex="-1" autocomplete="off" style="position: absolute; left: -9999px">`;
   const show = step.fields.some(({ type }) => type === "password")
     ? `<button type="button" onclick="this.form.password.type = 'text'">Show password</button>`
@@ -166,13 +170,13 @@ function stepPage({ step }) {
   const refusal = step.error && mistake !== "silent";
   return `
     <h1>${TITLES[step.purpose] ?? "Almost there"}</h1>
-    ${refusal ? `<p class="refusal">${REFUSALS[step.error] ?? step.error}</p>` : ""}
+    ${refusal ? `<p class="refusal">${html(REFUSALS[step.error] ?? step.error)}</p>` : ""}
     <form method="post" action="/step">${bait}${inputs.join("")}${show}${step.actions.map(button).join("")}</form>
     <script>setTimeout(() => document.querySelector("main button:disabled")?.removeAttribute("disabled"), 400)</script>
     <div><template shadowrootmode="open">${(step.sso_providers ?? [])
       .map(
         ({ id, name }) =>
-          `<form method="post" action="/provider"><button name="id" value="${id}">Continue with ${name}</button></form>`,
+          `<form method="post" action="/provider"><button name="id" value="${html(id)}">Continue with ${html(name)}</button></form>`,
       )
       .join("")}</template></div>
     ${step.challenge ? ceremony(step.challenge) : ""}`;
@@ -180,7 +184,7 @@ function stepPage({ step }) {
 
 /** Ask the browser for a passkey, and send what it gives. */
 const ceremony = ({ method, options }) => `<script type="module">
-  const options = ${JSON.stringify(options.publicKey ?? options)};
+  const options = ${JSON.stringify(options.publicKey ?? options).replaceAll("<", "\\u003c")};
   const credential = ${
     method === "passkey_register"
       ? "await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) })"
@@ -202,7 +206,7 @@ async function answer(request, visitor) {
     case "GET /":
       return { page: home(visitor) };
     case "GET /account":
-      return { page: `<h1>Your account</h1><p>${visitor.email ?? "Sign in to see it."}</p>` };
+      return { page: `<h1>Your account</h1><p>${html(visitor.email ?? "Sign in to see it.")}</p>` };
     case "GET /sign-in":
     case "GET /sign-up": {
       if (path === "/sign-up" && NO_SIGN_UP[mistake]) {

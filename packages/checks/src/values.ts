@@ -65,15 +65,19 @@ export function fieldFor(property: string, definition: SchemaProperty = {}): Ask
   };
 }
 
-/** A user's attributes from their values by path, where a dot in a path is a level. */
+/**
+ * A user's attributes from their values by path, where a dot in a path is a
+ * level. The names come from a schema file, so no level has a prototype that a
+ * property called `__proto__` could reach.
+ */
 export function attributesOf(values: Iterable<[string, unknown]>): Record<string, unknown> {
-  const attributes: Record<string, unknown> = {};
+  const attributes: Record<string, unknown> = Object.create(null);
   for (const [path, value] of values) {
     const levels = path.split(".");
     const last = levels.pop() as string;
     let level = attributes;
     for (const name of levels) {
-      level[name] ??= {};
+      level[name] ??= Object.create(null);
       level = level[name] as Record<string, unknown>;
     }
     level[last] = value;

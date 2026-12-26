@@ -348,6 +348,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
     paths: [".zitadel/**"]
+permissions:
+  contents: read
 jobs:
   login:
     runs-on: ubuntu-latest
@@ -368,7 +370,9 @@ jobs:
           npx @zitadel/cli@latest check --baseline "git:origin/$BASE" --revert $accepts
 ```
 
-The job needs no secret. Keep accepts out of the workflow file: an accept belongs to one change. Here it lives in the pull request description, one line per check the change means to break:
+The job needs no secret, and must not get one: the `command` in `checks.json` comes from the pull request, so whoever opened it decides what the job runs. Trigger the job on `pull_request`, never on `pull_request_target`, which hands a stranger's pull request your repository's secrets and a token that can write.
+
+Keep accepts out of the workflow file: an accept belongs to one change. Here it lives in the pull request description, one line per check the change means to break:
 
 ```text
 zitadel-accept: revert:new:entra
