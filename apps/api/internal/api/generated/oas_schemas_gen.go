@@ -1290,6 +1290,8 @@ func (s *AppNotFoundDetails) init() AppNotFoundDetails {
 	return m
 }
 
+type AppOrigin string
+
 // Merged schema.
 // Ref: #
 type AppPermissionDenied struct {
@@ -33760,6 +33762,2821 @@ func (s *CreateSessionRequestUserAgentAdditional) init() CreateSessionRequestUse
 	return m
 }
 
+// CreateSignInBadRequest represents sum type.
+type CreateSignInBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                        CreateSignInBadRequestType
+	AttInvalidRequest           AttInvalidRequest
+	EvtInvalid                  EvtInvalid
+	OriginInvalid               OriginInvalid
+	ReqInvalid                  ReqInvalid
+	SessExchangeConflict        SessExchangeConflict
+	SessInvalidHandoffToken     SessInvalidHandoffToken
+	SessInvalidTTL              SessInvalidTTL
+	UserInvalid                 UserInvalid
+	UserPasswordEmpty           UserPasswordEmpty
+	UserPasswordPolicyViolation UserPasswordPolicyViolation
+	UserPasswordTooLong         UserPasswordTooLong
+}
+
+// CreateSignInBadRequestType is oneOf type of CreateSignInBadRequest.
+type CreateSignInBadRequestType string
+
+// Possible values for CreateSignInBadRequestType.
+const (
+	AttInvalidRequestCreateSignInBadRequest           CreateSignInBadRequestType = "att.invalid_request"
+	EvtInvalidCreateSignInBadRequest                  CreateSignInBadRequestType = "evt.invalid"
+	OriginInvalidCreateSignInBadRequest               CreateSignInBadRequestType = "origin.invalid"
+	ReqInvalidCreateSignInBadRequest                  CreateSignInBadRequestType = "req.invalid"
+	SessExchangeConflictCreateSignInBadRequest        CreateSignInBadRequestType = "sess.exchange_conflict"
+	SessInvalidHandoffTokenCreateSignInBadRequest     CreateSignInBadRequestType = "sess.invalid_handoff_token"
+	SessInvalidTTLCreateSignInBadRequest              CreateSignInBadRequestType = "sess.invalid_ttl"
+	UserInvalidCreateSignInBadRequest                 CreateSignInBadRequestType = "user.invalid"
+	UserPasswordEmptyCreateSignInBadRequest           CreateSignInBadRequestType = "user.password_empty"
+	UserPasswordPolicyViolationCreateSignInBadRequest CreateSignInBadRequestType = "user.password_policy_violation"
+	UserPasswordTooLongCreateSignInBadRequest         CreateSignInBadRequestType = "user.password_too_long"
+)
+
+// IsAttInvalidRequest reports whether CreateSignInBadRequest is AttInvalidRequest.
+func (s CreateSignInBadRequest) IsAttInvalidRequest() bool {
+	return s.Type == AttInvalidRequestCreateSignInBadRequest
+}
+
+// IsEvtInvalid reports whether CreateSignInBadRequest is EvtInvalid.
+func (s CreateSignInBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateSignInBadRequest
+}
+
+// IsOriginInvalid reports whether CreateSignInBadRequest is OriginInvalid.
+func (s CreateSignInBadRequest) IsOriginInvalid() bool {
+	return s.Type == OriginInvalidCreateSignInBadRequest
+}
+
+// IsReqInvalid reports whether CreateSignInBadRequest is ReqInvalid.
+func (s CreateSignInBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCreateSignInBadRequest
+}
+
+// IsSessExchangeConflict reports whether CreateSignInBadRequest is SessExchangeConflict.
+func (s CreateSignInBadRequest) IsSessExchangeConflict() bool {
+	return s.Type == SessExchangeConflictCreateSignInBadRequest
+}
+
+// IsSessInvalidHandoffToken reports whether CreateSignInBadRequest is SessInvalidHandoffToken.
+func (s CreateSignInBadRequest) IsSessInvalidHandoffToken() bool {
+	return s.Type == SessInvalidHandoffTokenCreateSignInBadRequest
+}
+
+// IsSessInvalidTTL reports whether CreateSignInBadRequest is SessInvalidTTL.
+func (s CreateSignInBadRequest) IsSessInvalidTTL() bool {
+	return s.Type == SessInvalidTTLCreateSignInBadRequest
+}
+
+// IsUserInvalid reports whether CreateSignInBadRequest is UserInvalid.
+func (s CreateSignInBadRequest) IsUserInvalid() bool {
+	return s.Type == UserInvalidCreateSignInBadRequest
+}
+
+// IsUserPasswordEmpty reports whether CreateSignInBadRequest is UserPasswordEmpty.
+func (s CreateSignInBadRequest) IsUserPasswordEmpty() bool {
+	return s.Type == UserPasswordEmptyCreateSignInBadRequest
+}
+
+// IsUserPasswordPolicyViolation reports whether CreateSignInBadRequest is UserPasswordPolicyViolation.
+func (s CreateSignInBadRequest) IsUserPasswordPolicyViolation() bool {
+	return s.Type == UserPasswordPolicyViolationCreateSignInBadRequest
+}
+
+// IsUserPasswordTooLong reports whether CreateSignInBadRequest is UserPasswordTooLong.
+func (s CreateSignInBadRequest) IsUserPasswordTooLong() bool {
+	return s.Type == UserPasswordTooLongCreateSignInBadRequest
+}
+
+// SetAttInvalidRequest sets CreateSignInBadRequest to AttInvalidRequest.
+func (s *CreateSignInBadRequest) SetAttInvalidRequest(v AttInvalidRequest) {
+	s.Type = AttInvalidRequestCreateSignInBadRequest
+	s.AttInvalidRequest = v
+}
+
+// GetAttInvalidRequest returns AttInvalidRequest and true boolean if CreateSignInBadRequest is AttInvalidRequest.
+func (s CreateSignInBadRequest) GetAttInvalidRequest() (v AttInvalidRequest, ok bool) {
+	if !s.IsAttInvalidRequest() {
+		return v, false
+	}
+	return s.AttInvalidRequest, true
+}
+
+// NewAttInvalidRequestCreateSignInBadRequest returns new CreateSignInBadRequest from AttInvalidRequest.
+func NewAttInvalidRequestCreateSignInBadRequest(v AttInvalidRequest) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetAttInvalidRequest(v)
+	return s
+}
+
+// SetEvtInvalid sets CreateSignInBadRequest to EvtInvalid.
+func (s *CreateSignInBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateSignInBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateSignInBadRequest is EvtInvalid.
+func (s CreateSignInBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateSignInBadRequest returns new CreateSignInBadRequest from EvtInvalid.
+func NewEvtInvalidCreateSignInBadRequest(v EvtInvalid) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetOriginInvalid sets CreateSignInBadRequest to OriginInvalid.
+func (s *CreateSignInBadRequest) SetOriginInvalid(v OriginInvalid) {
+	s.Type = OriginInvalidCreateSignInBadRequest
+	s.OriginInvalid = v
+}
+
+// GetOriginInvalid returns OriginInvalid and true boolean if CreateSignInBadRequest is OriginInvalid.
+func (s CreateSignInBadRequest) GetOriginInvalid() (v OriginInvalid, ok bool) {
+	if !s.IsOriginInvalid() {
+		return v, false
+	}
+	return s.OriginInvalid, true
+}
+
+// NewOriginInvalidCreateSignInBadRequest returns new CreateSignInBadRequest from OriginInvalid.
+func NewOriginInvalidCreateSignInBadRequest(v OriginInvalid) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetOriginInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets CreateSignInBadRequest to ReqInvalid.
+func (s *CreateSignInBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCreateSignInBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CreateSignInBadRequest is ReqInvalid.
+func (s CreateSignInBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCreateSignInBadRequest returns new CreateSignInBadRequest from ReqInvalid.
+func NewReqInvalidCreateSignInBadRequest(v ReqInvalid) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessExchangeConflict sets CreateSignInBadRequest to SessExchangeConflict.
+func (s *CreateSignInBadRequest) SetSessExchangeConflict(v SessExchangeConflict) {
+	s.Type = SessExchangeConflictCreateSignInBadRequest
+	s.SessExchangeConflict = v
+}
+
+// GetSessExchangeConflict returns SessExchangeConflict and true boolean if CreateSignInBadRequest is SessExchangeConflict.
+func (s CreateSignInBadRequest) GetSessExchangeConflict() (v SessExchangeConflict, ok bool) {
+	if !s.IsSessExchangeConflict() {
+		return v, false
+	}
+	return s.SessExchangeConflict, true
+}
+
+// NewSessExchangeConflictCreateSignInBadRequest returns new CreateSignInBadRequest from SessExchangeConflict.
+func NewSessExchangeConflictCreateSignInBadRequest(v SessExchangeConflict) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetSessExchangeConflict(v)
+	return s
+}
+
+// SetSessInvalidHandoffToken sets CreateSignInBadRequest to SessInvalidHandoffToken.
+func (s *CreateSignInBadRequest) SetSessInvalidHandoffToken(v SessInvalidHandoffToken) {
+	s.Type = SessInvalidHandoffTokenCreateSignInBadRequest
+	s.SessInvalidHandoffToken = v
+}
+
+// GetSessInvalidHandoffToken returns SessInvalidHandoffToken and true boolean if CreateSignInBadRequest is SessInvalidHandoffToken.
+func (s CreateSignInBadRequest) GetSessInvalidHandoffToken() (v SessInvalidHandoffToken, ok bool) {
+	if !s.IsSessInvalidHandoffToken() {
+		return v, false
+	}
+	return s.SessInvalidHandoffToken, true
+}
+
+// NewSessInvalidHandoffTokenCreateSignInBadRequest returns new CreateSignInBadRequest from SessInvalidHandoffToken.
+func NewSessInvalidHandoffTokenCreateSignInBadRequest(v SessInvalidHandoffToken) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetSessInvalidHandoffToken(v)
+	return s
+}
+
+// SetSessInvalidTTL sets CreateSignInBadRequest to SessInvalidTTL.
+func (s *CreateSignInBadRequest) SetSessInvalidTTL(v SessInvalidTTL) {
+	s.Type = SessInvalidTTLCreateSignInBadRequest
+	s.SessInvalidTTL = v
+}
+
+// GetSessInvalidTTL returns SessInvalidTTL and true boolean if CreateSignInBadRequest is SessInvalidTTL.
+func (s CreateSignInBadRequest) GetSessInvalidTTL() (v SessInvalidTTL, ok bool) {
+	if !s.IsSessInvalidTTL() {
+		return v, false
+	}
+	return s.SessInvalidTTL, true
+}
+
+// NewSessInvalidTTLCreateSignInBadRequest returns new CreateSignInBadRequest from SessInvalidTTL.
+func NewSessInvalidTTLCreateSignInBadRequest(v SessInvalidTTL) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetSessInvalidTTL(v)
+	return s
+}
+
+// SetUserInvalid sets CreateSignInBadRequest to UserInvalid.
+func (s *CreateSignInBadRequest) SetUserInvalid(v UserInvalid) {
+	s.Type = UserInvalidCreateSignInBadRequest
+	s.UserInvalid = v
+}
+
+// GetUserInvalid returns UserInvalid and true boolean if CreateSignInBadRequest is UserInvalid.
+func (s CreateSignInBadRequest) GetUserInvalid() (v UserInvalid, ok bool) {
+	if !s.IsUserInvalid() {
+		return v, false
+	}
+	return s.UserInvalid, true
+}
+
+// NewUserInvalidCreateSignInBadRequest returns new CreateSignInBadRequest from UserInvalid.
+func NewUserInvalidCreateSignInBadRequest(v UserInvalid) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetUserInvalid(v)
+	return s
+}
+
+// SetUserPasswordEmpty sets CreateSignInBadRequest to UserPasswordEmpty.
+func (s *CreateSignInBadRequest) SetUserPasswordEmpty(v UserPasswordEmpty) {
+	s.Type = UserPasswordEmptyCreateSignInBadRequest
+	s.UserPasswordEmpty = v
+}
+
+// GetUserPasswordEmpty returns UserPasswordEmpty and true boolean if CreateSignInBadRequest is UserPasswordEmpty.
+func (s CreateSignInBadRequest) GetUserPasswordEmpty() (v UserPasswordEmpty, ok bool) {
+	if !s.IsUserPasswordEmpty() {
+		return v, false
+	}
+	return s.UserPasswordEmpty, true
+}
+
+// NewUserPasswordEmptyCreateSignInBadRequest returns new CreateSignInBadRequest from UserPasswordEmpty.
+func NewUserPasswordEmptyCreateSignInBadRequest(v UserPasswordEmpty) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetUserPasswordEmpty(v)
+	return s
+}
+
+// SetUserPasswordPolicyViolation sets CreateSignInBadRequest to UserPasswordPolicyViolation.
+func (s *CreateSignInBadRequest) SetUserPasswordPolicyViolation(v UserPasswordPolicyViolation) {
+	s.Type = UserPasswordPolicyViolationCreateSignInBadRequest
+	s.UserPasswordPolicyViolation = v
+}
+
+// GetUserPasswordPolicyViolation returns UserPasswordPolicyViolation and true boolean if CreateSignInBadRequest is UserPasswordPolicyViolation.
+func (s CreateSignInBadRequest) GetUserPasswordPolicyViolation() (v UserPasswordPolicyViolation, ok bool) {
+	if !s.IsUserPasswordPolicyViolation() {
+		return v, false
+	}
+	return s.UserPasswordPolicyViolation, true
+}
+
+// NewUserPasswordPolicyViolationCreateSignInBadRequest returns new CreateSignInBadRequest from UserPasswordPolicyViolation.
+func NewUserPasswordPolicyViolationCreateSignInBadRequest(v UserPasswordPolicyViolation) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetUserPasswordPolicyViolation(v)
+	return s
+}
+
+// SetUserPasswordTooLong sets CreateSignInBadRequest to UserPasswordTooLong.
+func (s *CreateSignInBadRequest) SetUserPasswordTooLong(v UserPasswordTooLong) {
+	s.Type = UserPasswordTooLongCreateSignInBadRequest
+	s.UserPasswordTooLong = v
+}
+
+// GetUserPasswordTooLong returns UserPasswordTooLong and true boolean if CreateSignInBadRequest is UserPasswordTooLong.
+func (s CreateSignInBadRequest) GetUserPasswordTooLong() (v UserPasswordTooLong, ok bool) {
+	if !s.IsUserPasswordTooLong() {
+		return v, false
+	}
+	return s.UserPasswordTooLong, true
+}
+
+// NewUserPasswordTooLongCreateSignInBadRequest returns new CreateSignInBadRequest from UserPasswordTooLong.
+func NewUserPasswordTooLongCreateSignInBadRequest(v UserPasswordTooLong) CreateSignInBadRequest {
+	var s CreateSignInBadRequest
+	s.SetUserPasswordTooLong(v)
+	return s
+}
+
+func (*CreateSignInBadRequest) createSignInRes() {}
+
+// CreateSignInConflict represents sum type.
+type CreateSignInConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                               CreateSignInConflictType
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidState                    AttInvalidState
+	AttNotCompleted                    AttNotCompleted
+	AttStaleChallenge                  AttStaleChallenge
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
+	RelNoDefault                       RelNoDefault
+	RelNotDeployed                     RelNotDeployed
+	RelRevoked                         RelRevoked
+	UserAlreadyExists                  UserAlreadyExists
+}
+
+// CreateSignInConflictType is oneOf type of CreateSignInConflict.
+type CreateSignInConflictType string
+
+// Possible values for CreateSignInConflictType.
+const (
+	AttAlreadyHandedOffCreateSignInConflict                CreateSignInConflictType = "att.already_handed_off"
+	AttInvalidStateCreateSignInConflict                    CreateSignInConflictType = "att.invalid_state"
+	AttNotCompletedCreateSignInConflict                    CreateSignInConflictType = "att.not_completed"
+	AttStaleChallengeCreateSignInConflict                  CreateSignInConflictType = "att.stale_challenge"
+	AttUnmetAuthenticationRequirementsCreateSignInConflict CreateSignInConflictType = "att.unmet_authentication_requirements"
+	RelNoDefaultCreateSignInConflict                       CreateSignInConflictType = "rel.no_default"
+	RelNotDeployedCreateSignInConflict                     CreateSignInConflictType = "rel.not_deployed"
+	RelRevokedCreateSignInConflict                         CreateSignInConflictType = "rel.revoked"
+	UserAlreadyExistsCreateSignInConflict                  CreateSignInConflictType = "user.already_exists"
+)
+
+// IsAttAlreadyHandedOff reports whether CreateSignInConflict is AttAlreadyHandedOff.
+func (s CreateSignInConflict) IsAttAlreadyHandedOff() bool {
+	return s.Type == AttAlreadyHandedOffCreateSignInConflict
+}
+
+// IsAttInvalidState reports whether CreateSignInConflict is AttInvalidState.
+func (s CreateSignInConflict) IsAttInvalidState() bool {
+	return s.Type == AttInvalidStateCreateSignInConflict
+}
+
+// IsAttNotCompleted reports whether CreateSignInConflict is AttNotCompleted.
+func (s CreateSignInConflict) IsAttNotCompleted() bool {
+	return s.Type == AttNotCompletedCreateSignInConflict
+}
+
+// IsAttStaleChallenge reports whether CreateSignInConflict is AttStaleChallenge.
+func (s CreateSignInConflict) IsAttStaleChallenge() bool {
+	return s.Type == AttStaleChallengeCreateSignInConflict
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether CreateSignInConflict is AttUnmetAuthenticationRequirements.
+func (s CreateSignInConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsCreateSignInConflict
+}
+
+// IsRelNoDefault reports whether CreateSignInConflict is RelNoDefault.
+func (s CreateSignInConflict) IsRelNoDefault() bool {
+	return s.Type == RelNoDefaultCreateSignInConflict
+}
+
+// IsRelNotDeployed reports whether CreateSignInConflict is RelNotDeployed.
+func (s CreateSignInConflict) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedCreateSignInConflict
+}
+
+// IsRelRevoked reports whether CreateSignInConflict is RelRevoked.
+func (s CreateSignInConflict) IsRelRevoked() bool { return s.Type == RelRevokedCreateSignInConflict }
+
+// IsUserAlreadyExists reports whether CreateSignInConflict is UserAlreadyExists.
+func (s CreateSignInConflict) IsUserAlreadyExists() bool {
+	return s.Type == UserAlreadyExistsCreateSignInConflict
+}
+
+// SetAttAlreadyHandedOff sets CreateSignInConflict to AttAlreadyHandedOff.
+func (s *CreateSignInConflict) SetAttAlreadyHandedOff(v AttAlreadyHandedOff) {
+	s.Type = AttAlreadyHandedOffCreateSignInConflict
+	s.AttAlreadyHandedOff = v
+}
+
+// GetAttAlreadyHandedOff returns AttAlreadyHandedOff and true boolean if CreateSignInConflict is AttAlreadyHandedOff.
+func (s CreateSignInConflict) GetAttAlreadyHandedOff() (v AttAlreadyHandedOff, ok bool) {
+	if !s.IsAttAlreadyHandedOff() {
+		return v, false
+	}
+	return s.AttAlreadyHandedOff, true
+}
+
+// NewAttAlreadyHandedOffCreateSignInConflict returns new CreateSignInConflict from AttAlreadyHandedOff.
+func NewAttAlreadyHandedOffCreateSignInConflict(v AttAlreadyHandedOff) CreateSignInConflict {
+	var s CreateSignInConflict
+	s.SetAttAlreadyHandedOff(v)
+	return s
+}
+
+// SetAttInvalidState sets CreateSignInConflict to AttInvalidState.
+func (s *CreateSignInConflict) SetAttInvalidState(v AttInvalidState) {
+	s.Type = AttInvalidStateCreateSignInConflict
+	s.AttInvalidState = v
+}
+
+// GetAttInvalidState returns AttInvalidState and true boolean if CreateSignInConflict is AttInvalidState.
+func (s CreateSignInConflict) GetAttInvalidState() (v AttInvalidState, ok bool) {
+	if !s.IsAttInvalidState() {
+		return v, false
+	}
+	return s.AttInvalidState, true
+}
+
+// NewAttInvalidStateCreateSignInConflict returns new CreateSignInConflict from AttInvalidState.
+func NewAttInvalidStateCreateSignInConflict(v AttInvalidState) CreateSignInConflict {
+	var s CreateSignInConflict
+	s.SetAttInvalidState(v)
+	return s
+}
+
+// SetAttNotCompleted sets CreateSignInConflict to AttNotCompleted.
+func (s *CreateSignInConflict) SetAttNotCompleted(v AttNotCompleted) {
+	s.Type = AttNotCompletedCreateSignInConflict
+	s.AttNotCompleted = v
+}
+
+// GetAttNotCompleted returns AttNotCompleted and true boolean if CreateSignInConflict is AttNotCompleted.
+func (s CreateSignInConflict) GetAttNotCompleted() (v AttNotCompleted, ok bool) {
+	if !s.IsAttNotCompleted() {
+		return v, false
+	}
+	return s.AttNotCompleted, true
+}
+
+// NewAttNotCompletedCreateSignInConflict returns new CreateSignInConflict from AttNotCompleted.
+func NewAttNotCompletedCreateSignInConflict(v AttNotCompleted) CreateSignInConflict {
+	var s CreateSignInConflict
+	s.SetAttNotCompleted(v)
+	return s
+}
+
+// SetAttStaleChallenge sets CreateSignInConflict to AttStaleChallenge.
+func (s *CreateSignInConflict) SetAttStaleChallenge(v AttStaleChallenge) {
+	s.Type = AttStaleChallengeCreateSignInConflict
+	s.AttStaleChallenge = v
+}
+
+// GetAttStaleChallenge returns AttStaleChallenge and true boolean if CreateSignInConflict is AttStaleChallenge.
+func (s CreateSignInConflict) GetAttStaleChallenge() (v AttStaleChallenge, ok bool) {
+	if !s.IsAttStaleChallenge() {
+		return v, false
+	}
+	return s.AttStaleChallenge, true
+}
+
+// NewAttStaleChallengeCreateSignInConflict returns new CreateSignInConflict from AttStaleChallenge.
+func NewAttStaleChallengeCreateSignInConflict(v AttStaleChallenge) CreateSignInConflict {
+	var s CreateSignInConflict
+	s.SetAttStaleChallenge(v)
+	return s
+}
+
+// SetAttUnmetAuthenticationRequirements sets CreateSignInConflict to AttUnmetAuthenticationRequirements.
+func (s *CreateSignInConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsCreateSignInConflict
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if CreateSignInConflict is AttUnmetAuthenticationRequirements.
+func (s CreateSignInConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsCreateSignInConflict returns new CreateSignInConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsCreateSignInConflict(v AttUnmetAuthenticationRequirements) CreateSignInConflict {
+	var s CreateSignInConflict
+	s.SetAttUnmetAuthenticationRequirements(v)
+	return s
+}
+
+// SetRelNoDefault sets CreateSignInConflict to RelNoDefault.
+func (s *CreateSignInConflict) SetRelNoDefault(v RelNoDefault) {
+	s.Type = RelNoDefaultCreateSignInConflict
+	s.RelNoDefault = v
+}
+
+// GetRelNoDefault returns RelNoDefault and true boolean if CreateSignInConflict is RelNoDefault.
+func (s CreateSignInConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
+	if !s.IsRelNoDefault() {
+		return v, false
+	}
+	return s.RelNoDefault, true
+}
+
+// NewRelNoDefaultCreateSignInConflict returns new CreateSignInConflict from RelNoDefault.
+func NewRelNoDefaultCreateSignInConflict(v RelNoDefault) CreateSignInConflict {
+	var s CreateSignInConflict
+	s.SetRelNoDefault(v)
+	return s
+}
+
+// SetRelNotDeployed sets CreateSignInConflict to RelNotDeployed.
+func (s *CreateSignInConflict) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedCreateSignInConflict
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if CreateSignInConflict is RelNotDeployed.
+func (s CreateSignInConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedCreateSignInConflict returns new CreateSignInConflict from RelNotDeployed.
+func NewRelNotDeployedCreateSignInConflict(v RelNotDeployed) CreateSignInConflict {
+	var s CreateSignInConflict
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelRevoked sets CreateSignInConflict to RelRevoked.
+func (s *CreateSignInConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedCreateSignInConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if CreateSignInConflict is RelRevoked.
+func (s CreateSignInConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedCreateSignInConflict returns new CreateSignInConflict from RelRevoked.
+func NewRelRevokedCreateSignInConflict(v RelRevoked) CreateSignInConflict {
+	var s CreateSignInConflict
+	s.SetRelRevoked(v)
+	return s
+}
+
+// SetUserAlreadyExists sets CreateSignInConflict to UserAlreadyExists.
+func (s *CreateSignInConflict) SetUserAlreadyExists(v UserAlreadyExists) {
+	s.Type = UserAlreadyExistsCreateSignInConflict
+	s.UserAlreadyExists = v
+}
+
+// GetUserAlreadyExists returns UserAlreadyExists and true boolean if CreateSignInConflict is UserAlreadyExists.
+func (s CreateSignInConflict) GetUserAlreadyExists() (v UserAlreadyExists, ok bool) {
+	if !s.IsUserAlreadyExists() {
+		return v, false
+	}
+	return s.UserAlreadyExists, true
+}
+
+// NewUserAlreadyExistsCreateSignInConflict returns new CreateSignInConflict from UserAlreadyExists.
+func NewUserAlreadyExistsCreateSignInConflict(v UserAlreadyExists) CreateSignInConflict {
+	var s CreateSignInConflict
+	s.SetUserAlreadyExists(v)
+	return s
+}
+
+func (*CreateSignInConflict) createSignInRes() {}
+
+// CreateSignInForbidden represents sum type.
+type CreateSignInForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   CreateSignInForbiddenType
+	AuthProjectMismatch    AuthProjectMismatch
+	ProjMismatch           ProjMismatch
+	ProjOriginNotAllowed   ProjOriginNotAllowed
+	ProjPreviewNotLive     ProjPreviewNotLive
+	SignInMethodNotAllowed SignInMethodNotAllowed
+	SignInRefused          SignInRefused
+	UserRootProtected      UserRootProtected
+}
+
+// CreateSignInForbiddenType is oneOf type of CreateSignInForbidden.
+type CreateSignInForbiddenType string
+
+// Possible values for CreateSignInForbiddenType.
+const (
+	AuthProjectMismatchCreateSignInForbidden    CreateSignInForbiddenType = "auth.project_mismatch"
+	ProjMismatchCreateSignInForbidden           CreateSignInForbiddenType = "proj.mismatch"
+	ProjOriginNotAllowedCreateSignInForbidden   CreateSignInForbiddenType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveCreateSignInForbidden     CreateSignInForbiddenType = "proj.preview_not_live"
+	SignInMethodNotAllowedCreateSignInForbidden CreateSignInForbiddenType = "sign_in.method_not_allowed"
+	SignInRefusedCreateSignInForbidden          CreateSignInForbiddenType = "sign_in.refused"
+	UserRootProtectedCreateSignInForbidden      CreateSignInForbiddenType = "user.root_protected"
+)
+
+// IsAuthProjectMismatch reports whether CreateSignInForbidden is AuthProjectMismatch.
+func (s CreateSignInForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateSignInForbidden
+}
+
+// IsProjMismatch reports whether CreateSignInForbidden is ProjMismatch.
+func (s CreateSignInForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchCreateSignInForbidden
+}
+
+// IsProjOriginNotAllowed reports whether CreateSignInForbidden is ProjOriginNotAllowed.
+func (s CreateSignInForbidden) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedCreateSignInForbidden
+}
+
+// IsProjPreviewNotLive reports whether CreateSignInForbidden is ProjPreviewNotLive.
+func (s CreateSignInForbidden) IsProjPreviewNotLive() bool {
+	return s.Type == ProjPreviewNotLiveCreateSignInForbidden
+}
+
+// IsSignInMethodNotAllowed reports whether CreateSignInForbidden is SignInMethodNotAllowed.
+func (s CreateSignInForbidden) IsSignInMethodNotAllowed() bool {
+	return s.Type == SignInMethodNotAllowedCreateSignInForbidden
+}
+
+// IsSignInRefused reports whether CreateSignInForbidden is SignInRefused.
+func (s CreateSignInForbidden) IsSignInRefused() bool {
+	return s.Type == SignInRefusedCreateSignInForbidden
+}
+
+// IsUserRootProtected reports whether CreateSignInForbidden is UserRootProtected.
+func (s CreateSignInForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedCreateSignInForbidden
+}
+
+// SetAuthProjectMismatch sets CreateSignInForbidden to AuthProjectMismatch.
+func (s *CreateSignInForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateSignInForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateSignInForbidden is AuthProjectMismatch.
+func (s CreateSignInForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateSignInForbidden returns new CreateSignInForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateSignInForbidden(v AuthProjectMismatch) CreateSignInForbidden {
+	var s CreateSignInForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetProjMismatch sets CreateSignInForbidden to ProjMismatch.
+func (s *CreateSignInForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchCreateSignInForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if CreateSignInForbidden is ProjMismatch.
+func (s CreateSignInForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchCreateSignInForbidden returns new CreateSignInForbidden from ProjMismatch.
+func NewProjMismatchCreateSignInForbidden(v ProjMismatch) CreateSignInForbidden {
+	var s CreateSignInForbidden
+	s.SetProjMismatch(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets CreateSignInForbidden to ProjOriginNotAllowed.
+func (s *CreateSignInForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedCreateSignInForbidden
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if CreateSignInForbidden is ProjOriginNotAllowed.
+func (s CreateSignInForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedCreateSignInForbidden returns new CreateSignInForbidden from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedCreateSignInForbidden(v ProjOriginNotAllowed) CreateSignInForbidden {
+	var s CreateSignInForbidden
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetProjPreviewNotLive sets CreateSignInForbidden to ProjPreviewNotLive.
+func (s *CreateSignInForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
+	s.Type = ProjPreviewNotLiveCreateSignInForbidden
+	s.ProjPreviewNotLive = v
+}
+
+// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if CreateSignInForbidden is ProjPreviewNotLive.
+func (s CreateSignInForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
+	if !s.IsProjPreviewNotLive() {
+		return v, false
+	}
+	return s.ProjPreviewNotLive, true
+}
+
+// NewProjPreviewNotLiveCreateSignInForbidden returns new CreateSignInForbidden from ProjPreviewNotLive.
+func NewProjPreviewNotLiveCreateSignInForbidden(v ProjPreviewNotLive) CreateSignInForbidden {
+	var s CreateSignInForbidden
+	s.SetProjPreviewNotLive(v)
+	return s
+}
+
+// SetSignInMethodNotAllowed sets CreateSignInForbidden to SignInMethodNotAllowed.
+func (s *CreateSignInForbidden) SetSignInMethodNotAllowed(v SignInMethodNotAllowed) {
+	s.Type = SignInMethodNotAllowedCreateSignInForbidden
+	s.SignInMethodNotAllowed = v
+}
+
+// GetSignInMethodNotAllowed returns SignInMethodNotAllowed and true boolean if CreateSignInForbidden is SignInMethodNotAllowed.
+func (s CreateSignInForbidden) GetSignInMethodNotAllowed() (v SignInMethodNotAllowed, ok bool) {
+	if !s.IsSignInMethodNotAllowed() {
+		return v, false
+	}
+	return s.SignInMethodNotAllowed, true
+}
+
+// NewSignInMethodNotAllowedCreateSignInForbidden returns new CreateSignInForbidden from SignInMethodNotAllowed.
+func NewSignInMethodNotAllowedCreateSignInForbidden(v SignInMethodNotAllowed) CreateSignInForbidden {
+	var s CreateSignInForbidden
+	s.SetSignInMethodNotAllowed(v)
+	return s
+}
+
+// SetSignInRefused sets CreateSignInForbidden to SignInRefused.
+func (s *CreateSignInForbidden) SetSignInRefused(v SignInRefused) {
+	s.Type = SignInRefusedCreateSignInForbidden
+	s.SignInRefused = v
+}
+
+// GetSignInRefused returns SignInRefused and true boolean if CreateSignInForbidden is SignInRefused.
+func (s CreateSignInForbidden) GetSignInRefused() (v SignInRefused, ok bool) {
+	if !s.IsSignInRefused() {
+		return v, false
+	}
+	return s.SignInRefused, true
+}
+
+// NewSignInRefusedCreateSignInForbidden returns new CreateSignInForbidden from SignInRefused.
+func NewSignInRefusedCreateSignInForbidden(v SignInRefused) CreateSignInForbidden {
+	var s CreateSignInForbidden
+	s.SetSignInRefused(v)
+	return s
+}
+
+// SetUserRootProtected sets CreateSignInForbidden to UserRootProtected.
+func (s *CreateSignInForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedCreateSignInForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if CreateSignInForbidden is UserRootProtected.
+func (s CreateSignInForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedCreateSignInForbidden returns new CreateSignInForbidden from UserRootProtected.
+func NewUserRootProtectedCreateSignInForbidden(v UserRootProtected) CreateSignInForbidden {
+	var s CreateSignInForbidden
+	s.SetUserRootProtected(v)
+	return s
+}
+
+func (*CreateSignInForbidden) createSignInRes() {}
+
+// CreateSignInInternalServerError represents sum type.
+type CreateSignInInternalServerError struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    CreateSignInInternalServerErrorType
+	EncKeyDecryptFailed     EncKeyDecryptFailed
+	EncKeyEncryptFailed     EncKeyEncryptFailed
+	EncKeyNotFound          EncKeyNotFound
+	Internal                Internal
+	TknInvalid              TknInvalid
+	TknInvalidTknid         TknInvalidTknid
+	SessTokenCreationFailed SessTokenCreationFailed
+	EncKeyUnknownAlg        EncKeyUnknownAlg
+}
+
+// CreateSignInInternalServerErrorType is oneOf type of CreateSignInInternalServerError.
+type CreateSignInInternalServerErrorType string
+
+// Possible values for CreateSignInInternalServerErrorType.
+const (
+	EncKeyDecryptFailedCreateSignInInternalServerError     CreateSignInInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedCreateSignInInternalServerError     CreateSignInInternalServerErrorType = "enc_key.encrypt_failed"
+	EncKeyNotFoundCreateSignInInternalServerError          CreateSignInInternalServerErrorType = "enc_key.not_found"
+	InternalCreateSignInInternalServerError                CreateSignInInternalServerErrorType = "internal"
+	TknInvalidCreateSignInInternalServerError              CreateSignInInternalServerErrorType = "tkn.invalid"
+	TknInvalidTknidCreateSignInInternalServerError         CreateSignInInternalServerErrorType = "tkn.invalid_tknid"
+	SessTokenCreationFailedCreateSignInInternalServerError CreateSignInInternalServerErrorType = "sess.token_creation_failed"
+	EncKeyUnknownAlgCreateSignInInternalServerError        CreateSignInInternalServerErrorType = "enc_key.unknown_alg"
+)
+
+// IsEncKeyDecryptFailed reports whether CreateSignInInternalServerError is EncKeyDecryptFailed.
+func (s CreateSignInInternalServerError) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedCreateSignInInternalServerError
+}
+
+// IsEncKeyEncryptFailed reports whether CreateSignInInternalServerError is EncKeyEncryptFailed.
+func (s CreateSignInInternalServerError) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedCreateSignInInternalServerError
+}
+
+// IsEncKeyNotFound reports whether CreateSignInInternalServerError is EncKeyNotFound.
+func (s CreateSignInInternalServerError) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundCreateSignInInternalServerError
+}
+
+// IsInternal reports whether CreateSignInInternalServerError is Internal.
+func (s CreateSignInInternalServerError) IsInternal() bool {
+	return s.Type == InternalCreateSignInInternalServerError
+}
+
+// IsTknInvalid reports whether CreateSignInInternalServerError is TknInvalid.
+func (s CreateSignInInternalServerError) IsTknInvalid() bool {
+	return s.Type == TknInvalidCreateSignInInternalServerError
+}
+
+// IsTknInvalidTknid reports whether CreateSignInInternalServerError is TknInvalidTknid.
+func (s CreateSignInInternalServerError) IsTknInvalidTknid() bool {
+	return s.Type == TknInvalidTknidCreateSignInInternalServerError
+}
+
+// IsSessTokenCreationFailed reports whether CreateSignInInternalServerError is SessTokenCreationFailed.
+func (s CreateSignInInternalServerError) IsSessTokenCreationFailed() bool {
+	return s.Type == SessTokenCreationFailedCreateSignInInternalServerError
+}
+
+// IsEncKeyUnknownAlg reports whether CreateSignInInternalServerError is EncKeyUnknownAlg.
+func (s CreateSignInInternalServerError) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgCreateSignInInternalServerError
+}
+
+// SetEncKeyDecryptFailed sets CreateSignInInternalServerError to EncKeyDecryptFailed.
+func (s *CreateSignInInternalServerError) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedCreateSignInInternalServerError
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if CreateSignInInternalServerError is EncKeyDecryptFailed.
+func (s CreateSignInInternalServerError) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedCreateSignInInternalServerError returns new CreateSignInInternalServerError from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedCreateSignInInternalServerError(v EncKeyDecryptFailed) CreateSignInInternalServerError {
+	var s CreateSignInInternalServerError
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetEncKeyEncryptFailed sets CreateSignInInternalServerError to EncKeyEncryptFailed.
+func (s *CreateSignInInternalServerError) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedCreateSignInInternalServerError
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if CreateSignInInternalServerError is EncKeyEncryptFailed.
+func (s CreateSignInInternalServerError) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedCreateSignInInternalServerError returns new CreateSignInInternalServerError from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedCreateSignInInternalServerError(v EncKeyEncryptFailed) CreateSignInInternalServerError {
+	var s CreateSignInInternalServerError
+	s.SetEncKeyEncryptFailed(v)
+	return s
+}
+
+// SetEncKeyNotFound sets CreateSignInInternalServerError to EncKeyNotFound.
+func (s *CreateSignInInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundCreateSignInInternalServerError
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateSignInInternalServerError is EncKeyNotFound.
+func (s CreateSignInInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundCreateSignInInternalServerError returns new CreateSignInInternalServerError from EncKeyNotFound.
+func NewEncKeyNotFoundCreateSignInInternalServerError(v EncKeyNotFound) CreateSignInInternalServerError {
+	var s CreateSignInInternalServerError
+	s.SetEncKeyNotFound(v)
+	return s
+}
+
+// SetInternal sets CreateSignInInternalServerError to Internal.
+func (s *CreateSignInInternalServerError) SetInternal(v Internal) {
+	s.Type = InternalCreateSignInInternalServerError
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if CreateSignInInternalServerError is Internal.
+func (s CreateSignInInternalServerError) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalCreateSignInInternalServerError returns new CreateSignInInternalServerError from Internal.
+func NewInternalCreateSignInInternalServerError(v Internal) CreateSignInInternalServerError {
+	var s CreateSignInInternalServerError
+	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets CreateSignInInternalServerError to TknInvalid.
+func (s *CreateSignInInternalServerError) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidCreateSignInInternalServerError
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if CreateSignInInternalServerError is TknInvalid.
+func (s CreateSignInInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidCreateSignInInternalServerError returns new CreateSignInInternalServerError from TknInvalid.
+func NewTknInvalidCreateSignInInternalServerError(v TknInvalid) CreateSignInInternalServerError {
+	var s CreateSignInInternalServerError
+	s.SetTknInvalid(v)
+	return s
+}
+
+// SetTknInvalidTknid sets CreateSignInInternalServerError to TknInvalidTknid.
+func (s *CreateSignInInternalServerError) SetTknInvalidTknid(v TknInvalidTknid) {
+	s.Type = TknInvalidTknidCreateSignInInternalServerError
+	s.TknInvalidTknid = v
+}
+
+// GetTknInvalidTknid returns TknInvalidTknid and true boolean if CreateSignInInternalServerError is TknInvalidTknid.
+func (s CreateSignInInternalServerError) GetTknInvalidTknid() (v TknInvalidTknid, ok bool) {
+	if !s.IsTknInvalidTknid() {
+		return v, false
+	}
+	return s.TknInvalidTknid, true
+}
+
+// NewTknInvalidTknidCreateSignInInternalServerError returns new CreateSignInInternalServerError from TknInvalidTknid.
+func NewTknInvalidTknidCreateSignInInternalServerError(v TknInvalidTknid) CreateSignInInternalServerError {
+	var s CreateSignInInternalServerError
+	s.SetTknInvalidTknid(v)
+	return s
+}
+
+// SetSessTokenCreationFailed sets CreateSignInInternalServerError to SessTokenCreationFailed.
+func (s *CreateSignInInternalServerError) SetSessTokenCreationFailed(v SessTokenCreationFailed) {
+	s.Type = SessTokenCreationFailedCreateSignInInternalServerError
+	s.SessTokenCreationFailed = v
+}
+
+// GetSessTokenCreationFailed returns SessTokenCreationFailed and true boolean if CreateSignInInternalServerError is SessTokenCreationFailed.
+func (s CreateSignInInternalServerError) GetSessTokenCreationFailed() (v SessTokenCreationFailed, ok bool) {
+	if !s.IsSessTokenCreationFailed() {
+		return v, false
+	}
+	return s.SessTokenCreationFailed, true
+}
+
+// NewSessTokenCreationFailedCreateSignInInternalServerError returns new CreateSignInInternalServerError from SessTokenCreationFailed.
+func NewSessTokenCreationFailedCreateSignInInternalServerError(v SessTokenCreationFailed) CreateSignInInternalServerError {
+	var s CreateSignInInternalServerError
+	s.SetSessTokenCreationFailed(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets CreateSignInInternalServerError to EncKeyUnknownAlg.
+func (s *CreateSignInInternalServerError) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgCreateSignInInternalServerError
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if CreateSignInInternalServerError is EncKeyUnknownAlg.
+func (s CreateSignInInternalServerError) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgCreateSignInInternalServerError returns new CreateSignInInternalServerError from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgCreateSignInInternalServerError(v EncKeyUnknownAlg) CreateSignInInternalServerError {
+	var s CreateSignInInternalServerError
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+func (*CreateSignInInternalServerError) createSignInRes() {}
+
+// CreateSignInNotFound represents sum type.
+type CreateSignInNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         CreateSignInNotFoundType
+	AttNotFound  AttNotFound
+	ProjNotFound ProjNotFound
+	RelNotFound  RelNotFound
+	SessNotFound SessNotFound
+	UserNotFound UserNotFound
+}
+
+// CreateSignInNotFoundType is oneOf type of CreateSignInNotFound.
+type CreateSignInNotFoundType string
+
+// Possible values for CreateSignInNotFoundType.
+const (
+	AttNotFoundCreateSignInNotFound  CreateSignInNotFoundType = "att.not_found"
+	ProjNotFoundCreateSignInNotFound CreateSignInNotFoundType = "proj.not_found"
+	RelNotFoundCreateSignInNotFound  CreateSignInNotFoundType = "rel.not_found"
+	SessNotFoundCreateSignInNotFound CreateSignInNotFoundType = "sess.not_found"
+	UserNotFoundCreateSignInNotFound CreateSignInNotFoundType = "user.not_found"
+)
+
+// IsAttNotFound reports whether CreateSignInNotFound is AttNotFound.
+func (s CreateSignInNotFound) IsAttNotFound() bool { return s.Type == AttNotFoundCreateSignInNotFound }
+
+// IsProjNotFound reports whether CreateSignInNotFound is ProjNotFound.
+func (s CreateSignInNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundCreateSignInNotFound
+}
+
+// IsRelNotFound reports whether CreateSignInNotFound is RelNotFound.
+func (s CreateSignInNotFound) IsRelNotFound() bool { return s.Type == RelNotFoundCreateSignInNotFound }
+
+// IsSessNotFound reports whether CreateSignInNotFound is SessNotFound.
+func (s CreateSignInNotFound) IsSessNotFound() bool {
+	return s.Type == SessNotFoundCreateSignInNotFound
+}
+
+// IsUserNotFound reports whether CreateSignInNotFound is UserNotFound.
+func (s CreateSignInNotFound) IsUserNotFound() bool {
+	return s.Type == UserNotFoundCreateSignInNotFound
+}
+
+// SetAttNotFound sets CreateSignInNotFound to AttNotFound.
+func (s *CreateSignInNotFound) SetAttNotFound(v AttNotFound) {
+	s.Type = AttNotFoundCreateSignInNotFound
+	s.AttNotFound = v
+}
+
+// GetAttNotFound returns AttNotFound and true boolean if CreateSignInNotFound is AttNotFound.
+func (s CreateSignInNotFound) GetAttNotFound() (v AttNotFound, ok bool) {
+	if !s.IsAttNotFound() {
+		return v, false
+	}
+	return s.AttNotFound, true
+}
+
+// NewAttNotFoundCreateSignInNotFound returns new CreateSignInNotFound from AttNotFound.
+func NewAttNotFoundCreateSignInNotFound(v AttNotFound) CreateSignInNotFound {
+	var s CreateSignInNotFound
+	s.SetAttNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets CreateSignInNotFound to ProjNotFound.
+func (s *CreateSignInNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundCreateSignInNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if CreateSignInNotFound is ProjNotFound.
+func (s CreateSignInNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundCreateSignInNotFound returns new CreateSignInNotFound from ProjNotFound.
+func NewProjNotFoundCreateSignInNotFound(v ProjNotFound) CreateSignInNotFound {
+	var s CreateSignInNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets CreateSignInNotFound to RelNotFound.
+func (s *CreateSignInNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundCreateSignInNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if CreateSignInNotFound is RelNotFound.
+func (s CreateSignInNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundCreateSignInNotFound returns new CreateSignInNotFound from RelNotFound.
+func NewRelNotFoundCreateSignInNotFound(v RelNotFound) CreateSignInNotFound {
+	var s CreateSignInNotFound
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetSessNotFound sets CreateSignInNotFound to SessNotFound.
+func (s *CreateSignInNotFound) SetSessNotFound(v SessNotFound) {
+	s.Type = SessNotFoundCreateSignInNotFound
+	s.SessNotFound = v
+}
+
+// GetSessNotFound returns SessNotFound and true boolean if CreateSignInNotFound is SessNotFound.
+func (s CreateSignInNotFound) GetSessNotFound() (v SessNotFound, ok bool) {
+	if !s.IsSessNotFound() {
+		return v, false
+	}
+	return s.SessNotFound, true
+}
+
+// NewSessNotFoundCreateSignInNotFound returns new CreateSignInNotFound from SessNotFound.
+func NewSessNotFoundCreateSignInNotFound(v SessNotFound) CreateSignInNotFound {
+	var s CreateSignInNotFound
+	s.SetSessNotFound(v)
+	return s
+}
+
+// SetUserNotFound sets CreateSignInNotFound to UserNotFound.
+func (s *CreateSignInNotFound) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundCreateSignInNotFound
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if CreateSignInNotFound is UserNotFound.
+func (s CreateSignInNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundCreateSignInNotFound returns new CreateSignInNotFound from UserNotFound.
+func NewUserNotFoundCreateSignInNotFound(v UserNotFound) CreateSignInNotFound {
+	var s CreateSignInNotFound
+	s.SetUserNotFound(v)
+	return s
+}
+
+func (*CreateSignInNotFound) createSignInRes() {}
+
+// A sign-in from your own login page. Send the `identifier` and `password` the person typed to check
+// them at once, or only `origin` to learn what the page can offer.
+// Ref: #
+type CreateSignInRequest struct {
+	Origin AppOrigin       `json:"origin"`
+	Client OptSignInClient `json:"client"`
+	// The login name the person typed, the property the user schema marks as its identifier.
+	Identifier OptString `json:"identifier"`
+	// The password the person typed. Keep it out of your logs.
+	Password OptString `json:"password"`
+}
+
+// GetOrigin returns the value of Origin.
+func (s *CreateSignInRequest) GetOrigin() AppOrigin {
+	return s.Origin
+}
+
+// GetClient returns the value of Client.
+func (s *CreateSignInRequest) GetClient() OptSignInClient {
+	return s.Client
+}
+
+// GetIdentifier returns the value of Identifier.
+func (s *CreateSignInRequest) GetIdentifier() OptString {
+	return s.Identifier
+}
+
+// GetPassword returns the value of Password.
+func (s *CreateSignInRequest) GetPassword() OptString {
+	return s.Password
+}
+
+// SetOrigin sets the value of Origin.
+func (s *CreateSignInRequest) SetOrigin(val AppOrigin) {
+	s.Origin = val
+}
+
+// SetClient sets the value of Client.
+func (s *CreateSignInRequest) SetClient(val OptSignInClient) {
+	s.Client = val
+}
+
+// SetIdentifier sets the value of Identifier.
+func (s *CreateSignInRequest) SetIdentifier(val OptString) {
+	s.Identifier = val
+}
+
+// SetPassword sets the value of Password.
+func (s *CreateSignInRequest) SetPassword(val OptString) {
+	s.Password = val
+}
+
+// CreateSignInTooManyRequests represents sum type.
+type CreateSignInTooManyRequests struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    CreateSignInTooManyRequestsType
+	UserPasswordHashingBusy UserPasswordHashingBusy
+}
+
+// CreateSignInTooManyRequestsType is oneOf type of CreateSignInTooManyRequests.
+type CreateSignInTooManyRequestsType string
+
+// Possible values for CreateSignInTooManyRequestsType.
+const (
+	UserPasswordHashingBusyCreateSignInTooManyRequests CreateSignInTooManyRequestsType = "user.password_hashing_busy"
+)
+
+// IsUserPasswordHashingBusy reports whether CreateSignInTooManyRequests is UserPasswordHashingBusy.
+func (s CreateSignInTooManyRequests) IsUserPasswordHashingBusy() bool {
+	return s.Type == UserPasswordHashingBusyCreateSignInTooManyRequests
+}
+
+// SetUserPasswordHashingBusy sets CreateSignInTooManyRequests to UserPasswordHashingBusy.
+func (s *CreateSignInTooManyRequests) SetUserPasswordHashingBusy(v UserPasswordHashingBusy) {
+	s.Type = UserPasswordHashingBusyCreateSignInTooManyRequests
+	s.UserPasswordHashingBusy = v
+}
+
+// GetUserPasswordHashingBusy returns UserPasswordHashingBusy and true boolean if CreateSignInTooManyRequests is UserPasswordHashingBusy.
+func (s CreateSignInTooManyRequests) GetUserPasswordHashingBusy() (v UserPasswordHashingBusy, ok bool) {
+	if !s.IsUserPasswordHashingBusy() {
+		return v, false
+	}
+	return s.UserPasswordHashingBusy, true
+}
+
+// NewUserPasswordHashingBusyCreateSignInTooManyRequests returns new CreateSignInTooManyRequests from UserPasswordHashingBusy.
+func NewUserPasswordHashingBusyCreateSignInTooManyRequests(v UserPasswordHashingBusy) CreateSignInTooManyRequests {
+	var s CreateSignInTooManyRequests
+	s.SetUserPasswordHashingBusy(v)
+	return s
+}
+
+func (*CreateSignInTooManyRequests) createSignInRes() {}
+
+// CreateSignUpBadRequest represents sum type.
+type CreateSignUpBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                        CreateSignUpBadRequestType
+	AttInvalidRequest           AttInvalidRequest
+	EvtInvalid                  EvtInvalid
+	OriginInvalid               OriginInvalid
+	ReqInvalid                  ReqInvalid
+	SessExchangeConflict        SessExchangeConflict
+	SessInvalidHandoffToken     SessInvalidHandoffToken
+	SessInvalidTTL              SessInvalidTTL
+	UserInvalid                 UserInvalid
+	UserPasswordEmpty           UserPasswordEmpty
+	UserPasswordPolicyViolation UserPasswordPolicyViolation
+	UserPasswordTooLong         UserPasswordTooLong
+}
+
+// CreateSignUpBadRequestType is oneOf type of CreateSignUpBadRequest.
+type CreateSignUpBadRequestType string
+
+// Possible values for CreateSignUpBadRequestType.
+const (
+	AttInvalidRequestCreateSignUpBadRequest           CreateSignUpBadRequestType = "att.invalid_request"
+	EvtInvalidCreateSignUpBadRequest                  CreateSignUpBadRequestType = "evt.invalid"
+	OriginInvalidCreateSignUpBadRequest               CreateSignUpBadRequestType = "origin.invalid"
+	ReqInvalidCreateSignUpBadRequest                  CreateSignUpBadRequestType = "req.invalid"
+	SessExchangeConflictCreateSignUpBadRequest        CreateSignUpBadRequestType = "sess.exchange_conflict"
+	SessInvalidHandoffTokenCreateSignUpBadRequest     CreateSignUpBadRequestType = "sess.invalid_handoff_token"
+	SessInvalidTTLCreateSignUpBadRequest              CreateSignUpBadRequestType = "sess.invalid_ttl"
+	UserInvalidCreateSignUpBadRequest                 CreateSignUpBadRequestType = "user.invalid"
+	UserPasswordEmptyCreateSignUpBadRequest           CreateSignUpBadRequestType = "user.password_empty"
+	UserPasswordPolicyViolationCreateSignUpBadRequest CreateSignUpBadRequestType = "user.password_policy_violation"
+	UserPasswordTooLongCreateSignUpBadRequest         CreateSignUpBadRequestType = "user.password_too_long"
+)
+
+// IsAttInvalidRequest reports whether CreateSignUpBadRequest is AttInvalidRequest.
+func (s CreateSignUpBadRequest) IsAttInvalidRequest() bool {
+	return s.Type == AttInvalidRequestCreateSignUpBadRequest
+}
+
+// IsEvtInvalid reports whether CreateSignUpBadRequest is EvtInvalid.
+func (s CreateSignUpBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateSignUpBadRequest
+}
+
+// IsOriginInvalid reports whether CreateSignUpBadRequest is OriginInvalid.
+func (s CreateSignUpBadRequest) IsOriginInvalid() bool {
+	return s.Type == OriginInvalidCreateSignUpBadRequest
+}
+
+// IsReqInvalid reports whether CreateSignUpBadRequest is ReqInvalid.
+func (s CreateSignUpBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCreateSignUpBadRequest
+}
+
+// IsSessExchangeConflict reports whether CreateSignUpBadRequest is SessExchangeConflict.
+func (s CreateSignUpBadRequest) IsSessExchangeConflict() bool {
+	return s.Type == SessExchangeConflictCreateSignUpBadRequest
+}
+
+// IsSessInvalidHandoffToken reports whether CreateSignUpBadRequest is SessInvalidHandoffToken.
+func (s CreateSignUpBadRequest) IsSessInvalidHandoffToken() bool {
+	return s.Type == SessInvalidHandoffTokenCreateSignUpBadRequest
+}
+
+// IsSessInvalidTTL reports whether CreateSignUpBadRequest is SessInvalidTTL.
+func (s CreateSignUpBadRequest) IsSessInvalidTTL() bool {
+	return s.Type == SessInvalidTTLCreateSignUpBadRequest
+}
+
+// IsUserInvalid reports whether CreateSignUpBadRequest is UserInvalid.
+func (s CreateSignUpBadRequest) IsUserInvalid() bool {
+	return s.Type == UserInvalidCreateSignUpBadRequest
+}
+
+// IsUserPasswordEmpty reports whether CreateSignUpBadRequest is UserPasswordEmpty.
+func (s CreateSignUpBadRequest) IsUserPasswordEmpty() bool {
+	return s.Type == UserPasswordEmptyCreateSignUpBadRequest
+}
+
+// IsUserPasswordPolicyViolation reports whether CreateSignUpBadRequest is UserPasswordPolicyViolation.
+func (s CreateSignUpBadRequest) IsUserPasswordPolicyViolation() bool {
+	return s.Type == UserPasswordPolicyViolationCreateSignUpBadRequest
+}
+
+// IsUserPasswordTooLong reports whether CreateSignUpBadRequest is UserPasswordTooLong.
+func (s CreateSignUpBadRequest) IsUserPasswordTooLong() bool {
+	return s.Type == UserPasswordTooLongCreateSignUpBadRequest
+}
+
+// SetAttInvalidRequest sets CreateSignUpBadRequest to AttInvalidRequest.
+func (s *CreateSignUpBadRequest) SetAttInvalidRequest(v AttInvalidRequest) {
+	s.Type = AttInvalidRequestCreateSignUpBadRequest
+	s.AttInvalidRequest = v
+}
+
+// GetAttInvalidRequest returns AttInvalidRequest and true boolean if CreateSignUpBadRequest is AttInvalidRequest.
+func (s CreateSignUpBadRequest) GetAttInvalidRequest() (v AttInvalidRequest, ok bool) {
+	if !s.IsAttInvalidRequest() {
+		return v, false
+	}
+	return s.AttInvalidRequest, true
+}
+
+// NewAttInvalidRequestCreateSignUpBadRequest returns new CreateSignUpBadRequest from AttInvalidRequest.
+func NewAttInvalidRequestCreateSignUpBadRequest(v AttInvalidRequest) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetAttInvalidRequest(v)
+	return s
+}
+
+// SetEvtInvalid sets CreateSignUpBadRequest to EvtInvalid.
+func (s *CreateSignUpBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateSignUpBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateSignUpBadRequest is EvtInvalid.
+func (s CreateSignUpBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateSignUpBadRequest returns new CreateSignUpBadRequest from EvtInvalid.
+func NewEvtInvalidCreateSignUpBadRequest(v EvtInvalid) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetOriginInvalid sets CreateSignUpBadRequest to OriginInvalid.
+func (s *CreateSignUpBadRequest) SetOriginInvalid(v OriginInvalid) {
+	s.Type = OriginInvalidCreateSignUpBadRequest
+	s.OriginInvalid = v
+}
+
+// GetOriginInvalid returns OriginInvalid and true boolean if CreateSignUpBadRequest is OriginInvalid.
+func (s CreateSignUpBadRequest) GetOriginInvalid() (v OriginInvalid, ok bool) {
+	if !s.IsOriginInvalid() {
+		return v, false
+	}
+	return s.OriginInvalid, true
+}
+
+// NewOriginInvalidCreateSignUpBadRequest returns new CreateSignUpBadRequest from OriginInvalid.
+func NewOriginInvalidCreateSignUpBadRequest(v OriginInvalid) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetOriginInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets CreateSignUpBadRequest to ReqInvalid.
+func (s *CreateSignUpBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCreateSignUpBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CreateSignUpBadRequest is ReqInvalid.
+func (s CreateSignUpBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCreateSignUpBadRequest returns new CreateSignUpBadRequest from ReqInvalid.
+func NewReqInvalidCreateSignUpBadRequest(v ReqInvalid) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessExchangeConflict sets CreateSignUpBadRequest to SessExchangeConflict.
+func (s *CreateSignUpBadRequest) SetSessExchangeConflict(v SessExchangeConflict) {
+	s.Type = SessExchangeConflictCreateSignUpBadRequest
+	s.SessExchangeConflict = v
+}
+
+// GetSessExchangeConflict returns SessExchangeConflict and true boolean if CreateSignUpBadRequest is SessExchangeConflict.
+func (s CreateSignUpBadRequest) GetSessExchangeConflict() (v SessExchangeConflict, ok bool) {
+	if !s.IsSessExchangeConflict() {
+		return v, false
+	}
+	return s.SessExchangeConflict, true
+}
+
+// NewSessExchangeConflictCreateSignUpBadRequest returns new CreateSignUpBadRequest from SessExchangeConflict.
+func NewSessExchangeConflictCreateSignUpBadRequest(v SessExchangeConflict) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetSessExchangeConflict(v)
+	return s
+}
+
+// SetSessInvalidHandoffToken sets CreateSignUpBadRequest to SessInvalidHandoffToken.
+func (s *CreateSignUpBadRequest) SetSessInvalidHandoffToken(v SessInvalidHandoffToken) {
+	s.Type = SessInvalidHandoffTokenCreateSignUpBadRequest
+	s.SessInvalidHandoffToken = v
+}
+
+// GetSessInvalidHandoffToken returns SessInvalidHandoffToken and true boolean if CreateSignUpBadRequest is SessInvalidHandoffToken.
+func (s CreateSignUpBadRequest) GetSessInvalidHandoffToken() (v SessInvalidHandoffToken, ok bool) {
+	if !s.IsSessInvalidHandoffToken() {
+		return v, false
+	}
+	return s.SessInvalidHandoffToken, true
+}
+
+// NewSessInvalidHandoffTokenCreateSignUpBadRequest returns new CreateSignUpBadRequest from SessInvalidHandoffToken.
+func NewSessInvalidHandoffTokenCreateSignUpBadRequest(v SessInvalidHandoffToken) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetSessInvalidHandoffToken(v)
+	return s
+}
+
+// SetSessInvalidTTL sets CreateSignUpBadRequest to SessInvalidTTL.
+func (s *CreateSignUpBadRequest) SetSessInvalidTTL(v SessInvalidTTL) {
+	s.Type = SessInvalidTTLCreateSignUpBadRequest
+	s.SessInvalidTTL = v
+}
+
+// GetSessInvalidTTL returns SessInvalidTTL and true boolean if CreateSignUpBadRequest is SessInvalidTTL.
+func (s CreateSignUpBadRequest) GetSessInvalidTTL() (v SessInvalidTTL, ok bool) {
+	if !s.IsSessInvalidTTL() {
+		return v, false
+	}
+	return s.SessInvalidTTL, true
+}
+
+// NewSessInvalidTTLCreateSignUpBadRequest returns new CreateSignUpBadRequest from SessInvalidTTL.
+func NewSessInvalidTTLCreateSignUpBadRequest(v SessInvalidTTL) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetSessInvalidTTL(v)
+	return s
+}
+
+// SetUserInvalid sets CreateSignUpBadRequest to UserInvalid.
+func (s *CreateSignUpBadRequest) SetUserInvalid(v UserInvalid) {
+	s.Type = UserInvalidCreateSignUpBadRequest
+	s.UserInvalid = v
+}
+
+// GetUserInvalid returns UserInvalid and true boolean if CreateSignUpBadRequest is UserInvalid.
+func (s CreateSignUpBadRequest) GetUserInvalid() (v UserInvalid, ok bool) {
+	if !s.IsUserInvalid() {
+		return v, false
+	}
+	return s.UserInvalid, true
+}
+
+// NewUserInvalidCreateSignUpBadRequest returns new CreateSignUpBadRequest from UserInvalid.
+func NewUserInvalidCreateSignUpBadRequest(v UserInvalid) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetUserInvalid(v)
+	return s
+}
+
+// SetUserPasswordEmpty sets CreateSignUpBadRequest to UserPasswordEmpty.
+func (s *CreateSignUpBadRequest) SetUserPasswordEmpty(v UserPasswordEmpty) {
+	s.Type = UserPasswordEmptyCreateSignUpBadRequest
+	s.UserPasswordEmpty = v
+}
+
+// GetUserPasswordEmpty returns UserPasswordEmpty and true boolean if CreateSignUpBadRequest is UserPasswordEmpty.
+func (s CreateSignUpBadRequest) GetUserPasswordEmpty() (v UserPasswordEmpty, ok bool) {
+	if !s.IsUserPasswordEmpty() {
+		return v, false
+	}
+	return s.UserPasswordEmpty, true
+}
+
+// NewUserPasswordEmptyCreateSignUpBadRequest returns new CreateSignUpBadRequest from UserPasswordEmpty.
+func NewUserPasswordEmptyCreateSignUpBadRequest(v UserPasswordEmpty) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetUserPasswordEmpty(v)
+	return s
+}
+
+// SetUserPasswordPolicyViolation sets CreateSignUpBadRequest to UserPasswordPolicyViolation.
+func (s *CreateSignUpBadRequest) SetUserPasswordPolicyViolation(v UserPasswordPolicyViolation) {
+	s.Type = UserPasswordPolicyViolationCreateSignUpBadRequest
+	s.UserPasswordPolicyViolation = v
+}
+
+// GetUserPasswordPolicyViolation returns UserPasswordPolicyViolation and true boolean if CreateSignUpBadRequest is UserPasswordPolicyViolation.
+func (s CreateSignUpBadRequest) GetUserPasswordPolicyViolation() (v UserPasswordPolicyViolation, ok bool) {
+	if !s.IsUserPasswordPolicyViolation() {
+		return v, false
+	}
+	return s.UserPasswordPolicyViolation, true
+}
+
+// NewUserPasswordPolicyViolationCreateSignUpBadRequest returns new CreateSignUpBadRequest from UserPasswordPolicyViolation.
+func NewUserPasswordPolicyViolationCreateSignUpBadRequest(v UserPasswordPolicyViolation) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetUserPasswordPolicyViolation(v)
+	return s
+}
+
+// SetUserPasswordTooLong sets CreateSignUpBadRequest to UserPasswordTooLong.
+func (s *CreateSignUpBadRequest) SetUserPasswordTooLong(v UserPasswordTooLong) {
+	s.Type = UserPasswordTooLongCreateSignUpBadRequest
+	s.UserPasswordTooLong = v
+}
+
+// GetUserPasswordTooLong returns UserPasswordTooLong and true boolean if CreateSignUpBadRequest is UserPasswordTooLong.
+func (s CreateSignUpBadRequest) GetUserPasswordTooLong() (v UserPasswordTooLong, ok bool) {
+	if !s.IsUserPasswordTooLong() {
+		return v, false
+	}
+	return s.UserPasswordTooLong, true
+}
+
+// NewUserPasswordTooLongCreateSignUpBadRequest returns new CreateSignUpBadRequest from UserPasswordTooLong.
+func NewUserPasswordTooLongCreateSignUpBadRequest(v UserPasswordTooLong) CreateSignUpBadRequest {
+	var s CreateSignUpBadRequest
+	s.SetUserPasswordTooLong(v)
+	return s
+}
+
+func (*CreateSignUpBadRequest) createSignUpRes() {}
+
+// CreateSignUpConflict represents sum type.
+type CreateSignUpConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                               CreateSignUpConflictType
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidState                    AttInvalidState
+	AttNotCompleted                    AttNotCompleted
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
+	FlowRestartRequired                FlowRestartRequired
+	RelNoDefault                       RelNoDefault
+	RelNotDeployed                     RelNotDeployed
+	RelRevoked                         RelRevoked
+	SignUpCaptchaNotConfigured         SignUpCaptchaNotConfigured
+	UserAlreadyExists                  UserAlreadyExists
+	UserConflict                       UserConflict
+}
+
+// CreateSignUpConflictType is oneOf type of CreateSignUpConflict.
+type CreateSignUpConflictType string
+
+// Possible values for CreateSignUpConflictType.
+const (
+	AttAlreadyHandedOffCreateSignUpConflict                CreateSignUpConflictType = "att.already_handed_off"
+	AttInvalidStateCreateSignUpConflict                    CreateSignUpConflictType = "att.invalid_state"
+	AttNotCompletedCreateSignUpConflict                    CreateSignUpConflictType = "att.not_completed"
+	AttUnmetAuthenticationRequirementsCreateSignUpConflict CreateSignUpConflictType = "att.unmet_authentication_requirements"
+	FlowRestartRequiredCreateSignUpConflict                CreateSignUpConflictType = "flow.restart_required"
+	RelNoDefaultCreateSignUpConflict                       CreateSignUpConflictType = "rel.no_default"
+	RelNotDeployedCreateSignUpConflict                     CreateSignUpConflictType = "rel.not_deployed"
+	RelRevokedCreateSignUpConflict                         CreateSignUpConflictType = "rel.revoked"
+	SignUpCaptchaNotConfiguredCreateSignUpConflict         CreateSignUpConflictType = "sign_up.captcha_not_configured"
+	UserAlreadyExistsCreateSignUpConflict                  CreateSignUpConflictType = "user.already_exists"
+	UserConflictCreateSignUpConflict                       CreateSignUpConflictType = "user.conflict"
+)
+
+// IsAttAlreadyHandedOff reports whether CreateSignUpConflict is AttAlreadyHandedOff.
+func (s CreateSignUpConflict) IsAttAlreadyHandedOff() bool {
+	return s.Type == AttAlreadyHandedOffCreateSignUpConflict
+}
+
+// IsAttInvalidState reports whether CreateSignUpConflict is AttInvalidState.
+func (s CreateSignUpConflict) IsAttInvalidState() bool {
+	return s.Type == AttInvalidStateCreateSignUpConflict
+}
+
+// IsAttNotCompleted reports whether CreateSignUpConflict is AttNotCompleted.
+func (s CreateSignUpConflict) IsAttNotCompleted() bool {
+	return s.Type == AttNotCompletedCreateSignUpConflict
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether CreateSignUpConflict is AttUnmetAuthenticationRequirements.
+func (s CreateSignUpConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsCreateSignUpConflict
+}
+
+// IsFlowRestartRequired reports whether CreateSignUpConflict is FlowRestartRequired.
+func (s CreateSignUpConflict) IsFlowRestartRequired() bool {
+	return s.Type == FlowRestartRequiredCreateSignUpConflict
+}
+
+// IsRelNoDefault reports whether CreateSignUpConflict is RelNoDefault.
+func (s CreateSignUpConflict) IsRelNoDefault() bool {
+	return s.Type == RelNoDefaultCreateSignUpConflict
+}
+
+// IsRelNotDeployed reports whether CreateSignUpConflict is RelNotDeployed.
+func (s CreateSignUpConflict) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedCreateSignUpConflict
+}
+
+// IsRelRevoked reports whether CreateSignUpConflict is RelRevoked.
+func (s CreateSignUpConflict) IsRelRevoked() bool { return s.Type == RelRevokedCreateSignUpConflict }
+
+// IsSignUpCaptchaNotConfigured reports whether CreateSignUpConflict is SignUpCaptchaNotConfigured.
+func (s CreateSignUpConflict) IsSignUpCaptchaNotConfigured() bool {
+	return s.Type == SignUpCaptchaNotConfiguredCreateSignUpConflict
+}
+
+// IsUserAlreadyExists reports whether CreateSignUpConflict is UserAlreadyExists.
+func (s CreateSignUpConflict) IsUserAlreadyExists() bool {
+	return s.Type == UserAlreadyExistsCreateSignUpConflict
+}
+
+// IsUserConflict reports whether CreateSignUpConflict is UserConflict.
+func (s CreateSignUpConflict) IsUserConflict() bool {
+	return s.Type == UserConflictCreateSignUpConflict
+}
+
+// SetAttAlreadyHandedOff sets CreateSignUpConflict to AttAlreadyHandedOff.
+func (s *CreateSignUpConflict) SetAttAlreadyHandedOff(v AttAlreadyHandedOff) {
+	s.Type = AttAlreadyHandedOffCreateSignUpConflict
+	s.AttAlreadyHandedOff = v
+}
+
+// GetAttAlreadyHandedOff returns AttAlreadyHandedOff and true boolean if CreateSignUpConflict is AttAlreadyHandedOff.
+func (s CreateSignUpConflict) GetAttAlreadyHandedOff() (v AttAlreadyHandedOff, ok bool) {
+	if !s.IsAttAlreadyHandedOff() {
+		return v, false
+	}
+	return s.AttAlreadyHandedOff, true
+}
+
+// NewAttAlreadyHandedOffCreateSignUpConflict returns new CreateSignUpConflict from AttAlreadyHandedOff.
+func NewAttAlreadyHandedOffCreateSignUpConflict(v AttAlreadyHandedOff) CreateSignUpConflict {
+	var s CreateSignUpConflict
+	s.SetAttAlreadyHandedOff(v)
+	return s
+}
+
+// SetAttInvalidState sets CreateSignUpConflict to AttInvalidState.
+func (s *CreateSignUpConflict) SetAttInvalidState(v AttInvalidState) {
+	s.Type = AttInvalidStateCreateSignUpConflict
+	s.AttInvalidState = v
+}
+
+// GetAttInvalidState returns AttInvalidState and true boolean if CreateSignUpConflict is AttInvalidState.
+func (s CreateSignUpConflict) GetAttInvalidState() (v AttInvalidState, ok bool) {
+	if !s.IsAttInvalidState() {
+		return v, false
+	}
+	return s.AttInvalidState, true
+}
+
+// NewAttInvalidStateCreateSignUpConflict returns new CreateSignUpConflict from AttInvalidState.
+func NewAttInvalidStateCreateSignUpConflict(v AttInvalidState) CreateSignUpConflict {
+	var s CreateSignUpConflict
+	s.SetAttInvalidState(v)
+	return s
+}
+
+// SetAttNotCompleted sets CreateSignUpConflict to AttNotCompleted.
+func (s *CreateSignUpConflict) SetAttNotCompleted(v AttNotCompleted) {
+	s.Type = AttNotCompletedCreateSignUpConflict
+	s.AttNotCompleted = v
+}
+
+// GetAttNotCompleted returns AttNotCompleted and true boolean if CreateSignUpConflict is AttNotCompleted.
+func (s CreateSignUpConflict) GetAttNotCompleted() (v AttNotCompleted, ok bool) {
+	if !s.IsAttNotCompleted() {
+		return v, false
+	}
+	return s.AttNotCompleted, true
+}
+
+// NewAttNotCompletedCreateSignUpConflict returns new CreateSignUpConflict from AttNotCompleted.
+func NewAttNotCompletedCreateSignUpConflict(v AttNotCompleted) CreateSignUpConflict {
+	var s CreateSignUpConflict
+	s.SetAttNotCompleted(v)
+	return s
+}
+
+// SetAttUnmetAuthenticationRequirements sets CreateSignUpConflict to AttUnmetAuthenticationRequirements.
+func (s *CreateSignUpConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsCreateSignUpConflict
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if CreateSignUpConflict is AttUnmetAuthenticationRequirements.
+func (s CreateSignUpConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsCreateSignUpConflict returns new CreateSignUpConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsCreateSignUpConflict(v AttUnmetAuthenticationRequirements) CreateSignUpConflict {
+	var s CreateSignUpConflict
+	s.SetAttUnmetAuthenticationRequirements(v)
+	return s
+}
+
+// SetFlowRestartRequired sets CreateSignUpConflict to FlowRestartRequired.
+func (s *CreateSignUpConflict) SetFlowRestartRequired(v FlowRestartRequired) {
+	s.Type = FlowRestartRequiredCreateSignUpConflict
+	s.FlowRestartRequired = v
+}
+
+// GetFlowRestartRequired returns FlowRestartRequired and true boolean if CreateSignUpConflict is FlowRestartRequired.
+func (s CreateSignUpConflict) GetFlowRestartRequired() (v FlowRestartRequired, ok bool) {
+	if !s.IsFlowRestartRequired() {
+		return v, false
+	}
+	return s.FlowRestartRequired, true
+}
+
+// NewFlowRestartRequiredCreateSignUpConflict returns new CreateSignUpConflict from FlowRestartRequired.
+func NewFlowRestartRequiredCreateSignUpConflict(v FlowRestartRequired) CreateSignUpConflict {
+	var s CreateSignUpConflict
+	s.SetFlowRestartRequired(v)
+	return s
+}
+
+// SetRelNoDefault sets CreateSignUpConflict to RelNoDefault.
+func (s *CreateSignUpConflict) SetRelNoDefault(v RelNoDefault) {
+	s.Type = RelNoDefaultCreateSignUpConflict
+	s.RelNoDefault = v
+}
+
+// GetRelNoDefault returns RelNoDefault and true boolean if CreateSignUpConflict is RelNoDefault.
+func (s CreateSignUpConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
+	if !s.IsRelNoDefault() {
+		return v, false
+	}
+	return s.RelNoDefault, true
+}
+
+// NewRelNoDefaultCreateSignUpConflict returns new CreateSignUpConflict from RelNoDefault.
+func NewRelNoDefaultCreateSignUpConflict(v RelNoDefault) CreateSignUpConflict {
+	var s CreateSignUpConflict
+	s.SetRelNoDefault(v)
+	return s
+}
+
+// SetRelNotDeployed sets CreateSignUpConflict to RelNotDeployed.
+func (s *CreateSignUpConflict) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedCreateSignUpConflict
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if CreateSignUpConflict is RelNotDeployed.
+func (s CreateSignUpConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedCreateSignUpConflict returns new CreateSignUpConflict from RelNotDeployed.
+func NewRelNotDeployedCreateSignUpConflict(v RelNotDeployed) CreateSignUpConflict {
+	var s CreateSignUpConflict
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelRevoked sets CreateSignUpConflict to RelRevoked.
+func (s *CreateSignUpConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedCreateSignUpConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if CreateSignUpConflict is RelRevoked.
+func (s CreateSignUpConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedCreateSignUpConflict returns new CreateSignUpConflict from RelRevoked.
+func NewRelRevokedCreateSignUpConflict(v RelRevoked) CreateSignUpConflict {
+	var s CreateSignUpConflict
+	s.SetRelRevoked(v)
+	return s
+}
+
+// SetSignUpCaptchaNotConfigured sets CreateSignUpConflict to SignUpCaptchaNotConfigured.
+func (s *CreateSignUpConflict) SetSignUpCaptchaNotConfigured(v SignUpCaptchaNotConfigured) {
+	s.Type = SignUpCaptchaNotConfiguredCreateSignUpConflict
+	s.SignUpCaptchaNotConfigured = v
+}
+
+// GetSignUpCaptchaNotConfigured returns SignUpCaptchaNotConfigured and true boolean if CreateSignUpConflict is SignUpCaptchaNotConfigured.
+func (s CreateSignUpConflict) GetSignUpCaptchaNotConfigured() (v SignUpCaptchaNotConfigured, ok bool) {
+	if !s.IsSignUpCaptchaNotConfigured() {
+		return v, false
+	}
+	return s.SignUpCaptchaNotConfigured, true
+}
+
+// NewSignUpCaptchaNotConfiguredCreateSignUpConflict returns new CreateSignUpConflict from SignUpCaptchaNotConfigured.
+func NewSignUpCaptchaNotConfiguredCreateSignUpConflict(v SignUpCaptchaNotConfigured) CreateSignUpConflict {
+	var s CreateSignUpConflict
+	s.SetSignUpCaptchaNotConfigured(v)
+	return s
+}
+
+// SetUserAlreadyExists sets CreateSignUpConflict to UserAlreadyExists.
+func (s *CreateSignUpConflict) SetUserAlreadyExists(v UserAlreadyExists) {
+	s.Type = UserAlreadyExistsCreateSignUpConflict
+	s.UserAlreadyExists = v
+}
+
+// GetUserAlreadyExists returns UserAlreadyExists and true boolean if CreateSignUpConflict is UserAlreadyExists.
+func (s CreateSignUpConflict) GetUserAlreadyExists() (v UserAlreadyExists, ok bool) {
+	if !s.IsUserAlreadyExists() {
+		return v, false
+	}
+	return s.UserAlreadyExists, true
+}
+
+// NewUserAlreadyExistsCreateSignUpConflict returns new CreateSignUpConflict from UserAlreadyExists.
+func NewUserAlreadyExistsCreateSignUpConflict(v UserAlreadyExists) CreateSignUpConflict {
+	var s CreateSignUpConflict
+	s.SetUserAlreadyExists(v)
+	return s
+}
+
+// SetUserConflict sets CreateSignUpConflict to UserConflict.
+func (s *CreateSignUpConflict) SetUserConflict(v UserConflict) {
+	s.Type = UserConflictCreateSignUpConflict
+	s.UserConflict = v
+}
+
+// GetUserConflict returns UserConflict and true boolean if CreateSignUpConflict is UserConflict.
+func (s CreateSignUpConflict) GetUserConflict() (v UserConflict, ok bool) {
+	if !s.IsUserConflict() {
+		return v, false
+	}
+	return s.UserConflict, true
+}
+
+// NewUserConflictCreateSignUpConflict returns new CreateSignUpConflict from UserConflict.
+func NewUserConflictCreateSignUpConflict(v UserConflict) CreateSignUpConflict {
+	var s CreateSignUpConflict
+	s.SetUserConflict(v)
+	return s
+}
+
+func (*CreateSignUpConflict) createSignUpRes() {}
+
+// CreateSignUpForbidden represents sum type.
+type CreateSignUpForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   CreateSignUpForbiddenType
+	AuthProjectMismatch    AuthProjectMismatch
+	ProjMismatch           ProjMismatch
+	ProjOriginNotAllowed   ProjOriginNotAllowed
+	ProjPreviewNotLive     ProjPreviewNotLive
+	SignInMethodNotAllowed SignInMethodNotAllowed
+	SignInRefused          SignInRefused
+	SignUpCaptchaRefused   SignUpCaptchaRefused
+	SignUpClosed           SignUpClosed
+	UserRootProtected      UserRootProtected
+}
+
+// CreateSignUpForbiddenType is oneOf type of CreateSignUpForbidden.
+type CreateSignUpForbiddenType string
+
+// Possible values for CreateSignUpForbiddenType.
+const (
+	AuthProjectMismatchCreateSignUpForbidden    CreateSignUpForbiddenType = "auth.project_mismatch"
+	ProjMismatchCreateSignUpForbidden           CreateSignUpForbiddenType = "proj.mismatch"
+	ProjOriginNotAllowedCreateSignUpForbidden   CreateSignUpForbiddenType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveCreateSignUpForbidden     CreateSignUpForbiddenType = "proj.preview_not_live"
+	SignInMethodNotAllowedCreateSignUpForbidden CreateSignUpForbiddenType = "sign_in.method_not_allowed"
+	SignInRefusedCreateSignUpForbidden          CreateSignUpForbiddenType = "sign_in.refused"
+	SignUpCaptchaRefusedCreateSignUpForbidden   CreateSignUpForbiddenType = "sign_up.captcha_refused"
+	SignUpClosedCreateSignUpForbidden           CreateSignUpForbiddenType = "sign_up.closed"
+	UserRootProtectedCreateSignUpForbidden      CreateSignUpForbiddenType = "user.root_protected"
+)
+
+// IsAuthProjectMismatch reports whether CreateSignUpForbidden is AuthProjectMismatch.
+func (s CreateSignUpForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateSignUpForbidden
+}
+
+// IsProjMismatch reports whether CreateSignUpForbidden is ProjMismatch.
+func (s CreateSignUpForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchCreateSignUpForbidden
+}
+
+// IsProjOriginNotAllowed reports whether CreateSignUpForbidden is ProjOriginNotAllowed.
+func (s CreateSignUpForbidden) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedCreateSignUpForbidden
+}
+
+// IsProjPreviewNotLive reports whether CreateSignUpForbidden is ProjPreviewNotLive.
+func (s CreateSignUpForbidden) IsProjPreviewNotLive() bool {
+	return s.Type == ProjPreviewNotLiveCreateSignUpForbidden
+}
+
+// IsSignInMethodNotAllowed reports whether CreateSignUpForbidden is SignInMethodNotAllowed.
+func (s CreateSignUpForbidden) IsSignInMethodNotAllowed() bool {
+	return s.Type == SignInMethodNotAllowedCreateSignUpForbidden
+}
+
+// IsSignInRefused reports whether CreateSignUpForbidden is SignInRefused.
+func (s CreateSignUpForbidden) IsSignInRefused() bool {
+	return s.Type == SignInRefusedCreateSignUpForbidden
+}
+
+// IsSignUpCaptchaRefused reports whether CreateSignUpForbidden is SignUpCaptchaRefused.
+func (s CreateSignUpForbidden) IsSignUpCaptchaRefused() bool {
+	return s.Type == SignUpCaptchaRefusedCreateSignUpForbidden
+}
+
+// IsSignUpClosed reports whether CreateSignUpForbidden is SignUpClosed.
+func (s CreateSignUpForbidden) IsSignUpClosed() bool {
+	return s.Type == SignUpClosedCreateSignUpForbidden
+}
+
+// IsUserRootProtected reports whether CreateSignUpForbidden is UserRootProtected.
+func (s CreateSignUpForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedCreateSignUpForbidden
+}
+
+// SetAuthProjectMismatch sets CreateSignUpForbidden to AuthProjectMismatch.
+func (s *CreateSignUpForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateSignUpForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateSignUpForbidden is AuthProjectMismatch.
+func (s CreateSignUpForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateSignUpForbidden returns new CreateSignUpForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateSignUpForbidden(v AuthProjectMismatch) CreateSignUpForbidden {
+	var s CreateSignUpForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetProjMismatch sets CreateSignUpForbidden to ProjMismatch.
+func (s *CreateSignUpForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchCreateSignUpForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if CreateSignUpForbidden is ProjMismatch.
+func (s CreateSignUpForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchCreateSignUpForbidden returns new CreateSignUpForbidden from ProjMismatch.
+func NewProjMismatchCreateSignUpForbidden(v ProjMismatch) CreateSignUpForbidden {
+	var s CreateSignUpForbidden
+	s.SetProjMismatch(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets CreateSignUpForbidden to ProjOriginNotAllowed.
+func (s *CreateSignUpForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedCreateSignUpForbidden
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if CreateSignUpForbidden is ProjOriginNotAllowed.
+func (s CreateSignUpForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedCreateSignUpForbidden returns new CreateSignUpForbidden from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedCreateSignUpForbidden(v ProjOriginNotAllowed) CreateSignUpForbidden {
+	var s CreateSignUpForbidden
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetProjPreviewNotLive sets CreateSignUpForbidden to ProjPreviewNotLive.
+func (s *CreateSignUpForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
+	s.Type = ProjPreviewNotLiveCreateSignUpForbidden
+	s.ProjPreviewNotLive = v
+}
+
+// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if CreateSignUpForbidden is ProjPreviewNotLive.
+func (s CreateSignUpForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
+	if !s.IsProjPreviewNotLive() {
+		return v, false
+	}
+	return s.ProjPreviewNotLive, true
+}
+
+// NewProjPreviewNotLiveCreateSignUpForbidden returns new CreateSignUpForbidden from ProjPreviewNotLive.
+func NewProjPreviewNotLiveCreateSignUpForbidden(v ProjPreviewNotLive) CreateSignUpForbidden {
+	var s CreateSignUpForbidden
+	s.SetProjPreviewNotLive(v)
+	return s
+}
+
+// SetSignInMethodNotAllowed sets CreateSignUpForbidden to SignInMethodNotAllowed.
+func (s *CreateSignUpForbidden) SetSignInMethodNotAllowed(v SignInMethodNotAllowed) {
+	s.Type = SignInMethodNotAllowedCreateSignUpForbidden
+	s.SignInMethodNotAllowed = v
+}
+
+// GetSignInMethodNotAllowed returns SignInMethodNotAllowed and true boolean if CreateSignUpForbidden is SignInMethodNotAllowed.
+func (s CreateSignUpForbidden) GetSignInMethodNotAllowed() (v SignInMethodNotAllowed, ok bool) {
+	if !s.IsSignInMethodNotAllowed() {
+		return v, false
+	}
+	return s.SignInMethodNotAllowed, true
+}
+
+// NewSignInMethodNotAllowedCreateSignUpForbidden returns new CreateSignUpForbidden from SignInMethodNotAllowed.
+func NewSignInMethodNotAllowedCreateSignUpForbidden(v SignInMethodNotAllowed) CreateSignUpForbidden {
+	var s CreateSignUpForbidden
+	s.SetSignInMethodNotAllowed(v)
+	return s
+}
+
+// SetSignInRefused sets CreateSignUpForbidden to SignInRefused.
+func (s *CreateSignUpForbidden) SetSignInRefused(v SignInRefused) {
+	s.Type = SignInRefusedCreateSignUpForbidden
+	s.SignInRefused = v
+}
+
+// GetSignInRefused returns SignInRefused and true boolean if CreateSignUpForbidden is SignInRefused.
+func (s CreateSignUpForbidden) GetSignInRefused() (v SignInRefused, ok bool) {
+	if !s.IsSignInRefused() {
+		return v, false
+	}
+	return s.SignInRefused, true
+}
+
+// NewSignInRefusedCreateSignUpForbidden returns new CreateSignUpForbidden from SignInRefused.
+func NewSignInRefusedCreateSignUpForbidden(v SignInRefused) CreateSignUpForbidden {
+	var s CreateSignUpForbidden
+	s.SetSignInRefused(v)
+	return s
+}
+
+// SetSignUpCaptchaRefused sets CreateSignUpForbidden to SignUpCaptchaRefused.
+func (s *CreateSignUpForbidden) SetSignUpCaptchaRefused(v SignUpCaptchaRefused) {
+	s.Type = SignUpCaptchaRefusedCreateSignUpForbidden
+	s.SignUpCaptchaRefused = v
+}
+
+// GetSignUpCaptchaRefused returns SignUpCaptchaRefused and true boolean if CreateSignUpForbidden is SignUpCaptchaRefused.
+func (s CreateSignUpForbidden) GetSignUpCaptchaRefused() (v SignUpCaptchaRefused, ok bool) {
+	if !s.IsSignUpCaptchaRefused() {
+		return v, false
+	}
+	return s.SignUpCaptchaRefused, true
+}
+
+// NewSignUpCaptchaRefusedCreateSignUpForbidden returns new CreateSignUpForbidden from SignUpCaptchaRefused.
+func NewSignUpCaptchaRefusedCreateSignUpForbidden(v SignUpCaptchaRefused) CreateSignUpForbidden {
+	var s CreateSignUpForbidden
+	s.SetSignUpCaptchaRefused(v)
+	return s
+}
+
+// SetSignUpClosed sets CreateSignUpForbidden to SignUpClosed.
+func (s *CreateSignUpForbidden) SetSignUpClosed(v SignUpClosed) {
+	s.Type = SignUpClosedCreateSignUpForbidden
+	s.SignUpClosed = v
+}
+
+// GetSignUpClosed returns SignUpClosed and true boolean if CreateSignUpForbidden is SignUpClosed.
+func (s CreateSignUpForbidden) GetSignUpClosed() (v SignUpClosed, ok bool) {
+	if !s.IsSignUpClosed() {
+		return v, false
+	}
+	return s.SignUpClosed, true
+}
+
+// NewSignUpClosedCreateSignUpForbidden returns new CreateSignUpForbidden from SignUpClosed.
+func NewSignUpClosedCreateSignUpForbidden(v SignUpClosed) CreateSignUpForbidden {
+	var s CreateSignUpForbidden
+	s.SetSignUpClosed(v)
+	return s
+}
+
+// SetUserRootProtected sets CreateSignUpForbidden to UserRootProtected.
+func (s *CreateSignUpForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedCreateSignUpForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if CreateSignUpForbidden is UserRootProtected.
+func (s CreateSignUpForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedCreateSignUpForbidden returns new CreateSignUpForbidden from UserRootProtected.
+func NewUserRootProtectedCreateSignUpForbidden(v UserRootProtected) CreateSignUpForbidden {
+	var s CreateSignUpForbidden
+	s.SetUserRootProtected(v)
+	return s
+}
+
+func (*CreateSignUpForbidden) createSignUpRes() {}
+
+// CreateSignUpInternalServerError represents sum type.
+type CreateSignUpInternalServerError struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    CreateSignUpInternalServerErrorType
+	EncKeyDecryptFailed     EncKeyDecryptFailed
+	EncKeyEncryptFailed     EncKeyEncryptFailed
+	EncKeyNotFound          EncKeyNotFound
+	VarDecryptionFailed     VarDecryptionFailed
+	FlowIntegrity           FlowIntegrity
+	Internal                Internal
+	TknInvalid              TknInvalid
+	TknInvalidTknid         TknInvalidTknid
+	SessTokenCreationFailed SessTokenCreationFailed
+	EncKeyUnknownAlg        EncKeyUnknownAlg
+}
+
+// CreateSignUpInternalServerErrorType is oneOf type of CreateSignUpInternalServerError.
+type CreateSignUpInternalServerErrorType string
+
+// Possible values for CreateSignUpInternalServerErrorType.
+const (
+	EncKeyDecryptFailedCreateSignUpInternalServerError     CreateSignUpInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedCreateSignUpInternalServerError     CreateSignUpInternalServerErrorType = "enc_key.encrypt_failed"
+	EncKeyNotFoundCreateSignUpInternalServerError          CreateSignUpInternalServerErrorType = "enc_key.not_found"
+	VarDecryptionFailedCreateSignUpInternalServerError     CreateSignUpInternalServerErrorType = "var.decryption_failed"
+	FlowIntegrityCreateSignUpInternalServerError           CreateSignUpInternalServerErrorType = "flow.integrity"
+	InternalCreateSignUpInternalServerError                CreateSignUpInternalServerErrorType = "internal"
+	TknInvalidCreateSignUpInternalServerError              CreateSignUpInternalServerErrorType = "tkn.invalid"
+	TknInvalidTknidCreateSignUpInternalServerError         CreateSignUpInternalServerErrorType = "tkn.invalid_tknid"
+	SessTokenCreationFailedCreateSignUpInternalServerError CreateSignUpInternalServerErrorType = "sess.token_creation_failed"
+	EncKeyUnknownAlgCreateSignUpInternalServerError        CreateSignUpInternalServerErrorType = "enc_key.unknown_alg"
+)
+
+// IsEncKeyDecryptFailed reports whether CreateSignUpInternalServerError is EncKeyDecryptFailed.
+func (s CreateSignUpInternalServerError) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedCreateSignUpInternalServerError
+}
+
+// IsEncKeyEncryptFailed reports whether CreateSignUpInternalServerError is EncKeyEncryptFailed.
+func (s CreateSignUpInternalServerError) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedCreateSignUpInternalServerError
+}
+
+// IsEncKeyNotFound reports whether CreateSignUpInternalServerError is EncKeyNotFound.
+func (s CreateSignUpInternalServerError) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundCreateSignUpInternalServerError
+}
+
+// IsVarDecryptionFailed reports whether CreateSignUpInternalServerError is VarDecryptionFailed.
+func (s CreateSignUpInternalServerError) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedCreateSignUpInternalServerError
+}
+
+// IsFlowIntegrity reports whether CreateSignUpInternalServerError is FlowIntegrity.
+func (s CreateSignUpInternalServerError) IsFlowIntegrity() bool {
+	return s.Type == FlowIntegrityCreateSignUpInternalServerError
+}
+
+// IsInternal reports whether CreateSignUpInternalServerError is Internal.
+func (s CreateSignUpInternalServerError) IsInternal() bool {
+	return s.Type == InternalCreateSignUpInternalServerError
+}
+
+// IsTknInvalid reports whether CreateSignUpInternalServerError is TknInvalid.
+func (s CreateSignUpInternalServerError) IsTknInvalid() bool {
+	return s.Type == TknInvalidCreateSignUpInternalServerError
+}
+
+// IsTknInvalidTknid reports whether CreateSignUpInternalServerError is TknInvalidTknid.
+func (s CreateSignUpInternalServerError) IsTknInvalidTknid() bool {
+	return s.Type == TknInvalidTknidCreateSignUpInternalServerError
+}
+
+// IsSessTokenCreationFailed reports whether CreateSignUpInternalServerError is SessTokenCreationFailed.
+func (s CreateSignUpInternalServerError) IsSessTokenCreationFailed() bool {
+	return s.Type == SessTokenCreationFailedCreateSignUpInternalServerError
+}
+
+// IsEncKeyUnknownAlg reports whether CreateSignUpInternalServerError is EncKeyUnknownAlg.
+func (s CreateSignUpInternalServerError) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgCreateSignUpInternalServerError
+}
+
+// SetEncKeyDecryptFailed sets CreateSignUpInternalServerError to EncKeyDecryptFailed.
+func (s *CreateSignUpInternalServerError) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedCreateSignUpInternalServerError
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if CreateSignUpInternalServerError is EncKeyDecryptFailed.
+func (s CreateSignUpInternalServerError) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedCreateSignUpInternalServerError(v EncKeyDecryptFailed) CreateSignUpInternalServerError {
+	var s CreateSignUpInternalServerError
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetEncKeyEncryptFailed sets CreateSignUpInternalServerError to EncKeyEncryptFailed.
+func (s *CreateSignUpInternalServerError) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedCreateSignUpInternalServerError
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if CreateSignUpInternalServerError is EncKeyEncryptFailed.
+func (s CreateSignUpInternalServerError) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedCreateSignUpInternalServerError(v EncKeyEncryptFailed) CreateSignUpInternalServerError {
+	var s CreateSignUpInternalServerError
+	s.SetEncKeyEncryptFailed(v)
+	return s
+}
+
+// SetEncKeyNotFound sets CreateSignUpInternalServerError to EncKeyNotFound.
+func (s *CreateSignUpInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundCreateSignUpInternalServerError
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateSignUpInternalServerError is EncKeyNotFound.
+func (s CreateSignUpInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from EncKeyNotFound.
+func NewEncKeyNotFoundCreateSignUpInternalServerError(v EncKeyNotFound) CreateSignUpInternalServerError {
+	var s CreateSignUpInternalServerError
+	s.SetEncKeyNotFound(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets CreateSignUpInternalServerError to VarDecryptionFailed.
+func (s *CreateSignUpInternalServerError) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedCreateSignUpInternalServerError
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if CreateSignUpInternalServerError is VarDecryptionFailed.
+func (s CreateSignUpInternalServerError) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from VarDecryptionFailed.
+func NewVarDecryptionFailedCreateSignUpInternalServerError(v VarDecryptionFailed) CreateSignUpInternalServerError {
+	var s CreateSignUpInternalServerError
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetFlowIntegrity sets CreateSignUpInternalServerError to FlowIntegrity.
+func (s *CreateSignUpInternalServerError) SetFlowIntegrity(v FlowIntegrity) {
+	s.Type = FlowIntegrityCreateSignUpInternalServerError
+	s.FlowIntegrity = v
+}
+
+// GetFlowIntegrity returns FlowIntegrity and true boolean if CreateSignUpInternalServerError is FlowIntegrity.
+func (s CreateSignUpInternalServerError) GetFlowIntegrity() (v FlowIntegrity, ok bool) {
+	if !s.IsFlowIntegrity() {
+		return v, false
+	}
+	return s.FlowIntegrity, true
+}
+
+// NewFlowIntegrityCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from FlowIntegrity.
+func NewFlowIntegrityCreateSignUpInternalServerError(v FlowIntegrity) CreateSignUpInternalServerError {
+	var s CreateSignUpInternalServerError
+	s.SetFlowIntegrity(v)
+	return s
+}
+
+// SetInternal sets CreateSignUpInternalServerError to Internal.
+func (s *CreateSignUpInternalServerError) SetInternal(v Internal) {
+	s.Type = InternalCreateSignUpInternalServerError
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if CreateSignUpInternalServerError is Internal.
+func (s CreateSignUpInternalServerError) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from Internal.
+func NewInternalCreateSignUpInternalServerError(v Internal) CreateSignUpInternalServerError {
+	var s CreateSignUpInternalServerError
+	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets CreateSignUpInternalServerError to TknInvalid.
+func (s *CreateSignUpInternalServerError) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidCreateSignUpInternalServerError
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if CreateSignUpInternalServerError is TknInvalid.
+func (s CreateSignUpInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from TknInvalid.
+func NewTknInvalidCreateSignUpInternalServerError(v TknInvalid) CreateSignUpInternalServerError {
+	var s CreateSignUpInternalServerError
+	s.SetTknInvalid(v)
+	return s
+}
+
+// SetTknInvalidTknid sets CreateSignUpInternalServerError to TknInvalidTknid.
+func (s *CreateSignUpInternalServerError) SetTknInvalidTknid(v TknInvalidTknid) {
+	s.Type = TknInvalidTknidCreateSignUpInternalServerError
+	s.TknInvalidTknid = v
+}
+
+// GetTknInvalidTknid returns TknInvalidTknid and true boolean if CreateSignUpInternalServerError is TknInvalidTknid.
+func (s CreateSignUpInternalServerError) GetTknInvalidTknid() (v TknInvalidTknid, ok bool) {
+	if !s.IsTknInvalidTknid() {
+		return v, false
+	}
+	return s.TknInvalidTknid, true
+}
+
+// NewTknInvalidTknidCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from TknInvalidTknid.
+func NewTknInvalidTknidCreateSignUpInternalServerError(v TknInvalidTknid) CreateSignUpInternalServerError {
+	var s CreateSignUpInternalServerError
+	s.SetTknInvalidTknid(v)
+	return s
+}
+
+// SetSessTokenCreationFailed sets CreateSignUpInternalServerError to SessTokenCreationFailed.
+func (s *CreateSignUpInternalServerError) SetSessTokenCreationFailed(v SessTokenCreationFailed) {
+	s.Type = SessTokenCreationFailedCreateSignUpInternalServerError
+	s.SessTokenCreationFailed = v
+}
+
+// GetSessTokenCreationFailed returns SessTokenCreationFailed and true boolean if CreateSignUpInternalServerError is SessTokenCreationFailed.
+func (s CreateSignUpInternalServerError) GetSessTokenCreationFailed() (v SessTokenCreationFailed, ok bool) {
+	if !s.IsSessTokenCreationFailed() {
+		return v, false
+	}
+	return s.SessTokenCreationFailed, true
+}
+
+// NewSessTokenCreationFailedCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from SessTokenCreationFailed.
+func NewSessTokenCreationFailedCreateSignUpInternalServerError(v SessTokenCreationFailed) CreateSignUpInternalServerError {
+	var s CreateSignUpInternalServerError
+	s.SetSessTokenCreationFailed(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets CreateSignUpInternalServerError to EncKeyUnknownAlg.
+func (s *CreateSignUpInternalServerError) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgCreateSignUpInternalServerError
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if CreateSignUpInternalServerError is EncKeyUnknownAlg.
+func (s CreateSignUpInternalServerError) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgCreateSignUpInternalServerError returns new CreateSignUpInternalServerError from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgCreateSignUpInternalServerError(v EncKeyUnknownAlg) CreateSignUpInternalServerError {
+	var s CreateSignUpInternalServerError
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+func (*CreateSignUpInternalServerError) createSignUpRes() {}
+
+// CreateSignUpNotFound represents sum type.
+type CreateSignUpNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         CreateSignUpNotFoundType
+	AttNotFound  AttNotFound
+	ProjNotFound ProjNotFound
+	RelNotFound  RelNotFound
+	SessNotFound SessNotFound
+	UserNotFound UserNotFound
+}
+
+// CreateSignUpNotFoundType is oneOf type of CreateSignUpNotFound.
+type CreateSignUpNotFoundType string
+
+// Possible values for CreateSignUpNotFoundType.
+const (
+	AttNotFoundCreateSignUpNotFound  CreateSignUpNotFoundType = "att.not_found"
+	ProjNotFoundCreateSignUpNotFound CreateSignUpNotFoundType = "proj.not_found"
+	RelNotFoundCreateSignUpNotFound  CreateSignUpNotFoundType = "rel.not_found"
+	SessNotFoundCreateSignUpNotFound CreateSignUpNotFoundType = "sess.not_found"
+	UserNotFoundCreateSignUpNotFound CreateSignUpNotFoundType = "user.not_found"
+)
+
+// IsAttNotFound reports whether CreateSignUpNotFound is AttNotFound.
+func (s CreateSignUpNotFound) IsAttNotFound() bool { return s.Type == AttNotFoundCreateSignUpNotFound }
+
+// IsProjNotFound reports whether CreateSignUpNotFound is ProjNotFound.
+func (s CreateSignUpNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundCreateSignUpNotFound
+}
+
+// IsRelNotFound reports whether CreateSignUpNotFound is RelNotFound.
+func (s CreateSignUpNotFound) IsRelNotFound() bool { return s.Type == RelNotFoundCreateSignUpNotFound }
+
+// IsSessNotFound reports whether CreateSignUpNotFound is SessNotFound.
+func (s CreateSignUpNotFound) IsSessNotFound() bool {
+	return s.Type == SessNotFoundCreateSignUpNotFound
+}
+
+// IsUserNotFound reports whether CreateSignUpNotFound is UserNotFound.
+func (s CreateSignUpNotFound) IsUserNotFound() bool {
+	return s.Type == UserNotFoundCreateSignUpNotFound
+}
+
+// SetAttNotFound sets CreateSignUpNotFound to AttNotFound.
+func (s *CreateSignUpNotFound) SetAttNotFound(v AttNotFound) {
+	s.Type = AttNotFoundCreateSignUpNotFound
+	s.AttNotFound = v
+}
+
+// GetAttNotFound returns AttNotFound and true boolean if CreateSignUpNotFound is AttNotFound.
+func (s CreateSignUpNotFound) GetAttNotFound() (v AttNotFound, ok bool) {
+	if !s.IsAttNotFound() {
+		return v, false
+	}
+	return s.AttNotFound, true
+}
+
+// NewAttNotFoundCreateSignUpNotFound returns new CreateSignUpNotFound from AttNotFound.
+func NewAttNotFoundCreateSignUpNotFound(v AttNotFound) CreateSignUpNotFound {
+	var s CreateSignUpNotFound
+	s.SetAttNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets CreateSignUpNotFound to ProjNotFound.
+func (s *CreateSignUpNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundCreateSignUpNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if CreateSignUpNotFound is ProjNotFound.
+func (s CreateSignUpNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundCreateSignUpNotFound returns new CreateSignUpNotFound from ProjNotFound.
+func NewProjNotFoundCreateSignUpNotFound(v ProjNotFound) CreateSignUpNotFound {
+	var s CreateSignUpNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets CreateSignUpNotFound to RelNotFound.
+func (s *CreateSignUpNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundCreateSignUpNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if CreateSignUpNotFound is RelNotFound.
+func (s CreateSignUpNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundCreateSignUpNotFound returns new CreateSignUpNotFound from RelNotFound.
+func NewRelNotFoundCreateSignUpNotFound(v RelNotFound) CreateSignUpNotFound {
+	var s CreateSignUpNotFound
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetSessNotFound sets CreateSignUpNotFound to SessNotFound.
+func (s *CreateSignUpNotFound) SetSessNotFound(v SessNotFound) {
+	s.Type = SessNotFoundCreateSignUpNotFound
+	s.SessNotFound = v
+}
+
+// GetSessNotFound returns SessNotFound and true boolean if CreateSignUpNotFound is SessNotFound.
+func (s CreateSignUpNotFound) GetSessNotFound() (v SessNotFound, ok bool) {
+	if !s.IsSessNotFound() {
+		return v, false
+	}
+	return s.SessNotFound, true
+}
+
+// NewSessNotFoundCreateSignUpNotFound returns new CreateSignUpNotFound from SessNotFound.
+func NewSessNotFoundCreateSignUpNotFound(v SessNotFound) CreateSignUpNotFound {
+	var s CreateSignUpNotFound
+	s.SetSessNotFound(v)
+	return s
+}
+
+// SetUserNotFound sets CreateSignUpNotFound to UserNotFound.
+func (s *CreateSignUpNotFound) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundCreateSignUpNotFound
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if CreateSignUpNotFound is UserNotFound.
+func (s CreateSignUpNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundCreateSignUpNotFound returns new CreateSignUpNotFound from UserNotFound.
+func NewUserNotFoundCreateSignUpNotFound(v UserNotFound) CreateSignUpNotFound {
+	var s CreateSignUpNotFound
+	s.SetUserNotFound(v)
+	return s
+}
+
+func (*CreateSignUpNotFound) createSignUpRes() {}
+
+// A stranger creating an account on your own sign-up page. Without `attributes` it asks what the page
+// has to show.
+// Ref: #
+type CreateSignUpRequest struct {
+	Origin AppOrigin       `json:"origin"`
+	Client OptSignInClient `json:"client"`
+	// The name of the user schema. Leave it out when the project has one.
+	Schema OptString `json:"schema"`
+	// The `attempt_id` of the answer that named the captcha. The built-in `zitadel_pow` captcha needs it.
+	AttemptID OptAttemptID `json:"attempt_id"`
+	// The user's content, checked against the project's user schema. Leave it out to ask what the page has
+	// to show.
+	Attributes OptCreateSignUpRequestAttributes `json:"attributes"`
+	// The password the person chose. Leave it out to sign up with a passkey. Keep it out of your logs.
+	Password OptString `json:"password"`
+	// What solving the captcha on your page gave: the widget's token, or the proof for the built-in
+	// `zitadel_pow` challenge.
+	Captcha OptString `json:"captcha"`
+}
+
+// GetOrigin returns the value of Origin.
+func (s *CreateSignUpRequest) GetOrigin() AppOrigin {
+	return s.Origin
+}
+
+// GetClient returns the value of Client.
+func (s *CreateSignUpRequest) GetClient() OptSignInClient {
+	return s.Client
+}
+
+// GetSchema returns the value of Schema.
+func (s *CreateSignUpRequest) GetSchema() OptString {
+	return s.Schema
+}
+
+// GetAttemptID returns the value of AttemptID.
+func (s *CreateSignUpRequest) GetAttemptID() OptAttemptID {
+	return s.AttemptID
+}
+
+// GetAttributes returns the value of Attributes.
+func (s *CreateSignUpRequest) GetAttributes() OptCreateSignUpRequestAttributes {
+	return s.Attributes
+}
+
+// GetPassword returns the value of Password.
+func (s *CreateSignUpRequest) GetPassword() OptString {
+	return s.Password
+}
+
+// GetCaptcha returns the value of Captcha.
+func (s *CreateSignUpRequest) GetCaptcha() OptString {
+	return s.Captcha
+}
+
+// SetOrigin sets the value of Origin.
+func (s *CreateSignUpRequest) SetOrigin(val AppOrigin) {
+	s.Origin = val
+}
+
+// SetClient sets the value of Client.
+func (s *CreateSignUpRequest) SetClient(val OptSignInClient) {
+	s.Client = val
+}
+
+// SetSchema sets the value of Schema.
+func (s *CreateSignUpRequest) SetSchema(val OptString) {
+	s.Schema = val
+}
+
+// SetAttemptID sets the value of AttemptID.
+func (s *CreateSignUpRequest) SetAttemptID(val OptAttemptID) {
+	s.AttemptID = val
+}
+
+// SetAttributes sets the value of Attributes.
+func (s *CreateSignUpRequest) SetAttributes(val OptCreateSignUpRequestAttributes) {
+	s.Attributes = val
+}
+
+// SetPassword sets the value of Password.
+func (s *CreateSignUpRequest) SetPassword(val OptString) {
+	s.Password = val
+}
+
+// SetCaptcha sets the value of Captcha.
+func (s *CreateSignUpRequest) SetCaptcha(val OptString) {
+	s.Captcha = val
+}
+
+// The user's content, checked against the project's user schema. Leave it out to ask what the page has
+// to show.
+type CreateSignUpRequestAttributes map[string]jx.Raw
+
+func (s *CreateSignUpRequestAttributes) init() CreateSignUpRequestAttributes {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// CreateSignUpTooManyRequests represents sum type.
+type CreateSignUpTooManyRequests struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    CreateSignUpTooManyRequestsType
+	FlowRateLimited         FlowRateLimited
+	UserPasswordHashingBusy UserPasswordHashingBusy
+}
+
+// CreateSignUpTooManyRequestsType is oneOf type of CreateSignUpTooManyRequests.
+type CreateSignUpTooManyRequestsType string
+
+// Possible values for CreateSignUpTooManyRequestsType.
+const (
+	FlowRateLimitedCreateSignUpTooManyRequests         CreateSignUpTooManyRequestsType = "flow.rate_limited"
+	UserPasswordHashingBusyCreateSignUpTooManyRequests CreateSignUpTooManyRequestsType = "user.password_hashing_busy"
+)
+
+// IsFlowRateLimited reports whether CreateSignUpTooManyRequests is FlowRateLimited.
+func (s CreateSignUpTooManyRequests) IsFlowRateLimited() bool {
+	return s.Type == FlowRateLimitedCreateSignUpTooManyRequests
+}
+
+// IsUserPasswordHashingBusy reports whether CreateSignUpTooManyRequests is UserPasswordHashingBusy.
+func (s CreateSignUpTooManyRequests) IsUserPasswordHashingBusy() bool {
+	return s.Type == UserPasswordHashingBusyCreateSignUpTooManyRequests
+}
+
+// SetFlowRateLimited sets CreateSignUpTooManyRequests to FlowRateLimited.
+func (s *CreateSignUpTooManyRequests) SetFlowRateLimited(v FlowRateLimited) {
+	s.Type = FlowRateLimitedCreateSignUpTooManyRequests
+	s.FlowRateLimited = v
+}
+
+// GetFlowRateLimited returns FlowRateLimited and true boolean if CreateSignUpTooManyRequests is FlowRateLimited.
+func (s CreateSignUpTooManyRequests) GetFlowRateLimited() (v FlowRateLimited, ok bool) {
+	if !s.IsFlowRateLimited() {
+		return v, false
+	}
+	return s.FlowRateLimited, true
+}
+
+// NewFlowRateLimitedCreateSignUpTooManyRequests returns new CreateSignUpTooManyRequests from FlowRateLimited.
+func NewFlowRateLimitedCreateSignUpTooManyRequests(v FlowRateLimited) CreateSignUpTooManyRequests {
+	var s CreateSignUpTooManyRequests
+	s.SetFlowRateLimited(v)
+	return s
+}
+
+// SetUserPasswordHashingBusy sets CreateSignUpTooManyRequests to UserPasswordHashingBusy.
+func (s *CreateSignUpTooManyRequests) SetUserPasswordHashingBusy(v UserPasswordHashingBusy) {
+	s.Type = UserPasswordHashingBusyCreateSignUpTooManyRequests
+	s.UserPasswordHashingBusy = v
+}
+
+// GetUserPasswordHashingBusy returns UserPasswordHashingBusy and true boolean if CreateSignUpTooManyRequests is UserPasswordHashingBusy.
+func (s CreateSignUpTooManyRequests) GetUserPasswordHashingBusy() (v UserPasswordHashingBusy, ok bool) {
+	if !s.IsUserPasswordHashingBusy() {
+		return v, false
+	}
+	return s.UserPasswordHashingBusy, true
+}
+
+// NewUserPasswordHashingBusyCreateSignUpTooManyRequests returns new CreateSignUpTooManyRequests from UserPasswordHashingBusy.
+func NewUserPasswordHashingBusyCreateSignUpTooManyRequests(v UserPasswordHashingBusy) CreateSignUpTooManyRequests {
+	var s CreateSignUpTooManyRequests
+	s.SetUserPasswordHashingBusy(v)
+	return s
+}
+
+func (*CreateSignUpTooManyRequests) createSignUpRes() {}
+
 // CreateTeamBadRequest represents sum type.
 type CreateTeamBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -40964,6 +43781,8 @@ func (*ErrorDetailsStatusCode) createProjectRes()                           {}
 func (*ErrorDetailsStatusCode) createReleaseRes()                           {}
 func (*ErrorDetailsStatusCode) createRoleAssignmentRes()                    {}
 func (*ErrorDetailsStatusCode) createSessionRes()                           {}
+func (*ErrorDetailsStatusCode) createSignInRes()                            {}
+func (*ErrorDetailsStatusCode) createSignUpRes()                            {}
 func (*ErrorDetailsStatusCode) createTeamMembershipRes()                    {}
 func (*ErrorDetailsStatusCode) createTeamRes()                              {}
 func (*ErrorDetailsStatusCode) createUserPasskeyRegistrationRes()           {}
@@ -41166,6 +43985,7 @@ func (*ErrorDetailsStatusCode) updateTeamRes()                              {}
 func (*ErrorDetailsStatusCode) updateUserRes()                              {}
 func (*ErrorDetailsStatusCode) verifyAuthAttemptChallengeRes()              {}
 func (*ErrorDetailsStatusCode) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*ErrorDetailsStatusCode) verifySignInRes()                            {}
 
 // EvaluatePolicyBadRequest represents sum type.
 type EvaluatePolicyBadRequest struct {
@@ -43532,7 +46352,11 @@ type EventMetadata struct {
 	// `invoked_by` is `mcp`. The client names itself, and nothing verifies what it says.
 	Mcp OptEventMetadataMcp `json:"mcp"`
 	// The observed HTTP requestor context, set only on events from an API request (`request.api`).
-	Client          OptEventMetadataClient `json:"client"`
+	Client OptEventMetadataClient `json:"client"`
+	// The visitor an application's server signs in, as that server named them in the sign-in call, set
+	// only on events from an API request (`request.api`). Nothing verifies it: the request itself came
+	// from `client`, which is the server.
+	Visitor         OptEventMetadataVisitor `json:"visitor"`
 	AdditionalProps EventMetadataAdditional
 }
 
@@ -43564,6 +46388,11 @@ func (s *EventMetadata) GetMcp() OptEventMetadataMcp {
 // GetClient returns the value of Client.
 func (s *EventMetadata) GetClient() OptEventMetadataClient {
 	return s.Client
+}
+
+// GetVisitor returns the value of Visitor.
+func (s *EventMetadata) GetVisitor() OptEventMetadataVisitor {
+	return s.Visitor
 }
 
 // GetAdditionalProps returns the value of AdditionalProps.
@@ -43599,6 +46428,11 @@ func (s *EventMetadata) SetMcp(val OptEventMetadataMcp) {
 // SetClient sets the value of Client.
 func (s *EventMetadata) SetClient(val OptEventMetadataClient) {
 	s.Client = val
+}
+
+// SetVisitor sets the value of Visitor.
+func (s *EventMetadata) SetVisitor(val OptEventMetadataVisitor) {
+	s.Visitor = val
 }
 
 // SetAdditionalProps sets the value of AdditionalProps.
@@ -43796,6 +46630,50 @@ func (s *EventMetadataMcp) SetProtocolVersion(val OptString) {
 // SetConfirmed sets the value of Confirmed.
 func (s *EventMetadataMcp) SetConfirmed(val OptBool) {
 	s.Confirmed = val
+}
+
+// The visitor an application's server signs in, as that server named them in the sign-in call, set
+// only on events from an API request (`request.api`). Nothing verifies it: the request itself came
+// from `client`, which is the server.
+type EventMetadataVisitor struct {
+	// The visitor's IP address, when the call sent one. Answered only to an admin of the event's project,
+	// as `client.ip` is; absent for anyone else.
+	IP OptString `json:"ip"`
+	// The visitor's user agent, when the call sent one. Answered only to an admin of the event's project,
+	// as `client.user_agent` is; absent for anyone else.
+	UserAgent OptString `json:"user_agent"`
+	// The origin the login page runs on, as the call named it.
+	Origin OptString `json:"origin"`
+}
+
+// GetIP returns the value of IP.
+func (s *EventMetadataVisitor) GetIP() OptString {
+	return s.IP
+}
+
+// GetUserAgent returns the value of UserAgent.
+func (s *EventMetadataVisitor) GetUserAgent() OptString {
+	return s.UserAgent
+}
+
+// GetOrigin returns the value of Origin.
+func (s *EventMetadataVisitor) GetOrigin() OptString {
+	return s.Origin
+}
+
+// SetIP sets the value of IP.
+func (s *EventMetadataVisitor) SetIP(val OptString) {
+	s.IP = val
+}
+
+// SetUserAgent sets the value of UserAgent.
+func (s *EventMetadataVisitor) SetUserAgent(val OptString) {
+	s.UserAgent = val
+}
+
+// SetOrigin sets the value of Origin.
+func (s *EventMetadataVisitor) SetOrigin(val OptString) {
+	s.Origin = val
 }
 
 // Merged schema.
@@ -67781,6 +70659,8 @@ func (*NotImplementedResponse) createProjectRes()                           {}
 func (*NotImplementedResponse) createReleaseRes()                           {}
 func (*NotImplementedResponse) createRoleAssignmentRes()                    {}
 func (*NotImplementedResponse) createSessionRes()                           {}
+func (*NotImplementedResponse) createSignInRes()                            {}
+func (*NotImplementedResponse) createSignUpRes()                            {}
 func (*NotImplementedResponse) createTeamMembershipRes()                    {}
 func (*NotImplementedResponse) createTeamRes()                              {}
 func (*NotImplementedResponse) createUserPasskeyRegistrationRes()           {}
@@ -67980,6 +70860,7 @@ func (*NotImplementedResponse) updateTeamRes()                              {}
 func (*NotImplementedResponse) updateUserRes()                              {}
 func (*NotImplementedResponse) verifyAuthAttemptChallengeRes()              {}
 func (*NotImplementedResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*NotImplementedResponse) verifySignInRes()                            {}
 
 type OAuth2 struct {
 	Token  string
@@ -73488,6 +76369,52 @@ func (o OptCreateSessionRequestUserAgent) Or(d CreateSessionRequestUserAgent) Cr
 	return d
 }
 
+// NewOptCreateSignUpRequestAttributes returns new OptCreateSignUpRequestAttributes with value set to v.
+func NewOptCreateSignUpRequestAttributes(v CreateSignUpRequestAttributes) OptCreateSignUpRequestAttributes {
+	return OptCreateSignUpRequestAttributes{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreateSignUpRequestAttributes is optional CreateSignUpRequestAttributes.
+type OptCreateSignUpRequestAttributes struct {
+	Value CreateSignUpRequestAttributes
+	Set   bool
+}
+
+// IsSet returns true if OptCreateSignUpRequestAttributes was set.
+func (o OptCreateSignUpRequestAttributes) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreateSignUpRequestAttributes) Reset() {
+	var v CreateSignUpRequestAttributes
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreateSignUpRequestAttributes) SetTo(v CreateSignUpRequestAttributes) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreateSignUpRequestAttributes) Get() (v CreateSignUpRequestAttributes, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreateSignUpRequestAttributes) Or(d CreateSignUpRequestAttributes) CreateSignUpRequestAttributes {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptDateTime returns new OptDateTime with value set to v.
 func NewOptDateTime(v time.Time) OptDateTime {
 	return OptDateTime{
@@ -74540,6 +77467,52 @@ func (o OptEventMetadataMcp) Get() (v EventMetadataMcp, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptEventMetadataMcp) Or(d EventMetadataMcp) EventMetadataMcp {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEventMetadataVisitor returns new OptEventMetadataVisitor with value set to v.
+func NewOptEventMetadataVisitor(v EventMetadataVisitor) OptEventMetadataVisitor {
+	return OptEventMetadataVisitor{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEventMetadataVisitor is optional EventMetadataVisitor.
+type OptEventMetadataVisitor struct {
+	Value EventMetadataVisitor
+	Set   bool
+}
+
+// IsSet returns true if OptEventMetadataVisitor was set.
+func (o OptEventMetadataVisitor) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEventMetadataVisitor) Reset() {
+	var v EventMetadataVisitor
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEventMetadataVisitor) SetTo(v EventMetadataVisitor) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEventMetadataVisitor) Get() (v EventMetadataVisitor, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEventMetadataVisitor) Or(d EventMetadataVisitor) EventMetadataVisitor {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -85858,6 +88831,52 @@ func (o OptPasskeyChallengePayloadPublicKeyUserVerification) Or(d PasskeyChallen
 	return d
 }
 
+// NewOptPasskeyCredential returns new OptPasskeyCredential with value set to v.
+func NewOptPasskeyCredential(v PasskeyCredential) OptPasskeyCredential {
+	return OptPasskeyCredential{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPasskeyCredential is optional PasskeyCredential.
+type OptPasskeyCredential struct {
+	Value PasskeyCredential
+	Set   bool
+}
+
+// IsSet returns true if OptPasskeyCredential was set.
+func (o OptPasskeyCredential) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPasskeyCredential) Reset() {
+	var v PasskeyCredential
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPasskeyCredential) SetTo(v PasskeyCredential) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPasskeyCredential) Get() (v PasskeyCredential, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPasskeyCredential) Or(d PasskeyCredential) PasskeyCredential {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPasskeyFactorPayloadAuthenticatorAttachment returns new OptPasskeyFactorPayloadAuthenticatorAttachment with value set to v.
 func NewOptPasskeyFactorPayloadAuthenticatorAttachment(v PasskeyFactorPayloadAuthenticatorAttachment) OptPasskeyFactorPayloadAuthenticatorAttachment {
 	return OptPasskeyFactorPayloadAuthenticatorAttachment{
@@ -90590,6 +93609,420 @@ func (o OptSessionProofToken) Get() (v SessionProofToken, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptSessionProofToken) Or(d SessionProofToken) SessionProofToken {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSessionResponse returns new OptSessionResponse with value set to v.
+func NewOptSessionResponse(v SessionResponse) OptSessionResponse {
+	return OptSessionResponse{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSessionResponse is optional SessionResponse.
+type OptSessionResponse struct {
+	Value SessionResponse
+	Set   bool
+}
+
+// IsSet returns true if OptSessionResponse was set.
+func (o OptSessionResponse) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSessionResponse) Reset() {
+	var v SessionResponse
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSessionResponse) SetTo(v SessionResponse) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSessionResponse) Get() (v SessionResponse, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSessionResponse) Or(d SessionResponse) SessionResponse {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInActionOptions returns new OptSignInActionOptions with value set to v.
+func NewOptSignInActionOptions(v SignInActionOptions) OptSignInActionOptions {
+	return OptSignInActionOptions{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInActionOptions is optional SignInActionOptions.
+type OptSignInActionOptions struct {
+	Value SignInActionOptions
+	Set   bool
+}
+
+// IsSet returns true if OptSignInActionOptions was set.
+func (o OptSignInActionOptions) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInActionOptions) Reset() {
+	var v SignInActionOptions
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInActionOptions) SetTo(v SignInActionOptions) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInActionOptions) Get() (v SignInActionOptions, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInActionOptions) Or(d SignInActionOptions) SignInActionOptions {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInClient returns new OptSignInClient with value set to v.
+func NewOptSignInClient(v SignInClient) OptSignInClient {
+	return OptSignInClient{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInClient is optional SignInClient.
+type OptSignInClient struct {
+	Value SignInClient
+	Set   bool
+}
+
+// IsSet returns true if OptSignInClient was set.
+func (o OptSignInClient) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInClient) Reset() {
+	var v SignInClient
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInClient) SetTo(v SignInClient) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInClient) Get() (v SignInClient, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInClient) Or(d SignInClient) SignInClient {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInMethodNotAllowedDetails returns new OptSignInMethodNotAllowedDetails with value set to v.
+func NewOptSignInMethodNotAllowedDetails(v SignInMethodNotAllowedDetails) OptSignInMethodNotAllowedDetails {
+	return OptSignInMethodNotAllowedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInMethodNotAllowedDetails is optional SignInMethodNotAllowedDetails.
+type OptSignInMethodNotAllowedDetails struct {
+	Value SignInMethodNotAllowedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignInMethodNotAllowedDetails was set.
+func (o OptSignInMethodNotAllowedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInMethodNotAllowedDetails) Reset() {
+	var v SignInMethodNotAllowedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInMethodNotAllowedDetails) SetTo(v SignInMethodNotAllowedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInMethodNotAllowedDetails) Get() (v SignInMethodNotAllowedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInMethodNotAllowedDetails) Or(d SignInMethodNotAllowedDetails) SignInMethodNotAllowedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInRefusedDetails returns new OptSignInRefusedDetails with value set to v.
+func NewOptSignInRefusedDetails(v SignInRefusedDetails) OptSignInRefusedDetails {
+	return OptSignInRefusedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInRefusedDetails is optional SignInRefusedDetails.
+type OptSignInRefusedDetails struct {
+	Value SignInRefusedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignInRefusedDetails was set.
+func (o OptSignInRefusedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInRefusedDetails) Reset() {
+	var v SignInRefusedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInRefusedDetails) SetTo(v SignInRefusedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInRefusedDetails) Get() (v SignInRefusedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInRefusedDetails) Or(d SignInRefusedDetails) SignInRefusedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignInResponseCaptcha returns new OptSignInResponseCaptcha with value set to v.
+func NewOptSignInResponseCaptcha(v SignInResponseCaptcha) OptSignInResponseCaptcha {
+	return OptSignInResponseCaptcha{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignInResponseCaptcha is optional SignInResponseCaptcha.
+type OptSignInResponseCaptcha struct {
+	Value SignInResponseCaptcha
+	Set   bool
+}
+
+// IsSet returns true if OptSignInResponseCaptcha was set.
+func (o OptSignInResponseCaptcha) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignInResponseCaptcha) Reset() {
+	var v SignInResponseCaptcha
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignInResponseCaptcha) SetTo(v SignInResponseCaptcha) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignInResponseCaptcha) Get() (v SignInResponseCaptcha, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignInResponseCaptcha) Or(d SignInResponseCaptcha) SignInResponseCaptcha {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignUpCaptchaNotConfiguredDetails returns new OptSignUpCaptchaNotConfiguredDetails with value set to v.
+func NewOptSignUpCaptchaNotConfiguredDetails(v SignUpCaptchaNotConfiguredDetails) OptSignUpCaptchaNotConfiguredDetails {
+	return OptSignUpCaptchaNotConfiguredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignUpCaptchaNotConfiguredDetails is optional SignUpCaptchaNotConfiguredDetails.
+type OptSignUpCaptchaNotConfiguredDetails struct {
+	Value SignUpCaptchaNotConfiguredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignUpCaptchaNotConfiguredDetails was set.
+func (o OptSignUpCaptchaNotConfiguredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignUpCaptchaNotConfiguredDetails) Reset() {
+	var v SignUpCaptchaNotConfiguredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignUpCaptchaNotConfiguredDetails) SetTo(v SignUpCaptchaNotConfiguredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignUpCaptchaNotConfiguredDetails) Get() (v SignUpCaptchaNotConfiguredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignUpCaptchaNotConfiguredDetails) Or(d SignUpCaptchaNotConfiguredDetails) SignUpCaptchaNotConfiguredDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignUpCaptchaRefusedDetails returns new OptSignUpCaptchaRefusedDetails with value set to v.
+func NewOptSignUpCaptchaRefusedDetails(v SignUpCaptchaRefusedDetails) OptSignUpCaptchaRefusedDetails {
+	return OptSignUpCaptchaRefusedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignUpCaptchaRefusedDetails is optional SignUpCaptchaRefusedDetails.
+type OptSignUpCaptchaRefusedDetails struct {
+	Value SignUpCaptchaRefusedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignUpCaptchaRefusedDetails was set.
+func (o OptSignUpCaptchaRefusedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignUpCaptchaRefusedDetails) Reset() {
+	var v SignUpCaptchaRefusedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignUpCaptchaRefusedDetails) SetTo(v SignUpCaptchaRefusedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignUpCaptchaRefusedDetails) Get() (v SignUpCaptchaRefusedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignUpCaptchaRefusedDetails) Or(d SignUpCaptchaRefusedDetails) SignUpCaptchaRefusedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSignUpClosedDetails returns new OptSignUpClosedDetails with value set to v.
+func NewOptSignUpClosedDetails(v SignUpClosedDetails) OptSignUpClosedDetails {
+	return OptSignUpClosedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSignUpClosedDetails is optional SignUpClosedDetails.
+type OptSignUpClosedDetails struct {
+	Value SignUpClosedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSignUpClosedDetails was set.
+func (o OptSignUpClosedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSignUpClosedDetails) Reset() {
+	var v SignUpClosedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSignUpClosedDetails) SetTo(v SignUpClosedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSignUpClosedDetails) Get() (v SignUpClosedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSignUpClosedDetails) Or(d SignUpClosedDetails) SignUpClosedDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -95545,6 +98978,19 @@ func (s *PasskeyChallengePayloadPublicKeyUserVerification) UnmarshalText(data []
 	}
 }
 
+// What the browser returned for the last `passkey` options, as `credential.toJSON()` writes it.
+// Ref: #
+type PasskeyCredential map[string]jx.Raw
+
+func (s *PasskeyCredential) init() PasskeyCredential {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // The metadata of a verified passkey factor, including the credential and the verification details.
 // Ref: #
 type PasskeyFactorPayload struct {
@@ -99544,9 +102990,9 @@ func (s *PolicyUpdatedEventDelegationType) UnmarshalText(data []byte) error {
 // A short-lived, single-use signup challenge scoped to this project and flow. For
 // pbkdf2_sha256_5000_l1, try counters 0 through 511, deriving 32 bytes with PBKDF2-HMAC-SHA256 (5000
 // iterations), password nonce || uint32_be(counter), and the supplied salt. Match the first 16 derived
-// bytes to key_prefix. Submit gate_proofs.signup_pow as a JSON string containing protocol,
-// challenge_id and derived_key (the full 32 bytes in lowercase hex). The proof is spent before the
-// user is created (for a password, before it is hashed), even if user creation fails.
+// bytes to key_prefix. Submit gate_proofs.signup_pow, or captcha in createSignUp, as a JSON string
+// containing protocol, challenge_id and derived_key (the full 32 bytes in lowercase hex). The proof is
+// spent before the user is created (for a password, before it is hashed), even if user creation fails.
 // Ref: #
 type PowChallenge struct {
 	Protocol    string    `json:"protocol"`
@@ -111813,6 +115259,8 @@ func (*RequestEntityTooLargeResponse) createProjectRes()                        
 func (*RequestEntityTooLargeResponse) createReleaseRes()                           {}
 func (*RequestEntityTooLargeResponse) createRoleAssignmentRes()                    {}
 func (*RequestEntityTooLargeResponse) createSessionRes()                           {}
+func (*RequestEntityTooLargeResponse) createSignInRes()                            {}
+func (*RequestEntityTooLargeResponse) createSignUpRes()                            {}
 func (*RequestEntityTooLargeResponse) createTeamMembershipRes()                    {}
 func (*RequestEntityTooLargeResponse) createTeamRes()                              {}
 func (*RequestEntityTooLargeResponse) createUserPasskeyRegistrationRes()           {}
@@ -111877,6 +115325,7 @@ func (*RequestEntityTooLargeResponse) updateTeamRes()                           
 func (*RequestEntityTooLargeResponse) updateUserRes()                              {}
 func (*RequestEntityTooLargeResponse) verifyAuthAttemptChallengeRes()              {}
 func (*RequestEntityTooLargeResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*RequestEntityTooLargeResponse) verifySignInRes()                            {}
 
 // RevokeDelegationBadRequest represents sum type.
 type RevokeDelegationBadRequest struct {
@@ -118886,6 +122335,8 @@ func (*ServiceUnavailableResponse) createProjectRes()                           
 func (*ServiceUnavailableResponse) createReleaseRes()                           {}
 func (*ServiceUnavailableResponse) createRoleAssignmentRes()                    {}
 func (*ServiceUnavailableResponse) createSessionRes()                           {}
+func (*ServiceUnavailableResponse) createSignInRes()                            {}
+func (*ServiceUnavailableResponse) createSignUpRes()                            {}
 func (*ServiceUnavailableResponse) createTeamMembershipRes()                    {}
 func (*ServiceUnavailableResponse) createTeamRes()                              {}
 func (*ServiceUnavailableResponse) createUserPasskeyRegistrationRes()           {}
@@ -119085,6 +122536,7 @@ func (*ServiceUnavailableResponse) updateTeamRes()                              
 func (*ServiceUnavailableResponse) updateUserRes()                              {}
 func (*ServiceUnavailableResponse) verifyAuthAttemptChallengeRes()              {}
 func (*ServiceUnavailableResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*ServiceUnavailableResponse) verifySignInRes()                            {}
 
 // Merged schema.
 // Ref: #
@@ -123195,6 +126647,621 @@ func NewVarNotFoundSetVariablesNotFound(v VarNotFound) SetVariablesNotFound {
 func (*SetVariablesNotFound) setPlatformVariablesRes() {}
 func (*SetVariablesNotFound) setVariablesRes()         {}
 
+// One thing the person can do next to get further with a sign-in.
+// Ref: #
+type SignInAction struct {
+	//  - `password`: ask for the login name and the password.
+	//  - `passkey`: ask for a passkey the person has, with `navigator.credentials.get`.
+	//  - `passkey_register`: set up a new passkey, with `navigator.credentials.create`. You get it for a
+	//    sign-up without a password, or because the project requires a second factor and the person has
+	//    none.
+	Type SignInActionType `json:"type"`
+	// What the browser needs for a passkey, in the WebAuthn JSON form that
+	// `PublicKeyCredential.parseRequestOptionsFromJSON` and `parseCreationOptionsFromJSON` read. Send the
+	// browser's answer to `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+	//
+	// A sign-up that only asked what to show has no options for `passkey_register` yet. Send the person's
+	// `attributes` without a password, and the answer brings them.
+	Options OptSignInActionOptions `json:"options"`
+}
+
+// GetType returns the value of Type.
+func (s *SignInAction) GetType() SignInActionType {
+	return s.Type
+}
+
+// GetOptions returns the value of Options.
+func (s *SignInAction) GetOptions() OptSignInActionOptions {
+	return s.Options
+}
+
+// SetType sets the value of Type.
+func (s *SignInAction) SetType(val SignInActionType) {
+	s.Type = val
+}
+
+// SetOptions sets the value of Options.
+func (s *SignInAction) SetOptions(val OptSignInActionOptions) {
+	s.Options = val
+}
+
+// What the browser needs for a passkey, in the WebAuthn JSON form that
+// `PublicKeyCredential.parseRequestOptionsFromJSON` and `parseCreationOptionsFromJSON` read. Send the
+// browser's answer to `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+//
+// A sign-up that only asked what to show has no options for `passkey_register` yet. Send the person's
+// `attributes` without a password, and the answer brings them.
+type SignInActionOptions map[string]jx.Raw
+
+func (s *SignInActionOptions) init() SignInActionOptions {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+//   - `password`: ask for the login name and the password.
+//   - `passkey`: ask for a passkey the person has, with `navigator.credentials.get`.
+//   - `passkey_register`: set up a new passkey, with `navigator.credentials.create`. You get it for a
+//     sign-up without a password, or because the project requires a second factor and the person has
+//     none.
+type SignInActionType string
+
+const (
+	SignInActionTypePassword        SignInActionType = "password"
+	SignInActionTypePasskey         SignInActionType = "passkey"
+	SignInActionTypePasskeyRegister SignInActionType = "passkey_register"
+)
+
+// AllValues returns all SignInActionType values.
+func (SignInActionType) AllValues() []SignInActionType {
+	return []SignInActionType{
+		SignInActionTypePassword,
+		SignInActionTypePasskey,
+		SignInActionTypePasskeyRegister,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignInActionType) MarshalText() ([]byte, error) {
+	switch s {
+	case SignInActionTypePassword:
+		return []byte(s), nil
+	case SignInActionTypePasskey:
+		return []byte(s), nil
+	case SignInActionTypePasskeyRegister:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignInActionType) UnmarshalText(data []byte) error {
+	switch SignInActionType(data) {
+	case SignInActionTypePassword:
+		*s = SignInActionTypePassword
+		return nil
+	case SignInActionTypePasskey:
+		*s = SignInActionTypePasskey
+		return nil
+	case SignInActionTypePasskeyRegister:
+		*s = SignInActionTypePasskeyRegister
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The visitor your server speaks for. The call comes from your server, so without this the project's
+// events have only your server's address and user agent. They keep what you send in
+// `metadata.visitor`.
+// Ref: #
+type SignInClient struct {
+	// The visitor's IP address. A captcha provider gets it as well.
+	IP OptString `json:"ip"`
+	// The visitor's `User-Agent` header.
+	UserAgent OptString `json:"user_agent"`
+}
+
+// GetIP returns the value of IP.
+func (s *SignInClient) GetIP() OptString {
+	return s.IP
+}
+
+// GetUserAgent returns the value of UserAgent.
+func (s *SignInClient) GetUserAgent() OptString {
+	return s.UserAgent
+}
+
+// SetIP sets the value of IP.
+func (s *SignInClient) SetIP(val OptString) {
+	s.IP = val
+}
+
+// SetUserAgent sets the value of UserAgent.
+func (s *SignInClient) SetUserAgent(val OptString) {
+	s.UserAgent = val
+}
+
+// Merged schema.
+// Ref: #
+type SignInMethodNotAllowed struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignInMethodNotAllowedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignInMethodNotAllowed) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignInMethodNotAllowed) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignInMethodNotAllowed) GetDetails() OptSignInMethodNotAllowedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignInMethodNotAllowed) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignInMethodNotAllowed) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignInMethodNotAllowed) SetDetails(val OptSignInMethodNotAllowedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignInMethodNotAllowedDetails map[string]jx.Raw
+
+func (s *SignInMethodNotAllowedDetails) init() SignInMethodNotAllowedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type SignInRefused struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignInRefusedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignInRefused) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignInRefused) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignInRefused) GetDetails() OptSignInRefusedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignInRefused) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignInRefused) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignInRefused) SetDetails(val OptSignInRefusedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignInRefusedDetails map[string]jx.Raw
+
+func (s *SignInRefusedDetails) init() SignInRefusedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Where a sign-in stands. When `state` is `done`, set `session_token` as your session cookie.
+// Otherwise draw what `actions` lists.
+// Ref: #
+type SignInResponse struct {
+	AttemptID AttemptID `json:"attempt_id"`
+	// Whether the person is signed in.
+	State SignInResponseState `json:"state"`
+	// What the person can do next. Any one of them takes the sign-in further, so draw them all and let the
+	// person choose. Until a first proof succeeded they depend on the project only and say nothing about
+	// the person signing in. Empty once `state` is `done`.
+	Actions []SignInAction `json:"actions"`
+	// What the person has to solve before `createSignUp` creates their account. Set only when you asked
+	// what the sign-up page has to show.
+	Captcha OptSignInResponseCaptcha `json:"captcha"`
+	Session OptSessionResponse       `json:"session"`
+	// The session's token, set once `state` is `done`. Keep it in an `HttpOnly` cookie.
+	SessionToken OptString `json:"session_token"`
+	// When this sign-in can no longer be continued.
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// GetAttemptID returns the value of AttemptID.
+func (s *SignInResponse) GetAttemptID() AttemptID {
+	return s.AttemptID
+}
+
+// GetState returns the value of State.
+func (s *SignInResponse) GetState() SignInResponseState {
+	return s.State
+}
+
+// GetActions returns the value of Actions.
+func (s *SignInResponse) GetActions() []SignInAction {
+	return s.Actions
+}
+
+// GetCaptcha returns the value of Captcha.
+func (s *SignInResponse) GetCaptcha() OptSignInResponseCaptcha {
+	return s.Captcha
+}
+
+// GetSession returns the value of Session.
+func (s *SignInResponse) GetSession() OptSessionResponse {
+	return s.Session
+}
+
+// GetSessionToken returns the value of SessionToken.
+func (s *SignInResponse) GetSessionToken() OptString {
+	return s.SessionToken
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *SignInResponse) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetAttemptID sets the value of AttemptID.
+func (s *SignInResponse) SetAttemptID(val AttemptID) {
+	s.AttemptID = val
+}
+
+// SetState sets the value of State.
+func (s *SignInResponse) SetState(val SignInResponseState) {
+	s.State = val
+}
+
+// SetActions sets the value of Actions.
+func (s *SignInResponse) SetActions(val []SignInAction) {
+	s.Actions = val
+}
+
+// SetCaptcha sets the value of Captcha.
+func (s *SignInResponse) SetCaptcha(val OptSignInResponseCaptcha) {
+	s.Captcha = val
+}
+
+// SetSession sets the value of Session.
+func (s *SignInResponse) SetSession(val OptSessionResponse) {
+	s.Session = val
+}
+
+// SetSessionToken sets the value of SessionToken.
+func (s *SignInResponse) SetSessionToken(val OptString) {
+	s.SessionToken = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *SignInResponse) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+func (*SignInResponse) createSignInRes() {}
+func (*SignInResponse) createSignUpRes() {}
+func (*SignInResponse) verifySignInRes() {}
+
+// What the person has to solve before `createSignUp` creates their account. Set only when you asked
+// what the sign-up page has to show.
+type SignInResponseCaptcha struct {
+	// `turnstile` is a Cloudflare Turnstile widget with your own site key. `zitadel_pow` is built in: the
+	// browser solves `challenge` without showing anything, for example with `solveSignupPow` of
+	// `@zitadel/components`.
+	Provider  SignInResponseCaptchaProvider `json:"provider"`
+	Challenge OptPowChallenge               `json:"challenge"`
+}
+
+// GetProvider returns the value of Provider.
+func (s *SignInResponseCaptcha) GetProvider() SignInResponseCaptchaProvider {
+	return s.Provider
+}
+
+// GetChallenge returns the value of Challenge.
+func (s *SignInResponseCaptcha) GetChallenge() OptPowChallenge {
+	return s.Challenge
+}
+
+// SetProvider sets the value of Provider.
+func (s *SignInResponseCaptcha) SetProvider(val SignInResponseCaptchaProvider) {
+	s.Provider = val
+}
+
+// SetChallenge sets the value of Challenge.
+func (s *SignInResponseCaptcha) SetChallenge(val OptPowChallenge) {
+	s.Challenge = val
+}
+
+// `turnstile` is a Cloudflare Turnstile widget with your own site key. `zitadel_pow` is built in: the
+// browser solves `challenge` without showing anything, for example with `solveSignupPow` of
+// `@zitadel/components`.
+type SignInResponseCaptchaProvider string
+
+const (
+	SignInResponseCaptchaProviderZitadelPow SignInResponseCaptchaProvider = "zitadel_pow"
+	SignInResponseCaptchaProviderTurnstile  SignInResponseCaptchaProvider = "turnstile"
+)
+
+// AllValues returns all SignInResponseCaptchaProvider values.
+func (SignInResponseCaptchaProvider) AllValues() []SignInResponseCaptchaProvider {
+	return []SignInResponseCaptchaProvider{
+		SignInResponseCaptchaProviderZitadelPow,
+		SignInResponseCaptchaProviderTurnstile,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignInResponseCaptchaProvider) MarshalText() ([]byte, error) {
+	switch s {
+	case SignInResponseCaptchaProviderZitadelPow:
+		return []byte(s), nil
+	case SignInResponseCaptchaProviderTurnstile:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignInResponseCaptchaProvider) UnmarshalText(data []byte) error {
+	switch SignInResponseCaptchaProvider(data) {
+	case SignInResponseCaptchaProviderZitadelPow:
+		*s = SignInResponseCaptchaProviderZitadelPow
+		return nil
+	case SignInResponseCaptchaProviderTurnstile:
+		*s = SignInResponseCaptchaProviderTurnstile
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Whether the person is signed in.
+type SignInResponseState string
+
+const (
+	SignInResponseStateInProgress SignInResponseState = "in_progress"
+	SignInResponseStateDone       SignInResponseState = "done"
+)
+
+// AllValues returns all SignInResponseState values.
+func (SignInResponseState) AllValues() []SignInResponseState {
+	return []SignInResponseState{
+		SignInResponseStateInProgress,
+		SignInResponseStateDone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SignInResponseState) MarshalText() ([]byte, error) {
+	switch s {
+	case SignInResponseStateInProgress:
+		return []byte(s), nil
+	case SignInResponseStateDone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SignInResponseState) UnmarshalText(data []byte) error {
+	switch SignInResponseState(data) {
+	case SignInResponseStateInProgress:
+		*s = SignInResponseStateInProgress
+		return nil
+	case SignInResponseStateDone:
+		*s = SignInResponseStateDone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type SignUpCaptchaNotConfigured struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignUpCaptchaNotConfiguredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignUpCaptchaNotConfigured) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignUpCaptchaNotConfigured) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignUpCaptchaNotConfigured) GetDetails() OptSignUpCaptchaNotConfiguredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignUpCaptchaNotConfigured) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignUpCaptchaNotConfigured) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignUpCaptchaNotConfigured) SetDetails(val OptSignUpCaptchaNotConfiguredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignUpCaptchaNotConfiguredDetails map[string]jx.Raw
+
+func (s *SignUpCaptchaNotConfiguredDetails) init() SignUpCaptchaNotConfiguredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type SignUpCaptchaRefused struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignUpCaptchaRefusedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignUpCaptchaRefused) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignUpCaptchaRefused) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignUpCaptchaRefused) GetDetails() OptSignUpCaptchaRefusedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignUpCaptchaRefused) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignUpCaptchaRefused) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignUpCaptchaRefused) SetDetails(val OptSignUpCaptchaRefusedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignUpCaptchaRefusedDetails map[string]jx.Raw
+
+func (s *SignUpCaptchaRefusedDetails) init() SignUpCaptchaRefusedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type SignUpClosed struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSignUpClosedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SignUpClosed) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SignUpClosed) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SignUpClosed) GetDetails() OptSignUpClosedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SignUpClosed) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SignUpClosed) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SignUpClosed) SetDetails(val OptSignUpClosedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SignUpClosedDetails map[string]jx.Raw
+
+func (s *SignUpClosedDetails) init() SignUpClosedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // The name of the sign-up policy.
 // Ref: #
 type SignUpPolicyName string
@@ -123989,6 +128056,7 @@ type SubmitFlowStepForbidden struct {
 	FlowProofInvalid     FlowProofInvalid
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
+	SignUpClosed         SignUpClosed
 	UserRootProtected    UserRootProtected
 }
 
@@ -124000,6 +128068,7 @@ const (
 	FlowProofInvalidSubmitFlowStepForbidden     SubmitFlowStepForbiddenType = "flow.proof_invalid"
 	ProjOriginNotAllowedSubmitFlowStepForbidden SubmitFlowStepForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "proj.preview_not_live"
+	SignUpClosedSubmitFlowStepForbidden         SubmitFlowStepForbiddenType = "sign_up.closed"
 	UserRootProtectedSubmitFlowStepForbidden    SubmitFlowStepForbiddenType = "user.root_protected"
 )
 
@@ -124016,6 +128085,11 @@ func (s SubmitFlowStepForbidden) IsProjOriginNotAllowed() bool {
 // IsProjPreviewNotLive reports whether SubmitFlowStepForbidden is ProjPreviewNotLive.
 func (s SubmitFlowStepForbidden) IsProjPreviewNotLive() bool {
 	return s.Type == ProjPreviewNotLiveSubmitFlowStepForbidden
+}
+
+// IsSignUpClosed reports whether SubmitFlowStepForbidden is SignUpClosed.
+func (s SubmitFlowStepForbidden) IsSignUpClosed() bool {
+	return s.Type == SignUpClosedSubmitFlowStepForbidden
 }
 
 // IsUserRootProtected reports whether SubmitFlowStepForbidden is UserRootProtected.
@@ -124083,6 +128157,27 @@ func (s SubmitFlowStepForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, 
 func NewProjPreviewNotLiveSubmitFlowStepForbidden(v ProjPreviewNotLive) SubmitFlowStepForbidden {
 	var s SubmitFlowStepForbidden
 	s.SetProjPreviewNotLive(v)
+	return s
+}
+
+// SetSignUpClosed sets SubmitFlowStepForbidden to SignUpClosed.
+func (s *SubmitFlowStepForbidden) SetSignUpClosed(v SignUpClosed) {
+	s.Type = SignUpClosedSubmitFlowStepForbidden
+	s.SignUpClosed = v
+}
+
+// GetSignUpClosed returns SignUpClosed and true boolean if SubmitFlowStepForbidden is SignUpClosed.
+func (s SubmitFlowStepForbidden) GetSignUpClosed() (v SignUpClosed, ok bool) {
+	if !s.IsSignUpClosed() {
+		return v, false
+	}
+	return s.SignUpClosed, true
+}
+
+// NewSignUpClosedSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from SignUpClosed.
+func NewSignUpClosedSubmitFlowStepForbidden(v SignUpClosed) SubmitFlowStepForbidden {
+	var s SubmitFlowStepForbidden
+	s.SetSignUpClosed(v)
 	return s
 }
 
@@ -128346,6 +132441,8 @@ func (*UnauthorizedResponse) createProjectRes()                           {}
 func (*UnauthorizedResponse) createReleaseRes()                           {}
 func (*UnauthorizedResponse) createRoleAssignmentRes()                    {}
 func (*UnauthorizedResponse) createSessionRes()                           {}
+func (*UnauthorizedResponse) createSignInRes()                            {}
+func (*UnauthorizedResponse) createSignUpRes()                            {}
 func (*UnauthorizedResponse) createTeamMembershipRes()                    {}
 func (*UnauthorizedResponse) createTeamRes()                              {}
 func (*UnauthorizedResponse) createUserPasskeyRegistrationRes()           {}
@@ -128515,6 +132612,7 @@ func (*UnauthorizedResponse) updateTeamRes()                              {}
 func (*UnauthorizedResponse) updateUserRes()                              {}
 func (*UnauthorizedResponse) verifyAuthAttemptChallengeRes()              {}
 func (*UnauthorizedResponse) verifyPlatformAuthAttemptChallengeRes()      {}
+func (*UnauthorizedResponse) verifySignInRes()                            {}
 
 // Merged schema.
 // Ref: #
@@ -130473,15 +134571,29 @@ func (s *UserConflictDetails) init() UserConflictDetails {
 // Sign-ups through a sign-in provider are not challenged: each needs an account at the provider.
 // Ref: #
 type UserCreateConfig struct {
+	// Whether strangers can create an account. `false` refuses every sign-up, whatever the login page
+	// shows. Left out, sign-up is open.
+	Open OptBool `json:"open"`
 	// The challenge a sign-up with a password or a passkey must solve before the user is created.
 	// `zitadel_pow` is Zitadel's built-in proof of work, which every such sign-up solves when no policy
-	// names a challenge.
+	// names a challenge. `turnstile` is a Cloudflare Turnstile widget on your own sign-up page; its secret
+	// key is the project's secret variable `TURNSTILE_SECRET_KEY`.
 	Challenge OptUserCreateConfigChallenge `json:"challenge"`
+}
+
+// GetOpen returns the value of Open.
+func (s *UserCreateConfig) GetOpen() OptBool {
+	return s.Open
 }
 
 // GetChallenge returns the value of Challenge.
 func (s *UserCreateConfig) GetChallenge() OptUserCreateConfigChallenge {
 	return s.Challenge
+}
+
+// SetOpen sets the value of Open.
+func (s *UserCreateConfig) SetOpen(val OptBool) {
+	s.Open = val
 }
 
 // SetChallenge sets the value of Challenge.
@@ -130491,17 +134603,20 @@ func (s *UserCreateConfig) SetChallenge(val OptUserCreateConfigChallenge) {
 
 // The challenge a sign-up with a password or a passkey must solve before the user is created.
 // `zitadel_pow` is Zitadel's built-in proof of work, which every such sign-up solves when no policy
-// names a challenge.
+// names a challenge. `turnstile` is a Cloudflare Turnstile widget on your own sign-up page; its secret
+// key is the project's secret variable `TURNSTILE_SECRET_KEY`.
 type UserCreateConfigChallenge string
 
 const (
 	UserCreateConfigChallengeZitadelPow UserCreateConfigChallenge = "zitadel_pow"
+	UserCreateConfigChallengeTurnstile  UserCreateConfigChallenge = "turnstile"
 )
 
 // AllValues returns all UserCreateConfigChallenge values.
 func (UserCreateConfigChallenge) AllValues() []UserCreateConfigChallenge {
 	return []UserCreateConfigChallenge{
 		UserCreateConfigChallengeZitadelPow,
+		UserCreateConfigChallengeTurnstile,
 	}
 }
 
@@ -130509,6 +134624,8 @@ func (UserCreateConfigChallenge) AllValues() []UserCreateConfigChallenge {
 func (s UserCreateConfigChallenge) MarshalText() ([]byte, error) {
 	switch s {
 	case UserCreateConfigChallengeZitadelPow:
+		return []byte(s), nil
+	case UserCreateConfigChallengeTurnstile:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -130521,6 +134638,9 @@ func (s *UserCreateConfigChallenge) UnmarshalText(data []byte) error {
 	case UserCreateConfigChallengeZitadelPow:
 		*s = UserCreateConfigChallengeZitadelPow
 		return nil
+	case UserCreateConfigChallengeTurnstile:
+		*s = UserCreateConfigChallengeTurnstile
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -130530,7 +134650,8 @@ func (s *UserCreateConfigChallenge) UnmarshalText(data []byte) error {
 // it.
 // Ref: #
 type UserCreateEvaluateInput struct {
-	// The challenge the sign-up solved. `zitadel_pow` is Zitadel's built-in proof of work.
+	// The challenge the sign-up solved. `zitadel_pow` is Zitadel's built-in proof of work, `turnstile` a
+	// Cloudflare Turnstile widget.
 	SolvedChallenge UserCreateEvaluateInputSolvedChallenge `json:"solved_challenge"`
 }
 
@@ -130544,17 +134665,20 @@ func (s *UserCreateEvaluateInput) SetSolvedChallenge(val UserCreateEvaluateInput
 	s.SolvedChallenge = val
 }
 
-// The challenge the sign-up solved. `zitadel_pow` is Zitadel's built-in proof of work.
+// The challenge the sign-up solved. `zitadel_pow` is Zitadel's built-in proof of work, `turnstile` a
+// Cloudflare Turnstile widget.
 type UserCreateEvaluateInputSolvedChallenge string
 
 const (
 	UserCreateEvaluateInputSolvedChallengeZitadelPow UserCreateEvaluateInputSolvedChallenge = "zitadel_pow"
+	UserCreateEvaluateInputSolvedChallengeTurnstile  UserCreateEvaluateInputSolvedChallenge = "turnstile"
 )
 
 // AllValues returns all UserCreateEvaluateInputSolvedChallenge values.
 func (UserCreateEvaluateInputSolvedChallenge) AllValues() []UserCreateEvaluateInputSolvedChallenge {
 	return []UserCreateEvaluateInputSolvedChallenge{
 		UserCreateEvaluateInputSolvedChallengeZitadelPow,
+		UserCreateEvaluateInputSolvedChallengeTurnstile,
 	}
 }
 
@@ -130562,6 +134686,8 @@ func (UserCreateEvaluateInputSolvedChallenge) AllValues() []UserCreateEvaluateIn
 func (s UserCreateEvaluateInputSolvedChallenge) MarshalText() ([]byte, error) {
 	switch s {
 	case UserCreateEvaluateInputSolvedChallengeZitadelPow:
+		return []byte(s), nil
+	case UserCreateEvaluateInputSolvedChallengeTurnstile:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -130573,6 +134699,9 @@ func (s *UserCreateEvaluateInputSolvedChallenge) UnmarshalText(data []byte) erro
 	switch UserCreateEvaluateInputSolvedChallenge(data) {
 	case UserCreateEvaluateInputSolvedChallengeZitadelPow:
 		*s = UserCreateEvaluateInputSolvedChallengeZitadelPow
+		return nil
+	case UserCreateEvaluateInputSolvedChallengeTurnstile:
+		*s = UserCreateEvaluateInputSolvedChallengeTurnstile
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -137783,6 +141912,1301 @@ func NewPasskeyProofVerifyChallengeRequestSum(v PasskeyProof) VerifyChallengeReq
 	s.SetPasskeyProof(v)
 	return s
 }
+
+// VerifySignInBadRequest represents sum type.
+type VerifySignInBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                        VerifySignInBadRequestType
+	AttInvalidRequest           AttInvalidRequest
+	EvtInvalid                  EvtInvalid
+	OriginInvalid               OriginInvalid
+	ReqInvalid                  ReqInvalid
+	SessExchangeConflict        SessExchangeConflict
+	SessInvalidHandoffToken     SessInvalidHandoffToken
+	SessInvalidTTL              SessInvalidTTL
+	UserInvalid                 UserInvalid
+	UserPasswordEmpty           UserPasswordEmpty
+	UserPasswordPolicyViolation UserPasswordPolicyViolation
+	UserPasswordTooLong         UserPasswordTooLong
+}
+
+// VerifySignInBadRequestType is oneOf type of VerifySignInBadRequest.
+type VerifySignInBadRequestType string
+
+// Possible values for VerifySignInBadRequestType.
+const (
+	AttInvalidRequestVerifySignInBadRequest           VerifySignInBadRequestType = "att.invalid_request"
+	EvtInvalidVerifySignInBadRequest                  VerifySignInBadRequestType = "evt.invalid"
+	OriginInvalidVerifySignInBadRequest               VerifySignInBadRequestType = "origin.invalid"
+	ReqInvalidVerifySignInBadRequest                  VerifySignInBadRequestType = "req.invalid"
+	SessExchangeConflictVerifySignInBadRequest        VerifySignInBadRequestType = "sess.exchange_conflict"
+	SessInvalidHandoffTokenVerifySignInBadRequest     VerifySignInBadRequestType = "sess.invalid_handoff_token"
+	SessInvalidTTLVerifySignInBadRequest              VerifySignInBadRequestType = "sess.invalid_ttl"
+	UserInvalidVerifySignInBadRequest                 VerifySignInBadRequestType = "user.invalid"
+	UserPasswordEmptyVerifySignInBadRequest           VerifySignInBadRequestType = "user.password_empty"
+	UserPasswordPolicyViolationVerifySignInBadRequest VerifySignInBadRequestType = "user.password_policy_violation"
+	UserPasswordTooLongVerifySignInBadRequest         VerifySignInBadRequestType = "user.password_too_long"
+)
+
+// IsAttInvalidRequest reports whether VerifySignInBadRequest is AttInvalidRequest.
+func (s VerifySignInBadRequest) IsAttInvalidRequest() bool {
+	return s.Type == AttInvalidRequestVerifySignInBadRequest
+}
+
+// IsEvtInvalid reports whether VerifySignInBadRequest is EvtInvalid.
+func (s VerifySignInBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidVerifySignInBadRequest
+}
+
+// IsOriginInvalid reports whether VerifySignInBadRequest is OriginInvalid.
+func (s VerifySignInBadRequest) IsOriginInvalid() bool {
+	return s.Type == OriginInvalidVerifySignInBadRequest
+}
+
+// IsReqInvalid reports whether VerifySignInBadRequest is ReqInvalid.
+func (s VerifySignInBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidVerifySignInBadRequest
+}
+
+// IsSessExchangeConflict reports whether VerifySignInBadRequest is SessExchangeConflict.
+func (s VerifySignInBadRequest) IsSessExchangeConflict() bool {
+	return s.Type == SessExchangeConflictVerifySignInBadRequest
+}
+
+// IsSessInvalidHandoffToken reports whether VerifySignInBadRequest is SessInvalidHandoffToken.
+func (s VerifySignInBadRequest) IsSessInvalidHandoffToken() bool {
+	return s.Type == SessInvalidHandoffTokenVerifySignInBadRequest
+}
+
+// IsSessInvalidTTL reports whether VerifySignInBadRequest is SessInvalidTTL.
+func (s VerifySignInBadRequest) IsSessInvalidTTL() bool {
+	return s.Type == SessInvalidTTLVerifySignInBadRequest
+}
+
+// IsUserInvalid reports whether VerifySignInBadRequest is UserInvalid.
+func (s VerifySignInBadRequest) IsUserInvalid() bool {
+	return s.Type == UserInvalidVerifySignInBadRequest
+}
+
+// IsUserPasswordEmpty reports whether VerifySignInBadRequest is UserPasswordEmpty.
+func (s VerifySignInBadRequest) IsUserPasswordEmpty() bool {
+	return s.Type == UserPasswordEmptyVerifySignInBadRequest
+}
+
+// IsUserPasswordPolicyViolation reports whether VerifySignInBadRequest is UserPasswordPolicyViolation.
+func (s VerifySignInBadRequest) IsUserPasswordPolicyViolation() bool {
+	return s.Type == UserPasswordPolicyViolationVerifySignInBadRequest
+}
+
+// IsUserPasswordTooLong reports whether VerifySignInBadRequest is UserPasswordTooLong.
+func (s VerifySignInBadRequest) IsUserPasswordTooLong() bool {
+	return s.Type == UserPasswordTooLongVerifySignInBadRequest
+}
+
+// SetAttInvalidRequest sets VerifySignInBadRequest to AttInvalidRequest.
+func (s *VerifySignInBadRequest) SetAttInvalidRequest(v AttInvalidRequest) {
+	s.Type = AttInvalidRequestVerifySignInBadRequest
+	s.AttInvalidRequest = v
+}
+
+// GetAttInvalidRequest returns AttInvalidRequest and true boolean if VerifySignInBadRequest is AttInvalidRequest.
+func (s VerifySignInBadRequest) GetAttInvalidRequest() (v AttInvalidRequest, ok bool) {
+	if !s.IsAttInvalidRequest() {
+		return v, false
+	}
+	return s.AttInvalidRequest, true
+}
+
+// NewAttInvalidRequestVerifySignInBadRequest returns new VerifySignInBadRequest from AttInvalidRequest.
+func NewAttInvalidRequestVerifySignInBadRequest(v AttInvalidRequest) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetAttInvalidRequest(v)
+	return s
+}
+
+// SetEvtInvalid sets VerifySignInBadRequest to EvtInvalid.
+func (s *VerifySignInBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidVerifySignInBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if VerifySignInBadRequest is EvtInvalid.
+func (s VerifySignInBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidVerifySignInBadRequest returns new VerifySignInBadRequest from EvtInvalid.
+func NewEvtInvalidVerifySignInBadRequest(v EvtInvalid) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetOriginInvalid sets VerifySignInBadRequest to OriginInvalid.
+func (s *VerifySignInBadRequest) SetOriginInvalid(v OriginInvalid) {
+	s.Type = OriginInvalidVerifySignInBadRequest
+	s.OriginInvalid = v
+}
+
+// GetOriginInvalid returns OriginInvalid and true boolean if VerifySignInBadRequest is OriginInvalid.
+func (s VerifySignInBadRequest) GetOriginInvalid() (v OriginInvalid, ok bool) {
+	if !s.IsOriginInvalid() {
+		return v, false
+	}
+	return s.OriginInvalid, true
+}
+
+// NewOriginInvalidVerifySignInBadRequest returns new VerifySignInBadRequest from OriginInvalid.
+func NewOriginInvalidVerifySignInBadRequest(v OriginInvalid) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetOriginInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets VerifySignInBadRequest to ReqInvalid.
+func (s *VerifySignInBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidVerifySignInBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if VerifySignInBadRequest is ReqInvalid.
+func (s VerifySignInBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidVerifySignInBadRequest returns new VerifySignInBadRequest from ReqInvalid.
+func NewReqInvalidVerifySignInBadRequest(v ReqInvalid) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessExchangeConflict sets VerifySignInBadRequest to SessExchangeConflict.
+func (s *VerifySignInBadRequest) SetSessExchangeConflict(v SessExchangeConflict) {
+	s.Type = SessExchangeConflictVerifySignInBadRequest
+	s.SessExchangeConflict = v
+}
+
+// GetSessExchangeConflict returns SessExchangeConflict and true boolean if VerifySignInBadRequest is SessExchangeConflict.
+func (s VerifySignInBadRequest) GetSessExchangeConflict() (v SessExchangeConflict, ok bool) {
+	if !s.IsSessExchangeConflict() {
+		return v, false
+	}
+	return s.SessExchangeConflict, true
+}
+
+// NewSessExchangeConflictVerifySignInBadRequest returns new VerifySignInBadRequest from SessExchangeConflict.
+func NewSessExchangeConflictVerifySignInBadRequest(v SessExchangeConflict) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetSessExchangeConflict(v)
+	return s
+}
+
+// SetSessInvalidHandoffToken sets VerifySignInBadRequest to SessInvalidHandoffToken.
+func (s *VerifySignInBadRequest) SetSessInvalidHandoffToken(v SessInvalidHandoffToken) {
+	s.Type = SessInvalidHandoffTokenVerifySignInBadRequest
+	s.SessInvalidHandoffToken = v
+}
+
+// GetSessInvalidHandoffToken returns SessInvalidHandoffToken and true boolean if VerifySignInBadRequest is SessInvalidHandoffToken.
+func (s VerifySignInBadRequest) GetSessInvalidHandoffToken() (v SessInvalidHandoffToken, ok bool) {
+	if !s.IsSessInvalidHandoffToken() {
+		return v, false
+	}
+	return s.SessInvalidHandoffToken, true
+}
+
+// NewSessInvalidHandoffTokenVerifySignInBadRequest returns new VerifySignInBadRequest from SessInvalidHandoffToken.
+func NewSessInvalidHandoffTokenVerifySignInBadRequest(v SessInvalidHandoffToken) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetSessInvalidHandoffToken(v)
+	return s
+}
+
+// SetSessInvalidTTL sets VerifySignInBadRequest to SessInvalidTTL.
+func (s *VerifySignInBadRequest) SetSessInvalidTTL(v SessInvalidTTL) {
+	s.Type = SessInvalidTTLVerifySignInBadRequest
+	s.SessInvalidTTL = v
+}
+
+// GetSessInvalidTTL returns SessInvalidTTL and true boolean if VerifySignInBadRequest is SessInvalidTTL.
+func (s VerifySignInBadRequest) GetSessInvalidTTL() (v SessInvalidTTL, ok bool) {
+	if !s.IsSessInvalidTTL() {
+		return v, false
+	}
+	return s.SessInvalidTTL, true
+}
+
+// NewSessInvalidTTLVerifySignInBadRequest returns new VerifySignInBadRequest from SessInvalidTTL.
+func NewSessInvalidTTLVerifySignInBadRequest(v SessInvalidTTL) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetSessInvalidTTL(v)
+	return s
+}
+
+// SetUserInvalid sets VerifySignInBadRequest to UserInvalid.
+func (s *VerifySignInBadRequest) SetUserInvalid(v UserInvalid) {
+	s.Type = UserInvalidVerifySignInBadRequest
+	s.UserInvalid = v
+}
+
+// GetUserInvalid returns UserInvalid and true boolean if VerifySignInBadRequest is UserInvalid.
+func (s VerifySignInBadRequest) GetUserInvalid() (v UserInvalid, ok bool) {
+	if !s.IsUserInvalid() {
+		return v, false
+	}
+	return s.UserInvalid, true
+}
+
+// NewUserInvalidVerifySignInBadRequest returns new VerifySignInBadRequest from UserInvalid.
+func NewUserInvalidVerifySignInBadRequest(v UserInvalid) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetUserInvalid(v)
+	return s
+}
+
+// SetUserPasswordEmpty sets VerifySignInBadRequest to UserPasswordEmpty.
+func (s *VerifySignInBadRequest) SetUserPasswordEmpty(v UserPasswordEmpty) {
+	s.Type = UserPasswordEmptyVerifySignInBadRequest
+	s.UserPasswordEmpty = v
+}
+
+// GetUserPasswordEmpty returns UserPasswordEmpty and true boolean if VerifySignInBadRequest is UserPasswordEmpty.
+func (s VerifySignInBadRequest) GetUserPasswordEmpty() (v UserPasswordEmpty, ok bool) {
+	if !s.IsUserPasswordEmpty() {
+		return v, false
+	}
+	return s.UserPasswordEmpty, true
+}
+
+// NewUserPasswordEmptyVerifySignInBadRequest returns new VerifySignInBadRequest from UserPasswordEmpty.
+func NewUserPasswordEmptyVerifySignInBadRequest(v UserPasswordEmpty) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetUserPasswordEmpty(v)
+	return s
+}
+
+// SetUserPasswordPolicyViolation sets VerifySignInBadRequest to UserPasswordPolicyViolation.
+func (s *VerifySignInBadRequest) SetUserPasswordPolicyViolation(v UserPasswordPolicyViolation) {
+	s.Type = UserPasswordPolicyViolationVerifySignInBadRequest
+	s.UserPasswordPolicyViolation = v
+}
+
+// GetUserPasswordPolicyViolation returns UserPasswordPolicyViolation and true boolean if VerifySignInBadRequest is UserPasswordPolicyViolation.
+func (s VerifySignInBadRequest) GetUserPasswordPolicyViolation() (v UserPasswordPolicyViolation, ok bool) {
+	if !s.IsUserPasswordPolicyViolation() {
+		return v, false
+	}
+	return s.UserPasswordPolicyViolation, true
+}
+
+// NewUserPasswordPolicyViolationVerifySignInBadRequest returns new VerifySignInBadRequest from UserPasswordPolicyViolation.
+func NewUserPasswordPolicyViolationVerifySignInBadRequest(v UserPasswordPolicyViolation) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetUserPasswordPolicyViolation(v)
+	return s
+}
+
+// SetUserPasswordTooLong sets VerifySignInBadRequest to UserPasswordTooLong.
+func (s *VerifySignInBadRequest) SetUserPasswordTooLong(v UserPasswordTooLong) {
+	s.Type = UserPasswordTooLongVerifySignInBadRequest
+	s.UserPasswordTooLong = v
+}
+
+// GetUserPasswordTooLong returns UserPasswordTooLong and true boolean if VerifySignInBadRequest is UserPasswordTooLong.
+func (s VerifySignInBadRequest) GetUserPasswordTooLong() (v UserPasswordTooLong, ok bool) {
+	if !s.IsUserPasswordTooLong() {
+		return v, false
+	}
+	return s.UserPasswordTooLong, true
+}
+
+// NewUserPasswordTooLongVerifySignInBadRequest returns new VerifySignInBadRequest from UserPasswordTooLong.
+func NewUserPasswordTooLongVerifySignInBadRequest(v UserPasswordTooLong) VerifySignInBadRequest {
+	var s VerifySignInBadRequest
+	s.SetUserPasswordTooLong(v)
+	return s
+}
+
+func (*VerifySignInBadRequest) verifySignInRes() {}
+
+// VerifySignInConflict represents sum type.
+type VerifySignInConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                               VerifySignInConflictType
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidState                    AttInvalidState
+	AttNotCompleted                    AttNotCompleted
+	AttStaleChallenge                  AttStaleChallenge
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
+	RelNoDefault                       RelNoDefault
+	RelNotDeployed                     RelNotDeployed
+	RelRevoked                         RelRevoked
+	UserAlreadyExists                  UserAlreadyExists
+}
+
+// VerifySignInConflictType is oneOf type of VerifySignInConflict.
+type VerifySignInConflictType string
+
+// Possible values for VerifySignInConflictType.
+const (
+	AttAlreadyHandedOffVerifySignInConflict                VerifySignInConflictType = "att.already_handed_off"
+	AttInvalidStateVerifySignInConflict                    VerifySignInConflictType = "att.invalid_state"
+	AttNotCompletedVerifySignInConflict                    VerifySignInConflictType = "att.not_completed"
+	AttStaleChallengeVerifySignInConflict                  VerifySignInConflictType = "att.stale_challenge"
+	AttUnmetAuthenticationRequirementsVerifySignInConflict VerifySignInConflictType = "att.unmet_authentication_requirements"
+	RelNoDefaultVerifySignInConflict                       VerifySignInConflictType = "rel.no_default"
+	RelNotDeployedVerifySignInConflict                     VerifySignInConflictType = "rel.not_deployed"
+	RelRevokedVerifySignInConflict                         VerifySignInConflictType = "rel.revoked"
+	UserAlreadyExistsVerifySignInConflict                  VerifySignInConflictType = "user.already_exists"
+)
+
+// IsAttAlreadyHandedOff reports whether VerifySignInConflict is AttAlreadyHandedOff.
+func (s VerifySignInConflict) IsAttAlreadyHandedOff() bool {
+	return s.Type == AttAlreadyHandedOffVerifySignInConflict
+}
+
+// IsAttInvalidState reports whether VerifySignInConflict is AttInvalidState.
+func (s VerifySignInConflict) IsAttInvalidState() bool {
+	return s.Type == AttInvalidStateVerifySignInConflict
+}
+
+// IsAttNotCompleted reports whether VerifySignInConflict is AttNotCompleted.
+func (s VerifySignInConflict) IsAttNotCompleted() bool {
+	return s.Type == AttNotCompletedVerifySignInConflict
+}
+
+// IsAttStaleChallenge reports whether VerifySignInConflict is AttStaleChallenge.
+func (s VerifySignInConflict) IsAttStaleChallenge() bool {
+	return s.Type == AttStaleChallengeVerifySignInConflict
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether VerifySignInConflict is AttUnmetAuthenticationRequirements.
+func (s VerifySignInConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsVerifySignInConflict
+}
+
+// IsRelNoDefault reports whether VerifySignInConflict is RelNoDefault.
+func (s VerifySignInConflict) IsRelNoDefault() bool {
+	return s.Type == RelNoDefaultVerifySignInConflict
+}
+
+// IsRelNotDeployed reports whether VerifySignInConflict is RelNotDeployed.
+func (s VerifySignInConflict) IsRelNotDeployed() bool {
+	return s.Type == RelNotDeployedVerifySignInConflict
+}
+
+// IsRelRevoked reports whether VerifySignInConflict is RelRevoked.
+func (s VerifySignInConflict) IsRelRevoked() bool { return s.Type == RelRevokedVerifySignInConflict }
+
+// IsUserAlreadyExists reports whether VerifySignInConflict is UserAlreadyExists.
+func (s VerifySignInConflict) IsUserAlreadyExists() bool {
+	return s.Type == UserAlreadyExistsVerifySignInConflict
+}
+
+// SetAttAlreadyHandedOff sets VerifySignInConflict to AttAlreadyHandedOff.
+func (s *VerifySignInConflict) SetAttAlreadyHandedOff(v AttAlreadyHandedOff) {
+	s.Type = AttAlreadyHandedOffVerifySignInConflict
+	s.AttAlreadyHandedOff = v
+}
+
+// GetAttAlreadyHandedOff returns AttAlreadyHandedOff and true boolean if VerifySignInConflict is AttAlreadyHandedOff.
+func (s VerifySignInConflict) GetAttAlreadyHandedOff() (v AttAlreadyHandedOff, ok bool) {
+	if !s.IsAttAlreadyHandedOff() {
+		return v, false
+	}
+	return s.AttAlreadyHandedOff, true
+}
+
+// NewAttAlreadyHandedOffVerifySignInConflict returns new VerifySignInConflict from AttAlreadyHandedOff.
+func NewAttAlreadyHandedOffVerifySignInConflict(v AttAlreadyHandedOff) VerifySignInConflict {
+	var s VerifySignInConflict
+	s.SetAttAlreadyHandedOff(v)
+	return s
+}
+
+// SetAttInvalidState sets VerifySignInConflict to AttInvalidState.
+func (s *VerifySignInConflict) SetAttInvalidState(v AttInvalidState) {
+	s.Type = AttInvalidStateVerifySignInConflict
+	s.AttInvalidState = v
+}
+
+// GetAttInvalidState returns AttInvalidState and true boolean if VerifySignInConflict is AttInvalidState.
+func (s VerifySignInConflict) GetAttInvalidState() (v AttInvalidState, ok bool) {
+	if !s.IsAttInvalidState() {
+		return v, false
+	}
+	return s.AttInvalidState, true
+}
+
+// NewAttInvalidStateVerifySignInConflict returns new VerifySignInConflict from AttInvalidState.
+func NewAttInvalidStateVerifySignInConflict(v AttInvalidState) VerifySignInConflict {
+	var s VerifySignInConflict
+	s.SetAttInvalidState(v)
+	return s
+}
+
+// SetAttNotCompleted sets VerifySignInConflict to AttNotCompleted.
+func (s *VerifySignInConflict) SetAttNotCompleted(v AttNotCompleted) {
+	s.Type = AttNotCompletedVerifySignInConflict
+	s.AttNotCompleted = v
+}
+
+// GetAttNotCompleted returns AttNotCompleted and true boolean if VerifySignInConflict is AttNotCompleted.
+func (s VerifySignInConflict) GetAttNotCompleted() (v AttNotCompleted, ok bool) {
+	if !s.IsAttNotCompleted() {
+		return v, false
+	}
+	return s.AttNotCompleted, true
+}
+
+// NewAttNotCompletedVerifySignInConflict returns new VerifySignInConflict from AttNotCompleted.
+func NewAttNotCompletedVerifySignInConflict(v AttNotCompleted) VerifySignInConflict {
+	var s VerifySignInConflict
+	s.SetAttNotCompleted(v)
+	return s
+}
+
+// SetAttStaleChallenge sets VerifySignInConflict to AttStaleChallenge.
+func (s *VerifySignInConflict) SetAttStaleChallenge(v AttStaleChallenge) {
+	s.Type = AttStaleChallengeVerifySignInConflict
+	s.AttStaleChallenge = v
+}
+
+// GetAttStaleChallenge returns AttStaleChallenge and true boolean if VerifySignInConflict is AttStaleChallenge.
+func (s VerifySignInConflict) GetAttStaleChallenge() (v AttStaleChallenge, ok bool) {
+	if !s.IsAttStaleChallenge() {
+		return v, false
+	}
+	return s.AttStaleChallenge, true
+}
+
+// NewAttStaleChallengeVerifySignInConflict returns new VerifySignInConflict from AttStaleChallenge.
+func NewAttStaleChallengeVerifySignInConflict(v AttStaleChallenge) VerifySignInConflict {
+	var s VerifySignInConflict
+	s.SetAttStaleChallenge(v)
+	return s
+}
+
+// SetAttUnmetAuthenticationRequirements sets VerifySignInConflict to AttUnmetAuthenticationRequirements.
+func (s *VerifySignInConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsVerifySignInConflict
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if VerifySignInConflict is AttUnmetAuthenticationRequirements.
+func (s VerifySignInConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsVerifySignInConflict returns new VerifySignInConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsVerifySignInConflict(v AttUnmetAuthenticationRequirements) VerifySignInConflict {
+	var s VerifySignInConflict
+	s.SetAttUnmetAuthenticationRequirements(v)
+	return s
+}
+
+// SetRelNoDefault sets VerifySignInConflict to RelNoDefault.
+func (s *VerifySignInConflict) SetRelNoDefault(v RelNoDefault) {
+	s.Type = RelNoDefaultVerifySignInConflict
+	s.RelNoDefault = v
+}
+
+// GetRelNoDefault returns RelNoDefault and true boolean if VerifySignInConflict is RelNoDefault.
+func (s VerifySignInConflict) GetRelNoDefault() (v RelNoDefault, ok bool) {
+	if !s.IsRelNoDefault() {
+		return v, false
+	}
+	return s.RelNoDefault, true
+}
+
+// NewRelNoDefaultVerifySignInConflict returns new VerifySignInConflict from RelNoDefault.
+func NewRelNoDefaultVerifySignInConflict(v RelNoDefault) VerifySignInConflict {
+	var s VerifySignInConflict
+	s.SetRelNoDefault(v)
+	return s
+}
+
+// SetRelNotDeployed sets VerifySignInConflict to RelNotDeployed.
+func (s *VerifySignInConflict) SetRelNotDeployed(v RelNotDeployed) {
+	s.Type = RelNotDeployedVerifySignInConflict
+	s.RelNotDeployed = v
+}
+
+// GetRelNotDeployed returns RelNotDeployed and true boolean if VerifySignInConflict is RelNotDeployed.
+func (s VerifySignInConflict) GetRelNotDeployed() (v RelNotDeployed, ok bool) {
+	if !s.IsRelNotDeployed() {
+		return v, false
+	}
+	return s.RelNotDeployed, true
+}
+
+// NewRelNotDeployedVerifySignInConflict returns new VerifySignInConflict from RelNotDeployed.
+func NewRelNotDeployedVerifySignInConflict(v RelNotDeployed) VerifySignInConflict {
+	var s VerifySignInConflict
+	s.SetRelNotDeployed(v)
+	return s
+}
+
+// SetRelRevoked sets VerifySignInConflict to RelRevoked.
+func (s *VerifySignInConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedVerifySignInConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if VerifySignInConflict is RelRevoked.
+func (s VerifySignInConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedVerifySignInConflict returns new VerifySignInConflict from RelRevoked.
+func NewRelRevokedVerifySignInConflict(v RelRevoked) VerifySignInConflict {
+	var s VerifySignInConflict
+	s.SetRelRevoked(v)
+	return s
+}
+
+// SetUserAlreadyExists sets VerifySignInConflict to UserAlreadyExists.
+func (s *VerifySignInConflict) SetUserAlreadyExists(v UserAlreadyExists) {
+	s.Type = UserAlreadyExistsVerifySignInConflict
+	s.UserAlreadyExists = v
+}
+
+// GetUserAlreadyExists returns UserAlreadyExists and true boolean if VerifySignInConflict is UserAlreadyExists.
+func (s VerifySignInConflict) GetUserAlreadyExists() (v UserAlreadyExists, ok bool) {
+	if !s.IsUserAlreadyExists() {
+		return v, false
+	}
+	return s.UserAlreadyExists, true
+}
+
+// NewUserAlreadyExistsVerifySignInConflict returns new VerifySignInConflict from UserAlreadyExists.
+func NewUserAlreadyExistsVerifySignInConflict(v UserAlreadyExists) VerifySignInConflict {
+	var s VerifySignInConflict
+	s.SetUserAlreadyExists(v)
+	return s
+}
+
+func (*VerifySignInConflict) verifySignInRes() {}
+
+// VerifySignInForbidden represents sum type.
+type VerifySignInForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   VerifySignInForbiddenType
+	AuthProjectMismatch    AuthProjectMismatch
+	ProjMismatch           ProjMismatch
+	ProjOriginNotAllowed   ProjOriginNotAllowed
+	ProjPreviewNotLive     ProjPreviewNotLive
+	SignInMethodNotAllowed SignInMethodNotAllowed
+	SignInRefused          SignInRefused
+	UserRootProtected      UserRootProtected
+}
+
+// VerifySignInForbiddenType is oneOf type of VerifySignInForbidden.
+type VerifySignInForbiddenType string
+
+// Possible values for VerifySignInForbiddenType.
+const (
+	AuthProjectMismatchVerifySignInForbidden    VerifySignInForbiddenType = "auth.project_mismatch"
+	ProjMismatchVerifySignInForbidden           VerifySignInForbiddenType = "proj.mismatch"
+	ProjOriginNotAllowedVerifySignInForbidden   VerifySignInForbiddenType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveVerifySignInForbidden     VerifySignInForbiddenType = "proj.preview_not_live"
+	SignInMethodNotAllowedVerifySignInForbidden VerifySignInForbiddenType = "sign_in.method_not_allowed"
+	SignInRefusedVerifySignInForbidden          VerifySignInForbiddenType = "sign_in.refused"
+	UserRootProtectedVerifySignInForbidden      VerifySignInForbiddenType = "user.root_protected"
+)
+
+// IsAuthProjectMismatch reports whether VerifySignInForbidden is AuthProjectMismatch.
+func (s VerifySignInForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchVerifySignInForbidden
+}
+
+// IsProjMismatch reports whether VerifySignInForbidden is ProjMismatch.
+func (s VerifySignInForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchVerifySignInForbidden
+}
+
+// IsProjOriginNotAllowed reports whether VerifySignInForbidden is ProjOriginNotAllowed.
+func (s VerifySignInForbidden) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedVerifySignInForbidden
+}
+
+// IsProjPreviewNotLive reports whether VerifySignInForbidden is ProjPreviewNotLive.
+func (s VerifySignInForbidden) IsProjPreviewNotLive() bool {
+	return s.Type == ProjPreviewNotLiveVerifySignInForbidden
+}
+
+// IsSignInMethodNotAllowed reports whether VerifySignInForbidden is SignInMethodNotAllowed.
+func (s VerifySignInForbidden) IsSignInMethodNotAllowed() bool {
+	return s.Type == SignInMethodNotAllowedVerifySignInForbidden
+}
+
+// IsSignInRefused reports whether VerifySignInForbidden is SignInRefused.
+func (s VerifySignInForbidden) IsSignInRefused() bool {
+	return s.Type == SignInRefusedVerifySignInForbidden
+}
+
+// IsUserRootProtected reports whether VerifySignInForbidden is UserRootProtected.
+func (s VerifySignInForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedVerifySignInForbidden
+}
+
+// SetAuthProjectMismatch sets VerifySignInForbidden to AuthProjectMismatch.
+func (s *VerifySignInForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchVerifySignInForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if VerifySignInForbidden is AuthProjectMismatch.
+func (s VerifySignInForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchVerifySignInForbidden returns new VerifySignInForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchVerifySignInForbidden(v AuthProjectMismatch) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetProjMismatch sets VerifySignInForbidden to ProjMismatch.
+func (s *VerifySignInForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchVerifySignInForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if VerifySignInForbidden is ProjMismatch.
+func (s VerifySignInForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchVerifySignInForbidden returns new VerifySignInForbidden from ProjMismatch.
+func NewProjMismatchVerifySignInForbidden(v ProjMismatch) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetProjMismatch(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets VerifySignInForbidden to ProjOriginNotAllowed.
+func (s *VerifySignInForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedVerifySignInForbidden
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if VerifySignInForbidden is ProjOriginNotAllowed.
+func (s VerifySignInForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedVerifySignInForbidden returns new VerifySignInForbidden from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedVerifySignInForbidden(v ProjOriginNotAllowed) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetProjPreviewNotLive sets VerifySignInForbidden to ProjPreviewNotLive.
+func (s *VerifySignInForbidden) SetProjPreviewNotLive(v ProjPreviewNotLive) {
+	s.Type = ProjPreviewNotLiveVerifySignInForbidden
+	s.ProjPreviewNotLive = v
+}
+
+// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if VerifySignInForbidden is ProjPreviewNotLive.
+func (s VerifySignInForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
+	if !s.IsProjPreviewNotLive() {
+		return v, false
+	}
+	return s.ProjPreviewNotLive, true
+}
+
+// NewProjPreviewNotLiveVerifySignInForbidden returns new VerifySignInForbidden from ProjPreviewNotLive.
+func NewProjPreviewNotLiveVerifySignInForbidden(v ProjPreviewNotLive) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetProjPreviewNotLive(v)
+	return s
+}
+
+// SetSignInMethodNotAllowed sets VerifySignInForbidden to SignInMethodNotAllowed.
+func (s *VerifySignInForbidden) SetSignInMethodNotAllowed(v SignInMethodNotAllowed) {
+	s.Type = SignInMethodNotAllowedVerifySignInForbidden
+	s.SignInMethodNotAllowed = v
+}
+
+// GetSignInMethodNotAllowed returns SignInMethodNotAllowed and true boolean if VerifySignInForbidden is SignInMethodNotAllowed.
+func (s VerifySignInForbidden) GetSignInMethodNotAllowed() (v SignInMethodNotAllowed, ok bool) {
+	if !s.IsSignInMethodNotAllowed() {
+		return v, false
+	}
+	return s.SignInMethodNotAllowed, true
+}
+
+// NewSignInMethodNotAllowedVerifySignInForbidden returns new VerifySignInForbidden from SignInMethodNotAllowed.
+func NewSignInMethodNotAllowedVerifySignInForbidden(v SignInMethodNotAllowed) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetSignInMethodNotAllowed(v)
+	return s
+}
+
+// SetSignInRefused sets VerifySignInForbidden to SignInRefused.
+func (s *VerifySignInForbidden) SetSignInRefused(v SignInRefused) {
+	s.Type = SignInRefusedVerifySignInForbidden
+	s.SignInRefused = v
+}
+
+// GetSignInRefused returns SignInRefused and true boolean if VerifySignInForbidden is SignInRefused.
+func (s VerifySignInForbidden) GetSignInRefused() (v SignInRefused, ok bool) {
+	if !s.IsSignInRefused() {
+		return v, false
+	}
+	return s.SignInRefused, true
+}
+
+// NewSignInRefusedVerifySignInForbidden returns new VerifySignInForbidden from SignInRefused.
+func NewSignInRefusedVerifySignInForbidden(v SignInRefused) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetSignInRefused(v)
+	return s
+}
+
+// SetUserRootProtected sets VerifySignInForbidden to UserRootProtected.
+func (s *VerifySignInForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedVerifySignInForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if VerifySignInForbidden is UserRootProtected.
+func (s VerifySignInForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedVerifySignInForbidden returns new VerifySignInForbidden from UserRootProtected.
+func NewUserRootProtectedVerifySignInForbidden(v UserRootProtected) VerifySignInForbidden {
+	var s VerifySignInForbidden
+	s.SetUserRootProtected(v)
+	return s
+}
+
+func (*VerifySignInForbidden) verifySignInRes() {}
+
+// VerifySignInInternalServerError represents sum type.
+type VerifySignInInternalServerError struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    VerifySignInInternalServerErrorType
+	EncKeyDecryptFailed     EncKeyDecryptFailed
+	EncKeyEncryptFailed     EncKeyEncryptFailed
+	EncKeyNotFound          EncKeyNotFound
+	Internal                Internal
+	TknInvalid              TknInvalid
+	TknInvalidTknid         TknInvalidTknid
+	SessTokenCreationFailed SessTokenCreationFailed
+	EncKeyUnknownAlg        EncKeyUnknownAlg
+}
+
+// VerifySignInInternalServerErrorType is oneOf type of VerifySignInInternalServerError.
+type VerifySignInInternalServerErrorType string
+
+// Possible values for VerifySignInInternalServerErrorType.
+const (
+	EncKeyDecryptFailedVerifySignInInternalServerError     VerifySignInInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedVerifySignInInternalServerError     VerifySignInInternalServerErrorType = "enc_key.encrypt_failed"
+	EncKeyNotFoundVerifySignInInternalServerError          VerifySignInInternalServerErrorType = "enc_key.not_found"
+	InternalVerifySignInInternalServerError                VerifySignInInternalServerErrorType = "internal"
+	TknInvalidVerifySignInInternalServerError              VerifySignInInternalServerErrorType = "tkn.invalid"
+	TknInvalidTknidVerifySignInInternalServerError         VerifySignInInternalServerErrorType = "tkn.invalid_tknid"
+	SessTokenCreationFailedVerifySignInInternalServerError VerifySignInInternalServerErrorType = "sess.token_creation_failed"
+	EncKeyUnknownAlgVerifySignInInternalServerError        VerifySignInInternalServerErrorType = "enc_key.unknown_alg"
+)
+
+// IsEncKeyDecryptFailed reports whether VerifySignInInternalServerError is EncKeyDecryptFailed.
+func (s VerifySignInInternalServerError) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedVerifySignInInternalServerError
+}
+
+// IsEncKeyEncryptFailed reports whether VerifySignInInternalServerError is EncKeyEncryptFailed.
+func (s VerifySignInInternalServerError) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedVerifySignInInternalServerError
+}
+
+// IsEncKeyNotFound reports whether VerifySignInInternalServerError is EncKeyNotFound.
+func (s VerifySignInInternalServerError) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundVerifySignInInternalServerError
+}
+
+// IsInternal reports whether VerifySignInInternalServerError is Internal.
+func (s VerifySignInInternalServerError) IsInternal() bool {
+	return s.Type == InternalVerifySignInInternalServerError
+}
+
+// IsTknInvalid reports whether VerifySignInInternalServerError is TknInvalid.
+func (s VerifySignInInternalServerError) IsTknInvalid() bool {
+	return s.Type == TknInvalidVerifySignInInternalServerError
+}
+
+// IsTknInvalidTknid reports whether VerifySignInInternalServerError is TknInvalidTknid.
+func (s VerifySignInInternalServerError) IsTknInvalidTknid() bool {
+	return s.Type == TknInvalidTknidVerifySignInInternalServerError
+}
+
+// IsSessTokenCreationFailed reports whether VerifySignInInternalServerError is SessTokenCreationFailed.
+func (s VerifySignInInternalServerError) IsSessTokenCreationFailed() bool {
+	return s.Type == SessTokenCreationFailedVerifySignInInternalServerError
+}
+
+// IsEncKeyUnknownAlg reports whether VerifySignInInternalServerError is EncKeyUnknownAlg.
+func (s VerifySignInInternalServerError) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgVerifySignInInternalServerError
+}
+
+// SetEncKeyDecryptFailed sets VerifySignInInternalServerError to EncKeyDecryptFailed.
+func (s *VerifySignInInternalServerError) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedVerifySignInInternalServerError
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if VerifySignInInternalServerError is EncKeyDecryptFailed.
+func (s VerifySignInInternalServerError) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedVerifySignInInternalServerError returns new VerifySignInInternalServerError from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedVerifySignInInternalServerError(v EncKeyDecryptFailed) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetEncKeyEncryptFailed sets VerifySignInInternalServerError to EncKeyEncryptFailed.
+func (s *VerifySignInInternalServerError) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedVerifySignInInternalServerError
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if VerifySignInInternalServerError is EncKeyEncryptFailed.
+func (s VerifySignInInternalServerError) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedVerifySignInInternalServerError returns new VerifySignInInternalServerError from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedVerifySignInInternalServerError(v EncKeyEncryptFailed) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetEncKeyEncryptFailed(v)
+	return s
+}
+
+// SetEncKeyNotFound sets VerifySignInInternalServerError to EncKeyNotFound.
+func (s *VerifySignInInternalServerError) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundVerifySignInInternalServerError
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if VerifySignInInternalServerError is EncKeyNotFound.
+func (s VerifySignInInternalServerError) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundVerifySignInInternalServerError returns new VerifySignInInternalServerError from EncKeyNotFound.
+func NewEncKeyNotFoundVerifySignInInternalServerError(v EncKeyNotFound) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetEncKeyNotFound(v)
+	return s
+}
+
+// SetInternal sets VerifySignInInternalServerError to Internal.
+func (s *VerifySignInInternalServerError) SetInternal(v Internal) {
+	s.Type = InternalVerifySignInInternalServerError
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if VerifySignInInternalServerError is Internal.
+func (s VerifySignInInternalServerError) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalVerifySignInInternalServerError returns new VerifySignInInternalServerError from Internal.
+func NewInternalVerifySignInInternalServerError(v Internal) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets VerifySignInInternalServerError to TknInvalid.
+func (s *VerifySignInInternalServerError) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidVerifySignInInternalServerError
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if VerifySignInInternalServerError is TknInvalid.
+func (s VerifySignInInternalServerError) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidVerifySignInInternalServerError returns new VerifySignInInternalServerError from TknInvalid.
+func NewTknInvalidVerifySignInInternalServerError(v TknInvalid) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetTknInvalid(v)
+	return s
+}
+
+// SetTknInvalidTknid sets VerifySignInInternalServerError to TknInvalidTknid.
+func (s *VerifySignInInternalServerError) SetTknInvalidTknid(v TknInvalidTknid) {
+	s.Type = TknInvalidTknidVerifySignInInternalServerError
+	s.TknInvalidTknid = v
+}
+
+// GetTknInvalidTknid returns TknInvalidTknid and true boolean if VerifySignInInternalServerError is TknInvalidTknid.
+func (s VerifySignInInternalServerError) GetTknInvalidTknid() (v TknInvalidTknid, ok bool) {
+	if !s.IsTknInvalidTknid() {
+		return v, false
+	}
+	return s.TknInvalidTknid, true
+}
+
+// NewTknInvalidTknidVerifySignInInternalServerError returns new VerifySignInInternalServerError from TknInvalidTknid.
+func NewTknInvalidTknidVerifySignInInternalServerError(v TknInvalidTknid) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetTknInvalidTknid(v)
+	return s
+}
+
+// SetSessTokenCreationFailed sets VerifySignInInternalServerError to SessTokenCreationFailed.
+func (s *VerifySignInInternalServerError) SetSessTokenCreationFailed(v SessTokenCreationFailed) {
+	s.Type = SessTokenCreationFailedVerifySignInInternalServerError
+	s.SessTokenCreationFailed = v
+}
+
+// GetSessTokenCreationFailed returns SessTokenCreationFailed and true boolean if VerifySignInInternalServerError is SessTokenCreationFailed.
+func (s VerifySignInInternalServerError) GetSessTokenCreationFailed() (v SessTokenCreationFailed, ok bool) {
+	if !s.IsSessTokenCreationFailed() {
+		return v, false
+	}
+	return s.SessTokenCreationFailed, true
+}
+
+// NewSessTokenCreationFailedVerifySignInInternalServerError returns new VerifySignInInternalServerError from SessTokenCreationFailed.
+func NewSessTokenCreationFailedVerifySignInInternalServerError(v SessTokenCreationFailed) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetSessTokenCreationFailed(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets VerifySignInInternalServerError to EncKeyUnknownAlg.
+func (s *VerifySignInInternalServerError) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgVerifySignInInternalServerError
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if VerifySignInInternalServerError is EncKeyUnknownAlg.
+func (s VerifySignInInternalServerError) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgVerifySignInInternalServerError returns new VerifySignInInternalServerError from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgVerifySignInInternalServerError(v EncKeyUnknownAlg) VerifySignInInternalServerError {
+	var s VerifySignInInternalServerError
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+func (*VerifySignInInternalServerError) verifySignInRes() {}
+
+// VerifySignInNotFound represents sum type.
+type VerifySignInNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         VerifySignInNotFoundType
+	AttNotFound  AttNotFound
+	ProjNotFound ProjNotFound
+	RelNotFound  RelNotFound
+	SessNotFound SessNotFound
+	UserNotFound UserNotFound
+}
+
+// VerifySignInNotFoundType is oneOf type of VerifySignInNotFound.
+type VerifySignInNotFoundType string
+
+// Possible values for VerifySignInNotFoundType.
+const (
+	AttNotFoundVerifySignInNotFound  VerifySignInNotFoundType = "att.not_found"
+	ProjNotFoundVerifySignInNotFound VerifySignInNotFoundType = "proj.not_found"
+	RelNotFoundVerifySignInNotFound  VerifySignInNotFoundType = "rel.not_found"
+	SessNotFoundVerifySignInNotFound VerifySignInNotFoundType = "sess.not_found"
+	UserNotFoundVerifySignInNotFound VerifySignInNotFoundType = "user.not_found"
+)
+
+// IsAttNotFound reports whether VerifySignInNotFound is AttNotFound.
+func (s VerifySignInNotFound) IsAttNotFound() bool { return s.Type == AttNotFoundVerifySignInNotFound }
+
+// IsProjNotFound reports whether VerifySignInNotFound is ProjNotFound.
+func (s VerifySignInNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundVerifySignInNotFound
+}
+
+// IsRelNotFound reports whether VerifySignInNotFound is RelNotFound.
+func (s VerifySignInNotFound) IsRelNotFound() bool { return s.Type == RelNotFoundVerifySignInNotFound }
+
+// IsSessNotFound reports whether VerifySignInNotFound is SessNotFound.
+func (s VerifySignInNotFound) IsSessNotFound() bool {
+	return s.Type == SessNotFoundVerifySignInNotFound
+}
+
+// IsUserNotFound reports whether VerifySignInNotFound is UserNotFound.
+func (s VerifySignInNotFound) IsUserNotFound() bool {
+	return s.Type == UserNotFoundVerifySignInNotFound
+}
+
+// SetAttNotFound sets VerifySignInNotFound to AttNotFound.
+func (s *VerifySignInNotFound) SetAttNotFound(v AttNotFound) {
+	s.Type = AttNotFoundVerifySignInNotFound
+	s.AttNotFound = v
+}
+
+// GetAttNotFound returns AttNotFound and true boolean if VerifySignInNotFound is AttNotFound.
+func (s VerifySignInNotFound) GetAttNotFound() (v AttNotFound, ok bool) {
+	if !s.IsAttNotFound() {
+		return v, false
+	}
+	return s.AttNotFound, true
+}
+
+// NewAttNotFoundVerifySignInNotFound returns new VerifySignInNotFound from AttNotFound.
+func NewAttNotFoundVerifySignInNotFound(v AttNotFound) VerifySignInNotFound {
+	var s VerifySignInNotFound
+	s.SetAttNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets VerifySignInNotFound to ProjNotFound.
+func (s *VerifySignInNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundVerifySignInNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if VerifySignInNotFound is ProjNotFound.
+func (s VerifySignInNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundVerifySignInNotFound returns new VerifySignInNotFound from ProjNotFound.
+func NewProjNotFoundVerifySignInNotFound(v ProjNotFound) VerifySignInNotFound {
+	var s VerifySignInNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets VerifySignInNotFound to RelNotFound.
+func (s *VerifySignInNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundVerifySignInNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if VerifySignInNotFound is RelNotFound.
+func (s VerifySignInNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundVerifySignInNotFound returns new VerifySignInNotFound from RelNotFound.
+func NewRelNotFoundVerifySignInNotFound(v RelNotFound) VerifySignInNotFound {
+	var s VerifySignInNotFound
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetSessNotFound sets VerifySignInNotFound to SessNotFound.
+func (s *VerifySignInNotFound) SetSessNotFound(v SessNotFound) {
+	s.Type = SessNotFoundVerifySignInNotFound
+	s.SessNotFound = v
+}
+
+// GetSessNotFound returns SessNotFound and true boolean if VerifySignInNotFound is SessNotFound.
+func (s VerifySignInNotFound) GetSessNotFound() (v SessNotFound, ok bool) {
+	if !s.IsSessNotFound() {
+		return v, false
+	}
+	return s.SessNotFound, true
+}
+
+// NewSessNotFoundVerifySignInNotFound returns new VerifySignInNotFound from SessNotFound.
+func NewSessNotFoundVerifySignInNotFound(v SessNotFound) VerifySignInNotFound {
+	var s VerifySignInNotFound
+	s.SetSessNotFound(v)
+	return s
+}
+
+// SetUserNotFound sets VerifySignInNotFound to UserNotFound.
+func (s *VerifySignInNotFound) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundVerifySignInNotFound
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if VerifySignInNotFound is UserNotFound.
+func (s VerifySignInNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundVerifySignInNotFound returns new VerifySignInNotFound from UserNotFound.
+func NewUserNotFoundVerifySignInNotFound(v UserNotFound) VerifySignInNotFound {
+	var s VerifySignInNotFound
+	s.SetUserNotFound(v)
+	return s
+}
+
+func (*VerifySignInNotFound) verifySignInRes() {}
+
+// The next proof for a sign-in in progress, a password or a passkey.
+// Ref: #
+type VerifySignInRequest struct {
+	Origin AppOrigin       `json:"origin"`
+	Client OptSignInClient `json:"client"`
+	// The login name the person typed, with a `password`. You can leave it out after a passkey, which says
+	// who the person is.
+	Identifier OptString `json:"identifier"`
+	// The password the person typed. Keep it out of your logs.
+	Password OptString            `json:"password"`
+	Passkey  OptPasskeyCredential `json:"passkey"`
+}
+
+// GetOrigin returns the value of Origin.
+func (s *VerifySignInRequest) GetOrigin() AppOrigin {
+	return s.Origin
+}
+
+// GetClient returns the value of Client.
+func (s *VerifySignInRequest) GetClient() OptSignInClient {
+	return s.Client
+}
+
+// GetIdentifier returns the value of Identifier.
+func (s *VerifySignInRequest) GetIdentifier() OptString {
+	return s.Identifier
+}
+
+// GetPassword returns the value of Password.
+func (s *VerifySignInRequest) GetPassword() OptString {
+	return s.Password
+}
+
+// GetPasskey returns the value of Passkey.
+func (s *VerifySignInRequest) GetPasskey() OptPasskeyCredential {
+	return s.Passkey
+}
+
+// SetOrigin sets the value of Origin.
+func (s *VerifySignInRequest) SetOrigin(val AppOrigin) {
+	s.Origin = val
+}
+
+// SetClient sets the value of Client.
+func (s *VerifySignInRequest) SetClient(val OptSignInClient) {
+	s.Client = val
+}
+
+// SetIdentifier sets the value of Identifier.
+func (s *VerifySignInRequest) SetIdentifier(val OptString) {
+	s.Identifier = val
+}
+
+// SetPassword sets the value of Password.
+func (s *VerifySignInRequest) SetPassword(val OptString) {
+	s.Password = val
+}
+
+// SetPasskey sets the value of Passkey.
+func (s *VerifySignInRequest) SetPasskey(val OptPasskeyCredential) {
+	s.Passkey = val
+}
+
+// VerifySignInTooManyRequests represents sum type.
+type VerifySignInTooManyRequests struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    VerifySignInTooManyRequestsType
+	UserPasswordHashingBusy UserPasswordHashingBusy
+}
+
+// VerifySignInTooManyRequestsType is oneOf type of VerifySignInTooManyRequests.
+type VerifySignInTooManyRequestsType string
+
+// Possible values for VerifySignInTooManyRequestsType.
+const (
+	UserPasswordHashingBusyVerifySignInTooManyRequests VerifySignInTooManyRequestsType = "user.password_hashing_busy"
+)
+
+// IsUserPasswordHashingBusy reports whether VerifySignInTooManyRequests is UserPasswordHashingBusy.
+func (s VerifySignInTooManyRequests) IsUserPasswordHashingBusy() bool {
+	return s.Type == UserPasswordHashingBusyVerifySignInTooManyRequests
+}
+
+// SetUserPasswordHashingBusy sets VerifySignInTooManyRequests to UserPasswordHashingBusy.
+func (s *VerifySignInTooManyRequests) SetUserPasswordHashingBusy(v UserPasswordHashingBusy) {
+	s.Type = UserPasswordHashingBusyVerifySignInTooManyRequests
+	s.UserPasswordHashingBusy = v
+}
+
+// GetUserPasswordHashingBusy returns UserPasswordHashingBusy and true boolean if VerifySignInTooManyRequests is UserPasswordHashingBusy.
+func (s VerifySignInTooManyRequests) GetUserPasswordHashingBusy() (v UserPasswordHashingBusy, ok bool) {
+	if !s.IsUserPasswordHashingBusy() {
+		return v, false
+	}
+	return s.UserPasswordHashingBusy, true
+}
+
+// NewUserPasswordHashingBusyVerifySignInTooManyRequests returns new VerifySignInTooManyRequests from UserPasswordHashingBusy.
+func NewUserPasswordHashingBusyVerifySignInTooManyRequests(v UserPasswordHashingBusy) VerifySignInTooManyRequests {
+	var s VerifySignInTooManyRequests
+	s.SetUserPasswordHashingBusy(v)
+	return s
+}
+
+func (*VerifySignInTooManyRequests) verifySignInRes() {}
 
 // Ref: #
 type WebhookDelivered struct {

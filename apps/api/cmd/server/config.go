@@ -46,6 +46,8 @@ type Config struct {
 	// HTTPClient configures the hardened egress client used for every fetch
 	// of a URL a platform user can inject (see the egress-policy ADR).
 	HTTPClient httputil.ClientConfig `mapstructure:"httpclient"`
+	// Captcha configures how a sign-up's captcha token is checked.
+	Captcha CaptchaConfig `mapstructure:"captcha"`
 	// Origins configures write validation for project origin patterns.
 	Origins OriginsConfig `mapstructure:"origins"`
 	// ServicePing reports the deployment's version and dialect to Vercel
@@ -53,6 +55,13 @@ type Config struct {
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
 	// Console configures the console the server embeds.
 	Console ConsoleConfig `mapstructure:"console"`
+}
+
+// CaptchaConfig configures how a sign-up's captcha token is checked.
+type CaptchaConfig struct {
+	// TurnstileVerifyURL replaces Cloudflare's siteverify address, for a test
+	// without the network. Empty asks Cloudflare.
+	TurnstileVerifyURL string `mapstructure:"turnstile_verify_url"`
 }
 
 // ConsoleConfig configures the embedded console.

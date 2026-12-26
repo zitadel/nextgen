@@ -33,15 +33,41 @@ func NewUserCreatePolicy(gates *PolicyGates) (*UserCreatePolicy, error) {
 // the policy names, or the guard's built-in proof of work when it names none.
 // Like the password gate, it fails closed when the policy cannot be read.
 func (p *UserCreatePolicy) Challenge(ctx context.Context, projectID string) (string, error) {
-	bound, err := p.bind(ctx, projectID)
+	rules, err := p.rules(ctx, projectID)
 	if err != nil {
 		return "", err
 	}
+	return challengeOf(rules)
+}
+
+// OpenChallenge is [UserCreatePolicy.Challenge] for a sign-up that is about to
+// happen: it refuses one while the policy keeps sign-up closed. A policy that
+// does not say leaves it open.
+func (p *UserCreatePolicy) OpenChallenge(ctx context.Context, projectID string) (string, error) {
+	rules, err := p.rules(ctx, projectID)
+	if err != nil {
+		return "", err
+	}
+	if open, set := rules["open"]; set && open != true {
+		return "", domain.ErrSignUpClosed()
+	}
+	return challengeOf(rules)
+}
+
+func (p *UserCreatePolicy) rules(ctx context.Context, projectID string) (map[string]any, error) {
+	bound, err := p.bind(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
 	constraints, err := bound.policy.Constraints()
 	if err != nil {
-		return "", domain.ErrInternal(err).WithMessage("failed to read the user create policy")
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the user create policy")
 	}
-	raw, set := constraints.Rules["challenge"]
+	return constraints.Rules, nil
+}
+
+func challengeOf(rules map[string]any) (string, error) {
+	raw, set := rules["challenge"]
 	if !set {
 		return domain.SignupGateProvider, nil
 	}
@@ -57,7 +83,7 @@ func (p *UserCreatePolicy) Challenge(ctx context.Context, projectID string) (str
 // CheckSolved evaluates the policy for a sign-up that solved the named
 // challenge. One the policy does not name is refused as an invalid proof,
 // so the client refreshes the step and gets the challenge the policy asks
-// for.
+// for. While the policy keeps sign-up closed, no challenge opens it.
 func (p *UserCreatePolicy) CheckSolved(ctx context.Context, projectID, solved string) error {
 	bound, err := p.bind(ctx, projectID)
 	if err != nil {
@@ -66,6 +92,9 @@ func (p *UserCreatePolicy) CheckSolved(ctx context.Context, projectID, solved st
 	decision, err := bound.evaluate(ctx, decisionSubject{}, recordDecision, map[string]any{"solved_challenge": solved})
 	if err != nil {
 		return err
+	}
+	if _, closed := decision.Violations["open"]; closed {
+		return domain.ErrSignUpClosed()
 	}
 	if !decision.Allow {
 		return domain.ErrFlowProofInvalid()

@@ -16,6 +16,7 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/crypto/pow"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -563,6 +564,10 @@ func (h *Handler) buildFlowResponse(ctx context.Context, result flowengine.StepR
 	return resp
 }
 
+func powChallengeToAPI(c *pow.PublicChallenge) api.PowChallenge {
+	return api.PowChallenge{Protocol: c.Protocol, ChallengeID: c.ChallengeID, ProfileID: c.ProfileID, Salt: c.Salt, Nonce: c.Nonce, KeyPrefix: c.KeyPrefix, ExpiresAt: c.ExpiresAt}
+}
+
 func toFlowStep(step *flowengine.Step) api.FlowStep {
 	if step == nil {
 		return api.FlowStep{}
@@ -579,7 +584,7 @@ func toFlowStep(step *flowengine.Step) api.FlowStep {
 		out.Gates[domain.SignupGate] = api.RuntimeGate{Kind: api.RuntimeGateKindCaptcha, Provider: domain.SignupGateProvider}
 	}
 	if c := step.SignupChallenge; c != nil {
-		out.Gates[domain.SignupGate] = api.RuntimeGate{Kind: api.RuntimeGateKindCaptcha, Provider: domain.SignupGateProvider, Challenge: api.NewOptPowChallenge(api.PowChallenge{Protocol: c.Protocol, ChallengeID: c.ChallengeID, ProfileID: c.ProfileID, Salt: c.Salt, Nonce: c.Nonce, KeyPrefix: c.KeyPrefix, ExpiresAt: c.ExpiresAt})}
+		out.Gates[domain.SignupGate] = api.RuntimeGate{Kind: api.RuntimeGateKindCaptcha, Provider: domain.SignupGateProvider, Challenge: api.NewOptPowChallenge(powChallengeToAPI(c))}
 	}
 	if len(step.SSOProviders) > 0 {
 		out.SSOProviders = toFlowStepSSOProviders(step.SSOProviders)

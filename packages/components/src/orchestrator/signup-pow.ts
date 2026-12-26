@@ -14,8 +14,9 @@ export function stopIfAborted(signal: AbortSignal | undefined): void {
  * Solve the `signup_pow` gate of a sign-up step, as `<zitadel-login>` does, for
  * a client of your own: GET the step, pass `step.gates.signup_pow.challenge`,
  * and submit the result as `gate_proofs.signup_pow`, with the password or with
- * the attestation of a passkey registration that creates the user. Needs
- * `crypto.subtle`, which browsers offer only on `https://` and `localhost`
+ * the attestation of a passkey registration that creates the user. For a
+ * sign-up through `createSignUp`, pass `captcha.challenge` of its answer and
+ * send the result as `captcha`. Needs `crypto.subtle`, which browsers offer only on `https://` and `localhost`
  * pages.
  */
 export async function solveSignupPow(challenge: Challenge, signal?: AbortSignal): Promise<string> {

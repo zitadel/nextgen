@@ -1,0 +1,41 @@
+title: CreateSignUpRequest
+type: object
+additionalProperties: false
+description: |
+  A stranger creating an account on your own sign-up page. Without
+  `attributes` it asks what the page has to show.
+required:
+  - origin
+properties:
+  origin:
+    $ref: ../sign_ins/app-origin.yaml
+  client:
+    $ref: ../sign_ins/sign-in-client.yaml
+  schema:
+    type: string
+    minLength: 1
+    maxLength: 200
+    description: The name of the user schema. Leave it out when the project has one.
+  attempt_id:
+    $ref: ../../components/schemas/attempt-id.yaml
+    description: |
+      The `attempt_id` of the answer that named the captcha. The built-in
+      `zitadel_pow` captcha needs it.
+  attributes:
+    type: object
+    additionalProperties: true
+    description: |
+      The user's content, checked against the project's user schema. Leave it out
+      to ask what the page has to show.
+  password:
+    type: string
+    maxLength: 1024
+    description: |
+      The password the person chose. Leave it out to sign up with a passkey.
+      Keep it out of your logs.
+  captcha:
+    type: string
+    maxLength: 4096
+    description: |
+      What solving the captcha on your page gave: the widget's token, or the
+      proof for the built-in `zitadel_pow` challenge.

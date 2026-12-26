@@ -37,6 +37,11 @@ tags:
       Flow definitions are templates for user journeys such as sign-in,
       registration and recovery. These operations create, list and read them;
       each create publishes a new revision under the flow's name.
+  - name: Sign In
+    description: |
+      Sign people in and up from a login you draw yourself, in any language. Your
+      server sends what the person typed; Zitadel applies the project's rules and
+      answers with a session or with what is still missing.
   - name: Authentication Attempts
     description: |
       An authentication attempt is one sign-in round, and it expires 15 minutes
@@ -260,6 +265,12 @@ paths:
     $ref: endpoints/flows/session/methods.yaml
   /projects/{project_id}/flows/{flow_id}/submit:
     $ref: endpoints/flows/submit/methods.yaml
+  /projects/{project_id}/sign_ins:
+    $ref: endpoints/sign_ins/methods.yaml
+  /projects/{project_id}/sign_ins/{attempt_id}/verify:
+    $ref: endpoints/sign_ins/by_id/verify/methods.yaml
+  /projects/{project_id}/sign_ups:
+    $ref: endpoints/sign_ups/methods.yaml
   /projects/{project_id}/auth_attempts:
     $ref: endpoints/auth_attempts/methods.yaml
   /projects/{project_id}/auth_attempts/{attempt_id}:

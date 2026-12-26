@@ -245,6 +245,20 @@ type CreateSessionParams struct {
 	ProjectID ProjectID
 }
 
+// CreateSignInParams is parameters of createSignIn operation.
+type CreateSignInParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// CreateSignUpParams is parameters of createSignUp operation.
+type CreateSignUpParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // CreateTeamParams is parameters of createTeam operation.
 type CreateTeamParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -2163,4 +2177,13 @@ type VerifyPlatformAuthAttemptChallengeParams struct {
 	// window return the cached payload without creating a new resource. See details in the endpoint
 	// description.
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+// VerifySignInParams is parameters of verifySignIn operation.
+type VerifySignInParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
+	AttemptID AttemptID
 }

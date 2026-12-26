@@ -120,8 +120,8 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		invokedBy := middleware.InvokedByFromContext(r.Context())
 		mcp := mcpFromRequest(r)
 		target := boundHeader(targetProjectFromContext(r.Context()), maxEventTargetProjectBytes)
-		if c := clientFromRequest(r); c != nil || traceID != "" || invokedBy != "" || mcp != nil || target != "" {
-			if meta, err := withObserved(ev.Metadata, c, traceID, invokedBy, mcp, target); err == nil {
+		if c := clientFromRequest(r); c != nil || ac.Visitor != nil || traceID != "" || invokedBy != "" || mcp != nil || target != "" {
+			if meta, err := withObserved(ev.Metadata, c, ac.Visitor, traceID, invokedBy, mcp, target); err == nil {
 				ev.Metadata = meta
 			}
 		}
@@ -139,14 +139,16 @@ func isAPIMount(pattern string) bool {
 }
 
 // withObserved merges what the middleware observed of the request, its
-// requestor context, its trace, what invoked it and the project it acted on,
-// into the metadata FromContext wrote, so every metadata field has one writer.
-func withObserved(raw json.RawMessage, client *domain.EventClientMetadata, traceID, invokedBy string, mcp *domain.EventMCPMetadata, targetProjectID string) (json.RawMessage, error) {
+// requestor context, the visitor its caller named, its trace, what invoked it
+// and the project it acted on, into the metadata FromContext wrote, so every
+// metadata field has one writer.
+func withObserved(raw json.RawMessage, client, visitor *domain.EventClientMetadata, traceID, invokedBy string, mcp *domain.EventMCPMetadata, targetProjectID string) (json.RawMessage, error) {
 	var meta domain.EventMetadata
 	if err := json.Unmarshal(raw, &meta); err != nil {
 		return nil, err
 	}
 	meta.Client = client
+	meta.Visitor = visitor
 	meta.TraceID = traceID
 	meta.InvokedBy = invokedBy
 	meta.MCP = mcp

@@ -1,0 +1,32 @@
+title: SignInAction
+type: object
+description: One thing the person can do next to get further with a sign-in.
+required:
+  - type
+properties:
+  type:
+    type: string
+    enum:
+      - password
+      - passkey
+      - passkey_register
+    description: |
+      - `password`: ask for the login name and the password.
+      - `passkey`: ask for a passkey the person has, with
+        `navigator.credentials.get`.
+      - `passkey_register`: set up a new passkey, with
+        `navigator.credentials.create`. You get it for a sign-up without a
+        password, or because the project requires a second factor and the person
+        has none.
+  options:
+    type: object
+    additionalProperties: true
+    description: |
+      What the browser needs for a passkey, in the WebAuthn JSON form that
+      `PublicKeyCredential.parseRequestOptionsFromJSON` and
+      `parseCreationOptionsFromJSON` read. Send the browser's answer to
+      `verifySignIn` (`POST /sign_ins/{attempt_id}/verify`).
+
+      A sign-up that only asked what to show has no options for
+      `passkey_register` yet. Send the person's `attributes` without a password,
+      and the answer brings them.

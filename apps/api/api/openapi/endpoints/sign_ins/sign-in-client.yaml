@@ -1,0 +1,17 @@
+title: SignInClient
+type: object
+additionalProperties: false
+description: |
+  The visitor your server speaks for. The call comes from your server, so
+  without this the project's events have only your server's address and user
+  agent. They keep what you send in `metadata.visitor`.
+properties:
+  ip:
+    type: string
+    maxLength: 64
+    description: The visitor's IP address. A captcha provider gets it as well.
+    example: 203.0.113.9
+  user_agent:
+    type: string
+    maxLength: 512
+    description: The visitor's `User-Agent` header.

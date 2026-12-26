@@ -1437,11 +1437,12 @@ var operationExcludedErrors = map[string][]string{
 	// the step; the analysis cannot see that check prune the error. The SSO
 	// resolver turns a user schema the project does not hold into
 	// domain.ErrInternal (storedUserSchemaMatches), so sch.not_found never
-	// reaches the response.
+	// reaches the response. A closed sign-up renders the step too, with
+	// error.sso_creation_disabled.
 	// The analysis follows UserAction.Apply to every action, so it also picks
 	// up the errors of removing a passkey and ending sessions, which no flow
 	// runs.
-	"getFlowStep": {"domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrUserPasskeyNotFound", "domain.ErrUserSignInRequired"},
+	"getFlowStep": {"domain.ErrJSONSchemaNotFound", "domain.ErrSSOStateInvalid", "domain.ErrSignUpClosed", "domain.ErrUserPasskeyNotFound", "domain.ErrUserSignInRequired"},
 	// All are consumed in the state machine's sso branch: a missing
 	// connection becomes flow.invalid_action, an unavailable provider
 	// re-renders the step with error.sso_unavailable, and a parked row that is

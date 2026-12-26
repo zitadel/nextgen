@@ -10,11 +10,19 @@ description: |
   never switches it off. Sign-ups through a sign-in provider are not
   challenged: each needs an account at the provider.
 properties:
+  open:
+    type: boolean
+    description: |
+      Whether strangers can create an account. `false` refuses every sign-up,
+      whatever the login page shows. Left out, sign-up is open.
   challenge:
     type: string
     enum:
       - zitadel_pow
+      - turnstile
     description: |
       The challenge a sign-up with a password or a passkey must solve before
       the user is created. `zitadel_pow` is Zitadel's built-in proof of work,
       which every such sign-up solves when no policy names a challenge.
+      `turnstile` is a Cloudflare Turnstile widget on your own sign-up page; its
+      secret key is the project's secret variable `TURNSTILE_SECRET_KEY`.

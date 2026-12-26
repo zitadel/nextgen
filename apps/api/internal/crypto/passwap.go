@@ -44,11 +44,11 @@ var (
 	ErrRehashFailed = errors.New("the password matched but could not be rehashed")
 )
 
-// maxPasswordBytes is the longest password that is checked against a hash. It
+// MaxPasswordBytes is the longest password that is checked against a hash. It
 // holds the 64 characters a user may set, of up to four bytes each. SHA-crypt
 // and the methods built on MD5 hash the whole password again in every round, so
 // the limits do not bound a check without it.
-const maxPasswordBytes = 256
+const MaxPasswordBytes = 256
 
 type PasswapHasher struct {
 	// swapper is not embedded: its Verify hashes again on every outdated match
@@ -131,11 +131,11 @@ func (h *PasswapHasher) VerifyAndRehash(ctx context.Context, encoded string, tar
 }
 
 // checkCost refuses an encoded hash that costs more to verify than the limits
-// allow, and a password longer than [maxPasswordBytes]. A hash that costs less
+// allow, and a password longer than [MaxPasswordBytes]. A hash that costs less
 // is verified, since a match replaces it.
 func (h *PasswapHasher) checkCost(encoded, target string) error {
-	if len(target) > maxPasswordBytes {
-		return fmt.Errorf("%w: it is longer than %d bytes", ErrHashMismatch, maxPasswordBytes)
+	if len(target) > MaxPasswordBytes {
+		return fmt.Errorf("%w: it is longer than %d bytes", ErrHashMismatch, MaxPasswordBytes)
 	}
 	for _, v := range h.ceilings {
 		_, err := v.Validate(encoded)

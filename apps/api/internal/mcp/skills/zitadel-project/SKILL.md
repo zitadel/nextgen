@@ -119,7 +119,8 @@ only, since each token gets its own delegation.
    ["request.api"]` and `status_class: ["4xx", "5xx"]`. Their
    `metadata.invoked_by` is `"mcp"` for a call made through this server.
    The caller's address and user agent, in `metadata.client`, are answered
-   to an admin of the project.
+   to an admin of the project, and so are those of the visitor an app's
+   server named in a sign-in call, in `metadata.visitor`.
 
 Report what you found to the user with the event IDs, so they can check it.
 

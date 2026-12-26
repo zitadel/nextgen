@@ -278,7 +278,8 @@ type Event struct {
 	OccurredAtWait time.Duration
 }
 
-// EventClientMetadata is Path A requestor context on events.metadata.client.
+// EventClientMetadata is Path A requestor context on events.metadata.client,
+// and the visitor a caller named on events.metadata.visitor.
 type EventClientMetadata struct {
 	IP        string `json:"ip,omitempty"`
 	UserAgent string `json:"user_agent,omitempty"`
@@ -294,6 +295,10 @@ type EventMetadata struct {
 	// chooses it (ADR 080).
 	TraceID string               `json:"trace_id,omitempty"`
 	Client  *EventClientMetadata `json:"client,omitempty"`
+	// Visitor is whom an application's server signs in, on the request.api
+	// event of a sign-in call, as that server named them: Client is the server
+	// itself, and nothing verifies what it says (ADR 103 §2).
+	Visitor *EventClientMetadata `json:"visitor,omitempty"`
 	// InvokedBy names what made a request.api event's request for its
 	// caller, when it was no client's own HTTP request: "mcp" for a call the
 	// MCP endpoint made (ADR 092 §2). Set by the server, never by a header.

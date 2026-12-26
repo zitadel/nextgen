@@ -637,8 +637,10 @@ Each invocation prints one JSON object:
   config would lock existing users out: users of a
   schema who lack its `x-identifier` property while a step on the login path
   collects it (it cannot tell who signs in with a password, so it counts them
-  all), users of a schema no flow uses any more, who cannot sign in at all
-  (the warning counts those with an SSO link on top), or users whose only
+  all), users of a schema no flow uses any more, who cannot sign in through a
+  flow (the warning counts those with an SSO link on top; a project that has no
+  flow and had none live draws its login itself and gets no such warning), or
+  users whose only
   credential is a method the release disables on their schema, such as a
   passkey once passkeys are off. Each lockout is listed in `warnings`, and a
   non-interactive run fails with `E_CONFIRMATION_REQUIRED`; `--force` deploys
