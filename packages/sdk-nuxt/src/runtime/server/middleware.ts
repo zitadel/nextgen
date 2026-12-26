@@ -11,7 +11,7 @@ import type {
 import { joinURL } from "ufo";
 import type { EventHandler, H3Event } from "h3";
 
-import { useRuntimeConfig } from "#imports";
+import { getRouteRules, useRuntimeConfig } from "#imports";
 import {
   assertLoginPath,
   assertSignInOptions,
@@ -428,12 +428,31 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
 }
 
 /**
+ * Whether the answer to a request is stored and sent to other visitors too.
+ *
+ * Nitro stores the answers of a route with the route rule `swr` or `cache`, and the hosting platform
+ * those of a route with `isr`. Both store what a `GET` or a `HEAD` reads. A `cache` rule that varies
+ * on the cookie is no exception: Nitro then keeps one answer per cookie, but it still tells a CDN in
+ * front of the app to store that answer for everybody.
+ *
+ * @param event - The current H3 event.
+ * @returns `true` when another visitor may be sent this answer.
+ */
+function isSharedAnswer(event: H3Event): boolean {
+  const { cache, isr } = getRouteRules(event);
+  return Boolean(cache || isr) && ["GET", "HEAD"].includes(getMethod(event));
+}
+
+/**
  * Judges the session, stores the result on the event and applies the route policy.
  *
  * It writes the auth result, and the backend and project it judged it by, to `event.context`, sets
  * the session cookies the judgement asks for, and redirects to the login page on a protected route
  * when nobody is signed in. When the backend cannot say whether the session is live, a protected
  * route answers `503` instead.
+ *
+ * An answer that other visitors are sent too ({@link isSharedAnswer}) is made signed out and sets no
+ * session cookie. The route policy still judges the visitor who asks.
  *
  * @param event - The current H3 event.
  * @param opts - The auth handler options.
@@ -456,7 +475,8 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
     verification,
   );
 
-  event.context.zitadelAuth = auth;
+  const shared = isSharedAnswer(event);
+  event.context.zitadelAuth = shared ? { isAuthenticated: false, session: null } : auth;
   event.context.zitadelUndecided = undecided;
   event.context.zitadelLoginPath = loginPath;
   event.context.zitadelConnection = { url: verification.url, projectId: verification.projectId };
@@ -473,11 +493,12 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
   // session of this project still under the shared name is copied to the
   // project's own cookie. A live session that signs no one in here (an
   // anonymous one, whose sign-in may still complete, or one of another project)
-  // keeps its cookie, and so does one the backend gave no verdict on.
-  for (const cookie of cookies) {
-    appendResponseHeader(event, "set-cookie", serializeSessionCookie(cookie));
-  }
-  if (cookies.length > 0) {
+  // keeps its cookie, and so does one the backend gave no verdict on. On a shared
+  // answer the cookies wait for the visitor's next request.
+  if (!shared && cookies.length > 0) {
+    for (const cookie of cookies) {
+      appendResponseHeader(event, "set-cookie", serializeSessionCookie(cookie));
+    }
     setResponseHeader(event, "cache-control", SESSION_COOKIE_CACHE_CONTROL);
   }
 
@@ -498,6 +519,12 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
  * on an ignored route. Unlike `useAuth()`, the result includes the raw token, so use it when the
  * token is needed to call an upstream API on the visitor's behalf. Never forward it to the
  * browser.
+ *
+ * On a route with the route rule `swr`, `cache` or `isr`, and in a handler that you wrap in
+ * `defineCachedEventHandler`, the result is signed out, because the stored answer goes to other
+ * visitors too. Only `headersOnly: true` is not recognised there, so read no session in such a
+ * handler. To cache data per user, read the session in a handler that is not cached and pass the
+ * user id to a `defineCachedFunction`.
  *
  * Naming: Takes the framework's own request event or context and returns the verified result
  * that the handler stored on it. It reads and never creates, so it is called getAuth, and it is
@@ -521,7 +548,9 @@ async function handleAuth(event: H3Event, opts: AuthHandlerOptions): Promise<str
  * ```
  */
 export function getAuth(event: H3Event): ZitadelAuthResult {
-  return event.context.zitadelAuth ?? { isAuthenticated: false, session: null };
+  // Nitro sets `cache` on the context while a handler runs whose answer it stores.
+  const { cache, zitadelAuth } = event.context;
+  return (!cache && zitadelAuth) || { isAuthenticated: false, session: null };
 }
 
 /**
