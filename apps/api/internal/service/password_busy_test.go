@@ -19,37 +19,52 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/service/mocks"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // A password check that never ran because the server is hashing as much as it
 // allows is not a wrong password: no failed check is recorded (that feeds the
 // lockout) and the attempt's proof is not rejected. The service answers with
-// the busy code itself, which the API turns into a 429.
+// the busy code itself, which the API turns into a 429. It does so for an
+// account without a password too, or the answer would tell which accounts have
+// one.
 func TestAuthAttemptService_VerifyProof_PasswordBusyIsNotAFailure(t *testing.T) {
-	ctrl := gomock.NewController(t)
-	hasher := cryptomock.NewMockPasswordHasher(ctrl)
-	stmts := mocks.NewMockAllStatements(ctrl)
-	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.AuthAttempt{
-		ProjectID: "proj",
-		ID:        "att-1",
-		Checks: []domain.AuthCheck{
-			&domain.AuthFactorUser{UserID: "user-1"},
-			domain.SetAuthChallengePassword("ch-pass", time.Now(), time.Time{}, 0),
+	for name, expect := range map[string]func(*mocks.MockAllStatements, *cryptomock.MockPasswordHasher){
+		"an account with a password": func(stmts *mocks.MockAllStatements, hasher *cryptomock.MockPasswordHasher) {
+			stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: domaintest.Hashed(t, "encoded")}, nil)
+			hasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "secret").Return("", crypto.ErrHashingBusy)
 		},
-	}, nil)
-	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: domaintest.Hashed(t, "encoded")}, nil)
-	hasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "secret").Return("", crypto.ErrHashingBusy)
-	// No AuthAttemptChallengeFailed: recording one here fails the test.
+		"an account without a password": func(stmts *mocks.MockAllStatements, hasher *cryptomock.MockPasswordHasher) {
+			stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+			hasher.EXPECT().Hash(gomock.Any(), "secret").Return("", crypto.ErrHashingBusy)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			hasher := cryptomock.NewMockPasswordHasher(ctrl)
+			stmts := mocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.AuthAttempt{
+				ProjectID: "proj",
+				ID:        "att-1",
+				Checks: []domain.AuthCheck{
+					&domain.AuthFactorUser{UserID: "user-1"},
+					domain.SetAuthChallengePassword("ch-pass", time.Now(), time.Time{}, 0),
+				},
+			}, nil)
+			expect(stmts, hasher)
+			// No AuthAttemptChallengeFailed: recording one here fails the test.
 
-	svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, nil, service.FixedProjectHasherResolver{Hasher: hasher}, nil)
-	got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
-		ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
-		Proof: service.PasswordProof{Password: "secret"},
-	})
+			svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, nil, service.FixedProjectHasherResolver{Hasher: hasher}, nil)
+			got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
+				ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
+				Proof: service.PasswordProof{Password: "secret"},
+			})
 
-	assert.Nil(t, got)
-	assert.ErrorIs(t, err, domain.ErrUserPasswordHashingBusy())
-	assert.NotErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
+			assert.Nil(t, got)
+			assert.ErrorIs(t, err, domain.ErrUserPasswordHashingBusy())
+			assert.NotErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
+		})
+	}
 }
 
 // A hash above the limits is answered like a wrong password, so the log says
@@ -70,6 +85,8 @@ func TestAuthAttemptService_VerifyProof_LogsAHashAboveTheLimits(t *testing.T) {
 		ProjectID: "proj", UserID: "user-1", EncodedHash: domaintest.Hashed(t, "encoded"),
 	}, nil)
 	hasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "secret").Return("", crypto.ErrBoundsError)
+	// The time that an account with a hash within the limits takes.
+	hasher.EXPECT().Hash(gomock.Any(), "secret").Return("", nil)
 	stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 	var logged bytes.Buffer
 	ctx := zlog.WithLoggingContext(t.Context(), slog.New(slog.NewTextHandler(&logged, nil)))

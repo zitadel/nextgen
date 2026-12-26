@@ -22,10 +22,11 @@ type FlowSSOIdentityResolver struct {
 	schemaStore domain.JSONSchemaStore
 	hashers     ProjectHasherResolver
 	passwords   PasswordGate
+	signUps     *UserCreatePolicy
 }
 
-func NewFlowSSOIdentityResolver(db StatementPool, connections IDPConnectionService, users UserService, schemaStore domain.JSONSchemaStore, hashers ProjectHasherResolver, passwords PasswordGate) *FlowSSOIdentityResolver {
-	return &FlowSSOIdentityResolver{db: db, connections: connections, users: users, schemaStore: schemaStore, hashers: hashers, passwords: passwords}
+func NewFlowSSOIdentityResolver(db StatementPool, connections IDPConnectionService, users UserService, schemaStore domain.JSONSchemaStore, hashers ProjectHasherResolver, passwords PasswordGate, signUps *UserCreatePolicy) *FlowSSOIdentityResolver {
+	return &FlowSSOIdentityResolver{db: db, connections: connections, users: users, schemaStore: schemaStore, hashers: hashers, passwords: passwords, signUps: signUps}
 }
 
 var _ flowengine.SSOIdentityService = (*FlowSSOIdentityResolver)(nil)
@@ -112,6 +113,13 @@ func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.
 		database.Equal(database.Col(domain.IDPIdentityLinkFieldSubject), result.Subject),
 	))
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
+		// Asked before a step collects what the provider left out, so nobody
+		// fills in a form that cannot succeed.
+		if _, err := r.signUps.OpenChallenge(ctx, in.ProjectID); errors.Is(err, domain.ErrSignUpClosed()) {
+			parked.SignUpClosed = true
+		} else if err != nil {
+			return nil, fmt.Errorf("load parked sso identity: %w", err)
+		}
 		return parked, nil
 	}
 	if err != nil {
@@ -298,8 +306,12 @@ func bindSSOIdentity(ctx context.Context, stmts AllStatements, in flowengine.SSO
 
 // CreateLinked creates the user, links the subject to it and binds the
 // attempt, all in one transaction. A unique attribute or the subject already
-// taken returns ErrUserAlreadyExists.
+// taken returns ErrUserAlreadyExists, a project whose sign-up is closed
+// ErrSignUpClosed.
 func (r *FlowSSOIdentityResolver) CreateLinked(ctx context.Context, in flowengine.SSOCreateInput) (string, error) {
+	if _, err := r.signUps.OpenChallenge(ctx, in.ProjectID); err != nil {
+		return "", err
+	}
 	userID, err := r.db.Statements().NewManagedID(string(domain.PrefixUser))
 	if err != nil {
 		return "", fmt.Errorf("create sso user: mint user id: %w", err)

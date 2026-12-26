@@ -74,12 +74,20 @@ type SchemaInfo = {
 };
 
 /**
- * A schema whose users this release takes a way to sign in from, and the ways it keeps.
+ * A schema whose users this release takes a way to sign in from.
  */
 type MethodChange = {
   readonly objectType: string;
+
+  /**
+   * The ways in the live release has and this one does not.
+   */
   readonly disabled: readonly Credential[];
-  readonly kept: readonly Credential[];
+
+  /**
+   * The ways in this release has; `undefined` when it leaves the schema out.
+   */
+  readonly kept: readonly Credential[] | undefined;
 };
 
 /**
@@ -133,6 +141,11 @@ type ServedFlows = {
 type DisabledMethods = {
   readonly changes: readonly MethodChange[];
   readonly unreadable: boolean;
+
+  /**
+   * What could not be told of the schemas this release seems to leave out.
+   */
+  readonly note?: string;
 };
 
 /**
@@ -143,6 +156,12 @@ type LiveRelease = {
   readonly pinsFlow: boolean;
   readonly schemas: readonly string[];
 };
+
+/**
+ * The releases live on the primary origins, read on first use, or nothing when
+ * they could not be read.
+ */
+type Live = () => Promise<readonly LiveRelease[] | undefined>;
 
 /**
  * Some of the users a query matches, and whether there were more.
@@ -184,9 +203,11 @@ const ACTIVE: UserFilter = { field: "status", operation: "equals", value: "activ
  * - a schema whose designated identifier (`x-identifier`) is a property the
  *   existing users of that schema do not carry sends them to registration when
  *   they type their old identifier, once a step on the login path collects it;
- * - users of a schema that no flow in the release serves cannot sign in at all
- *   (a flow moved to another schema leaves them there), and those with a
+ * - users of a schema that no flow in the release serves cannot sign in through
+ *   a flow (one moved to another schema leaves them there), and those with a
  *   linked provider account cannot continue an SSO sign-in either;
+ * - a project that has no flow and had none live draws its login itself, so
+ *   there the users of a schema this release leaves out cannot sign in;
  * - users whose only credential is a method this release disables on their
  *   schema (a passkey, once passkeys are off) have nothing left to sign in with.
  *
@@ -280,12 +301,49 @@ function lazyNames(ctx: StepContext): Names {
 }
 
 /**
+ * The live releases, read once on first use, as {@link lazyNames} reads the schemas.
+ *
+ * @param ctx - The step's context.
+ * @returns The live releases, read on first use.
+ */
+function lazyLive(ctx: StepContext): Live {
+  // biome-ignore lint/plugin: the memoised read, started on first use
+  let read: Promise<readonly LiveRelease[] | undefined> | undefined;
+  return () => {
+    read ??= liveReleases(ctx);
+    return read;
+  };
+}
+
+/**
+ * Whether the application signs its users in without a flow: neither this
+ * release nor a live one has any.
+ *
+ * @param ctx - The step's context.
+ * @param live - The live releases, read on first use.
+ * @returns Whether no flow serves or served a sign-in; `false` when the live
+ *   releases could not be read.
+ */
+async function drawsOwnLogin(ctx: StepContext, live: Live): Promise<boolean> {
+  if (ctx.config.flows.all.length > 0) {
+    return false;
+  }
+  const releases = await live();
+  return (
+    releases !== undefined &&
+    !releases.some((release) => {
+      return release.pinsFlow;
+    })
+  );
+}
+
+/**
  * Why the unserved-schema check cannot run, if it cannot.
  *
  * @remarks
- * A release with no flow definitions runs it like any other: the server serves
- * only what a release pins, so such a release serves no sign-in and strands
- * every user.
+ * A release with no flow definitions runs it like any other when a live one has
+ * some: the server serves only what a release pins, so such a release takes the
+ * flow's sign-in from every user.
  *
  * @param served - The flows served, and what kept a flow's schema unknown.
  * @returns The note saying why it was skipped, or `undefined` when it runs.
@@ -323,10 +381,12 @@ type Found = {
  */
 async function findLockouts(ctx: StepContext): Promise<Found> {
   const names = lazyNames(ctx);
+  const live = lazyLive(ctx);
   const served = await servedFlows(ctx, names);
   const flows = served.flows;
   const ssoSkipped = unservedSkipped(served);
-  const disabling = await disabledMethods(ctx, names, flows);
+  const ownLogin = await drawsOwnLogin(ctx, live);
+  const disabling = await disabledMethods(ctx, names, flows, live, ownLogin);
   // Every scan gets its own share of the cap up front, so none can starve
   // another and the total stays within it.
   const scanned = new Set(
@@ -342,7 +402,7 @@ async function findLockouts(ctx: StepContext): Promise<Found> {
   // One scan failing must not discard what the other found.
   const settled = await Promise.allSettled([
     lookupWarnings(ctx, flows, share),
-    ssoSkipped === undefined ? unservedWarnings(ctx, flows, names, share) : NOTHING,
+    ssoSkipped === undefined && !ownLogin ? unservedWarnings(ctx, flows, names, share) : NOTHING,
     credentialWarnings(ctx, disabling.changes, share),
   ]);
   const scans = settled.flatMap((outcome) => {
@@ -368,6 +428,7 @@ async function findLockouts(ctx: StepContext): Promise<Found> {
         "Skipped the check for users whose only way to sign in this release disables: the live release's schemas could not be read.",
       ]
     : [];
+  const leftOutNote = disabling.note === undefined ? [] : [disabling.note];
   const partialNote =
     scan.partial.length > 0
       ? [
@@ -376,7 +437,7 @@ async function findLockouts(ctx: StepContext): Promise<Found> {
       : [];
   return {
     lockouts: scan.warnings,
-    notes: [...failedNote, ...skippedNote, ...disablingNote, ...partialNote],
+    notes: [...failedNote, ...skippedNote, ...disablingNote, ...leftOutNote, ...partialNote],
   };
 }
 
@@ -578,8 +639,14 @@ async function unservedWarnings(
     });
     return { name, users: indexes.length, linked: linked.length };
   });
+  const leftOut = schemasLeftOut(
+    ctx,
+    counted.flatMap(({ name }) => {
+      return typeof name === "string" ? [name] : [];
+    }),
+  );
   const warnings = counted.map((entry): Lockout => {
-    return { message: strandedWarning(entry, read.truncated, linksUnsure) };
+    return { message: strandedWarning(entry, leftOut.names, read.truncated, linksUnsure) };
   });
   const partial = read.truncated && warnings.length === 0 ? ["the schemas no flow serves"] : [];
   return { warnings, partial, failed };
@@ -589,11 +656,17 @@ async function unservedWarnings(
  * The warning for the users stranded on one schema.
  *
  * @param entry - The schema, how many users it strands and how many are linked.
+ * @param leftOut - The schemas this release leaves out.
  * @param truncated - Whether the users were only partly read.
  * @param linksUnsure - Whether the links were only partly read.
  * @returns The warning.
  */
-function strandedWarning(entry: Stranded, truncated: boolean, linksUnsure: boolean): string {
+function strandedWarning(
+  entry: Stranded,
+  leftOut: readonly string[],
+  truncated: boolean,
+  linksUnsure: boolean,
+): string {
   const label =
     typeof entry.name === "string" ? quote(entry.name) : "schemas whose names could not be read";
   const users = `${count(entry.users, truncated)} existing ${plural(entry.users, "user")}`;
@@ -601,7 +674,50 @@ function strandedWarning(entry: Stranded, truncated: boolean, linksUnsure: boole
     entry.linked > 0
       ? ` (${count(entry.linked, linksUnsure)} of them ${new Intl.PluralRules("en").select(entry.linked) === "one" ? "has" : "have"} an SSO link)`
       : "";
-  return `${users} of ${label} ${new Intl.PluralRules("en").select(entry.users) === "one" ? "is" : "are"} on a schema no flow in this release uses${sso}, so they cannot sign in with a password or SSO. Users cannot move between schemas, so keep or restore a flow on ${label}.`;
+  const stranded = `${users} of ${label} ${new Intl.PluralRules("en").select(entry.users) === "one" ? "is" : "are"} on a schema no flow in this release uses${sso}`;
+  if (typeof entry.name === "string" && leftOut.includes(entry.name)) {
+    return `${stranded}, so they cannot sign in, and not with createSignIn either, because the release leaves that schema out too. ${KEEP_SCHEMA} Also keep or restore a flow on ${label}, unless your application signs them in with createSignIn.`;
+  }
+  return `${stranded}, so they cannot sign in through a flow. Users cannot move between schemas, so keep or restore a flow on ${label}, unless your application signs them in with createSignIn.`;
+}
+
+/**
+ * What is said to somebody whose release leaves a schema out.
+ */
+const KEEP_SCHEMA = "Users cannot move between schemas, so keep its file in .zitadel/schemas/.";
+
+/**
+ * Which of these schemas the release leaves out.
+ *
+ * @remarks
+ * Only the server learns the object type of a schema at an address, so with one
+ * in the release a schema that seems left out may be that one.
+ *
+ * @param ctx - The step's context.
+ * @param objectTypes - The object types to look for.
+ * @returns Those left out, or none of them and the note that says why that is
+ *   not known.
+ */
+function schemasLeftOut(
+  ctx: StepContext,
+  objectTypes: readonly string[],
+): { readonly names: readonly string[]; readonly note?: string } {
+  const schemas = ctx.config.schemas.all;
+  const missing = objectTypes.filter((objectType) => {
+    return !schemas.some((schema) => {
+      return schema.objectType === objectType;
+    });
+  });
+  const external = schemas.find((schema) => {
+    return schema.isExternal;
+  });
+  if (external === undefined || missing.length === 0) {
+    return { names: missing };
+  }
+  return {
+    names: [],
+    note: `Skipped the check for existing users of ${missing.map(quote).join(", ")}: ${external.path} points at an address, and only the server learns which users its schema is for.`,
+  };
 }
 
 /**
@@ -613,18 +729,23 @@ function strandedWarning(entry: Stranded, truncated: boolean, linksUnsure: boole
  * release does not carry. The live release is the baseline, not the newest
  * revision listed: a schema switched off and back on again pins an older
  * revision. A schema nothing live pins has no users of the live login to
- * strand, and nothing deployed means nothing to compare.
+ * strand, and nothing deployed means nothing to compare. A live schema this
+ * release leaves out loses every way in. With flows, the check for schemas no
+ * flow serves finds its users already.
  *
  * @param ctx - The step's context.
  * @param names - The project's schemas, read on first use.
  * @param flows - The flows served.
- * @returns Each schema's disabled and kept methods, and whether the live
- *   schemas could not be read.
+ * @param live - The live releases, read on first use.
+ * @param ownLogin - Whether the application signs its users in without a flow.
+ * @returns Each schema's disabled and kept methods, and what could not be told.
  */
 async function disabledMethods(
   ctx: StepContext,
   names: Names,
   flows: readonly Served[],
+  live: Live,
+  ownLogin: boolean,
 ): Promise<DisabledMethods> {
   // What each schema enables after this release: the release's own revision,
   // or, for a schema a flow names that the release does not carry, the newest
@@ -648,10 +769,10 @@ async function disabledMethods(
   const autoPinned = [...named].filter((objectType) => {
     return !bundled.has(objectType);
   });
-  if (bundled.size === 0 && autoPinned.length === 0) {
+  if (bundled.size === 0 && autoPinned.length === 0 && !ownLogin) {
     return { changes: [], unreadable: false };
   }
-  const releases = await liveReleases(ctx);
+  const releases = await live();
   if (releases === undefined) {
     return { changes: [], unreadable: true };
   }
@@ -663,23 +784,19 @@ async function disabledMethods(
     return { changes: [], unreadable: true };
   }
   // Every primary origin's release counts: a method any of them enables is in
-  // use. A release that pins no flow serves no sign-in, so none of its methods
-  // are in use.
-  const liveIds = releases
-    .filter((release) => {
-      return release.pinsFlow;
-    })
+  // use, with a flow or in a login the application draws itself.
+  const pinned = releases
     .flatMap((release) => {
       return release.schemas;
+    })
+    .map((id) => {
+      return listing.byId.get(id);
     });
-  const live = liveIds.map((id) => {
-    return listing.byId.get(id);
-  });
   // A live revision the listing does not show leaves its methods unknown.
-  const known = live.filter((info): info is SchemaInfo => {
+  const known = pinned.filter((info): info is SchemaInfo => {
     return info !== undefined;
   });
-  if (known.length !== live.length) {
+  if (known.length !== pinned.length) {
     return { changes: [], unreadable: true };
   }
   const newest = autoPinned.flatMap(
@@ -691,7 +808,17 @@ async function disabledMethods(
       return [[objectType, info.methods]];
     },
   );
-  const after = [...bundled, ...newest];
+  const liveTypes = known.map((info) => {
+    return info.objectType;
+  });
+  const leftOut = ownLogin ? schemasLeftOut(ctx, [...new Set(liveTypes)]) : { names: [] };
+  const after: readonly (readonly [string, readonly Credential[] | undefined])[] = [
+    ...bundled,
+    ...newest,
+    ...leftOut.names.map((name) => {
+      return [name, undefined] as const;
+    }),
+  ];
   const changes = after.flatMap((entry): readonly MethodChange[] => {
     const objectType = entry[0];
     const kept = entry[1];
@@ -703,14 +830,14 @@ async function disabledMethods(
         return info.methods;
       });
     const disabled = [...new Set(enabled)].filter((method) => {
-      return !kept.includes(method);
+      return kept?.includes(method) !== true;
     });
     if (disabled.length === 0) {
       return [];
     }
     return [{ objectType, disabled, kept }];
   });
-  return { changes, unreadable: false };
+  return { changes, unreadable: false, note: leftOut.note };
 }
 
 /**
@@ -772,7 +899,7 @@ async function credentialWarnings(
   const scans = await mapBounded(changes, 1, async (change): Promise<Scan> => {
     const objectType = change.objectType;
     const disabled = change.disabled;
-    const kept = change.kept;
+    const kept = change.kept ?? [];
     try {
       const read = await readUsers(
         ctx,
@@ -811,16 +938,9 @@ async function credentialWarnings(
         const unsure = partial ? [quote(objectType)] : [];
         return { warnings: [], partial: unsure, failed };
       }
-      const methods = disabled.join(" or ");
-      const strandedCount = count(stranded, partial || failed);
-      const userCount = count(read.users.length, read.truncated);
-      const users = plural(read.users.length, "user");
+      const users = `${count(stranded, partial || failed)} of ${count(read.users.length, read.truncated)} existing ${plural(read.users.length, "user")} of ${quote(objectType)}`;
       return {
-        warnings: [
-          {
-            message: `${strandedCount} of ${userCount} existing ${users} of ${quote(objectType)} can only sign in with ${methods}, which this release disables, so they cannot sign in after it. Keep ${new Intl.PluralRules("en").select(disabled.length) === "one" ? methods : "them"} enabled until they have another way in.`,
-          },
-        ],
+        warnings: [{ message: disabledWarning(change, users) }],
         partial: [],
         failed,
       };
@@ -833,6 +953,21 @@ async function credentialWarnings(
     }
   });
   return merged(scans);
+}
+
+/**
+ * What is said of the users whose schema loses their only way to sign in.
+ *
+ * @param change - The schema and what it loses.
+ * @param users - How many of its users are stranded, in words.
+ * @returns The warning.
+ */
+function disabledWarning(change: MethodChange, users: string): string {
+  if (change.kept === undefined) {
+    return `${users} cannot sign in after this release, because it leaves that schema out. ${KEEP_SCHEMA}`;
+  }
+  const methods = change.disabled.join(" or ");
+  return `${users} can only sign in with ${methods}, which this release disables, so they cannot sign in after it. Keep ${change.disabled.length === 1 ? methods : "them"} enabled until they have another way in.`;
 }
 
 /**

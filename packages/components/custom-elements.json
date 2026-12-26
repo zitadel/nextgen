@@ -9850,7 +9850,7 @@
               }
             }
           ],
-          "description": "Solve the `signup_pow` gate of a sign-up step, as `<zitadel-login>` does, for\na client of your own: GET the step, pass `step.gates.signup_pow.challenge`,\nand submit the result as `gate_proofs.signup_pow`, with the password or with\nthe attestation of a passkey registration that creates the user. Needs\n`crypto.subtle`, which browsers offer only on `https://` and `localhost`\npages."
+          "description": "Solve the `signup_pow` gate of a sign-up step, as `<zitadel-login>` does, for\na client of your own: GET the step, pass `step.gates.signup_pow.challenge`,\nand submit the result as `gate_proofs.signup_pow`, with the password or with\nthe attestation of a passkey registration that creates the user. For a\nsign-up through `createSignUp`, pass `captcha.challenge` of its answer and\nsend the result as `captcha`. Needs `crypto.subtle`, which browsers offer only on `https://` and `localhost`\npages."
         }
       ],
       "exports": [

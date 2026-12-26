@@ -67,10 +67,11 @@ func ErrAuthAttemptStaleChallenge() Error {
 // AuthAttempt represents the object defined [here](https://github.com/zitadel/nextgen/blob/15bd7f438d709fcd5205a163e24374f6f667b68f/docs/design/api/resource-map.md#auth-flows)
 // It is short-lived and should therefore be stored near the client, do not store PII data in it.
 //
-// One exception: the sso_callback check's result may hold the claims a provider
+// Two exceptions. The sso_callback check's result may hold the claims a provider
 // asserted. They stay server side, since checksToAPI never renders that check,
 // and they live at most the attempt TTL, are wiped by a re-issue and go with the
-// attempt. See [AuthAttempt.SSOCallback].
+// attempt. See [AuthAttempt.SSOCallback]. A provisional passkey registration may
+// hold the account it creates, encrypted. See [AuthAttempt.WaitingUser].
 type AuthAttempt struct {
 	// ProjectID links to [Project].
 	ProjectID string
@@ -583,6 +584,20 @@ func (a *AuthAttempt) HasProvisionalRegistrationHandle(userID string) bool {
 	}
 	registration, ok := challenge.(*AuthChallengePasskeyRegistration)
 	return ok && registration.Provisional && registration.UserID == userID
+}
+
+// WaitingUser is the encrypted account a sign-up creates with its passkey,
+// empty when none waits or the attempt meanwhile identified somebody else.
+func (a *AuthAttempt) WaitingUser() string {
+	challenge, ok := a.ChallengeByType(AuthCheckTypePasskeyRegistration)
+	if !ok || a.ResolvedUserID() != "" {
+		return ""
+	}
+	registration, ok := challenge.(*AuthChallengePasskeyRegistration)
+	if !ok || !registration.Provisional {
+		return ""
+	}
+	return registration.WaitingUser
 }
 
 // SetUserChallenge registers a new user challenge on the attempt, replacing any existing challenge of the same type.

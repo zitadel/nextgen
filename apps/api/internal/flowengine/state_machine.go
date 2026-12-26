@@ -27,7 +27,8 @@ const (
 	// passkey registration attestation.
 	StepErrorPasskeyRegistrationInvalid = "error.passkey_registration_invalid"
 	// StepErrorSSOCreationDisabled reports a provider identity with no
-	// account on a connection whose provisioning.creation is disabled.
+	// account on a connection whose provisioning.creation is disabled, or in a
+	// project whose sign-up is closed.
 	StepErrorSSOCreationDisabled = "error.sso_creation_disabled"
 	// StepErrorSSOUnavailable reports a provider the engine could not
 	// start a sign-in with, or whose sign-in the current step cannot route.

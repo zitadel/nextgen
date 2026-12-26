@@ -387,6 +387,12 @@ func completedMethods(attempt *api.AuthAttemptResponse) []api.FactorMethod {
 // a passkey, which the release check asks for under mfa_enforced.
 func publishMFAEnforced(t *testing.T, project *domain.Project) {
 	publishPasswordPasskeyFlow(t, project)
+	publishMFAPolicies(t, project)
+}
+
+// publishMFAPolicies requires a second factor of everyone who signs in.
+func publishMFAPolicies(t *testing.T, project *domain.Project) {
+	t.Helper()
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)

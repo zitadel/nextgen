@@ -163,7 +163,8 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 // (ADR 036). WithLocalSignIn makes the one exception.
 func (s SecurityHandler) needsProjectSecret(operation api.OperationName, projectID string) bool {
 	switch operation {
-	case api.CreateSessionOperation, api.GetAuthAttemptOperation:
+	case api.CreateSessionOperation, api.GetAuthAttemptOperation,
+		api.CreateSignInOperation, api.VerifySignInOperation, api.CreateSignUpOperation:
 		return true
 	case api.CreateAuthAttemptOperation,
 		api.CreateAuthAttemptChallengeOperation,

@@ -217,6 +217,6 @@ func TestShippedFlowsUnderMFA(t *testing.T) {
 		domErr, ok := errors.AsType[domain.Error](err)
 		require.True(t, ok)
 		require.Equal(t, "flow_definition default-login: invalid", domErr.Message)
-		require.Equal(t, "add an action of kind passkey to a step the login purpose reaches (identifier, password), because mfa_enforced: true needs it", domErr.Details)
+		require.Equal(t, "add an action of kind passkey to a step the login purpose reaches (identifier, password), because mfa_enforced: true needs it, or remove the flow definition if your application draws its own login", domErr.Details)
 	})
 }

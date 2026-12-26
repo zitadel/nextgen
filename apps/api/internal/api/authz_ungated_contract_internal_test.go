@@ -43,6 +43,15 @@ var runtimePlaneOperations = []runtimeRow{
 		argOf[api.VerifyChallengeRequest](t, a).OneOf = api.NewIdentifierProofVerifyChallengeRequestSum(api.IdentifierProof{LoginName: "alice"})
 	}},
 	{op: "CreateAuthAttemptHandoff"},
+	{op: "CreateSignIn", adjust: func(t *testing.T, a opArgs) {
+		argOf[api.CreateSignInRequest](t, a).Origin = "https://app.example.com"
+	}, serve: serveSignIns},
+	{op: "VerifySignIn", adjust: func(t *testing.T, a opArgs) {
+		argOf[api.VerifySignInRequest](t, a).Origin = "https://app.example.com"
+	}, serve: serveSignIns},
+	{op: "CreateSignUp", adjust: func(t *testing.T, a opArgs) {
+		argOf[api.CreateSignUpRequest](t, a).Origin = "https://app.example.com"
+	}, serve: serveSignIns},
 	{op: "CreateSession", serve: func(f *gateFixture, asked *[]string) {
 		f.sessions.EXPECT().Create(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, in service.CreateSessionInput) (*domain.Session, error) {
 			*asked = append(*asked, in.ProjectID)
@@ -150,6 +159,28 @@ func ungatedClasses() map[string][]string {
 		classes[op] = append(classes[op], entry.class)
 	}
 	return classes
+}
+
+// recordingSignIns records the project each sign-in method is asked for.
+type recordingSignIns struct{ asked *[]string }
+
+func (s recordingSignIns) Start(_ context.Context, in service.SignInInput) (*service.SignInResult, error) {
+	*s.asked = append(*s.asked, in.ProjectID)
+	return nil, errReachedService
+}
+
+func (s recordingSignIns) Verify(_ context.Context, _ string, in service.SignInInput) (*service.SignInResult, error) {
+	*s.asked = append(*s.asked, in.ProjectID)
+	return nil, errReachedService
+}
+
+func (s recordingSignIns) SignUp(_ context.Context, in service.SignUpInput) (*service.SignInResult, error) {
+	*s.asked = append(*s.asked, in.ProjectID)
+	return nil, errReachedService
+}
+
+func serveSignIns(f *gateFixture, asked *[]string) {
+	f.handler.WithSignInService(recordingSignIns{asked})
 }
 
 // recordingAuthAttempts records the project each auth attempt method is asked

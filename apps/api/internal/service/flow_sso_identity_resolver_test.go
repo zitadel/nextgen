@@ -87,7 +87,7 @@ func newSSOResolverFixture(t *testing.T) *ssoResolverFixture {
 		connections: connections,
 		schemaStore: schemaStore,
 		hasher:      hasher,
-		resolver:    service.NewFlowSSOIdentityResolver(pool, connections, users, schemaStore, service.FixedProjectHasherResolver{Hasher: hasher}, noPolicyGate(t)),
+		resolver:    service.NewFlowSSOIdentityResolver(pool, connections, users, schemaStore, service.FixedProjectHasherResolver{Hasher: hasher}, noPolicyGate(t), builtinChallenge(t)),
 	}
 }
 

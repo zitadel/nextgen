@@ -37,6 +37,37 @@ func (r FixedProjectHasherResolver) HasherForProject(context.Context, string) (c
 	return r.Hasher, nil
 }
 
+// spendPasswordCheck costs what checking password costs, for a sign-in that is
+// refused without a check: an unknown identifier, an account without a
+// password, a deactivated one, a user schema that turned passwords off. The
+// time to answer then tells none of them from a wrong password, and a server
+// too busy to check answers all of them with
+// [domain.ErrUserPasswordHashingBusy].
+func spendPasswordCheck(ctx context.Context, hashers ProjectHasherResolver, projectID, password string) error {
+	// An account's hash is checked against the normalized password, which can be
+	// shorter or longer, and against none above the limit.
+	password = domain.NormalizePassword(password)
+	if len(password) > crypto.MaxPasswordBytes {
+		return nil
+	}
+	hasher, err := hashers.HasherForProject(ctx, projectID)
+	if err != nil {
+		// The default checks a password then, so it spends the check too.
+		hasher, err = hashers.HasherForProject(ctx, "")
+	}
+	if err == nil {
+		_, err = hasher.Hash(ctx, password)
+	}
+	if errors.Is(err, crypto.ErrPasswordTooLong) {
+		// bcrypt hashes no password above 72 bytes, but checks one by its first 72.
+		_, err = hasher.Hash(ctx, password[:72])
+	}
+	if errors.Is(err, crypto.ErrHashingBusy) {
+		return domain.ErrUserPasswordHashingBusy().WithParent(err)
+	}
+	return nil
+}
+
 type projectHasherResolver struct {
 	pool    StatementPool
 	factory *crypto.HasherFactory

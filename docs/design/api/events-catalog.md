@@ -92,7 +92,9 @@ Event **columns** carry correlation: `request_id`, `session_id`, `flow_id`,
 `correlation_id`, `client_id`, `token_id`, `actor_id`, `entity_id`, `user_id`.
 
 Path A `request.api` may also carry observed requestor context on metadata
-(`ip`, `user_agent`, `origin` under `client`), and `invoked_by: "mcp"` when
+(`ip`, `user_agent`, `origin` under `client`), the visitor an application's
+server named in a sign-in call (the same fields under `visitor`, which nothing
+verifies), and `invoked_by: "mcp"` when
 the MCP endpoint made the request for a tool call, with `mcp`
 (`client_name`, `client_version`, `protocol_version`, `confirmed`) naming
 the client as it names itself
@@ -285,7 +287,7 @@ tracked below.
 | SSO authorization failed (the provider's error response, `access_denied` included, or a callback with no code, including one refused because its path names another connection than the state pins or its `iss` is not the connection's issuer) | `auth.sso.authorization.failed` | `auth` | `check` | `check_id`, `check_type` (`SSOCallback`), `auth_attempt_id` |
 | SSO exchange failed (token exchange, `id_token` or userinfo validation, configuration, or a server-side failure after a code arrived, including a callback refused before the exchange because its path names another connection than the state pins or its `iss` is not the connection's issuer) | `auth.sso.exchange.failed` | `auth` | `check` | `check_id`, `check_type` (`SSOCallback`), `auth_attempt_id` |
 | SSO exchange succeeded (`SetSSOCallbackResult`; not a sign-in: the identity may still match no account) | `auth.sso.exchange.succeeded` | `auth` | `check` | `check_id`, `check_type` (`SSOCallback`), `auth_attempt_id` |
-| Direct factor recorded (no challenge/proof cycle: sign-up establishing user+password/user factors, discoverable assertion pinning the resolved user, SSO bind recording the user and SSO factors) | `auth.check.succeeded` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
+| Direct factor recorded (no challenge/proof cycle: sign-up establishing user+password/user factors, discoverable assertion or a sign-in call's right password pinning the resolved user, SSO bind recording the user and SSO factors) | `auth.check.succeeded` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
 | Flow definition create | `flowdef.created` | `admin` | `flow_definition` | `name`, `user_schema`, `purposes`, `audience` |
 | JSON schema create, and each schema a create by URL fetches with it (one event per schema stored, the referenced ones included) | `schema.created` | `admin` | `json_schema` | `kind`, `object_type` |
 | `claim/init` (`CreateChallenge`) | `claim.challenge_created` | `admin` | `claim_challenge` | `expires_at`; `entity_id` is the challenge's stored hash, never the token |
