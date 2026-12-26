@@ -151,8 +151,7 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 		// The check never ran, so it is neither a rejection nor an error, and
 		// no failed check is recorded against the user.
 		{"hashing busy", nil, "", crypto.ErrHashingBusy, metrics.AuthBusy, metrics.PasswordBusy},
-		// The storage failure is wrapped as a rejected proof; the metric
-		// reads the cause and still counts it as an error.
+		// Nothing was compared either, so again no failed check is recorded.
 		{"password store unavailable", database.NewUnavailableError(errors.New("down")), "", nil, metrics.AuthError, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -162,13 +161,17 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 			stmts := mocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(newAttempt(), nil)
 			password := &domain.UserPassword{EncodedHash: domaintest.Hashed(t, "encoded")}
-			hashers.EXPECT().HasherForProject(gomock.Any(), gomock.Any()).Return(projectHasher, nil)
+			if tc.wantOutcome != metrics.AuthError {
+				hashers.EXPECT().HasherForProject(gomock.Any(), gomock.Any()).Return(projectHasher, nil)
+			}
 			if tc.passwordErr != nil {
 				stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, tc.passwordErr)
-				projectHasher.EXPECT().Hash(gomock.Any(), "pw").Return("", nil)
 			} else {
 				stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(password, nil)
 				projectHasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "pw").Return(tc.updated, tc.verifyErr)
+			}
+			if tc.passwordErr != nil && tc.wantOutcome == metrics.AuthRejected {
+				projectHasher.EXPECT().Hash(gomock.Any(), "pw").Return("", nil)
 			}
 			if tc.updated != "" {
 				stmts.EXPECT().UpdateUserPasswordHash(gomock.Any(), password, domaintest.Hashed(t, tc.updated)).Return(nil)
@@ -176,7 +179,7 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 			switch tc.wantOutcome {
 			case metrics.AuthSuccess:
 				stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-			case metrics.AuthBusy:
+			case metrics.AuthBusy, metrics.AuthError:
 				// Neither succeeded nor failed is recorded.
 			default:
 				stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
