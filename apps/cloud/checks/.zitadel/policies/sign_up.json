@@ -1,0 +1,6 @@
+{
+  "policy": "sign_up",
+  "config": {
+    "challenge": "zitadel_pow"
+  }
+}

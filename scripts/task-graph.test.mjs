@@ -481,6 +481,21 @@ describe.sequential("task graph cache and ordering contracts", () => {
     });
   });
 
+  // The cloud's login checks walk this folder, and Go tests hold it to what the
+  // platform project deploys. Walked alone, a hand edit would pass while it no
+  // longer is the cloud's sign-in.
+  test("a change to the cloud's checked sign-in runs the Go tests that compare it", () => {
+    changed("apps/cloud/checks/.zitadel/policies/password.json", "{}\n", () => {
+      const next = dry();
+      for (const task of ["@zitadel/cloud#test:checks", "@zitadel/server#test:unit"]) {
+        expect(next.get(task).hash, task).not.toBe(baseline.get(task).hash);
+      }
+      for (const task of serverBuilds) {
+        expect(next.get(task).hash, task).toBe(baseline.get(task).hash);
+      }
+    });
+  });
+
   // Each journey depends on the builds of what it installs, not one pack of
   // every public package (e2e/turbo.json, frameworks.test.mjs).
   test("an SDK change reaches only the journeys that install that SDK", () => {
