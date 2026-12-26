@@ -20,7 +20,7 @@ func (h *Handler) CreateMyPasskeyRegistration(ctx context.Context, req *api.Crea
 	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
-	origin, err := h.ownPasskeyOrigin(ctx, self.ProjectID(), params.Origin)
+	project, origin, err := h.ownPasskeyOrigin(ctx, self.ProjectID(), params.Origin)
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +30,7 @@ func (h *Handler) CreateMyPasskeyRegistration(ctx context.Context, req *api.Crea
 		AuthAttemptID: string(req.AuthAttemptID),
 		Username:      req.Username.Value,
 		DisplayName:   req.DisplayName.Value,
-		RPID:          origin.Hostname(),
+		RPID:          project.PasskeyRPID(origin.Hostname()),
 		RPOrigins:     []url.URL{origin},
 	})
 	if err != nil {
@@ -89,13 +89,15 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Co
 // ownPasskeyOrigin is the origin a ceremony on the user's own account runs
 // on: the Origin header, which a browser sends on every POST. It is held to the
 // project's origins as a flow's is, and the caller never names it in the body,
-// so an attestation made elsewhere does not verify.
-func (h *Handler) ownPasskeyOrigin(ctx context.Context, projectID string, header url.URL) (url.URL, error) {
+// so an attestation made elsewhere does not verify. The project is the one
+// admitOrigin read, nil where it read none.
+func (h *Handler) ownPasskeyOrigin(ctx context.Context, projectID string, header url.URL) (*domain.Project, url.URL, error) {
 	if header.Hostname() == "" {
-		return url.URL{}, domain.ErrRequestInvalid().WithMessage("The Origin header must have a host.")
+		return nil, url.URL{}, domain.ErrRequestInvalid().WithMessage("The Origin header must have a host.")
 	}
-	if _, err := h.admitOrigin(ctx, projectID, header.String()); err != nil {
-		return url.URL{}, err
+	project, err := h.admitOrigin(ctx, projectID, header.String())
+	if err != nil {
+		return nil, url.URL{}, err
 	}
-	return header, nil
+	return project, header, nil
 }

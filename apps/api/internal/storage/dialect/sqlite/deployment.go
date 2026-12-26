@@ -51,7 +51,7 @@ const (
 		` JOIN releases r ON r.project_id = d.project_id AND r.id = d.release_id` +
 		` WHERE d.project_id = ? AND d.id = ?`
 
-	primaryRuntimeStmt = `SELECT p.id, p.name, p.password_hash_policy, p.created_at, p.updated_at,` +
+	primaryRuntimeStmt = `SELECT p.id, p.name, p.password_hash_policy, p.passkey_domain, p.created_at, p.updated_at,` +
 		` COALESCE((SELECT json_group_array(json_array(o.pattern, o.kind) ORDER BY o.created_at, o.pattern)` +
 		` FROM project_origins o WHERE o.project_id = p.id), '[]'),` +
 		` d.project_id, d.id, d.release_id, d.origin_kind, d.metadata, d.deployed_at,` +

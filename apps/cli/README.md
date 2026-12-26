@@ -142,6 +142,11 @@ which ships in this package.
 * [`zitadel deployment list`](#zitadel-deployment-list)
 * [`zitadel deployment rollback [DEPLOYMENT_ID]`](#zitadel-deployment-rollback-deployment_id)
 * [`zitadel doctor`](#zitadel-doctor)
+* [`zitadel domain add HOSTNAME`](#zitadel-domain-add-hostname)
+* [`zitadel domain delete ID`](#zitadel-domain-delete-id)
+* [`zitadel domain get ID`](#zitadel-domain-get-id)
+* [`zitadel domain list`](#zitadel-domain-list)
+* [`zitadel domain verify DOMAIN_ID`](#zitadel-domain-verify-domain_id)
 * [`zitadel env`](#zitadel-env)
 * [`zitadel env list`](#zitadel-env-list)
 * [`zitadel event get ID`](#zitadel-event-get-id)
@@ -1440,6 +1445,214 @@ EXAMPLES
   $ zitadel doctor
 
   $ zitadel doctor --fix
+```
+
+## `zitadel domain add HOSTNAME`
+
+Add a custom domain and show the DNS record that proves it.
+
+```
+USAGE
+  $ zitadel domain add HOSTNAME [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [-e <value>] [--env-file <value>] [--dry-run] [--telemetry]
+
+ARGUMENTS
+  HOSTNAME  The hostname to add, such as auth.acme.com.
+
+FLAGS
+  -c, --cwd=<value>       Project directory to operate on.
+  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>    Override the resolved server URL.
+  -v, --verbose           Verbose logging.
+      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug             Debug logging.
+      --dry-run           Preview without mutating files or the platform.
+      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
+                          from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                          positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Add a custom domain and show the DNS record that proves it.
+
+EXAMPLES
+  $ zitadel domain add auth.acme.com
+```
+
+## `zitadel domain delete ID`
+
+Delete a domain by id.
+
+```
+USAGE
+  $ zitadel domain delete ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
+    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry]
+
+ARGUMENTS
+  ID  domain id
+
+FLAGS
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -f, --force                 Delete the domain without the confirmation prompt. Required when non-interactive.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --dry-run               Preview without mutating files or the platform.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Delete a domain by id.
+
+EXAMPLES
+  $ zitadel domain delete <id> --force --json
+```
+
+## `zitadel domain get ID`
+
+Get one domain by id.
+
+```
+USAGE
+  $ zitadel domain get ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--fields <value>]
+
+ARGUMENTS
+  ID  domain id
+
+FLAGS
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Get one domain by id.
+
+EXAMPLES
+  $ zitadel domain get <id>
+
+  $ zitadel domain get <id> --json
+```
+
+## `zitadel domain list`
+
+List domains.
+
+```
+USAGE
+  $ zitadel domain list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
+    <value>] [--env-file <value>] [--project <project-id>] [--telemetry] [--limit <value>] [-a | --page-token <value>]
+    [--fields <value>] [--plain]
+
+FLAGS
+  -a, --all                   Fetch every page instead of one.
+  -c, --cwd=<value>           Project directory to operate on.
+  -e, --env=<value>           Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                              platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive       Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>        Override the resolved server URL.
+  -v, --verbose               Verbose logging.
+      --[no-]color            Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug                 Debug logging.
+      --env-file=<value>      Read ZITADEL_* values from this file ahead of the process environment. A relative path is
+                              read from the current directory, not from --cwd. Cannot be combined with --env.
+      --fields=<value>        Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                              id,attributes.email). Defaults to the command's own columns.
+      --input=<value>         The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                              positional arguments go under "args". Only the global flags may stand beside it.
+      --limit=<value>         Page size (server default 20, max 100).
+      --page-token=<value>    Continue from a previous page's next_page_token.
+      --plain                 Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --project=<project-id>  Act on this project instead of the one the folder is linked to. The folder's project
+                              secret is sent only to its own project; any other is acted on as you, with the sign-in
+                              from login.
+      --[no-]telemetry        Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  List domains.
+
+EXAMPLES
+  $ zitadel domain list --json
+
+  $ zitadel domain list --all --json
+```
+
+## `zitadel domain verify DOMAIN_ID`
+
+Verify a custom domain by its DNS record.
+
+```
+USAGE
+  $ zitadel domain verify DOMAIN_ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug]
+    [--color] [-e <value>] [--env-file <value>] [--dry-run] [--telemetry]
+
+ARGUMENTS
+  DOMAIN_ID  The domain to verify.
+
+FLAGS
+  -c, --cwd=<value>       Project directory to operate on.
+  -e, --env=<value>       Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting
+                          platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.
+  -n, --non-interactive   Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>    Override the resolved server URL.
+  -v, --verbose           Verbose logging.
+      --[no-]color        Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug             Debug logging.
+      --dry-run           Preview without mutating files or the platform.
+      --env-file=<value>  Read ZITADEL_* values from this file ahead of the process environment. A relative path is read
+                          from the current directory, not from --cwd. Cannot be combined with --env.
+      --input=<value>     The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                          positional arguments go under "args". Only the global flags may stand beside it.
+      --[no-]telemetry    Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Verify a custom domain by its DNS record.
+
+EXAMPLES
+  $ zitadel domain verify dom_01KWH9D4R2V7F0N9WD3P2E4YM8
 ```
 
 ## `zitadel env`
@@ -3564,8 +3777,8 @@ USAGE
     [--dry-run] [-f] [--telemetry] [--name <value>] [--password-hash-algorithm
     argon2i|argon2id|bcrypt|scrypt|pbkdf2|sha2] [--password-hash-params-time <value>] [--password-hash-params-memory
     <value>] [--password-hash-params-threads <value>] [--password-hash-params-cost <value>]
-    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512] [--data
-    <value> | --file <value>] [--set <value>...]
+    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512]
+    [--passkey-domain <value>] [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  project id
@@ -3594,7 +3807,8 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 OPTIONAL FIELD FLAGS
-  --name=<value>  The name of the project.
+  --name=<value>            The name of the project.
+  --passkey-domain=<value>  The domain this project's passkeys belong to, such as `example.com`.
 
 PASSWORD HASH FIELD FLAGS
   --password-hash-algorithm=<option>      (required with password_hash.*) The hashing algorithm.

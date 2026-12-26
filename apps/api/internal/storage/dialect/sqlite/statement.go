@@ -19,6 +19,7 @@ type statements struct {
 	signupProtectionStatements
 	projectStatements
 	originStatements
+	projectDomainStatements
 	flowDefinitionStatements
 	cryptoKeyStatements
 	jsonSchemaStatements
@@ -73,6 +74,7 @@ func newStatements(client queryExecutor) statements {
 		signupProtectionStatements:    newSignupProtectionStatements(client),
 		projectStatements:             newProjectStatements(client),
 		originStatements:              newOriginStatements(client),
+		projectDomainStatements:       newProjectDomainStatements(client),
 		flowDefinitionStatements:      newFlowDefinitionStatements(client),
 		cryptoKeyStatements:           newCryptoKeyStatements(client),
 		jsonSchemaStatements:          newJSONSchemaStatements(client),

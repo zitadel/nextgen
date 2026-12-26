@@ -1,0 +1,16 @@
+title: AddProjectDomainRequest
+description: The custom domain to add.
+type: object
+additionalProperties: false
+required:
+  - hostname
+properties:
+  hostname:
+    type: string
+    minLength: 1
+    maxLength: 253
+    description: |
+      A hostname of at least two labels, such as `auth.example.com`, with no
+      scheme, port, path or wildcard. Write a name with other letters in its
+      `xn--` form.
+    example: auth.example.com

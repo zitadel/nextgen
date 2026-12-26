@@ -1,0 +1,229 @@
+import type { AddProjectDomain201 } from "@zitadel/api/generated/model";
+import { HttpResponse, http } from "msw";
+import { describe, expect } from "vitest";
+
+import { it } from "@tests/fixtures";
+import { aProjectDirectory } from "@tests/helpers/platform-project";
+import {
+  cliVersion,
+  expectedPublicCliCommand,
+  parseJson,
+  runCliForTest,
+} from "@tests/helpers/run-cli";
+
+/** The server the command is pointed at, which the test's msw server answers. */
+const SERVER = "https://api.zitadel.example";
+
+const DOMAIN = "dom_01KWH9D4R2V7F0N9WD3P2E4YM8";
+const HOSTNAME = "auth.acme.com";
+const DOMAINS = `${SERVER}/api/v1/projects/proj_unit/domains`;
+const VERIFY = `${DOMAINS}/${DOMAIN}/verify`;
+
+/** The TXT record that proves {@link HOSTNAME}. */
+const RECORD = {
+  type: "TXT",
+  name: "_zitadel-challenge.auth.acme.com",
+  value: "zitadel-domain-verification=00112233445566778899aabbccddeeff",
+} as const;
+
+/** The domain as the API answers it before its record was found. */
+const PENDING: AddProjectDomain201 = {
+  id: DOMAIN,
+  hostname: HOSTNAME,
+  status: "pending",
+  dns_records: [RECORD],
+  created_at: "2026-12-25T21:00:00Z",
+};
+
+/** The domain as the API answers it once verified. */
+const VERIFIED: AddProjectDomain201 = {
+  ...PENDING,
+  status: "verified",
+  verified_at: "2026-12-25T21:05:00Z",
+};
+
+/** The server's refusal of a domain whose record DNS does not hold. */
+const NOT_PROVEN = { code: "dom.not_proven", message: "DNS does not hold it", details: RECORD };
+
+/** The server's refusal of a hostname another project proved. */
+const TAKEN = { code: "dom.taken", message: "domain: another project has verified this hostname" };
+
+/** What a command in a new project's directory is run with, and that directory. */
+async function aRun(...command: string[]): Promise<{ cwd: string; argv: string[] }> {
+  const cwd = await aProjectDirectory("zitadel-domain-", { id: "proj_unit", secret: "sk_unit" });
+  return { cwd, argv: ["domain", ...command, "--cwd", cwd, "--server", SERVER] };
+}
+
+/** `command` as a run in `cwd` suggests it. */
+function suggested(command: string, cwd: string): string {
+  return expectedPublicCliCommand(`${command} --server ${SERVER} --cwd ${cwd}`);
+}
+
+/** The envelope of a run of `command` that succeeded with `data`. */
+function succeeded(command: string, data: object) {
+  return {
+    cli_version: cliVersion.version,
+    command,
+    source: SERVER,
+    status: "ok",
+    data,
+    warnings: [],
+  };
+}
+
+/** The envelope of a run of `command` that was refused with `refusal`. */
+function refused(command: string, refusal: object) {
+  return { status: "error", cli_version: cliVersion.version, command, source: SERVER, ...refusal };
+}
+
+describe("domain add", () => {
+  it("sends the hostname to the project's domains", async ({ server }) => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(DOMAINS, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(PENDING, { status: 201 });
+      }),
+    );
+    const { argv } = await aRun("add", HOSTNAME, "--json");
+
+    await runCliForTest(argv);
+
+    expect(bodies).toEqual([{ hostname: HOSTNAME }]);
+  });
+
+  it("answers the record to create and suggests to verify", async ({ server }) => {
+    server.use(http.post(DOMAINS, () => HttpResponse.json(PENDING, { status: 201 })));
+    const { cwd, argv } = await aRun("add", HOSTNAME, "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      succeeded("domain:add", {
+        title: `Added ${HOSTNAME}`,
+        ...PENDING,
+        next_commands: [suggested(`domain verify ${DOMAIN}`, cwd)],
+      }),
+    );
+  });
+
+  it("prints the record on one line for a person", async ({ server }) => {
+    server.use(http.post(DOMAINS, () => HttpResponse.json(PENDING, { status: 201 })));
+    const { argv } = await aRun("add", HOSTNAME);
+
+    const result = await runCliForTest(argv);
+
+    expect(result.stdout.split("\n")).toContain(`${RECORD.type}  ${RECORD.name}  ${RECORD.value}`);
+  });
+
+  it("suggests nothing for a domain that is already verified", async ({ server }) => {
+    server.use(http.post(DOMAINS, () => HttpResponse.json(VERIFIED, { status: 201 })));
+    const { argv } = await aRun("add", HOSTNAME, "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      succeeded("domain:add", { title: `${HOSTNAME} is already verified`, ...VERIFIED }),
+    );
+  });
+
+  it("sends nothing on a dry run", async () => {
+    const { cwd, argv } = await aRun("add", HOSTNAME, "--dry-run", "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      succeeded("domain:add", {
+        dry_run: true,
+        title: `Would add domain ${HOSTNAME} (dry run)`,
+        verb: "add",
+        topic: "domain",
+        id: HOSTNAME,
+        next_commands: [suggested(`domain add ${HOSTNAME}`, cwd)],
+      }),
+    );
+  });
+});
+
+describe("domain verify", () => {
+  it("reports the verified domain", async ({ server }) => {
+    server.use(http.post(VERIFY, () => HttpResponse.json(VERIFIED)));
+    const { argv } = await aRun("verify", DOMAIN, "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      succeeded("domain:verify", { title: `Verified ${HOSTNAME}`, ...VERIFIED }),
+    );
+  });
+
+  it("names the record that DNS does not hold, from the refusal alone", async ({ server }) => {
+    server.use(http.post(VERIFY, () => HttpResponse.json(NOT_PROVEN, { status: 409 })));
+    const { argv } = await aRun("verify", DOMAIN, "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      refused("domain:verify", {
+        code: "E_CONFLICT",
+        message: `DNS does not hold the record ${RECORD.name} with its value`,
+        hint: `Create a TXT record named ${RECORD.name} with the value ${RECORD.value}, then verify again. A new record can take a few minutes to be visible.`,
+        details: { domain_id: DOMAIN, dns_records: [RECORD] },
+      }),
+    );
+  });
+
+  it.for([
+    ["that another project proved the hostname", TAKEN],
+    ["a refusal that names no record", { code: NOT_PROVEN.code, message: NOT_PROVEN.message }],
+  ] as const)("passes on %s", async ([, body], { server }) => {
+    server.use(http.post(VERIFY, () => HttpResponse.json(body, { status: 409 })));
+    const { argv } = await aRun("verify", DOMAIN, "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      refused("domain:verify", {
+        code: "E_CONFLICT",
+        message: body.message,
+        details: { status: 409, url: VERIFY, body },
+      }),
+    );
+  });
+
+  it("refuses what is no domain id and suggests the list", async () => {
+    const { cwd, argv } = await aRun("verify", HOSTNAME, "--json");
+
+    const result = await runCliForTest(argv);
+
+    expect(parseJson(result.stdout)).toEqual(
+      refused("domain:verify", {
+        code: "E_VALIDATION",
+        message: "Invalid domain_id: must be one or more letters, digits, _ or -",
+        hint: "List the domains to find one.",
+        next_commands: [suggested("domain list", cwd)],
+        details: { argument: "domain_id" },
+      }),
+    );
+  });
+});
+
+describe("the registry's domain commands", () => {
+  it("shows the DNS records of one domain", async ({ server }) => {
+    server.use(http.get(`${DOMAINS}/${DOMAIN}`, () => HttpResponse.json(PENDING)));
+    const { argv } = await aRun("get", DOMAIN);
+
+    const result = await runCliForTest(argv);
+
+    expect(result.stdout).toContain(RECORD.value);
+  });
+
+  it("lists the project's domains", async ({ server }) => {
+    server.use(http.get(DOMAINS, () => HttpResponse.json({ domains: [VERIFIED] })));
+    const { argv } = await aRun("list");
+
+    const result = await runCliForTest(argv);
+
+    expect(result.stdout).toContain(HOSTNAME);
+  });
+});

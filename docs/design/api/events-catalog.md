@@ -231,10 +231,13 @@ tracked below.
 | Statement / operation | `event_type` | `category` | `entity_type` | Payload properties |
 |----------------------|--------------|------------|---------------|--------------------|
 | `CreateProject` | `project.created` | `entity` | `project` | `name`, `origins[]` |
-| `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default) |
+| `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default), `passkey_domain` (when it changed; empty when cleared) |
 | `DeleteProjectByID` (when a row was deleted) | `project.deleted` | `entity` | `project` | _(empty)_ |
 | `AddOrigin` | `origin.added` | `entity` | `origin` | `pattern`, `kind` |
 | `RemoveOrigin` | `origin.removed` | `entity` | `origin` | `pattern`, `kind` |
+| `CreateProjectDomain` | `domain.added` | `entity` | `domain` | `hostname` |
+| `VerifyProjectDomain` (when it became verified) | `domain.verified` | `entity` | `domain` | `hostname` |
+| `DeleteProjectDomain` (when a row was deleted) | `domain.removed` | `entity` | `domain` | `hostname` |
 | `RemovePreview` (when a row was deleted) | `preview.removed` | `entity` | `preview` | _(empty)_ |
 | `CreateUser` | `user.created` | `entity` | `user` | `schema_id`, `attribute_keys[]`, `attributes` (`x-audit` values only), `lifecycle_owner_team_id` (a team-owned user only) |
 | Unique violation on create | `user.create.failed` | `entity` | `user` | `key_name` |

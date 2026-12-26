@@ -4630,7 +4630,7 @@
         "x-zitadel-cli": "project update",
         "x-zitadel-availability": "both",
         "summary": "Update a project",
-        "description": "Updates a project's name or password hashing method.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
+        "description": "Updates a project's name, password hashing method or passkey domain.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
         "tags": [
           "Projects"
         ],
@@ -5389,6 +5389,377 @@
           },
           "404": {
             "$ref": "#/components/responses/removeProjectOrigin-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/domains": {
+      "get": {
+        "operationId": "listProjectDomains",
+        "x-zitadel-cli": "domain list",
+        "x-zitadel-availability": "project",
+        "summary": "List a project's custom domains",
+        "description": "Lists the project's custom domains, oldest first by `created_at`.\n\nPending and verified domains are both listed; `status` says which one is\nwhich. Each comes with the DNS records that prove it.\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/page-token"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "domain.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the project's custom domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-project-domains-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/listProjectDomains-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/listProjectDomains-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "addProjectDomain",
+        "x-zitadel-cli": "domain add",
+        "x-zitadel-availability": "project",
+        "summary": "Add a custom domain",
+        "description": "Adds a custom domain to the project, `pending` until its DNS record is found.\n\nThe answer names the `TXT` record to create at the hostname's DNS provider.\nCreate it, then call `verifyProjectDomain`\n(`POST /projects/{project_id}/domains/{domain_id}/verify`) with the `id`\nfrom the answer. A pending domain reserves nothing: another project may add\nthe same hostname, and the first to prove it has it.\n\nAdding a hostname the project already has answers `201` with the stored\ndomain and the same DNS record. A project may have up to 10 domains; one more is\nrefused with `dom.limit_reached`. A new domain records a `domain.added`\nevent.\n",
+        "x-zitadel-agent-note": "The domain does nothing until its DNS record exists: show the person\n`dns_records`, wait until they created it, then call verifyProjectDomain.\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "domain.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/add-project-domain-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The stored custom domain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/project-domain"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/addProjectDomain-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/addProjectDomain-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/addProjectDomain-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/addProjectDomain-conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/domains/{domain_id}": {
+      "get": {
+        "operationId": "getProjectDomain",
+        "x-zitadel-cli": "domain get",
+        "x-zitadel-availability": "project",
+        "summary": "Get a custom domain by ID",
+        "description": "Returns a custom domain with its DNS records.\n\nIt answers what is stored and asks DNS nothing: to have a new record\nlooked up, call `verifyProjectDomain`\n(`POST /projects/{project_id}/domains/{domain_id}/verify`).\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/domain-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "domain.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The custom domain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/project-domain"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/getProjectDomain-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/getProjectDomain-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeProjectDomain",
+        "x-zitadel-cli": "domain delete",
+        "x-zitadel-availability": "project",
+        "summary": "Remove a custom domain",
+        "description": "Removes a custom domain from the project, verified or not.\n\nAnother project can verify the hostname afterwards. Adding it back starts\nover with a new DNS record. Removing a domain the project does not have\nanswers `204` too. A removed domain records a `domain.removed` event.\nRequires the admin role on the project.\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/domain-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "domain.delete"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The project does not have the domain."
+          },
+          "400": {
+            "$ref": "#/components/responses/removeProjectDomain-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/removeProjectDomain-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/removeProjectDomain-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/domains/{domain_id}/verify": {
+      "post": {
+        "operationId": "verifyProjectDomain",
+        "x-zitadel-cli": "domain verify",
+        "x-zitadel-availability": "project",
+        "summary": "Verify a custom domain",
+        "description": "Looks up the DNS record of a custom domain and marks the domain verified if it is there.\n\nThe record is the `TXT` one in the domain's `dns_records`. When DNS does\nnot hold it, the request is refused with `dom.not_proven`, and `details`\nnames the record that was looked for. A new record can take a few minutes\nto be visible, so try again then. When DNS does not answer at all, the\nrequest answers `503`.\n\nA verified hostname belongs to one project. If another project verified\nit before, the request is refused with `dom.taken`. A domain that becomes\nverified records a `domain.verified` event; verifying it again changes\nnothing and answers it as it is.\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/domain-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "domain.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The custom domain, verified.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/project-domain"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/verifyProjectDomain-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/verifyProjectDomain-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/verifyProjectDomain-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/verifyProjectDomain-conflict"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18236,7 +18607,7 @@
         "operationId": "updatePlatform",
         "x-zitadel-availability": "platform",
         "summary": "Update the platform",
-        "description": "Updates a project's name or password hashing method.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n\nThe platform's own `updateProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Updates a project's name, password hashing method or passkey domain.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n\nThe platform's own `updateProject`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -27532,6 +27903,93 @@
         }
       }
     },
+    "domain.added": {
+      "post": {
+        "operationId": "domainAdded",
+        "summary": "domain.added",
+        "description": "A custom domain was added to a project. It waits for the DNS record that\nproves it. The payload holds its `hostname`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/domain-added-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "domain.removed": {
+      "post": {
+        "operationId": "domainRemoved",
+        "summary": "domain.removed",
+        "description": "A custom domain was removed from a project. The payload holds its\n`hostname`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/domain-removed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "domain.verified": {
+      "post": {
+        "operationId": "domainVerified",
+        "summary": "domain.verified",
+        "description": "A custom domain was verified, so its hostname belongs to the project.\nThe payload holds its `hostname`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/domain-verified-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "flowdef.created": {
       "post": {
         "operationId": "flowdefCreated",
@@ -28806,14 +29264,14 @@
               "events.read": "Permission to list and get project audit events",
               "variable.read": "Permission to read project variables (a secret's value is never returned)",
               "variable.write": "Permission to set and remove project variables and secrets",
-              "domain.read": "Permission to read project domains (reserved; endpoints not yet available)",
-              "domain.write": "Permission to create and manage project domains (reserved; endpoints not yet available)",
-              "domain.delete": "Permission to delete project domains (reserved; endpoints not yet available)",
               "feature.read": "Permission to read project feature configuration (reserved; endpoints not yet available)",
               "feature.write": "Permission to change project feature configuration (reserved; endpoints not yet available)",
               "origin.read": "Permission to read project origins",
               "origin.write": "Permission to add project origins",
               "origin.delete": "Permission to remove project origins",
+              "domain.read": "Permission to read project custom domains",
+              "domain.write": "Permission to add and verify project custom domains",
+              "domain.delete": "Permission to remove project custom domains",
               "signing_key.create": "Permission to create signing keys (reserved; endpoints not yet available)",
               "signing_key.read": "Permission to read signing keys (reserved; endpoints not yet available)",
               "signing_key.delete": "Permission to delete signing keys (reserved; endpoints not yet available)",
@@ -28875,14 +29333,14 @@
               "events.read": "Permission to list and get project audit events",
               "variable.read": "Permission to read project variables (a secret's value is never returned)",
               "variable.write": "Permission to set and remove project variables and secrets",
-              "domain.read": "Permission to read project domains (reserved; endpoints not yet available)",
-              "domain.write": "Permission to create and manage project domains (reserved; endpoints not yet available)",
-              "domain.delete": "Permission to delete project domains (reserved; endpoints not yet available)",
               "feature.read": "Permission to read project feature configuration (reserved; endpoints not yet available)",
               "feature.write": "Permission to change project feature configuration (reserved; endpoints not yet available)",
               "origin.read": "Permission to read project origins",
               "origin.write": "Permission to add project origins",
               "origin.delete": "Permission to remove project origins",
+              "domain.read": "Permission to read project custom domains",
+              "domain.write": "Permission to add and verify project custom domains",
+              "domain.delete": "Permission to remove project custom domains",
               "signing_key.create": "Permission to create signing keys (reserved; endpoints not yet available)",
               "signing_key.read": "Permission to read signing keys (reserved; endpoints not yet available)",
               "signing_key.delete": "Permission to delete signing keys (reserved; endpoints not yet available)",
@@ -31172,6 +31630,17 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/password-hash-policy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "passkey_domain": {
+            "description": "The domain this project's passkeys belong to. Null when a passkey belongs\nto the hostname of the page it was made on.\n",
+            "oneOf": [
+              {
+                "type": "string"
               },
               {
                 "type": "null"
@@ -34590,8 +35059,41 @@
                 "type": "null"
               }
             ]
+          },
+          "passkey_domain": {
+            "description": "The domain this project's passkeys belong to, such as `example.com`. A\npasskey then works on every page on that domain and under it. One of the\nproject's origins or verified domains must be on or under it.\n\nWithout one, a passkey works only on the hostname of the page it was\nmade on. Set it before people make passkeys: a passkey cannot move to\nanother domain, so after a change those made under another domain stop\nworking on the pages it covers. Someone who has only such passkeys can\nadd a new one once an administrator has removed them\n(`deleteUserPasskey`). Send `null` to clear it.\n",
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 253
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
+      },
+      "proj-passkey_domain_invalid": {
+        "description": "The passkey domain is invalid\n\nError code: proj.passkey_domain_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.passkey_domain_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "proj-password_hash_invalid": {
         "description": "The password hashing method is invalid\n\nError code: proj.password_hash_invalid\n",
@@ -35089,6 +35591,282 @@
               "code": {
                 "type": "string",
                 "const": "origin.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "domain-id": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be one or more letters, digits, _ or -",
+        "description": "The domain ID (`dom_<opaque>`): the `id` that `listProjectDomains`\n(`GET /projects/{project_id}/domains`) lists.\n",
+        "example": "dom_01KWH9D4R2V7F0N9WD3P2E4YM8"
+      },
+      "domain-dns-record": {
+        "title": "DomainDNSRecord",
+        "description": "A DNS record to create at the hostname's DNS provider.\n",
+        "type": "object",
+        "required": [
+          "type",
+          "name",
+          "value"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The kind of record.",
+            "enum": [
+              "TXT"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "The full name of the record.",
+            "example": "_zitadel-challenge.auth.example.com"
+          },
+          "value": {
+            "type": "string",
+            "description": "What the record has to hold.",
+            "example": "zitadel-domain-verification=4f0c2b7a9d3e41586b7c8d9e0f1a2b3c"
+          }
+        }
+      },
+      "project-domain": {
+        "title": "ProjectDomain",
+        "description": "A custom domain of a project: a hostname the project proves is its own, for\nits login to be served on. A verified hostname belongs to one project.\n",
+        "type": "object",
+        "required": [
+          "id",
+          "hostname",
+          "status",
+          "dns_records",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/domain-id"
+          },
+          "hostname": {
+            "type": "string",
+            "description": "The hostname, in lower case and without a port.",
+            "example": "auth.example.com"
+          },
+          "status": {
+            "title": "ProjectDomainStatus",
+            "type": "string",
+            "description": "`pending` until `verifyProjectDomain`\n(`POST /projects/{project_id}/domains/{domain_id}/verify`) finds the DNS\nrecord, `verified` from then on.\n",
+            "enum": [
+              "pending",
+              "verified"
+            ]
+          },
+          "dns_records": {
+            "type": "array",
+            "description": "The records to create at the hostname's DNS provider. The `TXT` record\nproves that the hostname is yours.\n",
+            "items": {
+              "$ref": "#/components/schemas/domain-dns-record"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the domain was added."
+          },
+          "verified_at": {
+            "description": "When the domain was verified. Absent while it is pending.",
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "list-project-domains-response": {
+        "title": "ListProjectDomainsResponse",
+        "type": "object",
+        "description": "The project's custom domains, oldest first.",
+        "required": [
+          "domains"
+        ],
+        "properties": {
+          "domains": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/project-domain"
+            }
+          },
+          "next_page_token": {
+            "description": "Token to pass as `page_token` in the next request to fetch the following page.\nAbsent when there are no more results.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "dom-permission_denied": {
+        "description": "Domain: permission denied\n\nError code: dom.permission_denied\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dom.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dom-not_found": {
+        "description": "Domain: not found\n\nError code: dom.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dom.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "add-project-domain-request": {
+        "title": "AddProjectDomainRequest",
+        "description": "The custom domain to add.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "hostname"
+        ],
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253,
+            "description": "A hostname of at least two labels, such as `auth.example.com`, with no\nscheme, port, path or wildcard. Write a name with other letters in its\n`xn--` form.\n",
+            "example": "auth.example.com"
+          }
+        }
+      },
+      "dom-invalid": {
+        "description": "Domain: must be a hostname such as auth.example.com, with no scheme, port, path or wildcard; write a name with other letters in its xn-- form\n\nError code: dom.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dom.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dom-reserved": {
+        "description": "Domain: this hostname belongs to the Zitadel deployment itself\n\nError code: dom.reserved\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dom.reserved"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dom-limit_reached": {
+        "description": "Domain: the project has as many domains as it may have; remove one first\n\nError code: dom.limit_reached\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dom.limit_reached"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dom-not_proven": {
+        "description": "Domain: the TXT record was not found; a new record can take a few minutes to be visible\n\nError code: dom.not_proven\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dom.not_proven"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dom-taken": {
+        "description": "Domain: another project has verified this hostname; remove it there first\n\nError code: dom.taken\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dom.taken"
               }
             },
             "required": [
@@ -42952,6 +43730,94 @@
           }
         ]
       },
+      "domain-payload": {
+        "title": "DomainPayload",
+        "type": "object",
+        "description": "Payload for `domain.added`, `domain.verified` and `domain.removed`. The\ndomain ID is the event's `entity_id`.\n",
+        "required": [
+          "hostname"
+        ],
+        "properties": {
+          "hostname": {
+            "type": "string"
+          }
+        }
+      },
+      "domain-added-event": {
+        "title": "DomainAddedEvent",
+        "description": "An event of type domain.added, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "domain.added"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/domain-payload"
+              }
+            }
+          }
+        ]
+      },
+      "domain-removed-event": {
+        "title": "DomainRemovedEvent",
+        "description": "An event of type domain.removed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "domain.removed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/domain-payload"
+              }
+            }
+          }
+        ]
+      },
+      "domain-verified-event": {
+        "title": "DomainVerifiedEvent",
+        "description": "An event of type domain.verified, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "domain.verified"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/domain-payload"
+              }
+            }
+          }
+        ]
+      },
       "flow-signup_challenge-consumed-event": {
         "title": "FlowSignupChallengeConsumedEvent",
         "description": "An event of type flow.signup_challenge.consumed, with the shared event fields and its own payload.\n",
@@ -43785,6 +44651,10 @@
           "password_hash_algorithm": {
             "type": "string",
             "description": "The password hashing algorithm the project switched to. The empty string\nmeans it was handed back to the server default. Absent when the update\ndid not touch hashing.\n"
+          },
+          "passkey_domain": {
+            "type": "string",
+            "description": "The domain the project's passkeys now belong to. The empty string means\nit was cleared. Absent when the update did not touch it.\n"
           }
         }
       },
@@ -44754,6 +45624,15 @@
             "$ref": "#/components/schemas/deployment-created-event"
           },
           {
+            "$ref": "#/components/schemas/domain-added-event"
+          },
+          {
+            "$ref": "#/components/schemas/domain-removed-event"
+          },
+          {
+            "$ref": "#/components/schemas/domain-verified-event"
+          },
+          {
             "$ref": "#/components/schemas/flow-signup_challenge-consumed-event"
           },
           {
@@ -44908,6 +45787,9 @@
             "connection.identity_link.deleted": "#/components/schemas/connection-identity_link-deleted-event",
             "connection.updated": "#/components/schemas/connection-updated-event",
             "deployment.created": "#/components/schemas/deployment-created-event",
+            "domain.added": "#/components/schemas/domain-added-event",
+            "domain.removed": "#/components/schemas/domain-removed-event",
+            "domain.verified": "#/components/schemas/domain-verified-event",
             "flow.signup_challenge.consumed": "#/components/schemas/flow-signup_challenge-consumed-event",
             "flow.signup_challenge.issued": "#/components/schemas/flow-signup_challenge-issued-event",
             "flowdef.created": "#/components/schemas/flowdef-created-event",
@@ -46576,6 +47458,13 @@
           "message": "the project management API requires the project secret"
         }
       },
+      "proj-passkey_domain_invalid": {
+        "summary": "proj.passkey_domain_invalid",
+        "value": {
+          "code": "proj.passkey_domain_invalid",
+          "message": "the passkey domain is invalid"
+        }
+      },
       "proj-password_hash_invalid": {
         "summary": "proj.password_hash_invalid",
         "value": {
@@ -46609,6 +47498,55 @@
         "value": {
           "code": "origin.not_found",
           "message": "origin: not found"
+        }
+      },
+      "dom-permission_denied": {
+        "summary": "dom.permission_denied",
+        "value": {
+          "code": "dom.permission_denied",
+          "message": "domain: permission denied"
+        }
+      },
+      "dom-not_found": {
+        "summary": "dom.not_found",
+        "value": {
+          "code": "dom.not_found",
+          "message": "domain: not found"
+        }
+      },
+      "dom-invalid": {
+        "summary": "dom.invalid",
+        "value": {
+          "code": "dom.invalid",
+          "message": "domain: must be a hostname such as auth.example.com, with no scheme, port, path or wildcard; write a name with other letters in its xn-- form"
+        }
+      },
+      "dom-reserved": {
+        "summary": "dom.reserved",
+        "value": {
+          "code": "dom.reserved",
+          "message": "domain: this hostname belongs to the Zitadel deployment itself"
+        }
+      },
+      "dom-limit_reached": {
+        "summary": "dom.limit_reached",
+        "value": {
+          "code": "dom.limit_reached",
+          "message": "domain: the project has as many domains as it may have; remove one first"
+        }
+      },
+      "dom-not_proven": {
+        "summary": "dom.not_proven",
+        "value": {
+          "code": "dom.not_proven",
+          "message": "domain: the TXT record was not found; a new record can take a few minutes to be visible"
+        }
+      },
+      "dom-taken": {
+        "summary": "dom.taken",
+        "value": {
+          "code": "dom.taken",
+          "message": "domain: another project has verified this hostname; remove it there first"
         }
       },
       "dep-permission_denied": {
@@ -53375,6 +54313,9 @@
                   "$ref": "#/components/schemas/proj-name_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-passkey_domain_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/proj-password_hash_invalid"
                 },
                 {
@@ -53387,6 +54328,7 @@
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "proj.missing_id": "#/components/schemas/proj-missing_id",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
+                  "proj.passkey_domain_invalid": "#/components/schemas/proj-passkey_domain_invalid",
                   "proj.password_hash_invalid": "#/components/schemas/proj-password_hash_invalid",
                   "req.invalid": "#/components/schemas/req-invalid"
                 }
@@ -53401,6 +54343,9 @@
               },
               "proj.name_invalid": {
                 "$ref": "#/components/examples/proj-name_invalid"
+              },
+              "proj.passkey_domain_invalid": {
+                "$ref": "#/components/examples/proj-passkey_domain_invalid"
               },
               "proj.password_hash_invalid": {
                 "$ref": "#/components/examples/proj-password_hash_invalid"
@@ -54039,6 +54984,521 @@
             "examples": {
               "origin.not_found": {
                 "$ref": "#/components/examples/origin-not_found"
+              }
+            }
+          }
+        }
+      },
+      "listProjectDomains-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/dom-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "dom.permission_denied": "#/components/schemas/dom-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "dom.permission_denied": {
+                "$ref": "#/components/examples/dom-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "listProjectDomains-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dom-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dom.not_found": "#/components/schemas/dom-not_found"
+                }
+              }
+            },
+            "examples": {
+              "dom.not_found": {
+                "$ref": "#/components/examples/dom-not_found"
+              }
+            }
+          }
+        }
+      },
+      "addProjectDomain-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dom-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dom-reserved"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "dom.invalid": "#/components/schemas/dom-invalid",
+                  "dom.reserved": "#/components/schemas/dom-reserved",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "dom.invalid": {
+                "$ref": "#/components/examples/dom-invalid"
+              },
+              "dom.reserved": {
+                "$ref": "#/components/examples/dom-reserved"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "addProjectDomain-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/dom-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "dom.permission_denied": "#/components/schemas/dom-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "dom.permission_denied": {
+                "$ref": "#/components/examples/dom-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "addProjectDomain-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dom-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dom.not_found": "#/components/schemas/dom-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found"
+                }
+              }
+            },
+            "examples": {
+              "dom.not_found": {
+                "$ref": "#/components/examples/dom-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              }
+            }
+          }
+        }
+      },
+      "addProjectDomain-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dom-limit_reached"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dom.limit_reached": "#/components/schemas/dom-limit_reached"
+                }
+              }
+            },
+            "examples": {
+              "dom.limit_reached": {
+                "$ref": "#/components/examples/dom-limit_reached"
+              }
+            }
+          }
+        }
+      },
+      "getProjectDomain-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/dom-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "dom.permission_denied": "#/components/schemas/dom-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "dom.permission_denied": {
+                "$ref": "#/components/examples/dom-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "getProjectDomain-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dom-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dom.not_found": "#/components/schemas/dom-not_found"
+                }
+              }
+            },
+            "examples": {
+              "dom.not_found": {
+                "$ref": "#/components/examples/dom-not_found"
+              }
+            }
+          }
+        }
+      },
+      "removeProjectDomain-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "removeProjectDomain-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/dom-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "dom.permission_denied": "#/components/schemas/dom-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "dom.permission_denied": {
+                "$ref": "#/components/examples/dom-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "removeProjectDomain-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dom-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dom.not_found": "#/components/schemas/dom-not_found"
+                }
+              }
+            },
+            "examples": {
+              "dom.not_found": {
+                "$ref": "#/components/examples/dom-not_found"
+              }
+            }
+          }
+        }
+      },
+      "verifyProjectDomain-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "verifyProjectDomain-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/dom-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "dom.permission_denied": "#/components/schemas/dom-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "dom.permission_denied": {
+                "$ref": "#/components/examples/dom-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "verifyProjectDomain-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dom-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dom.not_found": "#/components/schemas/dom-not_found"
+                }
+              }
+            },
+            "examples": {
+              "dom.not_found": {
+                "$ref": "#/components/examples/dom-not_found"
+              }
+            }
+          }
+        }
+      },
+      "verifyProjectDomain-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dom-not_proven"
+                },
+                {
+                  "$ref": "#/components/schemas/dom-taken"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dom.not_proven": "#/components/schemas/dom-not_proven",
+                  "dom.taken": "#/components/schemas/dom-taken"
+                }
+              }
+            },
+            "examples": {
+              "dom.not_proven": {
+                "$ref": "#/components/examples/dom-not_proven"
+              },
+              "dom.taken": {
+                "$ref": "#/components/examples/dom-taken"
               }
             }
           }
@@ -61481,6 +62941,16 @@
           "$ref": "#/components/schemas/challenge-id"
         },
         "example": "ch_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C"
+      },
+      "domain-id": {
+        "name": "domain_id",
+        "in": "path",
+        "required": true,
+        "description": "The domain ID (`dom_<opaque>`): the `id` that `listProjectDomains`\n(`GET /projects/{project_id}/domains`) lists.\n",
+        "schema": {
+          "$ref": "#/components/schemas/domain-id"
+        },
+        "example": "dom_01KWH9D4R2V7F0N9WD3P2E4YM8"
       },
       "session-id": {
         "name": "session_id",

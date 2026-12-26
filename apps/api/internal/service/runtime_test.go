@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"log/slog"
 	"testing"
@@ -468,6 +469,44 @@ func TestRuntimeResolver_Gate(t *testing.T) {
 	_, err = resolver.Gate(t.Context(), &domain.Project{ID: "proj_1"}, "https://app.acme.com")
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, domain.ErrProjectOriginNotAllowed(nil)))
+}
+
+// A request that arrived on the project's custom domain is served the newest
+// primary deployment, though the project lists no such origin. Nothing but the
+// router's mark opens it, and only for that hostname, that project and https.
+func TestRuntimeResolver_HostedDomain(t *testing.T) {
+	const hostedOrigin = "https://auth.acme.com"
+	project := &domain.Project{ID: "proj_1"}
+	ctx := service.WithHostedDomain(t.Context(), &service.HostedDomain{ProjectID: project.ID, Hostname: "auth.acme.com"})
+
+	resolver, statements := newMockedRuntimeResolver(t)
+	statements.EXPECT().GetProjectByID(gomock.Any(), project.ID).Return(project, nil)
+	statements.EXPECT().GetPrimaryRuntime(gomock.Any(), project.ID).Return(project,
+		&domain.Deployment{ID: "dep_primary", ProjectID: project.ID, ReleaseID: "rel_primary"},
+		&domain.Release{ID: "rel_primary", ProjectID: project.ID}, nil)
+	got, err := resolver.Resolve(ctx, project.ID, hostedOrigin)
+	require.NoError(t, err)
+	assert.Equal(t, "domain", got.Source)
+	assert.Equal(t, hostedOrigin, got.Origin)
+	assert.Equal(t, "dep_primary", got.Deployment.ID)
+
+	_, err = resolver.Gate(ctx, project, hostedOrigin)
+	require.NoError(t, err, "every later step passes too")
+
+	for name, refused := range map[string]struct {
+		ctx     context.Context
+		project *domain.Project
+		origin  string
+	}{
+		"arrived elsewhere": {t.Context(), project, hostedOrigin},
+		"another project":   {ctx, &domain.Project{ID: "proj_2"}, hostedOrigin},
+		"another hostname":  {ctx, project, "https://evil.example.com"},
+		"another port":      {ctx, project, hostedOrigin + ":8443"},
+		"plain http":        {ctx, project, "http://auth.acme.com"},
+	} {
+		_, err := resolver.Gate(refused.ctx, refused.project, refused.origin)
+		assert.ErrorIs(t, err, domain.ErrProjectOriginNotAllowed(nil), name)
+	}
 }
 
 func TestRuntimeResolver_Resolve_ReusesProjectFromContext(t *testing.T) {

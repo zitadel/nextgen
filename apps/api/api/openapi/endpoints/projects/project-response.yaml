@@ -35,3 +35,10 @@ properties:
     oneOf:
       - $ref: password-hash-policy.yaml
       - type: 'null'
+  passkey_domain:
+    description: |
+      The domain this project's passkeys belong to. Null when a passkey belongs
+      to the hostname of the page it was made on.
+    oneOf:
+      - type: string
+      - type: 'null'

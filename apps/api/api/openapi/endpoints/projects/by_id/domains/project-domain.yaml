@@ -1,0 +1,45 @@
+title: ProjectDomain
+description: |
+  A custom domain of a project: a hostname the project proves is its own, for
+  its login to be served on. A verified hostname belongs to one project.
+type: object
+required:
+  - id
+  - hostname
+  - status
+  - dns_records
+  - created_at
+properties:
+  id:
+    $ref: ../../../../components/schemas/domain-id.yaml
+  hostname:
+    type: string
+    description: The hostname, in lower case and without a port.
+    example: auth.example.com
+  status:
+    title: ProjectDomainStatus
+    type: string
+    description: |
+      `pending` until `verifyProjectDomain`
+      (`POST /projects/{project_id}/domains/{domain_id}/verify`) finds the DNS
+      record, `verified` from then on.
+    enum:
+      - pending
+      - verified
+  dns_records:
+    type: array
+    description: |
+      The records to create at the hostname's DNS provider. The `TXT` record
+      proves that the hostname is yours.
+    items:
+      $ref: domain-dns-record.yaml
+  created_at:
+    type: string
+    format: date-time
+    description: When the domain was added.
+  verified_at:
+    description: When the domain was verified. Absent while it is pending.
+    oneOf:
+      - type: string
+        format: date-time
+      - type: 'null'

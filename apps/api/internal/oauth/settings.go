@@ -79,12 +79,13 @@ func (s *ReleaseSettings) settingsOf(ctx context.Context, projectID string, reso
 }
 
 // deployedToIssuer reports whether resolution is a primary deployment made
-// to the issuer's own origin. The resolver also serves the newest primary
+// to the issuer's own origin, or the one the project's custom domain serves
+// when the issuer is on it. The resolver also serves the newest primary
 // deployment to the console's own origins, and a preview deployment to a
 // preview origin; neither makes that origin an issuer, so the metadata stays
 // off there whatever the release pins.
 func deployedToIssuer(resolution *service.RuntimeResolution, issuer Issuer) bool {
-	return resolution.Source == "origin" &&
+	return (resolution.Source == "origin" || resolution.Source == "domain") &&
 		resolution.Origin == issuer.Origin() &&
 		resolution.Deployment != nil &&
 		resolution.Deployment.OriginKind == domain.DeploymentOriginKindPrimary

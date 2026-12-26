@@ -64,7 +64,8 @@ type ProjectService interface {
 
 	// Update applies the fields req names and leaves the rest of the project
 	// alone, which is what makes it the body of a PATCH.
-	// Returns domain.ErrProjectMissingID, domain.ErrProjectNameInvalid or
+	// Returns domain.ErrProjectMissingID, domain.ErrProjectNameInvalid,
+	// domain.ErrProjectPasskeyDomainInvalid or
 	// domain.ErrProjectPasswordHashInvalid for validation failures.
 	// Returns domain.ErrProjectNotFound when no project with the given ID exists; other failures return domain.ErrInternal.
 	Update(ctx context.Context, req UpdateProjectRequest) (*domain.Project, error)
@@ -455,6 +456,9 @@ type UpdateProjectRequest struct {
 	// pointer. Wire null is how an admin says "stop choosing", and that is a
 	// different instruction from saying nothing.
 	PasswordHashPolicy **domain.PasswordHashPolicy
+	// PasskeyDomain sets the domain the project's passkeys belong to; the
+	// empty string clears it.
+	PasskeyDomain *string
 }
 
 func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
@@ -462,7 +466,7 @@ func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
 		return domain.ErrProjectMissingID()
 	}
 
-	if req.Name == nil && req.PasswordHashPolicy == nil {
+	if req.Name == nil && req.PasswordHashPolicy == nil && req.PasskeyDomain == nil {
 		// Unchanged from when the name was the only field there was to patch: a
 		// body that names nothing to write is a bad request rather than a no-op,
 		// and it is the name it is missing.
@@ -486,6 +490,14 @@ func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
 		}
 	}
 
+	if req.PasskeyDomain != nil && *req.PasskeyDomain != "" {
+		passkeyDomain, err := domain.NormalizePasskeyDomain(*req.PasskeyDomain)
+		if err != nil {
+			return err
+		}
+		req.PasskeyDomain = &passkeyDomain
+	}
+
 	return nil
 }
 
@@ -504,6 +516,11 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 				return err
 			}
 		}
+		if req.PasskeyDomain != nil {
+			if err := tx.Statements().SetProjectPasskeyDomain(ctx, req.ID, *req.PasskeyDomain); err != nil {
+				return err
+			}
+		}
 		if req.Name != nil {
 			project.Name = *req.Name
 			if err := tx.Statements().UpdateProject(ctx, project); err != nil {
@@ -516,6 +533,15 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 			return err
 		}
 		*project = *updated
+		if req.PasskeyDomain != nil && *req.PasskeyDomain != "" {
+			domains, err := tx.Statements().ListProjectDomains(ctx, projectDomainListOptions(req.ID, domain.MaxProjectDomains, ""))
+			if err != nil {
+				return err
+			}
+			if err := project.CheckPasskeyDomain(*req.PasskeyDomain, domains.Items); err != nil {
+				return err
+			}
+		}
 		return emitProjectUpdated(ctx, tx.Statements(), project.ID, updateProjectPayload(req))
 	})
 	if err != nil {
@@ -562,6 +588,7 @@ func updateProjectPayload(req UpdateProjectRequest) domain.ProjectUpdatedPayload
 		}
 		payload.PasswordHashAlgorithm = &algorithm
 	}
+	payload.PasskeyDomain = req.PasskeyDomain
 	return payload
 }
 

@@ -42,6 +42,7 @@ import {
   expireClaimWindow,
   deactivateUser,
   ownProject,
+  publishDomainRecord,
   snapshotPlatformStore,
 } from "./platform-handlers.js";
 import { PLATFORM_PROJECT_ID, createMockApp, csrfTokenFor, startMockServer } from "./server.js";
@@ -4255,6 +4256,128 @@ describe("api-mock error paths — each refusal a handler names", () => {
         "auth.unauthorized",
       );
     });
+  });
+});
+
+describe("api-mock custom domains", () => {
+  type Domain = { id: string; hostname: string; status: string; dns_records: unknown[] };
+
+  async function newProject(name: string): Promise<string> {
+    const res = await fetch(`${API}/projects`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    return ((await res.json()) as { id: string }).id;
+  }
+
+  const add = (projectId: string, hostname: string) =>
+    fetch(`${API}/projects/${projectId}/domains`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ hostname }),
+    });
+
+  async function added(projectId: string, hostname: string): Promise<Domain> {
+    const res = await add(projectId, hostname);
+    expect(res.status).toBe(201);
+    return (await res.json()) as Domain;
+  }
+
+  const verify = (projectId: string, id: string) =>
+    fetch(`${API}/projects/${projectId}/domains/${id}/verify`, { method: "POST" });
+
+  async function code(res: Response): Promise<{ status: number; code: string }> {
+    return { status: res.status, code: ((await res.json()) as { code: string }).code };
+  }
+
+  test("adds a hostname once, pending, with its record", async () => {
+    const projectId = await newProject("domains-add");
+
+    const first = await added(projectId, "Auth.Add.Example.");
+
+    expect(first).toMatchObject({
+      hostname: "auth.add.example",
+      status: "pending",
+      dns_records: [{ type: "TXT", name: "_zitadel-challenge.auth.add.example" }],
+    });
+    expect(await added(projectId, "auth.add.example")).toEqual(first);
+  });
+
+  test("refuses what is no hostname, and more than ten", async () => {
+    const projectId = await newProject("domains-refuse");
+    const invalid = await code(await add(projectId, "https://auth.example.com"));
+    for (let i = 0; i < 10; i++) {
+      await added(projectId, `auth${i}.refuse.example`);
+    }
+
+    expect([invalid, await code(await add(projectId, "auth10.refuse.example"))]).toEqual([
+      { status: 400, code: "dom.invalid" },
+      { status: 409, code: "dom.limit_reached" },
+    ]);
+  });
+
+  test("lists oldest first, paged, and reads one", async () => {
+    const projectId = await newProject("domains-list");
+    const first = await added(projectId, "a.list.example");
+    const second = await added(projectId, "b.list.example");
+
+    const page = await (await fetch(`${API}/projects/${projectId}/domains?limit=1`)).json();
+    const rest = await (
+      await fetch(`${API}/projects/${projectId}/domains?limit=1&page_token=1`)
+    ).json();
+    const one = await (await fetch(`${API}/projects/${projectId}/domains/${second.id}`)).json();
+
+    expect({ page, rest, one }).toEqual({
+      page: { domains: [first], next_page_token: "1" },
+      rest: { domains: [second], next_page_token: null },
+      one: second,
+    });
+  });
+
+  test("names the missing record until DNS holds it", async () => {
+    const projectId = await newProject("domains-verify");
+    const domain = await added(projectId, "auth.verify.example");
+
+    const missing = await verify(projectId, domain.id);
+    publishDomainRecord(domain.id);
+    const found = await verify(projectId, domain.id);
+
+    expect(missing.status).toBe(409);
+    expect(await missing.json()).toMatchObject({
+      code: "dom.not_proven",
+      details: domain.dns_records[0],
+    });
+    expect(await found.json()).toMatchObject({ id: domain.id, status: "verified" });
+  });
+
+  test("a hostname belongs to the first project that proves it, until it removes it", async () => {
+    const [owner, other] = [await newProject("domains-own"), await newProject("domains-other")];
+    const held = await added(owner, "auth.taken.example");
+    const wanted = await added(other, "auth.taken.example");
+    publishDomainRecord(held.id);
+    publishDomainRecord(wanted.id);
+    await verify(owner, held.id);
+
+    const taken = await code(await verify(other, wanted.id));
+    const removed = await fetch(`${API}/projects/${owner}/domains/${held.id}`, {
+      method: "DELETE",
+    });
+
+    expect(taken).toEqual({ status: 409, code: "dom.taken" });
+    expect(removed.status).toBe(204);
+    expect((await verify(other, wanted.id)).status).toBe(200);
+  });
+
+  test("answers dom.not_found for a domain the project does not hold", async () => {
+    const projectId = await newProject("domains-missing");
+
+    const read = await fetch(`${API}/projects/${projectId}/domains/dom_missing`);
+
+    expect([await code(read), await code(await verify(projectId, "dom_missing"))]).toEqual([
+      { status: 404, code: "dom.not_found" },
+      { status: 404, code: "dom.not_found" },
+    ]);
   });
 });
 

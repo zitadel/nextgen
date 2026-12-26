@@ -105,6 +105,10 @@ type Project struct {
 	// written with. Nil means the deployment default, which is what a project
 	// runs on until an admin chooses otherwise. See [PasswordHashPolicy].
 	PasswordHashPolicy *PasswordHashPolicy
+	// PasskeyDomain is the domain the project's passkeys belong to, so that one
+	// works on every page on or under it. Empty means each page's own
+	// hostname. See [Project.PasskeyRPID].
+	PasskeyDomain string
 	// OwningTeamID is the team that owns the project (ADR 054 §2), empty
 	// while none does. Read only when a project read asks for it.
 	OwningTeamID string

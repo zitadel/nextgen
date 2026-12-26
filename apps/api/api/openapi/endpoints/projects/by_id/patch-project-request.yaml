@@ -13,3 +13,20 @@ properties:
     oneOf:
       - $ref: ../password-hash-policy.yaml
       - type: 'null'
+  passkey_domain:
+    description: |
+      The domain this project's passkeys belong to, such as `example.com`. A
+      passkey then works on every page on that domain and under it. One of the
+      project's origins or verified domains must be on or under it.
+
+      Without one, a passkey works only on the hostname of the page it was
+      made on. Set it before people make passkeys: a passkey cannot move to
+      another domain, so after a change those made under another domain stop
+      working on the pages it covers. Someone who has only such passkeys can
+      add a new one once an administrator has removed them
+      (`deleteUserPasskey`). Send `null` to clear it.
+    oneOf:
+      - type: string
+        minLength: 1
+        maxLength: 253
+      - type: 'null'

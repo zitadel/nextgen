@@ -75,6 +75,19 @@ func TestProjectAdmissionAdmitsListedPrimariesOnly(t *testing.T) {
 	}
 }
 
+// The custom domain a request arrived on is an issuer of its project, and of
+// no other; named by a request that arrived elsewhere, it is none.
+func TestProjectAdmissionAdmitsTheHostedDomain(t *testing.T) {
+	t.Parallel()
+	admission := NewProjectAdmission(&projects{project: appProject()}, ownOrigins)
+	hosted := func(projectID string) context.Context {
+		return service.WithHostedDomain(t.Context(), &service.HostedDomain{ProjectID: projectID, Hostname: "auth.example.com"})
+	}
+	assert.NoError(t, admission.Admit(hosted("proj_app"), "proj_app", "https://auth.example.com"))
+	assert.ErrorIs(t, admission.Admit(hosted("proj_other"), "proj_app", "https://auth.example.com"), domain.ErrOriginNotFound())
+	assert.ErrorIs(t, admission.Admit(t.Context(), "proj_app", "https://auth.example.com"), domain.ErrOriginNotFound())
+}
+
 // The server's own origins are refused before the project is read: they
 // are the platform issuer's hosts and no customer project's.
 func TestProjectAdmissionRefusesOwnOriginsWithoutReading(t *testing.T) {

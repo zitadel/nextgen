@@ -316,6 +316,15 @@ var originAccess = resourceAccess{
 	configuration: true,
 }
 
+// domainAccess gates a project's custom domains, which name the project they
+// are read under and have no RSI row, as origins.
+var domainAccess = resourceAccess{
+	readMiss:      domain.ErrProjectDomainNotFound,
+	writeMiss:     domain.ErrProjectDomainNotFound,
+	denied:        domain.ErrProjectDomainPermissionDenied,
+	configuration: true,
+}
+
 // eventsAccess gates the operator audit stream (ADR 049). List/get are
 // project-scoped (no RSI kind); credential ceiling is project.write like other
 // management resources until #420 mints a fine-grained events relation.

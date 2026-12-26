@@ -333,6 +333,16 @@ func throughEndpoint(ctx context.Context) bool {
 	return middleware.InvokedByFromContext(ctx) == middleware.InvokedByMCP
 }
 
+// introspectSessionCookie opens a session cookie, with the live status of its
+// session where the token service reads both at once.
+func introspectSessionCookie(ctx context.Context, tokens service.TokenService, cookie string) (*domain.Token, *service.SessionTokenStatus, error) {
+	if introspector, ok := tokens.(service.SessionTokenIntrospector); ok {
+		return introspector.IntrospectSessionToken(ctx, cookie)
+	}
+	token, err := tokens.IntrospectToken(ctx, cookie)
+	return token, nil, err
+}
+
 // HandleSessionCookie handles the sessionCookie security scheme: the
 // __Host-zitadel_session cookie, or zitadel_session on loopback http
 // (WithLoopbackSessionCookie). It verifies the cookie decrypts to a session
@@ -349,16 +359,7 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 	if _, ok := GetScopeContext(ctx); ok {
 		return ctx, nil
 	}
-	var (
-		token         *domain.Token
-		sessionStatus *service.SessionTokenStatus
-		err           error
-	)
-	if introspector, ok := s.tokenService.(service.SessionTokenIntrospector); ok {
-		token, sessionStatus, err = introspector.IntrospectSessionToken(ctx, t.APIKey)
-	} else {
-		token, err = s.tokenService.IntrospectToken(ctx, t.APIKey)
-	}
+	token, sessionStatus, err := introspectSessionCookie(ctx, s.tokenService, t.APIKey)
 	if err != nil {
 		return nil, introspectionFailure(err)
 	}
@@ -727,6 +728,12 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.RemoveProjectOriginOperation: true,
 	api.ListVariablesOperation:       true,
 	api.GetVariableOperation:         true,
+	// A project admin manages the hostnames the project serves its login on.
+	api.ListProjectDomainsOperation:  true,
+	api.AddProjectDomainOperation:    true,
+	api.GetProjectDomainOperation:    true,
+	api.VerifyProjectDomainOperation: true,
+	api.RemoveProjectDomainOperation: true,
 	// The Project settings page shows the password policy and the release
 	// detail a pinned policy revision.
 	api.ListPoliciesOperation:        true,

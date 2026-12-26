@@ -52,6 +52,7 @@ import (
 	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/errreport"
+	"github.com/zitadel/nextgen/internal/hostedlogin"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
@@ -451,6 +452,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build oauth settings revision cache: %w", err)
 	}
+	projectDomainService := service.NewProjectDomainService(serviceDBPool, service.ProjectDomainConfig{
+		TrustUnproven:   !cfg.Domains.RequireDNSProof,
+		ReservedOrigins: consoleHosts,
+	})
 	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool, service.WithOAuthSettingsRevisionCache(oauthSettingsRevisionCache))
 	variableService := service.NewVariableService(serviceDBPool, keyService)
 	idpConnectionService := service.NewIDPConnectionService(serviceDBPool, schemaValidator)
@@ -765,6 +770,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithBuiltinSchemaBases(builtinBases).
 			WithRuntimeResolver(runtimeResolver).
 			WithPolicyService(policyService).
+			WithProjectDomainService(projectDomainService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
 			WithRootAccount(cfg.Platform.RootAccount()).
@@ -811,6 +817,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				return err
 			}
 		}
+		var hostedDomain func(context.Context, string) (*domain.ProjectDomain, error)
+		if cfg.Domains.HostedLogin {
+			hostedDomain = projectDomainService.Serving
+		}
 		oauthHandlers = oauth.New(oauth.Config{
 			PublicBase:      publicBase,
 			PlatformEnabled: cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID,
@@ -822,6 +832,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			RefreshTokens:   service.NewRefreshService(serviceDBPool, keyService),
 			SigningKeys:     keyService,
 			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
+			HostedDomain:    hostedDomain,
 			// The platform project's login is the Console's sign-in page.
 			PlatformLoginPath: platformLoginPath(publicBase, cfg.Server.ConsolePath),
 			// The platform project's issuer signs tokens for the server's
@@ -898,6 +909,20 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		mounts...)
 	if err != nil {
 		return fmt.Errorf("failed to build http mux: %w", err)
+	}
+
+	if cfg.Domains.HostedLogin {
+		script, err := console.HostedLoginScript()
+		if err != nil {
+			return fmt.Errorf("domains.hosted_login: %w", err)
+		}
+		mux = hostedlogin.New(hostedlogin.Config{
+			Serving:        projectDomainService.Serving,
+			SignedIn:       api.SignedIn(tokenService),
+			PublishableKey: projectPublishableKey(projectService, tokenService, keyService),
+			Script:         script,
+			Observe:        observed(idgen.NewULID(), cfg.Server.RequestIDHeader),
+		}, mux)
 	}
 
 	// The idle flush wraps the server span, so the span it flushes has ended.
@@ -1242,6 +1267,8 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("httpclient.allow_https_downgrade", false)
 	v.SetDefault("httpclient.deny_list", httputil.DefaultDenyList)
 	v.SetDefault("httpclient.allow_list", []string{})
+	v.SetDefault("domains.require_dns_proof", true)
+	v.SetDefault("domains.hosted_login", false)
 	// origins.shared_hosts is not SetDefault'd: viper merges map defaults with
 	// overrides, which would break replace-defaults. Nil after unmarshal means
 	// "use DefaultSharedHosts"; an explicit empty map disables the checks.
@@ -1509,6 +1536,20 @@ var embeddedConsole = func(prefix string) (http.Handler, error) {
 	return handler, nil
 }
 
+// observed gives a handler outside the API's chain the request ID, the access
+// log and panic recovery.
+func observed(reqIdGen middleware.RequestIDGenerator, requestIDHeader string) func(http.Handler) http.Handler {
+	return func(h http.Handler) http.Handler {
+		return middleware.Chain(h,
+			func(next http.Handler) http.Handler {
+				return middleware.WithRequestContextMiddleware(reqIdGen, requestIDHeader, next)
+			},
+			middleware.WithLogging,
+			api.WithRecover,
+		)
+	}
+}
+
 func buildHTTPMux(
 	cfg ServerConfig,
 	reqIdGen middleware.RequestIDGenerator,
@@ -1577,15 +1618,7 @@ func buildHTTPMux(
 	// Request ID, access log and panic recovery — shared by mounts that sit
 	// outside the API's auth/CSRF chain (retention trigger, CSP reports, the
 	// embedded OpenAPI document).
-	observe := func(h http.Handler) http.Handler {
-		return middleware.Chain(h,
-			func(next http.Handler) http.Handler {
-				return middleware.WithRequestContextMiddleware(reqIdGen, cfg.RequestIDHeader, next)
-			},
-			middleware.WithLogging,
-			api.WithRecover,
-		)
-	}
+	observe := observed(reqIdGen, cfg.RequestIDHeader)
 	// The event retention trigger, when a scheduler outside the process runs
 	// the purge (events.retention.trigger_secret, ADR 049): the operator's,
 	// not the API's, so it takes the request ID and the request line but none

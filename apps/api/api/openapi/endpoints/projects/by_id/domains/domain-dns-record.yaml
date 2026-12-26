@@ -1,0 +1,22 @@
+title: DomainDNSRecord
+description: |
+  A DNS record to create at the hostname's DNS provider.
+type: object
+required:
+  - type
+  - name
+  - value
+properties:
+  type:
+    type: string
+    description: The kind of record.
+    enum:
+      - TXT
+  name:
+    type: string
+    description: The full name of the record.
+    example: _zitadel-challenge.auth.example.com
+  value:
+    type: string
+    description: What the record has to hold.
+    example: zitadel-domain-verification=4f0c2b7a9d3e41586b7c8d9e0f1a2b3c

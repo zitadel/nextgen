@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-faster/jx"
 	"github.com/muhlemmer/gu"
+	"github.com/ogen-go/ogen/ogenerrors"
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
@@ -29,6 +30,36 @@ const (
 	// and so cannot carry the prefix.
 	loopbackSessionCookieName = "zitadel_session"
 )
+
+// SignedIn reports whether r carries the cookie of a live session of a person
+// of the project, for a page the server renders itself. An error is a failure
+// to find out, never a refused session.
+func SignedIn(tokens service.TokenService) func(r *http.Request, projectID string) (bool, error) {
+	return func(r *http.Request, projectID string) (bool, error) {
+		cookie, err := r.Cookie(sessionCookieName)
+		if err != nil || cookie.Value == "" {
+			return false, nil
+		}
+		token, status, err := introspectSessionCookie(r.Context(), tokens, cookie.Value)
+		if err != nil {
+			if err = introspectionFailure(err); errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) {
+				return false, nil
+			}
+			return false, err
+		}
+		if domain.ValidateSessionToken(token) != nil || token.UserID == "" {
+			return false, nil
+		}
+		ctx := context.WithValue(r.Context(), sessionTokenKey{}, token)
+		if status != nil {
+			ctx = context.WithValue(ctx, sessionTokenStatusKey{}, *status)
+		}
+		// Every error of this check is a refused session. A cookie without a
+		// status, from before tokens were recorded, signs in again.
+		_, _, checked, err := verifyMySessionFromContext(ctx, projectID)
+		return checked && err == nil, nil
+	}
+}
 
 // sessionCookieNameFor is the name a session cookie is set under, by whether
 // it is Secure, as ssoBindingCookieName decides the SSO binding's.

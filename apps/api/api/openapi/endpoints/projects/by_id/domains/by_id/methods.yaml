@@ -1,0 +1,92 @@
+get:
+  operationId: getProjectDomain
+  x-zitadel-cli: domain get
+  x-zitadel-availability: project
+  summary: Get a custom domain by ID
+  description: |
+    Returns a custom domain with its DNS records.
+
+    It answers what is stored and asks DNS nothing: to have a new record
+    looked up, call `verifyProjectDomain`
+    (`POST /projects/{project_id}/domains/{domain_id}/verify`).
+  tags:
+    - Projects
+  parameters:
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../../components/parameters/domain-id.yaml
+  security:
+    - oauth2:
+        - domain.read
+    - sessionCookie: []
+  responses:
+    '200':
+      description: The custom domain.
+      content:
+        application/json:
+          schema:
+            $ref: ../project-domain.yaml
+    '401':
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
+    '400':
+      $ref: ../../../../../components/responses/bad-request-response.yaml
+    '403':
+      $ref: errors/getProjectDomain-forbidden.yaml
+    '404':
+      $ref: errors/getProjectDomain-not-found.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+
+delete:
+  operationId: removeProjectDomain
+  x-zitadel-cli: domain delete
+  x-zitadel-availability: project
+  summary: Remove a custom domain
+  description: |
+    Removes a custom domain from the project, verified or not.
+
+    Another project can verify the hostname afterwards. Adding it back starts
+    over with a new DNS record. Removing a domain the project does not have
+    answers `204` too. A removed domain records a `domain.removed` event.
+    Requires the admin role on the project.
+  tags:
+    - Projects
+  parameters:
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../../components/parameters/domain-id.yaml
+  security:
+    - oauth2:
+        - domain.delete
+    - sessionCookie: []
+  responses:
+    '204':
+      description: The project does not have the domain.
+    '401':
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
+    '400':
+      $ref: errors/removeProjectDomain-bad-request.yaml
+    '403':
+      $ref: errors/removeProjectDomain-forbidden.yaml
+    '404':
+      $ref: errors/removeProjectDomain-not-found.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml

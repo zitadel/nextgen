@@ -29,6 +29,8 @@ import InvitationList from "./cli/commands/invitation/list";
 import Login from "./cli/commands/login";
 import Logout from "./cli/commands/logout";
 import Logs from "./cli/commands/server/logs";
+import DomainAdd from "./cli/commands/domain/add";
+import DomainVerify from "./cli/commands/domain/verify";
 import OriginAdd from "./cli/commands/origin/add";
 import OriginList from "./cli/commands/origin/list";
 import OriginRm from "./cli/commands/origin/rm";
@@ -110,6 +112,8 @@ export const WORKFLOW_COMMANDS = {
   "deployment:get": DeploymentGet,
   "deployment:list": DeploymentList,
   "deployment:rollback": DeploymentRollback,
+  "domain:add": DomainAdd,
+  "domain:verify": DomainVerify,
   "env:list": EnvList,
   "invitation:cancel": InvitationCancel,
   "invitation:create": InvitationCreate,

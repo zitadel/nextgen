@@ -261,6 +261,10 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 			if admitted, err = h.admitOrigin(ctx, state.ProjectID, host); err != nil {
 				return nil, err
 			}
+		} else if h.runtime != nil {
+			if admitted, err = h.projectService.Get(ctx, state.ProjectID, service.ProjectQueryOptions{}); err != nil {
+				return nil, domain.ErrInternal(err)
+			}
 		}
 		originStr = host
 	}
@@ -317,7 +321,7 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 	requestOrigin := ""
 	if originStr != "" {
 		if originURL, err := url.Parse(originStr); err == nil {
-			if rp := passkeyRPFromOrigin(*originURL); rp != nil {
+			if rp := passkeyRPFromOrigin(admitted, *originURL); rp != nil {
 				requestOrigin = originURL.Scheme + "://" + originURL.Host
 				submitReq.PasskeyRP = rp
 			}
@@ -671,15 +675,16 @@ func toFlowStepChallenge(c flowengine.StepChallenge) api.FlowStepChallenge {
 	return out
 }
 
-// passkeyRPFromOrigin derives the WebAuthn relying-party id (the origin host,
-// without port) and the allowed origin from the browser Origin header. Returns
-// nil when the origin has no host.
-func passkeyRPFromOrigin(origin url.URL) *flowengine.PasskeyRP {
+// passkeyRPFromOrigin derives the WebAuthn relying-party id (the project's
+// passkey domain or the origin's host, see [domain.Project.PasskeyRPID]) and
+// the allowed origin from the browser Origin header. Returns nil when the
+// origin has no host.
+func passkeyRPFromOrigin(project *domain.Project, origin url.URL) *flowengine.PasskeyRP {
 	if origin.Hostname() == "" {
 		return nil
 	}
 	return &flowengine.PasskeyRP{
-		RPID:    origin.Hostname(),
+		RPID:    project.PasskeyRPID(origin.Hostname()),
 		Origins: []string{origin.String()},
 	}
 }

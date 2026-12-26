@@ -111,6 +111,10 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 		}
 		update.PasswordHashPolicy = &policy
 	}
+	if req.PasskeyDomain.IsSet() {
+		// Null reads as the empty string, which clears the domain.
+		update.PasskeyDomain = &req.PasskeyDomain.Value
+	}
 
 	project, err := h.projectService.Update(ctx, update)
 	if err != nil {
@@ -347,6 +351,14 @@ func passwordHashPolicyResponse(policy *domain.PasswordHashPolicy) api.OptNilPas
 	return api.NewOptNilPasswordHashPolicy(body)
 }
 
+// passkeyDomainResponse answers null while the project has no passkey domain.
+func passkeyDomainResponse(passkeyDomain string) api.OptNilString {
+	if passkeyDomain == "" {
+		return api.OptNilString{Set: true, Null: true}
+	}
+	return api.NewOptNilString(passkeyDomain)
+}
+
 // passwordHashParamInt reads a stored parameter as a number. A policy that came
 // back through storage carries JSON numbers (float64); one still in hand from
 // the request carries ints.
@@ -383,12 +395,13 @@ func mapQueryProjectsToService(projectID string, req *api.QueryProjectsRequest) 
 // projectDetailResponse, which carries the same fields.
 func projectResponse(project *domain.Project) *api.ProjectResponse {
 	return &api.ProjectResponse{
-		ID:           project.ID,
-		Name:         project.Name,
-		Origins:      domainOriginsToAPI(project.Origins),
-		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
-		CreatedAt:    project.CreatedAt,
-		UpdatedAt:    project.UpdatedAt,
+		ID:            project.ID,
+		Name:          project.Name,
+		Origins:       domainOriginsToAPI(project.Origins),
+		PasswordHash:  passwordHashPolicyResponse(project.PasswordHashPolicy),
+		PasskeyDomain: passkeyDomainResponse(project.PasskeyDomain),
+		CreatedAt:     project.CreatedAt,
+		UpdatedAt:     project.UpdatedAt,
 	}
 }
 
@@ -397,12 +410,13 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 // row. TestProjectDetailResponseCarriesProjectResponse keeps the two in step.
 func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
 	resp := &api.ProjectDetailResponse{
-		ID:           project.ID,
-		Name:         project.Name,
-		Origins:      domainOriginsToAPI(project.Origins),
-		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
-		CreatedAt:    project.CreatedAt,
-		UpdatedAt:    project.UpdatedAt,
+		ID:            project.ID,
+		Name:          project.Name,
+		Origins:       domainOriginsToAPI(project.Origins),
+		PasswordHash:  passwordHashPolicyResponse(project.PasswordHashPolicy),
+		PasskeyDomain: passkeyDomainResponse(project.PasskeyDomain),
+		CreatedAt:     project.CreatedAt,
+		UpdatedAt:     project.UpdatedAt,
 	}
 	if project.OwningTeamID != "" {
 		resp.OwningTeamID = api.NewNilTeamID(api.TeamID(project.OwningTeamID))
@@ -424,7 +438,8 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrProjectMismatch().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code,
-		domain.ErrProjectPasswordHashInvalid().Code:
+		domain.ErrProjectPasswordHashInvalid().Code,
+		domain.ErrProjectPasskeyDomainInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
 		domain.ErrProjectLastOwner(nil).Code:

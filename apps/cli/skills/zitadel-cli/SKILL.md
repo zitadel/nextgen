@@ -73,7 +73,7 @@ connected to it always reads the ones that match the server.
   destructive change is the exception: it fails with `E_CONFIRMATION_REQUIRED`,
   whose flag only the user may agree to (next rule).
 - **Ask the user before `--force` on anything destructive.** A command that
-  deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`,
+  deletes, revokes or rolls back (`user delete`, `variable rm`, `origin rm`, `domain delete`,
   `team member rm`, `invitation cancel`, `deployment rollback`, `reset`, a destructive
   `api` call, which includes `api createDeployment` and `api setUserPassword`) asks a person first. Non-interactive and without `--force`, it fails with
   `E_CONFIRMATION_REQUIRED` and changes nothing; `next_commands` holds the
@@ -256,6 +256,22 @@ connected to it always reads the ones that match the server.
   non-interactive, pass `--force` too, or `warnings` says the repair waited.
   The repair deploys the newest primary release to it when there is one;
   otherwise `warnings` says to `deploy`.
+- **Custom domains.** `zitadel domain add <hostname>` adds a hostname the
+  project's login is to be served on and answers the TXT record that proves it
+  (`data.dns_records`). Give the person that record: only they can create it at
+  their DNS provider. `domain verify <id>` has the server look for it. Until it
+  is visible the command fails with `E_CONFLICT`, and `details.dns_records`
+  repeats the record: wait a few minutes and verify again. A hostname belongs
+  to one project, the first that proves it. `domain list` and `domain get <id>`
+  read them; `domain delete <id>` frees the hostname, asks first and needs
+  `--force` when non-interactive.
+- **One passkey for all hostnames.** A passkey works on the hostname it was made
+  on. `zitadel project update <project_id> --passkey-domain acme.com` makes one
+  passkey work on `acme.com` and everything under it, such as `app.acme.com` and
+  `auth.acme.com`. Set it before people make passkeys: setting or changing it
+  later stops passkeys made under another domain from working on those pages.
+  Somebody who has only such a passkey cannot replace it alone: an
+  administrator removes it first.
 - **Applications.** `zitadel application create` declares a confidential **web**
   Application under `.zitadel/applications/<slug>.json` (local project config;
   not `POST /projects/{project_id}/applications`). It takes `--env` / `--env-file` for

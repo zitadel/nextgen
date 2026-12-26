@@ -1,6 +1,7 @@
 import {
   acceptInvitation,
   expireInvitation,
+  publishDomainRecord,
   ownProject,
   deactivateUser,
   rejectInvitation,
@@ -249,6 +250,20 @@ export interface PlatformMock {
    * @returns The link it will answer with.
    */
   mintsAHostileInvitation(): string;
+
+  /**
+   * Answers every custom domain add and verify with one domain whose hostname
+   * and record hold a terminal escape sequence, as a compromised server would.
+   * DNS does not hold the record.
+   */
+  servesAHostileDomain(): void;
+
+  /**
+   * Puts the domain's TXT record into DNS, as its owner would.
+   *
+   * @param domainId - The domain whose record to create.
+   */
+  holdsTheRecordOf(domainId: string): void;
 
   /**
    * Answers every personal access token create and list with one token whose
@@ -821,6 +836,38 @@ export function usePlatformMock(): PlatformMock {
         }),
       );
       return link;
+    },
+
+    servesAHostileDomain() {
+      const record = {
+        type: "TXT",
+        name: "_zitadel-challenge.auth\u001b[2J.acme.com",
+        value: "zitadel-domain-verification=\u001b[2Jwiped",
+      };
+      server.use(
+        http.post("*/projects/:project_id/domains", () => {
+          return HttpResponse.json(
+            {
+              id: "dom_hostile",
+              hostname: "auth\u001b[2J.acme.com",
+              status: "pending",
+              dns_records: [record],
+              created_at: "2026-01-01T00:00:00Z",
+            },
+            { status: 201 },
+          );
+        }),
+        http.post("*/projects/:project_id/domains/:id/verify", () => {
+          return HttpResponse.json(
+            { code: "dom.not_proven", message: "DNS does not hold the record", details: record },
+            { status: 409 },
+          );
+        }),
+      );
+    },
+
+    holdsTheRecordOf(domainId) {
+      publishDomainRecord(domainId);
     },
 
     servesAHostileInvitation() {

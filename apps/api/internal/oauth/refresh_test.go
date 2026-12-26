@@ -302,6 +302,66 @@ func TestTokenEndsTheGrantOfAClientShutOut(t *testing.T) {
 	}
 }
 
+// The issuer of a grant given on a custom domain is on only as that domain,
+// which a request to the token endpoint does not name: the server looks it
+// up. It ends the grant once the domain is not the project's, and only then:
+// a failed lookup leaves the grant as it is.
+func TestTokenRefreshesAGrantOfACustomDomain(t *testing.T) {
+	t.Parallel()
+	hosted := func(projectID string) func(context.Context, string) (*domain.ProjectDomain, error) {
+		return func(_ context.Context, host string) (*domain.ProjectDomain, error) {
+			if host != "auth.example.com" {
+				return nil, nil
+			}
+			return &domain.ProjectDomain{ProjectID: projectID, Hostname: host}, nil
+		}
+	}
+	down := func(err error) func(context.Context, string) (*domain.ProjectDomain, error) {
+		return func(context.Context, string) (*domain.ProjectDomain, error) { return nil, err }
+	}
+	tests := []struct {
+		name         string
+		issuer       string
+		hostedDomain func(context.Context, string) (*domain.ProjectDomain, error)
+		wantStatus   int
+		wantError    string
+	}{
+		{name: "the_projects_domain", hostedDomain: hosted("proj_123"), wantStatus: http.StatusOK},
+		{name: "a_domain_of_another_project", hostedDomain: hosted("proj_other"), wantStatus: http.StatusBadRequest, wantError: "invalid_grant"},
+		{name: "a_removed_domain", issuer: "https://gone.example.com/oauth/proj_123", hostedDomain: hosted("proj_123"), wantStatus: http.StatusBadRequest, wantError: "invalid_grant"},
+		{name: "no_hosted_login", wantStatus: http.StatusBadRequest, wantError: "invalid_grant"},
+		{name: "lookup_unavailable", hostedDomain: down(domain.ErrUnavailable()), wantStatus: http.StatusServiceUnavailable, wantError: "temporarily_unavailable"},
+		{name: "lookup_fails", hostedDomain: down(errors.New("boom")), wantStatus: http.StatusInternalServerError, wantError: "server_error"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			store := &refreshes{
+				granted: domain.RefreshToken{ClientID: "native", Issuer: cmp.Or(tt.issuer, "https://auth.example.com/oauth/proj_123"), Scopes: []string{"offline_access"}},
+				tokens:  refreshed,
+			}
+			h := newMux(t, Config{Settings: onItsDomain{}, Clients: refreshers, RefreshTokens: store, HostedDomain: tt.hostedDomain})
+			rec := postToken(t, h, http.MethodPost, "/oauth/proj_123/token", refreshForm(map[string]string{"client_id": "native"}), "", "")
+			require.Equal(t, tt.wantStatus, rec.Code, rec.Body.String())
+			if tt.wantError != "" {
+				assert.Equal(t, tt.wantError, decodeTokenError(t, rec).Error)
+				assert.Empty(t, store.got)
+			}
+		})
+	}
+}
+
+// onItsDomain is a SettingsSource whose issuers are on only as the custom
+// domain the request is marked with.
+type onItsDomain struct{}
+
+func (onItsDomain) Get(ctx context.Context, issuer Issuer) (Settings, error) {
+	if !service.HostedDomainFromContext(ctx).Is(issuer.ProjectID, issuer.Origin()) {
+		return Settings{}, nil
+	}
+	return Settings{Enabled: true, DeploymentID: "dep_1"}, nil
+}
+
 // Whatever ended a grant, the client learns one thing: it must ask the user
 // again (invalid_grant, RFC 6749 §5.2). A grant is never renewed for another
 // resource or with a scope it does not hold, and a server fault is never

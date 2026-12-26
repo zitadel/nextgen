@@ -7,11 +7,13 @@ The configuration surface is the set of artifacts a developer checks into source
 
 This document specifies the file format, directory layout, versioning mechanism, environment-override model, secrets handling, and the config-versus-resource boundary.
 
-## Zitadel does not manage domains as infrastructure
+## Origins are context, custom domains are a resource
 
-In the MVP, Zitadel does not mint subdomains, provision TLS certificates, or configure DNS. What Zitadel *does* is **know about the origins a project is allowed to operate under** — as a security boundary (Origin validation on browser and origin-bound runtime requests), as token issuer context (the `iss` claim rendered in issued tokens), and as email-rendering context (the hostname that appears in magic-link URLs).
+A project can add and prove hostnames of its own through the API, for a login that Zitadel serves on them ([ADR 103](../../adrs/103-hosted-login-and-custom-domains.md), proposed; the server serves it with `domains.hosted_login`, off by default). They are not part of the files described here. The rest of this section is about origins.
 
-Those declarations live in `environments.*.issuer` and are enforced at runtime. The customer's app serves every user-visible surface on its own origin. When a future tier adds SPA support or Zitadel-hosted login, infrastructure-level domain management will come with it — scoped to that tier, not retroactively bolted on.
+Zitadel does not mint subdomains, provision TLS certificates, or configure DNS. What Zitadel *does* is **know about the origins a project is allowed to operate under** — as a security boundary (Origin validation on browser and origin-bound runtime requests), as token issuer context (the `iss` claim rendered in issued tokens), and as email-rendering context (the hostname that appears in magic-link URLs).
+
+Those declarations live in `environments.*.issuer` and are enforced at runtime. The customer's app serves every user-visible surface on its own origin.
 
 ## The split: config vs. resources
 

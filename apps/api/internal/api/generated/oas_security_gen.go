@@ -58,6 +58,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	AddPlatformOriginOperation: []string{
 		"origin.write",
 	},
+	AddProjectDomainOperation: []string{
+		"domain.write",
+	},
 	AddProjectOriginOperation: []string{
 		"origin.write",
 	},
@@ -331,6 +334,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetProjectClaimStatusOperation: []string{
 		"project.write",
 	},
+	GetProjectDomainOperation: []string{
+		"domain.read",
+	},
 	GetReleaseOperation: []string{
 		"release.read",
 	},
@@ -469,6 +475,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListPolicyRevisionsOperation: []string{
 		"policy.read",
 	},
+	ListProjectDomainsOperation: []string{
+		"domain.read",
+	},
 	ListProjectMembersOperation: []string{
 		"project.write",
 	},
@@ -584,6 +593,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	RemovePlatformPreviewOperation: []string{
 		"deployment.write",
 	},
+	RemoveProjectDomainOperation: []string{
+		"domain.delete",
+	},
 	RemoveProjectOriginOperation: []string{
 		"origin.delete",
 	},
@@ -677,6 +689,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	VerifyPlatformAuthAttemptChallengeOperation: []string{
 		"auth_attempt.write",
 	},
+	VerifyProjectDomainOperation: []string{
+		"domain.write",
+	},
 }
 
 // GetOAuth2ScopesForOAuth2 returns the required OAuth2 scopes for the given operation.
@@ -705,6 +720,7 @@ func GetOAuth2ScopesForOAuth2(operation string) []string {
 var operationRolesSessionCookie = map[string][]string{
 	AcceptInvitationOperation:                      []string{},
 	AddPlatformOriginOperation:                     []string{},
+	AddProjectDomainOperation:                      []string{},
 	AddProjectOriginOperation:                      []string{},
 	CancelInvitationOperation:                      []string{},
 	CompleteMyPasskeyRegistrationOperation:         []string{},
@@ -781,6 +797,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetPolicyOperation:                             []string{},
 	GetPolicyRevisionOperation:                     []string{},
 	GetProjectOperation:                            []string{},
+	GetProjectDomainOperation:                      []string{},
 	GetReleaseOperation:                            []string{},
 	GetRoleAssignmentOperation:                     []string{},
 	GetSchemaOperation:                             []string{},
@@ -820,6 +837,7 @@ var operationRolesSessionCookie = map[string][]string{
 	ListPlatformVariablesOperation:                 []string{},
 	ListPoliciesOperation:                          []string{},
 	ListPolicyRevisionsOperation:                   []string{},
+	ListProjectDomainsOperation:                    []string{},
 	ListProjectMembersOperation:                    []string{},
 	ListReleasesOperation:                          []string{},
 	ListSchemasOperation:                           []string{},
@@ -839,6 +857,7 @@ var operationRolesSessionCookie = map[string][]string{
 	QueryUsersOperation:                            []string{},
 	RejectInvitationOperation:                      []string{},
 	RemovePlatformOriginOperation:                  []string{},
+	RemoveProjectDomainOperation:                   []string{},
 	RemoveProjectOriginOperation:                   []string{},
 	RevokeMyConsentOperation:                       []string{},
 	RevokeMyConsentsOperation:                      []string{},
@@ -867,6 +886,7 @@ var operationRolesSessionCookie = map[string][]string{
 	UpdateProjectOperation:                         []string{},
 	UpdateTeamOperation:                            []string{},
 	UpdateUserOperation:                            []string{},
+	VerifyProjectDomainOperation:                   []string{},
 }
 
 // GetRolesForSessionCookie returns the required roles for the given operation.
