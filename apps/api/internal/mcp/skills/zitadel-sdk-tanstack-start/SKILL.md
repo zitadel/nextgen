@@ -147,6 +147,10 @@ than assuming.
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
   not build the login URL or call the sessions API by hand. The README has the options.
+- **Reacting to a sign-in or sign-out.** Call `onSignedIn(callback)` and `onSignedOut(callback)`,
+  the plain functions the SDK exports beside `signIn()` and `signOut()`, instead of watching the
+  session in a hook. Each returns the function that stops listening. Neither is called for a page
+  that loads already signed in or signed out. The README has the details.
 - **Import widgets from `/components`, not `/client`.** `/client` only configures the
   SDK and exports no components.
 - **The widgets render nothing on the server and during hydration.** They mount

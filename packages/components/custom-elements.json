@@ -13481,6 +13481,14 @@
               "description": "The data of the user a sign-out already ended while the page kept showing them, so a later call\nfor the same shown user does not fire the event or tell the other tabs again."
             },
             {
+              "kind": "field",
+              "name": "endings",
+              "privacy": "private",
+              "readonly": true,
+              "default": "new Set<() => void>()",
+              "description": "The onEnded listeners."
+            },
+            {
               "kind": "method",
               "name": "of",
               "static": true,
@@ -13546,6 +13554,25 @@
                   "description": "Called after each change."
                 }
               ]
+            },
+            {
+              "kind": "method",
+              "name": "onEnded",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "listener",
+                  "type": {
+                    "text": "() => void"
+                  },
+                  "description": "Called once for each ended session."
+                }
+              ],
+              "description": "Calls the listener each time a sign-out of this project's session ends the session of the user the\npage shows, or finds it already ended, once the store shows the result. When the page then leaves, the\nstore keeps showing the user, and the listener still runs. It does not run when another user signed in\nmeanwhile. A listener that throws does not stop the others."
             },
             {
               "kind": "method",

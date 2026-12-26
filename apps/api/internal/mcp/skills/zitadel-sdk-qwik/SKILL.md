@@ -193,6 +193,10 @@ Confirm the current surface before wiring — do not rely on memory:
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
   not build the login URL or call the sessions API by hand. The README has the options.
+- **Reacting to a sign-in or sign-out.** Call `onSignedIn(callback)` and `onSignedOut(callback)`,
+  the plain functions the SDK exports beside `signIn()` and `signOut()`, instead of watching the
+  session in a hook. Each returns the function that stops listening. Neither is called for a page
+  that loads already signed in or signed out. The README has the details.
 - **Server rendering.** If your app renders on the server, pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow. `ZitadelLogout` and `ZitadelSession` do the same, and the other string and boolean options (`purpose`, `flowName`, `postSignInUrl`, `forcePostSignInUrl`, `resumeFlowId`, `postSignOutUrl`, `variant`, `theme`, `heading`, `logoutLabel`, `lang`, `suppressHeader`, `suppressPasswordToggle`) are written as attributes too. A `project` handle contributes its `projectId`, `proxyPath`, `url` and `publishableKey` as attributes; the rest of the handle, and `locales`, are set as element properties after hydration, so a widget that needs `locales` still gets them only on the client.
 - **Qwik 2 only.** The peer dep is `@qwik.dev/core ^2.0.0-rc.6` and imports
   come from `@qwik.dev/core` (not `@builder.io/qwik`). A Qwik 1 app will not

@@ -99,6 +99,11 @@ export class Session {
   private keptEnded: SessionData | undefined;
 
   /**
+   * The {@link onEnded} listeners.
+   */
+  private readonly endings = new Set<() => void>();
+
+  /**
    * A page uses {@link Session.of}. A test builds its own.
    *
    * @param project - The project whose session this is.
@@ -205,6 +210,22 @@ export class Session {
   }
 
   /**
+   * Calls the listener each time a sign-out of this project's session ends the session of the user the
+   * page shows, or finds it already ended, once the store shows the result. When the page then leaves, the
+   * store keeps showing the user, and the listener still runs. It does not run when another user signed in
+   * meanwhile. A listener that throws does not stop the others.
+   *
+   * @param listener - Called once for each ended session.
+   * @returns The function that stops listening.
+   */
+  onEnded(listener: () => void): () => void {
+    this.endings.add(listener);
+    return () => {
+      this.endings.delete(listener);
+    };
+  }
+
+  /**
    * Reads the session again and shows that it does. It never rejects.
    */
   refresh(): Promise<void> {
@@ -308,6 +329,17 @@ export class Session {
       void this.store.refresh();
     } else {
       this.store.show(NOBODY);
+    }
+    if ((ended || foundGone) && !answerChanged) {
+      this.firing = true;
+      for (const listener of [...this.endings]) {
+        try {
+          listener();
+        } catch (error) {
+          console.error("[zitadel] a sign-out listener threw:", error);
+        }
+      }
+      this.firing = false;
     }
     if (redirectTo) {
       window.location.href = redirectTo;

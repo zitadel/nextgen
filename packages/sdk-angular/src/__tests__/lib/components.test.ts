@@ -1,3 +1,4 @@
+import { describeSessionCallbacks } from "@zitadel/client-sdk-contract/session-callbacks";
 import { createApplication } from "@angular/platform-browser";
 import { TestBed } from "@angular/core/testing";
 import {
@@ -130,6 +131,18 @@ describeSessionComponents({
         host.remove();
       },
     };
+  },
+});
+
+describeSessionCallbacks({
+  it,
+  applySession,
+  store: sessionStore,
+  onSignedIn: sdk.onSignedIn,
+  onSignedOut: sdk.onSignedOut,
+  signOut: sdk.signOut,
+  configure: () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
   },
 });
 

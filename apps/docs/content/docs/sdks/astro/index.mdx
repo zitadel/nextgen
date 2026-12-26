@@ -176,6 +176,25 @@ The snapshot has `status` (`loading`, `authenticated`, `unauthenticated` or `err
 
 `signIn()` and `signOut()` from `@zitadel/sdk-astro/components` are plain functions for your own buttons. They run in the browser only.
 
+## Reacting to sign-in and sign-out
+
+`onSignedIn(callback)` and `onSignedOut(callback)` call your code when the user signs in or out while the page is open, and each returns the function that stops listening. Neither is called for a page that loads already signed in or signed out. When one user turns straight into another, `onSignedOut` runs first and then `onSignedIn`. The [hooks page](/docs/sdks/hooks#signing-in-and-signing-out) has the rules.
+
+```ts
+import { onSignedIn, onSignedOut } from "@zitadel/sdk-astro/components";
+
+onSignedIn((session) => {
+  console.log(`Welcome, ${session.display ?? session.userId}`);
+});
+
+const stopListening = onSignedOut(() => {
+  window.location.assign("/login");
+});
+
+// Later, when the code that listens goes away:
+stopListening();
+```
+
 ## Read the signed-in user's data on the server
 
 `getMe` resolves to `null` when nobody is signed in. Otherwise it resolves to an object with one method per read: `profile()`, `userSchema()`, `sessionDetails()`, `sessions()`, `passkeys()`, `identityLinks()`, `consents()`, `passwordState()`, `accessTokens()` and `teams()`. Each call is one request to Zitadel, made with the session that the middleware verified. A method rejects when Zitadel refuses the read or cannot be reached.

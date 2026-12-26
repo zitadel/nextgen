@@ -70,7 +70,7 @@ export type {
  * The session actions. Reading the session is a hook; signing in and signing out are plain
  * functions that run in the browser only.
  */
-export { signIn, signOut } from "@zitadel/sdk-qwik";
+export { onSignedIn, onSignedOut, signIn, signOut } from "@zitadel/sdk-qwik";
 export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-qwik";
 
 /**

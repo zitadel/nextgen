@@ -96,6 +96,25 @@ Render the login component on the client only. Its config (`project` and the res
   <Step>It redirects unauthenticated requests for `protectedRoutes` to `loginPath`, with the requested path and query string in `?next=`, where the login component returns after sign-in.</Step>
 </Steps>
 
+## Reacting to sign-in and sign-out
+
+`onSignedIn(callback)` and `onSignedOut(callback)` call your code when the user signs in or out while the page is open, and each returns the function that stops listening. Neither is called for a page that loads already signed in or signed out. When one user turns straight into another, `onSignedOut` runs first and then `onSignedIn`. The [hooks page](/docs/sdks/hooks#signing-in-and-signing-out) has the rules.
+
+```ts
+import { onSignedIn, onSignedOut } from "@zitadel/sdk-sveltekit/components";
+
+onSignedIn((session) => {
+  console.log(`Welcome, ${session.display ?? session.userId}`);
+});
+
+const stopListening = onSignedOut(() => {
+  window.location.assign("/login");
+});
+
+// Later, when the code that listens goes away:
+stopListening();
+```
+
 ## Guard a page
 
 To keep a page from rendering without a session, call `ensureAuthenticated(event)` in its load function. It returns the signed-in state, so `session` needs no null check:

@@ -394,6 +394,77 @@ describe("Session.signOut", () => {
     });
   });
 
+  it("tells its onEnded listeners once when a sign-out ends the session", async ({ session }) => {
+    const heard: unknown[] = [];
+    session.onEnded(() => {
+      heard.push(session.get().data?.user);
+    });
+    await session.settled();
+
+    await session.signOut();
+
+    expect(heard).toEqual([null]);
+  });
+
+  it("tells no onEnded listener that stopped", async ({ session }) => {
+    const heard: string[] = [];
+    const stop = session.onEnded(() => {
+      heard.push("ended");
+    });
+    await session.settled();
+
+    stop();
+    await session.signOut();
+
+    expect(heard).toEqual([]);
+  });
+
+  it("tells its onEnded listeners while a page that is left still shows the user", async ({
+    session,
+  }) => {
+    const heard: unknown[] = [];
+    session.onEnded(() => {
+      heard.push(session.get().data?.user?.user_id);
+    });
+    await session.settled();
+
+    await session.signOut({ redirectTo: "/goodbye" });
+
+    expect(heard).toEqual(["alice"]);
+  });
+
+  it("tells every onEnded listener when one throws", async ({ session }) => {
+    const heard: string[] = [];
+    session.onEnded(() => {
+      throw new Error("boom");
+    });
+    session.onEnded(() => {
+      heard.push("ended");
+    });
+    await session.settled();
+
+    await expect(session.signOut()).resolves.toBe(true);
+
+    expect(heard).toEqual(["ended"]);
+  });
+
+  it("ends the session once when an onEnded listener calls signOut() again", async ({
+    session,
+    target,
+    signouts,
+  }) => {
+    const nested: Promise<boolean>[] = [];
+    session.onEnded(() => {
+      nested.push(session.signOut({ target }));
+    });
+    await session.settled();
+
+    await session.signOut({ target, redirectTo: "/goodbye" });
+
+    await expect(Promise.all(nested)).resolves.toEqual([false]);
+    expect(signouts).toHaveLength(1);
+  });
+
   it("fires zitadel-signout with the detail it was given", async ({
     session,
     target,
@@ -630,6 +701,10 @@ describe("Session.signOut", () => {
   });
 
   it("reads again when a sign-in landed while the revoke ran", async ({ server, session }) => {
+    const ends: string[] = [];
+    session.onEnded(() => {
+      ends.push("ended");
+    });
     await session.settled();
     server.use(
       http.delete("*/sessions/me", async () => {
@@ -650,6 +725,7 @@ describe("Session.signOut", () => {
     await session.settled();
 
     expect(session.get().data?.user?.user_id).toBe("bob");
+    expect(ends).toEqual([]);
   });
 
   it("changes nothing and fires nothing when the revoke fails", async ({

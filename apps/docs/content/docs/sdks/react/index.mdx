@@ -198,6 +198,25 @@ It also exports account hooks, which read the signed-in user's own data for an a
 
 `useMyProfile`, `useMySessions`, `useMyPasskeys`, `useMyConsents` and `useMyAccessTokens` also return one-word actions that change the data, such as `remove(id)`. A successful action reads the data again. See [Account actions](/docs/sdks/hooks#account-actions).
 
+## Reacting to sign-in and sign-out
+
+`onSignedIn(callback)` and `onSignedOut(callback)` call your code when the user signs in or out while the page is open, and each returns the function that stops listening. Neither is called for a page that loads already signed in or signed out. When one user turns straight into another, `onSignedOut` runs first and then `onSignedIn`. The [hooks page](/docs/sdks/hooks#signing-in-and-signing-out) has the rules.
+
+```ts
+import { onSignedIn, onSignedOut } from "@zitadel/sdk-react";
+
+onSignedIn((session) => {
+  console.log(`Welcome, ${session.display ?? session.userId}`);
+});
+
+const stopListening = onSignedOut(() => {
+  window.location.assign("/login");
+});
+
+// Later, when the code that listens goes away:
+stopListening();
+```
+
 ## Protect routes
 
 `signedIn()` and `signedOut()` are route guards. Use them as the `loader` of a route in React Router.

@@ -4,7 +4,8 @@
  * It holds {@link sessionStore}, the shared and subscribable read of
  * `GET /projects/{project_id}/sessions/me` that the SDKs bind their hooks and composables to,
  * and {@link userStore}, the same read viewed as the signed-in user. Beside the reads it holds the
- * two actions, {@link signIn} and {@link signOut}.
+ * two actions, {@link signIn} and {@link signOut}, and the two subscriptions {@link onSignedIn} and
+ * {@link onSignedOut}.
  *
  * @packageDocumentation
  */
@@ -27,6 +28,12 @@ export {
   type ZitadelUserSnapshot,
 } from "./hooks/session-store.js";
 export * from "./hooks/user-store.js";
+export {
+  onSignedIn,
+  onSignedOut,
+  watchSessionTransition,
+  type ZitadelSessionTransition,
+} from "./hooks/session-callbacks.js";
 export { signIn, type ZitadelSignInOptions } from "./sign-in.js";
 export type { ZitadelLoginPageOptions } from "./sign-in-options.js";
 export { signOut, type ZitadelSignOutOptions } from "./sign-out.js";

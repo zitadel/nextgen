@@ -140,6 +140,10 @@ installed version rather than assuming.
 - **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
   SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
   not build the login URL or call the sessions API by hand. The README has the options.
+- **Reacting to a sign-in or sign-out.** Call `onSignedIn(callback)` and `onSignedOut(callback)`,
+  the plain functions the SDK exports beside `signIn()` and `signOut()`, instead of watching the
+  session in a hook. Each returns the function that stops listening. Neither is called for a page
+  that loads already signed in or signed out. The README has the details.
 - **Never read the project secret in the browser.** It belongs in the server middleware only.
 - **Import the components entry once.** A second import adds nothing, and a missing one leaves
   the elements unregistered.

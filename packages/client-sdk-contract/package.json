@@ -10,6 +10,7 @@
     "./config-helpers": "./src/config-helpers.ts",
     "./route-guards": "./src/route-guards.ts",
     "./server-render": "./src/server-render.ts",
+    "./session-callbacks": "./src/session-callbacks.ts",
     "./session-components": "./src/session-components.ts",
     "./session-components-server-render": "./src/session-components-server-render.ts",
     "./standard-attributes": "./src/standard-attributes.ts"
