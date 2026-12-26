@@ -321,6 +321,9 @@ type Invoker interface {
 	// `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 	// returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 	//
+	// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+	// publishable key with `401`. `exchangeHandoff` takes either key.
+	//
 	// The project comes from the project secret. A body `project_id` that names another project answers
 	// `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 	// newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -658,6 +661,9 @@ type Invoker interface {
 	// `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 	// returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 	//
+	// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+	// publishable key with `401`. `exchangeHandoff` takes either key.
+	//
 	// The project comes from the project secret. A body `project_id` that names another project answers
 	// `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 	// newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -874,6 +880,9 @@ type Invoker interface {
 	//    correlated with the eventual authenticated session from the start.
 	//  - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 	//
+	// The call runs on your server: it takes the project secret, and answers the publishable key with
+	// `401`.
+	//
 	// The session belongs to the project of the project secret. A `project_id` that names another project
 	// answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 	//
@@ -903,8 +912,8 @@ type Invoker interface {
 	// `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 	// on the platform project, a person signed in to it creates a team without a role there and becomes
 	// its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-	// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-	// server gives a personal team is refused with `400 team.name_invalid`.
+	// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+	// the server gives a personal team is refused with `400 team.name_invalid`.
 	//
 	// The platform's own `createTeam`: the same operation for the platform project, whose users are the
 	// people who sign in to the console and manage projects.
@@ -1120,6 +1129,9 @@ type Invoker interface {
 	//    correlated with the eventual authenticated session from the start.
 	//  - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 	//
+	// The call runs on your server: it takes the project secret, and answers the publishable key with
+	// `401`.
+	//
 	// The session belongs to the project of the project secret. A `project_id` that names another project
 	// answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 	//
@@ -1146,8 +1158,8 @@ type Invoker interface {
 	// `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 	// on the platform project, a person signed in to it creates a team without a role there and becomes
 	// its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-	// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-	// server gives a personal team is refused with `400 team.name_invalid`.
+	// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+	// the server gives a personal team is refused with `400 team.name_invalid`.
 	//
 	// POST /projects/{project_id}/teams
 	CreateTeam(ctx context.Context, request *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error)
@@ -1474,8 +1486,8 @@ type Invoker interface {
 	DeletePlatformTeamMembership(ctx context.Context, params DeletePlatformTeamMembershipParams) (DeletePlatformTeamMembershipRes, error)
 	// DeletePlatformTeamRole invokes deletePlatformTeamRole operation.
 	//
-	// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
-	// ([ADR 099] §2).
+	// Takes a member's role on a team away; they stay a member, which gives nothing on the team's
+	// projects. See [ADR 099] §2.
 	//
 	// The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
 	// role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
@@ -1828,8 +1840,7 @@ type Invoker interface {
 	// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 	// can complete the attempt.
 	//
-	// Use it to poll during long-running factor verifications, for example waiting for a federated
-	// identity provider (IdP) callback or a device flow.
+	// An attempt that a login flow opened answers `404`: the flow completes it itself.
 	//
 	// GET /projects/{project_id}/auth_attempts/{attempt_id}
 	GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (GetAuthAttemptRes, error)
@@ -2151,8 +2162,7 @@ type Invoker interface {
 	// the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 	// can complete the attempt.
 	//
-	// Use it to poll during long-running factor verifications, for example waiting for a federated
-	// identity provider (IdP) callback or a device flow.
+	// An attempt that a login flow opened answers `404`: the flow completes it itself.
 	//
 	// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
@@ -4416,7 +4426,7 @@ type Invoker interface {
 	// SetPlatformTeamRole invokes setPlatformTeamRole operation.
 	//
 	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
-	// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
+	// they held there. A role on a team holds on every project the team holds ([ADR 099] §1).
 	//
 	// The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
 	// is changed by its admins and platform admins only (`403 team.permission_denied`, reason
@@ -4631,9 +4641,8 @@ type Invoker interface {
 	// `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 	// server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 	//
-	//  - The flow state does not change, but its cookie is re-sealed like on every response, so its
-	//    ten-minute window restarts at this submission; the external sign-in and the return must complete
-	//    within it.
+	//  - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
+	//    window restarts at this submission; the external sign-in and the return must complete within it.
 	//  - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
 	//    `Path=/`, `SameSite=Lax`.
 	//  - On every host except http loopback it is `__Host-_zsso` with `Secure`.
@@ -4644,6 +4653,23 @@ type Invoker interface {
 	// reference has it filled from the project's variables. A provider the server cannot start a sign-in
 	// with, including a reference with no variable behind it, re-renders the step with
 	// `error.sso_unavailable`.
+	//
+	// A submission of another action may carry `return_target` too. The server reads it only after the
+	// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
+	// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
+	// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
+	// provider did not report an authentication during the flow.
+	//
+	//  - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
+	//    authorize request carries `max_age=0`, so the provider authenticates the user again.
+	//  - After the return the step is shown again, and the user submits the action again. A return with an
+	//    identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
+	//  - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
+	//    when the sign-in after the return is not recent either, the step is returned with
+	//    `error.unmet_authentication_requirements`.
+	//  - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
+	//    user verification, and the step is returned with `error.unmet_authentication_requirements`.
+	//  - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
 	//
 	// The release the flow started under can hold an `authentication` policy, for example with
 	// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
@@ -4713,9 +4739,8 @@ type Invoker interface {
 	// `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 	// server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 	//
-	//  - The flow state does not change, but its cookie is re-sealed like on every response, so its
-	//    ten-minute window restarts at this submission; the external sign-in and the return must complete
-	//    within it.
+	//  - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
+	//    window restarts at this submission; the external sign-in and the return must complete within it.
 	//  - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
 	//    `Path=/`, `SameSite=Lax`.
 	//  - On every host except http loopback it is `__Host-_zsso` with `Secure`.
@@ -4726,6 +4751,23 @@ type Invoker interface {
 	// reference has it filled from the project's variables. A provider the server cannot start a sign-in
 	// with, including a reference with no variable behind it, re-renders the step with
 	// `error.sso_unavailable`.
+	//
+	// A submission of another action may carry `return_target` too. The server reads it only after the
+	// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
+	// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
+	// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
+	// provider did not report an authentication during the flow.
+	//
+	//  - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
+	//    authorize request carries `max_age=0`, so the provider authenticates the user again.
+	//  - After the return the step is shown again, and the user submits the action again. A return with an
+	//    identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
+	//  - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
+	//    when the sign-in after the return is not recent either, the step is returned with
+	//    `error.unmet_authentication_requirements`.
+	//  - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
+	//    user verification, and the step is returned with `error.unmet_authentication_requirements`.
+	//  - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
 	//
 	// The release the flow started under can hold an `authentication` policy, for example with
 	// `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
@@ -6922,6 +6964,9 @@ func (c *Client) sendCompleteUserPasskeyRegistration(ctx context.Context, reques
 // `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 // returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 //
+// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+// publishable key with `401`. `exchangeHandoff` takes either key.
+//
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -8691,6 +8736,9 @@ func (c *Client) sendCreatePlatformAdmin(ctx context.Context, request *CreatePla
 // `session_id` and its `session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff`
 // returned them. The attempt's `attempt_id` in the response is the ID every later call takes.
 //
+// Make the calls up to the handoff from your server: they take only the project secret, and answer the
+// publishable key with `401`. `exchangeHandoff` takes either key.
+//
 // The project comes from the project secret. A body `project_id` that names another project answers
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
@@ -9666,6 +9714,9 @@ func (c *Client) sendCreatePlatformRelease(ctx context.Context, request *CreateR
 //     correlated with the eventual authenticated session from the start.
 //   - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 //
+// The call runs on your server: it takes the project secret, and answers the publishable key with
+// `401`.
+//
 // The session belongs to the project of the project secret. A `project_id` that names another project
 // answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 //
@@ -9805,8 +9856,8 @@ func (c *Client) sendCreatePlatformSession(ctx context.Context, request *CreateS
 // `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 // on the platform project, a person signed in to it creates a team without a role there and becomes
 // its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-// server gives a personal team is refused with `400 team.name_invalid`.
+// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+// the server gives a personal team is refused with `400 team.name_invalid`.
 //
 // The platform's own `createTeam`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -11165,6 +11216,9 @@ func (c *Client) sendCreateRoleAssignment(ctx context.Context, request *CreateRo
 //     correlated with the eventual authenticated session from the start.
 //   - Track anonymous state (bot detection, device fingerprint) that survives until authentication.
 //
+// The call runs on your server: it takes the project secret, and answers the publishable key with
+// `401`.
+//
 // The session belongs to the project of the project secret. A `project_id` that names another project
 // answers `403` with `proj.mismatch` and creates nothing: send the credential's own project.
 //
@@ -11323,8 +11377,8 @@ func (c *Client) sendCreateSession(ctx context.Context, request *CreateSessionRe
 // `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
 // on the platform project, a person signed in to it creates a team without a role there and becomes
 // its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
-// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
-// server gives a personal team is refused with `400 team.name_invalid`.
+// `team_limit`, once they are the admin of 50 teams of the platform project, and a name of the form
+// the server gives a personal team is refused with `400 team.name_invalid`.
 //
 // POST /projects/{project_id}/teams
 func (c *Client) CreateTeam(ctx context.Context, request *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error) {
@@ -13511,8 +13565,8 @@ func (c *Client) sendDeletePlatformTeamMembership(ctx context.Context, params De
 
 // DeletePlatformTeamRole invokes deletePlatformTeamRole operation.
 //
-// Takes a member's role on a team away; they stay a member, which gives nothing on the team's projects
-// ([ADR 099] §2).
+// Takes a member's role on a team away; they stay a member, which gives nothing on the team's
+// projects. See [ADR 099] §2.
 //
 // The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a member who holds no
 // role answers `204` and changes nothing. A change sends a `role_assignment.deleted` event. Taking
@@ -16220,8 +16274,7 @@ func (c *Client) sendGetApplicationRevision(ctx context.Context, params GetAppli
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// Use it to poll during long-running factor verifications, for example waiting for a federated
-// identity provider (IdP) callback or a device flow.
+// An attempt that a login flow opened answers `404`: the flow completes it itself.
 //
 // GET /projects/{project_id}/auth_attempts/{attempt_id}
 func (c *Client) GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (GetAuthAttemptRes, error) {
@@ -19957,8 +20010,7 @@ func (c *Client) sendGetPlatformApplicationRevision(ctx context.Context, params 
 // the `authentication` policy refuses the verified factors, `required_factors` names the methods that
 // can complete the attempt.
 //
-// Use it to poll during long-running factor verifications, for example waiting for a federated
-// identity provider (IdP) callback or a device flow.
+// An attempt that a login flow opened answers `404`: the flow completes it itself.
 //
 // The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -43581,7 +43633,7 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 // SetPlatformTeamRole invokes setPlatformTeamRole operation.
 //
 // Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
-// they held there ([ADR 099] §1). A role on a team holds on every project the team holds.
+// they held there. A role on a team holds on every project the team holds ([ADR 099] §1).
 //
 // The caller needs the `admin` role on the team, or is a platform admin. A team that holds a project
 // is changed by its admins and platform admins only (`403 team.permission_denied`, reason
@@ -44617,9 +44669,8 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
-//     ten-minute window restarts at this submission; the external sign-in and the return must complete
-//     within it.
+//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
+//     window restarts at this submission; the external sign-in and the return must complete within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
 //     `Path=/`, `SameSite=Lax`.
 //   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
@@ -44630,6 +44681,23 @@ func (c *Client) sendSetVariables(ctx context.Context, request UpdateVariablesRe
 // reference has it filled from the project's variables. A provider the server cannot start a sign-in
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
+//
+// A submission of another action may carry `return_target` too. The server reads it only after the
+// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
+// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
+// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
+// provider did not report an authentication during the flow.
+//
+//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
+//     authorize request carries `max_age=0`, so the provider authenticates the user again.
+//   - After the return the step is shown again, and the user submits the action again. A return with an
+//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
+//   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
+//     when the sign-in after the return is not recent either, the step is returned with
+//     `error.unmet_authentication_requirements`.
+//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
+//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
+//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
 //
 // The release the flow started under can hold an `authentication` policy, for example with
 // `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that
@@ -44843,9 +44911,8 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 // `{action: "sso", sso_provider_id, return_target}` on a step that offers `sso_providers` returns the
 // server-emitted `sso-redirect` step, whose `redirect_url` the frontend navigates to.
 //
-//   - The flow state does not change, but its cookie is re-sealed like on every response, so its
-//     ten-minute window restarts at this submission; the external sign-in and the return must complete
-//     within it.
+//   - The flow stays on its step, but its cookie is re-sealed like on every response, so its ten-minute
+//     window restarts at this submission; the external sign-in and the return must complete within it.
 //   - A second `Set-Cookie` line carries the browser-binding cookie the callback checks: `HttpOnly`,
 //     `Path=/`, `SameSite=Lax`.
 //   - On every host except http loopback it is `__Host-_zsso` with `Secure`.
@@ -44856,6 +44923,23 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 // reference has it filled from the project's variables. A provider the server cannot start a sign-in
 // with, including a reference with no variable behind it, re-renders the step with
 // `error.sso_unavailable`.
+//
+// A submission of another action may carry `return_target` too. The server reads it only after the
+// flow sent the user to a provider, and ignores one that does not parse or is not on the request's
+// `Origin`. It uses it when the action needs the user's external sign-in to be recent: a passkey
+// enrollment by a user without a passkey whose only sign-in in the flow is an external one, where the
+// provider did not report an authentication during the flow.
+//
+//   - The response is the `sso-redirect` step for the provider of the user's external sign-in. The
+//     authorize request carries `max_age=0`, so the provider authenticates the user again.
+//   - After the return the step is shown again, and the user submits the action again. A return with an
+//     identity that is not linked to the user shows that step with `error.sso_account_mismatch`.
+//   - Without a `return_target` the server can use, in a flow that sent the user to no provider, or
+//     when the sign-in after the return is not recent either, the step is returned with
+//     `error.unmet_authentication_requirements`.
+//   - A user who has a passkey is not sent to the provider. The enrollment needs a passkey check with
+//     user verification, and the step is returned with `error.unmet_authentication_requirements`.
+//   - A provider the server cannot start a sign-in with returns the step with `error.sso_unavailable`.
 //
 // The release the flow started under can hold an `authentication` policy, for example with
 // `mfa_enforced`. When an action would complete the flow and the verified checks do not meet that

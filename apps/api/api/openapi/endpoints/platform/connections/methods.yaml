@@ -2,6 +2,7 @@
 post:
   operationId: publishPlatformConnection
   x-zitadel-availability: platform
+  x-zitadel-asks: true
   summary: Publish a connection on the platform
   description: |
     Creates or revises a connection, an external sign-in such as
@@ -297,6 +298,8 @@ post:
       $ref: ../../connections/errors/publishConnection-not-found.yaml
     '409':
       $ref: ../../connections/errors/publishConnection-conflict.yaml
+    '413':
+      $ref: ../../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

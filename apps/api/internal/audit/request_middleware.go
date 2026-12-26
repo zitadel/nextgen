@@ -23,6 +23,9 @@ const (
 	// maxEventMCPClientBytes bounds each of the clientInfo fields and the
 	// revision an MCP client sends, which it chooses.
 	maxEventMCPClientBytes = 256
+	// maxEventTargetProjectBytes bounds the project a path or query names. A
+	// platform admin may ask for one that does not exist.
+	maxEventTargetProjectBytes = 256
 )
 
 type statusCapturingWriter struct {
@@ -116,8 +119,9 @@ func WithRequestEventMiddleware(buf *RequestBuffer, next http.Handler) http.Hand
 		ev.OperationID, ev.StatusClass = request.Indexed()
 		invokedBy := middleware.InvokedByFromContext(r.Context())
 		mcp := mcpFromRequest(r)
-		if c := clientFromRequest(r); c != nil || traceID != "" || invokedBy != "" || mcp != nil {
-			if meta, err := withObserved(ev.Metadata, c, traceID, invokedBy, mcp); err == nil {
+		target := boundHeader(targetProjectFromContext(r.Context()), maxEventTargetProjectBytes)
+		if c := clientFromRequest(r); c != nil || traceID != "" || invokedBy != "" || mcp != nil || target != "" {
+			if meta, err := withObserved(ev.Metadata, c, traceID, invokedBy, mcp, target); err == nil {
 				ev.Metadata = meta
 			}
 		}
@@ -135,9 +139,9 @@ func isAPIMount(pattern string) bool {
 }
 
 // withObserved merges what the middleware observed of the request, its
-// requestor context, its trace and what invoked it, into the
-// metadata FromContext wrote, so every metadata field has one writer.
-func withObserved(raw json.RawMessage, client *domain.EventClientMetadata, traceID, invokedBy string, mcp *domain.EventMCPMetadata) (json.RawMessage, error) {
+// requestor context, its trace, what invoked it and the project it acted on,
+// into the metadata FromContext wrote, so every metadata field has one writer.
+func withObserved(raw json.RawMessage, client *domain.EventClientMetadata, traceID, invokedBy string, mcp *domain.EventMCPMetadata, targetProjectID string) (json.RawMessage, error) {
 	var meta domain.EventMetadata
 	if err := json.Unmarshal(raw, &meta); err != nil {
 		return nil, err
@@ -146,6 +150,7 @@ func withObserved(raw json.RawMessage, client *domain.EventClientMetadata, trace
 	meta.TraceID = traceID
 	meta.InvokedBy = invokedBy
 	meta.MCP = mcp
+	meta.TargetProjectID = targetProjectID
 	return events.MarshalPayload(meta)
 }
 

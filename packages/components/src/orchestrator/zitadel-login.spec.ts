@@ -2594,6 +2594,10 @@ describe("<zitadel-login> against the typed Flow API", () => {
         // Asking for the ceremony creates nobody, so it carries no proof.
         const asked = signupSubmits().find((r) => r.body.action === "passkey_register");
         expect(asked?.body.gate_proofs).toBeUndefined();
+        // The engine may send the user to their provider before the ceremony.
+        expect(new URL(asked?.body.return_target ?? "").searchParams.get("flow")).toBe(
+          asked?.flowId,
+        );
         // The check is done while the ceremony runs, before any passkey exists.
         await waitFor(() => (proofReady(element) ? true : null));
         const gets = stepGets();
@@ -2611,6 +2615,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
           challenge_response: { method: "passkey_register" },
           gate_proofs: { signup_pow: expect.any(String) },
         });
+        expect(attestation.body.return_target).toBeUndefined();
         await completed;
         // Nothing stands between the ceremony and the attestation that can fail.
         expect(stepGets()).toBe(gets);
@@ -2618,6 +2623,36 @@ describe("<zitadel-login> against the typed Flow API", () => {
       } finally {
         webauthn.restore();
         clearPasskey();
+      }
+    });
+
+    // The engine starts a passkey registration by the action's kind, whatever
+    // the flow definition calls it.
+    it.each([
+      ["sends the return target with an action of the passkey registration kind", 0, true],
+      ["sends a return target at the field's limit", 2048, true],
+      ["leaves out a return target over the field's limit", 2049, false],
+    ])("%s", async (_name, length, sent) => {
+      const { href } = window.location;
+      const unpadded = new URL("/login?next=&flow=flow_mock", href).href.length;
+      const query = length ? `?next=${"a".repeat(length - unpadded)}` : "";
+      window.history.replaceState(null, "", `/login${query}`);
+      try {
+        const element = await mount(host);
+        const wired = internals(element);
+        const step = {
+          ...wired.response.step,
+          actions: [{ name: "setup", kind: "passkey_register" as const, text_key: "setup" }],
+        };
+        await wired.applyResponse({ ...wired.response, step });
+
+        submit(element, "setup");
+        const asked = await waitFor(() => signupSubmits().find((r) => r.body.action === "setup"));
+
+        expect(asked.body.return_target !== undefined).toBe(sent);
+        if (sent && length) expect(asked.body.return_target).toHaveLength(length);
+      } finally {
+        window.history.replaceState(null, "", href);
       }
     });
 
@@ -3706,6 +3741,41 @@ describe("<zitadel-login preview-state>", () => {
 
     expect(element.shadowRoot?.querySelector("zl-passkey")).toBeNull();
     expect(attempts).toHaveLength(0);
+  });
+
+  it("follows no link, not even one that an atom renders", async () => {
+    applyBranding({
+      liquid_template:
+        '<zl-card><a href="#help"><b>Help</b></a><zl-pill href="#help">Help</zl-pill></zl-card>',
+    });
+    const element = await mountPreview("default");
+    /** Clicks both links and tells which of them the element keeps the browser from following. */
+    const stopped = (click: "click" | "auxclick"): (boolean | undefined)[] => {
+      const root = element.shadowRoot;
+      return [
+        root?.querySelector("a b"),
+        root?.querySelector("zl-pill")?.shadowRoot?.querySelector("a"),
+      ].map((link) => {
+        let prevented: boolean | undefined;
+        const read = (event: Event) => {
+          prevented = event.defaultPrevented;
+          event.preventDefault();
+        };
+        document.addEventListener(click, read, { once: true });
+        link?.dispatchEvent(
+          new MouseEvent(click, { bubbles: true, cancelable: true, composed: true }),
+        );
+        return prevented;
+      });
+    };
+
+    expect(stopped("click")).toEqual([true, true]);
+    expect(stopped("auxclick")).toEqual([true, true]);
+
+    element.previewState = "";
+    await element.updateComplete;
+    expect(stopped("click")).toEqual([false, false]);
+    expect(stopped("auxclick")).toEqual([false, false]);
   });
 
   it("takes no history entry for a served step that can go back", async () => {

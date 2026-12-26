@@ -14,6 +14,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -29,7 +30,7 @@ const maxDeploymentIDLength = 64
 type RefreshStore interface {
 	Open(ctx context.Context, projectID, sealed string) (*domain.RefreshToken, error)
 	Refresh(ctx context.Context, input service.RefreshInput) (service.IssuedTokens, error)
-	Revoke(ctx context.Context, token *domain.RefreshToken) error
+	Revoke(ctx context.Context, token *domain.RefreshToken, reason string) error
 }
 
 // VerifyClient finds the client of a token request and authenticates it: a
@@ -130,6 +131,17 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	}
 	doc, err := s.tokenClientDocument(ctx, projectID, deploymentID, r.Data.ClientID, r.Data.ClientSecret, refused)
 	if err != nil {
+		// ADR 082 (amendment of 2026-12-03): the grant ends with the refusal,
+		// so a client that is admitted again asks the person again.
+		if grantType == oidc.GrantTypeRefreshToken && refreshing != nil && refreshing.ClientID == r.Data.ClientID && shutOut(r.Data.ClientID, err) {
+			// The request changes the project's data, so its request.api is
+			// written to the project, as an authenticated client's is.
+			audit.BindPublicRequest(ctx, projectID, "", "")
+			audit.BindPublicClient(ctx, r.Data.ClientID)
+			if err := s.endGrant(ctx, refreshing, domain.AuthTokenRevokedReasonClientNotAdmitted); err != nil {
+				return nil, err
+			}
+		}
 		return nil, err
 	}
 	c := newClient(r.Data.ClientID, doc)
@@ -141,6 +153,15 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	audit.BindPublicClient(ctx, r.Data.ClientID)
 	c.refreshing = refreshing
 	return c, nil
+}
+
+// shutOut reports whether err says the project does not admit a client with
+// a metadata document. A document that is gone, broken or cannot be fetched
+// may return, and a client of an application that the release does not serve
+// may be served by the next one: both are refused and keep their grants.
+func shutOut(clientID string, err error) bool {
+	return domain.IsClientDocumentID(clientID) &&
+		(errors.Is(err, domain.ErrClientDocumentNotAdmitted()) || errors.Is(err, domain.ErrApplicationClientNotFound()))
 }
 
 // tokenClientDocument resolves the client of a token request once. Without
@@ -324,6 +345,10 @@ func (s opServer) resourceFor(c *client, requested string) string {
 func (s opServer) CodeExchange(ctx context.Context, r *op.ClientRequest[oidc.AccessTokenRequest]) (_ *op.Response, err error) {
 	defer func() { keepError(ctx, err) }()
 	c := r.Client.(*client)
+	key, err := s.provenKey(ctx, r.Header, c.projectID, c.projectID == domain.PlatformProjectID, c.public)
+	if err != nil {
+		return nil, err
+	}
 	tokens, err := s.authRequests.RedeemCode(ctx, service.RedeemCodeInput{
 		ProjectID:    c.projectID,
 		ClientID:     c.id,
@@ -333,11 +358,12 @@ func (s opServer) CodeExchange(ctx context.Context, r *op.ClientRequest[oidc.Acc
 		// Read as the authorization request's was, which only the platform
 		// project's issuer narrows.
 		Resource: s.resourceFor(c, r.Form.Get("resource")),
+		Key:      key,
 	})
 	if err != nil {
 		return nil, codeError(err)
 	}
-	return tokenResponse(tokens), nil
+	return tokenResponse(tokens, key), nil
 }
 
 // RefreshToken answers a refresh token with a new access token and the
@@ -360,24 +386,33 @@ func (s opServer) RefreshToken(ctx context.Context, r *op.ClientRequest[oidc.Ref
 	if err != nil {
 		return nil, err
 	}
+	key, err := s.provenKey(ctx, r.Header, c.projectID, c.projectID == domain.PlatformProjectID, c.public)
+	if err != nil {
+		return nil, err
+	}
 	tokens, err := s.refreshTokens.Refresh(ctx, service.RefreshInput{
 		Token:     token,
 		ClientID:  c.id,
 		Defined:   defined,
 		Requested: r.Data.Scopes,
+		Key:       key,
 	})
 	if err != nil {
 		return nil, refreshError(err)
 	}
-	return tokenResponse(tokens), nil
+	return tokenResponse(tokens, key), nil
 }
 
 // tokenResponse is the answer of the token endpoint to a grant (RFC 6749
-// §5.1).
-func tokenResponse(tokens service.IssuedTokens) *op.Response {
+// §5.1), whose tokens are bound to key.
+func tokenResponse(tokens service.IssuedTokens, key service.KeyBinding) *op.Response {
+	tokenType := oidc.BearerToken
+	if key.Thumbprint != "" {
+		tokenType = dpop.Scheme
+	}
 	response := op.NewResponse(&oidc.AccessTokenResponse{
 		AccessToken: tokens.AccessToken.Reveal(),
-		TokenType:   oidc.BearerToken,
+		TokenType:   tokenType,
 		// Whole seconds, rounded down, so a client never holds the token
 		// longer than its session.
 		ExpiresIn:    uint64(tokens.ExpiresIn / time.Second),
@@ -397,6 +432,8 @@ func refreshError(err error) error {
 	switch {
 	case errors.Is(err, domain.ErrRefreshTokenInvalid()):
 		return oidc.ErrInvalidGrant().WithDescription("the refresh token is invalid, expired or already used").WithParent(err)
+	case errors.Is(err, service.ErrRefreshTokenKeyNotProven):
+		return oidc.ErrInvalidGrant().WithDescription("the refresh token is bound to a key: send a DPoP proof of that key").WithParent(err)
 	case errors.Is(err, domain.ErrRefreshScopeNotGranted()):
 		return oidc.ErrInvalidScope().WithDescription("a requested scope was not granted").WithParent(err)
 	case errors.Is(err, domain.ErrUnavailable()):

@@ -177,6 +177,13 @@ func ErrRequestMethodNotAllowed() Error {
 	return newError("req.method_not_allowed", "The operations at this path do not accept this method.", nil, nil)
 }
 
+// ErrRequestTooLarge is the answer to a request whose body is longer than the
+// server reads. Every operation that takes a body can answer it, so the API
+// reference names it once and no operation lists it.
+func ErrRequestTooLarge() Error {
+	return newError("req.too_large", "The body of the request is too large.", nil, nil)
+}
+
 // serverFaultCodes are the codes that mean the server, or a system it depends
 // on, failed to do its part, rather than the client asking for something it
 // cannot have. A code that can also be caused by client input, such as an

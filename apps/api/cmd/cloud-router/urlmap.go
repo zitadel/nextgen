@@ -11,10 +11,9 @@ import (
 
 // The urlmap command turns vercel.json's top-level rules into the rules of a
 // Google Cloud load balancer's URL map, for a deployment where each service
-// runs as a Cloud Run service of its own behind the load balancer (staging
-// and production, deploy/cloud/base/lb.tf) instead of behind this router. It reads
-// the file with the router's own rules, so the two can't route apart, and
-// main_test.go checks every route against the router.
+// runs as a Cloud Run service of its own behind the load balancer instead of
+// behind this router. It reads the file with the router's own rules, so the
+// two can't route apart, and urlmap_test.go checks routes against the router.
 //
 // A URL map has no path-to-regexp. Each source becomes full-path, prefix or
 // path-template matches: a parameter that lists literal alternatives, such as

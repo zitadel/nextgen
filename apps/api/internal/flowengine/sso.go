@@ -49,6 +49,12 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 		ResolvedCheckID: state.SSOResolvedCheckID,
 	}
 	parked, err := r.ssoIdentities.LoadParked(ctx, loadInput)
+	if state.SSOReauth && parked != nil && errors.Is(err, domain.ErrFlowSSOUserSchemaMismatch()) {
+		// On the trip the engine sent the flow's user on, an account of a
+		// user of another schema is the wrong account, as any other user's
+		// is: the identity has no link, so the step shows the mismatch.
+		err = nil
+	}
 	if err != nil {
 		return StepResult{}, false, fmt.Errorf("flow state machine: load parked sso identity: %w", err)
 	}
@@ -128,6 +134,12 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 		result, err := r.renderStepError(pc, resolvedFields, domain.FlowStepFailed(parked.ErrorKey, nil))
 		return result, true, err
 	}
+	// The trip the engine sent the flow's user on proves that user only: an
+	// identity linked to another user, or to none, binds and creates nothing.
+	if state.SSOReauth && (parked.Link == nil || parked.Link.UserID != state.CollectedData.UserID) {
+		result, err := r.renderStepError(pc, resolvedFields, domain.FlowStepFailed(StepErrorSSOAccountMismatch, nil))
+		return result, true, err
+	}
 	if parked.Link == nil && parked.CreationDisabled {
 		// The identity has no account and will not get one. The row stays
 		// parked, so a failed render or seal re-runs this branch and shows the
@@ -169,8 +181,10 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 
 	// The bind cannot be undone, so it runs only when the outcome can route:
 	// a stored definition is validated only on write. Otherwise the step
-	// shows the provider as unavailable, and the row stays parked.
-	if !ssoAuthenticatedRoutes(currentStep) {
+	// shows the provider as unavailable, and the row stays parked. The return
+	// of the trip the engine sent the flow's user on takes no route: it is
+	// that user's new sign-in, and the step shows again.
+	if !state.SSOReauth && !ssoAuthenticatedRoutes(currentStep) {
 		result, err := r.renderStepError(pc, resolvedFields, domain.FlowStepFailed(StepErrorSSOUnavailable, nil))
 		return result, true, err
 	}
@@ -181,12 +195,27 @@ func (r *Runtime) resolveSSOIdentity(ctx context.Context, def *domain.FlowDefini
 		UserID:       parked.Link.UserID,
 		ConnectionID: parked.ConnectionID,
 		LinkID:       parked.Link.LinkID,
+		AuthTime:     parked.AuthTime,
 	})
+	if state.SSOReauth && errors.Is(err, domain.ErrSSOStateInvalid()) {
+		// A concurrent render bound this sign-in, or a new trip replaced it.
+		// There is no handoff to retry: the step shows.
+		return StepResult{}, false, nil
+	}
 	if errors.Is(err, domain.ErrSSOStateInvalid()) {
 		return r.resolveStaleSSOBind(pc, resolvedFields, loadInput)
 	}
 	if err != nil {
 		return StepResult{}, false, fmt.Errorf("flow state machine: bind sso identity: %w", err)
+	}
+	if state.SSOReauth {
+		state.SSOProviderID, state.SSOTripProviderID, state.SSOReauth = "", "", false
+		step, err := r.renderStep(ctx, def, state)
+		if err != nil {
+			return StepResult{}, false, err
+		}
+		state.IssuedAt = r.now()
+		return StepResult{State: state, Step: step}, true, nil
 	}
 	return r.retrySSOHandoff(pc, resolvedFields, parked.Link.UserID, false)
 }
@@ -217,7 +246,7 @@ func (r *Runtime) provisionSSOIdentity(ctx context.Context, state *State, step *
 	if ssoBoundUser(state, parked) != "" {
 		return "", domain.ErrFlowRestartRequired()
 	}
-	if ssoVerifiedClaimRejected(schema, parked.Verified, claims) {
+	if ssoVerifiedClaimRejected(domain.NewAttributeCheck(), schema, parked.Verified, claims) {
 		return "", errSSOClaimRejected
 	}
 	if !ssoClaimsComplete(schema, parked, claims, uniqueClaims) {
@@ -243,6 +272,7 @@ func (r *Runtime) provisionSSOIdentity(ctx context.Context, state *State, step *
 		ConnectionID:  parked.ConnectionID,
 		Subject:       parked.Subject,
 		Attributes:    attributes,
+		AuthTime:      parked.AuthTime,
 	})
 	if errors.Is(err, domain.ErrUserAlreadyExists()) {
 		// Another flow took a unique value since the probe (a request on this
@@ -282,7 +312,7 @@ func ssoBoundUser(state *State, parked *SSOParkedIdentity) string {
 // does not define are left out. An object with no shown field below it must
 // also satisfy its own property, so an optional object the provider sent
 // incomplete is left out instead of blocking the creation.
-func ssoHiddenClaim(prop domain.SchemaReader, path domain.AttributeKey, value any, fields []domain.FlowField) (any, bool) {
+func ssoHiddenClaim(check *domain.AttributeCheck, prop domain.SchemaReader, path domain.AttributeKey, value any, fields []domain.FlowField) (any, bool) {
 	var shown, below bool
 	for _, f := range fields {
 		shown = shown || f.Name == string(path)
@@ -295,7 +325,7 @@ func ssoHiddenClaim(prop domain.SchemaReader, path domain.AttributeKey, value an
 	if !ok || !prop.HasProperties() {
 		// A shown field below a value that is no object: the claim does not
 		// have the shape the step collects.
-		if below || prop.Schema.ValidateWithOpts(value, domain.AttributeValidation) != nil {
+		if below || check.Validate(prop.Schema, value) != nil {
 			return nil, false
 		}
 		return value, true
@@ -306,11 +336,11 @@ func ssoHiddenClaim(prop domain.SchemaReader, path domain.AttributeKey, value an
 		if !ok {
 			continue
 		}
-		if v, ok := ssoHiddenClaim(sub, path.AppendNode(key), v, fields); ok {
+		if v, ok := ssoHiddenClaim(check, sub, path.AppendNode(key), v, fields); ok {
 			kept[key] = v
 		}
 	}
-	if len(kept) == 0 || (!below && prop.Schema.ValidateWithOpts(kept, domain.AttributeValidation) != nil) {
+	if len(kept) == 0 || (!below && check.Validate(prop.Schema, kept) != nil) {
 		return nil, false
 	}
 	return kept, true
@@ -336,12 +366,12 @@ func mergeSSOClaim(collected, kept any) any {
 // fails its own property. A leaf is unique by its own x-unique, as the
 // unique claims read it ([domain.CreateAttributes]). Keys the schema does not define are
 // skipped: the collection step leaves them out.
-func ssoVerifiedClaimRejected(schema *jsonschema.Schema, verified map[string]bool, claims map[string]any) bool {
+func ssoVerifiedClaimRejected(check *domain.AttributeCheck, schema *jsonschema.Schema, verified map[string]bool, claims map[string]any) bool {
 	var rejected func(prop domain.SchemaReader, value any) bool
 	rejected = func(prop domain.SchemaReader, value any) bool {
 		object, ok := value.(map[string]any)
 		if !ok {
-			return domain.DeriveUnique(prop) != domain.AttributeUniquenessUnspecified && prop.Schema.ValidateWithOpts(value, domain.AttributeValidation) != nil
+			return domain.DeriveUnique(prop) != domain.AttributeUniquenessUnspecified && check.Validate(prop.Schema, value) != nil
 		}
 		for key, v := range object {
 			if sub, ok := prop.Property(key); ok && rejected(sub, v) {
@@ -577,6 +607,8 @@ func (r *Runtime) retrySSOHandoff(pc *processCtx, resolvedFields domain.FlowReso
 		return result, true, err
 	}
 	recordResolvedUser(pc.state, userID)
+	// The sign-in of the last trip is the one bound to that user.
+	pc.state.SSOProviderID = pc.state.SSOTripProviderID
 	result, err := r.routeOutcome(pc, resolvedFields, outcome, irreversible || routeIrreversible)
 	if errors.Is(err, domain.ErrAuthAttemptAlreadyHandedOff()) {
 		// A concurrent retry won the handoff. A handed-off attempt restarts
@@ -630,8 +662,8 @@ func userAlreadyExistsRoutes(step *domain.FlowDefinitionStep) bool {
 }
 
 // processSSO starts an external sign-in with a provider the step offers
-// and emits the redirect step. The flow state is left as it is: the user
-// is still on this step until the resolution after the callback routes it.
+// and emits the redirect step. The user is still on this step until the
+// resolution after the callback routes it.
 // IssuedAt is refreshed like on every submit, so the flow cookie's
 // window restarts at this submission.
 func (r *Runtime) processSSO(pc *processCtx) (StepResult, error) {
@@ -645,20 +677,28 @@ func (r *Runtime) processSSO(pc *processCtx) (StepResult, error) {
 	if in.SSOReturn == nil {
 		return StepResult{}, fmt.Errorf("%w: sso return params missing", domain.ErrFlowIntegrity())
 	}
+	return r.redirectToSSOProvider(pc, in.SSOProvider.ID, *in.SSOReturn, false)
+}
+
+// redirectToSSOProvider issues the redirect to the provider slug names and
+// emits the redirect step. A reauth trip is the engine's, for the flow's user
+// to sign in again: the provider is sent max_age=0.
+func (r *Runtime) redirectToSSOProvider(pc *processCtx, slug string, ssoReturn domain.FlowSSOReturn, reauth bool) (StepResult, error) {
 	// Leaving for the provider abandons any pending ceremony; without this
 	// the stale challenge re-attaches on the next render (the mismatch
 	// cleanup in [takeInputs] never runs on this path).
 	pc.state.ClearPendingChallenge()
 	out, err := r.ssoRedirects.Issue(pc.ctx, IssueSSORedirectInput{
-		ProjectID:     pc.state.ProjectID,
-		AttemptID:     pc.state.AuthAttemptID,
-		ProviderSlug:  in.SSOProvider.ID,
-		FlowSSOReturn: *in.SSOReturn,
+		ProjectID:      pc.state.ProjectID,
+		AttemptID:      pc.state.AuthAttemptID,
+		ProviderSlug:   slug,
+		FlowSSOReturn:  ssoReturn,
+		Reauthenticate: reauth,
 	})
 	switch {
 	case errors.Is(err, domain.ErrIDPConnectionNotFound()):
 		// The render dropped the slug, so the client never offered it.
-		return StepResult{}, fmt.Errorf("%w: sso provider %q on step %q has no connection", domain.ErrFlowInvalidAction(), in.SSOProvider.ID, pc.currentStep.Name)
+		return StepResult{}, fmt.Errorf("%w: sso provider %q on step %q has no connection", domain.ErrFlowInvalidAction(), slug, pc.currentStep.Name)
 	case errors.Is(err, domain.ErrFlowSSOUnavailable(nil)):
 		resolved, resolveErr := r.resolveInputs(pc)
 		if resolveErr != nil {
@@ -668,6 +708,7 @@ func (r *Runtime) processSSO(pc *processCtx) (StepResult, error) {
 	case err != nil:
 		return StepResult{}, err
 	}
+	pc.state.SSOTripProviderID, pc.state.SSOReauth = slug, reauth
 	pc.state.IssuedAt = r.now()
 	return StepResult{
 		State: pc.state,
@@ -732,17 +773,18 @@ func (createUserWithSSOHandler) run(r *Runtime, pc *processCtx, resolved domain.
 		attributes = map[string]any{}
 	}
 	root := domain.NewSchemaReader(schema)
+	check := domain.NewAttributeCheck()
 	for name, value := range claims {
 		prop, _ := root.Property(name)
-		if kept, ok := ssoHiddenClaim(prop, domain.AttributeKey(name), value, resolved.Fields); ok {
+		if kept, ok := ssoHiddenClaim(check, prop, domain.AttributeKey(name), value, resolved.Fields); ok {
 			attributes[name] = mergeSSOClaim(attributes[name], kept)
 		}
 	}
 
-	// The callback refuses such a claim before the step; the schema may have
-	// changed since.
-	if ssoVerifiedClaimRejected(schema, collected.Verified, claims) {
-		return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorSSOUserCannotBeCreated, nil))
+	// The callback refuses a rejected claim before the step; the schema may have
+	// changed since. A check that ended left out claims it knows nothing about.
+	if ssoVerifiedClaimRejected(check, schema, collected.Verified, claims) || check.Err() != nil {
+		return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorSSOUserCannotBeCreated, check.Err()))
 	}
 	// A shown unique leaf of a verified claim must keep the claimed value. The
 	// step prefills only strings, so any value typed for a number claim is
@@ -801,6 +843,7 @@ func (createUserWithSSOHandler) run(r *Runtime, pc *processCtx, resolved domain.
 		ConnectionID:  collected.ConnectionID,
 		Subject:       collected.Subject,
 		Attributes:    attributes,
+		AuthTime:      collected.AuthTime,
 		Password:      state.CollectedData.AuthMethods[domain.AuthMethodPassword],
 	})
 	switch {

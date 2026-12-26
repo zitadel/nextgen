@@ -295,13 +295,18 @@ func (PasskeyChallenge) ChallengeCheckType() domain.AuthCheckType { return domai
 //
 // UserSchemaURL is the user schema revision of the flow that asks; empty
 // outside a flow.
+//
+// SSOReauthFollows: the caller sends the user to the provider again on a
+// refusal for an external sign-in that is not recent, so that refusal writes
+// no event.
 type PasskeyRegistrationChallenge struct {
-	UserID        string
-	Username      string
-	DisplayName   string
-	UserSchemaURL string
-	RPID          string
-	RPOrigins     []url.URL
+	UserID           string
+	Username         string
+	DisplayName      string
+	UserSchemaURL    string
+	RPID             string
+	RPOrigins        []url.URL
+	SSOReauthFollows bool
 }
 
 func (PasskeyRegistrationChallenge) ChallengeCheckType() domain.AuthCheckType {
@@ -1120,7 +1125,7 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge(typ.UserID, len(passkeys) > 0)
 		if err != nil {
 			if ok {
-				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err)
+				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err, typ.SSOReauthFollows)
 			}
 			return nil, err
 		}
@@ -1238,9 +1243,9 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		}
 		// Verifying with the project's hasher moves an outdated hash to the
 		// project's method. When the policy no longer resolves, the default
-		// verifies instead. Verifiers ignore the limits, so users of a policy
-		// refused for its cost can still sign in. A hash whose algorithm was
-		// removed from the verifiers stays unreadable, as it is for any project.
+		// verifies instead: it reads what the project's hasher would. A hash
+		// above the limits, or whose algorithm was removed from the verifiers,
+		// stays unreadable, as it is for any project.
 		// The default's method is not the project's, so it computes no rehash.
 		hasher, resolveErr := s.hashers.HasherForProject(ctx, attempt.ProjectID)
 		var verifier crypto.RehashingVerifier = hasher
@@ -1271,6 +1276,14 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 				slog.Any("error", verifyErr),
 			)
 		case errors.Is(verifyErr, domain.ErrUserPasswordInvalid()):
+			if errors.Is(verifyErr, crypto.ErrBoundsError) {
+				// Answered like a wrong password, so only the log tells.
+				getLoggingContext(ctx, "auth_attempt").WarnContext(ctx, "the stored password hash is above password_hasher.limits, so it was not checked",
+					slog.String("project_id", password.ProjectID),
+					slog.String("user_id", password.UserID),
+					slog.Any("error", verifyErr),
+				)
+			}
 			return passwordChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(verifyErr)
 		case errors.Is(verifyErr, domain.ErrUserPasswordHashingBusy()):
 			// The check never ran: no failed check, as for a fault above, or
@@ -1376,7 +1389,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		registrationChallenge, err := attempt.PreparePasskeyRegistrationVerification(challengeID, userHasPasskey)
 		if err != nil {
 			if ok {
-				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err)
+				s.recordPasskeyEnrollmentRefusal(ctx, attempt, pinned.UserID, err, false)
 			}
 			return nil, nil, nil, err
 		}
@@ -1476,14 +1489,18 @@ func (s *authAttemptService) recordProofFailure(ctx context.Context, attempt *do
 // A flow's attempt records each reason once: a visitor who resubmits
 // passkey_register would otherwise write an event, and send a webhook, on
 // every click. The events of one flow are a range of their own index.
-func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context, attempt *domain.AuthAttempt, userID string, err error) {
+//
+// With ssoReauthFollows the caller sends the user to the provider again when
+// the external sign-in is not recent. That refusal is a step of an enrollment
+// that can still succeed, so it writes no event.
+func (s *authAttemptService) recordPasskeyEnrollmentRefusal(ctx context.Context, attempt *domain.AuthAttempt, userID string, err error, ssoReauthFollows bool) {
 	refusal, ok := errors.AsType[domain.Error](err)
 	if !ok || !errors.Is(err, domain.ErrAuthAttemptUnmetAuthenticationRequirements()) {
 		return
 	}
 	details, _ := refusal.Details.(map[string]any)
 	reason, _ := details["reason"].(string)
-	if reason == "" {
+	if reason == "" || ssoReauthFollows && reason == domain.PasskeyEnrollmentRefusedExternalSignInNotRecent {
 		return
 	}
 	stmts := s.stmts.Statements()

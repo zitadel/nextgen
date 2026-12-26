@@ -77,6 +77,19 @@ password_hasher:
     # To keep bcrypt as the hashing algorithm instead:
     # algorithm: bcrypt
     # cost: 10
+  # What a project may choose for its own passwords, and what a stored or
+  # imported hash may cost: by default up to about a second of one CPU and
+  # 128 MiB. The hasher above has to stay within the maximums, and a password
+  # whose hash is above one no longer signs in. A limit that is not set keeps its
+  # default.
+  # limits:
+  #   argon2: {max_time: 4, max_memory: 131072, max_threads: 16} # memory in KiB
+  #   bcrypt: {max_cost: 14}
+  #   scrypt: {max_ln: 17}
+  #   pbkdf2: {max_rounds: 1500000}
+  #   sha2: {max_sha256_rounds: 656000, max_sha512_rounds: 656000}
+  #   phpass: {max_rounds: 20} # powers of two
+  #   drupal7: {max_iterations: 500000}
   # How much hashing runs at once in each server process. A hash is the one
   # request that is expensive by design, so a burst of sign-ins is bounded
   # here instead of by the container's memory limit; every replica or
@@ -107,15 +120,18 @@ schema:
   # published under (https://nextgen.com/api/schemas included) keeps
   # resolving, whichever one is configured here.
   builtin_public_base: https://zitadel.com/schemas/v1
-  # Bounds one whole schema ingest by URL, every $ref fetch included.
-  # Per-request limits live under httpclient.
+  # Bounds all the fetches of one request that publishes schemas or builds a
+  # release, every $ref included. The limits of one fetch live under
+  # httpclient. A schema and every document it refers to may be at most 50
+  # documents and 256 KiB together, whatever httpclient.max_body_size allows
+  # for one of them.
   resolve_timeout: 30s
 
 # Egress policy for outbound fetches of user-supplied URLs (schema ingest by
 # URL today). See the egress-policy ADR. Env: NEXTGEN_HTTPCLIENT_<KEY>, lists
 # comma separated.
 httpclient:
-  # Per-request timeout; schema.resolve_timeout caps the whole ingest.
+  # The timeout of one fetch; schema.resolve_timeout caps all of a request's.
   timeout: 10s
   # Response bodies larger than this are rejected, not truncated.
   max_body_size: 1048576 # 1 MiB
@@ -126,9 +142,10 @@ httpclient:
   allow_https_downgrade: false
   # Entries are hostnames (exact match), IPs, or CIDR ranges. Setting this
   # key REPLACES the built-in default list (localhost, loopback, private,
-  # link-local/cloud-metadata, carrier-grade NAT, benchmark and unspecified
-  # ranges, IPv4 and IPv6, plus the deprecated 6to4/Teredo and local-use
-  # NAT64 transition prefixes) — prefer allow_list for exceptions.
+  # link-local/cloud-metadata, carrier-grade NAT, benchmark, documentation,
+  # multicast, reserved and unspecified ranges, IPv4 and IPv6, plus the
+  # deprecated 6to4/Teredo and local-use NAT64 transition prefixes) — prefer
+  # allow_list for exceptions.
   # An address in the well-known NAT64 prefix (64:ff9b::/96) is also checked
   # as the IPv4 address it embeds, so NAT64 networks keep working while
   # embedded internal targets stay blocked. A custom (network-specific) NAT64
@@ -160,6 +177,11 @@ oauth:
   # How long a verifier may cache a project's JWKS (Cache-Control max-age).
   # Env: NEXTGEN_OAUTH_JWKS_MAX_AGE.
   jwks_max_age: 5m
+  # How far the time of a DPoP proof may be from the server's, before or after
+  # it, from 1s to 5m. A captured request can be sent again for as long, so
+  # raise it only for clients whose clocks are off.
+  # Env: NEXTGEN_OAUTH_DPOP_PROOF_WINDOW.
+  dpop_proof_window: 1m
   # Whether the platform project's issuer serves a client nobody registered,
   # which presents the URL of its client ID metadata document as its
   # client_id, as the MCP clients of Claude, ChatGPT, Codex, VS Code and Zed

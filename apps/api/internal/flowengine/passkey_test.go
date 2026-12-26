@@ -1614,3 +1614,103 @@ func TestFlowStateMachine_Process_PasskeyStillIdentifies(t *testing.T) {
 	assert.Equal(t, "user_alice", issued.State.CollectedData.UserID,
 		"the identifier a passkey leg carries still resolves the user")
 }
+
+// An enrollment refused because the user's external sign-in is not recent
+// sends the user to the provider they last left for with max_age=0, when the
+// client sent a return page and the flow recorded a trip to a provider.
+func TestFlowStateMachine_Process_PasskeyRegisterExternalSignInNotRecent(t *testing.T) {
+	t.Parallel()
+	notRecent := domain.PasskeyEnrollmentRefusedExternalSignInNotRecent
+
+	tests := []struct {
+		name         string
+		reason       string
+		provider     string
+		ssoReturn    *domain.FlowSSOReturn
+		tripMade     bool
+		issueErr     error
+		wantRedirect bool
+		wantError    string
+		wantErr      error
+	}{
+		{name: "the user is sent to the provider", reason: notRecent, provider: "google", ssoReturn: ssoSubmitReturn, wantRedirect: true},
+		// The refusal after a trip that was not bound is recorded.
+		{name: "the user is sent again after a trip that was not bound", reason: notRecent, provider: "google", ssoReturn: ssoSubmitReturn, tripMade: true, wantRedirect: true},
+		{name: "the provider is unavailable", reason: notRecent, provider: "google", ssoReturn: ssoSubmitReturn, issueErr: domain.ErrFlowSSOUnavailable(nil), wantError: flowengine.StepErrorSSOUnavailable},
+		{name: "the provider has no connection", reason: notRecent, provider: "google", ssoReturn: ssoSubmitReturn, issueErr: domain.ErrIDPConnectionNotFound(), wantErr: domain.ErrFlowInvalidAction()},
+		{name: "the client sent no return page", reason: notRecent, provider: "google"},
+		{name: "the flow recorded no trip to a provider", reason: notRecent, ssoReturn: ssoSubmitReturn},
+		{name: "another refusal", reason: domain.PasskeyEnrollmentRefusedNoCheck, provider: "google", ssoReturn: ssoSubmitReturn},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w := newFlowTestWorld(t)
+			def := passkeyRegisterDefinition()
+			w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
+			w.authAttemptService.EXPECT().
+				IssueChallenge(gomock.Any(), issuesChallenge(func(in flowengine.IssueChallengeInput, _ flowengine.PasskeyRegistrationChallengeParams) bool {
+					return in.SSOReauthFollows == (tt.ssoReturn != nil && tt.provider != "" && !tt.tripMade)
+				})).
+				Return(flowengine.IssuedChallenge{}, domain.ErrAuthAttemptUnmetAuthenticationRequirements().WithDetails(map[string]any{"reason": tt.reason}))
+			if tt.issueErr != nil {
+				// The trip does not start, so the refusal is recorded by a
+				// second issue without the trip ahead.
+				w.authAttemptService.EXPECT().
+					IssueChallenge(gomock.Any(), issuesChallenge(func(in flowengine.IssueChallengeInput, _ flowengine.PasskeyRegistrationChallengeParams) bool {
+						return !in.SSOReauthFollows
+					})).
+					Return(flowengine.IssuedChallenge{}, domain.ErrAuthAttemptUnmetAuthenticationRequirements().WithDetails(map[string]any{"reason": tt.reason}))
+			}
+			if tt.wantRedirect || tt.issueErr != nil {
+				w.ssoRedirects.EXPECT().
+					Issue(gomock.Any(), flowengine.IssueSSORedirectInput{
+						ProjectID:      testProjectID,
+						AttemptID:      "attempt-1",
+						ProviderSlug:   "google",
+						FlowSSOReturn:  *ssoSubmitReturn,
+						Reauthenticate: true,
+					}).
+					Return(flowengine.SSORedirectOutput{RedirectURL: "https://accounts.google.com/authorize?state=abc", BindingNonce: "nonce-1"}, tt.issueErr)
+			}
+
+			start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+				Definition:    def,
+				Purpose:       domain.FlowDefinitionPurposeLogin,
+				Session:       flowengine.SessionRef{ID: "sess-1", Version: 1},
+				UserSchemaURL: defaultSchemaURL,
+			})
+			require.NoError(t, err)
+			start.State.CollectedData.UserID = "user_alice"
+			start.State.SSOProviderID = tt.provider
+			start.State.SSOReauth = tt.tripMade
+			if tt.wantError == "" {
+				tt.wantError = flowengine.StepErrorUnmetAuthenticationRequirements
+			}
+
+			result, err := w.sm.Process(t.Context(), served(def), start.State, flowengine.SubmitInput{
+				Action:    flowengine.ActionPasskeyRegister,
+				PasskeyRP: &flowengine.PasskeyRP{RPID: "example.com", Origins: []string{"https://example.com"}},
+				SSOReturn: tt.ssoReturn,
+			})
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "register", result.State.CurrentStep)
+			assert.Equal(t, tt.provider, result.State.SSOProviderID)
+			assert.Equal(t, tt.wantRedirect, result.State.SSOReauth)
+			if !tt.wantRedirect {
+				require.NotNil(t, result.Step.Error)
+				assert.Equal(t, tt.wantError, *result.Step.Error)
+				assert.Nil(t, result.Step.RedirectURL)
+				return
+			}
+			assert.Equal(t, flowengine.StepNameSSORedirect, result.Step.Name)
+			require.NotNil(t, result.Step.RedirectURL)
+			assert.Equal(t, "https://accounts.google.com/authorize?state=abc", *result.Step.RedirectURL)
+			assert.Equal(t, "nonce-1", result.SSOBindingNonce)
+		})
+	}
+}

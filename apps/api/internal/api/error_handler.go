@@ -18,6 +18,7 @@ import (
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 )
@@ -185,6 +186,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, e)
 	case e.Code == domain.ErrRequestMethodNotAllowed().Code:
 		return errorResponseWithStatusCode(http.StatusMethodNotAllowed, e)
+	case e.Code == domain.ErrRequestTooLarge().Code:
+		return errorResponseWithStatusCode(http.StatusRequestEntityTooLarge, e)
 	default:
 		return internalErrorResponse(err)
 	}
@@ -283,10 +286,22 @@ func OgenErrorHandler(retryAfter time.Duration) ogenerrors.ErrorHandler {
 			w.Header().Set("Retry-After", unavailableRetryAfter)
 		}
 		// RFC 6750 §3.1: a token refused for a scope it lacks is answered
-		// with the bearer challenge that says so, which is where an OAuth
-		// client looks before it reads a body.
+		// with the challenge that says so, which is where an OAuth client
+		// looks before it reads a body: in the scheme the token came in (RFC
+		// 9449 §7.1).
 		if status == http.StatusForbidden && logged.Code == scopeInsufficientCode {
-			w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope"`)
+			challenge := `Bearer error="insufficient_scope"`
+			if dpop.Sent(ctx) {
+				challenge = dpop.Challenge(&dpop.Error{Code: "insufficient_scope", Description: "the token lacks a scope the operation needs"})
+			}
+			w.Header().Set("WWW-Authenticate", challenge)
+		}
+		// RFC 9449 §7.1: a refused proof, or a token refused for the key it
+		// is bound to, is answered with the challenge that says why, beside
+		// the bearer one for a token bound to no key.
+		if refusal, ok := errors.Into[*dpop.Error](err); ok && status == http.StatusUnauthorized {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			w.Header().Add("WWW-Authenticate", dpop.Challenge(refusal))
 		}
 		writeErrorResponse(ctx, w, &api.ErrorDetailsStatusCode{StatusCode: status, Response: details})
 	}
@@ -336,6 +351,14 @@ func apiError(err error) (status int, logged domain.Error, details api.ErrorDeta
 	if isSecurity {
 		logged = securityError(err)
 		return http.StatusUnauthorized, logged, domainErrorDetails(logged)
+	}
+
+	// The decoder was still reading a body that is longer than the server takes.
+	if tooLarge, ok := errors.Into[*http.MaxBytesError](err); ok {
+		logged = domain.ErrRequestTooLarge().
+			WithMessage(fmt.Sprintf("The body of the request is too large. It can have at most %d bytes.", tooLarge.Limit))
+		resp := errorResponse(logged)
+		return resp.StatusCode, logged, resp.Response
 	}
 
 	if isDecodeError(err) {
@@ -446,9 +469,18 @@ func isSecurityError(err error) bool {
 
 // securityError maps an ogen security failure to the auth.unauthorized
 // wire contract. Session-only ops use sessionUnauthorizedMessage; dual-scheme
-// ops stay on the default unauthorized message (ADR 030, Decision 4).
+// ops stay on the default unauthorized message (ADR 030, Decision 4). A token
+// refused for the key it is bound to says why on either: a client that signs
+// proofs cannot fix one without it. So does a refusal the security handler
+// gave its own message.
 func securityError(err error) domain.Error {
 	unauthorized := domain.ErrAuthUnauthorized(err)
+	if refusal, ok := errors.Into[*dpop.Error](err); ok {
+		return unauthorized.WithMessage("The access token was refused: " + refusal.Description)
+	}
+	if refusal, ok := errors.Into[domain.Error](err); ok && refusal.Code == unauthorized.Code {
+		return unauthorized.WithMessage(refusal.Message)
+	}
 	if secErr := new(ogenerrors.SecurityError); errors.As(err, &secErr) && sessionCookieOperations[secErr.OperationContext.Name] {
 		unauthorized = unauthorized.WithMessage(sessionUnauthorizedMessage)
 	}

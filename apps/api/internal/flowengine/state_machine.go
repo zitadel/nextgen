@@ -33,6 +33,10 @@ const (
 	// start a sign-in with, or whose sign-in the current step cannot route.
 	// The user stays on the step.
 	StepErrorSSOUnavailable = "error.sso_unavailable"
+	// StepErrorSSOAccountMismatch reports that the user, sent to their
+	// provider to sign in again, returned with an identity that is not linked
+	// to them. The user stays on the step and can go again.
+	StepErrorSSOAccountMismatch = "error.sso_account_mismatch"
 	// StepErrorSSOCancelled reports a provider callback carrying
 	// access_denied (RFC 6749 §4.1.2.1): the person declined at the provider,
 	// or it refused the request. The one provider error with its own key,
@@ -54,8 +58,9 @@ const (
 	StepErrorSSOUserInvalid = "error.sso_user_invalid"
 	// StepErrorSSOUserCannotBeCreated reports what no edit on the step
 	// can fix: a required property that neither the step nor the provider
-	// supplies, which the flow definition must collect, or a verified unique
-	// claim the user schema rejects, which the schema must accept.
+	// supplies, which the flow definition must collect, a verified unique
+	// claim the user schema rejects, which the schema must accept, or claims
+	// that take too long to check against the schema.
 	StepErrorSSOUserCannotBeCreated = "error.sso_user_cannot_be_created"
 	// StepErrorUserAlreadyExists reports a unique value another user
 	// holds where the engine cannot bind that user, so it cannot route
@@ -81,8 +86,8 @@ const (
 	// StepErrorUnmetAuthenticationRequirements reports an action that would
 	// complete the flow while the verified checks do not meet the
 	// authentication policy, or a passkey registration for an existing user
-	// who completed no check in the flow's attempt. The flow stays on the
-	// step of the action.
+	// who completed no check that counts for it in the flow's attempt. The
+	// flow stays on the step of the action.
 	StepErrorUnmetAuthenticationRequirements = "error.unmet_authentication_requirements"
 )
 

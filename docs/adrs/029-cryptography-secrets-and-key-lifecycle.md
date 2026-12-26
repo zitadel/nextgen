@@ -44,7 +44,9 @@ The deployment restricts what a project may choose:
 
 - The algorithm must be one the server can both hash with and verify.
 - The cost parameters must fall inside the configured limits, the same limits an
-  imported hash has to clear.
+  imported hash has to clear. The default limits end where one hash takes about
+  a second of one CPU and 128 MiB, since all projects hash in the same
+  processes.
 - The parameter set must be exact. An algorithm's cost is the whole of its
   strength, so a missing parameter is not filled in from a default, and a
   parameter belonging to another algorithm is refused rather than ignored.
@@ -61,11 +63,13 @@ too, and clamped at the budget so a larger hash runs alone rather than never. A
 hash that gets no share within `max_wait` is refused with
 `429 Too Many Requests` and `Retry-After`; the refusal is never recorded as a
 failed attempt, because it says nothing about the password. A verification is
-charged from the stored hash's own parameters, which the limits above do not
-bound, since stored and imported hashes predate them; they bound what a project
-may configure and what an unreadable stored hash is charged. A startup warning
-names a configuration whose default hasher or limits admit a hash larger than
-the budget.
+charged from the stored hash's own parameters. A stored hash above the limits is
+not verified, so lowering a limit means a new password for the people whose hash
+it leaves out; one below them still is, and moves to the project's method. A
+password of more than 256 bytes is refused without a hash, since some methods
+hash all of it in every round. A default hasher above the limits stops the
+server from starting. A startup warning names a configuration whose default
+hasher or limits admit a hash larger than the budget.
 
 #### Tokens
 

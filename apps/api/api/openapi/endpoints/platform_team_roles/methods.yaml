@@ -56,12 +56,13 @@ put:
   operationId: setPlatformTeamRole
   x-zitadel-cli: platform team role set
   x-zitadel-availability: platform
+  x-zitadel-asks: true
   summary: Set a team member's role on the platform
   description: |
     Gives an active member of a team `admin`, `editor` or `viewer` on the
-    team, in place of the role they held there
+    team, in place of the role they held there.
+    A role on a team holds on every project the team holds
     ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).
-    A role on a team holds on every project the team holds.
 
     The caller needs the `admin` role on the team, or is a platform admin. A
     team that holds a project is changed by its admins and platform admins
@@ -122,6 +123,8 @@ put:
       $ref: errors/setPlatformTeamRole-not-found.yaml
     '409':
       $ref: errors/setPlatformTeamRole-conflict.yaml
+    '413':
+      $ref: ../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -135,8 +138,8 @@ delete:
   summary: Delete a team member's role on the platform
   description: |
     Takes a member's role on a team away; they stay a member, which gives
-    nothing on the team's projects
-    ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).
+    nothing on the team's projects.
+    See [ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2.
 
     The caller needs what `setPlatformTeamRole` needs. The request is idempotent: a
     member who holds no role answers `204` and changes nothing. A change

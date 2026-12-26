@@ -2162,6 +2162,45 @@ func (c *MockAllStatementsDeleteAuthAttemptByIDCall) DoAndReturn(f func(context.
 	return c
 }
 
+// DeleteAuthRequestsExpiredBefore mocks base method.
+func (m *MockAllStatements) DeleteAuthRequestsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteAuthRequestsExpiredBefore", ctx, before, limit)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteAuthRequestsExpiredBefore indicates an expected call of DeleteAuthRequestsExpiredBefore.
+func (mr *MockAllStatementsMockRecorder) DeleteAuthRequestsExpiredBefore(ctx, before, limit any) *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteAuthRequestsExpiredBefore", reflect.TypeOf((*MockAllStatements)(nil).DeleteAuthRequestsExpiredBefore), ctx, before, limit)
+	return &MockAllStatementsDeleteAuthRequestsExpiredBeforeCall{Call: call}
+}
+
+// MockAllStatementsDeleteAuthRequestsExpiredBeforeCall wrap *gomock.Call
+type MockAllStatementsDeleteAuthRequestsExpiredBeforeCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall) Return(arg0 int64, arg1 error) *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall) Do(f func(context.Context, time.Time, uint32) (int64, error)) *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall) DoAndReturn(f func(context.Context, time.Time, uint32) (int64, error)) *MockAllStatementsDeleteAuthRequestsExpiredBeforeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // DeleteAuthzMembershipEdges mocks base method.
 func (m *MockAllStatements) DeleteAuthzMembershipEdges(ctx context.Context, filter database.Filter[domain.AuthzMembershipEdgeField]) error {
 	m.ctrl.T.Helper()
@@ -2278,18 +2317,18 @@ func (c *MockAllStatementsDeleteCompletedCall) DoAndReturn(f func(context.Contex
 }
 
 // DeleteEventsOlderThan mocks base method.
-func (m *MockAllStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time) (int64, error) {
+func (m *MockAllStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteEventsOlderThan", ctx, createdBefore)
+	ret := m.ctrl.Call(m, "DeleteEventsOlderThan", ctx, createdBefore, limit)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // DeleteEventsOlderThan indicates an expected call of DeleteEventsOlderThan.
-func (mr *MockAllStatementsMockRecorder) DeleteEventsOlderThan(ctx, createdBefore any) *MockAllStatementsDeleteEventsOlderThanCall {
+func (mr *MockAllStatementsMockRecorder) DeleteEventsOlderThan(ctx, createdBefore, limit any) *MockAllStatementsDeleteEventsOlderThanCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventsOlderThan", reflect.TypeOf((*MockAllStatements)(nil).DeleteEventsOlderThan), ctx, createdBefore)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventsOlderThan", reflect.TypeOf((*MockAllStatements)(nil).DeleteEventsOlderThan), ctx, createdBefore, limit)
 	return &MockAllStatementsDeleteEventsOlderThanCall{Call: call}
 }
 
@@ -2305,13 +2344,13 @@ func (c *MockAllStatementsDeleteEventsOlderThanCall) Return(arg0 int64, arg1 err
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsDeleteEventsOlderThanCall) Do(f func(context.Context, time.Time) (int64, error)) *MockAllStatementsDeleteEventsOlderThanCall {
+func (c *MockAllStatementsDeleteEventsOlderThanCall) Do(f func(context.Context, time.Time, int) (int64, error)) *MockAllStatementsDeleteEventsOlderThanCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsDeleteEventsOlderThanCall) DoAndReturn(f func(context.Context, time.Time) (int64, error)) *MockAllStatementsDeleteEventsOlderThanCall {
+func (c *MockAllStatementsDeleteEventsOlderThanCall) DoAndReturn(f func(context.Context, time.Time, int) (int64, error)) *MockAllStatementsDeleteEventsOlderThanCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -2776,6 +2815,45 @@ func (c *MockAllStatementsDeleteRefreshGrantsBySessionIDCall) Do(f func(context.
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsDeleteRefreshGrantsBySessionIDCall) DoAndReturn(f func(context.Context, string, string) error) *MockAllStatementsDeleteRefreshGrantsBySessionIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// DeleteRefreshGrantsExpiredBefore mocks base method.
+func (m *MockAllStatements) DeleteRefreshGrantsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteRefreshGrantsExpiredBefore", ctx, before, limit)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteRefreshGrantsExpiredBefore indicates an expected call of DeleteRefreshGrantsExpiredBefore.
+func (mr *MockAllStatementsMockRecorder) DeleteRefreshGrantsExpiredBefore(ctx, before, limit any) *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteRefreshGrantsExpiredBefore", reflect.TypeOf((*MockAllStatements)(nil).DeleteRefreshGrantsExpiredBefore), ctx, before, limit)
+	return &MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall{Call: call}
+}
+
+// MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall wrap *gomock.Call
+type MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall) Return(arg0 int64, arg1 error) *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall) Do(f func(context.Context, time.Time, uint32) (int64, error)) *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall) DoAndReturn(f func(context.Context, time.Time, uint32) (int64, error)) *MockAllStatementsDeleteRefreshGrantsExpiredBeforeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -3272,6 +3350,45 @@ func (c *MockAllStatementsDeleteVariableCall) Do(f func(context.Context, domain.
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsDeleteVariableCall) DoAndReturn(f func(context.Context, domain.VariableOwner, domain.DeploymentOriginKind, string) error) *MockAllStatementsDeleteVariableCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// EndClientGrants mocks base method.
+func (m *MockAllStatements) EndClientGrants(ctx context.Context, projectID, userID, clientID string) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "EndClientGrants", ctx, projectID, userID, clientID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// EndClientGrants indicates an expected call of EndClientGrants.
+func (mr *MockAllStatementsMockRecorder) EndClientGrants(ctx, projectID, userID, clientID any) *MockAllStatementsEndClientGrantsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "EndClientGrants", reflect.TypeOf((*MockAllStatements)(nil).EndClientGrants), ctx, projectID, userID, clientID)
+	return &MockAllStatementsEndClientGrantsCall{Call: call}
+}
+
+// MockAllStatementsEndClientGrantsCall wrap *gomock.Call
+type MockAllStatementsEndClientGrantsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsEndClientGrantsCall) Return(grants int64, err error) *MockAllStatementsEndClientGrantsCall {
+	c.Call = c.Call.Return(grants, err)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsEndClientGrantsCall) Do(f func(context.Context, string, string, string) (int64, error)) *MockAllStatementsEndClientGrantsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsEndClientGrantsCall) DoAndReturn(f func(context.Context, string, string, string) (int64, error)) *MockAllStatementsEndClientGrantsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -5622,18 +5739,18 @@ func (c *MockAllStatementsGetReleasesByIDsCall) DoAndReturn(f func(context.Conte
 }
 
 // GetResourceScope mocks base method.
-func (m *MockAllStatements) GetResourceScope(ctx context.Context, resourceID string) (*domain.ResourceScope, error) {
+func (m *MockAllStatements) GetResourceScope(ctx context.Context, kind domain.ResourceKind, resourceID string) (*domain.ResourceScope, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetResourceScope", ctx, resourceID)
+	ret := m.ctrl.Call(m, "GetResourceScope", ctx, kind, resourceID)
 	ret0, _ := ret[0].(*domain.ResourceScope)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetResourceScope indicates an expected call of GetResourceScope.
-func (mr *MockAllStatementsMockRecorder) GetResourceScope(ctx, resourceID any) *MockAllStatementsGetResourceScopeCall {
+func (mr *MockAllStatementsMockRecorder) GetResourceScope(ctx, kind, resourceID any) *MockAllStatementsGetResourceScopeCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceScope", reflect.TypeOf((*MockAllStatements)(nil).GetResourceScope), ctx, resourceID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceScope", reflect.TypeOf((*MockAllStatements)(nil).GetResourceScope), ctx, kind, resourceID)
 	return &MockAllStatementsGetResourceScopeCall{Call: call}
 }
 
@@ -5649,13 +5766,13 @@ func (c *MockAllStatementsGetResourceScopeCall) Return(arg0 *domain.ResourceScop
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsGetResourceScopeCall) Do(f func(context.Context, string) (*domain.ResourceScope, error)) *MockAllStatementsGetResourceScopeCall {
+func (c *MockAllStatementsGetResourceScopeCall) Do(f func(context.Context, domain.ResourceKind, string) (*domain.ResourceScope, error)) *MockAllStatementsGetResourceScopeCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsGetResourceScopeCall) DoAndReturn(f func(context.Context, string) (*domain.ResourceScope, error)) *MockAllStatementsGetResourceScopeCall {
+func (c *MockAllStatementsGetResourceScopeCall) DoAndReturn(f func(context.Context, domain.ResourceKind, string) (*domain.ResourceScope, error)) *MockAllStatementsGetResourceScopeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -10203,17 +10320,17 @@ func (c *MockAllStatementsRevokeReleaseCall) DoAndReturn(f func(context.Context,
 }
 
 // RotateRefreshGrant mocks base method.
-func (m *MockAllStatements) RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error {
+func (m *MockAllStatements) RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID, keyThumbprint string, now, expiresAt time.Time) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "RotateRefreshGrant", ctx, projectID, id, tokenID, nextTokenID, now, expiresAt)
+	ret := m.ctrl.Call(m, "RotateRefreshGrant", ctx, projectID, id, tokenID, nextTokenID, keyThumbprint, now, expiresAt)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // RotateRefreshGrant indicates an expected call of RotateRefreshGrant.
-func (mr *MockAllStatementsMockRecorder) RotateRefreshGrant(ctx, projectID, id, tokenID, nextTokenID, now, expiresAt any) *MockAllStatementsRotateRefreshGrantCall {
+func (mr *MockAllStatementsMockRecorder) RotateRefreshGrant(ctx, projectID, id, tokenID, nextTokenID, keyThumbprint, now, expiresAt any) *MockAllStatementsRotateRefreshGrantCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RotateRefreshGrant", reflect.TypeOf((*MockAllStatements)(nil).RotateRefreshGrant), ctx, projectID, id, tokenID, nextTokenID, now, expiresAt)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RotateRefreshGrant", reflect.TypeOf((*MockAllStatements)(nil).RotateRefreshGrant), ctx, projectID, id, tokenID, nextTokenID, keyThumbprint, now, expiresAt)
 	return &MockAllStatementsRotateRefreshGrantCall{Call: call}
 }
 
@@ -10229,13 +10346,13 @@ func (c *MockAllStatementsRotateRefreshGrantCall) Return(arg0 error) *MockAllSta
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsRotateRefreshGrantCall) Do(f func(context.Context, string, string, string, string, time.Time, time.Time) error) *MockAllStatementsRotateRefreshGrantCall {
+func (c *MockAllStatementsRotateRefreshGrantCall) Do(f func(context.Context, string, string, string, string, string, time.Time, time.Time) error) *MockAllStatementsRotateRefreshGrantCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsRotateRefreshGrantCall) DoAndReturn(f func(context.Context, string, string, string, string, time.Time, time.Time) error) *MockAllStatementsRotateRefreshGrantCall {
+func (c *MockAllStatementsRotateRefreshGrantCall) DoAndReturn(f func(context.Context, string, string, string, string, string, time.Time, time.Time) error) *MockAllStatementsRotateRefreshGrantCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -17688,18 +17805,18 @@ func (c *MockResourceScopeStatementsExistsResourceScopeElsewhereCall) DoAndRetur
 }
 
 // GetResourceScope mocks base method.
-func (m *MockResourceScopeStatements) GetResourceScope(ctx context.Context, resourceID string) (*domain.ResourceScope, error) {
+func (m *MockResourceScopeStatements) GetResourceScope(ctx context.Context, kind domain.ResourceKind, resourceID string) (*domain.ResourceScope, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetResourceScope", ctx, resourceID)
+	ret := m.ctrl.Call(m, "GetResourceScope", ctx, kind, resourceID)
 	ret0, _ := ret[0].(*domain.ResourceScope)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetResourceScope indicates an expected call of GetResourceScope.
-func (mr *MockResourceScopeStatementsMockRecorder) GetResourceScope(ctx, resourceID any) *MockResourceScopeStatementsGetResourceScopeCall {
+func (mr *MockResourceScopeStatementsMockRecorder) GetResourceScope(ctx, kind, resourceID any) *MockResourceScopeStatementsGetResourceScopeCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceScope", reflect.TypeOf((*MockResourceScopeStatements)(nil).GetResourceScope), ctx, resourceID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceScope", reflect.TypeOf((*MockResourceScopeStatements)(nil).GetResourceScope), ctx, kind, resourceID)
 	return &MockResourceScopeStatementsGetResourceScopeCall{Call: call}
 }
 
@@ -17715,13 +17832,13 @@ func (c *MockResourceScopeStatementsGetResourceScopeCall) Return(arg0 *domain.Re
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockResourceScopeStatementsGetResourceScopeCall) Do(f func(context.Context, string) (*domain.ResourceScope, error)) *MockResourceScopeStatementsGetResourceScopeCall {
+func (c *MockResourceScopeStatementsGetResourceScopeCall) Do(f func(context.Context, domain.ResourceKind, string) (*domain.ResourceScope, error)) *MockResourceScopeStatementsGetResourceScopeCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockResourceScopeStatementsGetResourceScopeCall) DoAndReturn(f func(context.Context, string) (*domain.ResourceScope, error)) *MockResourceScopeStatementsGetResourceScopeCall {
+func (c *MockResourceScopeStatementsGetResourceScopeCall) DoAndReturn(f func(context.Context, domain.ResourceKind, string) (*domain.ResourceScope, error)) *MockResourceScopeStatementsGetResourceScopeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -19348,18 +19465,18 @@ func (m *MockEventStatements) EXPECT() *MockEventStatementsMockRecorder {
 }
 
 // DeleteEventsOlderThan mocks base method.
-func (m *MockEventStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time) (int64, error) {
+func (m *MockEventStatements) DeleteEventsOlderThan(ctx context.Context, createdBefore time.Time, limit int) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteEventsOlderThan", ctx, createdBefore)
+	ret := m.ctrl.Call(m, "DeleteEventsOlderThan", ctx, createdBefore, limit)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // DeleteEventsOlderThan indicates an expected call of DeleteEventsOlderThan.
-func (mr *MockEventStatementsMockRecorder) DeleteEventsOlderThan(ctx, createdBefore any) *MockEventStatementsDeleteEventsOlderThanCall {
+func (mr *MockEventStatementsMockRecorder) DeleteEventsOlderThan(ctx, createdBefore, limit any) *MockEventStatementsDeleteEventsOlderThanCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventsOlderThan", reflect.TypeOf((*MockEventStatements)(nil).DeleteEventsOlderThan), ctx, createdBefore)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEventsOlderThan", reflect.TypeOf((*MockEventStatements)(nil).DeleteEventsOlderThan), ctx, createdBefore, limit)
 	return &MockEventStatementsDeleteEventsOlderThanCall{Call: call}
 }
 
@@ -19375,13 +19492,13 @@ func (c *MockEventStatementsDeleteEventsOlderThanCall) Return(arg0 int64, arg1 e
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockEventStatementsDeleteEventsOlderThanCall) Do(f func(context.Context, time.Time) (int64, error)) *MockEventStatementsDeleteEventsOlderThanCall {
+func (c *MockEventStatementsDeleteEventsOlderThanCall) Do(f func(context.Context, time.Time, int) (int64, error)) *MockEventStatementsDeleteEventsOlderThanCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockEventStatementsDeleteEventsOlderThanCall) DoAndReturn(f func(context.Context, time.Time) (int64, error)) *MockEventStatementsDeleteEventsOlderThanCall {
+func (c *MockEventStatementsDeleteEventsOlderThanCall) DoAndReturn(f func(context.Context, time.Time, int) (int64, error)) *MockEventStatementsDeleteEventsOlderThanCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

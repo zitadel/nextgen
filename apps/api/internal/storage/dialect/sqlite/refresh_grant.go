@@ -11,13 +11,13 @@ import (
 )
 
 const (
-	refreshGrantColumns    = `project_id, id, token_id, previous_token_id, rotated_at, client_id, user_id, session_id, created_at, expires_at`
+	refreshGrantColumns    = `project_id, id, token_id, previous_token_id, rotated_at, client_id, user_id, session_id, created_at, expires_at, key_thumbprint`
 	createRefreshGrantStmt = `INSERT INTO refresh_grants` +
-		` (project_id, id, token_id, client_id, user_id, session_id, created_at, expires_at)` +
-		` VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+		` (project_id, id, token_id, client_id, user_id, session_id, created_at, expires_at, key_thumbprint)` +
+		` VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))`
 	getRefreshGrantStmt                = `SELECT ` + refreshGrantColumns + ` FROM refresh_grants WHERE project_id = ? AND id = ?`
 	getRefreshGrantForVerificationStmt = `SELECT g.project_id, g.id, g.token_id, g.previous_token_id, g.rotated_at,` +
-		` g.client_id, g.user_id, g.session_id, g.created_at, g.expires_at,` +
+		` g.client_id, g.user_id, g.session_id, g.created_at, g.expires_at, g.key_thumbprint,` +
 		` COALESCE(u.status = 'active', 0),` +
 		` s.id, s.token_id, s.user_id, s.created_at, s.expires_at,` +
 		` CASE WHEN s.id IS NULL THEN 0 ELSE EXISTS (` +
@@ -28,7 +28,7 @@ const (
 		` LEFT JOIN users u ON u.project_id = g.project_id AND u.id = g.user_id` +
 		` LEFT JOIN sessions s ON s.project_id = g.project_id AND s.id = g.session_id` +
 		` WHERE g.project_id = ? AND g.id = ?`
-	rotateRefreshGrantStmt = `UPDATE refresh_grants SET previous_token_id = token_id, token_id = ?, rotated_at = ?, expires_at = ?` +
+	rotateRefreshGrantStmt = `UPDATE refresh_grants SET previous_token_id = token_id, token_id = ?, rotated_at = ?, expires_at = ?, key_thumbprint = NULLIF(?, '')` +
 		` WHERE project_id = ? AND id = ? AND token_id = ?`
 	deleteRefreshGrantStmt           = `DELETE FROM refresh_grants WHERE project_id = ? AND id = ?`
 	deleteRefreshGrantsBySessionStmt = `DELETE FROM refresh_grants WHERE project_id = ? AND session_id = ?`
@@ -55,6 +55,7 @@ func (s refreshGrantStatements) CreateRefreshGrant(ctx context.Context, grant *d
 		grant.SessionID,
 		now,
 		grant.ExpiresAt.UnixNano(),
+		grant.KeyThumbprint,
 	); err != nil {
 		return wrapError(err)
 	}
@@ -139,11 +140,12 @@ func (s refreshGrantStatements) GetRefreshGrantForVerification(ctx context.Conte
 }
 
 // RotateRefreshGrant implements [service.RefreshGrantStatements].
-func (s refreshGrantStatements) RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error {
+func (s refreshGrantStatements) RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID, keyThumbprint string, now, expiresAt time.Time) error {
 	n, err := execAffected(ctx, s.client, rotateRefreshGrantStmt,
 		nextTokenID,
 		now.UnixNano(),
 		expiresAt.UnixNano(),
+		keyThumbprint,
 		projectID,
 		id,
 		tokenID,
@@ -187,6 +189,7 @@ func scanRefreshGrantWith(rows *sql.Rows, extra ...any) (*domain.RefreshGrant, e
 		rotatedNano sql.NullInt64
 		createdNano int64
 		expiresNano int64
+		key         sql.NullString
 	)
 	if err := rows.Scan(append([]any{
 		&grant.ProjectID,
@@ -199,16 +202,26 @@ func scanRefreshGrantWith(rows *sql.Rows, extra ...any) (*domain.RefreshGrant, e
 		&grant.SessionID,
 		&createdNano,
 		&expiresNano,
+		&key,
 	}, extra...)...); err != nil {
 		return nil, err
 	}
 	grant.PreviousTokenID = previous.String
+	grant.KeyThumbprint = key.String
 	if rotatedNano.Valid {
 		grant.RotatedAt = new(timeFromUnixNano(rotatedNano.Int64))
 	}
 	grant.CreatedAt = timeFromUnixNano(createdNano)
 	grant.ExpiresAt = timeFromUnixNano(expiresNano)
 	return &grant, nil
+}
+
+const deleteRefreshGrantsExpiredBeforeStmt = `DELETE FROM refresh_grants WHERE (project_id, id) IN (` +
+	`SELECT project_id, id FROM refresh_grants WHERE expires_at < ? ORDER BY expires_at LIMIT ?)`
+
+// DeleteRefreshGrantsExpiredBefore implements [service.RefreshGrantStatements].
+func (s refreshGrantStatements) DeleteRefreshGrantsExpiredBefore(ctx context.Context, before time.Time, limit uint32) (int64, error) {
+	return execAffected(ctx, s.client, deleteRefreshGrantsExpiredBeforeStmt, before.UnixNano(), limit)
 }
 
 var _ service.RefreshGrantStatements = (*refreshGrantStatements)(nil)

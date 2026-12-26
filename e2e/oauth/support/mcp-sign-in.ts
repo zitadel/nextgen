@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type {
+  DpopSession,
   OAuthClientMetadata,
   OAuthClientProvider,
   OAuthDiscoveryState,
@@ -24,11 +25,21 @@ export class McpSignIn implements OAuthClientProvider {
     grant_types: ["authorization_code", "refresh_token"],
   };
 
+  private readonly key: DpopSession | undefined;
   private authorizationUrl: URL | undefined;
   private client: StoredOAuthClientInformation | undefined;
   private stored: StoredOAuthTokens | undefined;
   private verifier = "";
   private discovery: OAuthDiscoveryState | undefined;
+
+  /** With a DPoP key, the SDK asks for tokens bound to it; without one, for bearer tokens. */
+  constructor(key?: DpopSession) {
+    this.key = key;
+  }
+
+  dpop(): DpopSession | undefined {
+    return this.key;
+  }
 
   /** Optional to the SDK; the server refuses an authorization request without it. */
   state(): string {

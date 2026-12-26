@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/ogen-go/ogen/ogenerrors"
@@ -93,6 +94,54 @@ func TestHandleOAuth2(t *testing.T) {
 		})
 	}
 
+	// Every operation of the runtime plane but the exchange of a handoff needs
+	// the project secret. On a server of the caller's own machine, the CLI
+	// opens an attempt on the platform project with the publishable key.
+	localSignIn := []api.OperationName{
+		api.CreateAuthAttemptOperation,
+		api.CreateAuthAttemptChallengeOperation,
+		api.VerifyAuthAttemptChallengeOperation,
+		api.CreateAuthAttemptHandoffOperation,
+	}
+	for _, tc := range []struct {
+		name       string
+		publicBase string
+		tokenType  domain.TokenType
+		projectID  string
+		opens      func(api.OperationName) bool
+	}{
+		{name: "publishable key", publicBase: "https://zitadel.example", tokenType: domain.TokenTypeProjectPreview, projectID: "project-1"},
+		{name: "publishable key of the platform project", publicBase: "https://zitadel.example", tokenType: domain.TokenTypeProjectPreview, projectID: "platform"},
+		{name: "publishable key on a local server", publicBase: "http://127.0.0.1:8080", tokenType: domain.TokenTypeProjectPreview, projectID: "project-1"},
+		{
+			name: "publishable key of the platform project on a local server", publicBase: "http://127.0.0.1:8080", tokenType: domain.TokenTypeProjectPreview, projectID: "platform",
+			opens: func(operation api.OperationName) bool { return slices.Contains(localSignIn, operation) },
+		},
+		{
+			name: "project secret", publicBase: "https://zitadel.example", tokenType: domain.TokenTypeProjectToken, projectID: "project-1",
+			opens: func(api.OperationName) bool { return true },
+		},
+	} {
+		t.Run(tc.name+" on the runtime plane", func(t *testing.T) {
+			t.Parallel()
+
+			for _, row := range runtimePlaneOperations {
+				tokenService := mocks.NewMockTokenService(gomock.NewController(t))
+				tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").
+					Return(&domain.Token{ProjectID: tc.projectID, TokenID: "token-1", Type: tc.tokenType}, nil)
+				handler := NewSecurityHandler(tokenService).WithPlatformProject("platform").WithLocalSignIn(tc.publicBase)
+
+				operation := api.OperationName(row.op)
+				_, err := handler.HandleOAuth2(t.Context(), operation, api.OAuth2{Token: "raw-bearer"})
+				if operation == api.ExchangeHandoffOperation || tc.opens != nil && tc.opens(operation) {
+					require.NoError(t, err, operation)
+				} else {
+					require.ErrorIs(t, err, domain.ErrAuthUnauthorized(nil), operation)
+				}
+			}
+		})
+	}
+
 	t.Run("secret hash is only computed for the claim operations", func(t *testing.T) {
 		t.Parallel()
 
@@ -113,6 +162,29 @@ func TestHandleOAuth2(t *testing.T) {
 		got, ok := GetScopeContext(ctx)
 		require.True(t, ok)
 		require.Empty(t, got.SecretHash)
+	})
+
+	t.Run("a path naming another project is refused as the secret's own project", func(t *testing.T) {
+		t.Parallel()
+
+		mock := gomock.NewController(t)
+		tokenService := mocks.NewMockTokenService(mock)
+		tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").Return(&domain.Token{
+			ProjectID: "project-1",
+			TokenID:   "token-1",
+			Type:      domain.TokenTypeProjectToken,
+			Scope:     []string{"project.write", "project.read"},
+		}, nil)
+
+		reqCtx := withPathProject(audit.WithActorSlot(t.Context()), "project-2")
+		_, err := NewSecurityHandler(tokenService).HandleOAuth2(reqCtx, api.GetProjectOperation, api.OAuth2{Token: "raw-bearer"})
+		require.ErrorIs(t, err, domain.ErrAuthProjectMismatch())
+
+		// The request event is written from the slot.
+		actor, ok := audit.ActorSlotFromContext(reqCtx)
+		require.True(t, ok)
+		require.Equal(t, "project-1", actor.ProjectID)
+		require.Equal(t, "token-1", actor.TokenID)
 	})
 
 	t.Run("empty token is an unsatisfied requirement", func(t *testing.T) {

@@ -337,6 +337,55 @@ func TestLoadConfigDefaultsToArgon2id(t *testing.T) {
 	assert.True(t, strings.HasPrefix(rehashed, argon2.Prefix), "bcrypt hash should rehash to argon2id, got %q", rehashed)
 }
 
+// What a project may choose for its passwords ends where one hash takes about a
+// second of one CPU and 128 MiB. An operator who moves one limit keeps the
+// others.
+func TestLoadConfigBoundsAProjectsHashingCost(t *testing.T) {
+	type choice = crypto.HasherConfig
+	argon2id := func(time, memory int) choice {
+		return choice{Algorithm: crypto.HashNameArgon2id, Params: map[string]any{"time": time, "memory": memory, "threads": 4}}
+	}
+	bcrypt := func(cost int) choice {
+		return choice{Algorithm: crypto.HashNameBcrypt, Params: map[string]any{"cost": cost}}
+	}
+	scrypt := func(cost int) choice {
+		return choice{Algorithm: crypto.HashNameScrypt, Params: map[string]any{"cost": cost}}
+	}
+	rounds := func(algorithm crypto.HashName, rounds int) choice {
+		return choice{Algorithm: algorithm, Params: map[string]any{"rounds": rounds, "hash": "sha512"}}
+	}
+	within := []choice{argon2id(4, 128*1024), bcrypt(14), scrypt(17), rounds(crypto.HashNamePBKDF2, 1_500_000), rounds(crypto.HashNameSha2, 656_000)}
+	above := []choice{argon2id(5, 64*1024), argon2id(3, 128*1024+1), scrypt(18), rounds(crypto.HashNamePBKDF2, 1_500_001), rounds(crypto.HashNameSha2, 656_001)}
+	withinRaised, aboveRaised := append(within, bcrypt(15)), append(above, bcrypt(16), bcrypt(9))
+
+	for name, tt := range map[string]struct {
+		config, env   string
+		within, above []choice
+	}{
+		"default":                       {within: within, above: append(above, bcrypt(15))},
+		"one raised in the file":        {config: "password_hasher:\n  limits:\n    bcrypt:\n      max_cost: 15\n", within: withinRaised, above: aboveRaised},
+		"one raised in the environment": {env: "15", within: withinRaised, above: aboveRaised},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if tt.env != "" {
+				t.Setenv("NEXTGEN_PASSWORD_HASHER_LIMITS_BCRYPT_MAX_COST", tt.env)
+			}
+			configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+			require.NoError(t, os.WriteFile(configPath, []byte(tt.config), 0o600))
+			cfg, err := loadConfig(configPath)
+			require.NoError(t, err)
+			hashers, err := cfg.PasswordHasher.NewHasherFactory()
+			require.NoError(t, err)
+			for _, choice := range tt.within {
+				require.NoError(t, hashers.Check(choice), choice)
+			}
+			for _, choice := range tt.above {
+				require.ErrorIs(t, hashers.Check(choice), crypto.ErrBoundsError, choice)
+			}
+		})
+	}
+}
+
 // TestLoadConfigAcceptsDocumentedStringValues covers #1102: the enumer-generated
 // types under instrumentation.log used to decode from integers only, because
 // viper's decode hook has no encoding.TextUnmarshaler support by default. It
@@ -695,9 +744,10 @@ func TestLoadConfigPolicyDecisions(t *testing.T) {
 	})
 }
 
-// oauth.jwks_max_age is ADR 039's default propagation window unless the
-// environment or the file sets it, and a negative one fails the start.
-func TestLoadConfigOAuthJWKSMaxAge(t *testing.T) {
+// oauth.jwks_max_age is ADR 039's default propagation window and
+// oauth.dpop_proof_window a minute unless the environment or the file sets
+// them, and one out of its range fails the start.
+func TestLoadConfigOAuthDurations(t *testing.T) {
 	emptyConfig := func(t *testing.T) string {
 		t.Helper()
 		configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
@@ -710,14 +760,17 @@ func TestLoadConfigOAuthJWKSMaxAge(t *testing.T) {
 		cfg, err := loadConfig(emptyConfig(t))
 		require.NoError(t, err)
 		assert.Equal(t, 5*time.Minute, cfg.OAuth.JWKSMaxAge)
+		assert.Equal(t, time.Minute, cfg.OAuth.DPoPProofWindow)
 	})
 
 	t.Run("is set from the environment", func(t *testing.T) {
 		t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
 		t.Setenv("NEXTGEN_OAUTH_JWKS_MAX_AGE", "90s")
+		t.Setenv("NEXTGEN_OAUTH_DPOP_PROOF_WINDOW", "2m")
 		cfg, err := loadConfig(emptyConfig(t))
 		require.NoError(t, err)
 		assert.Equal(t, 90*time.Second, cfg.OAuth.JWKSMaxAge)
+		assert.Equal(t, 2*time.Minute, cfg.OAuth.DPoPProofWindow)
 	})
 
 	t.Run("is set from yaml", func(t *testing.T) {
@@ -738,6 +791,13 @@ func TestOAuthConfigValidate(t *testing.T) {
 		err := OAuthConfig{JWKSMaxAge: maxAge}.Validate()
 		require.Error(t, err, "%s", maxAge)
 		assert.Contains(t, err.Error(), "oauth.jwks_max_age")
+	}
+	for _, window := range []time.Duration{time.Second, time.Minute, 5 * time.Minute} {
+		assert.NoError(t, OAuthConfig{Enabled: true, DPoPProofWindow: window}.Validate(), "%s", window)
+	}
+	for _, window := range []time.Duration{0, -time.Minute, 60, 5*time.Minute + time.Second} {
+		err := OAuthConfig{Enabled: true, DPoPProofWindow: window}.Validate()
+		assert.ErrorContains(t, err, "oauth.dpop_proof_window", "%s", window)
 	}
 }
 

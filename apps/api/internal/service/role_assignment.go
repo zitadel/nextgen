@@ -413,19 +413,12 @@ func (s *RoleAssignmentService) resolveTeamByName(ctx context.Context, stmts All
 }
 
 func (s *RoleAssignmentService) resolvePrincipalHome(ctx context.Context, stmts AllStatements, principalType domain.AuthzPrincipalType, principalID string) (string, error) {
-	scope, err := stmts.GetResourceScope(ctx, principalID)
+	scope, err := stmts.GetResourceScope(ctx, principalKind(principalType), principalID)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return "", domain.ErrRoleAssignmentPrincipalNotFound()
 		}
 		return "", err
-	}
-	wantKind := domain.ResourceKindUser
-	if principalType == domain.AuthzPrincipalTypeTeam {
-		wantKind = domain.ResourceKindTeam
-	}
-	if scope.ResourceKind != wantKind {
-		return "", domain.ErrRoleAssignmentPrincipalNotFound()
 	}
 	// When no platform project is pinned (bootstrap / single-project), any
 	// homed principal may be bound; this matches claim. When pinned, home
@@ -434,6 +427,14 @@ func (s *RoleAssignmentService) resolvePrincipalHome(ctx context.Context, stmts 
 		return "", domain.ErrRoleAssignmentPrincipalNotFound()
 	}
 	return scope.ProjectID, nil
+}
+
+// principalKind is the resource kind of a role assignment's principal.
+func principalKind(principalType domain.AuthzPrincipalType) domain.ResourceKind {
+	if principalType == domain.AuthzPrincipalTypeTeam {
+		return domain.ResourceKindTeam
+	}
+	return domain.ResourceKindUser
 }
 
 func (s *RoleAssignmentService) loadPrincipal(ctx context.Context, stmts AllStatements, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) error {
@@ -727,7 +728,7 @@ func (s *RoleAssignmentService) roleAssignmentsByPrincipalHome(ctx context.Conte
 		pid := g.Assignment.PrincipalID
 		home, ok := homeByPrincipal[pid]
 		if !ok {
-			scope, err := stmts.GetResourceScope(ctx, pid)
+			scope, err := stmts.GetResourceScope(ctx, principalKind(g.Assignment.PrincipalType), pid)
 			if err != nil {
 				if _, miss := errors.AsType[*database.NoRowFoundError](err); miss {
 					homeByPrincipal[pid] = ""

@@ -321,6 +321,9 @@
             "$ref": "#/components/responses/createUser-conflict",
             "description": "A user already exists with one of the unique values. For example, when\nthe schema marks `email` as unique across the team, only one user can\nhave a given `email` attribute.\n\n`details.details.fields` names the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault.\n\nOne case is recoverable: the user was created but the server could not\nread it back to answer with. The body then carries the created user's\nID in `details.user_id`. Fetch that user by ID with `getUser` (`GET /users/{user_id}`).\nRepeating the create would conflict with the user that already exists.\n"
@@ -406,6 +409,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryUsers-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -579,6 +585,9 @@
           "409": {
             "$ref": "#/components/responses/updateUser-conflict",
             "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, as on create, with\n`details.details.fields` naming the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named. Concurrent writes answer\n`user.conflict`; send the patch again.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -1050,6 +1059,9 @@
           "409": {
             "$ref": "#/components/responses/createUserPasskeyRegistration-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -1140,6 +1152,9 @@
           },
           "409": {
             "$ref": "#/components/responses/completeUserPasskeyRegistration-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -1323,6 +1338,9 @@
           },
           "409": {
             "$ref": "#/components/responses/setUserPassword-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -1595,6 +1613,9 @@
           "409": {
             "$ref": "#/components/responses/updateMyUser-conflict",
             "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, with\n`details.details.fields` naming the attributes whose value is taken,\nsuch as `attributes.email`. The user holding the value is not named.\nSend a different value for each attribute named. After a concurrent-write\nconflict, send the patch again.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2225,6 +2246,9 @@
           "404": {
             "$ref": "#/components/responses/updateMyPasskey-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -2316,6 +2340,9 @@
             "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -2399,6 +2426,9 @@
           "409": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
@@ -2582,6 +2612,9 @@
           "403": {
             "$ref": "#/components/responses/createMyPersonalAccessToken-forbidden",
             "description": "`auth.scope_insufficient`: the token was not issued with\n`personal_access_token.create`. `auth.csrf_invalid`: the request did\nnot carry the session's CSRF token. `tkn.pat_owner_not_platform`: the\nperson is not homed in the platform project, so cannot hold a\npersonal access token. `tkn.pat_sign_in_required`: sign in again,\nthen repeat the request. The `reason` in the error's details says\nwhy: `sign_in_too_old`, the session's last sign-in is longer ago than\n`max_age_seconds`; or `password_set_after_sign_in`, the session the\ncookie or the access token belongs to signed in before the person's\ncurrent password was set.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/createMyPersonalAccessToken-internal-server-error"
@@ -2989,6 +3022,9 @@
             "$ref": "#/components/responses/createPlatformAdmin-conflict",
             "description": "The user is not active."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -3153,8 +3189,9 @@
         "operationId": "setPlatformTeamRole",
         "x-zitadel-cli": "platform team role set",
         "x-zitadel-availability": "platform",
+        "x-zitadel-asks": true,
         "summary": "Set a team member's role on the platform",
-        "description": "Gives an active member of a team `admin`, `editor` or `viewer` on the\nteam, in place of the role they held there\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).\nA role on a team holds on every project the team holds.\n\nThe caller needs the `admin` role on the team, or is a platform admin. A\nteam that holds a project is changed by its admins and platform admins\nonly (`403 team.permission_denied`, reason `team_admins_only`).\n\nThe request is idempotent: setting the role a member holds answers `200`\nwith it and changes nothing. A change revokes the old role assignment and\nmakes a new one, with a `role_assignment.deleted` and a\n`role_assignment.created` event.\n\nA user who is not an active member of the team answers\n`404 team.member_not_found`: add them with `createPlatformTeamMembership` first.\nTaking `admin` from a team's last active admin while other members stay\nanswers `409 team.last_admin`, and for a team that holds a project\n`409 proj.last_owner`, which names those projects: make another member\nthe team's admin first.\n\nTeam roles are the platform's: a team of a customer project is one of\nthat project's tenants and holds no team roles.\n",
+        "description": "Gives an active member of a team `admin`, `editor` or `viewer` on the\nteam, in place of the role they held there.\nA role on a team holds on every project the team holds\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).\n\nThe caller needs the `admin` role on the team, or is a platform admin. A\nteam that holds a project is changed by its admins and platform admins\nonly (`403 team.permission_denied`, reason `team_admins_only`).\n\nThe request is idempotent: setting the role a member holds answers `200`\nwith it and changes nothing. A change revokes the old role assignment and\nmakes a new one, with a `role_assignment.deleted` and a\n`role_assignment.created` event.\n\nA user who is not an active member of the team answers\n`404 team.member_not_found`: add them with `createPlatformTeamMembership` first.\nTaking `admin` from a team's last active admin while other members stay\nanswers `409 team.last_admin`, and for a team that holds a project\n`409 proj.last_owner`, which names those projects: make another member\nthe team's admin first.\n\nTeam roles are the platform's: a team of a customer project is one of\nthat project's tenants and holds no team roles.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -3215,6 +3252,9 @@
           "409": {
             "$ref": "#/components/responses/setPlatformTeamRole-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -3241,7 +3281,7 @@
         "x-zitadel-cli": "platform team role rm",
         "x-zitadel-availability": "platform",
         "summary": "Delete a team member's role on the platform",
-        "description": "Takes a member's role on a team away; they stay a member, which gives\nnothing on the team's projects\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\n\nThe caller needs what `setPlatformTeamRole` needs. The request is idempotent: a\nmember who holds no role answers `204` and changes nothing. A change\nsends a `role_assignment.deleted` event. Taking `admin` from a team's\nlast active admin answers `409 team.last_admin`, and for a team that\nholds a project `409 proj.last_owner`.\n\nTeam roles are the platform's: a team of a customer project is one of\nthat project's tenants and holds no team roles.\n",
+        "description": "Takes a member's role on a team away; they stay a member, which gives\nnothing on the team's projects.\nSee [ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2.\n\nThe caller needs what `setPlatformTeamRole` needs. The request is idempotent: a\nmember who holds no role answers `204` and changes nothing. A change\nsends a `role_assignment.deleted` event. Taking `admin` from a team's\nlast active admin answers `409 team.last_admin`, and for a team that\nholds a project `409 proj.last_owner`.\n\nTeam roles are the platform's: a team of a customer project is one of\nthat project's tenants and holds no team roles.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -3645,6 +3685,9 @@
             "$ref": "#/components/responses/createFlow-conflict",
             "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), the\nrequest needs a primary deployment and the project has none\n(`rel.no_default`), or the release of that deployment is revoked\n(`rel.revoked`).\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/createFlow-internal-server-error"
           },
@@ -3825,7 +3868,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enforced`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow stays on its step, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nA submission of another action may carry `return_target` too. The server\nreads it only after the flow sent the user to a provider, and ignores one\nthat does not parse or is not on the request's `Origin`. It uses it when\nthe action needs the user's external sign-in to be recent:\na passkey enrollment by a user without a passkey whose only sign-in in\nthe flow is an external one, where the provider did not report an\nauthentication during the flow.\n\n- The response is the `sso-redirect` step for the provider of the user's\n  external sign-in. The authorize request carries `max_age=0`, so the\n  provider authenticates the user again.\n- After the return the step is shown again, and the user submits the\n  action again. A return with an identity that is not linked to the user\n  shows that step with `error.sso_account_mismatch`.\n- Without a `return_target` the server can use, in a flow that sent the\n  user to no provider, or when\n  the sign-in after the return is not recent either, the step is returned\n  with `error.unmet_authentication_requirements`.\n- A user who has a passkey is not sent to the provider. The enrollment\n  needs a passkey check with user verification, and the step is returned\n  with `error.unmet_authentication_requirements`.\n- A provider the server cannot start a sign-in with returns the step with\n  `error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enforced`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
           "Flows"
         ],
@@ -3841,7 +3884,7 @@
             "name": "Origin",
             "in": "header",
             "required": false,
-            "description": "Standard browser `Origin` header. When a step issues a passkey\nchallenge, the server derives the WebAuthn relying-party ID and the\nallowed origin from this value. An sso submission is bound to it as\nwell: `return_target` must be on this origin, and the callback route\nis built under it (see External sign-in above). Browsers send it\nautomatically on the fetch POST; no client action is required.\n",
+            "description": "Standard browser `Origin` header. When a step issues a passkey\nchallenge, the server derives the WebAuthn relying-party ID and the\nallowed origin from this value. A `return_target` is bound to it as\nwell: it must be on this origin, and the callback route\nis built under it (see External sign-in above). Browsers send it\nautomatically on the fetch POST; no client action is required.\n",
             "schema": {
               "type": "string",
               "format": "uri",
@@ -3892,7 +3935,7 @@
               "user.password_policy_violation",
               "user.password_too_long"
             ],
-            "description": "The submission was refused, in one of two shapes:\n\n- The same step with an `error` field, when validation or proof\n  verification of the input failed. The session token and cookie are\n  still rotated. Correct the input and submit the step again.\n- An error, when the request was refused before the step could take\n  it. It sets no `Set-Cookie`, so the flow cookie stays as it was:\n  `req.invalid` for a field that\n  does not decode, or an sso submission whose `return_target` is\n  missing, does not parse or is not on the request's `Origin`;\n  `flow.invalid_action` for an action the step does not offer;\n  `flow.consent_scopes_invalid` for a consent `accept` whose\n  `fields.scopes` the request did not ask for, that grants no API\n  scope, or that is missing while the request asks for an API scope;\n  `flow.unsupported` for a submission the flow cannot take yet.\n  Fix the request; the step is unchanged.\n",
+            "description": "The submission was refused, in one of two shapes:\n\n- The same step with an `error` field, when validation or proof\n  verification of the input failed. The session token and cookie are\n  still rotated. Correct the input and submit the step again.\n- An error, when the request was refused before the step could take\n  it. It sets no `Set-Cookie`, so the flow cookie stays as it was:\n  `req.invalid` for a field that\n  does not decode, an sso submission without `return_target`, or an\n  sso submission's `return_target` that does not parse or is not on\n  the request's `Origin`;\n  `flow.invalid_action` for an action the step does not offer;\n  `flow.consent_scopes_invalid` for a consent `accept` whose\n  `fields.scopes` the request did not ask for, that grants no API\n  scope, or that is missing while the request asks for an API scope;\n  `flow.unsupported` for a submission the flow cannot take yet.\n  Fix the request; the step is unchanged.\n",
             "headers": {
               "Set-Cookie": {
                 "$ref": "#/components/headers/set-cookie-flow"
@@ -3928,6 +3971,9 @@
           "409": {
             "$ref": "#/components/responses/submitFlowStep-conflict",
             "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
@@ -3972,7 +4018,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-plane": "app",
         "summary": "Create an authentication attempt",
-        "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays\n   `in_progress` after a verified password, passkey or external sign-in, `required_factors` names the methods that can complete it.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n",
+        "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays\n   `in_progress` after a verified password, passkey or external sign-in, `required_factors` names the methods that can complete it.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nMake the calls up to the handoff from your server: they take only the project\nsecret, and answer the publishable key with `401`. `exchangeHandoff` takes\neither key.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -4025,6 +4071,9 @@
           "409": {
             "$ref": "#/components/responses/createAuthAttempt-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/createAuthAttempt-internal-server-error"
           },
@@ -4053,7 +4102,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-plane": "app",
         "summary": "Get an authentication attempt by ID",
-        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nUse it to poll during long-running factor verifications, for example waiting\nfor a federated identity provider (IdP) callback or a device flow.\n",
+        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nAn attempt that a login flow opened answers `404`: the flow completes it\nitself.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -4178,6 +4227,9 @@
           "409": {
             "$ref": "#/components/responses/createAuthAttemptChallenge-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -4268,6 +4320,9 @@
           "409": {
             "$ref": "#/components/responses/verifyAuthAttemptChallenge-conflict",
             "description": "The proof was rejected (`att.proof_rejected`). Check it and try again.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -4435,6 +4490,9 @@
           "409": {
             "$ref": "#/components/responses/createProject-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
             "content": {
@@ -4520,6 +4578,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryProjects-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -4685,6 +4746,9 @@
             "$ref": "#/components/responses/updateProject-not-found",
             "description": "Project not found."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -4810,6 +4874,7 @@
       "post": {
         "operationId": "createProjectClaim",
         "x-zitadel-availability": "project",
+        "x-zitadel-asks": true,
         "x-zitadel-returns-secret": true,
         "x-zitadel-secret-only": true,
         "summary": "Create a project claim",
@@ -5149,6 +5214,9 @@
               }
             }
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "429": {
             "description": "Too many requests. Completion is rate-limited so a guessed\n`challenge_id` cannot be brute-forced. Wait and retry.\n",
             "content": {
@@ -5304,6 +5372,9 @@
           "409": {
             "$ref": "#/components/responses/addProjectOrigin-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -5387,6 +5458,9 @@
           },
           "404": {
             "$ref": "#/components/responses/removeProjectOrigin-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -5561,6 +5635,9 @@
           "404": {
             "$ref": "#/components/responses/removeProjectPreview-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -5590,7 +5667,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Create an anonymous session",
-        "description": "Creates an anonymous session with no user and no factors (`state: building`).\n\nA session is the durable record of a signed-in user. This call is optional: an\nauthentication attempt creates a session implicitly if none is provided.\nCreate one explicitly when you want to:\n\n- Pre-allocate a `session_id` before the user is known, so device and telemetry signals\n  can be correlated with the eventual authenticated session from the start.\n- Track anonymous state (bot detection, device fingerprint) that survives until authentication.\n\nThe session belongs to the project of the project secret. A `project_id` that\nnames another project answers `403` with `proj.mismatch` and creates nothing:\nsend the credential's own project.\n\nCreating a session runs on the project credential (`session.write`). The returned\n`session_token` is a session credential for the end-user client, not a\nmanagement scope. It is delivered as the `__Host-zitadel_session` cookie\n(`zitadel_session` over plain http to a loopback host) and authorises the\nself-service operations `GET /sessions/me` and `DELETE /sessions/me`\n(`sessionCookie` scheme). The by-id operations `GET /sessions/{session_id}`\nand `DELETE /sessions/{session_id}` are operator endpoints and require\n`session.read` / `session.delete` instead.\n\nThe `session_token` is superseded when a handoff exchange completes. Clients\nmust replace it at that point.\n\nAnonymous sessions expire after 10 minutes. The lifetime resets to the\nconfigured full session lifetime when a completing authentication attempt\nwrites the first authentication factor.\n",
+        "description": "Creates an anonymous session with no user and no factors (`state: building`).\n\nA session is the durable record of a signed-in user. This call is optional: an\nauthentication attempt creates a session implicitly if none is provided.\nCreate one explicitly when you want to:\n\n- Pre-allocate a `session_id` before the user is known, so device and telemetry signals\n  can be correlated with the eventual authenticated session from the start.\n- Track anonymous state (bot detection, device fingerprint) that survives until authentication.\n\nThe call runs on your server: it takes the project secret, and answers the\npublishable key with `401`.\n\nThe session belongs to the project of the project secret. A `project_id` that\nnames another project answers `403` with `proj.mismatch` and creates nothing:\nsend the credential's own project.\n\nCreating a session runs on the project credential (`session.write`). The returned\n`session_token` is a session credential for the end-user client, not a\nmanagement scope. It is delivered as the `__Host-zitadel_session` cookie\n(`zitadel_session` over plain http to a loopback host) and authorises the\nself-service operations `GET /sessions/me` and `DELETE /sessions/me`\n(`sessionCookie` scheme). The by-id operations `GET /sessions/{session_id}`\nand `DELETE /sessions/{session_id}` are operator endpoints and require\n`session.read` / `session.delete` instead.\n\nThe `session_token` is superseded when a handoff exchange completes. Clients\nmust replace it at that point.\n\nAnonymous sessions expire after 10 minutes. The lifetime resets to the\nconfigured full session lifetime when a completing authentication attempt\nwrites the first authentication factor.\n",
         "tags": [
           "Sessions"
         ],
@@ -5641,6 +5718,9 @@
           },
           "403": {
             "$ref": "#/components/responses/createSession-forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/createSession-internal-server-error"
@@ -5723,6 +5803,9 @@
           },
           "404": {
             "$ref": "#/components/responses/querySessions-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -5817,6 +5900,9 @@
           "409": {
             "$ref": "#/components/responses/exchangeHandoff-conflict",
             "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), or the\nrelease of that deployment is revoked (`rel.revoked`). For\n`rel.not_deployed`, run `zitadel deploy` and retry.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/exchangeHandoff-internal-server-error"
@@ -6497,6 +6583,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishSchema-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -7355,6 +7444,9 @@
           "409": {
             "$ref": "#/components/responses/publishFlowDefinition-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/publishFlowDefinition-internal-server-error"
           },
@@ -7584,7 +7676,7 @@
         "x-zitadel-cli": "team create",
         "x-zitadel-availability": "both",
         "summary": "Create a team",
-        "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet, with one exception: on the platform project,\na person signed in to it creates a team without a role there and becomes\nits first member and its admin. Such a person is refused with `403\nteam.permission_denied`, reason `team_limit`, once they are a member of\n50 teams of the platform project, and a name of the form the server gives\na personal team is refused with `400 team.name_invalid`.\n",
+        "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet, with one exception: on the platform project,\na person signed in to it creates a team without a role there and becomes\nits first member and its admin. Such a person is refused with `403\nteam.permission_denied`, reason `team_limit`, once they are the admin of\n50 teams of the platform project, and a name of the form the server gives\na personal team is refused with `400 team.name_invalid`.\n",
         "tags": [
           "Teams"
         ],
@@ -7643,6 +7735,9 @@
           "409": {
             "$ref": "#/components/responses/createTeam-conflict",
             "description": "A team with the given name already exists in this project. Choose\nanother name.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -7739,6 +7834,9 @@
           "404": {
             "$ref": "#/components/responses/queryTeams-not-found",
             "description": "Project not found."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -7983,6 +8081,9 @@
             "$ref": "#/components/responses/updateTeam-conflict",
             "description": "A team with the same name already exists."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -8010,6 +8111,7 @@
         "operationId": "createTeamMembership",
         "x-zitadel-cli": "team member add",
         "x-zitadel-availability": "both",
+        "x-zitadel-asks": true,
         "summary": "Create a team membership",
         "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nA platform admin holds both.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nOn the platform project a personal team, the team sign-in made for a\nuser, holds its owner alone for now: nobody but a platform admin adds\nanyone else to it (`403 team.permission_denied`, reason `personal_team`).\nOther teams take members as above.\n\nA membership confers the role assignments made to the team, and nothing\non the projects the team holds: those come from a role on the team, not\nfrom membership\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7),\nor the call answers `403` with `details.details.reason`\n`target_holds_more`. A team of any other project is that project's to\nmanage.\n",
         "tags": [
@@ -8073,6 +8175,9 @@
           "409": {
             "$ref": "#/components/responses/createTeamMembership-conflict",
             "description": "The user is not active."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8245,6 +8350,9 @@
             "$ref": "#/components/responses/search-not-found",
             "description": "Project not found."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -8321,6 +8429,9 @@
           },
           "404": {
             "$ref": "#/components/responses/publishBranding-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -8599,6 +8710,7 @@
         "operationId": "publishConnection",
         "x-zitadel-cli": "connection create",
         "x-zitadel-availability": "both",
+        "x-zitadel-asks": true,
         "summary": "Publish a connection",
         "description": "Creates or revises a connection, an external sign-in such as\nGoogle, from its connection document. If the slug does not already exist,\na new connection is created. If one with that slug already exists,\na revision is created.\n\nA revision gets a new `revision_id` and does not modify the identity\nprovider's `id`. Identity links, which tie a user to an account at the\nprovider, keep resolving. Releases and authentication attempts stay pinned\nto the revision they captured.\n\nIdentity fields are fixed for the life of the connection and a\nrevision that changes one is rejected: `protocol`, present or absent,\n`subject_claim`, and `issuer`, the field that names the authority. Their\nvalues decide which provider account a stored subject belongs to, so\nchanging one would silently repoint existing identities at a different\nprovider. `id_jag.issuer` is fixed while the `id_jag` block stays; a\nrevision may add the block or drop it.\n\n`subject_claim` is optional, and `sub` is used as the default value. If a\nrevision updates `subject_claim` to a different value than the one set\nduring creation, the request is rejected.\n\nA connection signs people in, trusts an issuer for Cross App Access, or\nboth. `protocol` `oidc` with its `oidc` block is a connection\nusers sign in with. An `id_jag` block trusts an issuer of identity\nassertions (ID-JAG), such as a company's Okta or a Claude organization:\nits assertions get tokens for the project's existing users with the JWT\nbearer grant. A connection with only an `id_jag` block has no `protocol`\nand signs nobody in, so a user schema or flow that names it is refused\nwhen it is released. On the platform project, the block lets an\norganization's people use Zitadel's MCP endpoint, read-only, as their own\nplatform users. A project trusts an issuer on one connection at most: a\nsecond `id_jag` block with the same issuer is refused with\n`409 conn.issuer_taken`. A revision that changes or drops the `id_jag`\nblock revokes the delegations granted on the connection's assertions,\neach with an `authz.delegation.revoked` event (reason `connection_revised`); one\nthat changes only the sign-in settings revokes none. Set\n`id_jag.enabled` to `false` to turn Cross App Access off.\n\nThe document is validated against the `connection.json` schema before\nanything is stored. The rules the server applies when it starts a sign-in\nthen run on the document, so a document that could never start one is\nrefused here with `conn.endpoints_partial`: the OIDC block sets an endpoint\nwithout the others. Set no endpoint, and discovery fills them, or set\n`authorization_endpoint`, `token_endpoint`, `jwks_uri`, and\n`userinfo_endpoint`. `userinfo_endpoint` may be left out when\n`id_token_mapping` is on, but setting it alone still counts as setting an\nendpoint. The details list the missing endpoints.\n\nA refused document stores nothing, and on a revise the current revision\nstays unchanged.\n",
         "tags": [
@@ -8898,6 +9010,9 @@
           "409": {
             "$ref": "#/components/responses/publishConnection-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -9136,6 +9251,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryConnections-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -9786,6 +9904,9 @@
             "$ref": "#/components/responses/publishApplication-conflict",
             "description": "A `client_id` in the document is held, or was once held, by another\nclient of the project (`app.client_id_taken`). Pick another\nid, or leave it out so the server generates one.\n\nOr another revision of the same application was created at the same\ninstant (`app.revision_conflict`). Send the document again.\n\nOr a release declares the application (`app.declared`). Change its\nfile under `.zitadel/applications/` and deploy.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "422": {
             "$ref": "#/components/responses/publishApplication-unprocessable-entity",
             "description": "The `Idempotency-Key` was sent before with another body\n(`app.idempotency_key_reused`). Send the first body again, or use a\nnew key.\n"
@@ -9996,6 +10117,9 @@
           "404": {
             "$ref": "#/components/responses/queryApplications-not-found",
             "description": "Project not found."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -10223,6 +10347,9 @@
           "409": {
             "$ref": "#/components/responses/rotateApplicationClientSecret-conflict",
             "description": "A release declares the application (`app.declared`). Set a new value\nfor the variable its client's `secret` names, then deploy.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -10563,6 +10690,9 @@
           "409": {
             "$ref": "#/components/responses/publishPolicy-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -10760,6 +10890,9 @@
           },
           "404": {
             "$ref": "#/components/responses/evaluatePolicy-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11193,6 +11326,9 @@
           },
           "409": {
             "$ref": "#/components/responses/createRelease-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -11737,6 +11873,9 @@
           "409": {
             "$ref": "#/components/responses/buildRelease-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/buildRelease-internal-server-error"
           },
@@ -12077,6 +12216,7 @@
         "operationId": "createRoleAssignment",
         "x-zitadel-cli": "role-assignment create",
         "x-zitadel-availability": "project",
+        "x-zitadel-asks": true,
         "summary": "Create a role assignment",
         "description": "Creates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or `project.admin` role on a project.\n\nThe project is the one named by the `project_id` query parameter. Name the\nprincipal with `user` (`user_id` or `identifier`) or `team` (`team_id` or\n`name`). The `id` in the response (`asgn_<opaque>`) is the role assignment ID that\n`getRoleAssignment` (`GET /role_assignments/{role_assignment_id}`) and `deleteRoleAssignment` (`DELETE /role_assignments/{role_assignment_id}`) take. Owning-team (`project.team`) role assignments are not\ncreated here: a claim, which attaches a project to a team, creates them.\n\nAn unrevoked role assignment with the same principal and role holds that binding\neven after `expires_at`. Revoke it with `deleteRoleAssignment` before you create it\nagain.\n\nCreate does not accept `expand`. The `user_id` and team locators return `201`,\nwhose `user` and `team` carry only `user_id` and `team_id`. They still answer\n`404` or `409` when the principal is missing or the role assignment already exists.\nCreating by `user.identifier` answers `202` with no body on every outcome.\nAssigning a role to the session caller's own user is `role_assignment.invalid` on either user\nlocator. A `201` role assignment names its user or team by ID only: read it back\nwith `getRoleAssignment` for the identifier and display name. A `202` returns no\nrole assignment ID: find the role assignment with `queryRoleAssignments` (`POST /role_assignments/query`), filtered by `user_id`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A session caller is authorized as the signed-in person\nagainst the target project, even when the session belongs to another project.\nCookie requests follow that scheme's CSRF rules.\n",
         "tags": [
@@ -12140,6 +12280,9 @@
           "409": {
             "$ref": "#/components/responses/createRoleAssignment-conflict",
             "description": "An unrevoked role assignment with this principal and role already\nexists on the project. Identifier create answers 202 instead. Revoke\nthe existing role assignment first if you need to replace it.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -12235,6 +12378,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryRoleAssignments-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -12475,6 +12621,9 @@
           "404": {
             "$ref": "#/components/responses/queryDelegations-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -12649,6 +12798,7 @@
         "operationId": "createInvitation",
         "x-zitadel-cli": "invitation create",
         "x-zitadel-availability": "project",
+        "x-zitadel-asks": true,
         "x-zitadel-returns-secret": true,
         "summary": "Create an invitation",
         "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`role` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createRoleAssignment` (`POST /role_assignments`), and of a token its scope, `role_assignment.create`:\nan invitation ends in a role assignment. A replace also needs `role_assignment.delete` of an\naccess token issued for a person, since it deletes the original, and\n`role_assignment.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
@@ -12747,6 +12897,9 @@
           "409": {
             "$ref": "#/components/responses/createInvitation-conflict",
             "description": "The project cannot accept invitations yet (unclaimed), the pending\ninvitation cap was reached, or the server has no platform project.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/createInvitation-internal-server-error"
@@ -12955,6 +13108,9 @@
             "$ref": "#/components/responses/lookupInvitation-not-found",
             "description": "Unknown or finished invitation token."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -13038,6 +13194,9 @@
             "$ref": "#/components/responses/acceptInvitation-conflict",
             "description": "The user already has access to the project (`inv.already_member`,\nwith their strongest role as `details.details.role`; the\ninvitation stays pending), the project is unclaimed, or the server has\nno platform project.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -13120,6 +13279,9 @@
           "409": {
             "$ref": "#/components/responses/rejectInvitation-conflict",
             "description": "The user already has access to the project (`inv.already_member`,\nwith their strongest role as `details.details.role`); the\ninvitation stays pending.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -13776,6 +13938,9 @@
           "404": {
             "$ref": "#/components/responses/setVariables-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/setVariables-internal-server-error"
           },
@@ -14213,6 +14378,9 @@
                 }
               }
             }
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/createDeployment-internal-server-error"
@@ -14811,6 +14979,9 @@
               }
             }
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/rollbackDeployment-internal-server-error"
           },
@@ -14982,6 +15153,9 @@
             "$ref": "#/components/responses/createUser-conflict",
             "description": "A user already exists with one of the unique values. For example, when\nthe schema marks `email` as unique across the team, only one user can\nhave a given `email` attribute.\n\n`details.details.fields` names the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault.\n\nOne case is recoverable: the user was created but the server could not\nread it back to answer with. The body then carries the created user's\nID in `details.user_id`. Fetch that user by ID with `getUser` (`GET /users/{user_id}`).\nRepeating the create would conflict with the user that already exists.\n"
@@ -15063,6 +15237,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryUsers-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -15232,6 +15409,9 @@
           "409": {
             "$ref": "#/components/responses/updateUser-conflict",
             "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, as on create, with\n`details.details.fields` naming the attributes whose value is taken in\nthe same dotted form as a `400`, such as `attributes.email`. The user\nholding the value is not named. When no attribute can be named, as\nwhen the value was freed again since, `details` is absent. Send a\ndifferent value for each attribute named. Concurrent writes answer\n`user.conflict`; send the patch again.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -15691,6 +15871,9 @@
           "409": {
             "$ref": "#/components/responses/createUserPasskeyRegistration-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -15779,6 +15962,9 @@
           },
           "409": {
             "$ref": "#/components/responses/completeUserPasskeyRegistration-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -15958,6 +16144,9 @@
           },
           "409": {
             "$ref": "#/components/responses/setUserPassword-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -16220,6 +16409,9 @@
           "409": {
             "$ref": "#/components/responses/updateMyUser-conflict",
             "description": "A patched value is unique and already taken by another user, or\nconcurrent writes kept the user changing under the patch; retry.\n\nA taken value answers `user.already_exists`, with\n`details.details.fields` naming the attributes whose value is taken,\nsuch as `attributes.email`. The user holding the value is not named.\nSend a different value for each attribute named. After a concurrent-write\nconflict, send the patch again.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -16832,6 +17024,9 @@
           "404": {
             "$ref": "#/components/responses/updateMyPasskey-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -16921,6 +17116,9 @@
             "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -17002,6 +17200,9 @@
           "409": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
@@ -17435,6 +17636,9 @@
             "$ref": "#/components/responses/createFlow-conflict",
             "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), the\nrequest needs a primary deployment and the project has none\n(`rel.no_default`), or the release of that deployment is revoked\n(`rel.revoked`).\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/createFlow-internal-server-error"
           },
@@ -17614,7 +17818,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step on the platform",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enforced`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `submitFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow stays on its step, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nA submission of another action may carry `return_target` too. The server\nreads it only after the flow sent the user to a provider, and ignores one\nthat does not parse or is not on the request's `Origin`. It uses it when\nthe action needs the user's external sign-in to be recent:\na passkey enrollment by a user without a passkey whose only sign-in in\nthe flow is an external one, where the provider did not report an\nauthentication during the flow.\n\n- The response is the `sso-redirect` step for the provider of the user's\n  external sign-in. The authorize request carries `max_age=0`, so the\n  provider authenticates the user again.\n- After the return the step is shown again, and the user submits the\n  action again. A return with an identity that is not linked to the user\n  shows that step with `error.sso_account_mismatch`.\n- Without a `return_target` the server can use, in a flow that sent the\n  user to no provider, or when\n  the sign-in after the return is not recent either, the step is returned\n  with `error.unmet_authentication_requirements`.\n- A user who has a passkey is not sent to the provider. The enrollment\n  needs a passkey check with user verification, and the step is returned\n  with `error.unmet_authentication_requirements`.\n- A provider the server cannot start a sign-in with returns the step with\n  `error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enforced`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `submitFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -17627,7 +17831,7 @@
             "name": "Origin",
             "in": "header",
             "required": false,
-            "description": "Standard browser `Origin` header. When a step issues a passkey\nchallenge, the server derives the WebAuthn relying-party ID and the\nallowed origin from this value. An sso submission is bound to it as\nwell: `return_target` must be on this origin, and the callback route\nis built under it (see External sign-in above). Browsers send it\nautomatically on the fetch POST; no client action is required.\n",
+            "description": "Standard browser `Origin` header. When a step issues a passkey\nchallenge, the server derives the WebAuthn relying-party ID and the\nallowed origin from this value. A `return_target` is bound to it as\nwell: it must be on this origin, and the callback route\nis built under it (see External sign-in above). Browsers send it\nautomatically on the fetch POST; no client action is required.\n",
             "schema": {
               "type": "string",
               "format": "uri",
@@ -17678,7 +17882,7 @@
               "user.password_policy_violation",
               "user.password_too_long"
             ],
-            "description": "The submission was refused, in one of two shapes:\n\n- The same step with an `error` field, when validation or proof\n  verification of the input failed. The session token and cookie are\n  still rotated. Correct the input and submit the step again.\n- An error, when the request was refused before the step could take\n  it. It sets no `Set-Cookie`, so the flow cookie stays as it was:\n  `req.invalid` for a field that\n  does not decode, or an sso submission whose `return_target` is\n  missing, does not parse or is not on the request's `Origin`;\n  `flow.invalid_action` for an action the step does not offer;\n  `flow.consent_scopes_invalid` for a consent `accept` whose\n  `fields.scopes` the request did not ask for, that grants no API\n  scope, or that is missing while the request asks for an API scope;\n  `flow.unsupported` for a submission the flow cannot take yet.\n  Fix the request; the step is unchanged.\n",
+            "description": "The submission was refused, in one of two shapes:\n\n- The same step with an `error` field, when validation or proof\n  verification of the input failed. The session token and cookie are\n  still rotated. Correct the input and submit the step again.\n- An error, when the request was refused before the step could take\n  it. It sets no `Set-Cookie`, so the flow cookie stays as it was:\n  `req.invalid` for a field that\n  does not decode, an sso submission without `return_target`, or an\n  sso submission's `return_target` that does not parse or is not on\n  the request's `Origin`;\n  `flow.invalid_action` for an action the step does not offer;\n  `flow.consent_scopes_invalid` for a consent `accept` whose\n  `fields.scopes` the request did not ask for, that grants no API\n  scope, or that is missing while the request asks for an API scope;\n  `flow.unsupported` for a submission the flow cannot take yet.\n  Fix the request; the step is unchanged.\n",
             "headers": {
               "Set-Cookie": {
                 "$ref": "#/components/headers/set-cookie-flow"
@@ -17714,6 +17918,9 @@
           "409": {
             "$ref": "#/components/responses/submitFlowStep-conflict",
             "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait, or the flow spent its\nsign-up budget for the minute (`flow.rate_limited`). Nothing was changed.\nFor `user.password_hashing_busy`, retry after the number of seconds in\nthe `Retry-After` header. `flow.rate_limited` sends no header: retry\nafter a minute.\n",
@@ -17759,7 +17966,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-plane": "app",
         "summary": "Create an authentication attempt on the platform",
-        "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays\n   `in_progress` after a verified password, passkey or external sign-in, `required_factors` names the methods that can complete it.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n\nThe platform's own `createAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays\n   `in_progress` after a verified password, passkey or external sign-in, `required_factors` names the methods that can complete it.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nMake the calls up to the handoff from your server: they take only the project\nsecret, and answer the publishable key with `401`. `exchangeHandoff` takes\neither key.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n\nThe platform's own `createAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -17807,6 +18014,9 @@
           "409": {
             "$ref": "#/components/responses/createAuthAttempt-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/createAuthAttempt-internal-server-error"
           },
@@ -17836,7 +18046,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-plane": "app",
         "summary": "Get an authentication attempt by ID on the platform",
-        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nUse it to poll during long-running factor verifications, for example waiting\nfor a federated identity provider (IdP) callback or a device flow.\n\nThe platform's own `getAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nAn attempt that a login flow opened answers `404`: the flow completes it\nitself.\n\nThe platform's own `getAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -17956,6 +18166,9 @@
           "409": {
             "$ref": "#/components/responses/createAuthAttemptChallenge-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -18044,6 +18257,9 @@
           "409": {
             "$ref": "#/components/responses/verifyAuthAttemptChallenge-conflict",
             "description": "The proof was rejected (`att.proof_rejected`). Check it and try again.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
@@ -18281,6 +18497,9 @@
             "$ref": "#/components/responses/updateProject-not-found",
             "description": "Project not found."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -18358,6 +18577,9 @@
           },
           "409": {
             "$ref": "#/components/responses/addProjectOrigin-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18437,6 +18659,9 @@
           },
           "404": {
             "$ref": "#/components/responses/removeProjectOrigin-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18603,6 +18828,9 @@
           "404": {
             "$ref": "#/components/responses/removeProjectPreview-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -18633,7 +18861,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Create an anonymous session on the platform",
-        "description": "Creates an anonymous session with no user and no factors (`state: building`).\n\nA session is the durable record of a signed-in user. This call is optional: an\nauthentication attempt creates a session implicitly if none is provided.\nCreate one explicitly when you want to:\n\n- Pre-allocate a `session_id` before the user is known, so device and telemetry signals\n  can be correlated with the eventual authenticated session from the start.\n- Track anonymous state (bot detection, device fingerprint) that survives until authentication.\n\nThe session belongs to the project of the project secret. A `project_id` that\nnames another project answers `403` with `proj.mismatch` and creates nothing:\nsend the credential's own project.\n\nCreating a session runs on the project credential (`session.write`). The returned\n`session_token` is a session credential for the end-user client, not a\nmanagement scope. It is delivered as the `__Host-zitadel_session` cookie\n(`zitadel_session` over plain http to a loopback host) and authorises the\nself-service operations `GET /sessions/me` and `DELETE /sessions/me`\n(`sessionCookie` scheme). The by-id operations `GET /sessions/{session_id}`\nand `DELETE /sessions/{session_id}` are operator endpoints and require\n`session.read` / `session.delete` instead.\n\nThe `session_token` is superseded when a handoff exchange completes. Clients\nmust replace it at that point.\n\nAnonymous sessions expire after 10 minutes. The lifetime resets to the\nconfigured full session lifetime when a completing authentication attempt\nwrites the first authentication factor.\n\nThe platform's own `createSession`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Creates an anonymous session with no user and no factors (`state: building`).\n\nA session is the durable record of a signed-in user. This call is optional: an\nauthentication attempt creates a session implicitly if none is provided.\nCreate one explicitly when you want to:\n\n- Pre-allocate a `session_id` before the user is known, so device and telemetry signals\n  can be correlated with the eventual authenticated session from the start.\n- Track anonymous state (bot detection, device fingerprint) that survives until authentication.\n\nThe call runs on your server: it takes the project secret, and answers the\npublishable key with `401`.\n\nThe session belongs to the project of the project secret. A `project_id` that\nnames another project answers `403` with `proj.mismatch` and creates nothing:\nsend the credential's own project.\n\nCreating a session runs on the project credential (`session.write`). The returned\n`session_token` is a session credential for the end-user client, not a\nmanagement scope. It is delivered as the `__Host-zitadel_session` cookie\n(`zitadel_session` over plain http to a loopback host) and authorises the\nself-service operations `GET /sessions/me` and `DELETE /sessions/me`\n(`sessionCookie` scheme). The by-id operations `GET /sessions/{session_id}`\nand `DELETE /sessions/{session_id}` are operator endpoints and require\n`session.read` / `session.delete` instead.\n\nThe `session_token` is superseded when a handoff exchange completes. Clients\nmust replace it at that point.\n\nAnonymous sessions expire after 10 minutes. The lifetime resets to the\nconfigured full session lifetime when a completing authentication attempt\nwrites the first authentication factor.\n\nThe platform's own `createSession`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -18679,6 +18907,9 @@
           },
           "403": {
             "$ref": "#/components/responses/createSession-forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/createSession-internal-server-error"
@@ -18757,6 +18988,9 @@
           },
           "404": {
             "$ref": "#/components/responses/querySessions-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -18849,6 +19083,9 @@
           "409": {
             "$ref": "#/components/responses/exchangeHandoff-conflict",
             "description": "Nothing is deployed to the resolved target (`rel.not_deployed`), or the\nrelease of that deployment is revoked (`rel.revoked`). For\n`rel.not_deployed`, run `zitadel deploy` and retry.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/exchangeHandoff-internal-server-error"
@@ -19511,6 +19748,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishSchema-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -20359,6 +20599,9 @@
           "409": {
             "$ref": "#/components/responses/publishFlowDefinition-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/publishFlowDefinition-internal-server-error"
           },
@@ -20583,7 +20826,7 @@
         "x-zitadel-cli": "platform team create",
         "x-zitadel-availability": "platform",
         "summary": "Create a team on the platform",
-        "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet, with one exception: on the platform project,\na person signed in to it creates a team without a role there and becomes\nits first member and its admin. Such a person is refused with `403\nteam.permission_denied`, reason `team_limit`, once they are a member of\n50 teams of the platform project, and a name of the form the server gives\na personal team is refused with `400 team.name_invalid`.\n\nThe platform's own `createTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet, with one exception: on the platform project,\na person signed in to it creates a team without a role there and becomes\nits first member and its admin. Such a person is refused with `403\nteam.permission_denied`, reason `team_limit`, once they are the admin of\n50 teams of the platform project, and a name of the form the server gives\na personal team is refused with `400 team.name_invalid`.\n\nThe platform's own `createTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -20637,6 +20880,9 @@
           "409": {
             "$ref": "#/components/responses/createTeam-conflict",
             "description": "A team with the given name already exists in this project. Choose\nanother name.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -20729,6 +20975,9 @@
           "404": {
             "$ref": "#/components/responses/queryTeams-not-found",
             "description": "Project not found."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "429": {
             "description": "Too many requests: the client sent too many in a given amount of time.\nWait and retry.\n",
@@ -20967,6 +21216,9 @@
             "$ref": "#/components/responses/updateTeam-conflict",
             "description": "A team with the same name already exists."
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -20995,6 +21247,7 @@
         "operationId": "createPlatformTeamMembership",
         "x-zitadel-cli": "platform team member add",
         "x-zitadel-availability": "platform",
+        "x-zitadel-asks": true,
         "summary": "Create a team membership on the platform",
         "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nA platform admin holds both.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nOn the platform project a personal team, the team sign-in made for a\nuser, holds its owner alone for now: nobody but a platform admin adds\nanyone else to it (`403 team.permission_denied`, reason `personal_team`).\nOther teams take members as above.\n\nA membership confers the role assignments made to the team, and nothing\non the projects the team holds: those come from a role on the team, not\nfrom membership\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7),\nor the call answers `403` with `details.details.reason`\n`target_holds_more`. A team of any other project is that project's to\nmanage.\n\nThe platform's own `createTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -21055,6 +21308,9 @@
           "409": {
             "$ref": "#/components/responses/createTeamMembership-conflict",
             "description": "The user is not active."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -21203,6 +21459,9 @@
           },
           "404": {
             "$ref": "#/components/responses/publishBranding-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -21473,6 +21732,7 @@
       "post": {
         "operationId": "publishPlatformConnection",
         "x-zitadel-availability": "platform",
+        "x-zitadel-asks": true,
         "summary": "Publish a connection on the platform",
         "description": "Creates or revises a connection, an external sign-in such as\nGoogle, from its connection document. If the slug does not already exist,\na new connection is created. If one with that slug already exists,\na revision is created.\n\nA revision gets a new `revision_id` and does not modify the identity\nprovider's `id`. Identity links, which tie a user to an account at the\nprovider, keep resolving. Releases and authentication attempts stay pinned\nto the revision they captured.\n\nIdentity fields are fixed for the life of the connection and a\nrevision that changes one is rejected: `protocol`, present or absent,\n`subject_claim`, and `issuer`, the field that names the authority. Their\nvalues decide which provider account a stored subject belongs to, so\nchanging one would silently repoint existing identities at a different\nprovider. `id_jag.issuer` is fixed while the `id_jag` block stays; a\nrevision may add the block or drop it.\n\n`subject_claim` is optional, and `sub` is used as the default value. If a\nrevision updates `subject_claim` to a different value than the one set\nduring creation, the request is rejected.\n\nA connection signs people in, trusts an issuer for Cross App Access, or\nboth. `protocol` `oidc` with its `oidc` block is a connection\nusers sign in with. An `id_jag` block trusts an issuer of identity\nassertions (ID-JAG), such as a company's Okta or a Claude organization:\nits assertions get tokens for the project's existing users with the JWT\nbearer grant. A connection with only an `id_jag` block has no `protocol`\nand signs nobody in, so a user schema or flow that names it is refused\nwhen it is released. On the platform project, the block lets an\norganization's people use Zitadel's MCP endpoint, read-only, as their own\nplatform users. A project trusts an issuer on one connection at most: a\nsecond `id_jag` block with the same issuer is refused with\n`409 conn.issuer_taken`. A revision that changes or drops the `id_jag`\nblock revokes the delegations granted on the connection's assertions,\neach with an `authz.delegation.revoked` event (reason `connection_revised`); one\nthat changes only the sign-in settings revokes none. Set\n`id_jag.enabled` to `false` to turn Cross App Access off.\n\nThe document is validated against the `connection.json` schema before\nanything is stored. The rules the server applies when it starts a sign-in\nthen run on the document, so a document that could never start one is\nrefused here with `conn.endpoints_partial`: the OIDC block sets an endpoint\nwithout the others. Set no endpoint, and discovery fills them, or set\n`authorization_endpoint`, `token_endpoint`, `jwks_uri`, and\n`userinfo_endpoint`. `userinfo_endpoint` may be left out when\n`id_token_mapping` is on, but setting it alone still counts as setting an\nendpoint. The details list the missing endpoints.\n\nA refused document stores nothing, and on a revise the current revision\nstays unchanged.\n\nThe platform's own `publishConnection`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
@@ -21767,6 +22027,9 @@
           "409": {
             "$ref": "#/components/responses/publishConnection-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -22000,6 +22263,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryConnections-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -22641,6 +22907,9 @@
             "$ref": "#/components/responses/publishApplication-conflict",
             "description": "A `client_id` in the document is held, or was once held, by another\nclient of the project (`app.client_id_taken`). Pick another\nid, or leave it out so the server generates one.\n\nOr another revision of the same application was created at the same\ninstant (`app.revision_conflict`). Send the document again.\n\nOr a release declares the application (`app.declared`). Change its\nfile under `.zitadel/applications/` and deploy.\n"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "422": {
             "$ref": "#/components/responses/publishApplication-unprocessable-entity",
             "description": "The `Idempotency-Key` was sent before with another body\n(`app.idempotency_key_reused`). Send the first body again, or use a\nnew key.\n"
@@ -22846,6 +23115,9 @@
           "404": {
             "$ref": "#/components/responses/queryApplications-not-found",
             "description": "Project not found."
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -23068,6 +23340,9 @@
           "409": {
             "$ref": "#/components/responses/rotateApplicationClientSecret-conflict",
             "description": "A release declares the application (`app.declared`). Set a new value\nfor the variable its client's `secret` names, then deploy.\n"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -23399,6 +23674,9 @@
           "409": {
             "$ref": "#/components/responses/publishPolicy-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -23592,6 +23870,9 @@
           },
           "404": {
             "$ref": "#/components/responses/evaluatePolicy-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -24014,6 +24295,9 @@
           },
           "409": {
             "$ref": "#/components/responses/createRelease-conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -24550,6 +24834,9 @@
           "409": {
             "$ref": "#/components/responses/buildRelease-conflict"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/buildRelease-internal-server-error"
           },
@@ -24934,6 +25221,9 @@
           },
           "404": {
             "$ref": "#/components/responses/queryDelegations-not-found"
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -25575,6 +25865,9 @@
           "404": {
             "$ref": "#/components/responses/setVariables-not-found"
           },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
+          },
           "500": {
             "$ref": "#/components/responses/setVariables-internal-server-error"
           },
@@ -26001,6 +26294,9 @@
                 }
               }
             }
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/createDeployment-internal-server-error"
@@ -26589,6 +26885,9 @@
                 }
               }
             }
+          },
+          "413": {
+            "$ref": "#/components/responses/request-entity-too-large-response"
           },
           "500": {
             "$ref": "#/components/responses/rollbackDeployment-internal-server-error"
@@ -27383,7 +27682,7 @@
       "post": {
         "operationId": "authTokenRevoked",
         "summary": "auth.token.revoked",
-        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`, and the\n`reason` `passkey_removed` when a removed passkey ended the session.\nSetting a person's password or removing a passkey ends their personal\naccess tokens: that event carries the person's `user_id`, no\n`entity_id`, and a payload with the `reason`, the `type` and the `count`\nof tokens that ended. Disconnecting one app names it in `client_id`,\nwith the `reason` `app_disconnected`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`, and the\n`reason` `passkey_removed` when a removed passkey ended the session.\nSetting a person's password or removing a passkey ends their personal\naccess tokens: that event carries the person's `user_id`, no\n`entity_id`, and a payload with the `reason`, the `type` and the `count`\nof tokens that ended. Disconnecting one app names it in `client_id`,\nwith the `reason` `app_disconnected`. An app also loses its access when\nthe person declines a scope they had granted it, with the `reason`\n`scopes_declined`, and when it refreshes after the project stopped\nadmitting it, with `client_not_admitted`.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -29409,6 +29708,26 @@
           }
         ]
       },
+      "req-too_large": {
+        "description": "The body of the request is too large.\n\nError code: req.too_large\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "req.too_large"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "not_implemented": {
         "description": "This feature is not implemented yet.\n\nError code: not_implemented\n",
         "allOf": [
@@ -30519,7 +30838,7 @@
           },
           "scopes": {
             "type": "array",
-            "description": "The scopes the user granted.",
+            "description": "The scopes the user granted, those included that the consent step asks\nabout every time, such as a scope that returns a credential.\n",
             "items": {
               "type": "string"
             },
@@ -30530,7 +30849,7 @@
           },
           "declined_scopes": {
             "type": "array",
-            "description": "The scopes the user was offered and left unticked. A client that asks\nfor no other scopes is answered without the consent step.\n",
+            "description": "The scopes the user was offered and left unticked. A client on the web\nthat asks only for scopes the user answered for is answered without the\nconsent step, unless the step asks about one of them every time.\n",
             "items": {
               "type": "string"
             },
@@ -33669,7 +33988,7 @@
           "return_target": {
             "type": "string",
             "maxLength": 2048,
-            "description": "The page hosting the login component, where the flow resumes after an\nexternal sign-in: the callback sends the browser here unchanged, and\nthe page loads `GET /flows/{flow_id}` to render the next step. The client\nputs the flow ID in it; the login component reads `?flow=<id>` on the\nreload. Required when `action` is \"sso\". An absolute URL; the server\nparses it and keeps a fragment, so a hash-routed page returns to its\nroute. Its origin must equal the request origin; any other origin is\nrejected and no sign-in is started.\n",
+            "description": "The page hosting the login component, where the flow resumes after an\nexternal sign-in: the callback sends the browser here unchanged, and\nthe page loads `GET /flows/{flow_id}` to render the next step. The client\nputs the flow ID in it; the login component reads `?flow=<id>` on the\nreload. Required when `action` is \"sso\". Optional on any other action,\nwhere the server reads it only after the flow sent the user to a\nprovider (see External sign-in on the submit operation). An absolute URL; the server\nparses it and keeps a fragment, so a hash-routed page returns to its\nroute. Its origin must equal the request origin; with action \"sso\" any\nother origin is rejected and no sign-in is started, and with another\naction the value is ignored.\n",
             "example": "https://login.example.com/login?flow=flow_2"
           }
         }
@@ -35639,7 +35958,7 @@
         ]
       },
       "sch-fetch_too_large": {
-        "description": "The fetched schema document exceeds the configured size limit\n\nError code: sch.fetch_too_large\n",
+        "description": "The schema or a document it refers to is too large\n\nError code: sch.fetch_too_large\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -37381,7 +37700,7 @@
                 "additionalProperties": {
                   "type": "string"
                 },
-                "description": "Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and `client_assertion` are rejected as they could be appended to the public authorize URL."
+                "description": "Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and `client_assertion` are rejected as they could be appended to the public authorize URL. When the server sets `max_age` itself, as it does with `0` before a passkey enrollment, the smaller of its value and a `max_age` here is sent."
               }
             }
           },
@@ -41448,6 +41767,10 @@
               }
             }
           },
+          "target_project_id": {
+            "type": "string",
+            "description": "The project the request named, set only on events from an API request\n(`request.api`) whose caller belongs to another project and may know\nthat this one exists. The event is in the caller's own project, so this\nsays which project's data it was about. A search over several projects\nnames none.\n"
+          },
           "trace_id": {
             "type": "string",
             "description": "The OpenTelemetry trace ID of the request, set only on events from an\nAPI request (`request.api`) whose trace was sampled. It leads from the\nevent to the request's trace in the operator's tracing backend. It is\nobserved context, not a filter: `correlation_id` and `request_id`\ncorrelate events.\n"
@@ -41943,14 +42266,14 @@
             "items": {
               "type": "string"
             },
-            "description": "The scopes the consent grants, remembered for the next request."
+            "description": "The scopes the consent grants. They are remembered for the next request,\nexcept a scope that returns a credential or needs consent every time:\nthe app is asked about again.\n"
           },
           "declined": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The scopes the person declined, remembered as declined."
+            "description": "The scopes the person declined, remembered by the same rule.\n"
           }
         }
       },
@@ -42035,10 +42358,11 @@
           },
           "reason": {
             "type": "string",
-            "description": "Why the enrollment was refused. `no_check`: the user completed no check\nin the attempt; an unauthenticated visitor who only entered the user's\nidentifier causes it too. `no_user_verified_passkey`: the user has a\npasskey and completed no passkey check with user verification in the\nattempt.\n",
+            "description": "Why the enrollment was refused. `no_check`: the user completed no check\nin the attempt; an unauthenticated visitor who only entered the user's\nidentifier causes it too. `no_user_verified_passkey`: the user has a\npasskey and completed no passkey check with user verification in the\nattempt. `external_sign_in_not_recent`: the user has no passkey and made\nno check in the attempt other than an external sign-in, and the provider\ndid not report that the user authenticated there during the attempt.\nA flow does not write this reason for the submission that first sends\nthe user to the provider again.\n",
             "enum": [
               "no_check",
-              "no_user_verified_passkey"
+              "no_user_verified_passkey",
+              "external_sign_in_not_recent"
             ]
           }
         }
@@ -42417,9 +42741,11 @@
               "admin_revoked",
               "client_revoked",
               "user_deleted",
-              "identity_unlinked"
+              "identity_unlinked",
+              "scopes_declined",
+              "client_not_admitted"
             ],
-            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `passkey_removed`: a passkey of the person was\nremoved (`deleteMyPasskey` or `deleteUserPasskey`), which ended their\npersonal access tokens and their sessions, all but the one that made a\n`deleteMyPasskey` request.\n`apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. `identity_unlinked`:\nthe person unlinked a provider account, which ended their personal access\ntokens for the project that issues them. Absent for a token that ended\notherwise.\n"
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `passkey_removed`: a passkey of the person was\nremoved (`deleteMyPasskey` or `deleteUserPasskey`), which ended their\npersonal access tokens and their sessions, all but the one that made a\n`deleteMyPasskey` request.\n`apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. `identity_unlinked`:\nthe person unlinked a provider account, which ended their personal access\ntokens for the project that issues them. `scopes_declined`: the person's\nanswer on the consent step leaves an app without a scope they had granted\nit before, which ended every refresh grant the app (`client_id`) held for\nthem; `count` says how many. `client_not_admitted`: an app refreshed its\ngrant, but the project does not admit it any more. Absent for a\ntoken that ended otherwise.\n"
           },
           "type": {
             "type": "string",
@@ -45973,6 +46299,13 @@
           "message": "a user already exists with the given unique attributes"
         }
       },
+      "req-too_large": {
+        "summary": "req.too_large",
+        "value": {
+          "code": "req.too_large",
+          "message": "The body of the request is too large."
+        }
+      },
       "not_implemented": {
         "summary": "not_implemented",
         "value": {
@@ -46691,7 +47024,7 @@
         "summary": "sch.fetch_too_large",
         "value": {
           "code": "sch.fetch_too_large",
-          "message": "the fetched schema document exceeds the configured size limit"
+          "message": "the schema or a document it refers to is too large"
         }
       },
       "sch-fetch_too_many_redirects": {
@@ -47426,6 +47759,31 @@
             "examples": {
               "user.already_exists": {
                 "$ref": "#/components/examples/user-already_exists"
+              }
+            }
+          }
+        }
+      },
+      "request-entity-too-large-response": {
+        "description": "Request Entity Too Large",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/req-too_large"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "req.too_large": "#/components/schemas/req-too_large"
+                }
+              }
+            },
+            "examples": {
+              "req.too_large": {
+                "$ref": "#/components/examples/req-too_large"
               }
             }
           }
@@ -58537,6 +58895,9 @@
                   "$ref": "#/components/schemas/conn-issuer_taken"
                 },
                 {
+                  "$ref": "#/components/schemas/sch-already_exists"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 }
               ],
@@ -58546,6 +58907,7 @@
                   "app.registered": "#/components/schemas/app-registered",
                   "app.revision_conflict": "#/components/schemas/app-revision_conflict",
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
+                  "sch.already_exists": "#/components/schemas/sch-already_exists",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict"
                 }
               }
@@ -58559,6 +58921,9 @@
               },
               "conn.issuer_taken": {
                 "$ref": "#/components/examples/conn-issuer_taken"
+              },
+              "sch.already_exists": {
+                "$ref": "#/components/examples/sch-already_exists"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"

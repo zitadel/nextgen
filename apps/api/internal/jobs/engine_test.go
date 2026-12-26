@@ -1,18 +1,23 @@
 package jobs_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/jobs"
 )
 
@@ -1112,4 +1117,64 @@ func TestClose_Idempotent(t *testing.T) {
 	defer cancel()
 	require.NoError(t, eng.Close(closeCtx))
 	require.NoError(t, eng.Close(closeCtx))
+}
+
+func TestRunDueOnce_PanicFailsAndFreesTheSlot(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	for _, name := range []string{"probe.panic", "probe.ok"} {
+		store.enqueue(&domain.Job{
+			ID: "job_" + name, Name: name,
+			RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
+		})
+	}
+	eng := jobs.New(store, testConfig())
+	require.NoError(t, eng.RegisterWorker("w", "probe.panic", func(context.Context, jobs.Work) error {
+		panic("boom")
+	}, jobs.WorkerOpts{}))
+	require.NoError(t, eng.RegisterWorker("w", "probe.ok", func(context.Context, jobs.Work) error {
+		return nil
+	}, jobs.WorkerOpts{}))
+
+	var logs bytes.Buffer
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	ctx = zlog.WithLoggingContext(ctx, slog.New(slog.NewJSONHandler(&logs, nil)))
+	for range 2 {
+		ran, err := eng.RunDueOnce(ctx, 1)
+		require.NoError(t, err, "a panic gives the concurrency slot back")
+		assert.Equal(t, 1, ran)
+	}
+
+	fails := store.snapshotFails()
+	require.Len(t, fails, 1)
+	assert.ErrorContains(t, fails[0].Cause, "panic: boom")
+	assert.Equal(t, domain.JobStatusPending, store.jobStatus("job_probe.panic"), "a panic is one failed attempt")
+	assert.Equal(t, domain.JobStatusDone, store.jobStatus("job_probe.ok"))
+	assert.Equal(t, 1, strings.Count(logs.String(), `"level":"ERROR"`), logs.String())
+	assert.Contains(t, logs.String(), "panic: boom")
+}
+
+func TestRunDueOnce_DefaultTimeoutEndsAStuckJob(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store := newFakeStore()
+		store.enqueue(&domain.Job{
+			ID: "job_stuck", Name: "probe.stuck",
+			RunAt: time.Now().UTC().Add(-time.Second), MaxAttempts: 5,
+		})
+		eng := jobs.New(store, testConfig())
+		require.NoError(t, eng.RegisterWorker("w", "probe.stuck", func(ctx context.Context, _ jobs.Work) error {
+			<-ctx.Done()
+			return ctx.Err()
+		}, jobs.WorkerOpts{}))
+
+		start := time.Now()
+		ran, err := eng.RunDueOnce(t.Context(), 1)
+		require.NoError(t, err)
+		assert.Equal(t, 1, ran)
+		assert.Equal(t, 4*time.Minute, time.Since(start))
+		fails := store.snapshotFails()
+		require.Len(t, fails, 1)
+		assert.ErrorContains(t, fails[0].Cause, "worker timeout after 4m0s")
+	})
 }

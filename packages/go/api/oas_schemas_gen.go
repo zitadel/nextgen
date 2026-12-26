@@ -6715,9 +6715,10 @@ func (s *AuthConsentGrantedEventDelegationType) UnmarshalText(data []byte) error
 // answered, and `user_id` the person.
 // Ref: #
 type AuthConsentGrantedPayload struct {
-	// The scopes the consent grants, remembered for the next request.
+	// The scopes the consent grants. They are remembered for the next request, except a scope that returns
+	// a credential or needs consent every time: the app is asked about again.
 	Scopes []string `json:"scopes"`
-	// The scopes the person declined, remembered as declined.
+	// The scopes the person declined, remembered by the same rule.
 	Declined []string `json:"declined"`
 }
 
@@ -7785,7 +7786,10 @@ type AuthFactorPasskeyEnrollmentRefusedPayload struct {
 	// Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
 	// unauthenticated visitor who only entered the user's identifier causes it too.
 	// `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
-	// verification in the attempt.
+	// verification in the attempt. `external_sign_in_not_recent`: the user has no passkey and made no
+	// check in the attempt other than an external sign-in, and the provider did not report that the user
+	// authenticated there during the attempt. A flow does not write this reason for the submission that
+	// first sends the user to the provider again.
 	Reason AuthFactorPasskeyEnrollmentRefusedPayloadReason `json:"reason"`
 }
 
@@ -7812,12 +7816,16 @@ func (s *AuthFactorPasskeyEnrollmentRefusedPayload) SetReason(val AuthFactorPass
 // Why the enrollment was refused. `no_check`: the user completed no check in the attempt; an
 // unauthenticated visitor who only entered the user's identifier causes it too.
 // `no_user_verified_passkey`: the user has a passkey and completed no passkey check with user
-// verification in the attempt.
+// verification in the attempt. `external_sign_in_not_recent`: the user has no passkey and made no
+// check in the attempt other than an external sign-in, and the provider did not report that the user
+// authenticated there during the attempt. A flow does not write this reason for the submission that
+// first sends the user to the provider again.
 type AuthFactorPasskeyEnrollmentRefusedPayloadReason string
 
 const (
-	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck               AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_check"
-	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_user_verified_passkey"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck                 AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_check"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey   AuthFactorPasskeyEnrollmentRefusedPayloadReason = "no_user_verified_passkey"
+	AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent AuthFactorPasskeyEnrollmentRefusedPayloadReason = "external_sign_in_not_recent"
 )
 
 // AllValues returns all AuthFactorPasskeyEnrollmentRefusedPayloadReason values.
@@ -7825,6 +7833,7 @@ func (AuthFactorPasskeyEnrollmentRefusedPayloadReason) AllValues() []AuthFactorP
 	return []AuthFactorPasskeyEnrollmentRefusedPayloadReason{
 		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck,
 		AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey,
+		AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent,
 	}
 }
 
@@ -7834,6 +7843,8 @@ func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) MarshalText() ([]byte, 
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoCheck:
 		return []byte(s), nil
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
+		return []byte(s), nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -7848,6 +7859,9 @@ func (s *AuthFactorPasskeyEnrollmentRefusedPayloadReason) UnmarshalText(data []b
 		return nil
 	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey:
 		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonNoUserVerifiedPasskey
+		return nil
+	case AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent:
+		*s = AuthFactorPasskeyEnrollmentRefusedPayloadReasonExternalSignInNotRecent
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -13784,8 +13798,11 @@ type AuthTokenRevokedPayload struct {
 	// (`revokeUserConsents`). `client_revoked`: the client revoked its refresh token at the revocation
 	// endpoint (RFC 7009), which ended its grant. `user_deleted`: the user was deleted, which ended their
 	// sessions, refresh grants and personal access tokens. `identity_unlinked`: the person unlinked a
-	// provider account, which ended their personal access tokens for the project that issues them. Absent
-	// for a token that ended otherwise.
+	// provider account, which ended their personal access tokens for the project that issues them.
+	// `scopes_declined`: the person's answer on the consent step leaves an app without a scope they had
+	// granted it before, which ended every refresh grant the app (`client_id`) held for them; `count` says
+	// how many. `client_not_admitted`: an app refreshed its grant, but the project does not admit it any
+	// more. Absent for a token that ended otherwise.
 	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
 	// The kind of token that ended, with `reason`.
 	Type OptAuthTokenRevokedPayloadType `json:"type"`
@@ -13832,19 +13849,24 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 // (`revokeUserConsents`). `client_revoked`: the client revoked its refresh token at the revocation
 // endpoint (RFC 7009), which ended its grant. `user_deleted`: the user was deleted, which ended their
 // sessions, refresh grants and personal access tokens. `identity_unlinked`: the person unlinked a
-// provider account, which ended their personal access tokens for the project that issues them. Absent
-// for a token that ended otherwise.
+// provider account, which ended their personal access tokens for the project that issues them.
+// `scopes_declined`: the person's answer on the consent step leaves an app without a scope they had
+// granted it before, which ended every refresh grant the app (`client_id`) held for them; `count` says
+// how many. `client_not_admitted`: an app refreshed its grant, but the project does not admit it any
+// more. Absent for a token that ended otherwise.
 type AuthTokenRevokedPayloadReason string
 
 const (
-	AuthTokenRevokedPayloadReasonPasswordSet      AuthTokenRevokedPayloadReason = "password_set"
-	AuthTokenRevokedPayloadReasonPasskeyRemoved   AuthTokenRevokedPayloadReason = "passkey_removed"
-	AuthTokenRevokedPayloadReasonAppsDisconnected AuthTokenRevokedPayloadReason = "apps_disconnected"
-	AuthTokenRevokedPayloadReasonAppDisconnected  AuthTokenRevokedPayloadReason = "app_disconnected"
-	AuthTokenRevokedPayloadReasonAdminRevoked     AuthTokenRevokedPayloadReason = "admin_revoked"
-	AuthTokenRevokedPayloadReasonClientRevoked    AuthTokenRevokedPayloadReason = "client_revoked"
-	AuthTokenRevokedPayloadReasonUserDeleted      AuthTokenRevokedPayloadReason = "user_deleted"
-	AuthTokenRevokedPayloadReasonIdentityUnlinked AuthTokenRevokedPayloadReason = "identity_unlinked"
+	AuthTokenRevokedPayloadReasonPasswordSet       AuthTokenRevokedPayloadReason = "password_set"
+	AuthTokenRevokedPayloadReasonPasskeyRemoved    AuthTokenRevokedPayloadReason = "passkey_removed"
+	AuthTokenRevokedPayloadReasonAppsDisconnected  AuthTokenRevokedPayloadReason = "apps_disconnected"
+	AuthTokenRevokedPayloadReasonAppDisconnected   AuthTokenRevokedPayloadReason = "app_disconnected"
+	AuthTokenRevokedPayloadReasonAdminRevoked      AuthTokenRevokedPayloadReason = "admin_revoked"
+	AuthTokenRevokedPayloadReasonClientRevoked     AuthTokenRevokedPayloadReason = "client_revoked"
+	AuthTokenRevokedPayloadReasonUserDeleted       AuthTokenRevokedPayloadReason = "user_deleted"
+	AuthTokenRevokedPayloadReasonIdentityUnlinked  AuthTokenRevokedPayloadReason = "identity_unlinked"
+	AuthTokenRevokedPayloadReasonScopesDeclined    AuthTokenRevokedPayloadReason = "scopes_declined"
+	AuthTokenRevokedPayloadReasonClientNotAdmitted AuthTokenRevokedPayloadReason = "client_not_admitted"
 )
 
 // AllValues returns all AuthTokenRevokedPayloadReason values.
@@ -13858,6 +13880,8 @@ func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason
 		AuthTokenRevokedPayloadReasonClientRevoked,
 		AuthTokenRevokedPayloadReasonUserDeleted,
 		AuthTokenRevokedPayloadReasonIdentityUnlinked,
+		AuthTokenRevokedPayloadReasonScopesDeclined,
+		AuthTokenRevokedPayloadReasonClientNotAdmitted,
 	}
 }
 
@@ -13879,6 +13903,10 @@ func (s AuthTokenRevokedPayloadReason) MarshalText() ([]byte, error) {
 	case AuthTokenRevokedPayloadReasonUserDeleted:
 		return []byte(s), nil
 	case AuthTokenRevokedPayloadReasonIdentityUnlinked:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonScopesDeclined:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonClientNotAdmitted:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -13911,6 +13939,12 @@ func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case AuthTokenRevokedPayloadReasonIdentityUnlinked:
 		*s = AuthTokenRevokedPayloadReasonIdentityUnlinked
+		return nil
+	case AuthTokenRevokedPayloadReasonScopesDeclined:
+		*s = AuthTokenRevokedPayloadReasonScopesDeclined
+		return nil
+	case AuthTokenRevokedPayloadReasonClientNotAdmitted:
+		*s = AuthTokenRevokedPayloadReasonClientNotAdmitted
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -17486,6 +17520,7 @@ type BuildReleaseConflict struct {
 	AppRegistered       AppRegistered
 	AppRevisionConflict AppRevisionConflict
 	ConnIssuerTaken     ConnIssuerTaken
+	SchAlreadyExists    SchAlreadyExists
 	PolRevisionConflict PolRevisionConflict
 }
 
@@ -17497,6 +17532,7 @@ const (
 	AppRegisteredBuildReleaseConflict       BuildReleaseConflictType = "app.registered"
 	AppRevisionConflictBuildReleaseConflict BuildReleaseConflictType = "app.revision_conflict"
 	ConnIssuerTakenBuildReleaseConflict     BuildReleaseConflictType = "conn.issuer_taken"
+	SchAlreadyExistsBuildReleaseConflict    BuildReleaseConflictType = "sch.already_exists"
 	PolRevisionConflictBuildReleaseConflict BuildReleaseConflictType = "pol.revision_conflict"
 )
 
@@ -17513,6 +17549,11 @@ func (s BuildReleaseConflict) IsAppRevisionConflict() bool {
 // IsConnIssuerTaken reports whether BuildReleaseConflict is ConnIssuerTaken.
 func (s BuildReleaseConflict) IsConnIssuerTaken() bool {
 	return s.Type == ConnIssuerTakenBuildReleaseConflict
+}
+
+// IsSchAlreadyExists reports whether BuildReleaseConflict is SchAlreadyExists.
+func (s BuildReleaseConflict) IsSchAlreadyExists() bool {
+	return s.Type == SchAlreadyExistsBuildReleaseConflict
 }
 
 // IsPolRevisionConflict reports whether BuildReleaseConflict is PolRevisionConflict.
@@ -17580,6 +17621,27 @@ func (s BuildReleaseConflict) GetConnIssuerTaken() (v ConnIssuerTaken, ok bool) 
 func NewConnIssuerTakenBuildReleaseConflict(v ConnIssuerTaken) BuildReleaseConflict {
 	var s BuildReleaseConflict
 	s.SetConnIssuerTaken(v)
+	return s
+}
+
+// SetSchAlreadyExists sets BuildReleaseConflict to SchAlreadyExists.
+func (s *BuildReleaseConflict) SetSchAlreadyExists(v SchAlreadyExists) {
+	s.Type = SchAlreadyExistsBuildReleaseConflict
+	s.SchAlreadyExists = v
+}
+
+// GetSchAlreadyExists returns SchAlreadyExists and true boolean if BuildReleaseConflict is SchAlreadyExists.
+func (s BuildReleaseConflict) GetSchAlreadyExists() (v SchAlreadyExists, ok bool) {
+	if !s.IsSchAlreadyExists() {
+		return v, false
+	}
+	return s.SchAlreadyExists, true
+}
+
+// NewSchAlreadyExistsBuildReleaseConflict returns new BuildReleaseConflict from SchAlreadyExists.
+func NewSchAlreadyExistsBuildReleaseConflict(v SchAlreadyExists) BuildReleaseConflict {
+	var s BuildReleaseConflict
+	s.SetSchAlreadyExists(v)
 	return s
 }
 
@@ -24639,7 +24701,9 @@ type ConnectionOidc struct {
 	// Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server
 	// sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override
 	// of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and
-	// `client_assertion` are rejected as they could be appended to the public authorize URL.
+	// `client_assertion` are rejected as they could be appended to the public authorize URL. When the
+	// server sets `max_age` itself, as it does with `0` before a passkey enrollment, the smaller of its
+	// value and a `max_age` here is sent.
 	StaticAuthorizeParameters OptConnectionOidcStaticAuthorizeParameters `json:"static_authorize_parameters"`
 }
 
@@ -24766,7 +24830,9 @@ func (s *ConnectionOidc) SetStaticAuthorizeParameters(val OptConnectionOidcStati
 // Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server
 // sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override
 // of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and
-// `client_assertion` are rejected as they could be appended to the public authorize URL.
+// `client_assertion` are rejected as they could be appended to the public authorize URL. When the
+// server sets `max_age` itself, as it does with `0` before a passkey enrollment, the smaller of its
+// value and a `max_age` here is sent.
 type ConnectionOidcStaticAuthorizeParameters map[string]string
 
 func (s *ConnectionOidcStaticAuthorizeParameters) init() ConnectionOidcStaticAuthorizeParameters {
@@ -25668,10 +25734,12 @@ type Consent struct {
 	// The API the consent is for, by the identifier the client's request named as its `resource`. Absent
 	// when the request named none.
 	Resource OptString `json:"resource"`
-	// The scopes the user granted.
+	// The scopes the user granted, those included that the consent step asks about every time, such as a
+	// scope that returns a credential.
 	Scopes []string `json:"scopes"`
-	// The scopes the user was offered and left unticked. A client that asks for no other scopes is
-	// answered without the consent step.
+	// The scopes the user was offered and left unticked. A client on the web that asks only for scopes the
+	// user answered for is answered without the consent step, unless the step asks about one of them every
+	// time.
 	DeclinedScopes []string `json:"declined_scopes"`
 	// When the user first answered the client's consent step.
 	CreatedAt time.Time `json:"created_at"`
@@ -43212,6 +43280,10 @@ type EventMetadata struct {
 	// What authorized the request, when it was not a role on the event's project. Every event of such a
 	// request carries it.
 	Authorization OptEventMetadataAuthorization `json:"authorization"`
+	// The project the request named, set only on events from an API request (`request.api`) whose caller
+	// belongs to another project and may know that this one exists. The event is in the caller's own
+	// project, so this says which project's data it was about. A search over several projects names none.
+	TargetProjectID OptString `json:"target_project_id"`
 	// The OpenTelemetry trace ID of the request, set only on events from an API request (`request.api`)
 	// whose trace was sampled. It leads from the event to the request's trace in the operator's tracing
 	// backend. It is observed context, not a filter: `correlation_id` and `request_id` correlate events.
@@ -43235,6 +43307,11 @@ type EventMetadata struct {
 // GetAuthorization returns the value of Authorization.
 func (s *EventMetadata) GetAuthorization() OptEventMetadataAuthorization {
 	return s.Authorization
+}
+
+// GetTargetProjectID returns the value of TargetProjectID.
+func (s *EventMetadata) GetTargetProjectID() OptString {
+	return s.TargetProjectID
 }
 
 // GetTraceID returns the value of TraceID.
@@ -43265,6 +43342,11 @@ func (s *EventMetadata) GetAdditionalProps() EventMetadataAdditional {
 // SetAuthorization sets the value of Authorization.
 func (s *EventMetadata) SetAuthorization(val OptEventMetadataAuthorization) {
 	s.Authorization = val
+}
+
+// SetTargetProjectID sets the value of TargetProjectID.
+func (s *EventMetadata) SetTargetProjectID(val OptString) {
+	s.TargetProjectID = val
 }
 
 // SetTraceID sets the value of TraceID.
@@ -48900,9 +48982,11 @@ type FlowSubmitRequest struct {
 	// The page hosting the login component, where the flow resumes after an external sign-in: the callback
 	// sends the browser here unchanged, and the page loads `GET /flows/{flow_id}` to render the next step.
 	// The client puts the flow ID in it; the login component reads `?flow=<id>` on the reload. Required
-	// when `action` is "sso". An absolute URL; the server parses it and keeps a fragment, so a hash-routed
-	// page returns to its route. Its origin must equal the request origin; any other origin is rejected
-	// and no sign-in is started.
+	// when `action` is "sso". Optional on any other action, where the server reads it only after the flow
+	// sent the user to a provider (see External sign-in on the submit operation). An absolute URL; the
+	// server parses it and keeps a fragment, so a hash-routed page returns to its route. Its origin must
+	// equal the request origin; with action "sso" any other origin is rejected and no sign-in is started,
+	// and with another action the value is ignored.
 	ReturnTarget OptString `json:"return_target"`
 }
 
@@ -88440,6 +88524,52 @@ func (o OptReqNotFoundDetails) Or(d ReqNotFoundDetails) ReqNotFoundDetails {
 	return d
 }
 
+// NewOptReqTooLargeDetails returns new OptReqTooLargeDetails with value set to v.
+func NewOptReqTooLargeDetails(v ReqTooLargeDetails) OptReqTooLargeDetails {
+	return OptReqTooLargeDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReqTooLargeDetails is optional ReqTooLargeDetails.
+type OptReqTooLargeDetails struct {
+	Value ReqTooLargeDetails
+	Set   bool
+}
+
+// IsSet returns true if OptReqTooLargeDetails was set.
+func (o OptReqTooLargeDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReqTooLargeDetails) Reset() {
+	var v ReqTooLargeDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReqTooLargeDetails) SetTo(v ReqTooLargeDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReqTooLargeDetails) Get() (v ReqTooLargeDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReqTooLargeDetails) Or(d ReqTooLargeDetails) ReqTooLargeDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptRequestAPIEventDelegationType returns new OptRequestAPIEventDelegationType with value set to v.
 func NewOptRequestAPIEventDelegationType(v RequestAPIEventDelegationType) OptRequestAPIEventDelegationType {
 	return OptRequestAPIEventDelegationType{
@@ -110697,6 +110827,59 @@ func (s *ReqNotFoundDetails) init() ReqNotFoundDetails {
 
 // Merged schema.
 // Ref: #
+type ReqTooLarge struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptReqTooLargeDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ReqTooLarge) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ReqTooLarge) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ReqTooLarge) GetDetails() OptReqTooLargeDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ReqTooLarge) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ReqTooLarge) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ReqTooLarge) SetDetails(val OptReqTooLargeDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ReqTooLargeDetails map[string]jx.Raw
+
+func (s *ReqTooLargeDetails) init() ReqTooLargeDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type RequestAPIEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -111323,6 +111506,145 @@ func (s *RequestAPIPayloadMethod) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// RequestEntityTooLargeResponse represents sum type.
+type RequestEntityTooLargeResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        RequestEntityTooLargeResponseType
+	ReqTooLarge ReqTooLarge
+}
+
+// RequestEntityTooLargeResponseType is oneOf type of RequestEntityTooLargeResponse.
+type RequestEntityTooLargeResponseType string
+
+// Possible values for RequestEntityTooLargeResponseType.
+const (
+	ReqTooLargeRequestEntityTooLargeResponse RequestEntityTooLargeResponseType = "req.too_large"
+)
+
+// IsReqTooLarge reports whether RequestEntityTooLargeResponse is ReqTooLarge.
+func (s RequestEntityTooLargeResponse) IsReqTooLarge() bool {
+	return s.Type == ReqTooLargeRequestEntityTooLargeResponse
+}
+
+// SetReqTooLarge sets RequestEntityTooLargeResponse to ReqTooLarge.
+func (s *RequestEntityTooLargeResponse) SetReqTooLarge(v ReqTooLarge) {
+	s.Type = ReqTooLargeRequestEntityTooLargeResponse
+	s.ReqTooLarge = v
+}
+
+// GetReqTooLarge returns ReqTooLarge and true boolean if RequestEntityTooLargeResponse is ReqTooLarge.
+func (s RequestEntityTooLargeResponse) GetReqTooLarge() (v ReqTooLarge, ok bool) {
+	if !s.IsReqTooLarge() {
+		return v, false
+	}
+	return s.ReqTooLarge, true
+}
+
+// NewReqTooLargeRequestEntityTooLargeResponse returns new RequestEntityTooLargeResponse from ReqTooLarge.
+func NewReqTooLargeRequestEntityTooLargeResponse(v ReqTooLarge) RequestEntityTooLargeResponse {
+	var s RequestEntityTooLargeResponse
+	s.SetReqTooLarge(v)
+	return s
+}
+
+func (*RequestEntityTooLargeResponse) acceptInvitationRes()                        {}
+func (*RequestEntityTooLargeResponse) addPlatformOriginRes()                       {}
+func (*RequestEntityTooLargeResponse) addProjectOriginRes()                        {}
+func (*RequestEntityTooLargeResponse) buildPlatformReleaseRes()                    {}
+func (*RequestEntityTooLargeResponse) buildReleaseRes()                            {}
+func (*RequestEntityTooLargeResponse) completeMyPasskeyRegistrationRes()           {}
+func (*RequestEntityTooLargeResponse) completeMyPlatformPasskeyRegistrationRes()   {}
+func (*RequestEntityTooLargeResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*RequestEntityTooLargeResponse) completeProjectClaimRes()                    {}
+func (*RequestEntityTooLargeResponse) completeUserPasskeyRegistrationRes()         {}
+func (*RequestEntityTooLargeResponse) createAuthAttemptChallengeRes()              {}
+func (*RequestEntityTooLargeResponse) createAuthAttemptRes()                       {}
+func (*RequestEntityTooLargeResponse) createDeploymentRes()                        {}
+func (*RequestEntityTooLargeResponse) createFlowRes()                              {}
+func (*RequestEntityTooLargeResponse) createInvitationRes()                        {}
+func (*RequestEntityTooLargeResponse) createMyPasskeyRegistrationRes()             {}
+func (*RequestEntityTooLargeResponse) createMyPersonalAccessTokenRes()             {}
+func (*RequestEntityTooLargeResponse) createMyPlatformPasskeyRegistrationRes()     {}
+func (*RequestEntityTooLargeResponse) createPlatformAdminRes()                     {}
+func (*RequestEntityTooLargeResponse) createPlatformAuthAttemptChallengeRes()      {}
+func (*RequestEntityTooLargeResponse) createPlatformAuthAttemptRes()               {}
+func (*RequestEntityTooLargeResponse) createPlatformDeploymentRes()                {}
+func (*RequestEntityTooLargeResponse) createPlatformFlowRes()                      {}
+func (*RequestEntityTooLargeResponse) createPlatformReleaseRes()                   {}
+func (*RequestEntityTooLargeResponse) createPlatformSessionRes()                   {}
+func (*RequestEntityTooLargeResponse) createPlatformTeamMembershipRes()            {}
+func (*RequestEntityTooLargeResponse) createPlatformTeamRes()                      {}
+func (*RequestEntityTooLargeResponse) createPlatformUserPasskeyRegistrationRes()   {}
+func (*RequestEntityTooLargeResponse) createPlatformUserRes()                      {}
+func (*RequestEntityTooLargeResponse) createProjectRes()                           {}
+func (*RequestEntityTooLargeResponse) createReleaseRes()                           {}
+func (*RequestEntityTooLargeResponse) createRoleAssignmentRes()                    {}
+func (*RequestEntityTooLargeResponse) createSessionRes()                           {}
+func (*RequestEntityTooLargeResponse) createTeamMembershipRes()                    {}
+func (*RequestEntityTooLargeResponse) createTeamRes()                              {}
+func (*RequestEntityTooLargeResponse) createUserPasskeyRegistrationRes()           {}
+func (*RequestEntityTooLargeResponse) createUserRes()                              {}
+func (*RequestEntityTooLargeResponse) evaluatePlatformPolicyRes()                  {}
+func (*RequestEntityTooLargeResponse) evaluatePolicyRes()                          {}
+func (*RequestEntityTooLargeResponse) exchangeHandoffRes()                         {}
+func (*RequestEntityTooLargeResponse) exchangePlatformHandoffRes()                 {}
+func (*RequestEntityTooLargeResponse) lookupInvitationRes()                        {}
+func (*RequestEntityTooLargeResponse) publishApplicationRes()                      {}
+func (*RequestEntityTooLargeResponse) publishBrandingRes()                         {}
+func (*RequestEntityTooLargeResponse) publishConnectionRes()                       {}
+func (*RequestEntityTooLargeResponse) publishFlowDefinitionRes()                   {}
+func (*RequestEntityTooLargeResponse) publishPlatformApplicationRes()              {}
+func (*RequestEntityTooLargeResponse) publishPlatformBrandingRes()                 {}
+func (*RequestEntityTooLargeResponse) publishPlatformConnectionRes()               {}
+func (*RequestEntityTooLargeResponse) publishPlatformFlowDefinitionRes()           {}
+func (*RequestEntityTooLargeResponse) publishPlatformPolicyRes()                   {}
+func (*RequestEntityTooLargeResponse) publishPlatformSchemaRes()                   {}
+func (*RequestEntityTooLargeResponse) publishPolicyRes()                           {}
+func (*RequestEntityTooLargeResponse) publishSchemaRes()                           {}
+func (*RequestEntityTooLargeResponse) queryApplicationsRes()                       {}
+func (*RequestEntityTooLargeResponse) queryConnectionsRes()                        {}
+func (*RequestEntityTooLargeResponse) queryDelegationsRes()                        {}
+func (*RequestEntityTooLargeResponse) queryPlatformApplicationsRes()               {}
+func (*RequestEntityTooLargeResponse) queryPlatformConnectionsRes()                {}
+func (*RequestEntityTooLargeResponse) queryPlatformDelegationsRes()                {}
+func (*RequestEntityTooLargeResponse) queryPlatformSessionsRes()                   {}
+func (*RequestEntityTooLargeResponse) queryPlatformTeamsRes()                      {}
+func (*RequestEntityTooLargeResponse) queryPlatformUsersRes()                      {}
+func (*RequestEntityTooLargeResponse) queryProjectsRes()                           {}
+func (*RequestEntityTooLargeResponse) queryRoleAssignmentsRes()                    {}
+func (*RequestEntityTooLargeResponse) querySessionsRes()                           {}
+func (*RequestEntityTooLargeResponse) queryTeamsRes()                              {}
+func (*RequestEntityTooLargeResponse) queryUsersRes()                              {}
+func (*RequestEntityTooLargeResponse) rejectInvitationRes()                        {}
+func (*RequestEntityTooLargeResponse) removePlatformOriginRes()                    {}
+func (*RequestEntityTooLargeResponse) removePlatformPreviewRes()                   {}
+func (*RequestEntityTooLargeResponse) removeProjectOriginRes()                     {}
+func (*RequestEntityTooLargeResponse) removeProjectPreviewRes()                    {}
+func (*RequestEntityTooLargeResponse) rollbackDeploymentRes()                      {}
+func (*RequestEntityTooLargeResponse) rollbackPlatformDeploymentRes()              {}
+func (*RequestEntityTooLargeResponse) rotateApplicationClientSecretRes()           {}
+func (*RequestEntityTooLargeResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*RequestEntityTooLargeResponse) searchRes()                                  {}
+func (*RequestEntityTooLargeResponse) setPlatformTeamRoleRes()                     {}
+func (*RequestEntityTooLargeResponse) setPlatformUserPasswordRes()                 {}
+func (*RequestEntityTooLargeResponse) setPlatformVariablesRes()                    {}
+func (*RequestEntityTooLargeResponse) setUserPasswordRes()                         {}
+func (*RequestEntityTooLargeResponse) setVariablesRes()                            {}
+func (*RequestEntityTooLargeResponse) submitFlowStepRes()                          {}
+func (*RequestEntityTooLargeResponse) submitPlatformFlowStepRes()                  {}
+func (*RequestEntityTooLargeResponse) updateMyPasskeyRes()                         {}
+func (*RequestEntityTooLargeResponse) updateMyPlatformPasskeyRes()                 {}
+func (*RequestEntityTooLargeResponse) updateMyPlatformUserRes()                    {}
+func (*RequestEntityTooLargeResponse) updateMyUserRes()                            {}
+func (*RequestEntityTooLargeResponse) updatePlatformRes()                          {}
+func (*RequestEntityTooLargeResponse) updatePlatformTeamRes()                      {}
+func (*RequestEntityTooLargeResponse) updatePlatformUserRes()                      {}
+func (*RequestEntityTooLargeResponse) updateProjectRes()                           {}
+func (*RequestEntityTooLargeResponse) updateTeamRes()                              {}
+func (*RequestEntityTooLargeResponse) updateUserRes()                              {}
+func (*RequestEntityTooLargeResponse) verifyAuthAttemptChallengeRes()              {}
+func (*RequestEntityTooLargeResponse) verifyPlatformAuthAttemptChallengeRes()      {}
 
 // RevokeDelegationBadRequest represents sum type.
 type RevokeDelegationBadRequest struct {

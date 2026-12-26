@@ -2165,6 +2165,8 @@ func (s AuthFactorPasskeyEnrollmentRefusedPayloadReason) Validate() error {
 		return nil
 	case "no_user_verified_passkey":
 		return nil
+	case "external_sign_in_not_recent":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -3966,6 +3968,10 @@ func (s AuthTokenRevokedPayloadReason) Validate() error {
 	case "user_deleted":
 		return nil
 	case "identity_unlinked":
+		return nil
+	case "scopes_declined":
+		return nil
+	case "client_not_admitted":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

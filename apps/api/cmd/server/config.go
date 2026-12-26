@@ -13,6 +13,7 @@ import (
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/dpop"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/jobs"
@@ -99,6 +100,11 @@ type OAuthConfig struct {
 	// this long before it signs, reading this same value, or a verifier's
 	// cached set misses its kid.
 	JWKSMaxAge time.Duration `mapstructure:"jwks_max_age"`
+	// DPoPProofWindow is how far the time of a DPoP proof may be from the
+	// server's, either way (ADR 082, amendment of 2026-12-22). A captured
+	// request can be sent again for as long, so it is a minute by default. A
+	// deployment whose clients' clocks are off may allow up to five.
+	DPoPProofWindow time.Duration `mapstructure:"dpop_proof_window"`
 	// ClientDocuments lets the platform project's issuer serve a client
 	// nobody registered, which presents the URL of its client ID metadata
 	// document as its client ID (ADR 082 §9). On by default; off, only the
@@ -135,6 +141,9 @@ func (c OAuthConfig) Validate() error {
 	// A unitless number in the YAML file loads as nanoseconds: 300 is 300ns.
 	if c.JWKSMaxAge > 0 && c.JWKSMaxAge < time.Second {
 		return fmt.Errorf("oauth.jwks_max_age %s must be 0 or at least 1s; a number needs a unit, such as 300s", c.JWKSMaxAge)
+	}
+	if c.Enabled && (c.DPoPProofWindow < time.Second || c.DPoPProofWindow > dpop.MaxWindow) {
+		return fmt.Errorf("oauth.dpop_proof_window %s must be between 1s and %s; a number needs a unit, such as 60s", c.DPoPProofWindow, dpop.MaxWindow)
 	}
 	if err := c.validateFirstPartyClients(); err != nil {
 		return err
@@ -461,8 +470,8 @@ type KeysConfig struct {
 type SchemaConfig struct {
 	BuiltinPublicBase string `mapstructure:"builtin_public_base"`
 	LRUCacheSize      int    `mapstructure:"lru_cache_size"`
-	// ResolveTimeout bounds one whole schema ingest including every $ref it
-	// follows, so recursion depth cannot multiply the per-request
+	// ResolveTimeout bounds all schema fetches of one request, every $ref
+	// included, so recursion depth cannot multiply the per-request
 	// httpclient.timeout into sequential waits.
 	ResolveTimeout time.Duration `mapstructure:"resolve_timeout"`
 }

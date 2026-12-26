@@ -312,11 +312,11 @@ Turbo has neither. `scripts/task-guard.mjs` wraps a command:
 `node ../scripts/task-guard.mjs --mutex demo-next-app -- playwright test …`
 holds a lock while the command runs, and the four browser-test packages run
 `node ../../scripts/task-guard.mjs --retries 3 -- vitest run`. The lock is a
-directory in the OS temp dir keyed by the repository root, so checkouts do not
-block each other and a dead holder is reclaimed. The guard acts only when turbo
-runs the task (turbo sets `TURBO_HASH` for every task); run by hand it runs the
-command once, unchanged. The one name in use is `demo-next-app`: the two
-demo-next e2e lanes both run `next dev` in the demo's folder on :3002.
+directory in the user's `~/.cache` keyed by the repository root, so checkouts do
+not block each other and a dead holder is reclaimed. The guard acts only when
+turbo runs the task (turbo sets `TURBO_HASH` for every task); run by hand it
+runs the command once, unchanged. The one name in use is `demo-next-app`: the
+two demo-next e2e lanes both run `next dev` in the demo's folder on :3002.
 
 ## Metrics
 
@@ -440,17 +440,19 @@ Vercel (`TURBO_TELEMETRY_DISABLED=1`); set it locally too.
 
 On Vercel, every service of the hosted cloud builds through turbo (repo-root
 `vercel.json`): the console, the docs and the website with
-`turbo run build`, the server with `@zitadel/cloud`'s `build`, `migrate`,
-`seed` and `deploy`, in that order (`dependsOn`), and the schemas with its
-`schemas`. The launcher build, migrations, seeding and deployment always run; Go's compiler cache
+`turbo run build`, the database with `@zitadel/cloud`'s `build`, `migrate`
+and `seed`, in that order (`dependsOn`), and the schemas with its
+`schemas`. The exception is the Go server, whose image compiles the launcher
+itself ([Dockerfile](../../../apps/api/cmd/cloud-launcher/Dockerfile)). The
+launcher build, migrations and seeding always run; Go's compiler cache
 persists in Vercel's branch build cache. See [apps/cloud/turbo.json](../../../apps/cloud/turbo.json)
 for the cache boundary and deployment ordering, and the
 [cloud runbook](../../runbooks/cloud.md#operating) for cache diagnostics.
-The server's build command installs the cloud
+The database's build command installs the cloud
 services and their dependencies before running Turbo: Vercel's Go builder runs
 no `installCommand`, and Turbo comes with the install. `migrate` and `seed` pass the whole environment through
-(`passThroughEnv: ["*"]`): the launcher checks every variable the function
-needs and seeds with the function's configuration, and strict mode would hide
+(`passThroughEnv: ["*"]`): the launcher checks every variable the server
+needs and seeds with the server's configuration, and strict mode would hide
 one nobody listed. Two project variables, `TURBO_TELEMETRY_DISABLED`
 and `TURBO_PLATFORM_ENV_DISABLED`, turn off telemetry and turbo's warning
 about each project variable `turbo.json` does not pass
