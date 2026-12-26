@@ -349,6 +349,30 @@ describe("onSignedIn() and onSignedOut()", () => {
     expect(signedIn.seen).toHaveLength(0);
   });
 
+  test("call neither for a failed read after a leaving sign-out", async ({
+    watch,
+    store,
+    events,
+    mock,
+  }) => {
+    applySession(BOB);
+    await store.settled();
+    const page = endingPage();
+    const signedIn = recorder();
+    const signedOut = recorder();
+    watch(store, "signed-in", signedIn, events, page.ends);
+    watch(store, "signed-out", signedOut, events, page.ends);
+
+    page.end();
+    mock.refuseNextSessionRead(502, { error: "boom" });
+    await store.refresh();
+    applySession(null);
+    await store.refresh();
+
+    expect(signedIn.seen).toHaveLength(0);
+    expect(signedOut.seen).toHaveLength(1);
+  });
+
   test("call onSignedIn when the same user signs back in after a leaving sign-out", async ({
     watch,
     store,

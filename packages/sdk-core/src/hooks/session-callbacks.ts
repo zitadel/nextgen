@@ -113,8 +113,8 @@ function callAll(
  * signed-in callback.
  *
  * A sign-out that leaves the page is reported when the page project's own session ends, because the
- * store keeps showing the user until the page is gone. The store's refreshing snapshots of that user
- * are ignored. A finished read that shows the user again counts as a new sign-in.
+ * store keeps showing the user until the page is gone. The store's refreshing snapshots of that user, and the
+ * ones that a failed read keeps, are ignored. A successful read that shows the user again counts as a new sign-in.
  *
  * A callback that throws is reported with `console.error` and stops neither the other callbacks nor
  * the store.
@@ -203,7 +203,7 @@ export function watchSessionTransition(
       const before = mine.gate;
       const userId = snapshot.session?.userId ?? null;
       const leftover =
-        snapshot.isRefreshing &&
+        (snapshot.isRefreshing || snapshot.error !== null) &&
         gate === "signed-in" &&
         mine.ended !== null &&
         userId === mine.ended;
