@@ -35958,7 +35958,7 @@
         ]
       },
       "sch-fetch_too_large": {
-        "description": "The fetched schema document exceeds the configured size limit\n\nError code: sch.fetch_too_large\n",
+        "description": "The schema or a document it refers to is too large\n\nError code: sch.fetch_too_large\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -47024,7 +47024,7 @@
         "summary": "sch.fetch_too_large",
         "value": {
           "code": "sch.fetch_too_large",
-          "message": "the fetched schema document exceeds the configured size limit"
+          "message": "the schema or a document it refers to is too large"
         }
       },
       "sch-fetch_too_many_redirects": {
@@ -58895,6 +58895,9 @@
                   "$ref": "#/components/schemas/conn-issuer_taken"
                 },
                 {
+                  "$ref": "#/components/schemas/sch-already_exists"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 }
               ],
@@ -58904,6 +58907,7 @@
                   "app.registered": "#/components/schemas/app-registered",
                   "app.revision_conflict": "#/components/schemas/app-revision_conflict",
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
+                  "sch.already_exists": "#/components/schemas/sch-already_exists",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict"
                 }
               }
@@ -58917,6 +58921,9 @@
               },
               "conn.issuer_taken": {
                 "$ref": "#/components/examples/conn-issuer_taken"
+              },
+              "sch.already_exists": {
+                "$ref": "#/components/examples/sch-already_exists"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"

@@ -17520,6 +17520,7 @@ type BuildReleaseConflict struct {
 	AppRegistered       AppRegistered
 	AppRevisionConflict AppRevisionConflict
 	ConnIssuerTaken     ConnIssuerTaken
+	SchAlreadyExists    SchAlreadyExists
 	PolRevisionConflict PolRevisionConflict
 }
 
@@ -17531,6 +17532,7 @@ const (
 	AppRegisteredBuildReleaseConflict       BuildReleaseConflictType = "app.registered"
 	AppRevisionConflictBuildReleaseConflict BuildReleaseConflictType = "app.revision_conflict"
 	ConnIssuerTakenBuildReleaseConflict     BuildReleaseConflictType = "conn.issuer_taken"
+	SchAlreadyExistsBuildReleaseConflict    BuildReleaseConflictType = "sch.already_exists"
 	PolRevisionConflictBuildReleaseConflict BuildReleaseConflictType = "pol.revision_conflict"
 )
 
@@ -17547,6 +17549,11 @@ func (s BuildReleaseConflict) IsAppRevisionConflict() bool {
 // IsConnIssuerTaken reports whether BuildReleaseConflict is ConnIssuerTaken.
 func (s BuildReleaseConflict) IsConnIssuerTaken() bool {
 	return s.Type == ConnIssuerTakenBuildReleaseConflict
+}
+
+// IsSchAlreadyExists reports whether BuildReleaseConflict is SchAlreadyExists.
+func (s BuildReleaseConflict) IsSchAlreadyExists() bool {
+	return s.Type == SchAlreadyExistsBuildReleaseConflict
 }
 
 // IsPolRevisionConflict reports whether BuildReleaseConflict is PolRevisionConflict.
@@ -17614,6 +17621,27 @@ func (s BuildReleaseConflict) GetConnIssuerTaken() (v ConnIssuerTaken, ok bool) 
 func NewConnIssuerTakenBuildReleaseConflict(v ConnIssuerTaken) BuildReleaseConflict {
 	var s BuildReleaseConflict
 	s.SetConnIssuerTaken(v)
+	return s
+}
+
+// SetSchAlreadyExists sets BuildReleaseConflict to SchAlreadyExists.
+func (s *BuildReleaseConflict) SetSchAlreadyExists(v SchAlreadyExists) {
+	s.Type = SchAlreadyExistsBuildReleaseConflict
+	s.SchAlreadyExists = v
+}
+
+// GetSchAlreadyExists returns SchAlreadyExists and true boolean if BuildReleaseConflict is SchAlreadyExists.
+func (s BuildReleaseConflict) GetSchAlreadyExists() (v SchAlreadyExists, ok bool) {
+	if !s.IsSchAlreadyExists() {
+		return v, false
+	}
+	return s.SchAlreadyExists, true
+}
+
+// NewSchAlreadyExistsBuildReleaseConflict returns new BuildReleaseConflict from SchAlreadyExists.
+func NewSchAlreadyExistsBuildReleaseConflict(v SchAlreadyExists) BuildReleaseConflict {
+	var s BuildReleaseConflict
+	s.SetSchAlreadyExists(v)
 	return s
 }
 

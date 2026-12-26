@@ -13,8 +13,10 @@ type StatusError struct {
 	Body       []byte
 }
 
+// Error quotes the start of the body only: errors are logged, and the body is
+// as long as the other server makes it.
 func (e *StatusError) Error() string {
-	return fmt.Sprintf("HTTP error: %d: %s", e.StatusCode, e.Body)
+	return fmt.Sprintf("HTTP error: %d: %.500s", e.StatusCode, e.Body)
 }
 
 type ContentTypeError struct {

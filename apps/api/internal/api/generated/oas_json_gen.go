@@ -27954,6 +27954,22 @@ func (s BuildReleaseConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SchAlreadyExistsBuildReleaseConflict:
+		e.FieldStart("code")
+		e.Str("sch.already_exists")
+		{
+			s := s.SchAlreadyExists
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolRevisionConflictBuildReleaseConflict:
 		e.FieldStart("code")
 		e.Str("pol.revision_conflict")
@@ -28005,6 +28021,9 @@ func (s *BuildReleaseConflict) Decode(d *jx.Decoder) error {
 				case "conn.issuer_taken":
 					s.Type = ConnIssuerTakenBuildReleaseConflict
 					found = true
+				case "sch.already_exists":
+					s.Type = SchAlreadyExistsBuildReleaseConflict
+					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictBuildReleaseConflict
 					found = true
@@ -28032,6 +28051,10 @@ func (s *BuildReleaseConflict) Decode(d *jx.Decoder) error {
 		}
 	case ConnIssuerTakenBuildReleaseConflict:
 		if err := s.ConnIssuerTaken.Decode(d); err != nil {
+			return err
+		}
+	case SchAlreadyExistsBuildReleaseConflict:
+		if err := s.SchAlreadyExists.Decode(d); err != nil {
 			return err
 		}
 	case PolRevisionConflictBuildReleaseConflict:

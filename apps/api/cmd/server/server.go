@@ -339,7 +339,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// A client span for every fetch, so a trace shows the time another host
 	// took (an identity provider, a schema's host).
 	egressClient.Transport = zotel.ClientSpans(egressClient.Transport)
-	schemaResolverWithHTTP := domain.NewJSONSchemaResolver(schemaCache, 10, cfg.Schema.ResolveTimeout, egressClient, builtinPublicBase)
+	// It has no cache: what it resolves is stored only after it was fetched, and
+	// may not be stored at all.
+	schemaResolverWithHTTP := domain.NewJSONSchemaResolver(nil, 10, cfg.Schema.ResolveTimeout, egressClient, builtinPublicBase)
 	// storageSchemaResolver without an HTTP client to fetch tenant schemas from the cache/storage
 	storageSchemaResolver := domain.NewJSONSchemaResolver(schemaCache, 10, 0, nil, builtinPublicBase)
 	// The config string rather than the parsed URL: an empty base is the

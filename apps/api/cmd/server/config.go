@@ -470,8 +470,8 @@ type KeysConfig struct {
 type SchemaConfig struct {
 	BuiltinPublicBase string `mapstructure:"builtin_public_base"`
 	LRUCacheSize      int    `mapstructure:"lru_cache_size"`
-	// ResolveTimeout bounds one whole schema ingest including every $ref it
-	// follows, so recursion depth cannot multiply the per-request
+	// ResolveTimeout bounds all schema fetches of one request, every $ref
+	// included, so recursion depth cannot multiply the per-request
 	// httpclient.timeout into sequential waits.
 	ResolveTimeout time.Duration `mapstructure:"resolve_timeout"`
 }
