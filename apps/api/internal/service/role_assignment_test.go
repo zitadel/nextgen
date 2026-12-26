@@ -122,7 +122,7 @@ func TestRoleAssignmentService_Create(t *testing.T) {
 			},
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				expectClaimedProject(s, "proj_customer")
-				s.EXPECT().GetResourceScope(gomock.Any(), userID).
+				s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, userID).
 					Return(nil, database.NewNoRowFoundError(nil))
 			},
 			wantErr: domain.ErrRoleAssignmentPrincipalNotFound(),
@@ -135,7 +135,7 @@ func TestRoleAssignmentService_Create(t *testing.T) {
 				Relation:  "admin",
 			},
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetResourceScope(gomock.Any(), userID).Return(&domain.ResourceScope{
+				s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, userID).Return(&domain.ResourceScope{
 					ResourceID:   userID,
 					ResourceKind: domain.ResourceKindUser,
 					ProjectID:    grantPlatformProjID,
@@ -181,7 +181,7 @@ func TestRoleAssignmentService_Create(t *testing.T) {
 			wantErr: domain.ErrRoleAssignmentInvalid(),
 		},
 		{
-			name: "principal kind mismatch",
+			name: "principal not found",
 			input: service.CreateRoleAssignmentInput{
 				ProjectID: "proj_customer",
 				UserID:    userID,
@@ -189,11 +189,7 @@ func TestRoleAssignmentService_Create(t *testing.T) {
 			},
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				expectClaimedProject(s, "proj_customer")
-				s.EXPECT().GetResourceScope(gomock.Any(), userID).Return(&domain.ResourceScope{
-					ResourceID:   userID,
-					ResourceKind: domain.ResourceKindTeam,
-					ProjectID:    grantPlatformProjID,
-				}, nil)
+				s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, userID).Return(nil, new(database.NoRowFoundError))
 			},
 			wantErr: domain.ErrRoleAssignmentPrincipalNotFound(),
 		},
@@ -206,7 +202,7 @@ func TestRoleAssignmentService_Create(t *testing.T) {
 			},
 			setupStmt: func(s *servicemocks.MockAllStatements) {
 				expectClaimedProject(s, "proj_customer")
-				s.EXPECT().GetResourceScope(gomock.Any(), userID).Return(&domain.ResourceScope{
+				s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, userID).Return(&domain.ResourceScope{
 					ResourceID:   userID,
 					ResourceKind: domain.ResourceKindUser,
 					ProjectID:    "proj_other",
@@ -222,7 +218,7 @@ func TestRoleAssignmentService_Create(t *testing.T) {
 				Relation:  "editor",
 			},
 			setupStmt: func(s *servicemocks.MockAllStatements) {
-				s.EXPECT().GetResourceScope(gomock.Any(), teamID).Return(&domain.ResourceScope{
+				s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindTeam, teamID).Return(&domain.ResourceScope{
 					ResourceID:   teamID,
 					ResourceKind: domain.ResourceKindTeam,
 					ProjectID:    grantPlatformProjID,
@@ -604,7 +600,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 		t.Parallel()
 		svc := newMockedRoleAssignmentService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
 			expectClaimedProject(s, "proj_customer")
-			s.EXPECT().GetResourceScope(gomock.Any(), userID).
+			s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, userID).
 				Return(nil, database.NewNoRowFoundError(nil))
 		})
 		got, err := svc.Create(t.Context(), service.CreateRoleAssignmentInput{
@@ -659,7 +655,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 		// Nothing can be claimed without a platform project (gomock fails on
 		// GetActiveOwningTeamGrant).
 		svc := newMockedRoleAssignmentService(t, "", func(s *servicemocks.MockAllStatements) {
-			s.EXPECT().GetResourceScope(gomock.Any(), userID).Return(&domain.ResourceScope{
+			s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, userID).Return(&domain.ResourceScope{
 				ResourceID: userID, ResourceKind: domain.ResourceKindUser, ProjectID: "proj_other",
 			}, nil)
 			s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
@@ -682,7 +678,7 @@ func TestRoleAssignmentService_CreateLocators(t *testing.T) {
 		// No platform project: the user is homed in the assigning project, so
 		// no claim is asked for (gomock fails on GetActiveOwningTeamGrant).
 		svc := newMockedRoleAssignmentService(t, "", func(s *servicemocks.MockAllStatements) {
-			s.EXPECT().GetResourceScope(gomock.Any(), userID).Return(&domain.ResourceScope{
+			s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, userID).Return(&domain.ResourceScope{
 				ResourceID: userID, ResourceKind: domain.ResourceKindUser, ProjectID: "proj_customer",
 			}, nil)
 			s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
@@ -936,7 +932,7 @@ func expectClaimedProject(s *servicemocks.MockAllStatements, projectID string) {
 }
 
 func expectActiveUserPrincipal(s *servicemocks.MockAllStatements, userID string) {
-	s.EXPECT().GetResourceScope(gomock.Any(), userID).Return(&domain.ResourceScope{
+	s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, userID).Return(&domain.ResourceScope{
 		ResourceID:   userID,
 		ResourceKind: domain.ResourceKindUser,
 		ProjectID:    grantPlatformProjID,
@@ -949,7 +945,7 @@ func expectActiveUserPrincipal(s *servicemocks.MockAllStatements, userID string)
 }
 
 func expectActiveTeamPrincipal(s *servicemocks.MockAllStatements, teamID string) {
-	s.EXPECT().GetResourceScope(gomock.Any(), teamID).Return(&domain.ResourceScope{
+	s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindTeam, teamID).Return(&domain.ResourceScope{
 		ResourceID:   teamID,
 		ResourceKind: domain.ResourceKindTeam,
 		ProjectID:    grantPlatformProjID,
@@ -1244,8 +1240,8 @@ func TestRoleAssignmentService_List(t *testing.T) {
 			s.EXPECT().ListManagedGrants(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.AuthzAssignment]{
 				Items: []*domain.AuthzAssignment{asgn("asgn_a1", "user_a1"), asgn("asgn_a2", "user_a2"), asgn("asgn_b1", "user_b1")},
 			}, nil)
-			s.EXPECT().GetResourceScope(gomock.Any(), gomock.Any()).DoAndReturn(
-				func(_ context.Context, id string) (*domain.ResourceScope, error) {
+			s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, gomock.Any()).DoAndReturn(
+				func(_ context.Context, _ domain.ResourceKind, id string) (*domain.ResourceScope, error) {
 					return &domain.ResourceScope{ResourceID: id, ResourceKind: domain.ResourceKindUser, ProjectID: homeOf[id]}, nil
 				}).Times(3)
 			s.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.User]{}, nil).Times(2)
@@ -1477,10 +1473,10 @@ func TestRoleAssignmentService_List(t *testing.T) {
 			s.EXPECT().ListManagedGrants(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.AuthzAssignment]{
 				Items: []*domain.AuthzAssignment{asgnA, asgnB},
 			}, nil)
-			s.EXPECT().GetResourceScope(gomock.Any(), userA).Return(&domain.ResourceScope{
+			s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, userA).Return(&domain.ResourceScope{
 				ResourceID: userA, ResourceKind: domain.ResourceKindUser, ProjectID: homeA,
 			}, nil)
-			s.EXPECT().GetResourceScope(gomock.Any(), userB).Return(&domain.ResourceScope{
+			s.EXPECT().GetResourceScope(gomock.Any(), domain.ResourceKindUser, userB).Return(&domain.ResourceScope{
 				ResourceID: userB, ResourceKind: domain.ResourceKindUser, ProjectID: homeB,
 			}, nil)
 		})

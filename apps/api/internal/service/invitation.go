@@ -561,7 +561,7 @@ func redeemable(ctx context.Context, stmts AllStatements, token, userID string, 
 // removed: deactivation leaves sessions usable, and these calls run no
 // authorization check that would catch it.
 func requireActiveRedeemer(ctx context.Context, stmts AllStatements, userID string) error {
-	home, err := stmts.GetResourceScope(ctx, userID)
+	home, err := stmts.GetResourceScope(ctx, domain.ResourceKindUser, userID)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return domain.ErrAuthUnauthorized(nil)

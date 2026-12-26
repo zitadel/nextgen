@@ -1,6 +1,7 @@
 package crypto
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -43,6 +44,12 @@ var (
 	ErrRehashFailed = errors.New("the password matched but could not be rehashed")
 )
 
+// MaxPasswordBytes is the longest password that is checked against a hash. It
+// holds the 64 characters a user may set, of up to four bytes each. SHA-crypt
+// and the methods built on MD5 hash the whole password again in every round, so
+// the limits do not bound a check without it.
+const MaxPasswordBytes = 256
+
 type PasswapHasher struct {
 	// swapper is not embedded: its Verify hashes again on every outdated match
 	// and reports a failed rehash as a failed verify.
@@ -52,6 +59,8 @@ type PasswapHasher struct {
 	// verifiers is the swapper's list, hasher first: Swapper keeps its own
 	// unexported, and VerifyHash walks it without hashing.
 	verifiers []verifier.Verifier
+	// ceilings is [HashLimitsConfig.ceilings]. A hasher built by hand has none.
+	ceilings []verifier.Verifier
 
 	// limiter is the factory's, shared by every hasher it built, so a
 	// project's own hashing method draws on the same budget as the default.
@@ -82,7 +91,11 @@ func (h *PasswapHasher) hash(password string) (string, error) {
 
 // VerifyHash checks target against encoded. It never computes a new hash, so
 // it suits callers that do not store one back, such as the password history.
+// An encoded hash that costs more than the limits allow is [ErrBoundsError].
 func (h *PasswapHasher) VerifyHash(ctx context.Context, encoded string, target string) error {
+	if err := h.checkCost(encoded, target); err != nil {
+		return err
+	}
 	release, err := h.limiter.acquire(ctx, h.verifyMemory(encoded))
 	if err != nil {
 		return err
@@ -96,6 +109,9 @@ func (h *PasswapHasher) VerifyHash(ctx context.Context, encoded string, target s
 // also returns a new hash of target when encoded was not written by this
 // hasher with its current parameters, and an empty string otherwise.
 func (h *PasswapHasher) VerifyAndRehash(ctx context.Context, encoded string, target string) (updated string, err error) {
+	if err := h.checkCost(encoded, target); err != nil {
+		return "", err
+	}
 	// The rehash runs with this hasher's parameters inside the same call, so
 	// the slot has to fit whichever of the two hashes is larger.
 	release, err := h.limiter.acquire(ctx, max(h.verifyMemory(encoded), h.hashMemory))
@@ -112,6 +128,26 @@ func (h *PasswapHasher) VerifyAndRehash(ctx context.Context, encoded string, tar
 		return "", fmt.Errorf("%w: %w", ErrRehashFailed, err)
 	}
 	return updated, nil
+}
+
+// checkCost refuses an encoded hash that costs more to verify than the limits
+// allow, and a password longer than [MaxPasswordBytes]. A hash that costs less
+// is verified, since a match replaces it.
+func (h *PasswapHasher) checkCost(encoded, target string) error {
+	if len(target) > MaxPasswordBytes {
+		return fmt.Errorf("%w: it is longer than %d bytes", ErrHashMismatch, MaxPasswordBytes)
+	}
+	for _, v := range h.ceilings {
+		_, err := v.Validate(encoded)
+		if bounds, ok := errors.AsType[*verifier.BoundsError](err); ok && bounds.Actual > bounds.Max {
+			return aboveMaximum(bounds.Algorithm, bounds.Param, bounds.Actual, bounds.Max)
+		}
+	}
+	return nil
+}
+
+func aboveMaximum(algorithm, param string, value, maximum int) error {
+	return fmt.Errorf("%w: %s %s is %d, above the maximum of %d", ErrBoundsError, algorithm, param, value, maximum)
 }
 
 // verifyMemory is what verifying encoded is estimated to need. Without a
@@ -235,8 +271,8 @@ type HashLimitsConfig struct {
 }
 
 type BcryptLimitsConfig struct {
-	MinCost int
-	MaxCost int
+	MinCost int `mapstructure:"min_cost"`
+	MaxCost int `mapstructure:"max_cost"`
 }
 
 func (l BcryptLimitsConfig) validationOpts() *bcrypt.ValidationOpts {
@@ -247,12 +283,12 @@ func (l BcryptLimitsConfig) validationOpts() *bcrypt.ValidationOpts {
 }
 
 type Argon2LimitsConfig struct {
-	MinTime    uint32
-	MaxTime    uint32
-	MinMemory  uint32
-	MaxMemory  uint32
-	MinThreads uint8
-	MaxThreads uint8
+	MinTime    uint32 `mapstructure:"min_time"`
+	MaxTime    uint32 `mapstructure:"max_time"`
+	MinMemory  uint32 `mapstructure:"min_memory"`
+	MaxMemory  uint32 `mapstructure:"max_memory"`
+	MinThreads uint8  `mapstructure:"min_threads"`
+	MaxThreads uint8  `mapstructure:"max_threads"`
 }
 
 func (l Argon2LimitsConfig) validationOpts() *argon2.ValidationOpts {
@@ -267,12 +303,12 @@ func (l Argon2LimitsConfig) validationOpts() *argon2.ValidationOpts {
 }
 
 type ScryptLimitsConfig struct {
-	MinLN int
-	MaxLN int
-	MinR  int
-	MaxR  int
-	MinP  int
-	MaxP  int
+	MinLN int `mapstructure:"min_ln"`
+	MaxLN int `mapstructure:"max_ln"`
+	MinR  int `mapstructure:"min_r"`
+	MaxR  int `mapstructure:"max_r"`
+	MinP  int `mapstructure:"min_p"`
+	MaxP  int `mapstructure:"max_p"`
 }
 
 func (l ScryptLimitsConfig) validationOpts() *scrypt.ValidationOpts {
@@ -287,8 +323,8 @@ func (l ScryptLimitsConfig) validationOpts() *scrypt.ValidationOpts {
 }
 
 type PBKDF2LimitsConfig struct {
-	MinRounds uint32
-	MaxRounds uint32
+	MinRounds uint32 `mapstructure:"min_rounds"`
+	MaxRounds uint32 `mapstructure:"max_rounds"`
 }
 
 func (l PBKDF2LimitsConfig) validationOpts() *pbkdf2.ValidationOpts {
@@ -299,10 +335,10 @@ func (l PBKDF2LimitsConfig) validationOpts() *pbkdf2.ValidationOpts {
 }
 
 type Sha2LimitsConfig struct {
-	MinSha256Rounds int
-	MaxSha256Rounds int
-	MinSha512Rounds int
-	MaxSha512Rounds int
+	MinSha256Rounds int `mapstructure:"min_sha256_rounds"`
+	MaxSha256Rounds int `mapstructure:"max_sha256_rounds"`
+	MinSha512Rounds int `mapstructure:"min_sha512_rounds"`
+	MaxSha512Rounds int `mapstructure:"max_sha512_rounds"`
 }
 
 func (l Sha2LimitsConfig) validationOpts() *sha2.ValidationOpts {
@@ -315,8 +351,8 @@ func (l Sha2LimitsConfig) validationOpts() *sha2.ValidationOpts {
 }
 
 type PHPassLimitsConfig struct {
-	MinRounds int
-	MaxRounds int
+	MinRounds int `mapstructure:"min_rounds"`
+	MaxRounds int `mapstructure:"max_rounds"`
 }
 
 func (l PHPassLimitsConfig) validationOpts() *phpass.ValidationOpts {
@@ -327,8 +363,8 @@ func (l PHPassLimitsConfig) validationOpts() *phpass.ValidationOpts {
 }
 
 type Drupal7LimitsConfig struct {
-	MinIterations int
-	MaxIterations int
+	MinIterations int `mapstructure:"min_iterations"`
+	MaxIterations int `mapstructure:"max_iterations"`
 }
 
 func (l Drupal7LimitsConfig) validationOpts() *drupal7.ValidationOpts {
@@ -336,6 +372,22 @@ func (l Drupal7LimitsConfig) validationOpts() *drupal7.ValidationOpts {
 		MinIterations: l.MinIterations,
 		MaxIterations: l.MaxIterations,
 	}
+}
+
+// withMaximums replaces a maximum of zero with the library's own, which is what
+// a verifier then applies. It covers the algorithms a hasher can write.
+func (l HashLimitsConfig) withMaximums() HashLimitsConfig {
+	l.Bcrypt.MaxCost = cmp.Or(l.Bcrypt.MaxCost, bcrypt.DefaultValidationOpts.MaxCost)
+	l.Argon2.MaxTime = cmp.Or(l.Argon2.MaxTime, argon2.DefaultValidationOpts.MaxTime)
+	l.Argon2.MaxMemory = cmp.Or(l.Argon2.MaxMemory, argon2.DefaultValidationOpts.MaxMemory)
+	l.Argon2.MaxThreads = cmp.Or(l.Argon2.MaxThreads, argon2.DefaultValidationOpts.MaxThreads)
+	l.Scrypt.MaxLN = cmp.Or(l.Scrypt.MaxLN, scrypt.DefaultValidationOpts.MaxLN)
+	l.Scrypt.MaxR = cmp.Or(l.Scrypt.MaxR, scrypt.DefaultValidationOpts.MaxR)
+	l.Scrypt.MaxP = cmp.Or(l.Scrypt.MaxP, scrypt.DefaultValidationOpts.MaxP)
+	l.PBKDF2.MaxRounds = cmp.Or(l.PBKDF2.MaxRounds, pbkdf2.DefaultValidationOpts.MaxRounds)
+	l.Sha2.MaxSha256Rounds = cmp.Or(l.Sha2.MaxSha256Rounds, sha2.DefaultValidationOpts.MaxSha256Rounds)
+	l.Sha2.MaxSha512Rounds = cmp.Or(l.Sha2.MaxSha512Rounds, sha2.DefaultValidationOpts.MaxSha512Rounds)
+	return l
 }
 
 func (c *HashConfig) NewHasher() (*PasswapHasher, error) {
@@ -350,6 +402,7 @@ type HasherFactory struct {
 	verifiers      []verifier.Verifier
 	verifierPrefix []string
 	limits         HashLimitsConfig
+	ceilings       []verifier.Verifier
 	hexSupported   bool
 	limiter        *hashLimiter
 	defaultHasher  *PasswapHasher
@@ -357,7 +410,8 @@ type HasherFactory struct {
 
 // NewHasherFactory builds the deployment's hashers. opts carry the meter
 // provider the hashing limiter reports through; without one it records
-// nothing.
+// nothing. A default hasher above the limits is an error: nobody could sign in
+// with a password it wrote.
 func (c *HashConfig) NewHasherFactory(opts ...metrics.Option) (*HasherFactory, error) {
 	verifiers, vPrefixes, err := c.buildVerifiers()
 	if err != nil {
@@ -371,11 +425,15 @@ func (c *HashConfig) NewHasherFactory(opts ...metrics.Option) (*HasherFactory, e
 		verifiers:      verifiers,
 		verifierPrefix: vPrefixes,
 		limits:         c.Limits,
+		ceilings:       c.Limits.ceilings(),
 		hexSupported:   slices.Contains(c.Verifiers, HashNameMd5Plain),
 		limiter:        limiter,
 	}
 	factory.defaultHasher, err = factory.New(c.Hasher)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkLimits(c.Limits.withMaximums(), c.Hasher, checkMaximums); err != nil {
 		return nil, err
 	}
 	if largest := c.largestHash(); largest > limiter.budget {
@@ -424,6 +482,7 @@ func (f *HasherFactory) New(cfg HasherConfig) (*PasswapHasher, error) {
 		prefixes:     append(prefixes, verifierPrefixes...),
 		hexSupported: f.hexSupported,
 		verifiers:    append([]verifier.Verifier{hasher}, verifiers...),
+		ceilings:     f.ceilings,
 		limiter:      f.limiter,
 		hashMemory:   cfg.hashMemory(),
 	}, nil
@@ -440,7 +499,7 @@ func (f *HasherFactory) Check(cfg HasherConfig) error {
 				ErrAlgorithmNotSupported, cfg.Algorithm, prefix)
 		}
 	}
-	return f.checkLimits(cfg)
+	return checkLimits(f.limits, cfg, checkBounds)
 }
 
 // bound is one cost parameter measured against the deployment's limits.
@@ -450,19 +509,18 @@ type bound struct {
 	min, max int
 }
 
-// checkLimits restates the bounds the verifiers apply, ahead of the hashing
+// checkLimits runs check on the bounds the verifiers apply, ahead of the hashing
 // that would otherwise be needed to reach them. The pairs come from the same
 // [HashLimitsConfig] fields the verifiers are built from, so the two cannot
 // disagree about what is in range.
-func (f *HasherFactory) checkLimits(cfg HasherConfig) error {
-	limits := f.limits
+func checkLimits(limits HashLimitsConfig, cfg HasherConfig, check func(HashName, ...bound) error) error {
 	switch cfg.Algorithm {
 	case HashNameArgon2i, HashNameArgon2id:
 		p, err := cfg.argon2Params(argon2.Params{})
 		if err != nil {
 			return err
 		}
-		return checkBounds(cfg.Algorithm,
+		return check(cfg.Algorithm,
 			bound{"time", int(p.Time), int(limits.Argon2.MinTime), int(limits.Argon2.MaxTime)},
 			bound{"memory", int(p.Memory), int(limits.Argon2.MinMemory), int(limits.Argon2.MaxMemory)},
 			bound{"threads", int(p.Threads), int(limits.Argon2.MinThreads), int(limits.Argon2.MaxThreads)},
@@ -472,8 +530,9 @@ func (f *HasherFactory) checkLimits(cfg HasherConfig) error {
 		if err != nil {
 			return err
 		}
-		return checkBounds(cfg.Algorithm,
+		return check(cfg.Algorithm,
 			bound{"cost", cost, limits.Bcrypt.MinCost, limits.Bcrypt.MaxCost},
+			bound{"cost", writtenBcryptCost(cost), limits.Bcrypt.MinCost, limits.Bcrypt.MaxCost},
 		)
 	case HashNameScrypt:
 		// r and p are not the caller's to set -- they come from passwap's
@@ -483,7 +542,7 @@ func (f *HasherFactory) checkLimits(cfg HasherConfig) error {
 		if err != nil {
 			return err
 		}
-		return checkBounds(cfg.Algorithm,
+		return check(cfg.Algorithm,
 			bound{"cost", p.LN, limits.Scrypt.MinLN, limits.Scrypt.MaxLN},
 			bound{"r", p.R, limits.Scrypt.MinR, limits.Scrypt.MaxR},
 			bound{"p", p.P, limits.Scrypt.MinP, limits.Scrypt.MaxP},
@@ -493,7 +552,7 @@ func (f *HasherFactory) checkLimits(cfg HasherConfig) error {
 		if err != nil {
 			return err
 		}
-		return checkBounds(cfg.Algorithm,
+		return check(cfg.Algorithm,
 			bound{"rounds", int(p.Rounds), int(limits.PBKDF2.MinRounds), int(limits.PBKDF2.MaxRounds)},
 		)
 	case HashNameSha2:
@@ -502,12 +561,14 @@ func (f *HasherFactory) checkLimits(cfg HasherConfig) error {
 			return err
 		}
 		if use512 {
-			return checkBounds(cfg.Algorithm,
+			return check(cfg.Algorithm,
 				bound{"rounds", rounds, limits.Sha2.MinSha512Rounds, limits.Sha2.MaxSha512Rounds},
+				bound{"rounds", writtenSha2Rounds(rounds), limits.Sha2.MinSha512Rounds, limits.Sha2.MaxSha512Rounds},
 			)
 		}
-		return checkBounds(cfg.Algorithm,
+		return check(cfg.Algorithm,
 			bound{"rounds", rounds, limits.Sha2.MinSha256Rounds, limits.Sha2.MaxSha256Rounds},
+			bound{"rounds", writtenSha2Rounds(rounds), limits.Sha2.MinSha256Rounds, limits.Sha2.MaxSha256Rounds},
 		)
 	default:
 		// buildHasher ran first and rejects everything else, so reaching here
@@ -517,11 +578,39 @@ func (f *HasherFactory) checkLimits(cfg HasherConfig) error {
 	}
 }
 
+// writtenBcryptCost is the cost of the hash that the library writes when it is
+// asked for cost: one that is too low becomes its default.
+func writtenBcryptCost(cost int) int {
+	if cost < bcrypt.DefaultMinCost {
+		return bcrypt.DefaultCost
+	}
+	return cost
+}
+
+// writtenSha2Rounds is [writtenBcryptCost] for SHA-crypt.
+func writtenSha2Rounds(rounds int) int {
+	if rounds == 0 {
+		return sha2.RoundsDefault
+	}
+	return max(rounds, sha2.RoundsMin)
+}
+
 func checkBounds(algorithm HashName, bounds ...bound) error {
 	for _, b := range bounds {
 		if b.value < b.min || b.value > b.max {
 			return fmt.Errorf("password hash config invalid: %w: %s %s is %d, outside the configured %d..%d",
 				ErrBoundsError, algorithm, b.name, b.value, b.min, b.max)
+		}
+	}
+	return nil
+}
+
+// checkMaximums is [checkBounds] for the deployment's own hasher, which may be
+// as cheap as the operator likes.
+func checkMaximums(algorithm HashName, bounds ...bound) error {
+	for _, b := range bounds {
+		if b.value > b.max {
+			return fmt.Errorf("password hash config invalid: %w", aboveMaximum(string(algorithm), b.name, b.value, b.max))
 		}
 	}
 	return nil
@@ -595,6 +684,21 @@ var knowVerifiers = map[HashName]verifierFactory{
 			verifier: drupal7.NewVerifier(l.Drupal7.validationOpts()),
 		}
 	},
+}
+
+// ceilings validate an encoded hash of any algorithm against the maximums. The
+// two algorithms with several cost parameters lose their minimums: Validate
+// reports the first parameter outside, so one that is too low would hide a
+// later one that is too high. They become one, since zero is the library's
+// default.
+func (l HashLimitsConfig) ceilings() []verifier.Verifier {
+	l.Argon2.MinTime, l.Argon2.MinMemory, l.Argon2.MinThreads = 1, 1, 1
+	l.Scrypt.MinLN, l.Scrypt.MinR, l.Scrypt.MinP = 1, 1, 1
+	ceilings := make([]verifier.Verifier, 0, len(knowVerifiers))
+	for _, build := range knowVerifiers {
+		ceilings = append(ceilings, build(l).verifier)
+	}
+	return ceilings
 }
 
 func (c *HashConfig) buildVerifiers() (verifiers []verifier.Verifier, prefixes []string, err error) {

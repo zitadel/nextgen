@@ -118,7 +118,7 @@ func (s stubAuthzStmts) ListAuthzObjectIDs(context.Context, domain.AuthzListObje
 	return nil, nil
 }
 
-func (s stubAuthzStmts) GetResourceScope(_ context.Context, resourceID string) (*domain.ResourceScope, error) {
+func (s stubAuthzStmts) GetResourceScope(_ context.Context, _ domain.ResourceKind, resourceID string) (*domain.ResourceScope, error) {
 	if s.scopes == nil {
 		return nil, new(database.NoRowFoundError)
 	}
@@ -147,7 +147,7 @@ func (s stubAuthzStmts) GetResourceScopeInProject(_ context.Context, kind domain
 }
 
 func (s stubAuthzStmts) GetResourceScopeByIDInProject(_ context.Context, projectID, resourceID string) (*domain.ResourceScope, error) {
-	scope, err := s.GetResourceScope(context.Background(), resourceID)
+	scope, err := s.GetResourceScope(context.Background(), "", resourceID)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +167,7 @@ func (s stubAuthzStmts) ExistsResourceScopeElsewhere(_ context.Context, kind dom
 			return v, nil
 		}
 	}
-	scope, err := s.GetResourceScope(context.Background(), resourceID)
+	scope, err := s.GetResourceScope(context.Background(), "", resourceID)
 	if err != nil {
 		if errors.Is(err, new(database.NoRowFoundError)) {
 			return false, nil
@@ -997,10 +997,10 @@ type rowsResourceScopeStmts struct {
 	rows []domain.ResourceScope
 }
 
-func (s rowsResourceScopeStmts) GetResourceScope(_ context.Context, resourceID string) (*domain.ResourceScope, error) {
+func (s rowsResourceScopeStmts) GetResourceScope(_ context.Context, kind domain.ResourceKind, resourceID string) (*domain.ResourceScope, error) {
 	var found []domain.ResourceScope
 	for _, row := range s.rows {
-		if row.ResourceID == resourceID {
+		if row.ResourceID == resourceID && row.ResourceKind == kind {
 			found = append(found, row)
 		}
 	}
@@ -1065,6 +1065,7 @@ func TestLookupResourceScopeAcrossProjects(t *testing.T) {
 		{ResourceID: sharedSchema, ResourceKind: domain.ResourceKindSchema, ProjectID: "proj_home"},
 		{ResourceID: sharedSchema, ResourceKind: domain.ResourceKindSchema, ProjectID: "proj_b"},
 		{ResourceID: sharedSchema, ResourceKind: domain.ResourceKindSchema, ProjectID: "proj_c"},
+		{ResourceID: "user_b", ResourceKind: domain.ResourceKindSchema, ProjectID: "proj_c"},
 	}}
 	session := WithScopeContext(t.Context(), ScopeContext{
 		ProjectID: "proj_home", PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_operator",

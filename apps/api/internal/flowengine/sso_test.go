@@ -386,7 +386,7 @@ func TestFlowStateMachine_Start_SSOProviderResolverErrorFailsRender(t *testing.T
 // are project-unique and badge is team-unique, and the collision check probes
 // all three; account.handle is a nested unique leaf; employee_id is a unique
 // number; age is a type union no step renders; locale and address carry rules
-// a step field does not check.
+// a step field does not check; a long bio takes too long to check.
 const ssoSchemaContent string = `{
 		"$schema": "https://json-schema.org/draft/2020-12/schema",
 		"type": "object",
@@ -403,6 +403,7 @@ const ssoSchemaContent string = `{
 			"age":         { "type": ["string", "integer"] },
 			"locale":      { "type": "string", "enum": ["en", "de", "fr"] },
 			"homepage":    { "type": "string", "format": "uri" },
+			"bio":         { "type": "string", "pattern": "[a-z]{0,1000}" },
 			"account": {
 				"type": "object",
 				"properties": { "handle": { "type": "string", "x-unique": "project" } }
@@ -2577,6 +2578,13 @@ func TestFlowStateMachine_Process_SSOCollectionStepErrors(t *testing.T) {
 		"verified unique claim the schema rejects": {
 			claims:   map[string]any{"email": "alice@example.com", "badge": "b-7", "username": strings.Repeat("a", 65)},
 			verified: map[string]bool{"email": true, "username": true},
+			expect:   func(*flowTestWorld) {},
+			wantErr:  flowengine.StepErrorSSOUserCannotBeCreated,
+		},
+		// The user is not created without the claims that were not checked.
+		"claim that takes too long to check": {
+			claims:   map[string]any{"email": "alice@example.com", "badge": "b-7", "bio": strings.Repeat("a", 50_000)},
+			verified: map[string]bool{},
 			expect:   func(*flowTestWorld) {},
 			wantErr:  flowengine.StepErrorSSOUserCannotBeCreated,
 		},

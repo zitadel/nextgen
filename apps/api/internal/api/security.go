@@ -26,6 +26,9 @@ type SecurityHandler struct {
 	// session of a user homed there carries it in ScopeContext, which is what
 	// opens the platform admin path; empty opens it for nobody.
 	platformProjectID string
+	// localSignIn is set on a server that runs on the caller's own machine
+	// (WithLocalSignIn).
+	localSignIn bool
 	// accessTokens verifies an access token a client presents for a person
 	// (ADR 036, amendment of 2026-11-25). Nil refuses every such token, as
 	// before the API took one.
@@ -60,6 +63,16 @@ func NewSecurityHandler(
 // they are.
 func (s *SecurityHandler) WithPlatformProject(projectID string) *SecurityHandler {
 	s.platformProjectID = projectID
+	return s
+}
+
+// WithLocalSignIn lets the platform project's publishable key open an
+// authentication attempt if publicBase, the deployment's own address, is a
+// loopback one. The CLI signs the admin of the server it runs on the same
+// machine in this way, and holds no secret of the platform project.
+func (s *SecurityHandler) WithLocalSignIn(publicBase string) *SecurityHandler {
+	base, err := url.Parse(publicBase)
+	s.localSignIn = err == nil && isLoopbackHost(base.Hostname())
 	return s
 }
 
@@ -123,6 +136,10 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 		withActorFromToken(ctx, payload)
 		return nil, domain.ErrAuthProjectMismatch()
 	}
+	if payload.Type == domain.TokenTypeProjectPreview && s.needsProjectSecret(operationName, payload.ProjectID) {
+		return nil, domain.ErrAuthUnauthorized(nil).
+			WithMessage("The publishable key does not open this operation. Send the project secret, from your server.")
+	}
 
 	scope := ScopeContext{
 		ProjectID:     payload.ProjectID,
@@ -139,6 +156,24 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	ctx = WithScopeContext(ctx, scope)
 	ctx = withActorFromToken(ctx, payload)
 	return ctx, nil
+}
+
+// needsProjectSecret reports whether operation is one an application's server
+// makes with the project secret, which the publishable key does not open
+// (ADR 036). WithLocalSignIn makes the one exception.
+func (s SecurityHandler) needsProjectSecret(operation api.OperationName, projectID string) bool {
+	switch operation {
+	case api.CreateSessionOperation, api.GetAuthAttemptOperation,
+		api.CreateSignInOperation, api.VerifySignInOperation, api.CreateSignUpOperation:
+		return true
+	case api.CreateAuthAttemptOperation,
+		api.CreateAuthAttemptChallengeOperation,
+		api.VerifyAuthAttemptChallengeOperation,
+		api.CreateAuthAttemptHandoffOperation:
+		return !s.localSignIn || projectID != s.platformProjectID
+	default:
+		return false
+	}
 }
 
 // isAccessToken reports whether a bearer has the shape of a signed token

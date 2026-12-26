@@ -522,6 +522,121 @@ func TestPasswordHasher_Argon2idRehashesBcrypt(t *testing.T) {
 	assert.Empty(t, again, "the rehash should be written at the target params")
 }
 
+// A stored hash above the limits is refused before it costs anything. A
+// cheaper one than they allow is verified and replaced.
+func TestPasswapHasher_StoredHashOutsideTheLimits(t *testing.T) {
+	const password = "Passw0rd!"
+	hasher, err := (&HashConfig{
+		Verifiers: []HashName{HashNameArgon2, HashNameScrypt},
+		Hasher:    HasherConfig{Algorithm: HashNameBcrypt, Params: map[string]any{"cost": 5}},
+		Limits: HashLimitsConfig{ // none for argon2
+			Bcrypt: BcryptLimitsConfig{MinCost: 5, MaxCost: 6},
+			Scrypt: ScryptLimitsConfig{MinLN: 5, MaxLN: 6, MinR: 8, MaxR: 8, MinP: 1, MaxP: 1},
+		},
+	}).NewHasher()
+	require.NoError(t, err)
+	stored := func(h interface{ Hash(string) (string, error) }) string {
+		encoded, err := h.Hash(password)
+		require.NoError(t, err)
+		return encoded
+	}
+
+	for encoded, want := range map[string]string{
+		stored(bcrypt.New(7, nil)): "bcrypt cost is 7, above the maximum of 6",
+		// One parameter below its limit and a later one above.
+		stored(scrypt.New(scrypt.Params{LN: 4, R: 8, P: 2, KeyLen: 32, SaltLen: 16}, nil)): "scrypt P is 2, above the maximum of 1",
+	} {
+		err := hasher.VerifyHash(t.Context(), encoded, password)
+		assert.ErrorIs(t, err, ErrBoundsError)
+		assert.ErrorContains(t, err, want)
+		_, err = hasher.VerifyAndRehash(t.Context(), encoded, password)
+		assert.ErrorIs(t, err, ErrBoundsError)
+	}
+
+	for name, encoded := range map[string]string{
+		"at the limit":                  stored(bcrypt.New(6, nil)),
+		"below the limits":              stored(bcrypt.New(4, nil)),
+		"one parameter below its limit": stored(scrypt.New(scrypt.Params{LN: 4, R: 8, P: 1, KeyLen: 32, SaltLen: 16}, nil)),
+		"no limit set":                  stored(argon2.NewArgon2id(argon2.Params{Time: 1, Memory: 8 * 1024, Threads: 1, KeyLen: 32, SaltLen: 16}, nil)),
+	} {
+		assert.NoError(t, hasher.VerifyHash(t.Context(), encoded, password), name)
+		updated, err := hasher.VerifyAndRehash(t.Context(), encoded, password)
+		assert.NoError(t, err, name)
+		assert.NotEmpty(t, updated, name)
+	}
+}
+
+func TestPasswapHasher_PasswordTooLongToCheck(t *testing.T) {
+	hasher, err := (&HashConfig{
+		Verifiers: []HashName{HashNameSha2},
+		Hasher:    HasherConfig{Algorithm: HashNameBcrypt, Params: map[string]any{"cost": 4}},
+	}).NewHasher()
+	require.NoError(t, err)
+
+	for length, want := range map[int]error{64: nil, 257: ErrHashMismatch} {
+		password := strings.Repeat("p", length)
+		encoded, err := sha2.New256(1000, nil).Hash(password)
+		require.NoError(t, err)
+
+		assert.ErrorIs(t, hasher.VerifyHash(t.Context(), encoded, password), want, length)
+		_, err = hasher.VerifyAndRehash(t.Context(), encoded, password)
+		assert.ErrorIs(t, err, want, length)
+	}
+}
+
+func TestHashConfig_NewHasherFactory_HasherAboveTheLimits(t *testing.T) {
+	limits := HashLimitsConfig{Bcrypt: BcryptLimitsConfig{MinCost: 5, MaxCost: 6}}
+	for _, tt := range []struct {
+		algorithm HashName
+		params    map[string]any
+		want      string
+	}{
+		{HashNameBcrypt, map[string]any{"cost": 4}, ""}, // cheaper than a project may choose
+		{HashNameBcrypt, map[string]any{"cost": 6}, ""},
+		{HashNameBcrypt, map[string]any{"cost": 7}, "bcrypt cost is 7, above the maximum of 6"},
+		// Without a configured maximum the library's own holds.
+		{HashNameArgon2id, map[string]any{"time": 10, "memory": 512 * 1024, "threads": 16}, ""},
+		{HashNameArgon2id, map[string]any{"time": 11, "memory": 512 * 1024, "threads": 16}, "argon2id time is 11, above the maximum of 10"},
+		{HashNameArgon2id, map[string]any{"time": 10, "memory": 512*1024 + 1, "threads": 16}, "argon2id memory is 524289, above the maximum of 524288"},
+		{HashNameArgon2id, map[string]any{"time": 10, "memory": 512 * 1024, "threads": 17}, "argon2id threads is 17, above the maximum of 16"},
+		{HashNameScrypt, map[string]any{"cost": 20}, ""},
+		{HashNameScrypt, map[string]any{"cost": 21}, "scrypt cost is 21, above the maximum of 20"},
+		{HashNamePBKDF2, map[string]any{"rounds": 10_000_000, "hash": "sha256"}, ""},
+		{HashNamePBKDF2, map[string]any{"rounds": 10_000_001, "hash": "sha256"}, "pbkdf2 rounds is 10000001, above the maximum of 10000000"},
+		{HashNameSha2, map[string]any{"rounds": 999_999_999, "hash": "sha256"}, ""},
+		{HashNameSha2, map[string]any{"rounds": 999_999_999, "hash": "sha512"}, ""},
+	} {
+		_, err := (&HashConfig{
+			Hasher: HasherConfig{Algorithm: tt.algorithm, Params: tt.params},
+			Limits: limits,
+		}).NewHasherFactory()
+		if tt.want == "" {
+			assert.NoError(t, err, "%s %v", tt.algorithm, tt.params)
+			continue
+		}
+		assert.ErrorIs(t, err, ErrBoundsError)
+		assert.ErrorContains(t, err, tt.want)
+	}
+}
+
+// Asked for less than its minimum, the library writes its default or its
+// minimum instead, and that has to be within the limits too.
+func TestHashConfig_NewHasherFactory_HasherWritesAboveTheLimits(t *testing.T) {
+	limits := HashLimitsConfig{
+		Bcrypt: BcryptLimitsConfig{MaxCost: 9},
+		Sha2:   Sha2LimitsConfig{MaxSha256Rounds: 4_999, MaxSha512Rounds: 999},
+	}
+	for want, hasher := range map[string]HasherConfig{
+		"bcrypt cost is 10, above the maximum of 9":      {Algorithm: HashNameBcrypt, Params: map[string]any{"cost": 0}},
+		"sha2 rounds is 5000, above the maximum of 4999": {Algorithm: HashNameSha2, Params: map[string]any{"rounds": 0, "hash": "sha256"}},
+		"sha2 rounds is 1000, above the maximum of 999":  {Algorithm: HashNameSha2, Params: map[string]any{"rounds": 1, "hash": "sha512"}},
+	} {
+		_, err := (&HashConfig{Hasher: hasher, Limits: limits}).NewHasherFactory()
+		assert.ErrorIs(t, err, ErrBoundsError)
+		assert.ErrorContains(t, err, want)
+	}
+}
+
 func TestHasher_ValidateEncodedHash(t *testing.T) {
 	cfg := &HashConfig{
 		Hasher: HasherConfig{

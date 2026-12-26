@@ -7,7 +7,8 @@ console add-on's RPC, checks BotID in front of the sign-in widget's calls,
 takes Stripe's webhooks and runs the workflows that talk to Stripe and HubSpot.
 One route sits outside `/cloud/`: `/telemetry/mixpanel/*`, the product
 analytics relay (`src/telemetry.ts`), at the path released CLIs and
-self-hosted consoles already post to. It forwards to Mixpanel unchanged.
+self-hosted consoles already post to. It forwards only the operations and
+query parameters those senders use, and answers as plain text.
 
 - Keep vendor SDKs behind the ports in `src/ports.ts`; a route or a workflow
   names a port, never Stripe or HubSpot.
