@@ -36,8 +36,9 @@ test("keeps a template that fills the window inside the preview", async ({
   seed,
 }) => {
   await signIn(page, zitadel, await seed.user());
-  // The template comes with the sign-in, so it goes into that answer and the instance stays as it was.
-  await page.route(/\/sign_ins$/, async (route) => {
+  // The template comes with the sign-up the preview opens, so it goes into that answer and the
+  // instance stays as it was.
+  await page.route(/\/sign_ups$/, async (route) => {
     const response = await route.fetch();
     const answer = await response.json();
     const liquid_template =

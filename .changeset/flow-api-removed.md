@@ -10,4 +10,4 @@ A project no longer stores login flows. What a sign-in needs follows from the us
 
 **Breaking:** `@zitadel/config` no longer exports `./validate` and `./defaults/default-login.json`, nor `getDefaultLoginFlow`, `SETUP_PRESETS`, `flowConfigSchema`, `normalizeFlowBody` and the other names for flows.
 
-**Upgrading from an earlier version:** releases that hold a login flow stay readable and keep serving; the server ignores the flow. A project that kept sign-up closed by leaving it out of its flow needs `"open": false` in its `sign_up` policy, because sign-up is open without it.
+**Upgrading from an earlier version:** releases that hold a login flow stay readable and keep serving; the server ignores the flow. A project that kept sign-up closed by leaving it out of its flow needs `"open": false` in its `sign_up` policy, because sign-up is open without it. The server setting `schema.lru_cache_size` is gone, and the server ignores one that is left in a config file.
