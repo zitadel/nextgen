@@ -164,7 +164,7 @@ func TestSignIn_ExpiredOffersNothing(t *testing.T) {
 	ctx, calls := signInCalls(t, &signInStore{attempt: &domain.AuthAttempt{
 		ProjectID: "proj_1", ID: "att_1", CreatedAt: time.Now().Add(-time.Hour), TimeToLive: new(time.Minute), SignIn: &domain.AttemptSignIn{},
 	}})
-	_, err := calls.Verify(ctx, "att_1", service.SignInInput{ProjectID: "proj_1", SignInPage: service.SignInPage{Origin: "http://127.0.0.1:3000"}})
+	_, err := calls.Verify(ctx, "att_1", service.SignInInput{ProjectID: "proj_1", Origin: "http://127.0.0.1:3000"})
 	assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidState())
 }
 
