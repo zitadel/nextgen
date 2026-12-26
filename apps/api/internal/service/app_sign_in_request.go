@@ -136,7 +136,7 @@ func (s *signInService) nameRequester(ctx context.Context, attempt *domain.AuthA
 // answerConsent takes what the person answered. It counts only from a person
 // who proved who they are and was asked.
 func (s *signInService) answerConsent(ctx context.Context, in SignInInput, attempt *domain.AuthAttempt, schemas []signInSchema) (*SignInResult, error) {
-	if attempt.IsExpired() || attempt.IsHandedOff() || attempt.SignIn.ShownClient == "" {
+	if attempt.IsHandedOff() || attempt.SignIn.ShownClient == "" {
 		return nil, domain.ErrAuthAttemptInvalidState()
 	}
 	if _, err := s.judge(ctx, attempt, schemas); err != nil {

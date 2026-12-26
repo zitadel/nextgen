@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -23,9 +24,9 @@ type signInStore struct {
 	service.AllStatements
 	user     *domain.User
 	password *domain.UserPassword
-	// busy refuses every password check, and noHasher the project's own way to
-	// hash one.
-	busy, noHasher bool
+	// busy refuses every password check, noHasher the project's own way to hash
+	// one, and broken every read of a password.
+	busy, noHasher, broken bool
 
 	attempt *domain.AuthAttempt
 	costs   []string
@@ -98,6 +99,9 @@ func (s *signInStore) GetUser(context.Context, database.Filter[domain.UserField]
 
 func (s *signInStore) GetUserPassword(context.Context, database.Filter[domain.UserPasswordField]) (*domain.UserPassword, error) {
 	s.cost("GetUserPassword")
+	if s.broken {
+		return nil, errors.New("the connection broke")
+	}
 	if s.password == nil {
 		return nil, database.NewNoRowFoundError(nil)
 	}
@@ -139,23 +143,41 @@ func (s *signInStore) VerifyHash(_ context.Context, encoded, _ string) error {
 	return crypto.ErrHashMismatch
 }
 
+// signInCalls are the calls of a project with two user schemas: one signs in
+// with a password or a passkey, the other with a passkey only.
+func signInCalls(t *testing.T, store *signInStore) (context.Context, service.SignInService) {
+	t.Helper()
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Release: &domain.Release{Pointers: []domain.ReleasePointer{
+		{Kind: domain.ReleasePointerKindSchema, Handle: "people", RevisionID: "sch_people"},
+		{Kind: domain.ReleasePointerKindSchema, Handle: "passkeys", RevisionID: "sch_passkeys"},
+	}}})
+	db := service.NewPool(store)
+	return ctx, service.NewSignInService(service.SignInDeps{
+		DB: db, Schemas: store, Hashers: store,
+		Attempts: service.NewAuthAttemptService(db, nil, nil, store, store, nil),
+	})
+}
+
+// An expired sign-in offers nothing. On this page only the password is left,
+// and offering that asks the attempt for nothing that would notice.
+func TestSignIn_ExpiredOffersNothing(t *testing.T) {
+	ctx, calls := signInCalls(t, &signInStore{attempt: &domain.AuthAttempt{
+		ProjectID: "proj_1", ID: "att_1", CreatedAt: time.Now().Add(-time.Hour), TimeToLive: new(time.Minute), SignIn: &domain.AttemptSignIn{},
+	}})
+	_, err := calls.Verify(ctx, "att_1", service.SignInInput{ProjectID: "proj_1", SignInPage: service.SignInPage{Origin: "http://127.0.0.1:3000"}})
+	assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidState())
+}
+
 // A sign-in that is refused costs the same whoever has the login name, so
-// neither the time to answer nor a busy server tells whether somebody has it.
+// neither the time to answer nor a busy server tells whether somebody has it. A
+// password that was never compared is no failed check.
 func TestSignIn_RefusalsCostTheSame(t *testing.T) {
 	person := func(schema string, status domain.UserStatus) *domain.User {
 		return &domain.User{ID: "user_1", SchemaURL: schema, Metadata: domain.UserMetadata{Status: status}}
 	}
 	right := &domain.UserPassword{EncodedHash: domaintest.Hashed(t, "right")}
-	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Release: &domain.Release{Pointers: []domain.ReleasePointer{
-		{Kind: domain.ReleasePointerKindSchema, Handle: "people", RevisionID: "sch_people"},
-		{Kind: domain.ReleasePointerKindSchema, Handle: "passkeys", RevisionID: "sch_passkeys"},
-	}}})
 	signIn := func(store *signInStore) error {
-		db := service.NewPool(store)
-		calls := service.NewSignInService(service.SignInDeps{
-			DB: db, Schemas: store, Hashers: store,
-			Attempts: service.NewAuthAttemptService(db, nil, nil, store, store, nil),
-		})
+		ctx, calls := signInCalls(t, store)
 		_, err := calls.Start(ctx, service.SignInInput{ProjectID: "proj_1", Proof: service.SignInProof{
 			Identifier: "somebody@example.com", Password: strings.Repeat("a", 100),
 		}})
@@ -173,8 +195,8 @@ func TestSignIn_RefusalsCostTheSame(t *testing.T) {
 		"an account that may not use its password": {user: person("sch_passkeys", domain.UserStatusActive), password: right},
 	} {
 		t.Run(name, func(t *testing.T) {
-			noHasher, busy := account, account
-			noHasher.noHasher, busy.busy = true, true
+			noHasher, busy, broken := account, account, account
+			noHasher.noHasher, busy.busy, broken.broken = true, true, true
 
 			assert.ErrorIs(t, signIn(&account), domain.ErrSignInRefused(nil))
 			assert.Equal(t, nobody.costs, account.costs)
@@ -190,6 +212,9 @@ func TestSignIn_RefusalsCostTheSame(t *testing.T) {
 
 			assert.ErrorIs(t, signIn(&busy), domain.ErrUserPasswordHashingBusy())
 			assert.Nil(t, busy.failed)
+
+			assert.ErrorIs(t, signIn(&broken), domain.ErrInternal(nil))
+			assert.Nil(t, broken.failed)
 		})
 	}
 }

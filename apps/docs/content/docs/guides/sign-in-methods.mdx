@@ -43,7 +43,7 @@ The login then offers a passkey at sign-in and at sign-up. A user registers thei
 - `first="passkey"` opens with the passkey button and keeps the password behind a link.
 - `offerPasskey` asks people who signed in with a password and have no passkey yet to add one.
 
-A passkey belongs to one hostname. Zitadel offers none on a page opened at an IP address, such as `http://127.0.0.1:3000`; use `http://localhost:3000`.
+A passkey belongs to one hostname. Browsers run passkeys only on `localhost` or on a domain name with HTTPS, so Zitadel offers none on another page, such as `http://127.0.0.1:3000`; use `http://localhost:3000`.
 
 ## Disable passkeys
 

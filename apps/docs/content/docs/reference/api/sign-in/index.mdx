@@ -80,6 +80,10 @@ const answer = credential.toJSON();
 You get `passkey_register` when the project requires a second factor that the
 person does not have yet, or during a sign-up without a password.
 
+Browsers run passkeys only on `localhost` or on a domain name with HTTPS. On any
+other page `actions` offers none, and a call that can't go on without one returns
+`400` with `origin.invalid`.
+
 ## Sign someone up
 
 1. Call `createSignUp` without `attributes`. The answer says what your page has

@@ -25,7 +25,7 @@ type signInSchema struct {
 }
 
 // userSchemas are the live release's schemas that let a person sign in, by
-// name.
+// name. A release without one lets nobody in, whatever page asks.
 func (s *signInService) userSchemas(ctx context.Context, projectID string) ([]signInSchema, error) {
 	resolution := RuntimeResolutionFromContext(ctx)
 	if resolution == nil || resolution.Release == nil {
@@ -52,6 +52,9 @@ func (s *signInService) userSchemas(ctx context.Context, projectID string) ([]si
 		if found.password || found.passkey || len(found.providers) > 0 {
 			schemas = append(schemas, found)
 		}
+	}
+	if len(schemas) == 0 {
+		return nil, domain.ErrSignInMethodNotAllowed().WithMessage("No user schema of the project enables password, passkey or a provider in x-auth-methods.")
 	}
 	slices.SortFunc(schemas, func(a, b signInSchema) int { return strings.Compare(a.name, b.name) })
 	return schemas, nil
@@ -182,15 +185,26 @@ func loginName(schemas []signInSchema) (domain.SignInField, error) {
 	return domain.SignInField{Name: "identifier", Type: domain.SignInFieldTypeText, Required: true, Autocomplete: domain.AutocompleteUsername}, nil
 }
 
+const passkeyOriginMessage = "origin: browsers run passkeys on localhost or on a domain name with HTTPS, not on an IP address and not over plain HTTP"
+
+// passkeysRunOn reports whether browsers run passkeys on the origin. They bind
+// one to a domain name, never to an IP address, and offer them only to a page
+// they consider secure: one with HTTPS, or one on the local machine.
+func passkeysRunOn(origin *url.URL) bool {
+	if net.ParseIP(origin.Hostname()) != nil {
+		return false
+	}
+	return origin.Scheme == "https" || domain.IsLoopbackOrigin(origin.String())
+}
+
 // actionList collects what the person can do next, without the actions the
 // login page has no screen for.
 type actionList struct {
 	can     []domain.SignInActionType
 	needed  []domain.SignInActionType
 	actions []SignInAction
-	// onIPAddress leaves the passkeys out: browsers bind one to a domain name
-	// or localhost, and refuse an IP address.
-	onIPAddress bool
+	// noPasskeys leaves the passkeys out, on a page where browsers run none.
+	noPasskeys bool
 }
 
 func newActionList(attempt *domain.AuthAttempt) *actionList {
@@ -200,7 +214,7 @@ func newActionList(attempt *domain.AuthAttempt) *actionList {
 // on tells the list which origin the login page runs on. Every list that may
 // hold a passkey needs it.
 func (l *actionList) on(origin url.URL) *actionList {
-	l.onIPAddress = net.ParseIP(origin.Hostname()) != nil
+	l.noPasskeys = !passkeysRunOn(&origin)
 	return l
 }
 
@@ -213,7 +227,7 @@ func (l *actionList) wants(action domain.SignInActionType) bool {
 	if !slices.Contains(l.needed, action) {
 		l.needed = append(l.needed, action)
 	}
-	return slices.Contains(l.can, action) && !(l.onIPAddress && isPasskeyAction(action))
+	return slices.Contains(l.can, action) && !(l.noPasskeys && isPasskeyAction(action))
 }
 
 func (l *actionList) add(action SignInAction) { l.actions = append(l.actions, action) }
@@ -235,8 +249,8 @@ func (l *actionList) result(attempt *domain.AuthAttempt) (*SignInResult, error) 
 		if len(l.needed) == 0 {
 			return nil, domain.ErrSignInMethodNotAllowed()
 		}
-		if l.onIPAddress && slices.ContainsFunc(l.needed, isPasskeyAction) {
-			return nil, domain.ErrOriginInvalid().WithMessage("origin: a passkey needs a page on a domain name or localhost, not on an IP address")
+		if l.noPasskeys && slices.ContainsFunc(l.needed, isPasskeyAction) {
+			return nil, domain.ErrOriginInvalid().WithMessage(passkeyOriginMessage)
 		}
 		return nil, domain.ErrSignInActionNotSupported(l.needed)
 	}

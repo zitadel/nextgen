@@ -404,6 +404,9 @@ func (s *signInService) ownAttempt(ctx context.Context, projectID, id string) (*
 	if attempt.Internal || attempt.SignIn == nil {
 		return nil, domain.ErrAuthAttemptNotFound()
 	}
+	if attempt.IsExpired() {
+		return nil, domain.ErrAuthAttemptInvalidState()
+	}
 	return attempt, nil
 }
 
@@ -478,11 +481,18 @@ func (s *signInService) signUp(ctx context.Context, in SignUpInput, attempt *dom
 	if err != nil {
 		return nil, err
 	}
+	origin, err := url.Parse(in.Origin)
+	if err != nil {
+		return nil, domain.ErrOriginInvalid().WithParent(err)
+	}
 	if in.Attributes == nil {
-		return s.describeSignUp(ctx, in, schema, captcha, request)
+		return s.describeSignUp(ctx, in, *origin, schema, captcha, request)
 	}
 
 	withPasskey := in.Password == "" && schema.passkey
+	if withPasskey && !passkeysRunOn(origin) {
+		return nil, domain.ErrOriginInvalid().WithMessage(passkeyOriginMessage)
+	}
 	if !withPasskey {
 		if !schema.password {
 			return nil, domain.ErrSignInMethodNotAllowed()
@@ -518,10 +528,6 @@ func (s *signInService) signUp(ctx context.Context, in SignUpInput, attempt *dom
 		return s.signUpWithPasskey(ctx, in, attempt, schema, newUser)
 	}
 
-	origin, err := url.Parse(in.Origin)
-	if err != nil {
-		return nil, domain.ErrOriginInvalid().WithParent(err)
-	}
 	if err := s.checkSignUpFinishes(ctx, *origin, attempt); err != nil {
 		return nil, err
 	}
@@ -557,7 +563,7 @@ func (s *signInService) signUp(ctx context.Context, in SignUpInput, attempt *dom
 
 // checkSignUpFinishes refuses a sign-up before its account exists when the
 // project's rules ask everybody for a passkey and the login page cannot set one
-// up: it has no screen for it, or runs on an IP address. The person could not
+// up: it has no screen for it, or browsers run none there. The person could not
 // finish there, and trying again would only tell them that their address is
 // taken.
 func (s *signInService) checkSignUpFinishes(ctx context.Context, origin url.URL, attempt *domain.AuthAttempt) error {
@@ -582,23 +588,19 @@ func (s *signInService) checkSignUpFinishes(ctx context.Context, origin url.URL,
 
 // describeSignUp answers what a sign-up page has to show, before anybody
 // entered anything.
-func (s *signInService) describeSignUp(ctx context.Context, in SignUpInput, schema signInSchema, captcha string, request *AdmittedAuthRequest) (*SignInResult, error) {
+func (s *signInService) describeSignUp(ctx context.Context, in SignUpInput, origin url.URL, schema signInSchema, captcha string, request *AdmittedAuthRequest) (*SignInResult, error) {
 	fields, err := domain.SignUpFields(schema.document)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the sign-up fields of the user schema")
-	}
-	origin, err := url.Parse(in.Origin)
-	if err != nil {
-		return nil, domain.ErrOriginInvalid().WithParent(err)
 	}
 	attempt, err := s.attempts.Create(ctx, CreateAuthAttemptInput{ProjectID: in.ProjectID, SignIn: rememberedBy(in.Can, schema.name, request)})
 	if err != nil {
 		return nil, err
 	}
-	if err := s.checkSignUpFinishes(ctx, *origin, attempt); err != nil {
+	if err := s.checkSignUpFinishes(ctx, origin, attempt); err != nil {
 		return nil, err
 	}
-	actions := newActionList(attempt).on(*origin)
+	actions := newActionList(attempt).on(origin)
 	if schema.password && actions.wants(domain.SignInActionPassword) {
 		action := SignInAction{Type: domain.SignInActionPassword, PasswordLength: &PasswordLength{}}
 		action.PasswordLength.Min, action.PasswordLength.Max, err = s.passwords.PasswordLengthBounds(ctx, in.ProjectID)
@@ -650,7 +652,7 @@ func (s *signInService) signUpAttempt(ctx context.Context, in SignUpInput) (*dom
 		// Dropped silently, the application that asked would wait forever.
 		return nil, domain.ErrRequestInvalid().WithMessage("this sign-up was not started for that auth_request_id")
 	}
-	if attempt.IsExpired() || attempt.IsHandedOff() || attempt.ResolvedUserID() != "" {
+	if attempt.IsHandedOff() || attempt.ResolvedUserID() != "" {
 		return nil, domain.ErrAuthAttemptInvalidState()
 	}
 	return attempt, nil
@@ -991,7 +993,7 @@ func (s *signInService) offerPasskey(ctx context.Context, origin url.URL, attemp
 
 // skip finishes a sign-in that only had an offer left.
 func (s *signInService) skip(ctx context.Context, in SignInInput, attempt *domain.AuthAttempt, schemas []signInSchema) (*SignInResult, error) {
-	if attempt.IsExpired() || attempt.IsHandedOff() {
+	if attempt.IsHandedOff() {
 		return nil, domain.ErrAuthAttemptInvalidState()
 	}
 	if _, err := s.judge(ctx, attempt, schemas); err != nil {

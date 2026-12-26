@@ -451,24 +451,21 @@ func TestAppSignIn(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{})
 		app.moveTo(t, "http://127.0.0.1:3000")
-		page := app.startSignIn(t)
-		require.Len(t, page.Actions, 1)
-		assert.Equal(t, api.SignInActionTypePassword, page.Actions[0].Type)
+		onlyPassword := []api.SignInActionType{api.SignInActionTypePassword}
+		assert.Equal(t, onlyPassword, actionTypes(app.startSignIn(t)))
+		assert.Equal(t, onlyPassword, actionTypes(app.askSignUp(t)))
 
 		app = newLoginApp(t, api.UserCreateConfig{}, publishPasskeyOnly)
 		app.moveTo(t, "http://[::1]:3000")
-		res, err := app.client.CreateSignIn(t.Context(), &api.CreateSignInRequest{Origin: api.NewOptAppOrigin(api.AppOrigin(app.origin))}, api.CreateSignInParams{ProjectID: api.ProjectID(app.project.ID)})
-		require.NoError(t, err)
-		app.refused(t, res, "origin.invalid")
+		app.refused(t, app.createSignIn(t, &api.CreateSignInRequest{}), "origin.invalid")
 		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{}), "origin.invalid")
+		// Before the captcha, which this one does not even bring.
+		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{Attributes: signUpEmail(email)}), "origin.invalid")
 	})
 
 	t.Run("a sign-up that needs a passkey leaves no account behind where none can be set up", func(t *testing.T) {
 		t.Parallel()
 		app := newLoginApp(t, api.UserCreateConfig{Open: api.NewOptBool(true)}, publishMFAPolicies)
-		domainOrigin := app.origin
-		app.moveTo(t, "http://127.0.0.1:3000")
-		ipOrigin := app.origin
 		signUp := func(page *api.SignInResponse) any {
 			return app.createSignUp(t, &api.CreateSignUpRequest{
 				AttemptID:  page.AttemptID,
@@ -477,18 +474,27 @@ func TestAppSignIn(t *testing.T) {
 				Captcha:    api.NewOptString(solveCaptcha(t, page)),
 			})
 		}
+		noScreen := api.CreateSignUpRequest{Can: api.SignInCan{api.SignInActionTypePassword}}
+		app.refused(t, app.createSignUp(t, new(noScreen)), "sign_in.action_not_supported")
+		secure, page := app.origin, app.askSignUp(t)
+		app.moveTo(t, "http://shop.example.com:3000")
 		// The page says so before anybody types something.
 		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{}), "origin.invalid")
-		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{Can: api.SignInCan{api.SignInActionTypePassword}}), "origin.invalid")
-		app.origin = domainOrigin
-		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{Can: api.SignInCan{api.SignInActionTypePassword}}), "sign_in.action_not_supported")
-		page := app.askSignUp(t)
-		app.origin = ipOrigin
+		app.refused(t, app.createSignUp(t, new(noScreen)), "origin.invalid")
 		app.refused(t, signUp(page), "origin.invalid")
 		assert.Empty(t, app.users(t, email))
 
-		app.origin = domainOrigin
+		app.origin = secure
 		app.asks(t, signUp(app.askSignUp(t)), api.SignInActionTypePasskeyRegister)
+	})
+
+	t.Run("a project that turned every method off says so", func(t *testing.T) {
+		t.Parallel()
+		app := newLoginApp(t, api.UserCreateConfig{}, func(t *testing.T, project *domain.Project) {
+			publishUserSchemaOf(t, project, "", false, false)
+		})
+		app.refused(t, app.createSignIn(t, &api.CreateSignInRequest{}), "sign_in.method_not_allowed")
+		app.refused(t, app.createSignUp(t, &api.CreateSignUpRequest{}), "sign_in.method_not_allowed")
 	})
 }
 

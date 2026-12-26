@@ -844,7 +844,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 }
 
 func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
-	lookupErr := errors.New("password missing")
+	lookupErr := database.NewNoRowFoundError(nil)
 
 	newPasswordChallengeAttempt := func() *domain.AuthAttempt {
 		return &domain.AuthAttempt{

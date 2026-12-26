@@ -1244,6 +1244,11 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			database.Equal(database.Col(domain.UserPasswordFieldProjectID), attempt.ProjectID),
 			database.Equal(database.Col(domain.UserPasswordFieldUserID), userFactor.UserID),
 		))
+		if err != nil && !isNoRowFound(err) {
+			// As for a fault of the user lookup above: nobody checked the
+			// password, so no failed check.
+			return nil, nil, nil, domain.ErrInternal(err).WithMessage("failed to read the user's password")
+		}
 		if err != nil || refused {
 			if busy := spendPasswordCheck(ctx, s.hashers, attempt.ProjectID, p.Password); busy != nil {
 				return nil, nil, nil, busy
