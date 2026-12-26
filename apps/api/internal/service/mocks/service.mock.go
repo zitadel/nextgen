@@ -5739,18 +5739,18 @@ func (c *MockAllStatementsGetReleasesByIDsCall) DoAndReturn(f func(context.Conte
 }
 
 // GetResourceScope mocks base method.
-func (m *MockAllStatements) GetResourceScope(ctx context.Context, resourceID string) (*domain.ResourceScope, error) {
+func (m *MockAllStatements) GetResourceScope(ctx context.Context, kind domain.ResourceKind, resourceID string) (*domain.ResourceScope, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetResourceScope", ctx, resourceID)
+	ret := m.ctrl.Call(m, "GetResourceScope", ctx, kind, resourceID)
 	ret0, _ := ret[0].(*domain.ResourceScope)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetResourceScope indicates an expected call of GetResourceScope.
-func (mr *MockAllStatementsMockRecorder) GetResourceScope(ctx, resourceID any) *MockAllStatementsGetResourceScopeCall {
+func (mr *MockAllStatementsMockRecorder) GetResourceScope(ctx, kind, resourceID any) *MockAllStatementsGetResourceScopeCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceScope", reflect.TypeOf((*MockAllStatements)(nil).GetResourceScope), ctx, resourceID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceScope", reflect.TypeOf((*MockAllStatements)(nil).GetResourceScope), ctx, kind, resourceID)
 	return &MockAllStatementsGetResourceScopeCall{Call: call}
 }
 
@@ -5766,13 +5766,13 @@ func (c *MockAllStatementsGetResourceScopeCall) Return(arg0 *domain.ResourceScop
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsGetResourceScopeCall) Do(f func(context.Context, string) (*domain.ResourceScope, error)) *MockAllStatementsGetResourceScopeCall {
+func (c *MockAllStatementsGetResourceScopeCall) Do(f func(context.Context, domain.ResourceKind, string) (*domain.ResourceScope, error)) *MockAllStatementsGetResourceScopeCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsGetResourceScopeCall) DoAndReturn(f func(context.Context, string) (*domain.ResourceScope, error)) *MockAllStatementsGetResourceScopeCall {
+func (c *MockAllStatementsGetResourceScopeCall) DoAndReturn(f func(context.Context, domain.ResourceKind, string) (*domain.ResourceScope, error)) *MockAllStatementsGetResourceScopeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -17805,18 +17805,18 @@ func (c *MockResourceScopeStatementsExistsResourceScopeElsewhereCall) DoAndRetur
 }
 
 // GetResourceScope mocks base method.
-func (m *MockResourceScopeStatements) GetResourceScope(ctx context.Context, resourceID string) (*domain.ResourceScope, error) {
+func (m *MockResourceScopeStatements) GetResourceScope(ctx context.Context, kind domain.ResourceKind, resourceID string) (*domain.ResourceScope, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetResourceScope", ctx, resourceID)
+	ret := m.ctrl.Call(m, "GetResourceScope", ctx, kind, resourceID)
 	ret0, _ := ret[0].(*domain.ResourceScope)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetResourceScope indicates an expected call of GetResourceScope.
-func (mr *MockResourceScopeStatementsMockRecorder) GetResourceScope(ctx, resourceID any) *MockResourceScopeStatementsGetResourceScopeCall {
+func (mr *MockResourceScopeStatementsMockRecorder) GetResourceScope(ctx, kind, resourceID any) *MockResourceScopeStatementsGetResourceScopeCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceScope", reflect.TypeOf((*MockResourceScopeStatements)(nil).GetResourceScope), ctx, resourceID)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetResourceScope", reflect.TypeOf((*MockResourceScopeStatements)(nil).GetResourceScope), ctx, kind, resourceID)
 	return &MockResourceScopeStatementsGetResourceScopeCall{Call: call}
 }
 
@@ -17832,13 +17832,13 @@ func (c *MockResourceScopeStatementsGetResourceScopeCall) Return(arg0 *domain.Re
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockResourceScopeStatementsGetResourceScopeCall) Do(f func(context.Context, string) (*domain.ResourceScope, error)) *MockResourceScopeStatementsGetResourceScopeCall {
+func (c *MockResourceScopeStatementsGetResourceScopeCall) Do(f func(context.Context, domain.ResourceKind, string) (*domain.ResourceScope, error)) *MockResourceScopeStatementsGetResourceScopeCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockResourceScopeStatementsGetResourceScopeCall) DoAndReturn(f func(context.Context, string) (*domain.ResourceScope, error)) *MockResourceScopeStatementsGetResourceScopeCall {
+func (c *MockResourceScopeStatementsGetResourceScopeCall) DoAndReturn(f func(context.Context, domain.ResourceKind, string) (*domain.ResourceScope, error)) *MockResourceScopeStatementsGetResourceScopeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
