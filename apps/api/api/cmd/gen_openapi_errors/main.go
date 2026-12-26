@@ -119,6 +119,9 @@ type endpointOperation struct {
 	// the path, so the security handler refuses a project secret of another
 	// project before dispatch (auth.project_mismatch).
 	projectOnPath bool
+	// hasBody: the operation reads a body, which can be longer than the server
+	// takes (req.too_large).
+	hasBody bool
 }
 
 // sharedResponsesDir is where the shared error responses are written, relative
@@ -130,15 +133,17 @@ const sharedResponsesDir = "components/responses"
 const errorsDir = "errors"
 
 // sharedResponses are the errors any operation can answer with, the same way
-// everywhere: a request the schema rejects, a missing credential, and the
-// server's own faults. An operation whose errors at one of these statuses are
-// exactly these references the shared response instead of a copy of its own.
+// everywhere: a request the schema rejects, a missing credential, a body that is
+// too long, and the server's own faults. An operation whose errors at one of
+// these statuses are exactly these references the shared response instead of a
+// copy of its own.
 var sharedResponses = map[int][]string{
-	http.StatusBadRequest:          {"req.invalid"},
-	http.StatusUnauthorized:        {"auth.unauthorized"},
-	http.StatusInternalServerError: {"internal"},
-	http.StatusNotImplemented:      {"not_implemented"},
-	http.StatusServiceUnavailable:  {"unavailable"},
+	http.StatusBadRequest:            {"req.invalid"},
+	http.StatusUnauthorized:          {"auth.unauthorized"},
+	http.StatusRequestEntityTooLarge: {"req.too_large"},
+	http.StatusInternalServerError:   {"internal"},
+	http.StatusNotImplemented:        {"not_implemented"},
+	http.StatusServiceUnavailable:    {"unavailable"},
 }
 
 // serverFaultStatuses carry only the server's own faults. An operation that
@@ -384,6 +389,9 @@ func writeErrorResponses(
 		}
 		if endpoint.projectOnPath {
 			errFuncs = append(errFuncs, projectOnPathErrors...)
+		}
+		if endpoint.hasBody {
+			errFuncs = append(errFuncs, bodyErrors...)
 		}
 		errFuncs = slices.DeleteFunc(errFuncs, func(errFunc string) bool {
 			return slices.Contains(remappedErrors, errFunc)
@@ -942,6 +950,7 @@ type methodsFileOperation struct {
 		Name string `yaml:"name"`
 		In   string `yaml:"in"`
 	} `yaml:"parameters"`
+	RequestBody any `yaml:"requestBody"`
 }
 
 // namesProjectInPath reports whether the operation takes the project_id path
@@ -1027,6 +1036,7 @@ func discoverEndpointsWithDefaultErrorResponse(openapiBasePath string) ([]endpoi
 				csrfChecked:   acceptsSessionCookie(op) && !httputil.IsSafeMethod(op.Method),
 				personToken:   acceptsBearer(op) && op.Plane != "app" && !op.SecretOnly,
 				projectOnPath: acceptsBearer(op) && namesProjectInPath(op),
+				hasBody:       op.RequestBody != nil,
 			})
 		}
 
@@ -1317,6 +1327,12 @@ var personTokenErrors = []string{
 // another project before dispatch.
 var projectOnPathErrors = []string{
 	"domain.ErrAuthProjectMismatch",
+}
+
+// bodyErrors join for operations that read a body: OgenErrorHandler refuses one
+// that is longer than the server takes, before dispatch.
+var bodyErrors = []string{
+	"domain.ErrRequestTooLarge",
 }
 
 // acceptsBearer reports whether the operation lists the oauth2 scheme among

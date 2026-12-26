@@ -108,8 +108,8 @@ func ErrSignInNoAccount(parent error) Error {
 }
 
 // ErrSignInProviderDataRejected reports a value the provider verified that the
-// user schema does not accept. The person may not change such a value, so no
-// account can be made from it.
+// user schema does not accept, or values that take too long to check against
+// it. The person cannot change them, so no account can be made from them.
 func ErrSignInProviderDataRejected() Error {
 	return newError(PrefixSignIn.ErrorCodePrefix("provider_data_rejected"), "The project does not accept what the provider said about the person.", nil, nil)
 }

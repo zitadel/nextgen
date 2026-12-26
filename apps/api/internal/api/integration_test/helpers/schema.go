@@ -6,8 +6,6 @@ import (
 	"net/url"
 	"testing"
 
-	lru "github.com/hashicorp/golang-lru/v2"
-	"github.com/ianlancetaylor/jsonschema"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -24,7 +22,7 @@ func (h *Harness) EnsureSchemaService(t testing.TB) *service.SchemaService {
 	if h.schemaService.value == nil {
 		h.schemaService.value = service.NewSchemaService(
 			h.EnsureServiceDB(t),
-			h.EnsureSchemaResolver(t),
+			domain.NewJSONSchemaResolver(0, 0, h.EnsureHttpClient(t), mustParseURL(t, BuiltinSchemaBaseURL)),
 			h.EnsureSchemaValidator(t),
 			BuiltinSchemaBases(),
 		)
@@ -47,26 +45,6 @@ func (h *Harness) EnsureSchemaStore(t testing.TB) domain.JSONSchemaStore {
 		h.schemaStore.value = h.EnsureServiceDB(t).Statements()
 	}
 	return h.schemaStore.value
-}
-
-func (h *Harness) EnsureSchemaResolver(t testing.TB) *domain.JSONSchemaResolver {
-	t.Helper()
-	h.schemaResolver.mutex.Lock()
-	defer h.schemaResolver.mutex.Unlock()
-
-	if h.schemaResolver.value == nil {
-		cache, err := lru.New2Q[string, *jsonschema.Schema](100)
-		require.NoError(t, err)
-
-		h.schemaResolver.value = domain.NewJSONSchemaResolver(
-			cache,
-			0,
-			0,
-			h.EnsureHttpClient(t),
-			mustParseURL(t, BuiltinSchemaBaseURL),
-		)
-	}
-	return h.schemaResolver.value
 }
 
 func (h *Harness) EnsureSchemaValidator(t testing.TB) *domain.SchemaValidator {

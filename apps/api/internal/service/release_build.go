@@ -78,7 +78,7 @@ type preparedPolicy struct {
 }
 
 type preparedSchema struct {
-	model *domain.JSONSchema // set for inline after prepare; for URL after in-tx resolve
+	model *domain.JSONSchema // set for inline after prepare; for URL after in-tx lookup
 	url   string
 	index int
 }
@@ -127,6 +127,10 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			failures.add(domain.ReleasePointerKindOauth, 0, domain.ReleaseOAuthHandle, err)
 		}
 	}
+	pending, err := s.fetchBundleSchemas(ctx, input.ProjectID, preparedSchemas, failures)
+	if err != nil {
+		return nil, err
+	}
 	// In-tx checks (schema-URL resolve, IDP immutables, application
 	// writers) can still add to the bag. When nothing in-tx can run, surface
 	// pure-prepare failures without opening a transaction.
@@ -147,6 +151,9 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		failures.Resources = failures.Resources[:preparedFailures]
 		stmts := tx.Statements()
 
+		if err := s.schemas.storeFetched(ctx, stmts, pending); err != nil {
+			return err
+		}
 		// Resolved first: Pointers() panics on a schema without an objectType.
 		if err := s.resolveBundleSchemaURLs(ctx, stmts, input.ProjectID, preparedSchemas, failures); err != nil {
 			return err
@@ -171,7 +178,7 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			} else {
 				schema, err = s.schemas.resolveOrCreateSchema(
 					ctx, stmts, input.ProjectID,
-					input.Schemas[i].Document, prepared.model, "",
+					input.Schemas[i].Document, prepared.model,
 				)
 			}
 			if err != nil {
@@ -340,7 +347,42 @@ func (s *releaseService) prepareBundleSchemas(
 	return prepared
 }
 
-// resolveBundleSchemaURLs fetches or reuses each schema-URL entry on stmts.
+// fetchBundleSchemas fetches what the project does not hold yet of the bundle's
+// schemas, ahead of the transaction that stores them. The limits on one schema,
+// its time included, hold for all of them together.
+func (s *releaseService) fetchBundleSchemas(
+	ctx context.Context,
+	projectID string,
+	prepared []preparedSchema,
+	failures *BundleValidationError,
+) (*pendingSchemas, error) {
+	pending := &pendingSchemas{JSONSchemaStore: s.v2Pool.Statements()}
+	for _, schema := range prepared {
+		if shapeFailed(failures, domain.ReleasePointerKindSchema, schema.index) {
+			continue
+		}
+		url, handle := schema.url, ""
+		var document []byte
+		if schema.model != nil {
+			url, document = schema.model.URL, schema.model.Schema
+			handle, _ = domain.SchemaDocumentObjectType(document)
+		} else if _, builtin := s.builtinBases.RelPath(url); builtin {
+			continue
+		} else if _, err := s.schemas.schemaByURL(ctx, pending, projectID, url); !errors.Is(err, domain.ErrJSONSchemaNotFound()) {
+			// Nothing to fetch: the transaction finds it, or reports the error.
+			continue
+		}
+		if err := s.schemas.fetchSchema(ctx, pending, projectID, url, document); err != nil {
+			if !isBundleResourceFailure(err) {
+				return nil, err
+			}
+			failures.add(domain.ReleasePointerKindSchema, schema.index, handle, err)
+		}
+	}
+	return pending, nil
+}
+
+// resolveBundleSchemaURLs looks each schema-URL entry up on stmts.
 func (s *releaseService) resolveBundleSchemaURLs(
 	ctx context.Context,
 	stmts AllStatements,
@@ -355,7 +397,7 @@ func (s *releaseService) resolveBundleSchemaURLs(
 		if shapeFailed(failures, domain.ReleasePointerKindSchema, prepared[i].index) {
 			continue
 		}
-		schema, err := s.schemas.resolveOrCreateSchemaURL(ctx, stmts, projectID, prepared[i].url)
+		schema, err := s.schemas.schemaByURL(ctx, stmts, projectID, prepared[i].url)
 		if err != nil {
 			if isBundleResourceFailure(err) {
 				failures.add(domain.ReleasePointerKindSchema, prepared[i].index, "", err)

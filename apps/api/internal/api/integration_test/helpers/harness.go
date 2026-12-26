@@ -97,7 +97,6 @@ type Harness struct {
 	invitationService     dependency[*service.InvitationService]
 
 	schemaStore     dependency[domain.JSONSchemaStore]
-	schemaResolver  dependency[*domain.JSONSchemaResolver]
 	schemaValidator dependency[*domain.SchemaValidator]
 
 	testData dependency[*test_data.TestData]

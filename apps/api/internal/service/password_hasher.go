@@ -44,6 +44,10 @@ func (r FixedProjectHasherResolver) HasherForProject(context.Context, string) (c
 // too busy to check answers all of them with
 // [domain.ErrUserPasswordHashingBusy].
 func spendPasswordCheck(ctx context.Context, hashers ProjectHasherResolver, projectID, password string) error {
+	if len(password) > crypto.MaxPasswordBytes {
+		// No account's hash is checked against such a password either.
+		return nil
+	}
 	hasher, err := hashers.HasherForProject(ctx, projectID)
 	if err != nil {
 		// The default checks a password then, so it spends the check too.

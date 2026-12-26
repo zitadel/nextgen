@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	lru "github.com/hashicorp/golang-lru/v2"
-	"github.com/ianlancetaylor/jsonschema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -283,15 +281,13 @@ func newTestReleases(t *testing.T, pool *service.DB, keys service.KeyService) (s
 	t.Helper()
 	base, err := url.Parse(testSchemaBase)
 	require.NoError(t, err)
-	cache, err := lru.New2Q[string, *jsonschema.Schema](64)
-	require.NoError(t, err)
 	validator, err := domain.NewSchemaValidator(testSchemaBase)
 	require.NoError(t, err)
 	bases := domain.BuiltinSchemaBasesFor(testSchemaBase)
 	engine, err := policy.New()
 	require.NoError(t, err)
 
-	schemaService := service.NewSchemaService(pool, domain.NewJSONSchemaResolver(cache, 10, 0, nil, base), validator, bases)
+	schemaService := service.NewSchemaService(pool, domain.NewJSONSchemaResolver(10, 0, nil, base), validator, bases)
 	releases := service.NewReleaseService(
 		pool,
 		schemaService,

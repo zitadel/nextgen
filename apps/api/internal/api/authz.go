@@ -422,7 +422,7 @@ func lookupResourceScopeIn(ctx context.Context, stmts resourceAccessStmts, proje
 		projectHint = ""
 	}
 	if res.kind != "" && projectHint == "" && cred.PrincipalType == domain.AuthzPrincipalTypeUser {
-		scope, err := stmts.GetResourceScope(ctx, resourceID)
+		scope, err := stmts.GetResourceScope(ctx, res.kind, resourceID)
 		if !errors.Is(err, new(database.MultipleRowsFoundError)) {
 			return scope, err
 		}
@@ -437,7 +437,7 @@ func lookupResourceScopeIn(ctx context.Context, stmts resourceAccessStmts, proje
 			return stmts.LookupResourceScopeInProject(ctx, res.kind, home, resourceID)
 		}
 	}
-	return stmts.GetResourceScope(ctx, resourceID)
+	return stmts.GetResourceScope(ctx, res.kind, resourceID)
 }
 
 func requireResourceAccess(ctx context.Context, stmts resourceAccessStmts, projectHint, resourceID string, res resourceAccess, op accessOp) (string, error) {
@@ -637,15 +637,12 @@ func mapCeilingError(err error, res resourceAccess, op accessOp, rsi *domain.Res
 // through the caller's transaction, so it resolves the user's home itself.
 func ProjectRoleCheck(platformProjectID string) service.ProjectRoleCheck {
 	return func(ctx context.Context, stmts service.AllStatements, projectID, userID string) (string, error) {
-		home, err := stmts.GetResourceScope(ctx, userID)
+		home, err := stmts.GetResourceScope(ctx, domain.ResourceKindUser, userID)
 		if err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return "", nil
 			}
 			return "", err
-		}
-		if home.ResourceKind != domain.ResourceKindUser {
-			return "", nil
 		}
 		role, err := resolver.New().StrongestProjectRole(ctx, stmts, resolver.Request{
 			PrincipalType:     domain.AuthzPrincipalTypeUser,

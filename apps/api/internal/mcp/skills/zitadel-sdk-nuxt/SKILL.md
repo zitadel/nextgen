@@ -185,6 +185,11 @@ component attributes against the installed version rather than assuming.
   prefix.
 - **`useAuth()` never carries the JWT.** It is omitted so the token is not
   serialized into the SSR payload; use `getAuth(event)` server-side for it.
+- **A cached route renders signed out.** With the route rule `swr`, `cache` or
+  `isr`, and in a `defineCachedEventHandler`, every visitor gets the same stored
+  answer, so `useAuth()` and `getAuth(event)` read as signed out there. Show who
+  is signed in with `useSession`, which reads in the browser. Do not cache a
+  protected route, and do not let a cache vary on `cookie`.
 
 - Reading who is signed in from components: `useSession` from
   `@zitadel/sdk-nuxt/components` (it takes no arguments). It reads in the

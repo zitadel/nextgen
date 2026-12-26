@@ -1,8 +1,10 @@
 package service_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -14,6 +16,7 @@ import (
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/domain/domaintest"
+	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -62,6 +65,41 @@ func TestAuthAttemptService_VerifyProof_PasswordBusyIsNotAFailure(t *testing.T) 
 			assert.NotErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
 		})
 	}
+}
+
+// A hash above the limits is answered like a wrong password, so the log says
+// whose it is.
+func TestAuthAttemptService_VerifyProof_LogsAHashAboveTheLimits(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	hasher := cryptomock.NewMockPasswordHasher(ctrl)
+	stmts := mocks.NewMockAllStatements(ctrl)
+	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.AuthAttempt{
+		ProjectID: "proj",
+		ID:        "att-1",
+		Checks: []domain.AuthCheck{
+			&domain.AuthFactorUser{UserID: "user-1"},
+			domain.SetAuthChallengePassword("ch-pass", time.Now(), time.Time{}, 0),
+		},
+	}, nil)
+	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{
+		ProjectID: "proj", UserID: "user-1", EncodedHash: domaintest.Hashed(t, "encoded"),
+	}, nil)
+	hasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "secret").Return("", crypto.ErrBoundsError)
+	// The time that an account with a hash within the limits takes.
+	hasher.EXPECT().Hash(gomock.Any(), "secret").Return("", nil)
+	stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+	var logged bytes.Buffer
+	ctx := zlog.WithLoggingContext(t.Context(), slog.New(slog.NewTextHandler(&logged, nil)))
+
+	svc := newAuthAttemptSvcWithHashers(ctrl, stmts, nil, service.FixedProjectHasherResolver{Hasher: hasher}, nil)
+	_, err := svc.VerifyProof(ctx, service.VerifyProofInput{
+		ProjectID: "proj", AttemptID: "att-1", ChallengeID: "ch-pass",
+		Proof: service.PasswordProof{Password: "secret"},
+	})
+
+	require.ErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
+	assert.Contains(t, logged.String(), "above password_hasher.limits")
+	assert.Contains(t, logged.String(), "user_id=user-1")
 }
 
 // A history comparison the limiter refused is neither a match nor a miss; the

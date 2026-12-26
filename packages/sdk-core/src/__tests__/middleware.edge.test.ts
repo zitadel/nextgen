@@ -1,4 +1,8 @@
-import { loginRedirectUrl, matchesRoutes } from "@zitadel/sdk-core/middleware";
+import {
+  loginRedirectUrl,
+  matchesProtectedRoutes,
+  matchesRoutes,
+} from "@zitadel/sdk-core/middleware";
 import { describe, expect, it } from "vitest";
 
 describe("the middleware entry in the edge runtime", () => {
@@ -6,6 +10,11 @@ describe("the middleware entry in the edge runtime", () => {
     expect(matchesRoutes("/admin/", ["/admin"])).toBe(true);
     expect(matchesRoutes("/admin/users", ["/admin/*"])).toBe(true);
     expect(matchesRoutes("/administrator", ["/admin"])).toBe(false);
+  });
+
+  it("matches a protected route in another spelling", () => {
+    expect(matchesProtectedRoutes("/%41DMIN%20", ["/admin"])).toBe(true);
+    expect(matchesProtectedRoutes("/administrator", ["/admin"])).toBe(false);
   });
 
   it("sends a signed-out request to the login path, naming the page to return to", () => {

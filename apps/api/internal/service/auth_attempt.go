@@ -1257,9 +1257,9 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		}
 		// Verifying with the project's hasher moves an outdated hash to the
 		// project's method. When the policy no longer resolves, the default
-		// verifies instead. Verifiers ignore the limits, so users of a policy
-		// refused for its cost can still sign in. A hash whose algorithm was
-		// removed from the verifiers stays unreadable, as it is for any project.
+		// verifies instead: it reads what the project's hasher would. A hash
+		// above the limits, or whose algorithm was removed from the verifiers,
+		// stays unreadable, as it is for any project.
 		// The default's method is not the project's, so it computes no rehash.
 		hasher, resolveErr := s.hashers.HasherForProject(ctx, attempt.ProjectID)
 		var verifier crypto.RehashingVerifier = hasher
@@ -1290,6 +1290,17 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 				slog.Any("error", verifyErr),
 			)
 		case errors.Is(verifyErr, domain.ErrUserPasswordInvalid()):
+			if errors.Is(verifyErr, crypto.ErrBoundsError) {
+				// Answered like a wrong password, so only the log tells.
+				getLoggingContext(ctx, "auth_attempt").WarnContext(ctx, "the stored password hash is above password_hasher.limits, so it was not checked",
+					slog.String("project_id", password.ProjectID),
+					slog.String("user_id", password.UserID),
+					slog.Any("error", verifyErr),
+				)
+				if busy := spendPasswordCheck(ctx, s.hashers, attempt.ProjectID, p.Password); busy != nil {
+					return nil, nil, nil, busy
+				}
+			}
 			return passwordChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(verifyErr)
 		case errors.Is(verifyErr, domain.ErrUserPasswordHashingBusy()):
 			// The check never ran: no failed check, as for a fault above, or

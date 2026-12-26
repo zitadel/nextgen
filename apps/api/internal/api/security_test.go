@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/ogen-go/ogen/ogenerrors"
@@ -90,6 +91,59 @@ func TestHandleOAuth2(t *testing.T) {
 			require.Equal(t, tc.token.ProjectID, got.PrincipalID)
 			require.Equal(t, tc.token.Scope, got.Scope)
 			require.Equal(t, domain.HashOf("raw-bearer"), got.SecretHash)
+		})
+	}
+
+	// Every operation of the runtime plane but the exchange of a handoff needs
+	// the project secret, except that a login page makes the sign-in calls
+	// itself: there the publishable key counts as no credential. On a server of
+	// the caller's own machine, the CLI opens an attempt on the platform project
+	// with the publishable key.
+	localSignIn := []api.OperationName{
+		api.CreateAuthAttemptOperation,
+		api.CreateAuthAttemptChallengeOperation,
+		api.VerifyAuthAttemptChallengeOperation,
+		api.CreateAuthAttemptHandoffOperation,
+	}
+	for _, tc := range []struct {
+		name       string
+		publicBase string
+		tokenType  domain.TokenType
+		projectID  string
+		opens      func(api.OperationName) bool
+	}{
+		{name: "publishable key", publicBase: "https://zitadel.example", tokenType: domain.TokenTypeProjectPreview, projectID: "project-1"},
+		{name: "publishable key of the platform project", publicBase: "https://zitadel.example", tokenType: domain.TokenTypeProjectPreview, projectID: "platform"},
+		{name: "publishable key on a local server", publicBase: "http://127.0.0.1:8080", tokenType: domain.TokenTypeProjectPreview, projectID: "project-1"},
+		{
+			name: "publishable key of the platform project on a local server", publicBase: "http://127.0.0.1:8080", tokenType: domain.TokenTypeProjectPreview, projectID: "platform",
+			opens: func(operation api.OperationName) bool { return slices.Contains(localSignIn, operation) },
+		},
+		{
+			name: "project secret", publicBase: "https://zitadel.example", tokenType: domain.TokenTypeProjectToken, projectID: "project-1",
+			opens: func(api.OperationName) bool { return true },
+		},
+	} {
+		t.Run(tc.name+" on the runtime plane", func(t *testing.T) {
+			t.Parallel()
+
+			for _, row := range runtimePlaneOperations {
+				tokenService := mocks.NewMockTokenService(gomock.NewController(t))
+				tokenService.EXPECT().IntrospectToken(gomock.Any(), "raw-bearer").
+					Return(&domain.Token{ProjectID: tc.projectID, TokenID: "token-1", Type: tc.tokenType}, nil)
+				handler := NewSecurityHandler(tokenService).WithPlatformProject("platform").WithLocalSignIn(tc.publicBase)
+
+				operation := api.OperationName(row.op)
+				_, err := handler.HandleOAuth2(t.Context(), operation, api.OAuth2{Token: "raw-bearer"})
+				switch {
+				case operation == api.ExchangeHandoffOperation || tc.opens != nil && tc.opens(operation):
+					require.NoError(t, err, operation)
+				case signInOperations[operation]:
+					require.ErrorIs(t, err, ogenerrors.ErrSkipServerSecurity, operation)
+				default:
+					require.ErrorIs(t, err, domain.ErrAuthUnauthorized(nil), operation)
+				}
+			}
 		})
 	}
 

@@ -2374,6 +2374,41 @@ describe("<zitadel-login preview-state>", () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
+  it("follows no link, not even one that an atom renders", async () => {
+    applyBranding({
+      liquid_template:
+        '<zl-card><a href="#help"><b>Help</b></a><zl-pill href="#help">Help</zl-pill></zl-card>',
+    });
+    const element = await mountPreview("default");
+    /** Clicks both links and tells which of them the element keeps the browser from following. */
+    const stopped = (click: "click" | "auxclick"): (boolean | undefined)[] => {
+      const root = element.shadowRoot;
+      return [
+        root?.querySelector("a b"),
+        root?.querySelector("zl-pill")?.shadowRoot?.querySelector("a"),
+      ].map((link) => {
+        let prevented: boolean | undefined;
+        const read = (event: Event) => {
+          prevented = event.defaultPrevented;
+          event.preventDefault();
+        };
+        document.addEventListener(click, read, { once: true });
+        link?.dispatchEvent(
+          new MouseEvent(click, { bubbles: true, cancelable: true, composed: true }),
+        );
+        return prevented;
+      });
+    };
+
+    expect(stopped("click")).toEqual([true, true]);
+    expect(stopped("auxclick")).toEqual([true, true]);
+
+    element.previewState = "";
+    await element.updateComplete;
+    expect(stopped("click")).toEqual([false, false]);
+    expect(stopped("auxclick")).toEqual([false, false]);
+  });
+
   it("takes no history entry for a step that can go back", async () => {
     const pushState = vi.spyOn(history, "pushState");
     try {

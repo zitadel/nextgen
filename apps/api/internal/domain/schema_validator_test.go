@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -418,6 +419,20 @@ func TestTenantSchemaValidator_ValidateAgainstMetaSchema(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTenantSchemaValidator_LongListsAreCheckedInOnePass(t *testing.T) {
+	v := newTestValidator(t)
+	document, err := json.Marshal(map[string]any{
+		"metaSchema":     testBuiltinBase + "/user-schema.json",
+		"kind":           "user-schema",
+		"objectType":     "human-user",
+		"x-auth-methods": map[string]any{"passkey": map[string]any{"enabled": true}},
+		"required":       listOf(100_000, func(i int) any { return []any{i} }),
+	})
+	require.NoError(t, err)
+
+	require.ErrorIs(t, v.ValidateAgainstMetaSchema(document), domain.ErrSchemaValidationFailed)
 }
 
 func TestTenantSchemaValidator_SchemaKeywords(t *testing.T) {

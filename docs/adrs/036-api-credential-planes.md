@@ -3,7 +3,8 @@
 > **Status:** Proposed
 > **Date:** 2026-07-17
 > **Amended:** 2026-08-03 — credential exposure contracts; server-originated
-> me-ops; SSR session validation at the render layer
+> me-ops; SSR session validation at the render layer. 2026-12-25 — the attempt
+> operations and `createSession` take only the project secret
 >
 > **Proposed amendment — [ADR 053 §5](053-cross-project-principals.md#5-first-party-human-sessions-may-call-the-operator-plane):**
 > if ADR 053 is accepted, the operator plane no longer always authenticates
@@ -379,3 +380,18 @@ Personal access tokens are added as a bridge, on four conditions:
 
 This brings in operator PATs, which the operator row and
 [Out of scope](#out-of-scope) put later, as that bridge.
+
+## Amendment (2026-12-25): the attempt operations take only the project secret
+
+[The table above](#decision) puts the authentication attempts, their challenges,
+`createAuthAttemptHandoff` and `createSession` on the app plane. The server
+answers the publishable key `401` on them: only the project secret opens them.
+
+One exception is for a server on the developer's own machine, whose
+`server.public_base` is a loopback address. There, the platform project's
+publishable key opens an attempt, its challenges and its handoff, because the
+CLI signs the local admin in with that key and holds no secret of that project.
+
+An attempt that a sign-in call opened belongs to the browser that started it
+([ADR 104](104-sign-in-calls-from-a-browser.md)), and the calls hand it off
+themselves. The attempt operations answer `404` for it.

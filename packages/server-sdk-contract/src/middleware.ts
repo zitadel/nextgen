@@ -368,6 +368,21 @@ export function describeServerMiddleware(adapter: ServerSdkAdapter): void {
       expect(served.headers.get("location")).toContain("/login");
     });
 
+    // The tests of `matchesProtectedRoutes` in sdk-core have the full list.
+    it.each(["/PROFILE", "/%50rofile/", "/profile%3F", "/profile%20", "/pro%09file"])(
+      "protected route requested as %s redirects to login",
+      async (path) => {
+        const served = await serve(
+          `${ORIGIN}${path}`,
+          {},
+          { ...OPTIONS, protectedRoutes: ["/profile"] },
+        );
+
+        expect(served.status).toBe(302);
+        expect(served.headers.get("location")).toContain("/login");
+      },
+    );
+
     it("protected route with a valid cookie token authenticates", async () => {
       const sign = signer();
       const token = sign();

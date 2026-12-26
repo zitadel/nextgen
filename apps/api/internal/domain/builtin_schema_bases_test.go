@@ -246,7 +246,7 @@ func TestJSONSchemaResolver_LegacyBuiltinBase(t *testing.T) {
 
 	t.Run("a built-in named under a legacy base resolves from the embedded templates", func(t *testing.T) {
 		store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
-		r := domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), 0, 0, noFetch, base)
+		r := domain.NewJSONSchemaResolver(0, 0, noFetch, base)
 
 		schema, err := r.Resolve(ctx, store, "proj-1", testLegacyBase+"/user-schema.json", nil)
 		require.NoError(t, err)
@@ -257,7 +257,7 @@ func TestJSONSchemaResolver_LegacyBuiltinBase(t *testing.T) {
 		store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
 		store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", testLegacyBase+"/default-human-user.json").Return(nil, database.NewNoRowFoundError(nil))
 		store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", testCanonicalBase+"/default-human-user.json").Return(&domain.JSONSchema{Schema: []byte(doc)}, nil)
-		r := domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), 0, 0, noFetch, base)
+		r := domain.NewJSONSchemaResolver(0, 0, noFetch, base)
 
 		schema, err := r.Resolve(ctx, store, "proj-1", testLegacyBase+"/default-human-user.json", nil)
 		require.NoError(t, err)
@@ -272,7 +272,7 @@ func TestJSONSchemaResolver_LegacyBuiltinBase(t *testing.T) {
 			store := domainmock.NewMockJSONSchemaStore(gomock.NewController(t))
 			equivalents := domain.BuiltinSchemaBasesFor(testCanonicalBase).Equivalents(spelling)
 			store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", gomock.Any()).Return(nil, database.NewNoRowFoundError(nil)).Times(len(equivalents))
-			r := domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), 0, 0, noFetch, base)
+			r := domain.NewJSONSchemaResolver(0, 0, noFetch, base)
 
 			_, err := r.Resolve(ctx, store, "proj-1", spelling, nil)
 			require.Error(t, err, spelling)

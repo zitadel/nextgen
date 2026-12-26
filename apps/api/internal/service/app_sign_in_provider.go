@@ -220,7 +220,10 @@ func (s *signInService) settleStranger(ctx context.Context, in SignInInput, atte
 			return nil, domain.ErrInternal(err).WithMessage("failed to read the sign-up fields of the user schema")
 		}
 		var changed string
-		if attributes, changed = claims.Merge(in.Attributes, fields); changed != "" {
+		if attributes, changed, err = claims.Merge(in.Attributes, fields); err != nil {
+			return nil, domain.ErrSignInProviderDataRejected().WithParent(err)
+		}
+		if changed != "" {
 			return nil, domain.ErrRequestInvalid().
 				WithMessage(fmt.Sprintf("the provider verified %q, so it cannot be changed", changed)).
 				WithDetails(domain.RequestInvalidFieldDetails{Field: changed})

@@ -14,8 +14,9 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// The attempt operations know no attempt that a sign-in call opened: those
-// calls hold it to the browser that started it, and complete it themselves.
+// The attempt operations take the project secret, and know no attempt that a
+// sign-in call opened: those calls hold it to the browser that started it, and
+// complete it themselves.
 func TestAuthAttemptOperations(t *testing.T) {
 	t.Parallel()
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
@@ -35,12 +36,10 @@ func TestAuthAttemptOperations(t *testing.T) {
 		"verify":    {http.MethodPost, "/challenges/ch_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C/verify", `{"password":"a password"}`},
 		"handoff":   {http.MethodPost, "/handoff", ""},
 	} {
-		for credential, bearer := range map[string]string{
-			"the project secret":  harness.ProjectSecret(t, project),
-			"the publishable key": publishable,
-		} {
-			status, body := bearerCall(t, bearer, call.method, base+call.path, call.body)
-			assert.Equal(t, http.StatusNotFound, status, "%s with %s: %s", name, credential, body)
-		}
+		status, body := bearerCall(t, harness.ProjectSecret(t, project), call.method, base+call.path, call.body)
+		assert.Equal(t, http.StatusNotFound, status, "%s with the project secret: %s", name, body)
+		status, body = bearerCall(t, publishable, call.method, base+call.path, call.body)
+		assert.Equal(t, http.StatusUnauthorized, status, "%s with the publishable key: %s", name, body)
+		assert.Contains(t, body, "Send the project secret", name)
 	}
 }

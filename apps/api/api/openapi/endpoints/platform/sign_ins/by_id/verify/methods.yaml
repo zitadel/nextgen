@@ -85,6 +85,8 @@ post:
       $ref: ../../../../../components/responses/service-unavailable-response.yaml
     '429':
       $ref: ../../../../sign_ins/by_id/verify/errors/verifySignIn-too-many-requests.yaml
+    '413':
+      $ref: ../../../../../components/responses/request-entity-too-large-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

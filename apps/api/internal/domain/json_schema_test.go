@@ -9,12 +9,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
-	lru "github.com/hashicorp/golang-lru/v2"
-	"github.com/ianlancetaylor/jsonschema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -25,21 +25,14 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-func mustJSONSchemaCache(t *testing.T, size int) *lru.TwoQueueCache[string, *jsonschema.Schema] {
-	t.Helper()
-	cache, err := lru.New2Q[string, *jsonschema.Schema](size)
-	require.NoError(t, err)
-	return cache
-}
-
 func newTestResolver(t *testing.T, httpClient *http.Client) *domain.JSONSchemaResolver {
 	t.Helper()
-	return domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), 0, 0, httpClient, nil)
+	return domain.NewJSONSchemaResolver(0, 0, httpClient, nil)
 }
 
 func newTestResolverWithDepth(t *testing.T, maxResolveDepth int, httpClient *http.Client) *domain.JSONSchemaResolver {
 	t.Helper()
-	return domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), maxResolveDepth, 0, httpClient, nil)
+	return domain.NewJSONSchemaResolver(maxResolveDepth, 0, httpClient, nil)
 }
 
 func mustParseURL(t *testing.T, raw string) *url.URL {
@@ -47,20 +40,6 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 	u, err := url.Parse(raw)
 	require.NoError(t, err)
 	return u
-}
-
-func TestNewJSONSchemaResolver(t *testing.T) {
-	t.Run("success", func(t *testing.T) {
-		cache := mustJSONSchemaCache(t, 128)
-		r := domain.NewJSONSchemaResolver(cache, 0, 0, nil, nil)
-		require.NotNil(t, r)
-	})
-
-	t.Run("nil cache panics", func(t *testing.T) {
-		assert.Panics(t, func() {
-			domain.NewJSONSchemaResolver(nil, 0, 0, nil, nil)
-		})
-	})
 }
 
 func TestJSONSchemaResolver_Resolve(t *testing.T) {
@@ -75,26 +54,6 @@ func TestJSONSchemaResolver_Resolve(t *testing.T) {
 		name string
 		run  func(t *testing.T, ctrl *gomock.Controller)
 	}{
-		{
-			name: "cache hit",
-			run: func(t *testing.T, ctrl *gomock.Controller) {
-				store := domainmock.NewMockJSONSchemaStore(ctrl)
-				store.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, simpleURL).Return(&domain.JSONSchema{
-					Schema: []byte(simpleSchema),
-				}, nil).Times(1)
-
-				resolver := newTestResolver(t, nil)
-
-				got1, err := resolver.Resolve(ctx, store, projectID, simpleURL, nil)
-				require.NoError(t, err)
-				require.NotNil(t, got1)
-
-				got2, err := resolver.Resolve(ctx, store, projectID, simpleURL, nil)
-				require.NoError(t, err)
-				require.NotNil(t, got2)
-				assert.Same(t, got1, got2)
-			},
-		},
 		{
 			name: "database hit without HTTP",
 			run: func(t *testing.T, ctrl *gomock.Controller) {
@@ -330,7 +289,7 @@ func TestJSONSchemaResolver_BuiltinEmbedded(t *testing.T) {
 	t.Run("resolve skips repository", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		store := domainmock.NewMockJSONSchemaStore(ctrl)
-		r := domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), 0, 0, nil, base)
+		r := domain.NewJSONSchemaResolver(0, 0, nil, base)
 		schema, err := r.Resolve(ctx, store, "proj-1", full, nil)
 		require.NoError(t, err)
 		require.NotNil(t, schema)
@@ -342,7 +301,7 @@ func TestJSONSchemaResolver_BuiltinEmbedded(t *testing.T) {
 		for _, candidate := range domain.BuiltinSchemaBasesFor(base.String()).Equivalents("https://example.test/app/schemas/unknown/v.json") {
 			store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", candidate).Return(nil, database.NewNoRowFoundError(nil))
 		}
-		r := domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), 0, 0, nil, base)
+		r := domain.NewJSONSchemaResolver(0, 0, nil, base)
 		_, err := r.Resolve(ctx, store, "proj-1", "https://example.test/app/schemas/unknown/v.json", nil)
 		require.Error(t, err)
 	})
@@ -350,7 +309,7 @@ func TestJSONSchemaResolver_BuiltinEmbedded(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		store := domainmock.NewMockJSONSchemaStore(ctrl)
 		store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", base.String()).Return(nil, database.NewNoRowFoundError(nil))
-		r := domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), 0, 0, nil, base)
+		r := domain.NewJSONSchemaResolver(0, 0, nil, base)
 		_, err := r.Resolve(ctx, store, "proj-1", base.String(), nil)
 		require.Error(t, err)
 	})
@@ -360,7 +319,7 @@ func TestJSONSchemaResolver_BuiltinEmbedded(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		store := domainmock.NewMockJSONSchemaStore(ctrl)
 		store.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj-1", userSchemaURL).Return(&domain.JSONSchema{Schema: []byte(userSchema)}, nil)
-		r := domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), 0, 0, nil, base)
+		r := domain.NewJSONSchemaResolver(0, 0, nil, base)
 		schema, err := r.Resolve(ctx, store, "proj-1", userSchemaURL, nil)
 		require.NoError(t, err)
 		require.NotNil(t, schema)
@@ -635,6 +594,51 @@ func TestJSONSchemaResolver_EgressGuards(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrJSONSchemaFetchTooLarge())
 	})
 
+	t.Run("a schema that refers to too many documents yields fetch_too_large", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		const allowed = 50
+		var requests atomic.Int64
+		// Every document refers to two others.
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			n, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/"))
+			serveJSON(fmt.Sprintf(`{"$schema":"https://json-schema.org/draft/2020-12/schema","allOf":[{"$ref":"http://%[1]s/%[2]d"},{"$ref":"http://%[1]s/%[3]d"}]}`, r.Host, 2*n, 2*n+1))(w, r)
+		}))
+		defer srv.Close()
+
+		resolver := newTestResolverWithDepth(t, 1000, newEgressClient(t, httputil.ClientConfig{}))
+		_, err := resolver.Resolve(ctx, newStore(ctrl), projectID, srv.URL+"/1", nil)
+		require.ErrorIs(t, err, domain.ErrJSONSchemaFetchTooLarge())
+		assert.ErrorContains(t, err, "at most 50 documents")
+		assert.LessOrEqual(t, requests.Load(), int64(allowed+1), "nothing is fetched after the limit")
+	})
+
+	t.Run("documents that are too large together yield fetch_too_large", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		const size = 80 << 10
+		var requests atomic.Int64
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			serveJSON(`{"$schema":"https://json-schema.org/draft/2020-12/schema","$comment":"`+strings.Repeat("x", size)+`"}`)(w, r)
+		}))
+		defer srv.Close()
+
+		resolver := newTestResolver(t, newEgressClient(t, httputil.ClientConfig{}))
+		root := func(refs int) []byte {
+			var allOf []string
+			for i := range refs {
+				allOf = append(allOf, fmt.Sprintf(`{"$ref":"%s/%d"}`, srv.URL, i))
+			}
+			return fmt.Appendf(nil, `{"$schema":"https://json-schema.org/draft/2020-12/schema","allOf":[%s]}`, strings.Join(allOf, ","))
+		}
+		_, err := resolver.Resolve(ctx, newStore(ctrl), projectID, "https://example.test/three.json", root(3))
+		require.NoError(t, err)
+		requests.Store(0)
+		_, err = resolver.Resolve(ctx, newStore(ctrl), projectID, "https://example.test/ten.json", root(10))
+		require.ErrorIs(t, err, domain.ErrJSONSchemaFetchTooLarge())
+		assert.EqualValues(t, 4, requests.Load(), "nothing is fetched after the limit")
+	})
+
 	t.Run("slow origin yields fetch_timeout", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -695,25 +699,22 @@ func TestJSONSchemaResolver_EgressGuards(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrJSONSchemaFetchTooManyRedirects())
 	})
 
-	t.Run("an envelope that expires during compilation is not cached as success", func(t *testing.T) {
+	t.Run("an envelope that expires during compilation does not pass as success", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		// The root document is supplied inline, so compilation performs no
 		// I/O that would observe the context; only the post-compile check
 		// can catch the already-expired envelope.
 		client := newEgressClient(t, httputil.ClientConfig{})
-		resolver := domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), 0, -time.Second, client, nil)
+		resolver := domain.NewJSONSchemaResolver(0, -time.Second, client, nil)
 
 		// The resolver reports the expiry raw; the schema service is what
 		// classifies it into fetch_timeout, keeping fetch codes off
 		// operations whose resolver cannot egress.
 		_, err := resolver.Resolve(ctx, newStore(ctrl), projectID, "https://example.test/inline.json", []byte(simpleSchema))
 		require.ErrorIs(t, err, context.DeadlineExceeded)
-
-		_, err = resolver.Resolve(ctx, newStore(ctrl), projectID, "https://example.test/inline.json", []byte(simpleSchema))
-		require.ErrorIs(t, err, context.DeadlineExceeded, "the expired result must not have been cached")
 	})
 
-	t.Run("a deadline that passed before its timer fired is not cached as success", func(t *testing.T) {
+	t.Run("a deadline that passed before its timer fired does not pass as success", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		// ctx.Err stays nil until the runtime fires a deadline's timer, which
 		// the 1ns envelope above reaches only some of the time. This context
@@ -724,9 +725,6 @@ func TestJSONSchemaResolver_EgressGuards(t *testing.T) {
 
 		_, err := resolver.Resolve(expired, newStore(ctrl), projectID, "https://example.test/inline.json", []byte(simpleSchema))
 		require.ErrorIs(t, err, context.DeadlineExceeded)
-
-		_, err = resolver.Resolve(expired, newStore(ctrl), projectID, "https://example.test/inline.json", []byte(simpleSchema))
-		require.ErrorIs(t, err, context.DeadlineExceeded, "the expired result must not have been cached")
 	})
 
 	t.Run("a nested lookup's deadline error survives the ref loader", func(t *testing.T) {
@@ -766,7 +764,7 @@ func TestJSONSchemaResolver_EgressGuards(t *testing.T) {
 		})
 
 		client := newEgressClient(t, httputil.ClientConfig{Timeout: time.Second})
-		resolver := domain.NewJSONSchemaResolver(mustJSONSchemaCache(t, 128), 0, 150*time.Millisecond, client, nil)
+		resolver := domain.NewJSONSchemaResolver(0, 150*time.Millisecond, client, nil)
 
 		_, err := resolver.Resolve(ctx, newStore(ctrl), projectID, srv.URL+"/root.json", nil)
 		require.ErrorIs(t, err, domain.ErrJSONSchemaFetchTimeout())

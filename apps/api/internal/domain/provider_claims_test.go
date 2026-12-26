@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/ianlancetaylor/jsonschema"
@@ -20,6 +21,7 @@ const claimsSchema = `{
 		"username": {"type": "string", "maxLength": 8, "x-unique": "project"},
 		"given_name": {"type": "string", "minLength": 1},
 		"homepage": {"type": "string", "format": "uri"},
+		"bio": {"type": "string", "pattern": "[a-z]{0,1000}"},
 		"age": {"type": "integer"},
 		"account": {"type": "object", "properties": {"handle": {"type": "string", "x-unique": "project"}}},
 		"address": {"type": "object", "required": ["country"], "properties": {
@@ -222,11 +224,18 @@ func TestProviderClaims_Merge(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got, changed := providerClaims(t, claimsSchema, tt.claims, tt.verified...).Merge(tt.entered, tt.fields)
+			got, changed, err := providerClaims(t, claimsSchema, tt.claims, tt.verified...).Merge(tt.entered, tt.fields)
+			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
 			assert.Equal(t, tt.wantChanged, changed)
 		})
 	}
+}
+
+func TestProviderClaims_MergeRefusesClaimsThatTakeTooLongToCheck(t *testing.T) {
+	t.Parallel()
+	_, _, err := providerClaims(t, claimsSchema, map[string]any{"bio": strings.Repeat("a", 50_000)}).Merge(map[string]any{"email": "a@example.com"}, nil)
+	require.Error(t, err)
 }
 
 func TestProviderClaims_Verified(t *testing.T) {

@@ -38,11 +38,12 @@ func (c ProviderClaims) Attributes() map[string]any { return maps.Clone(c.values
 // property that has to be unique. The person may not change it and no account
 // can hold it.
 func (c ProviderClaims) Rejected() bool {
+	check := NewAttributeCheck()
 	var rejected func(prop SchemaReader, value any) bool
 	rejected = func(prop SchemaReader, value any) bool {
 		object, ok := value.(map[string]any)
 		if !ok {
-			return DeriveUnique(prop) != AttributeUniquenessUnspecified && prop.Schema.ValidateWithOpts(value, AttributeValidation) != nil
+			return DeriveUnique(prop) != AttributeUniquenessUnspecified && check.Validate(prop.Schema, value) != nil
 		}
 		for key, v := range object {
 			if sub, ok := prop.Property(key); ok && rejected(sub, v) {
@@ -123,17 +124,22 @@ func (c ProviderClaims) fixed(field SignInField) bool {
 // they entered wins, except for the values they may not change: changed names
 // the first of those they sent something else for. A claim the page did not
 // show is taken when the schema accepts it, and left out otherwise, because
-// the person could not correct it.
-func (c ProviderClaims) Merge(entered map[string]any, fields []SignInField) (attributes map[string]any, changed string) {
+// the person could not correct it. An error reports claims that take too long
+// to check, so nobody knows which of them to take.
+func (c ProviderClaims) Merge(entered map[string]any, fields []SignInField) (attributes map[string]any, changed string, err error) {
 	attributes = maps.Clone(entered)
 	if attributes == nil {
 		attributes = map[string]any{}
 	}
+	check := NewAttributeCheck()
 	for name, value := range c.values {
 		prop, _ := c.schema.Property(name)
-		if kept, ok := hiddenClaim(prop, AttributeKey(name), value, fields); ok {
+		if kept, ok := hiddenClaim(check, prop, AttributeKey(name), value, fields); ok {
 			attributes[name] = mergeClaim(attributes[name], kept)
 		}
+	}
+	if err := check.Err(); err != nil {
+		return nil, "", err
 	}
 	for _, field := range fields {
 		path := AttributeKey(field.Name).Nodes()
@@ -143,13 +149,13 @@ func (c ProviderClaims) Merge(entered map[string]any, fields []SignInField) (att
 		}
 		value, sent := maputil.GetNested[any](attributes, path)
 		if sent && !reflect.DeepEqual(value, claim) {
-			return nil, field.Name
+			return nil, field.Name, nil
 		}
 		if !sent {
 			attributes[path[0]] = mergeClaim(attributes[path[0]], nestedValue(path[1:], claim))
 		}
 	}
-	return attributes, ""
+	return attributes, "", nil
 }
 
 // Verified reports whether the provider verified the value it sent at path.
@@ -163,7 +169,7 @@ func (c ProviderClaims) Verified(path string, value any) bool {
 // schema accepts. An object is checked key by key. An object with no shown
 // field below it has to be valid as a whole, so an optional one the provider
 // sent incomplete is left out instead of blocking the account.
-func hiddenClaim(prop SchemaReader, path AttributeKey, value any, fields []SignInField) (any, bool) {
+func hiddenClaim(check *AttributeCheck, prop SchemaReader, path AttributeKey, value any, fields []SignInField) (any, bool) {
 	var shown, below bool
 	for _, f := range fields {
 		shown = shown || f.Name == string(path)
@@ -174,7 +180,7 @@ func hiddenClaim(prop SchemaReader, path AttributeKey, value any, fields []SignI
 	}
 	object, ok := value.(map[string]any)
 	if !ok || !prop.HasProperties() {
-		if below || prop.Schema.ValidateWithOpts(value, AttributeValidation) != nil {
+		if below || check.Validate(prop.Schema, value) != nil {
 			return nil, false
 		}
 		return value, true
@@ -185,11 +191,11 @@ func hiddenClaim(prop SchemaReader, path AttributeKey, value any, fields []SignI
 		if !ok {
 			continue
 		}
-		if v, ok := hiddenClaim(sub, path.AppendNode(key), v, fields); ok {
+		if v, ok := hiddenClaim(check, sub, path.AppendNode(key), v, fields); ok {
 			kept[key] = v
 		}
 	}
-	if len(kept) == 0 || (!below && prop.Schema.ValidateWithOpts(kept, AttributeValidation) != nil) {
+	if len(kept) == 0 || (!below && check.Validate(prop.Schema, kept) != nil) {
 		return nil, false
 	}
 	return kept, true

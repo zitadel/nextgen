@@ -11348,7 +11348,7 @@
                 "text": "| LoginPreviewState\n    | \"\""
               },
               "default": "\"\"",
-              "description": "Preview mode, for an operator surface such as the console's branding\nscreen. Set, the element starts a sign-in as usual so the step it paints\nis the one the project serves, then shows it in the named state and\nsubmits nothing: form submits, actions, back and passkey ceremonies are\ndropped, and no completion is acted on. Fields stay editable so focus\nand filled styling can be seen. Changing the value re-applies the state\nto the step already loaded; it does not start another sign-in.\n\n- `default`: the step as a visitor first sees it.\n- `validation_error`: every required field flagged, as an empty submit\n  would be.\n- `submission_error`: the form-level banner a failed submit shows.\n- `loading`: the busy treatment of a submit in flight.\n- `success`: the screen a person sees once they are signed in.\n\nOnly the purpose's entry step can be previewed: a later step depends on\nwhat the server answers.",
+              "description": "Preview mode, for an operator surface such as the console's branding\nscreen. Set, the element starts a sign-in as usual so the step it paints\nis the one the project serves, then shows it in the named state and\nsubmits nothing: form submits, actions, back and passkey ceremonies are\ndropped, links are not followed, and no completion is acted on. Fields\nstay editable so focus and filled styling can be seen. Changing the value\nre-applies the state to the step already loaded; it does not start another\nsign-in.\n\n- `default`: the step as a visitor first sees it.\n- `validation_error`: every required field flagged, as an empty submit\n  would be.\n- `submission_error`: the form-level banner a failed submit shows.\n- `loading`: the busy treatment of a submit in flight.\n- `success`: the screen a person sees once they are signed in.\n\nOnly the purpose's entry step can be previewed: a later step depends on\nwhat the server answers.",
               "attribute": "preview-state"
             },
             {
@@ -12146,6 +12146,12 @@
             },
             {
               "kind": "field",
+              "name": "handlePreviewLink",
+              "privacy": "private",
+              "description": "Keeps a preview where it is: a followed link would take the operator's page\nalong, or with a middle click open another. An atom renders its link in a\nshadow root of its own, so the event's path is searched rather than its\ntarget."
+            },
+            {
+              "kind": "field",
               "name": "handleFormSubmit",
               "privacy": "private"
             },
@@ -12669,7 +12675,7 @@
                 "text": "| LoginPreviewState\n    | \"\""
               },
               "default": "\"\"",
-              "description": "Preview mode, for an operator surface such as the console's branding\nscreen. Set, the element starts a sign-in as usual so the step it paints\nis the one the project serves, then shows it in the named state and\nsubmits nothing: form submits, actions, back and passkey ceremonies are\ndropped, and no completion is acted on. Fields stay editable so focus\nand filled styling can be seen. Changing the value re-applies the state\nto the step already loaded; it does not start another sign-in.\n\n- `default`: the step as a visitor first sees it.\n- `validation_error`: every required field flagged, as an empty submit\n  would be.\n- `submission_error`: the form-level banner a failed submit shows.\n- `loading`: the busy treatment of a submit in flight.\n- `success`: the screen a person sees once they are signed in.\n\nOnly the purpose's entry step can be previewed: a later step depends on\nwhat the server answers.",
+              "description": "Preview mode, for an operator surface such as the console's branding\nscreen. Set, the element starts a sign-in as usual so the step it paints\nis the one the project serves, then shows it in the named state and\nsubmits nothing: form submits, actions, back and passkey ceremonies are\ndropped, links are not followed, and no completion is acted on. Fields\nstay editable so focus and filled styling can be seen. Changing the value\nre-applies the state to the step already loaded; it does not start another\nsign-in.\n\n- `default`: the step as a visitor first sees it.\n- `validation_error`: every required field flagged, as an empty submit\n  would be.\n- `submission_error`: the form-level banner a failed submit shows.\n- `loading`: the busy treatment of a submit in flight.\n- `success`: the screen a person sees once they are signed in.\n\nOnly the purpose's entry step can be previewed: a later step depends on\nwhat the server answers.",
               "fieldName": "previewState"
             },
             {

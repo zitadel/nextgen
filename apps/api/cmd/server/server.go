@@ -25,8 +25,6 @@ import (
 	"github.com/KimMachineGun/automemlimit/memlimit"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-viper/mapstructure/v2"
-	lru "github.com/hashicorp/golang-lru/v2"
-	"github.com/ianlancetaylor/jsonschema"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
@@ -316,11 +314,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	sessionResolver := service.SessionStatementsResolver{Pool: serviceDBPool}
 
 	// ── Schema Stuff ─────────────────
-	schemaCache, err := lru.New2Q[string, *jsonschema.Schema](cfg.Schema.LRUCacheSize)
-	if err != nil {
-		return fmt.Errorf("failed to build schema cache: %w", err)
-	}
-
 	var builtinPublicBase *url.URL
 	if cfg.Schema.BuiltinPublicBase != "" {
 		builtinPublicBase, err = url.Parse(cfg.Schema.BuiltinPublicBase)
@@ -339,7 +332,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// A client span for every fetch, so a trace shows the time another host
 	// took (an identity provider, a schema's host).
 	egressClient.Transport = zotel.ClientSpans(egressClient.Transport)
-	schemaResolver := domain.NewJSONSchemaResolver(schemaCache, 10, cfg.Schema.ResolveTimeout, egressClient, builtinPublicBase)
+	schemaResolver := domain.NewJSONSchemaResolver(10, cfg.Schema.ResolveTimeout, egressClient, builtinPublicBase)
 	// The config string rather than the parsed URL: an empty base is the
 	// validator's error to report, not a nil dereference here.
 	schemaValidator, err := domain.NewSchemaValidator(cfg.Schema.BuiltinPublicBase)
@@ -718,7 +711,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	// The same platform project the handler resolves: sessions homed there
 	// can reach the platform admin path (ADR 075).
-	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
+	securityHandler := api.NewSecurityHandler(tokenService).
+		WithPlatformProject(cfg.Platform.ResolvedProjectID()).
+		WithLocalSignIn(cfg.Server.PublicBase)
 	// Personal access tokens belong to the people of the reserved platform
 	// project, and live there (ADR 095 §1). A deployment without it serves
 	// none, as it signs no access token for a person either, and neither
@@ -1181,32 +1176,33 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 		crypto.HashNameDrupal7,
 	})
 	// The limits bound what a stored hash may cost: too cheap and it is not
-	// protecting anything, too dear and reading one back is a denial of service.
-	// They apply to hashes arriving from an import and to a hashing method a
-	// project picks for itself (ADR 029 §Hashing) -- the deployment says what is
-	// acceptable, a project chooses inside it. An algorithm left at zero here
-	// accepts nothing, which is why every algorithm with a verifier a project
-	// may hash with carries a range. Each spans passwap's recommended
-	// parameters: bcrypt 12, argon2id t=3/m=64MiB/p=4, scrypt ln=15,
-	// pbkdf2 290k rounds, sha2 5k rounds.
-	v.SetDefault("password_hasher.limits", crypto.HashLimitsConfig{
-		Bcrypt: crypto.BcryptLimitsConfig{MinCost: 10, MaxCost: 16},
-		Argon2: crypto.Argon2LimitsConfig{
-			MinTime: 1, MaxTime: 10,
-			MinMemory: 8 * 1024, MaxMemory: 512 * 1024,
-			MinThreads: 1, MaxThreads: 16,
-		},
-		Scrypt: crypto.ScryptLimitsConfig{
-			MinLN: 12, MaxLN: 20,
-			MinR: 8, MaxR: 8,
-			MinP: 1, MaxP: 4,
-		},
-		PBKDF2: crypto.PBKDF2LimitsConfig{MinRounds: 100_000, MaxRounds: 5_000_000},
-		Sha2: crypto.Sha2LimitsConfig{
-			MinSha256Rounds: 5_000, MaxSha256Rounds: 1_000_000,
-			MinSha512Rounds: 5_000, MaxSha512Rounds: 1_000_000,
-		},
-	})
+	// protecting anything, too dear and it holds up everything else that hashes
+	// in this process. They apply to hashes arriving from an import and to a
+	// hashing method a project picks for itself (ADR 029 §Hashing) -- the
+	// deployment says what is acceptable, a project chooses inside it. A maximum
+	// of zero leaves a project no choice, and an imported or stored hash the
+	// library's own maximum. Each range spans passwap's recommended parameters
+	// (bcrypt 12, argon2id t=3/m=64MiB/p=4, scrypt ln=15, pbkdf2 290k rounds,
+	// sha2 5k rounds) and what is commonly imported (bcrypt 14 from classic
+	// Zitadel, 1.5M rounds of pbkdf2 from Django, 656k of sha2 from passlib). It
+	// ends where one hash takes about a second of one CPU and 128 MiB. Each limit
+	// has a default of its own, so a configuration that sets one keeps the others.
+	for limit, value := range map[string]int{
+		"bcrypt.min_cost": 10, "bcrypt.max_cost": 14,
+		"argon2.min_time": 1, "argon2.max_time": 4,
+		"argon2.min_memory": 8 * 1024, "argon2.max_memory": 128 * 1024, // KiB
+		"argon2.min_threads": 1, "argon2.max_threads": 16,
+		"scrypt.min_ln": 12, "scrypt.max_ln": 17,
+		"scrypt.min_r": 8, "scrypt.max_r": 8,
+		"scrypt.min_p": 1, "scrypt.max_p": 4,
+		"pbkdf2.min_rounds": 100_000, "pbkdf2.max_rounds": 1_500_000,
+		"sha2.min_sha256_rounds": 5_000, "sha2.max_sha256_rounds": 656_000,
+		"sha2.min_sha512_rounds": 5_000, "sha2.max_sha512_rounds": 656_000,
+		"phpass.min_rounds": 7, "phpass.max_rounds": 20, // powers of two
+		"drupal7.min_iterations": 1_000, "drupal7.max_iterations": 500_000,
+	} {
+		v.SetDefault("password_hasher.limits."+limit, value)
+	}
 	// How much hashing runs at once in this process: one hash per CPU it
 	// may use, inside a memory budget sized from the container's memory
 	// limit. A hash that finds no slot within max_wait is refused with a 429
@@ -1215,7 +1211,6 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("password_hasher.concurrency.max_operations", 0) // 0: one per CPU the process may use, following runtime.GOMAXPROCS
 	v.SetDefault("password_hasher.concurrency.memory_budget", 0)  // bytes shared by every running hash; 0: half the Go memory limit (set from the container's limit) when there is one, else 512 MiB
 	v.SetDefault("password_hasher.concurrency.max_wait", 0)       // how long a hash waits for a slot before the 429; 0: 1s
-	v.SetDefault("schema.lru_cache_size", 1000)                   // todo: temp, review
 	v.SetDefault("keys.crypter_lru_cache_size", 1000)
 	v.SetDefault("keys.signing_key_lru_cache_size", 1000)
 	v.SetDefault("keys.public_signing_key_lru_cache_size", 1000)
@@ -1622,8 +1617,16 @@ func buildHTTPMux(
 	api.MountAPI(mux, chain, observe, apiServers)
 	// Each request's server span is named after the pattern that takes it,
 	// but for the API's catch-alls, where an operation names it or nothing.
-	return securityheaders.Middleware(middleware.WithMuxRoute(mux, "/", client.PathPrefix, client.PathPrefix+"/")), nil
+	return http.MaxBytesHandler(
+		securityheaders.Middleware(middleware.WithMuxRoute(mux, "/", client.PathPrefix, client.PathPrefix+"/")),
+		maxRequestBody,
+	), nil
 }
+
+// maxRequestBody is how many bytes of a request's body the server reads. The
+// largest requests are release bundles, whose login template has 128 KiB, and
+// patches of a project's variables, which a client can split.
+const maxRequestBody = 4 << 20
 
 // platformLoginPath is the path of the Console's sign-in page on the public
 // base's origin, which is where the platform project's issuer sends a browser

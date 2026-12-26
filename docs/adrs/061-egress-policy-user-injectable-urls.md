@@ -53,11 +53,11 @@ epic-wide, not in this document alone.
    match, so the public internet is reachable with no configuration.
    What makes the default posture safe is the shipped list: loopback,
    private, link-local (cloud metadata), carrier-grade NAT, benchmark,
-   and unspecified ranges, IPv4 and IPv6, plus the localhost name and the
-   deprecated IPv4-embedding transition ranges (6to4, Teredo, local-use
-   NAT64), a superset of Zitadel's default list. "Denied by default" describes
-   the internal address space (protected with zero operator action), not
-   fetching in general.
+   documentation, multicast, reserved, and unspecified ranges, IPv4 and IPv6,
+   plus the localhost name and the deprecated IPv4-embedding transition ranges
+   (6to4, Teredo, local-use NAT64), a superset of Zitadel's default list.
+   "Denied by default" describes the internal address space (protected with
+   zero operator action), not fetching in general.
 4. **Enforce on the address actually connected to.** The authoritative
    check runs at connection time, on the resolved address, because any
    check that runs earlier can be defeated by the name re-resolving

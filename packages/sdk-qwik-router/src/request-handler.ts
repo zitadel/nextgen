@@ -21,6 +21,7 @@ import {
   INTERNAL_HEADERS,
   filterResponseHeaders,
   loginRedirectUrl,
+  matchesProtectedRoutes,
   matchesRoutes,
   proxyRoute,
   proxySessionCookies,
@@ -521,7 +522,7 @@ async function handleAuth(ev: ZitadelQwikRequestEvent, opts: AuthHandlerOptions)
   // The backend could not say whether the session is live. The user may well
   // be signed in, so a protected route answers 503 rather than send them to
   // the login page.
-  if (undecided && matchesRoutes(pathname, protectedRoutes)) {
+  if (undecided && matchesProtectedRoutes(pathname, protectedRoutes)) {
     ev.send(new Response("Service Unavailable", { status: 503 }));
     return;
   }
@@ -546,7 +547,7 @@ async function handleAuth(ev: ZitadelQwikRequestEvent, opts: AuthHandlerOptions)
     ev.headers?.set("cache-control", SESSION_COOKIE_CACHE_CONTROL);
   }
 
-  if (!auth.isAuthenticated && matchesRoutes(pathname, protectedRoutes)) {
+  if (!auth.isAuthenticated && matchesProtectedRoutes(pathname, protectedRoutes)) {
     throw ev.redirect(302, loginRedirectUrl(loginPath, ev.url, signInOptions).toString());
   }
 }

@@ -136,7 +136,13 @@ func (s *signInStore) VerifyAndRehash(ctx context.Context, encoded, password str
 	return "", s.VerifyHash(ctx, encoded, password)
 }
 
-func (s *signInStore) VerifyHash(_ context.Context, encoded, _ string) error {
+func (s *signInStore) VerifyHash(_ context.Context, encoded, password string) error {
+	if len(password) > crypto.MaxPasswordBytes {
+		return crypto.ErrHashMismatch
+	}
+	if encoded == "above the limits" {
+		return crypto.ErrBoundsError
+	}
 	if err := s.checkPassword(); err != nil || encoded == "right" {
 		return err
 	}
@@ -176,26 +182,33 @@ func TestSignIn_RefusalsCostTheSame(t *testing.T) {
 		return &domain.User{ID: "user_1", SchemaURL: schema, Metadata: domain.UserMetadata{Status: status}}
 	}
 	right := &domain.UserPassword{EncodedHash: domaintest.Hashed(t, "right")}
-	signIn := func(store *signInStore) error {
+	signInWith := func(store *signInStore, password string) error {
 		ctx, calls := signInCalls(t, store)
 		_, err := calls.Start(ctx, service.SignInInput{ProjectID: "proj_1", Proof: service.SignInProof{
-			Identifier: "somebody@example.com", Password: strings.Repeat("a", 100),
+			Identifier: "somebody@example.com", Password: password,
 		}})
 		return err
 	}
-	nobody := &signInStore{}
+	signIn := func(store *signInStore) error { return signInWith(store, strings.Repeat("a", 100)) }
+	tooLong := func(store *signInStore) error {
+		return signInWith(store, strings.Repeat("a", crypto.MaxPasswordBytes+1))
+	}
+	nobody, nobodyTooLong := &signInStore{}, &signInStore{}
 	require.ErrorIs(t, signIn(nobody), domain.ErrSignInRefused(nil))
 	require.Contains(t, nobody.costs, "a password check")
+	require.ErrorIs(t, tooLong(nobodyTooLong), domain.ErrSignInRefused(nil))
+	require.NotContains(t, nobodyTooLong.costs, "a password check")
 
 	for name, account := range map[string]signInStore{
 		"nobody":                                   {},
 		"an account with another password":         {user: person("sch_people", domain.UserStatusActive), password: &domain.UserPassword{EncodedHash: domaintest.Hashed(t, "another")}},
+		"an account with a hash above the limits":  {user: person("sch_people", domain.UserStatusActive), password: &domain.UserPassword{EncodedHash: domaintest.Hashed(t, "above the limits")}},
 		"an account without a password":            {user: person("sch_people", domain.UserStatusActive)},
 		"a deactivated account":                    {user: person("sch_people", domain.UserStatusDeactivated), password: right},
 		"an account that may not use its password": {user: person("sch_passkeys", domain.UserStatusActive), password: right},
 	} {
 		t.Run(name, func(t *testing.T) {
-			noHasher, busy, broken := account, account, account
+			longer, noHasher, busy, broken := account, account, account, account
 			noHasher.noHasher, busy.busy, broken.broken = true, true, true
 
 			assert.ErrorIs(t, signIn(&account), domain.ErrSignInRefused(nil))
@@ -206,6 +219,9 @@ func TestSignIn_RefusalsCostTheSame(t *testing.T) {
 			} else if assert.NotNil(t, account.failed.UserID) {
 				assert.Equal(t, account.user.ID, *account.failed.UserID)
 			}
+
+			assert.ErrorIs(t, tooLong(&longer), domain.ErrSignInRefused(nil))
+			assert.Equal(t, nobodyTooLong.costs, longer.costs)
 
 			assert.ErrorIs(t, signIn(&noHasher), domain.ErrSignInRefused(nil))
 			assert.Equal(t, nobody.costs, noHasher.costs)

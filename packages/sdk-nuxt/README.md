@@ -117,6 +117,16 @@ export default defineEventHandler((event) => {
 
 A signed-out visitor is redirected with `303` to `loginPath` (default: the `loginPath` of the middleware, else `/login`), with the page they asked for in `next`, so the sign-in page can return them there. When the URL of the request is not the page, as in a server function that a client-side navigation calls, pass the page as `pageUrl`: only its path and query are used. When the app is served under a base path, pass it as `basePath`, so a sign-in page behind the guard is still found. A `redirectTo` must stay on the origin of the request, and a page that is its own `redirectTo` throws `E_ZITADEL_ENSURE_REDIRECT_LOOP`. Next.js adds the base path to a redirect itself, so its `loginPath` and `redirectTo` leave it out. To pre-fill the sign-in page or open the sign-up screen, pass `accountName` (at most 254 characters and no control or bidirectional control character) or `purpose` (`login` or `register`), such as `ensureAuthenticated(event, { accountName: "ada@example.com", purpose: "register" })`. They go to the login page as `account_name` and `purpose`, next to `next`, and an omitted option adds nothing. A bad `purpose` or `accountName` throws `E_ZITADEL_NAVIGATION_REFUSED`, and its message never holds the account name. `<zitadel-login>` pre-fills the field and never submits the account name for the user. The account name shows in the URL, in server logs and in browser history; it carries no secret and the server never trusts it, so pass an address and never a password or token. When the session cannot be judged yet, it answers `503` and never redirects. `ensureUnauthenticated(event, { redirectTo })` is the mirror for a sign-in page: a signed-in visitor goes to `redirectTo` (default `/`), and a visitor with a sign-in pending, an `auth_request` or `sign_in` in the URL, stays on the page, and so does a signed-out visitor or one whose session cannot be judged. An API route that should answer `401` rather than redirect keeps the `getAuth` check above.
 
+### Cached routes
+
+A route with the route rule `swr`, `cache` or `isr` has one stored answer for every visitor, and so has a handler that you wrap in `defineCachedEventHandler`. `useAuth()`, `getAuth(event)`, `getMe(event)` and `ensureAuthenticated(event)` therefore read as signed out there. A route rule stores only the answer to a `GET` or a `HEAD`, so a `POST` to such a route still reads the visitor's session. A visitor who goes on from a cached page without a full page load keeps the signed-out `useAuth()`. To show who is signed in on a cached page, use `useSession` or `ZitadelSignedIn` from `@zitadel/sdk-nuxt/components`, which read the session in the browser.
+
+- To cache data per user, read the session in a handler that is not cached and pass the user id to a `defineCachedFunction`.
+- Do not cache a route in `protectedRoutes`: a CDN or hosting platform that stored the page sends it without asking the app.
+- Do not let a cache vary on `cookie` or `authorization`: the requests that the page makes while it renders then carry the visitor's credential, and a CDN is not told that the answer varies.
+- Do not read the session in a `defineCachedEventHandler` with `headersOnly: true`: the module cannot tell that its answer is public.
+- The middleware sets no session cookie on a route with such a rule, but it may on a handler that you wrap yourself. A CDN in front of that one must not store an answer with a `Set-Cookie` header.
+
 ### Login page
 
 The module loads the widget elements in the browser for you, through a
@@ -172,7 +182,7 @@ The widgets are plain custom elements, so each event is a DOM `CustomEvent` that
 
 ## Surface 2 — direct middleware (hand-rolled)
 
-An empty `url` or `projectSecret`, whether in the options or in the environment, counts as unset and falls back to the next source and then to the default (`http://localhost:8080` for `url`). The Nuxt module takes no `projectSecret`; set `NUXT_ZITADEL_PROJECT_SECRET` or `ZITADEL_PROJECT_SECRET`, or pass `projectSecret` here. A route in `protectedRoutes` matches the raw path and the percent-decoded path, so `/%61dmin` is protected like `/admin`.
+An empty `url` or `projectSecret`, whether in the options or in the environment, counts as unset and falls back to the next source and then to the default (`http://localhost:8080` for `url`). The Nuxt module takes no `projectSecret`; set `NUXT_ZITADEL_PROJECT_SECRET` or `ZITADEL_PROJECT_SECRET`, or pass `projectSecret` here. A route in `protectedRoutes` matches its page however the path is spelled, so `/Admin` and `/%61dmin` are protected like `/admin`.
 
 Without the module, create `server/middleware/auth.ts` yourself:
 
