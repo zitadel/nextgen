@@ -2,4 +2,4 @@
 summary: sch.fetch_too_large
 value:
   code: sch.fetch_too_large
-  message: 'the fetched schema document exceeds the configured size limit'
+  message: 'the schema or a document it refers to is too large'

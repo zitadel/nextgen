@@ -44,14 +44,23 @@ func (r FixedProjectHasherResolver) HasherForProject(context.Context, string) (c
 // too busy to check answers all of them with
 // [domain.ErrUserPasswordHashingBusy].
 func spendPasswordCheck(ctx context.Context, hashers ProjectHasherResolver, projectID, password string) error {
+	// An account's hash is checked against the normalized password, which can be
+	// shorter or longer, and against none above the limit.
+	password = domain.NormalizePassword(password)
+	if len(password) > crypto.MaxPasswordBytes {
+		return nil
+	}
 	hasher, err := hashers.HasherForProject(ctx, projectID)
 	if err != nil {
 		// The default checks a password then, so it spends the check too.
 		hasher, err = hashers.HasherForProject(ctx, "")
 	}
 	if err == nil {
-		// bcrypt checks a password of any length, but hashes none above 72 bytes.
-		_, err = hasher.Hash(ctx, password[:min(len(password), 72)])
+		_, err = hasher.Hash(ctx, password)
+	}
+	if errors.Is(err, crypto.ErrPasswordTooLong) {
+		// bcrypt hashes no password above 72 bytes, but checks one by its first 72.
+		_, err = hasher.Hash(ctx, password[:72])
 	}
 	if errors.Is(err, crypto.ErrHashingBusy) {
 		return domain.ErrUserPasswordHashingBusy().WithParent(err)

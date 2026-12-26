@@ -267,7 +267,7 @@ function BrandingScreen() {
             Stacked, the one column is the card's width and no wider, so a
             preview that needs more scrolls inside its stage. */}
         <div className="grid grid-cols-[minmax(0,1fr)] lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_301px]">
-          <PreviewStage className="flex min-h-[29rem] overflow-auto bg-card p-6 transition-colors duration-300 lg:min-h-[32rem]">
+          <PreviewStage className="min-h-[29rem] bg-card transition-colors duration-300 lg:min-h-[32rem]">
             {(onGround) => (
               // The widget is content-sized, so the preview constrains the width
               // rather than the element: that is what an embedding page does.

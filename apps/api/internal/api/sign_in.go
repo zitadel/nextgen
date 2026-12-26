@@ -100,12 +100,6 @@ func (h Handler) beginAppSignIn(ctx context.Context, projectID api.ProjectID, ra
 	if err := holdSecretToPathProject(scopeCtx, projectID); err != nil {
 		return ctx, "", err
 	}
-	// Every page may show the publishable key, and whoever makes these calls
-	// says where the visitor is and gets their session.
-	if !scopeGranted(scopeCtx.Scope, "auth_attempt.write") {
-		return ctx, "", domain.ErrAuthUnauthorized(nil).
-			WithMessage("Send the project secret, from your server. The publishable key cannot sign anybody in.")
-	}
 	if h.signInService == nil {
 		return ctx, "", domain.ErrNotImplemented()
 	}

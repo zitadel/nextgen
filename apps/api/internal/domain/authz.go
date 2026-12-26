@@ -104,13 +104,13 @@ const (
 	// deactivates it.
 	AuthzRefusalPersonalTeam = "personal_team"
 	// AuthzRefusalTeamLimit: a person who holds no role in the platform
-	// project creates no team there once they are a member of
+	// project creates no team there once they are the admin of
 	// PlatformTeamsPerPerson teams.
 	AuthzRefusalTeamLimit = "team_limit"
 )
 
-// PlatformTeamsPerPerson is how many active team memberships of the platform
-// project a person may hold and still create a team there without a role.
+// PlatformTeamsPerPerson is how many teams of the platform project a person
+// may be the admin of before they create no more there without a role.
 const PlatformTeamsPerPerson = 50
 
 // PersonalTeamNamePrefix starts the name the server gives a personal team;

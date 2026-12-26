@@ -154,6 +154,64 @@ export function matchesRoutes(pathname: string, routes: readonly string[]): bool
   });
 }
 
+// Not `fatal`, so a malformed sequence in a path never makes the decoding throw.
+const UTF8 = new TextDecoder();
+
+/**
+ * Reduces a path to its plainest spelling: decoded, without control characters, in lower case, and
+ * then as the URL parser reads it.
+ *
+ * The data that Next.js and Nuxt serve beside a page (`/page.segments/...` and
+ * `/page/_payload.json` or `.js`, for the index page `/index.segments/...` and `/_payload.json`)
+ * counts as the page. A `*` stays escaped, so that it is never read as a wildcard.
+ */
+function plainPath(path: string): string {
+  const decoded = path.replace(/(?:%[\da-f]{2})+/gi, (escapes) => {
+    return UTF8.decode(
+      Uint8Array.from(escapes.slice(1).split("%"), (hex) => Number.parseInt(hex, 16)),
+    );
+  });
+  const plain = decoded.replace(/\p{Cc}/gu, "").toLowerCase();
+
+  return (
+    new URL(`http://app/${plain}`).pathname
+      .replaceAll("*", "%2a")
+      .replace(/\/{2,}/g, "/")
+      .replace(/(?:^\/index)?\.segments\/.*$|\/_payload\.js(?:on)?$/, "") || "/"
+  );
+}
+
+/**
+ * Returns whether a pathname may lead to a page that one of the protected route patterns names.
+ *
+ * The patterns are those of {@link matchesRoutes}, and whatever that function matches is matched
+ * here too. The frameworks' routers differ in how they read case, escapes and slashes, so this
+ * function matches every spelling that any of them takes for the page. Where a router is stricter,
+ * the visitor is asked to sign in before the page is reported as not found.
+ *
+ * Use {@link matchesRoutes} for routes that a middleware skips, which should match exactly.
+ *
+ * @param pathname - The URL pathname to test.
+ * @param routes - The patterns of the routes that require a session.
+ * @returns `true` when the pathname may lead to a protected page.
+ *
+ * @example
+ * ```ts
+ * matchesProtectedRoutes("/profile/", ["/profile"]); // true
+ * matchesProtectedRoutes("/Profile", ["/profile"]); // true
+ * matchesProtectedRoutes("/%41dmin/users", ["/admin*"]); // true
+ * matchesProtectedRoutes("/profiles", ["/profile"]); // false
+ * ```
+ */
+export function matchesProtectedRoutes(pathname: string, routes: readonly string[]): boolean {
+  // A pattern without a leading slash matches no path, and plainPath would give it one.
+  const plainRoutes = routes
+    .filter((route) => route.startsWith("/"))
+    .map((route) => (route.endsWith("*") ? `${plainPath(route.slice(0, -1))}*` : plainPath(route)));
+
+  return matchesRoutes(pathname, routes) || matchesRoutes(plainPath(pathname), plainRoutes);
+}
+
 /**
  * Builds the address that a signed-out request for a protected route is redirected to.
  *
@@ -1665,8 +1723,9 @@ export interface ZitadelMiddlewareOptions {
    * A request to one of these routes without a valid session is redirected to
    * {@link ZitadelMiddlewareOptions.loginPath}, with the requested path in the `next` query
    * parameter. An entry that ends with `*` matches any sub-path, for example `"/admin*"`. An entry
-   * without it matches exactly, with or without a trailing slash. Matching is done by
-   * `matchesRoutes`.
+   * without it matches exactly, with or without a trailing slash. Every spelling that a router
+   * takes for the page counts, such as `/Admin` or `/%61dmin` for `/admin`: matching is done by
+   * `matchesProtectedRoutes`.
    *
    * When the backend cannot say whether a session cookie is live, because it answers `5xx`, does
    * not answer in time or cannot be reached, the route answers `503 Service Unavailable` and does
@@ -1686,8 +1745,9 @@ export interface ZitadelMiddlewareOptions {
    *
    * A skipped route gets no JWT verification, no protection check and no header tunnelling. Use it
    * for webhooks, health-check endpoints and any other route where running auth logic is
-   * undesirable. An entry that ends with `*` matches any sub-path, for example `"/public*"`. A
-   * route listed here is unauthenticated, so never put a route there that reads a session.
+   * undesirable. An entry that ends with `*` matches any sub-path, for example `"/public*"`, and
+   * case counts, as `matchesRoutes` does the matching. A route listed here is unauthenticated, so
+   * never put a route there that reads a session.
    *
    * @defaultValue []
    * @example ["/api/webhooks*", "/healthz"]

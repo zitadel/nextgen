@@ -339,9 +339,14 @@ func validateAndFlattenAttributes(schema []byte, doc map[string]any, emptyMessag
 	if err := json.Unmarshal(schema, &jschema); err != nil {
 		return nil, ErrInternal(err).WithMessage("failed to unmarshal json schema")
 	}
-	if err := jschema.ValidateWithOpts(doc, AttributeValidation); err != nil {
+	check := NewAttributeCheck()
+	if err := check.Validate(&jschema, doc); err != nil {
+		if errors.Is(err, errAttributeCheckTooLong) {
+			return nil, ErrUserInvalid().WithParent(err).
+				WithMessage("The attributes take too long to check against the schema. Nest fewer allOf, anyOf, oneOf and $ref in it, use simpler patterns, or send smaller attributes.")
+		}
 		if jsonschema.IsValidationError(err) {
-			err = locateItemFailures(&jschema, doc, err)
+			err = locateItemFailures(check, &jschema, doc, err)
 			return nil, ErrUserAttributesInvalid(err).
 				WithDetails(UserAttributesDetails{Keys: InvalidAttributeKeys(err, doc)})
 		}

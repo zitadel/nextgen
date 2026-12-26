@@ -79,6 +79,19 @@ describe("zitadel plugin", () => {
     expect(JSON.stringify(seeded.value)).not.toContain("header.payload.signature");
   });
 
+  it("seeds the signed-out state for a page whose answer Nitro stores", () => {
+    request.event = {
+      context: {
+        cache: { options: { maxAge: 60 } },
+        zitadelAuth: { isAuthenticated: true, session: { userId: "user-1", token: "token" } },
+      },
+    };
+
+    (plugin as unknown as () => void)();
+
+    expect(seeded.value).toEqual({ isAuthenticated: false, session: null });
+  });
+
   it("seeds the state under the key the useAuth composable reads", () => {
     (plugin as unknown as () => void)();
 
