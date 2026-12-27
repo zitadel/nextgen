@@ -2236,6 +2236,30 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
 
+  packages/auth-node/examples/api:
+    dependencies:
+      '@zitadel/auth':
+        specifier: workspace:*
+        version: link:../..
+
+  packages/auth-node/examples/mcp:
+    dependencies:
+      '@modelcontextprotocol/server':
+        specifier: 'catalog:'
+        version: 2.4.0
+      '@zitadel/auth':
+        specifier: workspace:*
+        version: link:../..
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+
+  packages/auth-node/examples/web:
+    dependencies:
+      '@zitadel/auth':
+        specifier: workspace:*
+        version: link:../..
+
   packages/auth-php: {}
 
   packages/auth-rust: {}

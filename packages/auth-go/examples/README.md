@@ -1,6 +1,6 @@
 # Try the Go library
 
-You need Go 1.27 and Docker. There are three programs: a web app (port 3000), an API (port 3001) and an MCP server (port 3002).
+You need Go 1.27 and Docker. There are three programs: a web app (port 3000), an API (port 3001) and an MCP server (port 3002). This page covers the web app and the API.
 
 ## Start the mock login server
 
@@ -37,7 +37,7 @@ Put the values of your application into the same names, and set these things in 
 - The application is a web application with the grant types "authorization code" and "refresh token".
 - Its redirect URI is `http://localhost:3000/auth/callback`, and its post-logout URI is `http://localhost:3000/auth/logout/callback`. For `http` addresses, turn on the development mode of the application.
 - Its access token type is JWT, and "user roles in the access token" is on.
-- The project has the role `admin`, and your user has a grant with that role. Without the role, the API and the tool `whoami` refuse you.
+- The project has the role `admin`, and your user has a grant with that role. Without the role, the API refuses you.
 - `API_AUDIENCE` is the ID of the project.
 
 ## Run the programs
@@ -46,7 +46,7 @@ Start each program in its own terminal, in this folder:
 
 ```sh
 set -a; . ./.env; set +a
-GOWORK=off go run ./web    # or ./api, or ./mcp
+GOWORK=off go run ./web    # or ./api
 ```
 
 ## Log in
@@ -64,23 +64,9 @@ curl -i http://localhost:3001/orders                                      # 401
 curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3001/orders    # Orders of ada
 ```
 
-## Call the MCP server
+## The MCP server
 
-```sh
-curl -i http://localhost:3002/mcp \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
-```
-
-The answer has a header `Mcp-Session-Id`. Call the tool `whoami` with it:
-
-```sh
-curl http://localhost:3002/mcp \
-  -H "Authorization: Bearer $TOKEN" -H "Mcp-Session-Id: paste-the-id-here" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
-```
+The program `mcp` is the to-do demo, with its own login server and policy engine. Follow [the demo](../../auth-testdata/demo/README.md). Stop the mock server of this page first, because the demo uses port 8080 too.
 
 ## Stop
 

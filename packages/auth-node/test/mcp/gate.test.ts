@@ -172,6 +172,17 @@ describe("ZitadelMcpGate", () => {
     expect((await call("admin", {})).headers.get("www-authenticate")).toBeNull();
   });
 
+  it.each([
+    ["plain", undefined, 401],
+    ["scoped", {}, 403],
+    ["plain", { aud: "other" }, 401],
+  ])("refuses %s with %j by an empty body", async (name, claims, status) => {
+    const { call } = await setup();
+    const response = await call(name, claims);
+    expect(response.status).toBe(status);
+    await expect(response.text()).resolves.toBe("");
+  });
+
   it("applies the rule of a resource", async () => {
     const { send, message } = await setup();
     const response = await send(message("resources/read", { uri: "todo://archive" }), {});

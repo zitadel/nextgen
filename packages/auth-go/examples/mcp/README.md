@@ -1,12 +1,12 @@
 # mcp
 
-An MCP server at http://localhost:3002/mcp. The tool whoami needs the role admin.
+The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The [demo](../../../auth-testdata/demo/README.md) has the commands.
 
-Copy `.env.example` to `.env` and set the values. Then load the file into the environment and start the program:
+| Tool | Who can call it |
+|---|---|
+| `whoami` | Every logged-in user |
+| `list_todos` | A token with the scope `todos:read` |
+| `add_todo` | An editor of the list |
+| `delete_todo` | An owner of the list |
 
-```sh
-set -a; . ./.env; set +a
-go run .
-```
-
-Set `API_AUDIENCE` when the audience of your tokens is not the address of this program, for example to the ID of your Zitadel project.
+The gate asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.

@@ -1,6 +1,6 @@
 # Try the Rust library
 
-You need Rust and Docker. There are three programs: a web application (port 3000), an API (port 3001) and an MCP server (port 3002).
+You need Rust and Docker. This page shows two programs: a web application (port 3000) and an API (port 3001). The [MCP server](mcp/README.md) has its own page.
 
 ## Start the mock login server
 
@@ -36,7 +36,7 @@ Start each program in its own terminal, in this folder:
 
 ```sh
 set -a; . ./.env; set +a
-cargo run -p zitadel-auth-example-web   # or -api, or -mcp
+cargo run -p zitadel-auth-example-web   # or -api
 ```
 
 ## Log in
@@ -54,28 +54,9 @@ curl -i http://localhost:3001/orders                                      # 401
 curl -i -H "Authorization: Bearer $TOKEN" http://localhost:3001/orders    # Orders of ada
 ```
 
-## Call the MCP server
+## The MCP server
 
-```sh
-curl -i http://localhost:3002/mcp \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
-```
-
-The answer has a header `Mcp-Session-Id`. First tell the server that you are ready, then call the tool `whoami`:
-
-```sh
-SESSION=paste-the-id-here
-curl http://localhost:3002/mcp \
-  -H "Authorization: Bearer $TOKEN" -H "Mcp-Session-Id: $SESSION" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-curl http://localhost:3002/mcp \
-  -H "Authorization: Bearer $TOKEN" -H "Mcp-Session-Id: $SESSION" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
-```
+The MCP server is a separate demo with its own login server and policy engine. See [mcp](mcp/README.md).
 
 ## Stop
 

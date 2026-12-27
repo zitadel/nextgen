@@ -58,7 +58,7 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
     #[\Override]
     public function decide(array $questions): array
     {
-        return $this->evaluate(array_map(static function (ZitadelQuestion $q): ZitadelEvaluation {
+        return $this->ask('execute_all', array_map(static function (ZitadelQuestion $q): ZitadelEvaluation {
             if (!$q->subject instanceof ZitadelAction || $q->object === null) {
                 throw new ZitadelConfigInvalidException('decider', 'answers only actions on objects');
             }
@@ -73,10 +73,23 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
     }
 
     /**
+     * Answers questions that all must be allowed, as the MCP gate asks them: the decision point can
+     * stop at the first no, and the questions after it are not allowed.
+     *
      * @param list<ZitadelEvaluation> $evaluations
      * @return list<ZitadelAnswer> one for each question, in the same order
      */
+    #[\Override]
     public function evaluate(array $evaluations): array
+    {
+        return $this->ask('deny_on_first_deny', $evaluations);
+    }
+
+    /**
+     * @param list<ZitadelEvaluation> $evaluations
+     * @return list<ZitadelAnswer>
+     */
+    private function ask(string $semantic, array $evaluations): array
     {
         if ($evaluations === []) {
             return [];
@@ -89,15 +102,18 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
         if (count($wire) > 1 && $all !== null) {
             [$status, $answer] = $this->post($all, [
                 'evaluations' => $wire,
-                'options' => ['evaluations_semantic' => 'execute_all'],
+                'options' => ['evaluations_semantic' => $semantic],
             ]);
             if ($status === 200) {
                 $list = $answer['evaluations'] ?? null;
-                if (!is_array($list) || count($list) !== count($wire)) {
+                $answers = is_array($list) ? array_map($this->answer(...), array_values($list)) : [];
+                $stopped = $semantic === 'deny_on_first_deny'
+                    && count($answers) < count($wire) && array_last($answers)?->allowed === false;
+                if (count($answers) !== count($wire) && !$stopped) {
                     throw new ZitadelServerRefusedException('The decision point sent the wrong number of answers.');
                 }
 
-                return array_map($this->answer(...), array_values($list));
+                return [...$answers, ...array_fill(0, count($wire) - count($answers), new ZitadelAnswer(false))];
             }
             if ($status !== 404) {
                 throw new ZitadelServerRefusedException('The decision point refused the questions.');

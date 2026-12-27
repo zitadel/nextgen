@@ -161,6 +161,16 @@ describe("ZitadelAuthZenDecider with several questions", () => {
     expect(body().options).toEqual({ evaluations_semantic: "deny_on_first_deny" });
   });
 
+  // OpenFGA answers only the questions up to the first no.
+  it("reads a yes and then a no as a refusal of the rest", async () => {
+    const { decider } = setup({ evaluations: [{ decision: true }, { decision: false }] });
+    await expect(decider.evaluate([...two, question])).resolves.toEqual([
+      { allowed: true },
+      { allowed: false },
+      { allowed: false },
+    ]);
+  });
+
   it("asks one by one where the server has no plural address", async () => {
     const { decider, fetch } = setup({});
     fetch

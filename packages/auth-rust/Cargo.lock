@@ -4222,6 +4222,8 @@ dependencies = [
  "axum",
  "http 1.6.0",
  "rmcp",
+ "schemars 1.2.3",
+ "serde",
  "tokio",
  "tower-layer",
  "zitadel-auth",

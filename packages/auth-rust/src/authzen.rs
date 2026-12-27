@@ -551,4 +551,52 @@ mod tests {
             assert_eq!(configuration_url(identifier).unwrap().as_str(), expected);
         }
     }
+
+    /// OpenFGA answers `deny_on_first_deny` with only the entries up to the first no.
+    #[cfg(feature = "tokio")]
+    #[tokio::test]
+    async fn an_answer_that_stops_at_the_first_no_is_a_refusal() {
+        use crate::credential::ZitadelAccessToken;
+        use crate::testkit::{ZitadelFixedClock, ZitadelScriptedTransport, services};
+
+        struct Fixed;
+        #[async_trait]
+        impl ZitadelTokenSource for Fixed {
+            async fn token(&self) -> Result<ZitadelAccessToken> {
+                Ok(ZitadelAccessToken::new("t"))
+            }
+        }
+        let transport = ZitadelScriptedTransport::default();
+        transport.answer(
+            200,
+            &json!({"evaluations": [{"decision": true}, {"decision": false}]}),
+        );
+        let decider = ZitadelAuthZenDecider {
+            issuer: "https://issuer.test".to_owned(),
+            services: services(transport, ZitadelFixedClock::at(1000)),
+            token_source: Arc::new(Fixed),
+            endpoint: Some(Url::parse("https://pdp.test").unwrap()),
+            discovered: Arc::default(),
+            max_evaluations: 20,
+            id_encoding: ZitadelIdEncoding::None,
+        };
+        let entity = ZitadelEntity {
+            kind: "list".to_owned(),
+            id: "1".to_owned(),
+        };
+        let question = ZitadelEvaluation {
+            subject: entity.clone(),
+            action: "read".to_owned(),
+            resource: entity,
+            context: Map::new(),
+        };
+
+        let answers = decider
+            .ask_evaluations(&[question.clone(), question.clone(), question], true)
+            .await
+            .unwrap();
+
+        let allowed: Vec<_> = answers.iter().map(|a| a.allowed).collect();
+        assert_eq!(allowed, [true, false, false]);
+    }
 }

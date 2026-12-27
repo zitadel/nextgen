@@ -1,13 +1,14 @@
-# mcp example
+# mcp
 
-An MCP server with one tool that needs the role `admin`.
+The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The [demo](../../../auth-testdata/demo/README.md) has the commands.
 
-Copy `.env.example` to `.env` and fill in the values. Then run `npm install` and `npm start`.
+To start this server, run `pnpm install` and `pnpm turbo run build --filter=@zitadel/auth` in the repository. Then run `pnpm start` in this folder, with the variables of `.env.example` in the terminal or in `.env`.
 
-## Try it without a ZITADEL server
+| Tool | Who can call it |
+|---|---|
+| `whoami` | Every logged-in user |
+| `list_todos` | A token with the scope `todos:read` |
+| `add_todo` | An editor of the list |
+| `delete_todo` | An owner of the list |
 
-The package is not on npm yet. Run `pnpm build && pnpm pack` in `packages/auth-node`, then run `npm install ../../zitadel-auth-*.tgz` in this folder.
-
-Run `node src/fake-login.ts` in a second terminal and keep it open. Copy the two printed variables to `.env`, then run `npm start`.
-
-Set `ZITADEL_CLIENT_SECRET` to any text. Then point an MCP client at `http://localhost:3000/mcp`. Listing tools needs no token.
+The gate asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.

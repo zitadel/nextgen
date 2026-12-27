@@ -1,3 +1,3 @@
 export default {
-  ignore: ["knip.config.js", "examples/**", "test/types/*.test-d.ts"],
+  ignore: ["knip.config.js", "test/types/*.test-d.ts"],
 };

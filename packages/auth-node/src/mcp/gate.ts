@@ -405,9 +405,7 @@ export class ZitadelMcpGate {
           throw error;
         }
         return error.temporary
-          ? this.#response(
-              refuse(503, error.code, { headers: { "retry-after": "1" }, problemDetails: true }),
-            )
+          ? this.#response(refuse(503, error.code, { headers: { "retry-after": "1" } }))
           : this.#refuse(401, error.code, { error: "invalid_token" });
       }
     }
@@ -549,7 +547,8 @@ export class ZitadelMcpGate {
       status === 401 || values !== undefined
         ? new ZitadelChallenge({ ...values, resourceMetadata: this.#metadataUrl })
         : undefined;
-    return this.#response(refuse(status, code, { challenge, problemDetails: true }));
+    // Only a broken rule has a body, the fault is in the server.
+    return this.#response(refuse(status, code, { challenge, problemDetails: status === 500 }));
   }
 
   /**
@@ -628,12 +627,7 @@ export class ZitadelMcpGate {
       warn(error);
       return ZitadelAuthError.is(error, "config_invalid")
         ? this.#refuse(500, "config_invalid")
-        : this.#response(
-            refuse(503, "server_unavailable", {
-              headers: { "retry-after": "1" },
-              problemDetails: true,
-            }),
-          );
+        : this.#response(refuse(503, "server_unavailable", { headers: { "retry-after": "1" } }));
     }
     for (const access of entries) {
       const refused = this.#apply(access, principal, record(params.arguments), named.list);

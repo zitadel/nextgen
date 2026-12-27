@@ -31,6 +31,18 @@ final class ZitadelAuthZenDeciderTest extends AuthTestCase
         self::assertStringContainsString('"id":"a%3Ab"', (string) $sent->getBody());
     }
 
+    public function testTakesAShortListThatEndsWithARefusal(): void
+    {
+        $this->issuer->answer('/token', ['access_token' => 'svc', 'token_type' => 'Bearer']);
+        $this->issuer->answer('/access/v1/evaluations', ['evaluations' => [['decision' => true], ['decision' => false]]]);
+        $decider = new ZitadelAuthZenDecider($this->auth(), self::PDP);
+
+        $answers = $decider->evaluate([$this->question('1'), $this->question('2'), $this->question('3')]);
+
+        self::assertSame([true, false, false], array_column($answers, 'allowed'));
+        self::assertStringContainsString('"deny_on_first_deny"', (string) array_last($this->issuer->requests)?->getBody());
+    }
+
     public function testRefusesAShortListOfAnswers(): void
     {
         $this->issuer->answer('/token', ['access_token' => 'svc', 'token_type' => 'Bearer']);

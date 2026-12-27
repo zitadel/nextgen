@@ -1,6 +1,8 @@
 packages:
   - "apps/*"
   - "packages/*"
+  # The examples of @zitadel/auth, so that they run from a checkout.
+  - "packages/auth-node/examples/*"
   - "e2e"
   # The SDK conformance lane: its shared suite and one fixture app per SDK
   # (conformance/README.md).

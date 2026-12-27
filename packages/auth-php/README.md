@@ -307,7 +307,7 @@ function adminRequest(ZitadelFakeIssuer $issuer): ServerRequestInterface
 | --- | --- | --- |
 | [web](examples/web/README.md) | Login, profile, admin page, logout | `php -S localhost:3000 -t public public/index.php` |
 | [api](examples/api/README.md) | An API with a scope and a role | `php -S localhost:3001 -t public public/index.php` |
-| [mcp](examples/mcp/README.md) | An MCP server with three tools | `php -S localhost:3002 -t public public/index.php` |
+| [mcp](examples/mcp/README.md) | The to-do demo: an MCP server with AuthZEN decisions | `php -S localhost:3002 public/index.php` |
 
 In each folder, run `composer install`, copy `.env.example` to `.env`, fill it in and load it into the environment.
 

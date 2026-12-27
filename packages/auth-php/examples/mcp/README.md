@@ -1,23 +1,42 @@
-# MCP example
+# mcp
 
-An MCP server with three tools: `whoami` needs a login, `list_todos` needs the scope `todos:read`, and `delete_todo` needs the scope `todos:delete`.
+The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The [demo](../../../auth-testdata/demo/README.md) describes the users and the data.
 
-## ZITADEL
+| Tool | Who can call it |
+|---|---|
+| `whoami` | Every logged-in user |
+| `list_todos` | A token with the scope `todos:read` |
+| `add_todo` | An editor of the list |
+| `delete_todo` | An owner of the list |
 
-Create an application of the type API with a client secret, so that the server can ask about opaque tokens. Set `ZITADEL_PROJECT_ID` to the ID of the project, because ZITADEL v4 puts it into `aud`. The gate logs a warning for this shared audience.
+The gate asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.
+
+The to-dos are in a file in the temporary folder, because PHP forgets everything between two requests. Each new server process starts with the start data.
 
 ## Run
 
+You need Docker, Python 3, PHP 8.5 and Composer. Run these commands in this folder:
+
 ```sh
 composer install
-cp .env.example .env
+docker compose -f ../../../auth-testdata/demo/compose.yaml up -d --wait
+export AUTHZEN_ENDPOINT="$(docker compose -f ../../../auth-testdata/demo/compose.yaml run --rm -T seed)"
+export ZITADEL_ISSUER=http://localhost:8080/zitadel
+export ZITADEL_CLIENT_ID=todo-server
+export ZITADEL_CLIENT_SECRET=demo-secret
+php -S localhost:3002 public/index.php
 ```
 
-Fill in `.env`. `ZITADEL_RESOURCE_URL` is `http://localhost:3002/mcp`.
+These values work only with the mock. The file `.env.example` names the variables. PHP does not read `.env` itself.
+
+In a second terminal, run the scenario:
 
 ```sh
-set -a && . ./.env && set +a
-php -S localhost:3002 -t public public/index.php
+python3 ../../../auth-testdata/demo/todo.py
 ```
 
-Connect an MCP client to `http://localhost:3002/mcp`. The discovery document is at `http://localhost:3002/.well-known/oauth-protected-resource/mcp`.
+To stop, press Ctrl+C in the server terminal. Then run this command:
+
+```sh
+docker compose -f ../../../auth-testdata/demo/compose.yaml down
+```

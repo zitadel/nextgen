@@ -10,7 +10,10 @@ parameters:
         - src
         - tests
         - spec
-        - examples
+        # Only the code of each example: an installed example links back to this package.
+        - examples/api/public
+        - examples/mcp/public
+        - examples/web/public
     excludePaths:
         # These files are wrong on purpose. tests/Types/TypesTest.php checks them.
         - tests/Types/AccessTokenIsNotIdToken.php
