@@ -10,7 +10,8 @@ use Zitadel\Auth\Port\ZitadelServices;
  * Bounds the MCP sessions that were opened without a token. One record in the shared cache holds
  * them, and it changes under the lock, so the bound holds across the workers that share both.
  *
- * A session stops to count when it gets an owner, when it ends, and after it was idle.
+ * A session stops to count when it gets an owner, when it ends, and after it was idle. When there
+ * is no room for one more, the one that was used longest ago gives way.
  *
  * @internal
  */
@@ -30,29 +31,45 @@ final readonly class AnonymousSessions
         $this->name = 'zitadel:mcp:anonymous:' . hash('sha256', $resource);
     }
 
-    /** Takes room for one more session. Null means that there is none. */
-    public function reserve(): ?string
+    /**
+     * Takes room for one more session. When there is none, the session that was used longest ago
+     * is dropped, and the caller ends it in the server.
+     *
+     * @return array{?string, ?string} the reservation and the ID of the dropped session; no
+     *                                 reservation when all the room is taken by sessions that open
+     */
+    public function reserve(): array
     {
         $id = 'p' . bin2hex(new \Random\Randomizer($this->services->random)->getBytes(16));
-
-        return $this->change(function (array $open) use ($id): array {
+        $dropped = null;
+        $reservation = $this->change(function (array $open) use ($id, &$dropped): array {
             if (count($open) >= self::LIMIT) {
                 $open = $this->pruned($open);
             }
             if (count($open) >= self::LIMIT) {
-                return [null, $open];
+                [$dropped, $open] = $this->evicted($open);
+                if ($dropped === null) {
+                    return [null, $open];
+                }
             }
             $open[$id] = $this->now() + self::PENDING_SECONDS;
 
             return [$id, $open];
         });
+
+        return [$reservation, $dropped];
     }
 
-    /** Gives the room of a reservation to the session that was opened, or frees it. */
-    public function settle(string $reservation, ?string $session): void
+    /**
+     * Gives the room of a reservation to the session that was opened, or frees it.
+     *
+     * @param string $raw the session ID of the server, to end the session when it is dropped
+     */
+    public function settle(string $reservation, ?string $session, string $raw = ''): void
     {
         if ($session !== null) {
             $this->used($session);
+            $this->services->cache->put(self::raw(self::id($session)), $raw, self::RECORD_SECONDS);
         }
         $session = $session === null ? null : self::id($session);
         $this->change(function (array $open) use ($reservation, $session): array {
@@ -67,7 +84,7 @@ final readonly class AnonymousSessions
 
     public function used(string $session): void
     {
-        $this->services->cache->put(self::live(self::id($session)), '1', self::IDLE_SECONDS);
+        $this->services->cache->put(self::live(self::id($session)), (string) $this->now(), self::IDLE_SECONDS);
     }
 
     /** Forgets a session that got an owner or ended. */
@@ -112,6 +129,38 @@ final readonly class AnonymousSessions
         }
 
         return $open;
+    }
+
+    /**
+     * Drops the session that was used longest ago. A use is not written into the record, so the
+     * oldest entry is moved when it was used since, and the next oldest is looked at.
+     *
+     * @param array<string, int> $open
+     * @return array{?string, array<string, int>} the ID that the server knows the session by
+     */
+    private function evicted(array $open): array
+    {
+        // A reservation is a session that opens right now.
+        $sessions = array_filter($open, static fn(string $id): bool => !str_starts_with($id, 'p'), ARRAY_FILTER_USE_KEY);
+        while ($sessions !== []) {
+            asort($sessions);
+            $id = array_key_first($sessions);
+            $used = (int) $this->services->cache->get(self::live($id)) + self::IDLE_SECONDS;
+            if ($used > $sessions[$id]) {
+                $sessions[$id] = $open[$id] = $used;
+                continue;
+            }
+            unset($open[$id]);
+
+            return [$this->services->cache->get(self::raw($id)) ?? '', $open];
+        }
+
+        return [null, $open];
+    }
+
+    private static function raw(string $id): string
+    {
+        return 'zitadel:mcp:opened:' . $id;
     }
 
     /** @param \Closure(array<string, int>): array{?string, array<string, int>} $change */

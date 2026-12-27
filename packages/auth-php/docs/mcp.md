@@ -140,7 +140,7 @@ Unless an entry is visible to everyone, a list holds only what the caller can ca
 - A role rule needs an active team in the token. ZITADEL v4 sends it when the `urn:zitadel:iam:user:resourceowner` scope is requested.
 - `subscriptions/listen` can name 19 resources at most.
 - A session that a token opened stays with that caller. Another caller gets 404.
-- At most 1000 sessions that were opened without a token exist at one time. The next one gets 429. A session stops to count when a caller with a token claims it, when it ends, and after 30 minutes without use. The count is in the `cache` and changes under the `locker` of the library. The default locker covers one host, so give a shared one for several hosts.
+- At most 1000 sessions that were opened without a token exist at one time. The next one closes the one that was used longest ago, which then gets 404. When all of them are still opening, the next one gets 429. A session stops to count when a caller with a token claims it, when it ends, and after 30 minutes without use. The count is in the `cache` and changes under the `locker` of the library. The default locker covers one host, so give a shared one for several hosts.
 - The gate reads a list to its end and answers one page without a cursor. A list of more than 100 pages of your server is refused.
 - A resource address is looked up as the server does it. An address with control characters gets 403. A resource template gets 403 for an address that a handler can read as another one, such as with dot segments or needless encoding, and for another spelling of a single resource.
 - A method that the gate does not know, and that names an entry, gets 403.
@@ -277,6 +277,12 @@ function finish(ZitadelMcpClient $client, ServerRequestInterface $request, strin
 ```
 
 `connectService()` gives a client with a token without a user, for a job.
+
+### Scopes that a server asks for
+
+The MCP server names the scopes that the client asks the login server for, in its discovery document and in a challenge. By default the client takes no reserved scope from a server: `urn:zitadel:` scopes give access to Zitadel or to another project, and `team:` and `idp:` scopes choose the team and the login. The argument `serverScopes: [new ZitadelScope('orders:read')]` limits a server to the listed scopes, and a listed reserved scope is then taken too. The argument `scopes` adds scopes of your own.
+
+The client does not check the audience of the token that it receives. A Zitadel token can name the project and other clients of it as audiences, so such a check would refuse normal tokens. Use `allowedIssuers` to limit the login servers.
 
 ### The client ID
 

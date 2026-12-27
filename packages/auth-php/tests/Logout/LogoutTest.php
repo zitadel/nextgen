@@ -33,6 +33,7 @@ use Zitadel\Auth\Port\ZitadelMemoryCache;
 use Zitadel\Auth\Port\ZitadelServices;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelMemoryStore;
+use Zitadel\Auth\Session\ZitadelSessionIndexInterface;
 use Zitadel\Auth\Session\ZitadelStoredSession;
 use Zitadel\Auth\Session\ZitadelUserSessionRecord;
 use Zitadel\Auth\Testkit\ZitadelFixedClock;
@@ -230,6 +231,75 @@ final class LogoutTest extends AuthTestCase
             $receiver->receive($message);
 
             self::assertSame(400, $receiver->receive($message)->getStatusCode());
+        }];
+        yield 'a message is accepted only once, also with a long life' => [static function (self $t): void {
+            $receiver = $t->receiver();
+            $message = $t->message(['exp' => $t->clock->now()->getTimestamp() + 3 * 86_400]);
+            self::assertSame(200, $receiver->receive($message)->getStatusCode());
+            $t->clock->advance(2 * 86_400);
+
+            self::assertSame(400, $receiver->receive($message)->getStatusCode());
+        }];
+        yield 'a store that fails gives 503 and the message counts later' => [static function (self $t): void {
+            $receiver = $t->receiver();
+            $failing = new ZitadelBackChannelReceiver(
+                $t->auth()->services,
+                new ZitadelKeySet(new ZitadelDiscovery($t->issuer->issuer, $t->http(), $t->cache), $t->http(), $t->cache),
+                new class implements ZitadelSessionIndexInterface {
+                    #[\Override]
+                    public function deleteByUser(ZitadelUserId $id): void
+                    {
+                        throw new \RuntimeException('down');
+                    }
+
+                    #[\Override]
+                    public function deleteByServerSession(ZitadelServerSessionId $id): void
+                    {
+                        throw new \RuntimeException('down');
+                    }
+                },
+                $t->issuer->issuer,
+                new ZitadelClientId(self::CLIENT),
+                ZitadelStandardAlgorithms::all(),
+            );
+            $message = $t->message([]);
+
+            self::assertSame(503, $failing->receive($message)->getStatusCode());
+            self::assertSame(200, $receiver->receive($message)->getStatusCode());
+        }];
+        yield 'of two deliveries at one time, one is accepted' => [static function (self $t): void {
+            $message = $t->message([]);
+            $index = new class implements ZitadelSessionIndexInterface {
+                /** @var (\Closure(): int)|null */
+                public ?\Closure $meanwhile = null;
+
+                public ?int $second = null;
+
+                #[\Override]
+                public function deleteByUser(ZitadelUserId $id): void {}
+
+                #[\Override]
+                public function deleteByServerSession(ZitadelServerSessionId $id): void
+                {
+                    $again = $this->meanwhile;
+                    $this->meanwhile = null;
+                    if ($again !== null) {
+                        $this->second = $again();
+                    }
+                }
+            };
+            $receiver = new ZitadelBackChannelReceiver(
+                $t->auth()->services,
+                new ZitadelKeySet(new ZitadelDiscovery($t->issuer->issuer, $t->http(), $t->cache), $t->http(), $t->cache),
+                $index,
+                $t->issuer->issuer,
+                new ZitadelClientId(self::CLIENT),
+                ZitadelStandardAlgorithms::all(),
+            );
+            $index->meanwhile = static fn(): int => $receiver->receive($message)->getStatusCode();
+
+            self::assertSame(400, $receiver->receive($message)->getStatusCode());
+            self::assertSame(200, $index->second);
         }];
         yield 'only a POST' => [static function (self $t): void {
             self::assertSame(405, $t->receiver()->receive($t->request())->getStatusCode());

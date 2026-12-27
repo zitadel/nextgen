@@ -236,6 +236,20 @@ final class LoginTest extends AuthTestCase
                 }
             }
         }];
+        yield 'a failed code exchange leaves only a short replay entry' => [static function (self $t): void {
+            [$auth, $redirect, $state] = $t->attemptLogin();
+            $callback = $t->request($redirect->cookies, ['code' => 'c', 'state' => $state]);
+            $t->issuer->answer('/token', ['error' => 'invalid_grant'], 400);
+            try {
+                $auth->login->finish($callback);
+                self::fail('The callback was accepted.');
+            } catch (ZitadelAuthException) {
+            }
+            $key = 'zitadel:attempt:' . rtrim(strtr(base64_encode(hash('sha256', $state, true)), '+/', '-_'), '=');
+            self::assertNotNull($t->cache->get($key));
+            $t->clock->advance(1);
+            self::assertNull($t->cache->get($key));
+        }];
         yield 'an ID token with another nonce' => [static function (self $t): void {
             $t->expectException(ZitadelTokenInvalidException::class);
             $t->logIn($t->auth(), ['nonce' => 'other']);

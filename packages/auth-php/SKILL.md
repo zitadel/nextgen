@@ -115,6 +115,8 @@ function adminWithRecentMfa(ZitadelAuth $auth, ServerRequestInterface $request, 
 }
 ```
 
+A guard refuses a write with a session cookie from another origin with 403, so call such a route with a token.
+
 Details: [guards](docs/guards.md).
 
 ## Protect an API

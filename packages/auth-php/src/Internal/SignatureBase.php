@@ -13,9 +13,11 @@ use Psr\Http\Message\RequestInterface;
  */
 final readonly class SignatureBase
 {
+    private const int MAX_BYTES = 65_536;
+
     /**
      * @param list<string> $names the covered components
-     * @return string|null null when a component is unknown or missing
+     * @return string|null null when a component is unknown or missing, or the data is too long
      */
     public static function build(RequestInterface $request, array $names, string $parameters): ?string
     {
@@ -31,13 +33,13 @@ final readonly class SignatureBase
                     => implode(', ', array_map(trim(...), $request->getHeader($name))),
                 default => null,
             };
-            if ($value === null) {
+            if ($value === null || strlen($base) + strlen($value) > self::MAX_BYTES) {
                 return null;
             }
             $base .= '"' . $name . '": ' . $value . "\n";
         }
 
-        return $base . '"@signature-params": ' . $parameters;
+        return strlen($base) + strlen($parameters) > self::MAX_BYTES ? null : $base . '"@signature-params": ' . $parameters;
     }
 
     /** The `Content-Digest` of RFC 9530. */

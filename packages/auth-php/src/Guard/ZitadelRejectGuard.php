@@ -18,6 +18,7 @@ use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Internal\Binding;
+use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelSessions;
@@ -32,7 +33,8 @@ final readonly class ZitadelRejectGuard implements ZitadelGuardInterface
     /**
      * @param list<ZitadelPrincipalKind> $callers
      * @param ZitadelExpectation|null $expectation what an access token must hold; needed for services
-     * @param ZitadelSessions|null $sessions loads the session when no middleware did
+     * @param ZitadelSessions|null $sessions loads the session when no middleware did; null for a
+     *                                       guard that takes tokens only
      * @param ZitadelResourceUrl|null $address the public address of the API; needed for proofs
      * @param list<ZitadelProofCheckerInterface> $proofs checkers of the proofs of a token
      */
@@ -67,12 +69,16 @@ final readonly class ZitadelRejectGuard implements ZitadelGuardInterface
                     return $result;
                 }
             }
-            $session = $request->getAttribute(ZitadelUserSession::class);
-            if (!$session instanceof ZitadelUserSession && $this->sessions !== null) {
-                [$session, $cookies] = $this->sessions->fresh($request);
-            }
-            if ($session instanceof ZitadelUserSession) {
-                return $this->pass($session->principal($this->dialect), $session, $cookies);
+            if ($this->sessions !== null) {
+                $session = $request->getAttribute(ZitadelUserSession::class);
+                if (!$session instanceof ZitadelUserSession) {
+                    [$session, $cookies] = $this->sessions->fresh($request);
+                }
+                if ($session instanceof ZitadelUserSession) {
+                    $principal = $session->principal($this->dialect);
+
+                    return CrossSite::refusal($request, $cookies) ?? $this->pass($principal, $session, $cookies);
+                }
             }
         } catch (ZitadelTemporaryException $e) {
             return new ZitadelRefuse(503, $e->errorCode, headers: ['Retry-After' => '5'], previous: $e);
@@ -123,7 +129,7 @@ final readonly class ZitadelRejectGuard implements ZitadelGuardInterface
     ): ZitadelProceed|ZitadelRefuse {
         return in_array($principal->kind, $this->callers, true)
             ? new ZitadelProceed($principal, $session, $cookies, $headers)
-            : new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, headers: $headers);
+            : new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, headers: $headers, cookies: $cookies);
     }
 
     /**

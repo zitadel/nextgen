@@ -77,6 +77,38 @@ final class KeysetTest extends AuthTestCase
 
             self::assertSame($id?->value, $keys->key($id)->keyId?->value);
         }];
+        yield 'a failed fetch keeps the limit and says so' => [static function (self $t): void {
+            $keys = $t->keys();
+            $id = $t->issuer->signer->publicKey()->keyId;
+            $t->issuer->answer('/keys', ['keys' => [$t->issuer->signer->publicKey()->toJwk()]]);
+            $keys->key($id);
+            $t->issuer->answer('/keys', [], 404);
+            $before = $t->fetches();
+            for ($i = 0; $i < 3; $i++) {
+                try {
+                    $keys->key(new ZitadelKeyId('unknown'));
+                    self::fail('An unknown key was found.');
+                } catch (ZitadelServerUnavailableException) {
+                }
+            }
+
+            self::assertSame($before + 1, $t->fetches());
+        }];
+        yield 'a failed refresh is tried again after 30 seconds' => [static function (self $t): void {
+            $keys = $t->keys();
+            $id = $t->issuer->signer->publicKey()->keyId;
+            $t->issuer->answer('/keys', ['keys' => [$t->issuer->signer->publicKey()->toJwk()]]);
+            $keys->key($id);
+            $t->clock->advance(660);
+            $t->issuer->answer('/keys', [], 500);
+            $keys->key($id);
+            $before = $t->fetches();
+            $keys->key($id);
+            self::assertSame($before, $t->fetches());
+            $t->clock->advance(31);
+            $keys->key($id);
+            self::assertSame($before + 1, $t->fetches());
+        }];
         yield 'refuses a key that the server withdrew' => [static function (self $t): void {
             $keys = $t->keys();
             $id = $t->issuer->signer->publicKey()->keyId;

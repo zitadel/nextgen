@@ -78,7 +78,7 @@ Route::get('/account', AccountController::class)->middleware(ZitadelRequire::log
 Route::get('/admin', AdminController::class)->middleware(ZitadelRequire::role('admin', team: 'acme'));
 ```
 
-`login()` sends a GET or HEAD request to the login and answers 401 to everything else. `stepUp()` sends a GET or HEAD request of a session to a new login. `role()`, `scope()`, `can()`, `stepUp()` and `noActor()` judge the caller of the session, or of an earlier guard, and answer 401 without one. `reject()` never starts a login. `guard('name')` runs a `ZitadelGuardInterface` of the container, such as your own guard or a protected API:
+`login()` sends a GET or HEAD request to the login and answers 401 to everything else. `stepUp()` sends a GET or HEAD request of a session to a new login. `role()`, `scope()`, `can()`, `stepUp()` and `noActor()` judge the caller of the session, or of an earlier guard, and answer 401 without one. `reject()` never starts a login. A write with a session cookie from another origin gets 403, and 401 with `auth:zitadel`. `guard('name')` runs a `ZitadelGuardInterface` of the container, such as your own guard or a protected API:
 
 ```php
 $this->app->bind('orders-api', fn () => app(ZitadelAuth::class)

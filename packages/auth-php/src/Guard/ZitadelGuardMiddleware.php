@@ -38,7 +38,9 @@ final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
             return $result->toResponse($this->http->responseFactory, $this->http->streamFactory);
         }
         if ($result->principal !== null) {
-            $request = $request->withAttribute(ZitadelPrincipal::class, $result->principal);
+            // A caller of a token is not the user of a session cookie.
+            $request = $request->withAttribute(ZitadelPrincipal::class, $result->principal)
+                ->withoutAttribute(ZitadelUserSession::class);
         }
         if ($result->session !== null) {
             $request = $request->withAttribute(ZitadelUserSession::class, $result->session);

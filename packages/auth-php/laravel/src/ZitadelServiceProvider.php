@@ -49,6 +49,7 @@ use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Jose\ZitadelDecrypterInterface;
 use Zitadel\Auth\Laravel\Auth\ZitadelSessionGuard;
 use Zitadel\Auth\Laravel\Auth\ZitadelUser;
@@ -247,27 +248,37 @@ final class ZitadelServiceProvider extends ServiceProvider
             });
         }
         // A controller can ask for the caller; it is null when there is none.
-        $this->app->bind(ZitadelUserSession::class, static function (): ?ZitadelUserSession {
-            $session = request()->attributes->get(ZitadelUserSession::class);
-
-            return $session instanceof ZitadelUserSession ? $session : null;
-        });
+        $this->app->bind(ZitadelUserSession::class, static fn(Application $app): ?ZitadelUserSession => self::session($app));
         $this->app->bind(ZitadelPrincipal::class, static fn(Application $app): ?ZitadelPrincipal => self::caller($app));
+    }
+
+    /** The session of the request. As with `auth:zitadel`, none for a write from another origin. */
+    private static function session(Application $app): ?ZitadelUserSession
+    {
+        $request = $app->make(Request::class);
+        $session = $request->attributes->get(ZitadelUserSession::class);
+        if (!$session instanceof ZitadelUserSession) {
+            return null;
+        }
+
+        return CrossSite::writes($app->make(ZitadelRequestAdapter::class)->toPsr($request)) ? null : $session;
     }
 
     /** Who sent the request: the principal of a guard, or else the user of the session. */
     private static function caller(Application $app): ?ZitadelPrincipal
     {
         $attributes = $app->make(Request::class)->attributes;
+        $session = self::session($app);
+        // A session does not speak for that write, whoever put the principal there.
+        if ($session === null && $attributes->get(ZitadelUserSession::class) instanceof ZitadelUserSession) {
+            return null;
+        }
         $principal = $attributes->get(ZitadelPrincipal::class);
         if ($principal instanceof ZitadelPrincipal) {
             return $principal;
         }
-        $session = $attributes->get(ZitadelUserSession::class);
 
-        return $session instanceof ZitadelUserSession
-            ? $session->principal($app->make(ZitadelAuth::class)->options->dialect)
-            : null;
+        return $session?->principal($app->make(ZitadelAuth::class)->options->dialect);
     }
 
     /** `zitadel.resource.<name>` in the container, for each entry of `zitadel.resources`. */

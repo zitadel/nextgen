@@ -74,7 +74,8 @@ final class Binding
 
     /**
      * The request as sent to the public address of the API, so that no checker reads it from the
-     * Host header. The header itself stays.
+     * Host header. The header is set to the public host too, without a default port, which is
+     * what a client signs.
      */
     public static function public(ServerRequestInterface $request, ZitadelResourceUrl $address): ServerRequestInterface
     {
@@ -85,7 +86,6 @@ final class Binding
                 ->withScheme((string) $public->getScheme())
                 ->withHost((string) $public->getHost())
                 ->withPort($public->getPort()),
-            true,
         );
     }
 

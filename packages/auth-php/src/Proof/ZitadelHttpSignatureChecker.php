@@ -22,6 +22,9 @@ use Zitadel\Auth\Jose\ZitadelThumbprint;
  */
 final readonly class ZitadelHttpSignatureChecker implements ZitadelProofCheckerInterface
 {
+    /** An attacker writes the list, and the data is built before the signature is checked. */
+    private const int MAX_COMPONENTS = 32;
+
     private int $maxAgeSeconds;
 
     /**
@@ -59,6 +62,10 @@ final readonly class ZitadelHttpSignatureChecker implements ZitadelProofCheckerI
             throw $invalid;
         }
         preg_match_all('/"([^"]+)"/', $input[2], $names);
+        // A header is named without regard to case, so each name is taken once.
+        if (count($names[1]) > self::MAX_COMPONENTS || count(array_unique(array_map(strtolower(...), $names[1]))) !== count($names[1])) {
+            throw $invalid;
+        }
         preg_match_all('/;([a-z]+)=(?:"([^"]*)"|(\d+))/', $input[3], $matches, PREG_SET_ORDER);
         $parameters = [];
         foreach ($matches as $match) {

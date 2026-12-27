@@ -113,6 +113,11 @@ final class MiddlewareTest extends AuthTestCase
         yield 'GET /other' => [static function (self $t): void {
             self::assertSame(404, $t->auth()->routes()->handle($t->request(method: 'GET', path: '/other'))->getStatusCode());
         }];
+        yield 'the login refuses a resource that is no address' => [static function (self $t): void {
+            $request = $t->request(query: ['resource' => 'nonsense'], path: '/auth/login');
+
+            self::assertSame(400, $t->auth()->routes()->handle($request)->getStatusCode());
+        }];
         yield 'the login takes a resource' => [static function (self $t): void {
             $request = $t->request(query: ['resource' => 'https://pay.test'], path: '/auth/login');
 

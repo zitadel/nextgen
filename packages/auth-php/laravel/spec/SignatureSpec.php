@@ -34,7 +34,7 @@ function zitadelSignedApi(): SpecFixture
 function zitadelSignature(SpecFixture $fixture, string $body): array
 {
     $signed = new ZitadelHttpSignatureSender(SpecSignatures::signer(), 'agent')
-        ->prove(new Request('POST', ZITADEL_SIGNED, [], $body), new ZitadelAccessToken($fixture->accessToken()));
+        ->prove(new Request('POST', SpecFixture::API . '/signed?b=2&a=1', [], $body), new ZitadelAccessToken($fixture->accessToken()));
     $server = ['CONTENT_TYPE' => 'application/json'];
     foreach (['Authorization', 'Content-Digest', 'Signature-Input', 'Signature'] as $name) {
         $server['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $signed->getHeaderLine($name);

@@ -156,7 +156,7 @@ function webhook(ZitadelAuth $auth, ZitadelSecret $signingKey, ServerRequestInte
 
 It throws `ZitadelWebhookInvalidException` for a wrong signature, time or body.
 
-ZITADEL v4 Actions can send the body encrypted (RFC 7516). Give the verifier a `decrypter` and the keys of the issuer. `ZitadelPemDecrypter` accepts `RSA-OAEP-256` and `ECDH-ES+A256KW` with `A256GCM`. The verifier then checks the signed token inside and returns its claims. To keep the private key in a key service, implement `ZitadelDecrypterInterface`, and test it with `ZitadelDecrypterContract`.
+ZITADEL v4 Actions can send the body encrypted (RFC 7516). Give the verifier a `decrypter` and the keys of the issuer. `ZitadelPemDecrypter` accepts `RSA-OAEP-256` and `ECDH-ES+A256KW` with `A256GCM`. The verifier then checks the signed token inside and returns its claims. It refuses a body that is not encrypted. To keep the private key in a key service, implement `ZitadelDecrypterInterface`, and test it with `ZitadelDecrypterContract`.
 
 ```php
 use Zitadel\Auth\Jose\ZitadelPemDecrypter;

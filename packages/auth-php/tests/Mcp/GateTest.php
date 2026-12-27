@@ -328,29 +328,20 @@ final class GateTest extends McpTestCase
         $registry = $this->catalog();
         $gate = new ZitadelMcpGate($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
         $server = $this->server($registry);
-        $opened = [];
-        do {
-            $response = $this->exchange($server, $gate, null, self::initialize());
-            $opened[] = $response->getHeaderLine('Mcp-Session-Id');
-        } while ($response->getStatusCode() === 200 && count($opened) <= 1100);
-
-        self::assertSame(429, $response->getStatusCode());
-        self::assertCount(1001, $opened);
-        self::assertSame(200, $this->exchange($server, $gate, $this->bearer(), self::initialize())->getStatusCode(), 'a caller with a token');
-        // A session that gets an owner or ends makes room, also for one worker after another.
         $list = self::rpc('tools/list');
-        self::assertSame(200, $this->exchange($server, $gate, $this->bearer(), $list, ['Mcp-Session-Id' => $opened[0]])->getStatusCode());
-        self::assertSame(200, $this->exchange($server, $gate, null, self::initialize())->getStatusCode());
-        self::assertSame(429, $this->exchange($server, $gate, null, self::initialize())->getStatusCode());
-        self::assertSame(200, $this->exchange($server, $gate, null, null, ['Mcp-Session-Id' => $opened[1]], 'DELETE')->getStatusCode());
+        $opened = [];
+        for ($i = 0; $i < 1000; $i++) {
+            $opened[] = $this->exchange($server, $gate, null, self::initialize())->getHeaderLine('Mcp-Session-Id');
+        }
+        $this->clock->advance(10);
+        self::assertSame(200, $this->exchange($server, $gate, null, $list, ['Mcp-Session-Id' => $opened[0]])->getStatusCode());
+        // One more ends the session that was used longest ago, not the one that was just used.
         $second = new ZitadelMcpGate($this->auth(), $registry, new ZitadelResourceUrl(self::URL));
         self::assertSame(200, $this->exchange($server, $second, null, self::initialize())->getStatusCode());
-        self::assertSame(429, $this->exchange($server, $second, null, self::initialize())->getStatusCode());
-        // An idle session is forgotten, and one that is in use stays.
-        $this->clock->advance(1000);
-        self::assertSame(200, $this->exchange($server, $gate, null, $list, ['Mcp-Session-Id' => $opened[2]])->getStatusCode());
-        $this->clock->advance(1000);
-        self::assertSame(200, $this->exchange($server, $gate, null, self::initialize())->getStatusCode());
+        $status = fn(string $session): int => $this->exchange($server, $gate, null, $list, ['Mcp-Session-Id' => $session])->getStatusCode();
+        self::assertSame(200, $status($opened[0]));
+        $ended = array_values(array_filter(array_slice($opened, 1, 5), static fn(string $id): bool => $status($id) === 404));
+        self::assertCount(1, $ended);
     }
 
     #[DataProvider('sharedSessionVectorsCases')]

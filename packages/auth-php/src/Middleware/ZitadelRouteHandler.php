@@ -13,6 +13,7 @@ use Zitadel\Auth\Failure\ZitadelProblem;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
+use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Login\ZitadelLogin;
 use Zitadel\Auth\Login\ZitadelLoginStartOptions;
 use Zitadel\Auth\Logout\ZitadelLogout;
@@ -75,7 +76,7 @@ final readonly class ZitadelRouteHandler implements RequestHandlerInterface
         if ($request->getMethod() !== $allowed) {
             return $this->http->responseFactory->createResponse(405)->withHeader('Allow', $allowed);
         }
-        if ($path === self::LOGOUT && self::crossSite($request)) {
+        if ($path === self::LOGOUT && CrossSite::sent($request)) {
             return $this->http->responseFactory->createResponse(403);
         }
         try {
@@ -90,27 +91,6 @@ final readonly class ZitadelRouteHandler implements RequestHandlerInterface
         }
     }
 
-    /** True when the browser says that a page of another origin sent the request. */
-    private static function crossSite(ServerRequestInterface $request): bool
-    {
-        $site = $request->getHeaderLine('Sec-Fetch-Site');
-        if ($site !== '') {
-            return $site !== 'same-origin' && $site !== 'none';
-        }
-        $origin = $request->getHeaderLine('Origin');
-        if ($origin === '') {
-            return false;
-        }
-        $uri = \Uri\Rfc3986\Uri::parse($origin);
-        $host = $request->getHeaderLine('Host');
-        $host = $host !== '' ? $host : $request->getUri()->getAuthority();
-
-        return $uri === null || strcasecmp(
-            $uri->getRawHost() . ($uri->getPort() === null ? '' : ':' . $uri->getPort()),
-            $host,
-        ) !== 0;
-    }
-
     private function serve(string $path, ServerRequestInterface $request): ResponseInterface
     {
         $responses = $this->http->responseFactory;
@@ -121,11 +101,17 @@ final readonly class ZitadelRouteHandler implements RequestHandlerInterface
             $team = $query['team'] ?? null;
             $hint = $query['login_hint'] ?? null;
             $resource = $query['resource'] ?? null;
+            try {
+                $resources = is_string($resource) && $resource !== '' ? [new ZitadelResourceUrl($resource)] : [];
+            } catch (ZitadelConfigInvalidException) {
+                // The visitor wrote the address, so it is no fault of the application.
+                return $responses->createResponse(400)->withHeader('Cache-Control', 'no-store');
+            }
             $options = new ZitadelLoginStartOptions(
                 $returnTo,
                 team: is_string($team) && $team !== '' ? new ZitadelTeamId($team) : null,
                 loginHint: is_string($hint) ? $hint : null,
-                resources: is_string($resource) && $resource !== '' ? [new ZitadelResourceUrl($resource)] : [],
+                resources: $resources,
             );
 
             return $this->login->start($options, $request)->toResponse($responses);

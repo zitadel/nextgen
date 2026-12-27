@@ -8,6 +8,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelProblem;
+use Zitadel\Auth\Failure\ZitadelStoreUnavailableException;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Identifier\ZitadelAudience;
@@ -30,7 +31,6 @@ use Zitadel\Auth\Telemetry\ZitadelAttributes;
 final readonly class ZitadelBackChannelReceiver implements ZitadelLogoutReceiverInterface
 {
     private const string EVENT = 'http://schemas.openid.net/event/backchannel-logout';
-    private const int MAX_LIFE = 86_400;
 
     /** @param list<ZitadelAlgorithmInterface> $algorithms */
     public function __construct(
@@ -102,18 +102,28 @@ final readonly class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver
         ) {
             throw new ZitadelTokenInvalidException('The token is not a logout token.');
         }
-        $life = min(self::MAX_LIFE, max(1, (int) $claims->time('exp') - $now + $this->leeway));
+        // As long as the token is accepted, so that it cannot be sent again.
+        $life = max(1, (int) $claims->time('exp') - $now + $this->leeway);
         $key = 'zitadel:replay:logout:' . Base64Url::encode(hash('sha256', $id, true));
         $used = $this->services->cache->get($key) !== null;
         Telemetry::lookup('replay', $used);
         if ($used) {
             throw new ZitadelTokenInvalidException('The logout token was used before.');
         }
-        new ZitadelLogoutTarget(
+        $target = new ZitadelLogoutTarget(
             $subject === null || $subject === '' ? null : new ZitadelUserId($subject),
             $session === null || $session === '' ? null : new ZitadelServerSessionId($session),
-        )->end($this->index);
+        );
+        try {
+            $target->end($this->index);
+        } catch (ZitadelAuthException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            throw ZitadelStoreUnavailableException::because($e);
+        }
         // Marked after the delete, so that a failed delete can be sent again.
-        $this->services->cache->put($key, '1', $life);
+        if (!$this->services->cache->addIfAbsent($key, $life)) {
+            throw new ZitadelTokenInvalidException('The logout token was used before.');
+        }
     }
 }

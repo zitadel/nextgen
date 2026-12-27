@@ -10,6 +10,7 @@ use Zitadel\Auth\Dialect\ZitadelDialectInterface;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
+use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Login\ZitadelLogin;
 use Zitadel\Auth\Login\ZitadelRedirect;
 use Zitadel\Auth\Session\ZitadelSessions;
@@ -56,7 +57,8 @@ final readonly class ZitadelSignedOutGuard implements ZitadelGuardInterface
             return new ZitadelProceed(cookies: $cookies);
         }
         if (ZitadelLogin::pendingSignIn($request->getUri()->getQuery())) {
-            return new ZitadelProceed($session->principal($this->dialect), $session, $cookies);
+            return CrossSite::refusal($request, $cookies)
+                ?? new ZitadelProceed($session->principal($this->dialect), $session, $cookies);
         }
         $target = new \Uri\Rfc3986\Uri($this->redirectTo);
         if (rtrim($target->getRawPath(), '/') === rtrim($request->getUri()->getPath(), '/')) {

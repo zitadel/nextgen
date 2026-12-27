@@ -46,6 +46,8 @@ final readonly class ZitadelMcpClient
     private const int ATTEMPT_SECONDS = 600;
     private const int RECORD_SECONDS = 2_592_000;
     private const string PURPOSE = 'mcp-client';
+    /** Start the scopes with a meaning of ZITADEL: the urn scopes of v4, and those of v5. */
+    private const array RESERVED = ['urn:zitadel:', 'team:', 'idp:'];
 
     private Transport $transport;
 
@@ -63,6 +65,11 @@ final readonly class ZitadelMcpClient
      * @param list<ZitadelRegistrationInterface> $registrations tried in order; the application itself by default
      * @param list<ZitadelScope> $scopes asked for at every login
      * @param list<ZitadelIssuer> $allowedIssuers limits the login servers, when not empty
+     * @param list<ZitadelScope>|null $serverScopes the scopes that an MCP server may ask for, in its
+     *                                discovery document or in a challenge. Null allows every scope
+     *                                but the reserved `urn:zitadel:`, `team:` and `idp:` ones. A list
+     *                                allows only its scopes, reserved ones included. It does not
+     *                                limit `$scopes`.
      */
     public function __construct(
         private ZitadelAuth $auth,
@@ -72,6 +79,7 @@ final readonly class ZitadelMcpClient
         private array $scopes = [],
         private array $allowedIssuers = [],
         private int $maxStepUps = 2,
+        private ?array $serverScopes = null,
     ) {
         $this->services = new ZitadelMemoryTokenStore(clock: $auth->services->clock);
         $this->transport = new Transport($auth->services->http, $auth->options->allowedPrivateHosts);
@@ -184,7 +192,7 @@ final readonly class ZitadelMcpClient
             $this->startLogin(
                 $owner,
                 $server,
-                [...Json::strings($current['scopes'] ?? []), ...array_filter(explode(' ', $challenge->parameters['scope'] ?? ''), static fn(string $s): bool => $s !== '')],
+                $this->fromServer([...Json::strings($current['scopes'] ?? []), $challenge->parameters['scope'] ?? '']),
                 array_intersect_key($challenge->parameters ?? [], ['acr_values' => '', 'max_age' => '']),
                 $steps + 1,
             );
@@ -396,10 +404,30 @@ final readonly class ZitadelMcpClient
 
             return [
                 $this->loginServer(new ZitadelIssuer($issuer)),
-                $scopes !== [] ? $scopes : Json::strings($document['scopes_supported'] ?? []),
+                $this->fromServer($scopes !== [] ? $scopes : Json::strings($document['scopes_supported'] ?? [])),
             ];
         }
         throw new ZitadelServerRefusedException('The server does not say where to log in.');
+    }
+
+    /**
+     * Keeps the scopes that a server may ask for. One entry of a server can hold several scopes,
+     * because a space separates them in the request.
+     *
+     * @param list<string> $entries
+     * @return list<string>
+     */
+    private function fromServer(array $entries): array
+    {
+        $allowed = $this->serverScopes === null ? null : array_map(static fn(ZitadelScope $s): string => $s->value, $this->serverScopes);
+        $scopes = preg_split('/\s+/', implode(' ', $entries), -1, PREG_SPLIT_NO_EMPTY);
+
+        return array_values(array_filter(
+            $scopes === false ? [] : $scopes,
+            static fn(string $scope): bool => $allowed !== null
+                ? in_array($scope, $allowed, true)
+                : !array_any(self::RESERVED, static fn(string $start): bool => str_starts_with(strtolower($scope), $start)),
+        ));
     }
 
     private function loginServer(ZitadelIssuer $issuer): ZitadelServerMetadata

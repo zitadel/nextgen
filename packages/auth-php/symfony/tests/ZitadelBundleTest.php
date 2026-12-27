@@ -20,13 +20,17 @@ final class ZitadelBundleTest extends TestCase
 
     public function testRefusesAnAssuranceThatAsksForNothing(): void
     {
-        $this->expectException(InvalidConfigurationException::class);
-        $kernel = new Kernel(['assurances' => ['payment' => []]]);
-
-        try {
-            $kernel->boot();
-        } finally {
-            restore_exception_handler();
+        // The second one holds a value that is no text, which would be left out.
+        foreach ([[], ['mfa' => true, 'acr' => [2]]] as $assurance) {
+            $kernel = new Kernel(['assurances' => ['payment' => $assurance]]);
+            try {
+                $kernel->boot();
+                self::fail('the assurance was accepted');
+            } catch (InvalidConfigurationException $e) {
+                self::assertStringContainsString('An assurance needs', $e->getMessage());
+            } finally {
+                restore_exception_handler();
+            }
         }
     }
 

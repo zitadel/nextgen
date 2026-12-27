@@ -6,7 +6,7 @@ namespace Zitadel\Auth\Jose;
 
 use Psr\Http\Message\RequestInterface;
 use Zitadel\Auth\Failure\ZitadelAuthException;
-use Zitadel\Auth\Failure\ZitadelServerRefusedException;
+use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Identifier\ZitadelKeyId;
 use Zitadel\Auth\Internal\Json;
@@ -45,6 +45,7 @@ final readonly class ZitadelKeySet
 
     /**
      * @throws ZitadelTokenInvalidException when the server has no such key
+     * @throws ZitadelServerUnavailableException when the keys cannot be fetched
      */
     public function key(?ZitadelKeyId $keyId): ZitadelPublicKey
     {
@@ -72,6 +73,10 @@ final readonly class ZitadelKeySet
             }
         }
         if ($cached !== null && !$this->cache->addIfAbsent($key . ':refresh', self::REFRESH_SECONDS)) {
+            // The key can be a new one that the failed fetch would have brought.
+            if ($this->cache->get($key . ':failed') === '1') {
+                throw new ZitadelServerUnavailableException('The signing keys cannot be read.');
+            }
             throw new ZitadelTokenInvalidException('The signing key of the token is unknown.');
         }
         return $this->load($metadata, $address, $key, $cached === null ? 'start' : 'unknown_key', $keyId);
@@ -85,14 +90,25 @@ final readonly class ZitadelKeySet
         ?ZitadelKeyId $keyId,
     ): ZitadelPublicKey {
         Telemetry::count(ZitadelAttributes::METRIC_KEY_FETCHES, [ZitadelAttributes::KEYS_REASON => $reason]);
-        $body = Telemetry::span(
-            ZitadelAttributes::SPAN_KEYS_FETCH,
-            [ZitadelAttributes::KEYS_REASON => $reason],
-            fn(): string => $this->fetch(
-                $this->http->requestFactory->createRequest('GET', $address->toString()),
-                $metadata->issuer->value,
-            ),
-        );
+        // Set before the fetch, so that others do not call a new key invalid meanwhile.
+        $this->cache->put($key . ':failed', '1', self::REFRESH_SECONDS);
+        try {
+            $body = Telemetry::span(
+                ZitadelAttributes::SPAN_KEYS_FETCH,
+                [ZitadelAttributes::KEYS_REASON => $reason],
+                fn(): string => $this->fetch(
+                    $this->http->requestFactory->createRequest('GET', $address->toString()),
+                    $metadata->issuer->value,
+                ),
+            );
+        } catch (ZitadelAuthException $e) {
+            if ($reason === 'refresh') {
+                // Cached keys are tried again as soon as an unknown key would be.
+                $this->cache->put($key . ':fresh', '1', self::REFRESH_SECONDS);
+            }
+            throw $e;
+        }
+        $this->cache->put($key . ':failed', '0', self::REFRESH_SECONDS);
         $this->cache->put($key, $body, self::LIFE_SECONDS);
         $this->cache->put($key . ':fresh', '1', self::STALE_SECONDS);
 
@@ -117,7 +133,7 @@ final readonly class ZitadelKeySet
         $transport = new Transport($this->http, [$this->http->uriFactory->createUri($issuer)->getHost(), ...$this->allowedPrivateHosts]);
         [$status, $body] = $transport->send($request);
         if ($status !== 200 || !is_array(Json::object($body)['keys'] ?? null)) {
-            throw new ZitadelServerRefusedException('The signing keys cannot be read.');
+            throw new ZitadelServerUnavailableException('The signing keys cannot be read.');
         }
 
         return $body;

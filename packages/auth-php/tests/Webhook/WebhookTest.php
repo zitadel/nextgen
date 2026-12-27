@@ -126,6 +126,11 @@ final class WebhookTest extends AuthTestCase
                 $t->encryptingVerifier()->verify($t->signed($body, $now));
             }];
         }
+        yield 'refuses: not encrypted' => [static function (self $t): void {
+            $now = $t->clock->now()->getTimestamp();
+            $t->expectException(ZitadelWebhookInvalidException::class);
+            $t->encryptingVerifier()->verify($t->signed('{"sub":"u"}', $now));
+        }];
         yield 'a decrypter needs the keys of the issuer' => [static function (self $t): void {
             $t->expectException(ZitadelConfigInvalidException::class);
             new ZitadelWebhookVerifier(new ZitadelSecret('key'), $t->clock, new ZitadelMemoryCache(clock: $t->clock), decrypter: ZitadelPemDecrypter::fromPem(self::pem()));

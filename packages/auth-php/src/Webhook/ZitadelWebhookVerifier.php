@@ -31,7 +31,8 @@ final readonly class ZitadelWebhookVerifier
     /**
      * @param ZitadelCacheInterface $replay remembers each message, so it is accepted once; all servers
      *                                     must share it
-     * @param ZitadelDecrypterInterface|null $decrypter opens encrypted bodies; it needs `$issuerKeys`
+     * @param ZitadelDecrypterInterface|null $decrypter opens encrypted bodies, and refuses a body
+     *                                                  that is not encrypted; it needs `$issuerKeys`
      * @param ZitadelKeySet|null $issuerKeys check the signed token inside an encrypted body, such as
      *                                       `$auth->keys`
      */
@@ -85,8 +86,8 @@ final readonly class ZitadelWebhookVerifier
         if (abs($this->clock->now()->getTimestamp() - (int) $time) > $this->toleranceSeconds) {
             throw new ZitadelWebhookInvalidException('The webhook call is too old or from the future.');
         }
-        $plain = Json::object($body) !== null;
-        if (!$plain && $this->decrypter === null) {
+        // With a decrypter only an encrypted body is taken, also when the signature holds.
+        if ($this->decrypter === null && Json::object($body) === null) {
             throw new ZitadelWebhookInvalidException('The webhook body is not a JSON object.');
         }
         // The header is not signed, so the replay value is made of the signed data.
@@ -100,7 +101,7 @@ final readonly class ZitadelWebhookVerifier
             throw new ZitadelWebhookInvalidException('The webhook call was received before.');
         }
 
-        return $plain ? $body : $this->open($body);
+        return $this->decrypter === null ? $body : $this->open($body);
     }
 
     /** The caller does not learn why an encrypted body is refused. */

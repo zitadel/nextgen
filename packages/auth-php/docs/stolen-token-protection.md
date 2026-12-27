@@ -132,3 +132,5 @@ function signedApi(
 ```
 
 A token with a `cnf` claim names the key of its owner. The signature checker compares the `jkt` value of the claim, but only when the API has no DPoP checker.
+
+The checker refuses a signature that covers one name twice, more than 32 names, or more than 64 KiB of signed data. With a guard or a resource, the signed authority is the one of the public address of the API, without a default port. An own checker sees that address in the `Host` header.

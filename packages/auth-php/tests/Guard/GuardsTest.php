@@ -51,10 +51,12 @@ use Zitadel\Auth\Proof\ZitadelDPoPChecker;
 use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Proof\ZitadelReplayGuard;
 use Zitadel\Auth\Session\ZitadelCookie;
+use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Testkit\ZitadelFakeUser;
 use Zitadel\Auth\Tests\AuthTestCase;
 use Zitadel\Auth\Tests\DpopKeys;
 use Zitadel\Auth\Tests\HostedFixture;
+use Zitadel\Auth\ZitadelAuth;
 use Zitadel\Auth\ZitadelAuthOptions;
 
 final class GuardsTest extends AuthTestCase
@@ -135,6 +137,89 @@ final class GuardsTest extends AuthTestCase
             $result = $guards->all($login, $elsewhere)->decide($t->asAdmin());
 
             self::assertSame(403, $result instanceof ZitadelRefuse ? $result->status : 299);
+        }];
+        foreach ([
+            'cross-site' => [['Sec-Fetch-Site' => 'cross-site'], 'POST', 403],
+            'same-site' => [['Sec-Fetch-Site' => 'same-site'], 'DELETE', 403],
+            'another origin' => [['Origin' => 'https://evil.test'], 'POST', 403],
+            'an opaque origin' => [['Origin' => 'null'], 'PUT', 403],
+            'same origin' => [['Sec-Fetch-Site' => 'same-origin'], 'POST', 299],
+            'own origin' => [['Origin' => 'https://app.example.com'], 'POST', 299],
+            'a read' => [['Sec-Fetch-Site' => 'cross-site'], 'GET', 299],
+        ] as $name => [$headers, $method, $status]) {
+            yield 'a session and a request: ' . $name => [static function (self $t) use ($headers, $method, $status): void {
+                $auth = $t->auth();
+                $guards = $auth->guards;
+                $request = $t->asAdmin($method)->withUri($t->factory->createUri('https://app.example.com/admin'));
+                foreach ($headers as $header => $value) {
+                    $request = $request->withHeader($header, $value);
+                }
+                $session = $request->getAttribute(ZitadelUserSession::class);
+                self::assertInstanceOf(ZitadelUserSession::class, $session);
+                // The session middleware leaves the caller on the request.
+                $known = $request->withAttribute(ZitadelUserSession::class, $session)
+                    ->withAttribute(ZitadelPrincipal::class, $session->principal(new ZitadelV4Dialect()));
+                $checks = [
+                    [$guards->login(), $request],
+                    [$guards->reject(), $request],
+                    [$guards->role(new ZitadelRole('admin'), new ZitadelTeamId('acme')), $known],
+                    [$guards->noActor(), $known],
+                ];
+                if ($method !== 'GET') {
+                    $checks[] = [$guards->signedOut(), $request->withUri($request->getUri()->withQuery('flow_purpose=reauth'))];
+                }
+                foreach ($checks as [$guard, $asked]) {
+                    $result = $guard->decide($asked);
+                    self::assertSame($status, $result instanceof ZitadelRefuse ? $result->status : 299, $guard::class);
+                }
+                $stepUp = $guards->stepUp(new ZitadelAssurance(mfa: true))->decide($known);
+                // A read with a weak login goes to a new one.
+                self::assertSame($status === 403 ? 403 : ($method === 'GET' ? 299 : 401), $stepUp instanceof ZitadelRefuse ? $stepUp->status : 299);
+            }];
+        }
+        yield 'a token caller is not the user of the cookie' => [static function (self $t): void {
+            $auth = $t->auth();
+            $expectation = new ZitadelExpectation($t->issuer->issuer, [new ZitadelAudience('https://api.test')], 'at+jwt');
+            $reject = $auth->guards->reject([ZitadelPrincipalKind::User], $expectation);
+            $token = $t->issuer->sign(['aud' => 'https://api.test', 'sub' => 'bob', 'auth_time' => 1], $t->clock->now()->getTimestamp());
+            $request = $t->asAdmin('POST')->withHeader('Sec-Fetch-Site', 'cross-site')->withHeader('Authorization', 'Bearer ' . $token);
+            self::assertInstanceOf(ZitadelUserSession::class, $request->getAttribute(ZitadelUserSession::class));
+            $result = $auth->guards->all($reject, $auth->guards->noActor())->decide($request);
+
+            self::assertInstanceOf(ZitadelProceed::class, $result, $result instanceof ZitadelRefuse ? $result->errorCode->value : '');
+            self::assertNull($result->session);
+            $handler = new class implements RequestHandlerInterface {
+                public ?ServerRequestInterface $request = null;
+
+                #[\Override]
+                public function handle(ServerRequestInterface $request): ResponseInterface
+                {
+                    $this->request = $request;
+
+                    return new \Nyholm\Psr7\Response();
+                }
+            };
+            $auth->guards->middleware($reject)->process($request, $handler);
+
+            self::assertNull($handler->request?->getAttribute(ZitadelUserSession::class));
+        }];
+        yield 'a refusal keeps the cookies of the session' => [static function (self $t): void {
+            $auth = $t->hostedAuth();
+            $expectation = new ZitadelExpectation($t->issuer->issuer, [new ZitadelAudience('https://api.test')], 'at+jwt');
+            $guard = $auth->guards->reject([ZitadelPrincipalKind::Service], $expectation);
+            $result = $guard->decide($t->browse('GET', '/a', [self::SHARED => 'live']));
+
+            self::assertInstanceOf(ZitadelRefuse::class, $result);
+            self::assertSame(403, $result->status);
+            self::assertNotSame([], $result->cookies);
+        }];
+        yield 'a guard for tokens takes no session' => [static function (self $t): void {
+            $auth = $t->auth();
+            $expectation = new ZitadelExpectation($t->issuer->issuer, [new ZitadelAudience('https://api.test')], 'at+jwt');
+            $guard = new ZitadelRejectGuard($t->issuerVerifier($auth), expectation: $expectation);
+            $result = $guard->decide($t->asAdmin()->withoutHeader('Authorization'));
+
+            self::assertSame(401, $result instanceof ZitadelRefuse ? $result->status : 299);
         }];
         yield 'no guard refuses' => [static function (self $t): void {
             $guards = $t->auth()->guards;
@@ -409,6 +494,11 @@ final class GuardsTest extends AuthTestCase
 
         self::assertInstanceOf(ZitadelRefuse::class, $result);
         self::assertSame(403, $result->status);
+    }
+
+    private function issuerVerifier(ZitadelAuth $auth): ZitadelTokenVerifierInterface
+    {
+        return $auth->verifiers->local();
     }
 
     private function asAdmin(string $method = 'GET'): ServerRequestInterface

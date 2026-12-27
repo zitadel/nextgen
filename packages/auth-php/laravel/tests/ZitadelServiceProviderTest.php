@@ -20,15 +20,18 @@ use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Zitadel\Auth\Authorize\ZitadelAuthorizeStepInterface;
 use Zitadel\Auth\Config\ZitadelSignInOptions;
+use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
 use Zitadel\Auth\Failure\ZitadelWebhookInvalidException;
+use Zitadel\Auth\Grant\ZitadelTokenSet;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Identifier\ZitadelScope;
+use Zitadel\Auth\Identifier\ZitadelSessionId;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Jose\ZitadelClaims;
@@ -49,7 +52,9 @@ use Zitadel\Auth\Port\ZitadelLockerInterface;
 use Zitadel\Auth\Proof\ZitadelProofSenderInterface;
 use Zitadel\Auth\Proof\ZitadelReplayGuard;
 use Zitadel\Auth\Resource\ZitadelProtectedResource;
+use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Session\ZitadelUserSessionStoreInterface;
+use Zitadel\Auth\Testkit\ZitadelFixedClock;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Webhook\ZitadelWebhookVerifier;
 use Zitadel\Auth\ZitadelAuth;
@@ -345,6 +350,20 @@ final class ZitadelServiceProviderTest extends TestCase
         self::assertFalse(Gate::forUser($user)->allows('zitadel.mfa'));
         config()->set('zitadel.assurances', ['strong' => ['mfa' => true]]);
         self::assertFalse(Gate::forUser($user)->allows('zitadel.step_up:strong'));
+
+        // The session of a write from another site gives no caller.
+        request()->attributes->set(ZitadelUserSession::class, new ZitadelUserSession(
+            id: new ZitadelSessionId('s'),
+            userId: $principal->id,
+            tokens: new ZitadelTokenSet(new ZitadelAccessToken('t'), null),
+            createdAt: time(),
+            lastUsed: time(),
+            clock: new ZitadelFixedClock(time()),
+        ));
+        request()->setMethod('POST');
+        request()->headers->set('Sec-Fetch-Site', 'cross-site');
+        self::assertNull(app(ZitadelPrincipal::class));
+        self::assertNull(self::bound(ZitadelUserSession::class));
     }
 
     public function testRefusesAGateQuestionAboutAnotherUserOfTheDefaultGuard(): void
@@ -517,5 +536,11 @@ final class ZitadelServiceProviderTest extends TestCase
         EncryptCookies::except('zitadel_session_abc');
 
         return $server;
+    }
+
+    /** What the container gives, without the type that the class name promises. */
+    private static function bound(string $id): mixed
+    {
+        return app($id);
     }
 }

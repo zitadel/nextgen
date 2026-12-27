@@ -15,6 +15,7 @@ use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Failure\ZitadelPermissionMissingException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Mcp\ZitadelMcpClient;
 use Zitadel\Auth\Port\ZitadelHttp;
@@ -31,6 +32,9 @@ final class ClientTest extends McpTestCase
     private int $issued = 0;
 
     private bool $refused = false;
+
+    /** @var list<string> the scopes that the discovery document of the server names */
+    private array $offered = [];
 
     /** @var list<array{int, string}> the next answers of the MCP server: status and challenge */
     private array $challenges = [];
@@ -49,6 +53,9 @@ final class ClientTest extends McpTestCase
         yield 'another owner at the callback' => [static fn(self $t) => $t->refusesAnotherOwnerAtTheCallback()];
         yield 'the attempt is used up' => [static fn(self $t) => $t->usesTheAttemptUp()];
         yield 'a connection belongs to its owner' => [static fn(self $t) => $t->connectsTheOwnerOnly()];
+        yield 'no reserved scope of a server' => [static fn(self $t) => $t->asksOnlyForScopes(null, ['admin', 'mail'])];
+        yield 'only the listed scopes of a server' => [static fn(self $t) => $t->asksOnlyForScopes([new ZitadelScope('mail'), new ZitadelScope('team:1')], ['mail', 'team:1'])];
+        yield 'no scope of a server' => [static fn(self $t) => $t->asksOnlyForScopes([], [])];
     }
 
     #[DataProvider('connectRefusesPrivateAndPlainAddressesCases')]
@@ -131,6 +138,38 @@ final class ClientTest extends McpTestCase
         }
     }
 
+    /**
+     * The server names scopes in its discovery document and in a challenge.
+     *
+     * @param list<ZitadelScope>|null $allowed
+     * @param list<string> $expected
+     */
+    private function asksOnlyForScopes(?array $allowed, array $expected): void
+    {
+        $this->offered = ['mail URN:zitadel:iam:org:project:id:zitadel:aud', 'idp:9', 'team:1'];
+        $client = $this->client(serverScopes: $allowed);
+        $asked = static function (\Closure $job): array {
+            try {
+                $job();
+            } catch (ZitadelLoginRequiredException $e) {
+                parse_str((string) $e->loginUrl?->getRawQuery(), $query);
+                $scope = is_string($query['scope'] ?? null) ? $query['scope'] : '';
+
+                return [$query['state'] ?? '', $scope === '' ? [] : explode(' ', $scope)];
+            }
+            self::fail('No login was asked for.');
+        };
+        [$state, $first] = $asked(static fn() => $client->connect(new ZitadelResourceUrl(self::SERVER), 'owner'));
+        self::assertSame(array_values(array_diff($expected, ['admin'])), $first);
+
+        self::assertIsString($state);
+        $client->finish($this->request(query: ['code' => 'c', 'state' => $state]), 'owner');
+        $connected = $client->connect(new ZitadelResourceUrl(self::SERVER), 'owner');
+        $this->challenges = [[403, 'Bearer error="insufficient_scope", scope="admin team:2 urn:zitadel:x"']];
+        [, $second] = $asked(static fn() => $connected->sendRequest(new \Nyholm\Psr7\Request('GET', self::SERVER)));
+        self::assertSame($expected, $second);
+    }
+
     private function logsInAndAddsTheTokenForThisServerOnly(): void
     {
         $client = $this->client();
@@ -167,13 +206,14 @@ final class ClientTest extends McpTestCase
         return array_last($this->transport->requests) ?? self::fail('No request was sent.');
     }
 
-    private function client(string $resource = self::SERVER, int $stepUps = 2): ZitadelMcpClient
+    /** @param list<ZitadelScope>|null $serverScopes */
+    private function client(string $resource = self::SERVER, int $stepUps = 2, ?array $serverScopes = null): ZitadelMcpClient
     {
         $this->transport = new ZitadelScriptedTransport(function (RequestInterface $request) use ($resource): ResponseInterface {
             $json = static fn(array $body): Response => new Response(200, [], (string) json_encode($body));
 
             return match ((string) $request->getUri()) {
-                'https://mcp.test/.well-known/oauth-protected-resource/mcp' => $json(['resource' => $resource, 'authorization_servers' => ['https://login.test']]),
+                'https://mcp.test/.well-known/oauth-protected-resource/mcp' => $json(['resource' => $resource, 'authorization_servers' => ['https://login.test'], 'scopes_supported' => $this->offered]),
                 'https://login.test/.well-known/oauth-authorization-server' => $json([
                     'issuer' => 'https://login.test',
                     'authorization_endpoint' => 'https://login.test/authorize',
@@ -197,7 +237,7 @@ final class ClientTest extends McpTestCase
             new \Zitadel\Auth\Identifier\ZitadelClientId('c'),
         );
 
-        return new ZitadelMcpClient($auth, [$registration], maxStepUps: $stepUps);
+        return new ZitadelMcpClient($auth, [$registration], maxStepUps: $stepUps, serverScopes: $serverScopes);
     }
 
     private function renewsAnExpiringOrRejectedToken(): void

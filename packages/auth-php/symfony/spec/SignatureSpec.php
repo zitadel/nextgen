@@ -42,7 +42,7 @@ function zitadelPost(Browser $browser, array $server, string $body): Response
 
 it('accepts a signed request once', function (): void {
     $browser = zitadelSignedOrders();
-    $signed = zitadelSignature('http://localhost/api/orders?b=2&a=1', '{"a":1}', $browser->accessToken());
+    $signed = zitadelSignature('https://orders.example.com/api/orders?b=2&a=1', '{"a":1}', $browser->accessToken());
 
     $first = zitadelPost($browser, $signed, '{"a":1}');
     $second = zitadelPost($browser, $signed, '{"a":1}');
@@ -52,7 +52,7 @@ it('accepts a signed request once', function (): void {
 
 it('refuses a signed request whose body was changed', function (): void {
     $browser = zitadelSignedOrders();
-    $signed = zitadelSignature('http://localhost/api/orders?b=2&a=1', '{"a":1}', $browser->accessToken());
+    $signed = zitadelSignature('https://orders.example.com/api/orders?b=2&a=1', '{"a":1}', $browser->accessToken());
 
     $response = zitadelPost($browser, $signed, '{"a":2}');
 

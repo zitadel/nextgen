@@ -38,6 +38,8 @@ function deleteOrder(ZitadelAuth $auth, ServerRequestInterface $request, Request
 
 In the [hosted mode](web-components.md), `login()` sends a page load to your login page, and `signedOut('/')` keeps signed-in users away from that page. A guard answers 503 when ZITADEL cannot be asked. A hosted session names no assurance, so `stepUp()` refuses it.
 
+A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin, also for another subdomain of your site. It answers 403. A request with a token is not affected. A `reject()` guard without web login takes a token only and does not use a session. When a guard lets a token caller through, the request carries no session of a cookie.
+
 A guard that needs a principal runs after `login()` or `reject()`. `can()` needs the `decider` option. Without it, `$auth->guards->can()` throws `ZitadelConfigInvalidException`.
 
 ## An API of a web application

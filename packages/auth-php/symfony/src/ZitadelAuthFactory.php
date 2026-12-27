@@ -268,13 +268,18 @@ final class ZitadelAuthFactory
     }
 
     /**
+     * A value that is left out of a rule would make it weaker, so nothing is dropped.
+     *
      * @param array<array-key, mixed> $settings
      * @return list<string>
      */
     private static function texts(array $settings, string $name): array
     {
         $value = $settings[$name] ?? [];
+        if (!is_array($value) || !array_all($value, static fn(mixed $v): bool => is_string($v) && $v !== '')) {
+            throw new ZitadelConfigInvalidException('resources.' . $name, 'must be a list of texts');
+        }
 
-        return is_array($value) ? array_values(array_filter($value, is_string(...))) : [];
+        return array_values(array_filter($value, is_string(...)));
     }
 }

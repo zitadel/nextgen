@@ -244,15 +244,21 @@ final readonly class ZitadelLogin
         }
         $code = $answer->parameter('code') ?? throw new ZitadelCallbackInvalidException('The answer has no code.');
         // One use for each attempt, also when the cookie is replayed.
-        if (!$this->services->cache->addIfAbsent('zitadel:attempt:' . Base64Url::encode(hash('sha256', $attempt->state, true)), ZitadelLoginAttempt::LIFE_SECONDS)) {
+        $used = 'zitadel:attempt:' . Base64Url::encode(hash('sha256', $attempt->state, true));
+        if (!$this->services->cache->addIfAbsent($used, ZitadelLoginAttempt::LIFE_SECONDS)) {
             throw new ZitadelCallbackInvalidException('The login was used before.');
         }
-        $set = $tokens->send(new ZitadelCodeGrant(
-            $code,
-            $redirectUrl,
-            $attempt->verifier,
-            array_map(static fn(string $r): ZitadelResourceUrl => new ZitadelResourceUrl($r), $attempt->resources),
-        ));
+        try {
+            $set = $tokens->send(new ZitadelCodeGrant(
+                $code,
+                $redirectUrl,
+                $attempt->verifier,
+                array_map(static fn(string $r): ZitadelResourceUrl => new ZitadelResourceUrl($r), $attempt->resources),
+            ));
+        } catch (ZitadelAuthException $e) {
+            $this->release($used);
+            throw $e;
+        }
         // An answer without scope means that all asked scopes were granted (RFC 6749 section 5.1).
         if ($set->scopes === []) {
             $set = new ZitadelTokenSet(
@@ -277,6 +283,19 @@ final readonly class ZitadelLogin
         }
 
         return [$set, $claims];
+    }
+
+    /**
+     * Anybody can start a login and send a code that is refused. Such an entry must not stay, or
+     * they fill the cache of the replay checks. The cache has no delete, so it gets a short life.
+     */
+    private function release(string $key): void
+    {
+        try {
+            $this->services->cache->put($key, '', 1);
+        } catch (ZitadelAuthException $e) {
+            $this->services->logger->warning('A login attempt was not released.', ['code' => $e->errorCode->value]);
+        }
     }
 
     /** @return array{ZitadelAttemptCookie, ZitadelUserSessionSourceInterface} */

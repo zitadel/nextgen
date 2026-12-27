@@ -8,6 +8,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Http\Request;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Laravel\ZitadelRequestAdapter;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\ZitadelAuth;
@@ -108,6 +109,11 @@ final class ZitadelSessionGuard implements Guard
 
     private function principal(): ?ZitadelPrincipal
     {
+        // A session does not authenticate a write from another origin. A token leaves no session.
+        $held = $this->request->attributes->get(ZitadelUserSession::class);
+        if (($held instanceof ZitadelUserSession || $this->passed() === null) && CrossSite::writes($this->adapter->toPsr($this->request))) {
+            return null;
+        }
         $principal = $this->passed();
         if ($principal !== null) {
             return $principal;

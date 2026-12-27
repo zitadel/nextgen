@@ -46,6 +46,12 @@ final readonly class ZitadelHttpSignatureSender implements ZitadelProofSenderInt
     ): RequestInterface {
         $body = SignatureBase::body($request)
             ?? throw new ZitadelProofInvalidException('The body cannot be signed.');
+        // A checker knows the public address without a default port.
+        $uri = $request->getUri();
+        $host = $request->getHeaderLine('Host');
+        $host = $host !== '' ? $host : $uri->getHost() . ($uri->getPort() === null ? '' : ':' . $uri->getPort());
+        $default = ['https' => '/:443$/D', 'http' => '/:80$/D'][strtolower($uri->getScheme())] ?? null;
+        $request = $request->withHeader('Host', $default === null ? $host : (string) preg_replace($default, '', $host));
         $names = ['@method', '@authority', '@path', '@query'];
         if ($token !== null) {
             $request = $request->withHeader('Authorization', 'Bearer ' . $token->reveal());

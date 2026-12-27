@@ -86,6 +86,14 @@ final class ZitadelAuthFactoryTest extends TestCase
         $resource = ZitadelAuthFactory::resource(Fixtures::auth(), ['url' => 'https://api.example.com', 'scopes' => ['a']]);
 
         self::assertSame('https://api.example.com/.well-known/oauth-protected-resource', $resource->metadataUrl);
+        foreach ([[2024], [true], [null], ['']] as $roles) {
+            try {
+                ZitadelAuthFactory::resource(Fixtures::auth(), ['url' => 'https://api.example.com', 'roles' => $roles]);
+                self::fail('a role was left out');
+            } catch (ZitadelConfigInvalidException $e) {
+                self::assertStringContainsString('resources.roles', $e->getMessage());
+            }
+        }
     }
 
     public function testRefusesAnEmptyWebhookKey(): void

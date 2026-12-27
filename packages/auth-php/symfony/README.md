@@ -131,7 +131,7 @@ final readonly class AccountController
 
 ## Access control
 
-A controller receives the caller as `ZitadelPrincipal`, or `?ZitadelPrincipal` on a public page. `getUser()` returns a `ZitadelUser` with `ROLE_USER`, or `ROLE_SERVICE` for a service. ZITADEL roles do not become Symfony roles. Ask for them with these attributes in `#[IsGranted]`, `isGranted()` or `access_control`:
+A controller receives the caller as `ZitadelPrincipal`, or `?ZitadelPrincipal` on a public page. A session does not authenticate a write from another origin, so a protected route answers 403. `getUser()` returns a `ZitadelUser` with `ROLE_USER`, or `ROLE_SERVICE` for a service. ZITADEL roles do not become Symfony roles. Ask for them with these attributes in `#[IsGranted]`, `isGranted()` or `access_control`:
 
 | Attribute | Subject |
 | --- | --- |

@@ -37,6 +37,12 @@ final class ZitadelSessionGuardTest extends TestCase
         self::assertSame('ada', $guard->id());
         self::assertInstanceOf(ZitadelUser::class, $guard->user());
         self::assertTrue($guard->hasUser());
+
+        // The browser adds the cookie by itself, so a write from another site has no user.
+        $write = $this->signedIn();
+        $write->setMethod('POST');
+        $write->headers->set('Sec-Fetch-Site', 'cross-site');
+        self::assertTrue($this->guardFor($write)->guest());
     }
 
     public function testKnowsNoUserWithoutASession(): void

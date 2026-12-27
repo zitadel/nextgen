@@ -63,8 +63,10 @@ final class ZitadelBundle extends AbstractBundle
         $assurance->arrayNode('acr')->scalarPrototype()->end()->end();
         // A step up that asks for nothing would let every login pass.
         $assurance->end()->validate()
-            ->ifTrue(static fn(array $a): bool => !$a['mfa'] && $a['max_age'] === null
-                && ($a['acr'] === [] || !is_array($a['acr']) || !array_all($a['acr'], static fn(mixed $v): bool => is_string($v) && $v !== '')))
+            // A value that is dropped would make the step up weaker.
+            ->ifTrue(static fn(array $a): bool => !is_array($a['acr'])
+                || !array_all($a['acr'], static fn(mixed $v): bool => is_string($v) && $v !== '')
+                || (!$a['mfa'] && $a['max_age'] === null && $a['acr'] === []))
             ->thenInvalid('An assurance needs mfa, max_age or a list of acr values.');
 
         $resource = $node->arrayNode('resources')->useAttributeAsKey('name')->normalizeKeys(false)->arrayPrototype()->children();

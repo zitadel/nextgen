@@ -46,6 +46,11 @@ final readonly class ZitadelAllGuards implements ZitadelGuardInterface
             if ($result->principal !== null) {
                 $principal = $result->principal;
                 $request = $request->withAttribute(ZitadelPrincipal::class, $principal);
+                // A caller of a token is not the user of a session cookie.
+                if ($result->session === null) {
+                    $session = null;
+                    $request = $request->withoutAttribute(ZitadelUserSession::class);
+                }
             }
             if ($result->session !== null) {
                 $session = $result->session;

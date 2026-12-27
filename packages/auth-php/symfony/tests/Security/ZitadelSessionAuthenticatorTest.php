@@ -40,6 +40,11 @@ final class ZitadelSessionAuthenticatorTest extends TestCase
         self::assertTrue($authenticator->supports(Request::create('http://localhost/auth/callback')));
         self::assertTrue($authenticator->supports($loaded));
         self::assertFalse($authenticator->supports(Request::create('http://localhost/')));
+        // A session does not authenticate a write from another origin.
+        $loaded->headers->set('Sec-Fetch-Site', 'cross-site');
+        self::assertTrue($authenticator->supports($loaded));
+        $loaded->setMethod('POST');
+        self::assertFalse($authenticator->supports($loaded));
     }
 
     public function testMakesATokenWithThePrincipal(): void
@@ -71,6 +76,18 @@ final class ZitadelSessionAuthenticatorTest extends TestCase
 
         self::assertSame('/auth/login?return_to=%2Fa', $browser->headers->get('Location'));
         self::assertSame(401, $client->getStatusCode());
+
+        // A session does not authenticate a write from another origin.
+        $foreign = Request::create('http://localhost/a', 'POST', server: ['HTTP_SEC_FETCH_SITE' => 'cross-site']);
+        $foreign->attributes->set(ZitadelUserSession::class, new ZitadelUserSession(
+            id: new ZitadelSessionId('s'),
+            userId: Fixtures::principal()->id,
+            tokens: new ZitadelTokenSet(Fixtures::issuer()->user('ada')->token('app'), null),
+            createdAt: time(),
+            lastUsed: time(),
+            clock: new ZitadelFixedClock(time()),
+        ));
+        self::assertSame(403, $authenticator->start($foreign)->getStatusCode());
     }
 
     private function authenticator(): ZitadelSessionAuthenticator

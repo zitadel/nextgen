@@ -522,9 +522,12 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
         // Only `initialize` opens a session.
         $reservation = null;
         if ($token === null && $session === '' && $method === 'initialize') {
-            $reservation = $this->anonymousSessions->reserve();
+            [$reservation, $dropped] = $this->anonymousSessions->reserve();
             if ($reservation === null) {
                 return $this->status(429);
+            }
+            if ($dropped !== null && $dropped !== '') {
+                $this->end($request, $handler, $dropped);
             }
         }
         $opened = '';
@@ -533,7 +536,7 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
             $opened = $response->getHeaderLine('Mcp-Session-Id');
         } finally {
             if ($reservation !== null) {
-                $this->anonymousSessions->settle($reservation, $opened === '' ? null : $key($opened));
+                $this->anonymousSessions->settle($reservation, $opened === '' ? null : $key($opened), $opened);
             }
         }
         if ($token === null && $session === '' && $opened !== '') {
@@ -551,6 +554,23 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
         }
 
         return $response;
+    }
+
+    /**
+     * Ends a dropped session in the server too, which would else keep it until it is idle. The
+     * `initialize` that needs the room does not fail when this one cannot end.
+     */
+    private function end(ServerRequestInterface $request, RequestHandlerInterface $handler, string $session): void
+    {
+        try {
+            $handler->handle($request
+                ->withMethod('DELETE')
+                ->withHeader('Mcp-Session-Id', $session)
+                ->withBody($this->auth->services->http->streamFactory->createStream(''))
+                ->withAttribute(StreamableHttpTransport::PRINCIPAL_ATTRIBUTE, self::ANONYMOUS));
+        } catch (\Throwable $e) {
+            $this->auth->services->logger->warning('A dropped MCP session was not ended.', ['exception' => $e]);
+        }
     }
 
     /** The headers that a browser may send. A tool can name its own, which start with `Mcp-Param-`. */

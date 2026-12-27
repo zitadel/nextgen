@@ -24,6 +24,7 @@ use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelProblem;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
 use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
+use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Login\ZitadelLoginResult;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Symfony\ZitadelRequestAdapter;
@@ -56,7 +57,12 @@ final readonly class ZitadelSessionAuthenticator implements AuthenticatorInterfa
             throw new \LogicException('Set `stateless: true` on the firewall of the Zitadel authenticators.');
         }
 
-        return $this->isCallback($request) || $request->attributes->get(ZitadelPrincipal::class) instanceof ZitadelPrincipal;
+        // A session does not authenticate a write from another origin. A route that needs a login
+        // then asks the entry point, whose guard answers 403.
+        return $this->isCallback($request) || (
+            $request->attributes->get(ZitadelPrincipal::class) instanceof ZitadelPrincipal
+            && !CrossSite::writes($this->adapter->toPsr($request))
+        );
     }
 
     #[\Override]

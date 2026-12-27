@@ -12,6 +12,7 @@ use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelChallenge;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
+use Zitadel\Auth\Internal\CrossSite;
 use Zitadel\Auth\Login\ZitadelLogin;
 use Zitadel\Auth\Login\ZitadelLoginStartOptions;
 use Zitadel\Auth\Login\ZitadelRedirect;
@@ -43,6 +44,10 @@ final readonly class ZitadelAssuranceGuard implements ZitadelGuardInterface
         $principal = $request->getAttribute(ZitadelPrincipal::class);
         if (!$principal instanceof ZitadelPrincipal) {
             return new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired);
+        }
+        $refused = CrossSite::ofSession($request);
+        if ($refused !== null) {
+            return $refused;
         }
         $met = $this->assurance->isMet(
             $principal->acr,

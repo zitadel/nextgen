@@ -12,6 +12,8 @@ use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelProofInvalidException;
 use Zitadel\Auth\Failure\ZitadelProofRepeatedException;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Internal\Binding;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
@@ -170,6 +172,36 @@ final class SignatureTest extends TestCase
             $claims = new ZitadelClaims([]);
             $unsigned = new ServerRequest('POST', 'https://api.test/a?a=1', [], 'data');
             self::assertRefused($checker, new ServerRequest('GET', 'https://api.test/'), $claims, 'unsigned');
+        }];
+        foreach ([
+            'a repeated name' => [['x-a', 'X-A'], 1],
+            'more than 32 names' => [array_map(static fn(int $i): string => 'x-' . $i, range(1, 29)), 1],
+            'more than 64 KiB of data' => [['x-a'], 70_000],
+        ] as $name => [$names, $length]) {
+            yield 'refuses ' . $name => [static function () use ($names, $length): void {
+                $clock = new ZitadelFixedClock();
+                $signer = self::signer();
+                $request = self::covering($signer, $clock, $names, str_repeat('v', $length));
+                self::assertRefused(self::checker($signer, $clock), $request, new ZitadelClaims([]), 'covered');
+            }];
+        }
+        yield 'accepts 32 names' => [static function (): void {
+            $clock = new ZitadelFixedClock();
+            $signer = self::signer();
+            $request = self::covering($signer, $clock, array_map(static fn(int $i): string => 'x-' . $i, range(1, 28)), 'v');
+            self::assertSame([], self::checker($signer, $clock)->check($request, new ZitadelClaims([])));
+        }];
+        yield 'signs the public address without a default port' => [static function (): void {
+            $clock = new ZitadelFixedClock();
+            $signer = self::signer();
+            $sender = new ZitadelHttpSignatureSender($signer, 'agent-order', $clock);
+            $sent = $sender->prove(new ServerRequest('GET', 'https://api.test/a', ['Host' => 'api.test:443']), null);
+            self::assertSame('api.test', $sent->getHeaderLine('Host'));
+            // A server behind a proxy sees another host than the client signed.
+            $received = $sent->withUri($sent->getUri()->withHost('internal'))->withHeader('Host', 'internal:8080');
+            $public = Binding::public(self::server($received), new ZitadelResourceUrl('https://api.test:443/a'));
+            self::assertSame('api.test', $public->getHeaderLine('Host'));
+            self::assertSame([], self::checker($signer, $clock)->check($public, new ZitadelClaims([])));
         }];
         yield 'refuses an old proof' => [static function (): void {
             $clock = new ZitadelFixedClock();
@@ -511,4 +543,36 @@ final class SignatureTest extends TestCase
 
         return new ZitadelPemSigner(new ZitadelSecret($pem), 'ES256');
     }
+
+    /**
+     * A GET request that is signed over the usual names and further headers, so that only the
+     * list of names can make a checker refuse it.
+     *
+     * @param list<string> $names
+     */
+    private static function covering(ZitadelPemSigner $signer, ZitadelFixedClock $clock, array $names, string $value): ServerRequest
+    {
+        $request = new ServerRequest('GET', 'https://api.test/a');
+        foreach ($names as $name) {
+            $request = $request->withHeader($name, $value);
+        }
+        $all = ['@method', '@authority', '@path', '@query', ...$names];
+        $parameters = '("' . implode('" "', $all) . '");created=' . $clock->now()->getTimestamp();
+        // Built by hand, because the library builds no data that is too long.
+        $base = '';
+        foreach ($all as $name) {
+            $base .= '"' . $name . '": ' . match ($name) {
+                '@method' => 'GET',
+                '@authority' => 'api.test',
+                '@path' => '/a',
+                '@query' => '?',
+                default => $request->getHeaderLine($name),
+            } . "\n";
+        }
+
+        return $request
+            ->withHeader('Signature-Input', 'sig1=' . $parameters)
+            ->withHeader('Signature', 'sig1=:' . base64_encode($signer->sign($base . '"@signature-params": ' . $parameters)) . ':');
+    }
+
 }
