@@ -34,9 +34,9 @@
   "require-dev": {
     "friendsofphp/php-cs-fixer": "^3.89",
     "mcp/sdk": "^0.10",
-    "pestphp/pest": "^4.1",
+    "pestphp/pest": "^4.1 || ^5.3",
     "phpstan/phpstan": "^2.1",
-    "phpunit/phpunit": "^12.4",
+    "phpunit/phpunit": "^12.4 || ^13.4",
     "symfony/browser-kit": "^7.4 || ^8.1",
     "symfony/dotenv": "^7.4 || ^8.1",
     "symfony/security-csrf": "^7.4 || ^8.1"

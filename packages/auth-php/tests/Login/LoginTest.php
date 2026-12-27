@@ -168,7 +168,7 @@ final class LoginTest extends AuthTestCase
     public static function finishRefusalsCases(): iterable
     {
         yield 'other state' => [static function (self $t): void {
-            [$auth, $redirect, $state] = $t->attempt();
+            [$auth, $redirect, $state] = $t->attemptLogin();
             try {
                 $auth->login->finish($t->request($redirect->cookies, ['code' => 'c', 'state' => 'x']));
                 self::fail('The callback was accepted.');
@@ -180,7 +180,7 @@ final class LoginTest extends AuthTestCase
             self::assertSame('u', $auth->login->finish($t->request($redirect->cookies, ['code' => 'c', 'state' => $state]))->session->userId->value);
         }];
         yield 'other issuer' => [static function (self $t): void {
-            [$auth, $redirect, $state] = $t->attempt();
+            [$auth, $redirect, $state] = $t->attemptLogin();
             try {
                 $auth->login->finish($t->request($redirect->cookies, ['code' => 'c', 'state' => $state, 'iss' => 'https://evil']));
                 self::fail('The callback was accepted.');
@@ -192,7 +192,7 @@ final class LoginTest extends AuthTestCase
             self::assertSame('u', $auth->login->finish($t->request($redirect->cookies, ['code' => 'c', 'state' => $state]))->session->userId->value);
         }];
         yield 'refused' => [static function (self $t): void {
-            [$auth, $redirect, $state] = $t->attempt();
+            [$auth, $redirect, $state] = $t->attemptLogin();
             try {
                 $auth->login->finish($t->request($redirect->cookies, ['error' => 'access_denied', 'state' => $state]));
                 self::fail('The callback was accepted.');
@@ -204,7 +204,7 @@ final class LoginTest extends AuthTestCase
             self::assertSame('u', $auth->login->finish($t->request($redirect->cookies, ['code' => 'c', 'state' => $state]))->session->userId->value);
         }];
         yield 'no cookie' => [static function (self $t): void {
-            [$auth, $redirect, $state] = $t->attempt();
+            [$auth, $redirect, $state] = $t->attemptLogin();
             try {
                 $auth->login->finish($t->request([], ['code' => 'c', 'state' => $state]));
                 self::fail('The callback was accepted.');
@@ -216,7 +216,7 @@ final class LoginTest extends AuthTestCase
             self::assertSame('u', $auth->login->finish($t->request($redirect->cookies, ['code' => 'c', 'state' => $state]))->session->userId->value);
         }];
         yield 'an attempt works once' => [static function (self $t): void {
-            [$auth, $redirect, $state] = $t->attempt();
+            [$auth, $redirect, $state] = $t->attemptLogin();
             $t->answerWithUser($redirect);
             $callback = $t->request($redirect->cookies, ['code' => 'c', 'state' => $state]);
             $auth->login->finish($callback);
@@ -224,7 +224,7 @@ final class LoginTest extends AuthTestCase
             $auth->login->finish($callback);
         }];
         yield 'an attempt is used also when the code exchange fails' => [static function (self $t): void {
-            [$auth, $redirect, $state] = $t->attempt();
+            [$auth, $redirect, $state] = $t->attemptLogin();
             $callback = $t->request($redirect->cookies, ['code' => 'c', 'state' => $state]);
             $t->issuer->answer('/token', ['error' => 'invalid_grant'], 400);
             foreach ([ZitadelServerRefusedException::class, ZitadelCallbackInvalidException::class] as $expected) {
@@ -453,7 +453,7 @@ final class LoginTest extends AuthTestCase
     }
 
     /** @return array{ZitadelAuth, \Zitadel\Auth\Login\ZitadelRedirect, string} a started login and its state */
-    private function attempt(): array
+    private function attemptLogin(): array
     {
         $auth = $this->auth();
         $redirect = $auth->login->start();
