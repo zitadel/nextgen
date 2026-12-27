@@ -15,7 +15,6 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Laravel\Mcp\ZitadelMcpEndpointFactory;
 use Zitadel\Auth\Laravel\ZitadelServiceProvider;
-use Zitadel\Auth\Policy\ZitadelPolicy;
 
 final class ZitadelMcpEndpointFactoryTest extends TestCase
 {

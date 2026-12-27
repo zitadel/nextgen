@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f001e2282fed5f0e2e1f1a9c9aaf66a0",
+    "content-hash": "5ebe07fa8245be1ca8fce70d4072db42",
     "packages": [
         {
             "name": "brick/math",
@@ -6148,7 +6148,7 @@
             "dist": {
                 "type": "path",
                 "url": "..",
-                "reference": "3bd046e7fc7acedbc39ebb5ec87826642d188aca"
+                "reference": "3d4a02d36d7863641bf652db615c0cb44f3eaac2"
             },
             "require": {
                 "ext-hash": "*",
@@ -6174,26 +6174,30 @@
                 "nyholm/psr7": "^1.8",
                 "open-telemetry/api": "^1",
                 "open-telemetry/sdk": "^1",
-                "pestphp/pest": "^4.1",
+                "pestphp/pest": "^4.1 || ^5.3",
                 "phpstan/phpstan": "^2.1",
                 "phpstan/phpstan-deprecation-rules": "^2",
                 "phpstan/phpstan-strict-rules": "^2",
-                "phpunit/phpunit": "^12.4",
+                "phpunit/phpunit": "^12.4 || ^13.4",
                 "rector/rector": "^2",
                 "spaze/phpstan-disallowed-calls": "^4"
             },
             "suggest": {
                 "ext-pdo": "Needed for ZitadelPdoCache",
                 "ext-redis": "Needed for ZitadelRedisCache",
-                "mcp/sdk": "Needed for the Mcp classes, to protect an MCP server",
+                "mcp/sdk": "Needed for the MCP classes, to secure an MCP server",
                 "nyholm/psr7": "Needed for ZitadelFakeIssuer::create in tests",
-                "open-telemetry/api": "Sends spans and metrics to OpenTelemetry"
+                "open-telemetry/api": "Sends spans and metrics to OpenTelemetry",
+                "phpunit/phpunit": "Needed for the contract classes in Zitadel\\Auth\\Testkit"
             },
             "type": "library",
             "autoload": {
                 "psr-4": {
                     "Zitadel\\Auth\\": "src/"
-                }
+                },
+                "files": [
+                    "src/Policy/functions.php"
+                ]
             },
             "autoload-dev": {
                 "psr-4": {

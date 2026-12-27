@@ -6,12 +6,12 @@ namespace Zitadel\Auth\Symfony\Mcp;
 
 use Mcp\Server\Capability\RegistryInterface;
 use Zitadel\Auth\AuthZen\ZitadelCelSubset;
+use Zitadel\Auth\AuthZen\ZitadelCoazEvaluatorInterface;
 use Zitadel\Auth\AuthZen\ZitadelExpressionEvaluatorInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
 use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
-use Zitadel\Auth\AuthZen\ZitadelCoazEvaluatorInterface;
 use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
 use Zitadel\Auth\ZitadelAuth;

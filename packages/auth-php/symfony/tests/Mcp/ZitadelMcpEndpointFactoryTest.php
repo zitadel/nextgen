@@ -12,7 +12,6 @@ use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
-use Zitadel\Auth\Policy\ZitadelPolicy;
 use Zitadel\Auth\Symfony\Mcp\ZitadelMcpEndpointFactory;
 use Zitadel\Auth\Symfony\Tests\Fixtures;
 

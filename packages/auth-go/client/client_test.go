@@ -39,8 +39,6 @@ type world struct {
 	url    string
 	api    string
 	issuer *testkit.ZitadelFakeIssuer
-	// stateful says that the server keeps sessions.
-	stateful bool
 }
 
 func serve(t *testing.T) world {

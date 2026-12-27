@@ -11,7 +11,6 @@ use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 use Symfony\Component\HttpClient\Psr18Client;
-use Zitadel\Auth\Policy\ZitadelPolicy;
 use Zitadel\Auth\Port\ZitadelFileLocker;
 use Zitadel\Auth\Proof\ZitadelReplayGuard;
 use Zitadel\Auth\Resource\ZitadelProtectedResource;
