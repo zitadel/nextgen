@@ -123,4 +123,22 @@ describe("KeySetUnavailable", () => {
     fetch.mockResolvedValue(new Response(null, { status: 500 }));
     await expect(set.keys()).rejects.toMatchObject({ code: "server_unavailable" });
   });
+
+  it("asks again at once while it has no key", async () => {
+    const { set, fetch } = await setup();
+    fetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    await expect(set.keys()).rejects.toMatchObject({ code: "server_unavailable" });
+    await expect(set.keys()).resolves.toHaveLength(1);
+  });
+
+  it("gives server_unavailable for an unknown key after a failed fetch", async () => {
+    const { set, fetch, time } = await setup();
+    await set.keys("key-1");
+    time.advance(31);
+    fetch.mockResolvedValue(new Response(null, { status: 500 }));
+    await expect(set.keys("new")).rejects.toMatchObject({ code: "server_unavailable" });
+    await expect(set.keys("new")).rejects.toMatchObject({ code: "server_unavailable" });
+    await expect(set.keys("key-1")).resolves.toHaveLength(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
 });

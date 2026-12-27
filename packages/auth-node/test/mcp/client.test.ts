@@ -2,7 +2,7 @@ import dns from "node:dns";
 import { ZitadelAuth } from "../../src/auth.ts";
 import { ZitadelSealer } from "../../src/credential/credential.ts";
 import type { ZitadelAuthError } from "../../src/failure/failure.ts";
-import { ZitadelResourceUrl } from "../../src/identifier/identifier.ts";
+import { ZitadelResourceUrl, ZitadelScope } from "../../src/identifier/identifier.ts";
 import { ZitadelMcpClient, type ZitadelMcpClientOptions } from "../../src/mcp/client.ts";
 import { ZitadelMemoryTokenStore } from "../../src/mcp/store.ts";
 import { ZitadelFakeIssuer } from "../../src/testkit/index.ts";
@@ -13,6 +13,7 @@ async function setup(
   options: ZitadelMcpClientOptions & { allowedPrivateHosts?: string[] } = {},
   extra: Record<string, unknown> = {},
   published: string = server,
+  offered: readonly unknown[] = ["a"],
 ) {
   const issuer = await ZitadelFakeIssuer.create();
   const answers: Response[] = [];
@@ -24,7 +25,7 @@ async function setup(
       return Response.json({
         resource: published,
         authorization_servers: [issuer.issuer],
-        scopes_supported: ["a"],
+        scopes_supported: offered,
       });
     }
     if (url.origin === "https://mcp.example.com") {
@@ -144,6 +145,33 @@ describe("ConnectLogsInAndCallsTheServer", () => {
     const token = issuer.requests.find((one) => one.url.pathname === "/token");
     expect(token?.body.get("grant_type")).toBe("client_credentials");
     expect(sent.at(-1)?.headers.get("authorization")).toMatch(/^Bearer /);
+  });
+
+  it.each<[string, ZitadelMcpClientOptions, string]>([
+    ["no reserved scope by default", {}, "a b c"],
+    [
+      "only the listed server scopes",
+      { serverScopes: [ZitadelScope.from("b"), ZitadelScope.from("team:t")] },
+      "b team:t",
+    ],
+    ["no server scope for an empty list", { serverScopes: [] }, ""],
+  ])("takes %s", async (_name, options, expected) => {
+    const offered = [
+      "a b",
+      "urn:zitadel:iam:org:project:id:x:aud",
+      "URN:Zitadel:x",
+      "team:t",
+      "c IdP:g",
+      7,
+    ];
+    const { client, loginUrl, issuer } = await setup(options, {}, server, offered);
+    const url = await loginUrl(client.connect(server, { owner: "ada" }));
+    expect(url.searchParams.get("scope")).toBe(`${expected} offline_access`.trim());
+    await client.connectService(server).then((call) => call(server));
+    const grant = issuer.requests.find(
+      (one) => one.body.get("grant_type") === "client_credentials",
+    );
+    expect(grant?.body.get("scope") ?? "").toBe(expected);
   });
 });
 
@@ -268,6 +296,15 @@ describe("RenewalAndStepUps", () => {
     const header = { "www-authenticate": 'Bearer error="insufficient_scope"' };
     answers.push(new Response(null, { status: 403, headers: header }));
     await expect(call(server)).rejects.toMatchObject({ code: "permission_missing" });
+  });
+
+  it("drops a reserved scope of a challenge", async () => {
+    const { login, answers, loginUrl } = await setup();
+    const fetch = await login();
+    const header = 'Bearer error="insufficient_scope", scope="a urn:zitadel:x b"';
+    answers.push(new Response(null, { status: 403, headers: { "www-authenticate": header } }));
+    const url = await loginUrl(fetch(server));
+    expect(url.searchParams.get("scope")).toBe("a offline_access b");
   });
 });
 

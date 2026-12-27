@@ -43,6 +43,9 @@ export interface ZitadelProofChecker {
 }
 
 const maxBody = 1 << 20;
+// The most parts that one signature covers, and the most bytes that are signed.
+const maxComponents = 32;
+const maxBase = 64 << 10;
 const label = "sig1";
 const standard = "RFC 9421";
 
@@ -120,7 +123,8 @@ function component(request: Request, name: string): string | undefined {
 }
 
 /**
- * The signed text of RFC 9421, or nothing when a named part is missing.
+ * The signed text of RFC 9421, or nothing when a named part is missing or the
+ * text is too large.
  */
 function signatureBase(
   request: Request,
@@ -134,8 +138,12 @@ function signatureBase(
       return undefined;
     }
     text += `${JSON.stringify(name)}: ${value}\n`;
+    if (text.length > maxBase) {
+      return undefined;
+    }
   }
-  return encoder.encode(`${text}"@signature-params": ${params}`);
+  const base = encoder.encode(`${text}"@signature-params": ${params}`);
+  return base.length > maxBase ? undefined : base;
 }
 
 /**
@@ -211,9 +219,13 @@ export class ZitadelHttpSignatureSender implements ZitadelProofSender {
     if (this.#tag !== undefined) {
       params += `;tag=${JSON.stringify(this.#tag)}`;
     }
+    const signed = signatureBase(out, names, params);
+    if (signed === undefined) {
+      throw new ZitadelAuthError("credential_failed", {});
+    }
     let signature: Uint8Array;
     try {
-      signature = await this.#signer.sign(signatureBase(out, names, params) as Uint8Array, options);
+      signature = await this.#signer.sign(signed, options);
     } catch (cause) {
       throw new ZitadelAuthError("credential_failed", {}, { cause });
     }
@@ -256,6 +268,11 @@ function parseInput(header: string | null):
       return undefined;
     }
     names.push(name);
+  }
+  // A name that is covered twice makes a large text from a small request.
+  const distinct = new Set(names.map((name) => name.toLowerCase()));
+  if (names.length > maxComponents || distinct.size !== names.length) {
+    return undefined;
   }
   const params = new Map<string, string>();
   for (const item of raw

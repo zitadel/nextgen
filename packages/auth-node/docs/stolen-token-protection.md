@@ -65,6 +65,8 @@ A token with a `cnf` claim is bound to a key. It passes only a checker with `bin
 
 The signature must cover the public address of the API. A guard of a resource does not read the `Host` header.
 
+It also refuses a signature that covers one name twice, more than 32 names, or more than 64 KiB of signed data.
+
 The checker refuses a signature that was used before. It keeps them in the memory of one process. With several servers, pass `replay: new ZitadelReplayGuard(auth.services.cache)` with a shared cache. `replay: false` turns the check off.
 
 The signature covers the digest of the body. `POST`, `PUT` and `PATCH` need it also with an empty body, so a signed body cannot be removed. The checker refuses a multipart body and a request whose body was read before, so check the signature before any code reads the body.

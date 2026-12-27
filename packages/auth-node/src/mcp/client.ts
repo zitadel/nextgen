@@ -52,6 +52,9 @@ interface Stored {
 
 const attemptSeconds = 600;
 const recordSeconds = 30 * 86_400;
+// The starts of the scopes with a meaning of ZITADEL: the urn scopes of v4, and
+// the team and identity provider scopes of v5.
+const reservedScopes = ["urn:zitadel:", "team:", "idp:"];
 
 /**
  * The form of a server address in the keys of the store.
@@ -79,6 +82,13 @@ export interface ZitadelMcpClientOptions {
    * Extra scopes of every login.
    */
   readonly scopes?: readonly ZitadelScope[] | undefined;
+  /**
+   * The scopes that are accepted from the server, such as the ones that its
+   * metadata and its challenges name. Default: every scope but the reserved
+   * `urn:zitadel:`, `team:` and `idp:` ones. Only these are accepted when it is set, also a
+   * reserved one, and an empty list accepts none. It does not limit `scopes`.
+   */
+  readonly serverScopes?: readonly ZitadelScope[] | undefined;
   /**
    * Default: every https issuer with a public address.
    */
@@ -187,7 +197,7 @@ export class ZitadelMcpClient {
       const set = await tokens.request(
         new ZitadelServiceGrant({
           scopes: [
-            ...(found.scopes as unknown as readonly ZitadelScope[]),
+            ...(this.#fromServer(found.scopes) as unknown as readonly ZitadelScope[]),
             ...(this.#options.scopes ?? []),
           ],
           resources: [server],
@@ -505,6 +515,20 @@ export class ZitadelMcpClient {
     throw new ZitadelAuthError("server_refused", {});
   }
 
+  // The scopes that a remote server named, without the ones that it must not get.
+  #fromServer(...lists: readonly unknown[]): string[] {
+    const accepted = this.#options.serverScopes?.map(String);
+    return lists
+      .flatMap((list): unknown[] => (Array.isArray(list) ? list : []))
+      .flatMap((entry) => (typeof entry === "string" ? entry.split(/\s+/) : []))
+      .filter(
+        (scope) =>
+          scope !== "" &&
+          (accepted?.includes(scope) ??
+            !reservedScopes.some((start) => scope.toLowerCase().startsWith(start))),
+      );
+  }
+
   /**
    * Records an attempt and throws `login_required` with the address of the login page.
    */
@@ -527,8 +551,8 @@ export class ZitadelMcpClient {
     const asked = challenge?.scope ?? resource.scopes;
     const scopes = [
       ...new Set([
-        ...(earlier.scopes ?? []),
-        ...asked,
+        // Stored scopes are filtered too: an older grant can hold any.
+        ...this.#fromServer(earlier.scopes, asked),
         ...(this.#options.scopes ?? []).map(String),
         ...(metadata.scopesSupported.includes("offline_access") ? ["offline_access"] : []),
       ]),

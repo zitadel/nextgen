@@ -3,6 +3,7 @@ import { observe, server } from "../telemetry/channel.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
 import { ZitadelKeyId } from "../identifier/identifier.ts";
 import type { ZitadelServices } from "../port/port.ts";
+import { boundedText } from "../metadata/metadata.ts";
 import type { ZitadelPublicKey } from "./jose.ts";
 
 /**
@@ -28,6 +29,8 @@ export class ZitadelKeySet {
   #readAt = Number.NEGATIVE_INFINITY;
   #triedAt = Number.NEGATIVE_INFINITY;
   #pending: Promise<void> | undefined;
+  // The error of the last fetch, none after a success.
+  #failed: ZitadelAuthError | undefined;
 
   constructor(url: string, services: ZitadelKeyServices) {
     this.#url = url;
@@ -55,6 +58,10 @@ export class ZitadelKeySet {
     }
     if (this.#keys.length === 0) {
       throw new ZitadelAuthError("server_unavailable", {});
+    }
+    // The key can be a new one that the failed fetch would have brought.
+    if (this.#failed !== undefined && !this.#has(keyId)) {
+      throw this.#failed;
     }
     return this.#keys;
   }
@@ -86,17 +93,23 @@ export class ZitadelKeySet {
       if (!response.ok) {
         throw new Error(`status ${response.status}`);
       }
-      const text = await response.text();
+      const text = await boundedText(response);
       const keys = publicKeys(text);
       if (keys.length === 0 && !Array.isArray((JSON.parse(text) as { keys?: unknown }).keys)) {
         throw new Error("not a key set");
       }
       this.#keys = keys;
       this.#readAt = now;
+      this.#failed = undefined;
       // A failing cache only costs another fetch.
       await cache?.put(key, text, 86_400).catch(() => undefined);
     } catch (cause) {
-      throw new ZitadelAuthError("server_unavailable", {}, { cause });
+      this.#failed = new ZitadelAuthError("server_unavailable", {}, { cause });
+      // Without any key the next request tries again.
+      if (this.#keys.length === 0) {
+        this.#triedAt = Number.NEGATIVE_INFINITY;
+      }
+      throw this.#failed;
     } finally {
       this.#pending = undefined;
     }

@@ -1819,24 +1819,64 @@ describe("AnEntryOfANewKindIsFoundAfterTheFirstRead", () => {
     expect(answer.status).toBe(200);
     await expect(answer.text()).resolves.toContain('"messages":[]');
   });
+
+  it("reads the rules for unknown entries at most once a second", async () => {
+    let lists = 0;
+    const handler = createMcpHandler(() => new McpServer({ name: "x", version: "1" }));
+    const { hard } = bypass;
+    const { request, issuer } = await hard(
+      {},
+      {
+        fetch: async (one, options) => {
+          lists += 1;
+          return handler.fetch(one, options);
+        },
+      },
+    );
+    const call = () => request("tools/call", { name: "gone" }, {});
+    await call();
+    const first = lists;
+    await call();
+    await call();
+    expect(lists).toBe(first);
+    issuer.clock.advance(1);
+    await call();
+    expect(lists).toBeGreaterThan(first);
+  });
 });
 
 describe("SessionsWithoutATokenAreBounded", () => {
-  it("answers 429 after 1000 sessions without a token", async () => {
+  it("closes the least recently used one for one more than 1000", async () => {
     let made = 0;
+    const closed: (string | null)[] = [];
     const { hard } = bypass;
-    const { request } = await hard(
+    const { request, issuer } = await hard(
       {},
       {
-        fetch: async () => new Response(null, { headers: { "mcp-session-id": `s${++made}` } }),
+        fetch: async (one) => {
+          if (one.method === "DELETE") {
+            closed.push(one.headers.get("mcp-session-id"));
+            return new Response(null);
+          }
+          return new Response(null, {
+            headers: { "mcp-session-id": one.headers.get("mcp-session-id") ?? `s${++made}` },
+          });
+        },
       },
     );
-    let status = 200;
-    for (let opened = 0; opened < 1100 && status === 200; opened++) {
-      status = (await request("initialize")).status;
-    }
-    expect([status, made]).toEqual([429, 1000]);
-    expect((await request("initialize", {}, {})).status).toBe(200);
+    const open = async (count: number) => {
+      for (let index = 0; index < count; index++) {
+        expect((await request("initialize")).status).toBe(200);
+      }
+    };
+    const use = (session: string) =>
+      request("ping", {}, undefined, { "mcp-session-id": session }).then((one) => one.status);
+    await open(1000);
+    issuer.clock.advance(1);
+    expect(await use("s1")).toBe(200);
+    await open(1);
+    expect(closed).toEqual(["s2"]);
+    expect([await use("s2"), await use("s1"), await use("s1001")]).toEqual([404, 200, 200]);
   }, 60000);
 });
 

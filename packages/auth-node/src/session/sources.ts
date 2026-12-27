@@ -13,6 +13,7 @@ import type {
 } from "../identifier/identifier.ts";
 import { type ZitadelCallOptions, type ZitadelClock, systemClock } from "../port/port.ts";
 import { type ZitadelMeQuery, ZitadelMe } from "./me.ts";
+import { boundedText } from "../metadata/metadata.ts";
 import {
   storageOf,
   ZitadelUserSession,
@@ -924,7 +925,7 @@ export class ZitadelHostedSession implements ZitadelUserSessionSource {
         redirect: "manual",
         signal,
       });
-      return { status: response.status, body: await response.text() };
+      return { status: response.status, body: await boundedText(response) };
     } catch (cause) {
       throw new ZitadelAuthError("server_unavailable", {}, { cause });
     }

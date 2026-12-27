@@ -4,6 +4,27 @@ import { ZitadelAuthError } from "../failure/failure.ts";
 import type { ZitadelIssuer } from "../identifier/identifier.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
 
+// The size limit of an answer of a server.
+const maxAnswer = 1024 * 1024;
+
+/**
+ * The text of an answer of a server, of 1 MiB at most.
+ *
+ * @internal
+ */
+export async function boundedText(response: Response): Promise<string> {
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    size += chunk.byteLength;
+    if (size > maxAnswer) {
+      throw new Error("the answer is too large");
+    }
+    chunks.push(chunk as Uint8Array<ArrayBuffer>);
+  }
+  return new Blob(chunks).text();
+}
+
 /**
  * Addresses and abilities of one login server, from discovery or passed by hand.
  */
@@ -153,7 +174,7 @@ export class ZitadelDiscovery {
           signal: options?.signal ? AbortSignal.any([options.signal, signal]) : signal,
         });
         attributes[ZitadelAttributes.statusCode] = response.status;
-        document = response.ok ? await response.json() : undefined;
+        document = response.ok ? JSON.parse(await boundedText(response)) : undefined;
       } catch (cause) {
         options?.signal?.throwIfAborted();
         throw new ZitadelAuthError("server_unavailable", {}, { cause });

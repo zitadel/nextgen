@@ -155,6 +155,25 @@ describe("FinishRefusals", () => {
     const { answer } = await begin({ team: "t1" });
     await expect(auth.login.finish(answer())).rejects.toMatchObject({ code: "login_refused" });
   });
+
+  it("keeps the entry of a refused code for one second only", async () => {
+    const { issuer } = await setup();
+    const auth = new ZitadelAuth(issuer.config(), {
+      clock: issuer.clock,
+      fetch: async (input, init) =>
+        new Request(input, init).url.endsWith("/token")
+          ? Response.json({ error: "invalid_grant" }, { status: 400 })
+          : issuer.fetch(input, init),
+    });
+    const put = vi.spyOn(auth.services.cache, "put");
+    const redirect = await auth.login.start({});
+    const state = new URL(redirect.location).searchParams.get("state");
+    const answer = new Request(`${callback}?code=c&state=${state}`, {
+      headers: { cookie: cookieOf(redirect.cookies) },
+    });
+    await expect(auth.login.finish(answer)).rejects.toMatchObject({ code: "server_refused" });
+    expect(put).toHaveBeenCalledWith(expect.stringMatching(/^zitadel:attempt:/), "", 1);
+  });
 });
 
 describe("HookRefuses", () => {

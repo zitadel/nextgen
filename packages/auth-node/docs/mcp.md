@@ -45,7 +45,7 @@ Set `anonymousListing` to `false` to refuse each list without a token.
 
 The gate filters every list that leaves the server, also one that a stream replays after `Last-Event-ID` or that answers another request. It reads all pages and returns them as one list without a cursor. A server with more than 100 pages gets the error -32603, and so does a list that the gate cannot read.
 
-A call needs a token for each entry that is not `public` or has a mapping. A caller without a token can also read and end a session that was opened without a token, unless `anonymousListing` is `false`. At most 1,000 such sessions are open at a time. One more gets 429. A session without use for 30 minutes no longer counts.
+A call needs a token for each entry that is not `public` or has a mapping. A caller without a token can also read and end a session that was opened without a token, unless `anonymousListing` is `false`. At most 1,000 such sessions are open at a time. One more closes the least recently used one, which then gets 404. A session without use for 30 minutes no longer counts. An entry that the gate does not know reads the rules of the server again, at most once per second.
 
 A resource template serves an address only as a handler reads it: without dot or empty segments, backslash, fragment, needless percent encoding or upper case scheme. An address that differs from a single resource only in its query, its trailing slash, a user before the host, or a dot after the host is refused. The gate answers 400 to a key that repeats or differs from a protocol key, or from a declared argument, only in its letter case.
 
@@ -93,5 +93,9 @@ const jobFetch = await client.connectService(server);
 ```
 
 `connect` needs a login of the user first. It fails with `login_required` and the address to open. Call `client.finish` with the address the browser returns to.
+
+## Scopes that a server asks for
+
+The server names scopes in its metadata and in its challenges. The client drops the reserved `urn:zitadel:`, `team:` and `idp:` ones, which give access to ZITADEL and to other projects, or choose the team and the login. If you set `serverScopes`, the client takes only the listed scopes from a server, also a reserved one, and an empty list takes none. The option does not limit `scopes`. The library does not check the audience of the token that the login server gives.
 
 The client refuses private network addresses. `allowedPrivateHosts` of the auth options lists exceptions. If you set your own `fetch`, the client checks the name before the call only.

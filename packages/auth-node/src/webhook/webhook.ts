@@ -18,7 +18,8 @@ export interface ZitadelWebhookOptions {
    */
   readonly bodyLimit?: number | undefined;
   /**
-   * Opens a body that ZITADEL sends as an encrypted JWE.
+   * Opens a body that ZITADEL sends as an encrypted JWE. With it, a body that is not
+   * encrypted is refused.
    */
   readonly decrypter?: ZitadelDecrypter | undefined;
   /**
@@ -135,7 +136,12 @@ export class ZitadelWebhookVerifier {
 
   async #decrypt(body: Uint8Array): Promise<Uint8Array> {
     const text = new TextDecoder().decode(body);
+    const { decrypter, keys } = this.#options;
     if (!/^[\w-]+(\.[\w-]*){4}$/.test(text)) {
+      // Whoever sends to an encrypted target encrypts.
+      if (decrypter !== undefined) {
+        throw new ZitadelAuthError("webhook_invalid", {});
+      }
       try {
         JSON.parse(text);
       } catch {
@@ -143,7 +149,6 @@ export class ZitadelWebhookVerifier {
       }
       return body;
     }
-    const { decrypter, keys } = this.#options;
     if (decrypter === undefined || keys === undefined) {
       throw new ZitadelAuthError("webhook_invalid", {});
     }

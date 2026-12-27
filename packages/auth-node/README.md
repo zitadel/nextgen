@@ -385,7 +385,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `bodyLimit` | Default 1 MiB, from 64 KiB to 16 MiB. |
 | `hosts` | Accepted `Host` values. |
 | `origins` | More accepted `Origin` values of browsers. The origin of `resourceUrl` is always accepted. |
-| `anonymousListing` | Connect, list, and read and end a session without a token. Default true. At most 1,000 such sessions. |
+| `anonymousListing` | Connect, list, and read and end a session without a token. Default true. At most 1,000 such sessions, then the least recently used one closes. |
 | `visibleToEveryone` | List entries also to callers who cannot call them. Default false. |
 | `rulesPerRequest` | Read the rules on every request. |
 | `mfaAcrValues` | `acr` values that count as a second factor. |
@@ -393,7 +393,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `coaz` | Asks a policy decision point. |
 | `expressionEvaluator` | Fills mapping expressions. |
 
-`ZitadelMcpClient` takes `registrations`, `store`, `redirectUrl`, `scopes`, `allowedIssuers` and `maxStepUps`.
+`ZitadelMcpClient` takes `registrations`, `store`, `redirectUrl`, `scopes`, `allowedIssuers`, `maxStepUps` and `serverScopes` (by default every scope of a server but the reserved `urn:zitadel:`, `team:` and `idp:` ones).
 
 ### AuthZEN
 

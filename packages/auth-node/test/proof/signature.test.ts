@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { generateKeyPairSync } from "node:crypto";
 import { ZitadelAccessToken } from "../../src/credential/credential.ts";
 import { ZitadelKeyId } from "../../src/identifier/identifier.ts";
+import { publicRequest } from "../../src/proof/dpop.ts";
 import { ZitadelPemSigner, ZitadelThumbprint } from "../../src/jose/jose.ts";
 import { ZitadelMemoryCache } from "../../src/port/port.ts";
 import { ZitadelReplayGuard } from "../../src/proof/replay.ts";
@@ -249,6 +250,67 @@ describe("Signature", () => {
 
   it("needs a key", () => {
     expect(() => new ZitadelHttpSignatureChecker([])).toThrow("config_invalid (keys)");
+  });
+
+  const signedWith = async (names: string[], headers: Record<string, string> = {}) => {
+    const request = await prove();
+    for (const [name, value] of Object.entries(headers)) {
+      request.headers.set(name, value);
+    }
+    const input = request.headers.get("signature-input") as string;
+    const extra = names.map((name) => ` ${JSON.stringify(name)}`).join("");
+    const params = input.slice("sig1=".length).replace(")", `${extra})`);
+    const covered = params.slice(1, params.indexOf(")")).split(" ");
+    const url = new URL(request.url);
+    const values: Record<string, string> = {
+      "@method": request.method,
+      "@authority": url.host,
+      "@path": url.pathname,
+      "@query": url.search,
+    };
+    const lines = covered.map((quoted) => {
+      const name = JSON.parse(quoted) as string;
+      return `${quoted}: ${values[name] ?? request.headers.get(name)}\n`;
+    });
+    const data = new TextEncoder().encode(`${lines.join("")}"@signature-params": ${params}`);
+    const signature = Buffer.from(await signer.sign(data)).toString("base64");
+    request.headers.set("signature-input", `sig1=${params}`);
+    request.headers.set("signature", `sig1=:${signature}:`);
+    return request;
+  };
+  const filler = (count: number) => Array.from({ length: count }, (_, index) => `x-${index}`);
+  const filled = Object.fromEntries(filler(40).map((name) => [name, "1"]));
+
+  it("accepts 32 covered names", async () => {
+    const request = await signedWith(filler(26), filled);
+    await expect((await checker()).check(request, {})).resolves.toBeInstanceOf(Headers);
+  });
+
+  it.each<[string, string[], Record<string, string>]>([
+    ["a name twice", ["@method"], {}],
+    ["a name twice in another case", ["Content-Digest"], {}],
+    ["33 names", filler(27), filled],
+    ["more than 64 KiB", ["x-big"], { "x-big": "a".repeat(65_536) }],
+  ])("refuses a signature over %s", async (_name, names, headers) => {
+    const request = await signedWith(names, headers);
+    await expect((await checker()).check(request, {})).rejects.toMatchObject({
+      code: "proof_invalid",
+    });
+  });
+
+  it("does not sign more than 64 KiB", async () => {
+    const sender = new ZitadelHttpSignatureSender(signer, { clock });
+    const long = new Request(`https://api.example.com/${"a".repeat(65_536)}`);
+    await expect(sender.prove(long, token, undefined)).rejects.toMatchObject({
+      code: "credential_failed",
+    });
+  });
+
+  it("signs a configured address without its default port", async () => {
+    const request = await prove();
+    const moved = new Request("http://internal:8080/orders?a=1", request);
+    const seen = publicRequest(moved, "https://api.example.com:443", true);
+    await expect((await checker()).check(seen, {})).resolves.toBeInstanceOf(Headers);
   });
 });
 

@@ -26,30 +26,67 @@ import type {
   ZitadelSubject,
 } from "../permission/permission.ts";
 import type { ZitadelClock } from "../port/port.ts";
-import type { ZitadelSessions } from "../session/session.ts";
+import type { ZitadelSessions, ZitadelUserSession } from "../session/session.ts";
 import { bindingChallenges, checkBinding, readToken, type SentToken } from "../proof/dpop.ts";
 import type { ZitadelProofChecker } from "../proof/signature.ts";
 import {
   isLoopback,
+  crossSite,
   openSession,
   refusal,
   refuse,
   type ZitadelGuard,
   type ZitadelGuardResult,
   type ZitadelProceed,
+  type ZitadelRefuse,
 } from "./guard.ts";
 
-// The caller that an outer guard passed, or the decision of the inner guard. So
-// a guard inside ZitadelAllGuards checks the caller of the guard before it.
+// What the earlier guards of one ZitadelAllGuards found.
+interface Checked {
+  readonly principal: ZitadelPrincipal;
+  readonly session: ZitadelUserSession | undefined;
+  /**
+   * The guards that authenticated and passed, each with what it found.
+   */
+  readonly passed: ReadonlyMap<ZitadelGuard, ZitadelProceed>;
+}
+
+// Only ZitadelAllGuards sets an entry, on the context object that it creates, so
+// a principal that a middleware put into a context never replaces a guard.
+const checks = new WeakMap<object, Checked>();
+
+// The inner guard of each guard that only checks the caller.
+const inners = new WeakMap<ZitadelGuard, ZitadelGuard>();
+
+// The guard that finds the caller for this one.
+function authenticating(guard: ZitadelGuard): ZitadelGuard {
+  const inner = inners.get(guard);
+  return inner === undefined ? guard : authenticating(inner);
+}
+
+// The decision of the inner guard. Inside ZitadelAllGuards a guard that already
+// passed does not run again, because a proof works once.
 function current(
   first: ZitadelGuard,
   request: Request,
   context: Parameters<ZitadelGuard["decide"]>[1],
 ): Promise<ZitadelGuardResult> {
-  const { principal, session } = context ?? {};
-  return principal === undefined
-    ? first.decide(request, context)
-    : Promise.resolve({ kind: "proceed", principal, session });
+  const checked = context && checks.get(context);
+  if (checked !== undefined) {
+    const passed = checked.passed.get(first);
+    if (passed !== undefined) {
+      return Promise.resolve(passed);
+    }
+    const { principal, session } = checked;
+    // A login guard only reads the session, which an earlier one did.
+    if (first instanceof ZitadelLoginGuard) {
+      return Promise.resolve({ kind: "proceed", principal, session });
+    }
+    if (first instanceof ZitadelRejectGuard && first.repeats(session)) {
+      return first.again(request, principal, session);
+    }
+  }
+  return first.decide(request, context);
 }
 
 // Only a page load can go to the login page and come back.
@@ -116,11 +153,17 @@ export class ZitadelLoginGuard implements ZitadelGuard {
     try {
       const { sessions } = this.#parts;
       const session = sessions && (await openSession(sessions, request)).session;
-      if (session === undefined) {
+      if (sessions === undefined || session === undefined) {
         return this.#login(request);
       }
       session.accessToken();
-      return { kind: "proceed", session, principal: session.principal(this.#parts.dialect) };
+      return (
+        crossSite(request, sessions) ?? {
+          kind: "proceed",
+          session,
+          principal: session.principal(this.#parts.dialect),
+        }
+      );
     } catch (error) {
       if (
         ZitadelAuthError.is(error, "login_required") ||
@@ -304,10 +347,7 @@ export class ZitadelRejectGuard implements ZitadelGuard {
     if (expectation !== undefined) {
       const sent = readToken(request);
       if (sent.invalid) {
-        return refuse(400, "token_invalid", {
-          challenge: this.#challenges(sent.scheme, "invalid_request"),
-          problemDetails,
-        });
+        return this.#invalid(sent);
       }
       if (sent.scheme !== "") {
         return this.#token(request, sent, expectation);
@@ -318,9 +358,13 @@ export class ZitadelRejectGuard implements ZitadelGuard {
       const session = sessions && (await openSession(sessions, request)).session;
       session?.accessToken();
       const principal = session?.principal(this.#parts.dialect);
-      return principal === undefined
-        ? this.#loginRequired()
-        : this.#pass({ kind: "proceed", principal, session });
+      if (sessions === undefined || principal === undefined) {
+        return this.#loginRequired();
+      }
+      return (
+        crossSite(request, sessions, problemDetails) ??
+        this.#pass({ kind: "proceed", principal, session })
+      );
     } catch (error) {
       // The session ended, so the caller has to log in again.
       if (
@@ -333,18 +377,62 @@ export class ZitadelRejectGuard implements ZitadelGuard {
     }
   }
 
-  async #token(
+  /**
+   * Whether this guard can decide about a caller that an earlier guard of
+   * {@link ZitadelAllGuards} checked. A guard with proofs checks them itself,
+   * and a guard without sessions takes no caller of a session.
+   *
+   * @internal
+   */
+  repeats(session: ZitadelUserSession | undefined): boolean {
+    return (
+      this.#options.proofs === undefined &&
+      (this.#parts.sessions !== undefined || session === undefined)
+    );
+  }
+
+  /**
+   * Applies the expectation and the callers of this guard to a checked caller.
+   *
+   * @internal
+   */
+  async again(
+    request: Request,
+    principal: ZitadelPrincipal,
+    session: ZitadelUserSession | undefined,
+  ): Promise<ZitadelGuardResult> {
+    const { expectation } = this.#options;
+    if (expectation !== undefined) {
+      const sent = readToken(request);
+      if (sent.invalid) {
+        return this.#invalid(sent);
+      }
+      if (sent.scheme !== "") {
+        const verified = await this.#verify(request, sent, expectation);
+        if ("status" in verified) {
+          return verified;
+        }
+      }
+    }
+    return this.#pass({ kind: "proceed", principal, session });
+  }
+
+  #invalid(sent: SentToken): ZitadelRefuse {
+    return refuse(400, "token_invalid", {
+      challenge: this.#challenges(sent.scheme, "invalid_request"),
+      problemDetails: this.#options.problemDetails,
+    });
+  }
+
+  async #verify(
     request: Request,
     sent: SentToken,
     expectation: ZitadelExpectation,
-  ): Promise<ZitadelGuardResult> {
-    const { problemDetails = false, proofs } = this.#options;
-    let principal: ZitadelPrincipal;
+  ): Promise<ZitadelPrincipal | ZitadelRefuse> {
+    const { problemDetails = false } = this.#options;
     try {
       const token = ZitadelAccessToken.from(sent.token as string);
-      principal = await this.#parts.verifier.verify(token, expectation, {
-        signal: request.signal,
-      });
+      return await this.#parts.verifier.verify(token, expectation, { signal: request.signal });
     } catch (error) {
       const refused = refusal(error, problemDetails);
       return refused.status === 401
@@ -354,6 +442,18 @@ export class ZitadelRejectGuard implements ZitadelGuard {
             cause: error,
           })
         : refused;
+    }
+  }
+
+  async #token(
+    request: Request,
+    sent: SentToken,
+    expectation: ZitadelExpectation,
+  ): Promise<ZitadelGuardResult> {
+    const { problemDetails = false, proofs } = this.#options;
+    const principal = await this.#verify(request, sent, expectation);
+    if ("status" in principal) {
+      return principal;
     }
     const { headers, refusal: refused } = await checkBinding(
       request,
@@ -423,6 +523,7 @@ export class ZitadelPermissionGuard implements ZitadelGuard {
     ) {
       throw new ZitadelAuthError("config_invalid", { field: "decider" });
     }
+    inners.set(this, first);
     this.#first = first;
     this.#permissions = permissions;
     this.#subject = subject;
@@ -438,7 +539,7 @@ export class ZitadelPermissionGuard implements ZitadelGuard {
     if (result.kind !== "proceed") {
       return result;
     }
-    const principal = result.principal ?? context?.principal;
+    const { principal } = result;
     if (principal === undefined) {
       return refuse(403, "permission_missing");
     }
@@ -472,6 +573,7 @@ export class ZitadelAssuranceGuard implements ZitadelGuard {
 
   constructor(first: ZitadelGuard, parts: ZitadelGuardParts, assurance: ZitadelAssurance) {
     checkAssurance(assurance);
+    inners.set(this, first);
     this.#first = first;
     this.#parts = parts;
     this.#assurance = assurance;
@@ -485,7 +587,7 @@ export class ZitadelAssuranceGuard implements ZitadelGuard {
     if (result.kind !== "proceed") {
       return result;
     }
-    const principal = result.principal ?? context?.principal;
+    const { principal } = result;
     const { clock, leewaySeconds, mfaAcrValues, login } = this.#parts;
     const rules = { now: clock.now(), leewaySeconds, mfaAcrValues };
     if (principal !== undefined && meetsAssurance(this.#assurance, principal, rules)) {
@@ -496,7 +598,7 @@ export class ZitadelAssuranceGuard implements ZitadelGuard {
     if (
       login !== undefined &&
       isPageLoad(request) &&
-      (result.session ?? context?.session) !== undefined &&
+      result.session !== undefined &&
       request.headers.get("authorization") === null
     ) {
       const url = new URL(request.url);
@@ -536,6 +638,7 @@ export class ZitadelActorGuard implements ZitadelGuard {
     first: ZitadelGuard,
     options: { readonly allowed?: readonly ZitadelUserId[] | undefined } = {},
   ) {
+    inners.set(this, first);
     this.#first = first;
     this.#allowed = options.allowed ?? [];
   }
@@ -545,11 +648,15 @@ export class ZitadelActorGuard implements ZitadelGuard {
     context?: Parameters<ZitadelGuard["decide"]>[1],
   ): Promise<ZitadelGuardResult> {
     const result = await current(this.#first, request, context);
-    const actor =
-      result.kind === "proceed" ? (result.principal ?? context?.principal)?.actor : undefined;
-    return actor === undefined || this.#allowed.includes(actor)
-      ? result
-      : refuse(403, "permission_missing");
+    if (result.kind !== "proceed") {
+      return result;
+    }
+    const { principal } = result;
+    // Without a caller nothing shows that nobody acts for another person.
+    const passes =
+      principal !== undefined &&
+      (principal.actor === undefined || this.#allowed.includes(principal.actor));
+    return passes ? result : refuse(403, "permission_missing");
   }
 }
 
@@ -568,6 +675,7 @@ export class ZitadelAllGuards implements ZitadelGuard {
     if (guards.length === 0) {
       throw new ZitadelAuthError("config_invalid", { field: "guards" });
     }
+    inners.set(this, guards[0] as ZitadelGuard);
     this.#guards = guards;
   }
 
@@ -575,16 +683,38 @@ export class ZitadelAllGuards implements ZitadelGuard {
     request: Request,
     context?: Parameters<ZitadelGuard["decide"]>[1],
   ): Promise<ZitadelGuardResult> {
-    let principal = context?.principal;
-    let session = context?.session;
+    let checked = context && checks.get(context);
+    // Only what the guards of this All found, never what a middleware put there.
+    let principal: ZitadelPrincipal | undefined;
+    let session: ZitadelUserSession | undefined;
     const headers = new Headers();
     for (const guard of this.#guards) {
-      const result = await guard.decide(request, { ...context, principal, session });
+      const inner = {
+        ...context,
+        principal: checked ? checked.principal : context?.principal,
+        session: checked ? checked.session : context?.session,
+      };
+      if (checked !== undefined) {
+        checks.set(inner, checked);
+      }
+      const result = await guard.decide(request, inner);
       if (result.kind !== "proceed") {
         return result;
       }
-      principal = result.principal ?? principal;
-      session = result.session ?? session;
+      principal ??= result.principal;
+      session ??= result.session;
+      const passed = new Map(checked?.passed);
+      if (result.principal !== undefined) {
+        // Without headers, which are added once.
+        passed.set(authenticating(guard), {
+          kind: "proceed",
+          principal: result.principal,
+          session: result.session,
+        });
+      }
+      if (principal !== undefined) {
+        checked = { principal, session, passed };
+      }
       result.headers?.forEach((value, name) => void headers.append(name, value));
     }
     return { kind: "proceed", principal, session, headers };

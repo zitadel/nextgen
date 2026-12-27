@@ -104,6 +104,16 @@ describe("SendRefusals", () => {
       });
     },
   );
+
+  it("refuses an answer of more than 1 MiB", async () => {
+    const { issuer, client } = await setup();
+    issuer.answers.set("/token", () =>
+      Response.json({ access_token: "a".repeat(1024 * 1024), token_type: "Bearer" }),
+    );
+    await expect(client.request(new ZitadelServiceGrant())).rejects.toMatchObject({
+      code: "server_unavailable",
+    });
+  });
 });
 
 describe("Revoke", () => {

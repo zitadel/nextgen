@@ -3,9 +3,14 @@ import type { ZitadelAuthConfig } from "../../src/config/config.ts";
 import { ZitadelSecret } from "../../src/credential/credential.ts";
 import { ZitadelAuthError } from "../../src/failure/failure.ts";
 import { wrap, type ZitadelGuard } from "../../src/guard/guard.ts";
-import { ZitadelAllGuards, ZitadelGuards, ZitadelRejectGuard } from "../../src/guard/guards.ts";
+import {
+  ZitadelActorGuard,
+  ZitadelAllGuards,
+  ZitadelGuards,
+  ZitadelRejectGuard,
+} from "../../src/guard/guards.ts";
 import { ZitadelAccessToken } from "../../src/credential/credential.ts";
-import { ZitadelV4Dialect } from "../../src/dialect/dialect.ts";
+import { ZitadelPrincipal, ZitadelV4Dialect } from "../../src/dialect/dialect.ts";
 import { ZitadelMemoryCache, systemClock } from "../../src/port/port.ts";
 import { ZitadelDPoPChecker, ZitadelDPoPSender } from "../../src/proof/dpop.ts";
 import { ZitadelReplayGuard } from "../../src/proof/replay.ts";
@@ -183,6 +188,112 @@ describe("BuiltInGuards", () => {
     )(new Request(url, { method: "POST", headers: kind === "session" ? { cookie } : {} }));
     expect(response.status).toBe(401);
   });
+
+  const caller = (id: string) =>
+    new ZitadelPrincipal({ kind: "user", id: id as never, amr: ["mfa"] });
+  const passing = (id?: string) => {
+    const decide = vi.fn<ZitadelGuard["decide"]>(async () => ({
+      kind: "proceed",
+      ...(id !== undefined && { principal: caller(id) }),
+    }));
+    return { decide };
+  };
+
+  it("runs the inner guard also with a caller that a middleware found", async () => {
+    const { auth } = await setup();
+    const inner = passing();
+    const guard = auth.guards.stepUp({ mfa: true }, inner);
+    const result = await guard.decide(new Request(url), {
+      principal: caller("a"),
+      signal: new AbortController().signal,
+    });
+    expect(inner.decide).toHaveBeenCalledTimes(1);
+    expect(result.kind).toBe("refuse");
+  });
+
+  it("hands a caller of All only to the guard that found it", async () => {
+    const { auth, call } = await setup();
+    const inner = passing("a");
+    const other = passing("b");
+    const all = new ZitadelAllGuards(
+      inner,
+      auth.guards.stepUp({ mfa: true }, inner),
+      auth.guards.stepUp({ mfa: true }, other),
+    );
+    expect(await (await call(all)).text()).toBe("a");
+    expect(inner.decide).toHaveBeenCalledTimes(1);
+    expect(other.decide).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a login guard inside All take the checked token caller", async () => {
+    const { auth, call, issuer, expectation } = await setup();
+    const all = new ZitadelAllGuards(auth.guards.reject({ expectation }), auth.guards.actor());
+    const authorization = `Bearer ${await apiToken(issuer)}`;
+    expect((await call(all, { authorization })).status).toBe(200);
+  });
+
+  it("applies the callers of a later API guard to the checked caller", async () => {
+    const { auth, call, issuer, expectation } = await setup();
+    issuer.claims = { sub: "svc", client_id: "svc" };
+    const authorization = `Bearer ${await issuer.token()}`;
+    const both = auth.guards.reject({ callers: ["user", "service"], expectation });
+    const users = auth.guards.stepUp({ mfa: true }, auth.guards.reject({ expectation }));
+    const response = await call(new ZitadelAllGuards(both, users), { authorization });
+    expect(response.status).toBe(403);
+    expect(response.headers.get("www-authenticate")).toBeNull();
+  });
+
+  it("gives a guard without sessions no caller of a session", async () => {
+    const { auth, call, cookie } = await setup();
+    const tokenOnly = new ZitadelRejectGuard({} as never);
+    const all = new ZitadelAllGuards(
+      auth.guards.login(),
+      auth.guards.stepUp({ mfa: true }, tokenOnly),
+    );
+    expect((await call(all, { cookie })).status).toBe(401);
+  });
+
+  it("keeps the first caller of All", async () => {
+    const { call } = await setup();
+    const all = new ZitadelAllGuards(passing("a"), passing("b"));
+    expect(await (await call(all)).text()).toBe("a");
+  });
+
+  it.each<[string, Record<string, string>, string, number]>([
+    ["a read of another site", { "sec-fetch-site": "cross-site" }, "GET", 200],
+    ["a write of the own page", { "sec-fetch-site": "same-origin" }, "POST", 200],
+    ["a write that the user typed", { "sec-fetch-site": "none" }, "POST", 200],
+    ["a write without a browser", {}, "DELETE", 200],
+    ["a write of the own origin", { origin: "https://app.example.com" }, "PUT", 200],
+    ["a write of a sibling subdomain", { "sec-fetch-site": "same-site" }, "POST", 403],
+    ["a write of another site", { "sec-fetch-site": "cross-site" }, "PATCH", 403],
+    ["a write of another origin", { origin: "https://evil.example.com" }, "POST", 403],
+    ["a write of an opaque origin", { origin: "null" }, "POST", 403],
+  ])("answers %s with a session", async (_name, headers, method, status) => {
+    const { auth, call, cookie } = await setup();
+    for (const guard of [auth.guards.login(), auth.guards.reject()]) {
+      expect((await call(guard, { cookie, ...headers }, method)).status).toBe(status);
+    }
+  });
+
+  it("lets a token write from another site", async () => {
+    const { auth, call, issuer, expectation } = await setup();
+    const headers = {
+      authorization: `Bearer ${await apiToken(issuer)}`,
+      "sec-fetch-site": "cross-site",
+    };
+    expect((await call(auth.guards.reject({ expectation }), headers, "POST")).status).toBe(200);
+  });
+
+  it("gives All no caller that only a middleware found", async () => {
+    const { auth } = await setup();
+    const guard = auth.guards.stepUp({ mfa: true }, new ZitadelAllGuards(passing()));
+    const result = await guard.decide(new Request(url), {
+      principal: caller("a"),
+      signal: new AbortController().signal,
+    });
+    expect(result.kind).toBe("refuse");
+  });
 });
 
 describe("ActorGuard", () => {
@@ -203,6 +314,12 @@ describe("ActorGuard", () => {
     const { auth, call, cookie } = await setup({ actor: "eve" as never });
     const guard = auth.guards.actor({ allowed: ["support" as never] });
     expect((await call(guard, { cookie })).status).toBe(403);
+  });
+
+  it("refuses when the inner guard passes without a caller", async () => {
+    const { call } = await setup();
+    const nobody: ZitadelGuard = { decide: async () => ({ kind: "proceed" }) };
+    expect((await call(new ZitadelActorGuard(nobody))).status).toBe(403);
   });
 });
 
@@ -493,5 +610,20 @@ describe("AllKeepsTheHeadersOfEveryGuard", () => {
       "1",
       "1",
     ]);
+  });
+
+  it("adds the headers of a guard that is used again once", async () => {
+    const found = new ZitadelPrincipal({ kind: "user", id: "a" as never, amr: ["mfa"] });
+    const first: ZitadelGuard = {
+      decide: async () => ({
+        kind: "proceed",
+        principal: found,
+        headers: new Headers({ "dpop-nonce": "n" }),
+      }),
+    };
+    const { auth } = await setup();
+    const all = new ZitadelAllGuards(first, auth.guards.stepUp({ mfa: true }, first));
+    const response = await wrap(all, async () => new Response())(new Request(url));
+    expect(response.headers.get("dpop-nonce")).toBe("n");
   });
 });

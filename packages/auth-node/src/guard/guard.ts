@@ -300,6 +300,32 @@ export function wrap<A extends unknown[]>(
 }
 
 /**
+ * The refusal of a write that a browser sends for another origin. A browser adds
+ * the cookie of a session by itself, so the cookie alone does not show that the
+ * application asked. `GET`, `HEAD` and `OPTIONS` pass, and so does a client
+ * that is no browser.
+ *
+ * @internal
+ */
+export function crossSite(
+  request: Request,
+  sessions: ZitadelSessions,
+  problemDetails = false,
+): ZitadelRefuse | undefined {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+    return undefined;
+  }
+  const site = request.headers.get("sec-fetch-site");
+  const origin = request.headers.get("origin");
+  const host = sessions.hosted?.origin(request).host ?? new URL(request.url).host;
+  const own =
+    site !== null
+      ? site === "same-origin" || site === "none"
+      : origin === null || URL.parse(origin)?.host === host;
+  return own ? undefined : refuse(403, "permission_missing", { problemDetails });
+}
+
+/**
  * The one bearer token of the `Authorization` header, if there is one.
  *
  * @throws ZitadelAuthError `token_invalid` if the request is ambiguous: a

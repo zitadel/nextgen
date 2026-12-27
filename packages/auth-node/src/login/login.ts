@@ -17,6 +17,7 @@ import {
 import type { ZitadelAuthConfig } from "../config/config.ts";
 import type { ZitadelDialect } from "../dialect/dialect.ts";
 import { ZitadelAuthError } from "../failure/failure.ts";
+import { warn } from "../auth.ts";
 import {
   ZitadelResourceUrl,
   ZitadelScope,
@@ -284,7 +285,7 @@ export class ZitadelLogin {
     if (!(await services.cache.addIfAbsent(once, attemptSeconds, options))) {
       throw new ZitadelAuthError("callback_invalid", {});
     }
-    const answered = await tokenClient.request(
+    const exchange = tokenClient.request(
       new ZitadelCodeGrant({
         code,
         verifier: attempt.verifier,
@@ -293,6 +294,12 @@ export class ZitadelLogin {
       }),
       options,
     );
+    const answered = await exchange.catch(async (error: unknown) => {
+      // A refused code must not hold a place in the cache, which anybody can
+      // fill with made-up answers. The entry ends after a second.
+      await services.cache.put(once, "", 1).catch(warn);
+      throw error;
+    });
     const set =
       answered.scopes.length > 0
         ? answered

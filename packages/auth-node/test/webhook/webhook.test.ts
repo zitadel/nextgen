@@ -121,6 +121,18 @@ describe("EncryptedBody", () => {
     });
     await expect(verifier.verify(request)).rejects.toMatchObject({ code: "server_unavailable" });
   });
+
+  it("refuses a body that is not encrypted", async () => {
+    const clock = new ZitadelFixedClock();
+    const verifier = new ZitadelWebhookVerifier(
+      ZitadelSecret.from(key),
+      createServices({ clock }),
+      { decrypter: { decrypt: async () => "" }, keys: () => [] },
+    );
+    await expect(verifier.verify(setup().call('{"a":1}'))).rejects.toMatchObject({
+      code: "webhook_invalid",
+    });
+  });
 });
 
 describe("Verify", () => {

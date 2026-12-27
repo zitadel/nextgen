@@ -2,6 +2,7 @@ import { ZitadelV5Dialect } from "../../src/dialect/dialect.ts";
 import { ZitadelAccessToken, ZitadelSealer } from "../../src/credential/credential.ts";
 import { ZitadelAuth } from "../../src/auth.ts";
 import { wrap } from "../../src/guard/guard.ts";
+import { ZitadelAllGuards } from "../../src/guard/guards.ts";
 import {
   ZitadelAudience,
   ZitadelResourceUrl,
@@ -234,6 +235,15 @@ describe("Guard", () => {
     );
     expect((await call("Bearer opaque")).status).toBe(200);
     expect(issuer.requests.at(-1)?.url.pathname).toBe("/introspect");
+  });
+
+  it("checks a proof once when All uses the guard twice", async () => {
+    const check = vi.fn(passes);
+    const { resource, auth, bearer } = await setup({ proofs: [{ check, bindsKey: true }] });
+    const all = new ZitadelAllGuards(resource.guard(), auth.guards.stepUp({}, resource.guard()));
+    const headers = { authorization: await bearer(bound) };
+    await all.decide(new Request(address, { headers }));
+    expect(check).toHaveBeenCalledTimes(1);
   });
 });
 

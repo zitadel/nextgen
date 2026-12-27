@@ -114,7 +114,8 @@ export interface ZitadelMcpGateOptions {
    * Whether a caller without a token can connect, list the entries that have no
    * rule and no mapping or are visible to everyone, and read and end a session
    * that was opened without a token. Default true. At most 1,000 such sessions
-   * are open at a time, one more gets 429.
+   * are open at a time. One more closes the least recently used one, which
+   * then gets 404.
    */
   readonly anonymousListing?: boolean | undefined;
   /**
@@ -160,6 +161,8 @@ const sessionSeconds = 24 * 60 * 60;
 // The most sessions without a token, and how long an unused one counts.
 const maxAnonymous = 1000;
 const idleSeconds = 30 * 60;
+// An unknown name reads the rules again at most this often.
+const relistMillis = 1000;
 const maxSessionRules = 100;
 const modernProtocol = "2026-07-28";
 
@@ -338,7 +341,8 @@ export class ZitadelMcpGate {
   #rules: Promise<Rules> | undefined;
   readonly #refusals = new WeakMap<Response, ZitadelErrorCode>();
   // The sessions that were opened without a token, and when each was last used.
-  readonly #anonymous = new Map<string, number>();
+  readonly #anonymous = new Map<string, { readonly session: string; seen: number }>();
+  #relisted = Number.NEGATIVE_INFINITY;
   // What ends the streams that were opened without a token, by session.
   readonly #streams = new Map<string, Set<() => void>>();
   // The rules of a server that lists them only inside a session.
@@ -725,9 +729,6 @@ export class ZitadelMcpGate {
       if (stranger !== undefined) {
         return stranger;
       }
-      if (session === null && principal === undefined && this.#crowded()) {
-        return new Response(null, { status: 429 });
-      }
       // The policy decision point is asked last, when every rule has passed.
       for (const { message, mappings } of decisions) {
         const refused = principal && (await this.#decide(principal, message, mappings, request));
@@ -849,8 +850,11 @@ export class ZitadelMcpGate {
             if (principal !== undefined) {
               this.#anonymous.delete(key);
               this.#endStreams(key);
-            } else if (this.#anonymous.has(key)) {
-              this.#anonymous.set(key, this.#auth.services.clock.now().getTime());
+            } else {
+              const known = this.#anonymous.get(key);
+              if (known !== undefined) {
+                known.seen = this.#auth.services.clock.now().getTime();
+              }
             }
           }
           return undefined;
@@ -935,7 +939,12 @@ export class ZitadelMcpGate {
       const key = await this.#sessionKey(session);
       await this.#auth.services.cache.put(key, ownerOf(principal), sessionSeconds);
       if (principal === undefined) {
-        this.#anonymous.set(key, this.#auth.services.clock.now().getTime());
+        const evicted = this.#makeRoom(key);
+        const seen = this.#auth.services.clock.now().getTime();
+        this.#anonymous.set(key, { session, seen });
+        if (evicted !== undefined) {
+          await this.#close(...evicted);
+        }
       }
     } catch (error) {
       warn(error);
@@ -945,17 +954,59 @@ export class ZitadelMcpGate {
   }
 
   /**
-   * Whether there is no room for one more session without a token. An idle one
-   * is closed by the SDK, so it does not count.
+   * Forgets the least recently used session without a token when there is no
+   * room for one more, and gives its key and ID. An idle one is closed by the
+   * SDK, so it does not count.
    */
-  #crowded(): boolean {
+  #makeRoom(next: string): readonly [string, string] | undefined {
     const idle = this.#auth.services.clock.now().getTime() - idleSeconds * 1000;
-    for (const [key, seen] of this.#anonymous) {
-      if (seen < idle) {
-        this.#anonymous.delete(key);
+    let oldest: [string, { readonly session: string; seen: number }] | undefined;
+    for (const entry of this.#anonymous) {
+      if (entry[1].seen < idle) {
+        this.#anonymous.delete(entry[0]);
+      } else if (oldest === undefined || entry[1].seen < oldest[1].seen) {
+        oldest = entry;
       }
     }
-    return this.#anonymous.size >= maxAnonymous;
+    if (oldest === undefined || this.#anonymous.has(next) || this.#anonymous.size < maxAnonymous) {
+      return undefined;
+    }
+    this.#anonymous.delete(oldest[0]);
+    return [oldest[0], oldest[1].session];
+  }
+
+  /**
+   * Closes a session without a token, unless it got an owner on another server.
+   * A failure only leaves it to the idle limit of the SDK.
+   */
+  async #close(key: string, session: string): Promise<void> {
+    const { cache, locker } = this.#auth.services;
+    try {
+      const closed = await locker.withLock(
+        key,
+        async (lease) => {
+          if ((await cache.get(key)) !== "anonymous") {
+            return false;
+          }
+          await cache.put(key, "closed", sessionSeconds, { signal: lease });
+          return true;
+        },
+        { leaseSeconds: 10, waitSeconds: 5 },
+      );
+      if (!closed) {
+        return;
+      }
+      this.#endStreams(key);
+      const answer = await this.#handler.fetch(
+        new Request(this.#options.resourceUrl, {
+          method: "DELETE",
+          headers: { "mcp-session-id": session },
+        }),
+      );
+      await answer.body?.cancel();
+    } catch (error) {
+      warn(error);
+    }
   }
 
   #unavailable(): Response {
@@ -1185,8 +1236,12 @@ export class ZitadelMcpGate {
       const find = () =>
         rules[named.list].filter((entry) => forms.some((form) => entry.match(form)));
       let matches = find();
-      if (matches.length === 0 && !this.#options.rulesPerRequest) {
-        // The server can have an entry since the rules were read.
+      const now = this.#auth.services.clock.now().getTime();
+      const stale = now - this.#relisted >= relistMillis;
+      if (matches.length === 0 && !this.#options.rulesPerRequest && stale) {
+        // The server can have an entry since the rules were read. Anybody can
+        // name an unknown entry, so this is limited.
+        this.#relisted = now;
         this.#rules = undefined;
         rules = await this.#load(principal === undefined ? undefined : listAs, context);
         matches = find();

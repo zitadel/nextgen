@@ -14,7 +14,7 @@ import {
 import { ZitadelAuthError } from "../failure/failure.ts";
 import { type ZitadelResourceUrl, ZitadelScope } from "../identifier/identifier.ts";
 import { base64Url, ZitadelJwt, type ZitadelSigner } from "../jose/jose.ts";
-import type { ZitadelServerMetadata } from "../metadata/metadata.ts";
+import { type ZitadelServerMetadata, boundedText } from "../metadata/metadata.ts";
 import type { ZitadelCallOptions, ZitadelServices } from "../port/port.ts";
 
 /**
@@ -510,7 +510,7 @@ export class ZitadelTokenClient {
         redirect: "error",
         signal: options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
       });
-      text = await response.text();
+      text = await boundedText(response);
     } catch (cause) {
       options?.signal?.throwIfAborted();
       throw new ZitadelAuthError("server_unavailable", {}, { cause });

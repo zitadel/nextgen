@@ -118,6 +118,11 @@ export class ZitadelProtectedResource {
   readonly #options: ZitadelProtectedResourceOptions;
   readonly #verifier: ZitadelTokenVerifier;
   readonly #address: ZitadelResourceUrl;
+  // One instance, so that ZitadelAllGuards knows it again.
+  readonly #guard = {
+    name: "resource",
+    decide: (request: Request) => this.#decide(request),
+  } as ZitadelGuard;
 
   constructor(
     address: ZitadelResourceUrl,
@@ -148,8 +153,7 @@ export class ZitadelProtectedResource {
   }
 
   guard(): ZitadelGuard {
-    const name = "resource";
-    return { name, decide: (request: Request) => this.#decide(request) } as ZitadelGuard;
+    return this.#guard;
   }
 
   async #decide(request: Request): Promise<ZitadelGuardResult> {

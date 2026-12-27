@@ -27,6 +27,10 @@ export default admin;
 
 A service token passes a guard only with `callers: ["service"]` and an expectation.
 
+A guard refuses a `POST`, `PUT`, `PATCH` or `DELETE` with a session when a browser sends it for another origin, also for another subdomain of your site. It answers 403. A request with a token is not affected.
+
+A guard always runs the guards inside it, also after a session middleware. Only `ZitadelAllGuards` hands the caller of one guard to the next, so that a proof is checked once.
+
 ## Ask for a stronger login
 
 ```ts

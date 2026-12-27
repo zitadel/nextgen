@@ -115,7 +115,7 @@ export class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
     request: Request,
   ): Promise<{ target: ZitadelLogoutTarget; mark: string; lifeSeconds: number }> {
     const { config, services } = this.#parts;
-    const token = new URLSearchParams(await request.text()).get("logout_token");
+    const token = new URLSearchParams(await formText(request)).get("logout_token");
     if (!token) {
       throw new ZitadelAuthError("token_invalid", {});
     }
@@ -164,6 +164,20 @@ export class ZitadelBackChannelReceiver implements ZitadelLogoutReceiver {
     };
     return { target, mark, lifeSeconds };
   }
+}
+
+// Anybody can call the back-channel address, so its body is limited.
+async function formText(request: Request): Promise<string> {
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  for await (const chunk of request.body ?? []) {
+    size += chunk.byteLength;
+    if (size > 1024 * 1024) {
+      throw new ZitadelAuthError("token_invalid", {});
+    }
+    chunks.push(chunk as Uint8Array<ArrayBuffer>);
+  }
+  return new Blob(chunks).text();
 }
 
 const stateName = "zitadel-logout";

@@ -237,6 +237,14 @@ describe("BackChannel", () => {
       status: 400,
     });
   });
+
+  it("refuses a body of more than 1 MiB", async () => {
+    const { post, store, session } = await setup();
+    await expect(post({ padding: "a".repeat(1024 * 1024) })).resolves.toMatchObject({
+      status: 400,
+    });
+    await expect(store.read(session.id)).resolves.toBeDefined();
+  });
 });
 
 describe("BackChannelNeedsAnIndex", () => {
