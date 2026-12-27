@@ -9,6 +9,7 @@ use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Mcp\ZitadelAccess;
 use Zitadel\Auth\Mcp\ZitadelLoginRule;
+use Zitadel\Auth\Mcp\ZitadelProof;
 use Zitadel\Auth\Mcp\ZitadelTeamRule;
 
 final class RuleTest extends McpTestCase
@@ -100,5 +101,21 @@ final class RuleTest extends McpTestCase
     private function leavesTheVisibilityOpen(): void
     {
         self::assertNull(ZitadelAccess::fromMeta([])->visibleToEveryone);
+    }
+
+    public function testRuleWritesTheProof(): void
+    {
+        $rule = new ZitadelAccess(proof: ZitadelProof::DPoP);
+        self::assertSame('{"proof":"dpop"}', json_encode($rule));
+        self::assertSame(ZitadelProof::DPoP, ZitadelAccess::fromMeta(['proof' => 'dpop'])->proof);
+        $bad = [['proof' => 'mtls'], ['proof' => ''], ['proof' => 'DPoP'], ['proof' => true], ['proof' => null], ['public' => true, 'proof' => 'dpop']];
+        foreach ($bad as $value) {
+            try {
+                ZitadelAccess::fromMeta($value);
+                self::fail((string) json_encode($value));
+            } catch (ZitadelConfigInvalidException) {
+                $this->addToAssertionCount(1);
+            }
+        }
     }
 }

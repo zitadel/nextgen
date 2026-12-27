@@ -6,6 +6,8 @@ namespace Zitadel\Auth\Tests\AuthZen;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
 use Zitadel\Auth\AuthZen\ZitadelEntity;
 use Zitadel\Auth\AuthZen\ZitadelEvaluation;
@@ -18,8 +20,13 @@ use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Permission\ZitadelQuestion;
+use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
 use Zitadel\Auth\Tests\AuthTestCase;
+use Zitadel\Auth\Tests\DpopKeys;
+use Zitadel\Auth\Tests\DpopServer;
+use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
 
 final class AuthzenTest extends AuthTestCase
 {
@@ -313,5 +320,25 @@ final class AuthzenTest extends AuthTestCase
     private function question(string $id): ZitadelEvaluation
     {
         return new ZitadelEvaluation(new ZitadelEntity('identity', 'ada'), 'read', new ZitadelEntity('doc', $id));
+    }
+
+    public function testABoundTokenGoesWithAProof(): void
+    {
+        $server = new DpopServer(static fn(RequestInterface $request): ResponseInterface => str_ends_with($request->getUri()->getPath(), '/token')
+            ? DpopServer::json(['access_token' => 'at', 'token_type' => 'DPoP'])
+            : DpopServer::json(['decision' => true]));
+        $auth = new ZitadelAuth(
+            $this->config(),
+            ZitadelHttp::from($server, $this->factory),
+            $this->cache,
+            new ZitadelAuthOptions(clock: $this->clock, serverMetadata: DpopServer::metadata($this->issuer->issuer), dpop: DpopKeys::es256()),
+        );
+        $decider = new ZitadelAuthZenDecider($auth, self::PDP);
+
+        self::assertTrue($decider->evaluate([$this->question('a')])[0]->allowed);
+        $asked = array_last($server->requests);
+        self::assertNotNull($asked);
+        self::assertSame('DPoP at', $asked->getHeaderLine('Authorization'));
+        self::assertNotSame('', $asked->getHeaderLine('DPoP'));
     }
 }

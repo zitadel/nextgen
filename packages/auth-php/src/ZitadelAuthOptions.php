@@ -17,6 +17,7 @@ use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Jose\ZitadelAlgorithmInterface;
 use Zitadel\Auth\Jose\ZitadelPublicKey;
+use Zitadel\Auth\Jose\ZitadelSignerInterface;
 use Zitadel\Auth\Login\ZitadelLoginHookInterface;
 use Zitadel\Auth\Logout\ZitadelLogoutReceiverInterface;
 use Zitadel\Auth\Metadata\ZitadelServerMetadata;
@@ -48,6 +49,9 @@ final readonly class ZitadelAuthOptions
      *                                       `/auth/`; back-channel logout with a session index when null
      * @param ZitadelGuardInterface|null $defaultGuard the guard of `defaultGuard()`; the login guard
      * @param list<ZitadelPublicKey> $signingKeys the keys of the server, which are then never fetched
+     * @param ZitadelSignerInterface|null $dpop an ES256 or EdDSA key: token requests and authorized
+     *                                          clients then send DPoP proofs, and the tokens are bound
+     *                                          to it. It cannot be set together with `proofSender`
      */
     public function __construct(
         public ?ZitadelUserSessionSourceInterface $sessionSource = null,
@@ -69,5 +73,6 @@ final readonly class ZitadelAuthOptions
         public ?array $logoutReceivers = null,
         public ?ZitadelGuardInterface $defaultGuard = null,
         public array $signingKeys = [],
+        public ?ZitadelSignerInterface $dpop = null,
     ) {}
 }

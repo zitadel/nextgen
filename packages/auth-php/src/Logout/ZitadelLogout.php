@@ -142,7 +142,10 @@ final readonly class ZitadelLogout
 
     private function returnTo(?string $value): string
     {
-        return ($value === null ? null : ZitadelReturnTo::parse($value)) ?? $this->defaultReturnTo;
+        $path = ($value === null ? null : ZitadelReturnTo::parse($value)) ?? $this->defaultReturnTo;
+
+        // The last check before the redirect: the path stays on this site.
+        return str_starts_with($path, '/') && !str_starts_with($path, '//') && !str_starts_with($path, '/\\') ? $path : $this->defaultReturnTo;
     }
 
     private function revoke(ZitadelUserSession $session): void

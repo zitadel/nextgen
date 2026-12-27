@@ -179,7 +179,27 @@ function deleteRule(): array
 
 Details: [MCP](docs/mcp.md).
 
-The gate lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`, and refuses an entry with a COAZ mapping when it has no decision point. A role rule needs an active team in the token. `ZitadelHttpSignatureChecker` needs a `ZitadelReplayGuard` and `ZitadelWebhookVerifier` needs a cache, both shared by all servers.
+The gate lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`, and refuses an entry with a COAZ mapping when it has no decision point. A role rule needs an active team in the token. `ZitadelHttpSignatureChecker` and `ZitadelDPoPChecker` need a `ZitadelReplayGuard` and `ZitadelWebhookVerifier` needs a cache, both shared by all servers.
+
+## Tokens bound to a key
+
+DPoP (RFC 9449) binds a token to a key, and every request carries a proof that is signed with that key. Read `docs/stolen-token-protection.md` before you use it. To send proofs, pass an ES256 or EdDSA signer as `new ZitadelAuthOptions(dpop: $signer)`. To check them, add a checker to the `proofs` of an API:
+
+```php
+use Psr\Clock\ClockInterface;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Proof\ZitadelDPoPChecker;
+use Zitadel\Auth\Proof\ZitadelReplayGuard;
+use Zitadel\Auth\Resource\ZitadelProtectedResource;
+use Zitadel\Auth\ZitadelAuth;
+
+function dpopApi(ZitadelAuth $auth, ClockInterface $clock): ZitadelProtectedResource
+{
+    $checker = new ZitadelDPoPChecker(new ZitadelReplayGuard($auth->services->cache), $clock);
+
+    return $auth->resource(new ZitadelResourceUrl('https://api.example.com'), proofs: [$checker]);
+}
+```
 
 ## Sessions and logout
 

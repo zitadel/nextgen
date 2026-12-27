@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Tests\Grant;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
+use Zitadel\Auth\Credential\ZitadelPublicCredential;
 use Zitadel\Auth\Credential\ZitadelRefreshToken;
 use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelAuthException;
+use Zitadel\Auth\Failure\ZitadelProofInvalidException;
 use Zitadel\Auth\Failure\ZitadelRenewalRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
@@ -18,16 +22,24 @@ use Zitadel\Auth\Grant\ZitadelCodeGrant;
 use Zitadel\Auth\Grant\ZitadelRefreshGrant;
 use Zitadel\Auth\Grant\ZitadelRevocation;
 use Zitadel\Auth\Grant\ZitadelServiceGrant;
+use Zitadel\Auth\Grant\ZitadelTokenClient;
 use Zitadel\Auth\Grant\ZitadelTokenRenewer;
 use Zitadel\Auth\Grant\ZitadelTokenSet;
+use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\Base64Url;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelJwt;
+use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Tests\AuthTestCase;
+use Zitadel\Auth\Tests\DpopKeys;
+use Zitadel\Auth\Tests\DpopServer;
 use Zitadel\Auth\Tests\Vectors;
+use Zitadel\Auth\ZitadelAuth;
+use Zitadel\Auth\ZitadelAuthOptions;
 
 final class GrantTest extends AuthTestCase
 {
@@ -330,5 +342,81 @@ final class GrantTest extends AuthTestCase
             $this->issuer->requests,
             static fn(\Psr\Http\Message\RequestInterface $r): bool => $r->getUri()->getPath() === '/token',
         ));
+    }
+
+    public function testADPoPTokenRequest(): void
+    {
+        $server = new DpopServer(static function (RequestInterface $request): ResponseInterface {
+            if (str_ends_with($request->getUri()->getPath(), '/revoke')) {
+                return DpopServer::json([], $request->hasHeader('DPoP') ? 400 : 200);
+            }
+            $proof = DpopServer::proof($request);
+            if ($proof->get('htm') !== 'POST' || !str_ends_with((string) $proof->string('htu'), '/token') || $proof->get('ath') !== null) {
+                return DpopServer::json(['error' => 'invalid_dpop_proof'], 400);
+            }
+
+            return $proof->get('nonce') === 'n-1'
+                ? DpopServer::json(['access_token' => 'at', 'token_type' => 'DPoP'])
+                : DpopServer::json(['error' => 'use_dpop_nonce'], 400, ['DPoP-Nonce' => 'n-1']);
+        });
+        $client = $this->dpopClient($server);
+        foreach ([2, 3] as $calls) {
+            self::assertSame('at', $client->send(new ZitadelServiceGrant())->accessToken->reveal());
+            self::assertCount($calls, $server->requests);
+        }
+        // Another credential keeps the binding.
+        $client->withCredential(new ZitadelPublicCredential(new ZitadelClientId('other')))->send(new ZitadelServiceGrant());
+        (new ZitadelRevocation($client))->revoke(new ZitadelRefreshToken('rt'));
+        self::assertFalse(array_last($server->requests)?->hasHeader('DPoP'));
+    }
+
+    public function testADPoPClientNeverTakesABearerToken(): void
+    {
+        $server = new DpopServer(static fn(): ResponseInterface => DpopServer::json(['access_token' => 'at', 'token_type' => 'Bearer']));
+        try {
+            $this->dpopClient($server)->send(new ZitadelServiceGrant());
+            self::fail('A bearer token was taken.');
+        } catch (ZitadelProofInvalidException) {
+            self::assertCount(1, $server->requests);
+        }
+        foreach ([[], ['EdDSA']] as $algorithms) {
+            $silent = new DpopServer($server->answer);
+            try {
+                $this->dpopClient($silent, $algorithms)->send(new ZitadelServiceGrant());
+                self::fail('The server does not accept the proofs.');
+            } catch (ZitadelServerRefusedException) {
+                self::assertCount(0, $silent->requests);
+            }
+        }
+        // A server that keeps asking for a nonce gets one retry.
+        $asking = new DpopServer(static fn(): ResponseInterface => DpopServer::json(['error' => 'use_dpop_nonce'], 400, ['DPoP-Nonce' => 'n']));
+        try {
+            $this->dpopClient($asking)->send(new ZitadelServiceGrant());
+            self::fail('The server refused.');
+        } catch (ZitadelServerRefusedException) {
+            self::assertCount(2, $asking->requests);
+        }
+    }
+
+    /** @param list<string> $algorithms */
+    private function dpopClient(DpopServer $server, array $algorithms = ['ES256']): ZitadelTokenClient
+    {
+        $auth = new ZitadelAuth(
+            $this->config(),
+            ZitadelHttp::from($server, $this->factory),
+            $this->cache,
+            new ZitadelAuthOptions(
+                clock: $this->clock,
+                serverMetadata: DpopServer::metadata($this->issuer->issuer, $algorithms),
+            ),
+        );
+
+        return new ZitadelTokenClient(
+            $auth->services,
+            $auth->discovery,
+            new ZitadelPublicCredential(new ZitadelClientId(self::CLIENT)),
+            ['issuer.example.com'],
+            new ZitadelDPoPSender(DpopKeys::es256(), $this->clock),
+        );
     }
 }

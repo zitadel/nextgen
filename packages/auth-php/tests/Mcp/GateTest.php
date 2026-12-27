@@ -13,6 +13,7 @@ use Mcp\Server\Capability\Registry;
 use Mcp\Server\Server;
 use Mcp\Server\Session\InMemorySessionStore;
 use Mcp\Server\Transport\StreamableHttpTransport;
+use Nyholm\Psr7\Request;
 use Nyholm\Psr7\Response;
 use OpenTelemetry\API\Instrumentation\Configurator;
 use OpenTelemetry\SDK\Trace\SpanDataInterface;
@@ -23,6 +24,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Zitadel\Auth\Credential\ZitadelAccessToken;
+use Zitadel\Auth\Credential\ZitadelSealer;
+use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
@@ -30,7 +34,13 @@ use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Mcp\ZitadelAccess;
 use Zitadel\Auth\Mcp\ZitadelMcpGate;
+use Zitadel\Auth\Mcp\ZitadelProof;
+use Zitadel\Auth\Proof\ZitadelDPoPChecker;
+use Zitadel\Auth\Proof\ZitadelDPoPSender;
+use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
+use Zitadel\Auth\Proof\ZitadelReplayGuard;
 use Zitadel\Auth\Telemetry\ZitadelAttributes;
+use Zitadel\Auth\Tests\DpopKeys;
 use Zitadel\Auth\Tests\Vectors;
 use Zitadel\Auth\ZitadelAuth;
 
@@ -749,7 +759,7 @@ final class GateTest extends McpTestCase
             $response = $gate->process($one, $this->handler($seen));
 
             self::assertSame('https://app.example.com', $response->getHeaderLine('Access-Control-Allow-Origin'));
-            self::assertSame('Mcp-Session-Id, WWW-Authenticate', $response->getHeaderLine('Access-Control-Expose-Headers'));
+            self::assertSame('Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce', $response->getHeaderLine('Access-Control-Expose-Headers'));
             self::assertContains('Origin', $response->getHeader('Vary'));
         }
     }
@@ -1030,5 +1040,146 @@ final class GateTest extends McpTestCase
             default => $case['status'],
         };
         self::assertSame($want, $status);
+    }
+
+    public function testAToolThatNeedsDPoP(): void
+    {
+        $sender = new ZitadelDPoPSender(DpopKeys::es256(), $this->clock);
+        $gate = $this->dpopGate([$this->dpopChecker(allowBearer: true)]);
+        $bound = $this->boundTo($sender);
+        $plain = $this->bearer();
+        $cases = [
+            'a proven call' => ['DPoP', $bound, 'proof', 200, '', ''],
+            'a plain tool' => ['DPoP', $bound, 'plain', 200, '', ''],
+            'bearer on a plain tool' => ['Bearer', $plain, 'plain', 200, '', ''],
+            'a public tool' => ['', '', 'open', 200, '', ''],
+            'a bearer token' => ['Bearer', $plain, 'proof', 401, 'DPoP error="invalid_token"', 'Bearer'],
+            'no token' => ['', '', 'proof', 401, 'DPoP resource_metadata=', 'Bearer'],
+            'a stolen token' => ['Bearer', $bound, 'open', 401, 'Bearer error="invalid_token"', ''],
+            'a missing scope' => ['DPoP', $bound, 'pay', 403, 'DPoP error="insufficient_scope", scope="pay"', 'Bearer'],
+            'no token, plain tool' => ['', '', 'plain', 401, 'Bearer resource_metadata=', ''],
+        ];
+        foreach ($cases as $name => [$scheme, $token, $tool, $status, $says, $not]) {
+            $response = $this->toolCall($gate, $sender, $scheme, $token, $tool);
+            $challenges = implode("\n", $response->getHeader('WWW-Authenticate'));
+
+            self::assertSame($status, $response->getStatusCode(), $name . ': ' . $challenges);
+            self::assertStringContainsString($says, $challenges, $name);
+            if ($not !== '') {
+                self::assertStringNotContainsString($not, $challenges, $name);
+            }
+        }
+
+        (function (): void {
+            $sealer = new ZitadelSealer([new ZitadelSecret(str_repeat('k', 32))]);
+            $sender = new ZitadelDPoPSender(DpopKeys::es256(), $this->clock);
+            $gate = $this->dpopGate([new ZitadelDPoPChecker(
+                new ZitadelReplayGuard($this->cache),
+                $this->clock,
+                window: new \DateInterval('PT60S'),
+                nonce: $sealer,
+                allowBearer: true,
+            )]);
+            // A nonce that is halfway through its life comes back with the next one.
+            $nonce = $sealer->seal('dpop-nonce', (string) ($this->clock->now()->getTimestamp() - 45));
+            foreach (['plain' => 200, 'pay' => 403] as $tool => $status) {
+                $response = $this->toolCall($gate, $sender, 'DPoP', $this->boundTo($sender), $tool, $nonce);
+
+                self::assertSame($status, $response->getStatusCode(), $tool);
+                self::assertNotSame('', $response->getHeaderLine('DPoP-Nonce'), $tool);
+            }
+        })();
+    }
+
+    public function testAGateWithoutBearerTokens(): void
+    {
+        try {
+            $this->dpopGate([$this->dpopChecker()]);
+            self::fail('anonymous listing');
+        } catch (ZitadelConfigInvalidException) {
+            $this->addToAssertionCount(1);
+        }
+        $sender = new ZitadelDPoPSender(DpopKeys::es256(), $this->clock);
+        $gate = $this->dpopGate([$this->dpopChecker()], listing: false);
+        $bound = $this->boundTo($sender);
+        $cases = [
+            'a proven call' => ['DPoP', $bound, 'plain', 200, ''],
+            'a public rule' => ['DPoP', $bound, 'open', 500, ''],
+            'a bearer token' => ['Bearer', $this->bearer(), 'plain', 401, 'DPoP error="invalid_token"'],
+            'no token' => ['', '', 'open', 401, 'DPoP resource_metadata='],
+        ];
+        foreach ($cases as $name => [$scheme, $token, $tool, $status, $says]) {
+            $response = $this->toolCall($gate, $sender, $scheme, $token, $tool);
+            $challenges = implode("\n", $response->getHeader('WWW-Authenticate'));
+
+            self::assertSame($status, $response->getStatusCode(), $name . ': ' . $challenges);
+            self::assertStringContainsString($says, $challenges, $name);
+            self::assertStringNotContainsString('Bearer ', $challenges, $name);
+        }
+        $document = (string) $gate->metadata()->handle($this->request())->getBody();
+        self::assertStringContainsString('"dpop_bound_access_tokens_required":true', $document);
+    }
+
+    public function testADPoPRuleNeedsAChecker(): void
+    {
+        $sender = new ZitadelDPoPSender(DpopKeys::es256(), $this->clock);
+
+        $response = $this->toolCall($this->dpopGate([]), $sender, 'Bearer', $this->bearer(), 'proof');
+
+        self::assertSame(500, $response->getStatusCode());
+    }
+
+    /** @param list<ZitadelProofCheckerInterface> $proofs */
+    private function dpopGate(array $proofs, bool $listing = true): ZitadelMcpGate
+    {
+        $registry = new Registry();
+        $rules = [
+            'pay' => new ZitadelAccess(scopes: ['pay'], proof: ZitadelProof::DPoP),
+            'proof' => new ZitadelAccess(proof: ZitadelProof::DPoP),
+            'plain' => null,
+            'open' => new ZitadelAccess(public: true),
+        ];
+        foreach ($rules as $name => $rule) {
+            $registry->registerTool(
+                new Tool($name, null, ['type' => 'object', 'properties' => [], 'required' => []], null, null, meta: $rule === null ? null : [ZitadelAccess::KEY => $rule]),
+                static fn(): string => 'ran',
+            );
+        }
+
+        return new ZitadelMcpGate($this->auth(), $registry, new ZitadelResourceUrl(self::URL), anonymousListing: $listing, proofs: $proofs);
+    }
+
+    private function dpopChecker(bool $allowBearer = false): ZitadelDPoPChecker
+    {
+        return new ZitadelDPoPChecker(new ZitadelReplayGuard($this->cache), $this->clock, allowBearer: $allowBearer);
+    }
+
+    private function boundTo(ZitadelDPoPSender $sender): string
+    {
+        return $this->bearer(['cnf' => ['jkt' => $sender->thumbprint]]);
+    }
+
+    private function toolCall(
+        ZitadelMcpGate $gate,
+        ZitadelDPoPSender $sender,
+        string $scheme,
+        string $token,
+        string $tool,
+        ?string $nonce = null,
+    ): ResponseInterface {
+        $body = json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $tool]], JSON_THROW_ON_ERROR);
+        $request = $this->message($body);
+        if ($scheme === 'DPoP') {
+            // The `htu` is the resource address, wherever the gate is mounted.
+            $proven = $sender->prove(new Request('POST', self::URL), new ZitadelAccessToken($token), $nonce);
+            $request = $request->withHeader('DPoP', $proven->getHeaderLine('DPoP'))->withHeader('Authorization', 'DPoP ' . $token);
+        } elseif ($scheme !== '') {
+            $request = $request->withHeader('Authorization', $scheme . ' ' . $token);
+        }
+        self::assertInstanceOf(ServerRequestInterface::class, $request);
+        $handler = self::createStub(RequestHandlerInterface::class);
+        $handler->method('handle')->willReturn(new Response(200, [], 'passed'));
+
+        return $gate->process($request, $handler);
     }
 }

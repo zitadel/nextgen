@@ -25,6 +25,9 @@ use Zitadel\Auth\Session\ZitadelUserSession;
  */
 final readonly class ZitadelRequestAdapter
 {
+    /** The request attribute with the headers that the response of a proven request gets. */
+    public const string PROOF_HEADERS = '_zitadel_proof_headers';
+
     public function __construct(private Psr17Factory $factory) {}
 
     /** A request without its body, for the parts that read the head only. */

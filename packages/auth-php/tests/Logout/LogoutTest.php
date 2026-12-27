@@ -345,4 +345,18 @@ final class LogoutTest extends AuthTestCase
         self::assertSame('/', $redirect->location->toRawString());
         self::assertSame([self::OWN], array_map(static fn(ZitadelCookie $c): string => $c->name, $redirect->cookies));
     }
+
+    public function testLogoutOnlyReturnsToThisSite(): void
+    {
+        $values = [
+            '/orders?page=2' => '/orders?page=2', '/' => '/', '//evil.example.com' => '/',
+            '/\\evil.example.com' => '/', '/%2F%2Fevil.example.com' => '/', '/%5Cevil.example.com' => '/',
+            'https://evil.example.com/a' => '/', 'javascript:alert(1)' => '/', 'orders' => '/',
+        ];
+        foreach ($values as $value => $wanted) {
+            $redirect = $this->auth()->logout->start($this->request(), new ZitadelLogoutStartOptions($value));
+
+            self::assertSame($wanted, $redirect->location->toString(), $value);
+        }
+    }
 }

@@ -1,5 +1,6 @@
 {
   "differences": {
+    "ZitadelDPoPOption": "Go uses functional options. PHP uses named arguments, Rust builder methods and Node an options object.",
     "ZitadelHostedOption": "Go uses functional options. PHP uses named arguments, Rust builder methods and Node an options object.",
     "ZitadelProxyOption": "Go uses functional options. PHP uses named arguments, Rust builder methods and Node an options object.",
     "ZitadelAccessInput": "TypeScript names the object argument. Go, Rust and PHP pass the values as parameters.",

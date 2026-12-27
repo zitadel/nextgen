@@ -183,7 +183,7 @@ Put the `api` firewall before the `main` firewall. Import `@ZitadelBundle/config
 
 A signed message is accepted once. The library remembers it in the pool `replay_cache`, which is the pool of `cache` by default. All servers must share this pool.
 
-The service `ZitadelReplayGuard` can be autowired into your own `ZitadelHttpSignatureChecker`. Name that service in `proofs`.
+The service `ZitadelReplayGuard` can be autowired into your own `ZitadelHttpSignatureChecker` or `ZitadelDPoPChecker`. Name that service in `proofs`. To send DPoP proofs (RFC 9449), set the `dpop` option of the service in `options`. See [stolen token protection](../docs/stolen-token-protection.md).
 
 With a signing key, the bundle has a `ZitadelWebhookVerifier` service for webhook calls of ZITADEL:
 

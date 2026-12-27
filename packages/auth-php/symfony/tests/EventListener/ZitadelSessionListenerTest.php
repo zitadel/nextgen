@@ -168,4 +168,15 @@ final class ZitadelSessionListenerTest extends TestCase
 
         return [$event, $response];
     }
+
+    public function testWritesTheHeadersOfAProofOnTheResponse(): void
+    {
+        $request = Request::create('http://localhost/api/a');
+        $request->attributes->set(ZitadelRequestAdapter::PROOF_HEADERS, ['DPoP-Nonce' => 'n-1']);
+        $event = new ResponseEvent(self::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, new Response());
+
+        new ZitadelSessionListener(static fn() => Fixtures::auth(), new ZitadelRequestAdapter(new Psr17Factory()))->onResponse($event);
+
+        self::assertSame('n-1', $event->getResponse()->headers->get('DPoP-Nonce'));
+    }
 }

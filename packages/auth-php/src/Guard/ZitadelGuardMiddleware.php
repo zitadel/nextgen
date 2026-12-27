@@ -9,6 +9,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
+use Zitadel\Auth\Internal\SecureCookies;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Login\ZitadelRedirect;
 use Zitadel\Auth\Port\ZitadelHttp;
@@ -29,7 +30,7 @@ final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
     #[\Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $result = $this->decide($request);
+        $result = SecureCookies::of($this->decide($request), $request);
         if ($result instanceof ZitadelRedirect) {
             return $result->toResponse($this->http->responseFactory);
         }
@@ -44,7 +45,7 @@ final readonly class ZitadelGuardMiddleware implements MiddlewareInterface
         }
         $response = $handler->handle($request);
         foreach ($result->headers as $name => $value) {
-            $response = $response->withHeader($name, $value);
+            $response = $response->withAddedHeader($name, $value);
         }
 
         return ZitadelCookie::apply($result->cookies, $response);

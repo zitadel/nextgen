@@ -18,8 +18,9 @@ use Zitadel\Auth\Session\ZitadelCookie;
 final readonly class ZitadelRefuse
 {
     /**
-     * @param array<string, string> $headers
+     * @param array<string, string|list<string>> $headers
      * @param list<ZitadelCookie> $cookies cookies to set on the response
+     * @param list<ZitadelChallenge> $alternatives further challenges, after `challenge`
      */
     public function __construct(
         public int $status,
@@ -29,6 +30,7 @@ final readonly class ZitadelRefuse
         public array $headers = [],
         public ?\Throwable $previous = null,
         public array $cookies = [],
+        public array $alternatives = [],
     ) {}
 
     #[\NoDiscard]
@@ -39,6 +41,9 @@ final readonly class ZitadelRefuse
         $response = $this->problem?->toResponse($responses, $streams)->withStatus($status) ?? $responses->createResponse($status);
         if ($this->challenge !== null) {
             $response = $response->withHeader('WWW-Authenticate', $this->challenge->toHeader());
+        }
+        foreach ($this->alternatives as $challenge) {
+            $response = $response->withAddedHeader('WWW-Authenticate', $challenge->toHeader());
         }
         foreach ($this->headers as $name => $value) {
             $response = $response->withHeader($name, $value);

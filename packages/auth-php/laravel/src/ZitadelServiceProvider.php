@@ -648,6 +648,7 @@ final class ZitadelServiceProvider extends ServiceProvider
             logoutReceivers: $base->logoutReceivers,
             defaultGuard: $base->defaultGuard,
             signingKeys: $base->signingKeys,
+            dpop: $base->dpop,
         );
     }
 

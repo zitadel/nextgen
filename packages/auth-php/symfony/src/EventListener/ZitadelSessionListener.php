@@ -21,7 +21,8 @@ use Zitadel\Auth\Symfony\ZitadelRequestAdapter;
 use Zitadel\Auth\ZitadelAuth;
 
 /**
- * Loads and renews the session before the firewall runs, and writes its cookies on the response.
+ * Loads and renews the session before the firewall runs, and writes its cookies on the response. It
+ * also writes the headers of a proof that an authenticator accepted.
  *
  * It runs for every request with a session cookie, also on public pages and behind a lazy
  * firewall: a renewal that came after the response would lose the new refresh token.
@@ -106,6 +107,12 @@ final readonly class ZitadelSessionListener implements EventSubscriberInterface
 
     public function onResponse(ResponseEvent $event): void
     {
+        $headers = $event->getRequest()->attributes->get(ZitadelRequestAdapter::PROOF_HEADERS);
+        foreach (is_array($headers) ? $headers : [] as $name => $value) {
+            if (is_string($value) || is_array($value)) {
+                $event->getResponse()->headers->set((string) $name, array_values(array_filter((array) $value, is_string(...))));
+            }
+        }
         $cookies = $event->getRequest()->attributes->get(self::COOKIES);
         if (!$event->isMainRequest() || !is_array($cookies)) {
             return;

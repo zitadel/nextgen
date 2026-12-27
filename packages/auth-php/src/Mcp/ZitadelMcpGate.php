@@ -37,6 +37,7 @@ use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\AnonymousSessions;
+use Zitadel\Auth\Internal\Binding;
 use Zitadel\Auth\Internal\CoazQuestions;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Internal\McpRules;
@@ -81,6 +82,9 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
     private AnonymousSessions $anonymousSessions;
     private \Uri\Rfc3986\Uri $address;
 
+    /** @var list<ZitadelProofCheckerInterface> */
+    private array $proofs;
+
     /** @var list<string> */
     private array $hosts;
 
@@ -119,11 +123,16 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
         private bool $visibleToEveryone = false,
         private array $scopes = [],
     ) {
+        $this->proofs = $proofs;
         if ($bodyLimit < 65_536 || $bodyLimit > 16_777_216) {
             throw new ZitadelConfigInvalidException('bodyLimit', 'must be between 64 KiB and 16 MiB');
         }
         if ($callers === []) {
             throw new ZitadelConfigInvalidException('callers', 'must not be empty');
+        }
+        // Without bearer tokens nothing is served to a caller without one.
+        if (Binding::schemeChecker($proofs) !== null && !Binding::allowsBearer($proofs) && $anonymousListing) {
+            throw new ZitadelConfigInvalidException('anonymousListing', 'must be off when every token needs a proof');
         }
         $this->resource = $auth->resource($resourceUrl, $audiences, scopes: $scopes, callers: $callers, verifier: $verifier, proofs: $proofs);
         $this->anonymousSessions = new AnonymousSessions($auth->services, $resourceUrl->value);
@@ -164,7 +173,7 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
             : $this->serve($request, $handler);
 
         return $response->withHeader('Access-Control-Allow-Origin', $origin)
-            ->withHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id, WWW-Authenticate')
+            ->withHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce')
             ->withAddedHeader('Vary', 'Origin');
     }
 
@@ -196,22 +205,26 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
         $method = is_string($message['method'] ?? null) ? $message['method'] : '';
         $params = Json::map($message['params'] ?? null) ?? [];
         if ($method !== 'tools/call') {
-            $checked = $this->check($request, $handler, $message, $method, $params);
+            $added = [];
+            $code = null;
+            $checked = $this->check($request, $handler, $message, $method, $params, $added, $code);
 
-            return $checked instanceof \Closure ? $checked() : $checked;
+            return self::withHeaders($checked instanceof \Closure ? $checked() : $checked, $added);
         }
 
         return Telemetry::span(
             ZitadelAttributes::SPAN_MCP_CALL,
             [ZitadelAttributes::MCP_METHOD => $method],
             function (\Closure $set) use ($request, $handler, $message, $method, $params): ResponseInterface {
-                $checked = $this->check($request, $handler, $message, $method, $params, $set);
+                $added = [];
+                $code = null;
+                $checked = $this->check($request, $handler, $message, $method, $params, $added, $code, $set);
                 $response = $checked instanceof \Closure ? $checked() : $checked;
                 if (!$checked instanceof \Closure || $response->getStatusCode() >= 400) {
-                    $set(ZitadelAttributes::ERROR_CODE, self::refusalCode($response)->value);
+                    $set(ZitadelAttributes::ERROR_CODE, ($code ?? self::refusalCode($response))->value);
                 }
 
-                return $response;
+                return self::withHeaders($response, $added);
             },
         );
     }
@@ -222,6 +235,8 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
      *
      * @param array<array-key, mixed> $message
      * @param array<array-key, mixed> $params
+     * @param array<string, string|list<string>> $added gets the headers of the proof, such as a new nonce
+     * @param ZitadelErrorCode|null $code gets the code of a refusal that the answer does not tell
      * @param (\Closure(non-empty-string, string): void)|null $set sets a value of the span of a call
      * @return ResponseInterface|\Closure(): ResponseInterface
      */
@@ -231,16 +246,25 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
         array $message,
         string $method,
         array $params,
+        array &$added,
+        ?ZitadelErrorCode &$code,
         ?\Closure $set = null,
     ): ResponseInterface|\Closure {
         // The token is checked before the rules, so a caller without one learns nothing.
         $principal = null;
+        $scheme = Binding::token($request)['scheme'];
         if ($request->hasHeader('Authorization') || array_key_exists('access_token', $request->getQueryParams())) {
-            $result = $this->resource->decide($request);
+            // The `htu` of a proof is the resource address, wherever the gate is mounted.
+            $result = $this->resource->decide(Binding::schemeChecker($this->proofs) === null
+                ? $request
+                : $request->withUri($request->getUri()->withPath($this->address->getRawPath()), true));
             if ($result instanceof ZitadelRefuse) {
+                $code = $result->errorCode;
+
                 return $result->toResponse($this->auth->services->http->responseFactory, $this->auth->services->http->streamFactory);
             }
             $principal = $result->principal;
+            $added = $result->headers;
         }
         $messages = [[$method, $params]];
         $notifications = Json::map($params['notifications'] ?? null) ?? [];
@@ -267,9 +291,12 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
                 if ($this->coaz !== null && array_key_exists(ZitadelCoaz::KEY, $entry['meta'])) {
                     $this->questions->check($entry['meta'][ZitadelCoaz::KEY]);
                 }
+                if ($rule !== null) {
+                    $this->provable($rule);
+                }
             } catch (ZitadelConfigInvalidException) {
                 if ($principal === null) {
-                    return $this->challenge(401);
+                    return $this->challenge(401, [], $scheme);
                 }
                 $this->auth->services->logger->error('An access rule of the MCP server cannot be read.');
 
@@ -280,6 +307,7 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
                 $set(ZitadelAttributes::MCP_TOOL, $data['name']);
             }
             $mapped = array_key_exists(ZitadelCoaz::KEY, $entry['meta']);
+            $bound = $rule?->proof === ZitadelProof::DPoP;
             if ($principal === null) {
                 // GET and DELETE carry no message: they read and end the own session.
                 $listing = $this->anonymousListing && $rule === null
@@ -287,7 +315,7 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
                         || in_array($request->getMethod(), ['GET', 'DELETE'], true));
                 // A policy is about a caller, so a mapped entry needs one, public or not.
                 if (($rule?->public !== true || $mapped) && !$listing) {
-                    return $this->challenge(401, $this->needed($rule));
+                    return $this->challenge(401, $this->needed($rule), $scheme, $bound);
                 }
                 if (self::misspelled($name, $data, $entry['names'] ?? [], $rule)) {
                     return $this->status(400);
@@ -302,8 +330,14 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
 
                 return $this->status(500);
             }
+            // A token that reached this point with the DPoP scheme is bound and proven.
+            if ($bound && $scheme !== Binding::DPOP) {
+                $code = ZitadelErrorCode::ProofInvalid;
+
+                return $this->challenge(401, ['error' => 'invalid_token', ...$this->needed($rule)], $scheme, true);
+            }
             if ($rule !== null && !$rule->public) {
-                $refusal = $this->apply($rule, $principal, $data);
+                $refusal = $this->apply($rule, $principal, $data, scheme: $scheme);
                 if ($refusal !== null) {
                     return $refusal;
                 }
@@ -413,7 +447,7 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
     /** The code of a refusal of the gate, as its span records it. */
     private static function refusalCode(ResponseInterface $response): ZitadelErrorCode
     {
-        $error = ZitadelChallenge::fromHeader($response->getHeaderLine('WWW-Authenticate'))?->parameters['error'] ?? null;
+        $error = ZitadelChallenge::fromHeader($response->getHeader('WWW-Authenticate')[0] ?? '')?->parameters['error'] ?? null;
 
         return match ($response->getStatusCode()) {
             200 => ZitadelErrorCode::tryFrom(self::reason($response)) ?? ZitadelErrorCode::PermissionMissing,
@@ -716,8 +750,14 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
      * @param bool $listing keeps an entry whose refusal tells the client how to pass, which a
      *                      missing scope or a weak login of a user does; no argument is known yet
      */
-    private function apply(ZitadelAccess $rule, ZitadelPrincipal $principal, array $params, bool $listing = false): ?ResponseInterface
-    {
+    private function apply(
+        ZitadelAccess $rule,
+        ZitadelPrincipal $principal,
+        array $params,
+        bool $listing = false,
+        ?string $scheme = null,
+    ): ?ResponseInterface {
+        $bound = $rule->proof === ZitadelProof::DPoP;
         if ($rule->callers !== [] && !in_array($principal->kind, $rule->callers, true)) {
             return $this->status(403);
         }
@@ -742,7 +782,7 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
             return null;
         }
         if (!$listing && array_any($rule->scopes, static fn(string $s): bool => !$principal->hasScope(new ZitadelScope($s)))) {
-            return $this->challenge(403, ['error' => 'insufficient_scope', 'scope' => implode(' ', $rule->scopes)]);
+            return $this->challenge(403, ['error' => 'insufficient_scope', 'scope' => implode(' ', $rule->scopes)], $scheme, $bound);
         }
         $login = $rule->login;
         if ($login === null) {
@@ -766,7 +806,28 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
             $parameters['max_age'] = (string) $login->maxAgeSeconds;
         }
 
-        return $this->challenge(401, $parameters);
+        return $this->challenge(401, $parameters, $scheme, $bound);
+    }
+
+    /** Refuses a rule that the proofs of the gate cannot serve. */
+    private function provable(ZitadelAccess $rule): void
+    {
+        if (
+            ($rule->proof === ZitadelProof::DPoP && Binding::schemeChecker($this->proofs) === null)
+            || ($rule->public && !Binding::allowsBearer($this->proofs))
+        ) {
+            throw new ZitadelConfigInvalidException(ZitadelAccess::KEY, 'does not fit the proofs of the gate');
+        }
+    }
+
+    /** @param array<string, string|list<string>> $headers */
+    private static function withHeaders(ResponseInterface $response, array $headers): ResponseInterface
+    {
+        foreach ($headers as $name => $value) {
+            $response = $response->withHeader($name, $value);
+        }
+
+        return $response;
     }
 
     /**
@@ -965,12 +1026,23 @@ final readonly class ZitadelMcpGate implements MiddlewareInterface
         return $this->auth->services->http->responseFactory->createResponse($status);
     }
 
-    /** @param array<string, string> $parameters */
-    private function challenge(int $status, array $parameters = []): ResponseInterface
+    /**
+     * @param array<string, string> $parameters
+     * @param bool $bound offers only the DPoP scheme, whose challenge carries the error
+     */
+    private function challenge(int $status, array $parameters = [], ?string $scheme = null, bool $bound = false): ResponseInterface
     {
         $parameters['resource_metadata'] = $this->resource->metadataUrl;
+        $checker = Binding::schemeChecker($this->proofs);
+        $challenges = $bound && $checker !== null
+            ? [new ZitadelChallenge(Binding::DPOP, $parameters + ['algs' => implode(' ', $checker->algorithms())])]
+            : Binding::challenges($parameters, $scheme, $this->proofs);
+        $response = $this->status($status);
+        foreach ($challenges as $challenge) {
+            $response = $response->withAddedHeader('WWW-Authenticate', $challenge->toHeader());
+        }
 
-        return $this->status($status)->withHeader('WWW-Authenticate', new ZitadelChallenge('Bearer', $parameters)->toHeader());
+        return $response;
     }
 
     /** @param array<string, mixed> $body */

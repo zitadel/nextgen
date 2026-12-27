@@ -11,7 +11,6 @@ use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
 use Zitadel\Auth\Failure\ZitadelAuthException;
-use Zitadel\Auth\Failure\ZitadelChallenge;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelProblem;
@@ -25,6 +24,7 @@ use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
+use Zitadel\Auth\Internal\Binding;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
 
 /**
@@ -71,7 +71,15 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
 
     public function document(): ZitadelResourceDocument
     {
-        return new ZitadelResourceDocument($this->url, $this->issuer, $this->scopes);
+        $checker = Binding::schemeChecker($this->proofs);
+
+        return new ZitadelResourceDocument(
+            $this->url,
+            $this->issuer,
+            $this->scopes,
+            $checker?->algorithms() ?? [],
+            $checker !== null && !Binding::allowsBearer($this->proofs),
+        );
     }
 
     public function expectation(): ZitadelExpectation
@@ -93,68 +101,57 @@ final readonly class ZitadelProtectedResource implements ZitadelGuardInterface
     #[\Override]
     public function decide(ServerRequestInterface $request): ZitadelProceed|ZitadelRefuse
     {
-        $headers = $request->getHeader('Authorization');
-        // A token in the query, or two headers, is ambiguous (RFC 6750).
-        if (array_key_exists('access_token', $request->getQueryParams()) || count($headers) > 1) {
-            return $this->refuse(400, ZitadelErrorCode::TokenInvalid, 'invalid_request');
+        ['scheme' => $scheme, 'token' => $value, 'invalid' => $invalid] = Binding::token($request);
+        if ($invalid) {
+            return $this->refuse($scheme, 400, ZitadelErrorCode::TokenInvalid, 'invalid_request');
         }
-        if (preg_match('/^Bearer(?: +(.*))?$/iD', $headers[0] ?? '', $match) !== 1) {
-            return $this->refuse(401, ZitadelErrorCode::LoginRequired);
-        }
-        $value = trim($match[1] ?? '');
-        if ($value === '' || preg_match('/[\s,]/', $value) === 1) {
-            return $this->refuse(400, ZitadelErrorCode::TokenInvalid, 'invalid_request');
+        if ($scheme === null) {
+            return $this->refuse(null, 401, ZitadelErrorCode::LoginRequired);
         }
         try {
             $principal = $this->verify(new ZitadelAccessToken($value));
         } catch (ZitadelTemporaryException|ZitadelServerRefusedException $e) {
             return new ZitadelRefuse(503, $e->errorCode, headers: ['Retry-After' => '5'], previous: $e);
         } catch (ZitadelAuthException $e) {
-            return $this->refuse(401, $e->errorCode, 'invalid_token', $e);
+            return $this->refuse($scheme, 401, $e->errorCode, 'invalid_token', $e);
         }
-        // A token that is bound to a key is worthless without a check of that key.
-        if (
-            $principal->claims->get('cnf') !== null
-            && !array_any($this->proofs, static fn(ZitadelProofCheckerInterface $p): bool => $p->bindsKey())
-        ) {
-            return $this->refuse(401, ZitadelErrorCode::ProofInvalid, 'invalid_token');
-        }
-        try {
-            foreach ($this->proofs as $proof) {
-                $proof->check($request, $principal->claims);
-            }
-        } catch (ZitadelTemporaryException $e) {
-            return new ZitadelRefuse(503, $e->errorCode, headers: ['Retry-After' => '5'], previous: $e);
-        } catch (ZitadelAuthException $e) {
-            return $this->refuse(401, $e->errorCode, 'invalid_token', $e);
+        [$headers, $refused] = Binding::check(Binding::public($request, $this->url), $scheme, $principal->claims, $this->proofs);
+        if ($refused !== null) {
+            return $refused->status === 503
+                ? new ZitadelRefuse(503, $refused->code, headers: $headers + ['Retry-After' => '5'], previous: $refused->cause)
+                : $this->refuse($scheme, $refused->status, $refused->code, $refused->name, $refused->cause, $headers);
         }
         if (!in_array($principal->kind, $this->callers, true)) {
-            return $this->refuse(403, ZitadelErrorCode::PermissionMissing);
+            return $this->refuse($scheme, 403, ZitadelErrorCode::PermissionMissing, headers: $headers);
         }
         if (array_any($this->scopes, static fn(ZitadelScope $s): bool => !$principal->hasScope($s))) {
-            return $this->refuse(403, ZitadelErrorCode::PermissionMissing, 'insufficient_scope');
+            return $this->refuse($scheme, 403, ZitadelErrorCode::PermissionMissing, 'insufficient_scope', headers: $headers);
         }
         $team = $principal->team;
         if ($this->roles !== [] && ($team === null || !array_any($this->roles, static fn(ZitadelRole $r): bool => $principal->hasRole($r, $team)))) {
-            return $this->refuse(403, ZitadelErrorCode::PermissionMissing);
+            return $this->refuse($scheme, 403, ZitadelErrorCode::PermissionMissing, headers: $headers);
         }
 
-        return new ZitadelProceed($principal);
+        return new ZitadelProceed($principal, headers: $headers);
     }
 
+    /** @param array<string, string> $headers */
     private function refuse(
+        ?string $scheme,
         int $status,
         ZitadelErrorCode $code,
         ?string $error = null,
         ?\Throwable $previous = null,
+        array $headers = [],
     ): ZitadelRefuse {
         $parameters = $error === null ? [] : ['error' => $error];
         if ($this->scopes !== [] && ($status === 401 || $error === 'insufficient_scope')) {
             $parameters['scope'] = implode(' ', array_map(static fn(ZitadelScope $s): string => $s->value, $this->scopes));
         }
         $parameters['resource_metadata'] = $this->metadataUrl;
+        $challenges = Binding::challenges($parameters, $scheme, $this->proofs);
         $problem = $this->problemDetails ? new ZitadelProblem('about:blank', $code->value, $status) : null;
 
-        return new ZitadelRefuse($status, $code, new ZitadelChallenge('Bearer', $parameters), $problem, previous: $previous);
+        return new ZitadelRefuse($status, $code, $challenges[0], $problem, $headers, $previous, alternatives: array_slice($challenges, 1));
     }
 }

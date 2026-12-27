@@ -8,6 +8,7 @@ use Nyholm\Psr7\Request;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Credential\ZitadelRefreshToken;
 use Zitadel\Auth\Credential\ZitadelSecret;
@@ -23,11 +24,15 @@ use Zitadel\Auth\Identifier\ZitadelClientId;
 use Zitadel\Auth\Identifier\ZitadelProjectId;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Jose\ZitadelPemSigner;
 use Zitadel\Auth\Login\ZitadelLoginStartOptions;
+use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Proof\ZitadelProofSenderInterface;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
 use Zitadel\Auth\Tests\AuthTestCase;
+use Zitadel\Auth\Tests\DpopKeys;
+use Zitadel\Auth\Tests\DpopServer;
 use Zitadel\Auth\Tests\Vectors;
 use Zitadel\Auth\Token\ZitadelAuthorizedClient;
 use Zitadel\Auth\ZitadelAuth;
@@ -321,5 +326,28 @@ final class TokenTest extends AuthTestCase
         );
 
         return $this->logIn($auth, options: $options)->session;
+    }
+
+    public function testBoundTokensAreNotSharedBetweenKeys(): void
+    {
+        $count = 0;
+        $server = new DpopServer(static function () use (&$count): ResponseInterface {
+            ++$count;
+
+            return DpopServer::json(['access_token' => 't' . $count, 'token_type' => 'DPoP', 'expires_in' => 100]);
+        });
+        $auth = fn(ZitadelPemSigner $key): ZitadelAuth => new ZitadelAuth(
+            $this->config(),
+            ZitadelHttp::from($server, $this->factory),
+            $this->cache,
+            new ZitadelAuthOptions(clock: $this->clock, serverMetadata: DpopServer::metadata($this->issuer->issuer), dpop: $key),
+        );
+        $key = DpopKeys::es256();
+
+        $tokens = array_map(
+            static fn(ZitadelPemSigner $signer): string => $auth($signer)->serviceTokens()->token()->reveal(),
+            [$key, $key, DpopKeys::es256()],
+        );
+        self::assertSame(['t1', 't1', 't2'], $tokens);
     }
 }

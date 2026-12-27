@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Symfony\Security;
 
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,8 +23,8 @@ use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelProblem;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
+use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
 use Zitadel\Auth\Login\ZitadelLoginResult;
-use Zitadel\Auth\Login\ZitadelRedirect;
 use Zitadel\Auth\Session\ZitadelUserSession;
 use Zitadel\Auth\Symfony\ZitadelRequestAdapter;
 use Zitadel\Auth\ZitadelAuth;
@@ -142,17 +146,21 @@ final readonly class ZitadelSessionAuthenticator implements AuthenticatorInterfa
         if (str_starts_with($request->getPathInfo(), '/auth/')) {
             return new Response('', 401);
         }
-        $result = $this->auth->guards->login()->decide($this->adapter->toPsr($request));
+        // The middleware writes the answer of the guard, with its cookies.
         $http = $this->auth->services->http;
-        if ($result instanceof ZitadelRedirect) {
-            return $this->adapter->toSymfony($result->toResponse($http->responseFactory));
-        }
-        if ($result instanceof \Zitadel\Auth\Guard\ZitadelRefuse) {
-            return $this->adapter->toSymfony($result->toResponse($http->responseFactory, $http->streamFactory));
-        }
+        $refused = new class ($http->responseFactory) implements RequestHandlerInterface {
+            public function __construct(private readonly ResponseFactoryInterface $responses) {}
 
-        // There is a session, but the application refused its user.
-        return new Response('', 403);
+            #[\Override]
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                // There is a session, but the application refused its user.
+                return $this->responses->createResponse(403);
+            }
+        };
+        $middleware = new ZitadelGuardMiddleware($this->auth->guards->login(), $http);
+
+        return $this->adapter->toSymfony($middleware->process($this->adapter->toPsr($request), $refused));
     }
 
     private function isCallback(Request $request): bool

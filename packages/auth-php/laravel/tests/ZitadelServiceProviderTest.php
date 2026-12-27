@@ -125,7 +125,7 @@ final class ZitadelServiceProviderTest extends TestCase
         $locker = new ZitadelFileLocker();
         app()->instance(ZitadelCacheInterface::class, $cache);
         app()->instance(ZitadelLockerInterface::class, $locker);
-        app()->instance(ZitadelAuthOptions::class, new ZitadelAuthOptions(mfaAcrValues: ['otp']));
+        app()->instance(ZitadelAuthOptions::class, new ZitadelAuthOptions(mfaAcrValues: ['otp'], dpop: $key = DpopKeys::es256()));
         config()->set('zitadel.default_return_to', '/home');
 
         $auth = app(ZitadelAuth::class);
@@ -134,6 +134,7 @@ final class ZitadelServiceProviderTest extends TestCase
         self::assertSame($locker, $auth->services->locker);
         self::assertSame('/home', $auth->config->defaultReturnTo);
         self::assertSame(['otp'], $auth->options->mfaAcrValues);
+        self::assertSame($key, $auth->options->dpop);
         self::assertNull($auth->options->sessionSource);
     }
 

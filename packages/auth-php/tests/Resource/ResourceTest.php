@@ -4,12 +4,19 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Tests\Resource;
 
+use Nyholm\Psr7\Request;
+use Nyholm\Psr7\Response;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Zitadel\Auth\Credential\ZitadelAccessToken;
+use Zitadel\Auth\Credential\ZitadelSealer;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
 use Zitadel\Auth\Guard\ZitadelProceed;
 use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
@@ -19,7 +26,10 @@ use Zitadel\Auth\Identifier\ZitadelTeamId;
 use Zitadel\Auth\Jose\ZitadelClaims;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
 use Zitadel\Auth\Port\ZitadelMemoryCache;
+use Zitadel\Auth\Proof\ZitadelDPoPChecker;
+use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Proof\ZitadelHttpSignatureChecker;
+use Zitadel\Auth\Proof\ZitadelHttpSignatureSender;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
 use Zitadel\Auth\Proof\ZitadelReplayGuard;
 use Zitadel\Auth\Resource\ZitadelLocalVerifier;
@@ -27,6 +37,7 @@ use Zitadel\Auth\Resource\ZitadelProtectedResource;
 use Zitadel\Auth\Resource\ZitadelRemoteVerifier;
 use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
 use Zitadel\Auth\Tests\AuthTestCase;
+use Zitadel\Auth\Tests\DpopKeys;
 
 final class ResourceTest extends AuthTestCase
 {
@@ -293,5 +304,144 @@ final class ResourceTest extends AuthTestCase
         $request = new ServerRequest('GET', self::API . '/');
 
         return $headers === [] ? $request : $request->withHeader('Authorization', $headers);
+    }
+
+    public function testDPoP(): void
+    {
+        $sender = $this->sender();
+        $bound = $this->boundToken($sender);
+        $unbound = $this->issuer->user('ada')->token(self::API)->reveal();
+        $strict = [$this->checker()];
+        $mixed = [$this->checker(allowBearer: true)];
+        $url = self::API . '/orders';
+        $cases = [
+            'a proven token' => ['DPoP', $bound, $url, $strict, 200, []],
+            'the htu of the Host header' => ['DPoP', $bound, 'https://evil.example.com/orders', $strict, 401, ['DPoP error="invalid_dpop_proof"']],
+            'no proof' => ['DPoP', $bound, '', $strict, 401, ['DPoP error="invalid_dpop_proof"']],
+            'no token' => ['', '', '', $strict, 401, ['DPoP resource_metadata=', 'algs="RS256 PS256 ES256 ES384 EdDSA"']],
+            'a stolen token as bearer' => ['Bearer', $bound, '', $strict, 401, ['DPoP error="invalid_token"']],
+            'a stolen token, bearer allowed' => ['Bearer', $bound, '', $mixed, 401, ['Bearer error="invalid_token"']],
+            'a bound bearer token with proof' => ['Bearer', $bound, $url, $mixed, 401, ['Bearer error="invalid_token"']],
+            'an unbound token' => ['Bearer', $unbound, '', $strict, 401, ['DPoP error="invalid_token"']],
+            'an unbound token, bearer allowed' => ['Bearer', $unbound, '', $mixed, 200, []],
+            'an unbound token as DPoP' => ['DPoP', $unbound, $url, $mixed, 401, ['DPoP error="invalid_token"', 'Bearer resource_metadata']],
+            'no token, bearer allowed' => ['', '', '', $mixed, 401, ['Bearer resource_metadata', 'DPoP resource_metadata']],
+            'DPoP on an API without a checker' => ['DPoP', $bound, $url, [], 401, ['Bearer error="invalid_token"']],
+            'an unbound DPoP token, no checker' => ['DPoP', $unbound, $url, [], 401, ['Bearer error="invalid_token"']],
+        ];
+        foreach ($cases as $name => [$scheme, $token, $signedFor, $proofs, $status, $says]) {
+            $response = $this->answer($this->api($proofs), $this->incoming($sender, $scheme, $token, $signedFor));
+            $challenges = implode("\n", $response->getHeader('WWW-Authenticate'));
+
+            self::assertSame($status, $response->getStatusCode(), $name . ': ' . $challenges);
+            foreach ($says as $part) {
+                self::assertStringContainsString($part, $challenges, $name);
+            }
+        }
+        $response = $this->answer(
+            $this->api($strict, [new ZitadelScope('x')]),
+            $this->incoming($sender, 'DPoP', $bound, $url),
+        );
+        self::assertSame(403, $response->getStatusCode());
+        self::assertStringContainsString('DPoP error="insufficient_scope", scope="x"', $response->getHeaderLine('WWW-Authenticate'));
+    }
+
+    public function testADPoPNonceReachesTheClient(): void
+    {
+        $sender = $this->sender();
+        $bound = $this->boundToken($sender);
+        $sealer = new ZitadelSealer([new ZitadelSecret('0123456789abcdef0123456789abcdef')]);
+        $api = $this->api([$this->checker(nonce: $sealer)]);
+        $send = fn(string $nonce): ResponseInterface => $this->answer(
+            $api,
+            $this->incoming($sender, 'DPoP', $bound, self::API . '/orders', $nonce),
+        );
+
+        $first = $send('');
+        $nonce = $first->getHeaderLine('DPoP-Nonce');
+        self::assertSame(401, $first->getStatusCode());
+        self::assertNotSame('', $nonce);
+        self::assertStringContainsString('error="use_dpop_nonce"', $first->getHeaderLine('WWW-Authenticate'));
+        self::assertSame(200, $send($nonce)->getStatusCode());
+        // An old nonce passes, and the answer carries the next one.
+        $this->clock->advance(new \DateInterval('PT3M'));
+        $later = $send($nonce);
+        self::assertSame(200, $later->getStatusCode());
+        self::assertNotSame('', $later->getHeaderLine('DPoP-Nonce'));
+    }
+
+    public function testTheDocumentOfADPoPAPI(): void
+    {
+        $plain = $this->api([])->document()->jsonSerialize();
+        self::assertArrayNotHasKey('dpop_signing_alg_values_supported', $plain);
+        self::assertArrayNotHasKey('dpop_bound_access_tokens_required', $plain);
+
+        $strict = $this->api([$this->checker()])->document()->jsonSerialize();
+        self::assertSame(['RS256', 'PS256', 'ES256', 'ES384', 'EdDSA'], $strict['dpop_signing_alg_values_supported']);
+        self::assertTrue($strict['dpop_bound_access_tokens_required']);
+
+        $both = $this->api([$this->checker(allowBearer: true)])->document()->jsonSerialize();
+        self::assertArrayHasKey('dpop_signing_alg_values_supported', $both);
+        self::assertArrayNotHasKey('dpop_bound_access_tokens_required', $both);
+    }
+
+    public function testABodyStaysReadableAfterACheck(): void
+    {
+        $signer = DpopKeys::es256();
+        $signature = new ZitadelHttpSignatureChecker([$signer->publicKey()], $this->clock, new ZitadelReplayGuard($this->cache));
+        $sender = new ZitadelHttpSignatureSender($signer, 'agent', $this->clock);
+        $token = $this->issuer->user('ada')->token(self::API);
+        $request = $sender->prove(new ServerRequest('POST', self::API . '/orders', [], 'order'), $token);
+        self::assertInstanceOf(ServerRequestInterface::class, $request);
+        $api = $this->api([$signature]);
+
+        self::assertInstanceOf(ZitadelProceed::class, $api->decide($request));
+        self::assertSame('order', $request->getBody()->getContents());
+    }
+
+    private function sender(): ZitadelDPoPSender
+    {
+        return new ZitadelDPoPSender(DpopKeys::es256(), $this->clock);
+    }
+
+    private function boundToken(ZitadelDPoPSender $sender): string
+    {
+        $now = $this->clock->now()->getTimestamp();
+
+        return $this->issuer->sign(['aud' => self::API, 'sub' => 'ada', 'auth_time' => $now, 'cnf' => ['jkt' => $sender->thumbprint]], $now);
+    }
+
+    private function checker(bool $allowBearer = false, ?ZitadelSealer $nonce = null): ZitadelDPoPChecker
+    {
+        return new ZitadelDPoPChecker(new ZitadelReplayGuard($this->cache), $this->clock, nonce: $nonce, allowBearer: $allowBearer);
+    }
+
+    /**
+     * @param list<ZitadelProofCheckerInterface> $proofs
+     * @param list<ZitadelScope> $scopes
+     */
+    private function api(array $proofs, array $scopes = []): ZitadelProtectedResource
+    {
+        return $this->auth()->resource(new ZitadelResourceUrl(self::API), scopes: $scopes, proofs: $proofs);
+    }
+
+    /** What the server sees: a Host header that the client chose. */
+    private function incoming(ZitadelDPoPSender $sender, string $scheme, string $token, string $signedFor, string $nonce = ''): ServerRequestInterface
+    {
+        $request = new ServerRequest('GET', 'http://evil.example.com/orders');
+        if ($signedFor !== '') {
+            $proof = $sender->prove(new Request('GET', $signedFor), new ZitadelAccessToken($token), $nonce);
+            $request = $request->withHeader('DPoP', $proof->getHeaderLine('DPoP'));
+        }
+
+        return $scheme === '' ? $request : $request->withHeader('Authorization', $scheme . ' ' . $token);
+    }
+
+    private function answer(ZitadelProtectedResource $api, ServerRequestInterface $request): ResponseInterface
+    {
+        $handler = self::createStub(RequestHandlerInterface::class);
+        $handler->method('handle')->willReturn(new Response(200));
+
+        return new ZitadelGuardMiddleware($api, $this->http())->process($request, $handler);
     }
 }

@@ -62,6 +62,8 @@ final readonly class ZitadelBearerAuthenticator implements AuthenticatorInterfac
         }
         $principal = $result->principal ?? throw new CustomUserMessageAuthenticationException('The access token names no caller.');
         $request->attributes->set(ZitadelPrincipal::class, $principal);
+        // Such as the next `DPoP-Nonce`; `ZitadelSessionListener` writes them on the response.
+        $request->attributes->set(ZitadelRequestAdapter::PROOF_HEADERS, $result->headers);
         $users = $this->users;
         $id = $principal->id->value;
         $passport = new SelfValidatingPassport(new UserBadge(

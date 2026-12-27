@@ -15,7 +15,7 @@ final readonly class ZitadelProceed
 {
     /**
      * @param list<ZitadelCookie> $cookies cookies to set on the response
-     * @param array<string, string> $headers headers to add to the response
+     * @param array<string, string|list<string>> $headers headers to add to the response
      */
     public function __construct(
         public ?ZitadelPrincipal $principal = null,

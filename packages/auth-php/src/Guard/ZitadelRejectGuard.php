@@ -13,10 +13,12 @@ use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
 use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Failure\ZitadelAuthException;
-use Zitadel\Auth\Failure\ZitadelChallenge;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelTemporaryException;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Internal\Binding;
+use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelSessions;
 use Zitadel\Auth\Session\ZitadelUserSession;
@@ -31,6 +33,8 @@ final readonly class ZitadelRejectGuard implements ZitadelGuardInterface
      * @param list<ZitadelPrincipalKind> $callers
      * @param ZitadelExpectation|null $expectation what an access token must hold; needed for services
      * @param ZitadelSessions|null $sessions loads the session when no middleware did
+     * @param ZitadelResourceUrl|null $address the public address of the API; needed for proofs
+     * @param list<ZitadelProofCheckerInterface> $proofs checkers of the proofs of a token
      */
     public function __construct(
         private ZitadelTokenVerifierInterface $verifier,
@@ -38,9 +42,17 @@ final readonly class ZitadelRejectGuard implements ZitadelGuardInterface
         private ?ZitadelExpectation $expectation = null,
         private ?ZitadelSessions $sessions = null,
         private ZitadelDialectInterface $dialect = new ZitadelV4Dialect(),
+        private ?ZitadelResourceUrl $address = null,
+        private array $proofs = [],
     ) {
         if ($callers === [] || (in_array(ZitadelPrincipalKind::Service, $callers, true) && $expectation === null)) {
             throw new ZitadelConfigInvalidException('callers', 'needs an expectation for services');
+        }
+        if (
+            ($address !== null || $proofs !== [])
+            && ($address === null || $expectation === null || $proofs === [])
+        ) {
+            throw new ZitadelConfigInvalidException('proofs', 'needs an address, an expectation and at least one checker');
         }
     }
 
@@ -71,51 +83,54 @@ final readonly class ZitadelRejectGuard implements ZitadelGuardInterface
         return $this->refuse(401, ZitadelErrorCode::LoginRequired, cookies: $cookies);
     }
 
-    /** The answer for a request with a bearer token, or null when it has none. */
+    /** The answer for a request with a token, or null when it has none. */
     private function token(ServerRequestInterface $request, ZitadelExpectation $expectation): ZitadelProceed|ZitadelRefuse|null
     {
-        $headers = $request->getHeader('Authorization');
-        // A token in the query, or two headers, is ambiguous (RFC 6750).
-        if (array_key_exists('access_token', $request->getQueryParams()) || count($headers) > 1) {
-            return $this->refuse(400, ZitadelErrorCode::TokenInvalid, 'invalid_request');
+        ['scheme' => $scheme, 'token' => $value, 'invalid' => $invalid] = Binding::token($request);
+        if ($invalid) {
+            return $this->refuse(400, ZitadelErrorCode::TokenInvalid, 'invalid_request', scheme: $scheme);
         }
-        if (preg_match('/^Bearer(?: +(.*))?$/iD', $headers[0] ?? '', $match) !== 1) {
+        if ($scheme === null) {
             return null;
-        }
-        $value = trim($match[1] ?? '');
-        if ($value === '' || preg_match('/[\s,]/', $value) === 1) {
-            return $this->refuse(400, ZitadelErrorCode::TokenInvalid, 'invalid_request');
         }
         try {
             $principal = $this->verifier->verify(new ZitadelAccessToken($value), $expectation);
         } catch (ZitadelTemporaryException $e) {
             return new ZitadelRefuse(503, $e->errorCode, headers: ['Retry-After' => '5'], previous: $e);
         } catch (ZitadelAuthException $e) {
-            return $this->refuse(401, $e->errorCode, 'invalid_token', $e);
+            return $this->refuse(401, $e->errorCode, 'invalid_token', $e, scheme: $scheme);
         }
-        // A bound token needs a proof, which this guard cannot check.
-        if ($principal->claims->get('cnf') !== null) {
-            return $this->refuse(401, ZitadelErrorCode::ProofInvalid, 'invalid_token');
+        $public = $this->address === null ? $request : Binding::public($request, $this->address);
+        [$headers, $refused] = Binding::check($public, $scheme, $principal->claims, $this->proofs);
+        if ($refused !== null) {
+            return $refused->status === 503
+                ? new ZitadelRefuse(503, $refused->code, headers: $headers + ['Retry-After' => '5'], previous: $refused->cause)
+                : $this->refuse($refused->status, $refused->code, $refused->name, $refused->cause, scheme: $scheme, headers: $headers);
         }
 
-        return $this->pass($principal);
+        return $this->pass($principal, headers: $headers);
     }
 
-    /** @param list<ZitadelCookie> $cookies */
+    /**
+     * @param list<ZitadelCookie> $cookies
+     * @param array<string, string> $headers
+     */
     private function pass(
         ZitadelPrincipal $principal,
         ?ZitadelUserSession $session = null,
         array $cookies = [],
+        array $headers = [],
     ): ZitadelProceed|ZitadelRefuse {
         return in_array($principal->kind, $this->callers, true)
-            ? new ZitadelProceed($principal, $session, $cookies)
-            : new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing);
+            ? new ZitadelProceed($principal, $session, $cookies, $headers)
+            : new ZitadelRefuse(403, ZitadelErrorCode::PermissionMissing, headers: $headers);
     }
 
     /**
      * A refusal has an empty body.
      *
      * @param list<ZitadelCookie> $cookies
+     * @param array<string, string> $headers
      */
     private function refuse(
         int $status,
@@ -123,9 +138,11 @@ final readonly class ZitadelRejectGuard implements ZitadelGuardInterface
         ?string $error = null,
         ?\Throwable $previous = null,
         array $cookies = [],
+        ?string $scheme = null,
+        array $headers = [],
     ): ZitadelRefuse {
-        $challenge = new ZitadelChallenge('Bearer', $error === null ? [] : ['error' => $error]);
+        $challenges = Binding::challenges($error === null ? [] : ['error' => $error], $scheme, $this->proofs);
 
-        return new ZitadelRefuse($status, $code, $challenge, previous: $previous, cookies: $cookies);
+        return new ZitadelRefuse($status, $code, $challenges[0], headers: $headers, previous: $previous, cookies: $cookies, alternatives: array_slice($challenges, 1));
     }
 }

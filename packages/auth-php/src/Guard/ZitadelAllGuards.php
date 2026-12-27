@@ -41,7 +41,7 @@ final readonly class ZitadelAllGuards implements ZitadelGuardInterface
                 return new ZitadelRedirect($result->location, [...$cookies, ...$result->cookies]);
             }
             if ($result instanceof ZitadelRefuse) {
-                return new ZitadelRefuse($result->status, $result->errorCode, $result->challenge, $result->problem, $result->headers, $result->previous, [...$cookies, ...$result->cookies]);
+                return new ZitadelRefuse($result->status, $result->errorCode, $result->challenge, $result->problem, self::merged($headers, $result->headers), $result->previous, [...$cookies, ...$result->cookies], $result->alternatives);
             }
             if ($result->principal !== null) {
                 $principal = $result->principal;
@@ -52,9 +52,25 @@ final readonly class ZitadelAllGuards implements ZitadelGuardInterface
                 $request = $request->withAttribute(ZitadelUserSession::class, $session);
             }
             $cookies = [...$cookies, ...$result->cookies];
-            $headers = [...$headers, ...$result->headers];
+            $headers = self::merged($headers, $result->headers);
         }
 
         return new ZitadelProceed($principal, $session, $cookies, $headers);
+    }
+
+    /**
+     * Every value of every guard is kept.
+     *
+     * @param array<string, string|list<string>> $headers
+     * @param array<string, string|list<string>> $added
+     * @return array<string, string|list<string>>
+     */
+    private static function merged(array $headers, array $added): array
+    {
+        foreach ($added as $name => $value) {
+            $headers[$name] = isset($headers[$name]) ? [...(array) $headers[$name], ...(array) $value] : $value;
+        }
+
+        return $headers;
     }
 }

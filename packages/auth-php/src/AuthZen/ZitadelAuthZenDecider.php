@@ -8,12 +8,16 @@ use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Internal\Address;
 use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Internal\ProofSource;
 use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Mcp\ZitadelCoazEvaluatorInterface;
 use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelAnswer;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelQuestion;
+use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Proof\ZitadelDPoPSender;
+use Zitadel\Auth\Token\ZitadelAuthorizedClient;
 use Zitadel\Auth\Token\ZitadelTokenSourceInterface;
 use Zitadel\Auth\ZitadelAuth;
 
@@ -31,7 +35,13 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
 
     private readonly Transport $transport;
 
+    /** @var list<string> */
+    private readonly array $hosts;
+
     private readonly ZitadelTokenSourceInterface $tokens;
+
+    /** @var array<string, Transport> the transport with DPoP proofs for each origin */
+    private array $bound = [];
 
     /**
      * @param string|null $endpoint the base address; the default is found through the issuer
@@ -51,6 +61,7 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
         if ($endpoint !== null) {
             $hosts[] = $this->secureHost($endpoint);
         }
+        $this->hosts = $hosts;
         $this->transport = new Transport($auth->services->http, $hosts);
         $this->tokens = $tokenSource ?? $auth->serviceTokens();
     }
@@ -215,11 +226,31 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
         $request = $http->requestFactory->createRequest('POST', $address)
             ->withHeader('Content-Type', 'application/json')
             ->withHeader('Accept', 'application/json')
-            ->withHeader('Authorization', 'Bearer ' . $this->tokens->token()->reveal())
             ->withBody($http->streamFactory->createStream(Json::encode($body)));
-        [$status, $answer] = $this->transport->send($request);
+        $sender = $this->tokens instanceof ProofSource ? $this->tokens->proofSender() : null;
+        // A bound token is of use only with a proof.
+        if (!$sender instanceof ZitadelDPoPSender) {
+            $request = $request->withHeader('Authorization', 'Bearer ' . $this->tokens->token()->reveal());
+        }
+        $transport = $sender instanceof ZitadelDPoPSender ? $this->boundTransport($address) : $this->transport;
+        [$status, $answer] = $transport->send($request);
 
         return [$status, Json::object($answer) ?? []];
+    }
+
+    private function boundTransport(string $address): Transport
+    {
+        $uri = new \Uri\Rfc3986\Uri($address);
+        $origin = $uri->getScheme() . '://' . $uri->getRawHost() . ($uri->getPort() === null ? '' : ':' . $uri->getPort());
+        $http = $this->auth->services->http;
+
+        return $this->bound[$origin] ??= new Transport(new ZitadelHttp(
+            new ZitadelAuthorizedClient($http->client, $this->tokens, [$origin]),
+            $http->requestFactory,
+            $http->responseFactory,
+            $http->streamFactory,
+            $http->uriFactory,
+        ), $this->hosts);
     }
 
     /**

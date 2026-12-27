@@ -54,7 +54,7 @@ final class ZitadelAuthFactoryTest extends TestCase
 
     public function testKeepsEveryGivenOption(): void
     {
-        $given = new ZitadelAuthOptions(mfaAcrValues: ['two'], allowedPrivateHosts: ['idp'], logoutReceivers: []);
+        $given = new ZitadelAuthOptions(mfaAcrValues: ['two'], allowedPrivateHosts: ['idp'], logoutReceivers: [], dpop: DpopKeys::es256());
 
         $auth = ZitadelAuthFactory::create(
             Fixtures::SETTINGS,
@@ -68,6 +68,7 @@ final class ZitadelAuthFactoryTest extends TestCase
         );
 
         self::assertSame(['two'], $auth->options->mfaAcrValues);
+        self::assertSame($given->dpop, $auth->options->dpop);
         self::assertSame(['idp'], $auth->options->allowedPrivateHosts);
         self::assertSame([], $auth->options->logoutReceivers);
         self::assertNotNull($auth->options->sessionSource);

@@ -50,7 +50,9 @@ use Zitadel\Auth\Permission\ZitadelScopeDecider;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Port\ZitadelServices;
+use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
+use Zitadel\Auth\Proof\ZitadelProofSenderInterface;
 use Zitadel\Auth\Proxy\ZitadelHostedProxy;
 use Zitadel\Auth\Resource\ZitadelProtectedResource;
 use Zitadel\Auth\Resource\ZitadelVerifiers;
@@ -90,6 +92,9 @@ final class ZitadelAuth
 
     private readonly ?ZitadelHostedSession $hostedSource;
 
+    /** The proof of each call with a token: the DPoP sender, else the `proofSender` option. */
+    private readonly ?ZitadelProofSenderInterface $proofSender;
+
     public function __construct(
         public readonly ZitadelAuthConfig $config,
         ZitadelHttp $http,
@@ -110,14 +115,19 @@ final class ZitadelAuth
             ? new ZitadelPublicCredential($client)
             : new ZitadelSecretCredential($client, $config->clientSecret));
         $this->credential = $credential;
-        $this->tokenClient = new ZitadelTokenClient($this->services, $this->discovery, $credential, $hosts);
+        if ($options->dpop !== null && $options->proofSender !== null) {
+            throw new ZitadelConfigInvalidException('proofSender', 'cannot be set together with dpop');
+        }
+        $dpop = $options->dpop === null ? null : new ZitadelDPoPSender($options->dpop, $options->clock);
+        $this->proofSender = $dpop ?? $options->proofSender;
+        $this->tokenClient = new ZitadelTokenClient($this->services, $this->discovery, $credential, $hosts, $dpop);
         $keys = new ZitadelKeySet($this->discovery, $http, $cache, $options->allowedPrivateHosts, $options->signingKeys);
         $this->keys = $keys;
         $algorithms = $options->algorithms === [] ? ZitadelStandardAlgorithms::all() : $options->algorithms;
         $this->verifiers = new ZitadelVerifiers($keys, $this->tokenClient, $options->dialect, $cache, $options->clock, $algorithms, $config->leewaySeconds());
 
         // A tool without web login still logs in through the loopback login, as a public client.
-        $publicTokens = new ZitadelTokenClient($this->services, $this->discovery, new ZitadelPublicCredential($client), $hosts);
+        $publicTokens = new ZitadelTokenClient($this->services, $this->discovery, new ZitadelPublicCredential($client), $hosts, $dpop);
         $redirectUrl = $config->redirectUrl;
         $source = $options->sessionSource;
         if ($source === null && $config->hosted()) {
@@ -174,7 +184,7 @@ final class ZitadelAuth
         $source ??= new ZitadelCookieSession($sealer, $config->lifetime, $options->clock, $secure);
         $renewer = new ZitadelTokenRenewer($this->tokenClient, $sealer, $this->services);
         $this->webSessions = new ZitadelSessions($source, $renewer, $options->clock, '/auth/login');
-        $this->webTokens = new ZitadelTokens($renewer, $this->tokenClient, $this->discovery, $this->services, $config->secrets, $hosts, $options->proofSender, $options->dialect);
+        $this->webTokens = new ZitadelTokens($renewer, $this->tokenClient, $this->discovery, $this->services, $config->secrets, $this->proofSender, $options->dialect);
         $this->webLogin = new ZitadelLogin(
             $config,
             $this->services,
@@ -420,7 +430,7 @@ final class ZitadelAuth
             $this->services,
             $this->config->secrets,
             $client->value,
-            $this->options->proofSender,
+            $this->proofSender,
         );
     }
 

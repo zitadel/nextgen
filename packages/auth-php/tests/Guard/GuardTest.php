@@ -24,6 +24,8 @@ use Zitadel\Auth\Guard\ZitadelRefuse;
 use Zitadel\Auth\Guard\ZitadelRejectGuard;
 use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Internal\RefuseAll;
+use Zitadel\Auth\Login\ZitadelRedirect;
+use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Tests\AuthTestCase;
 
 final class GuardTest extends AuthTestCase
@@ -264,5 +266,51 @@ final class GuardTest extends AuthTestCase
         };
 
         return new ZitadelGuardMiddleware($guard, $this->http())->process(new ServerRequest('GET', '/'), $handler);
+    }
+
+    public function testABearerTokenIsNotADPoPToken(): void
+    {
+        $request = new ServerRequest('GET', '/', ['Authorization' => 'DPoP ' . $this->serviceToken()]);
+
+        $result = $this->serviceGuard()->decide($request);
+
+        self::assertInstanceOf(ZitadelRefuse::class, $result);
+        self::assertSame(401, $result->status);
+        self::assertSame('Bearer error="invalid_token"', $result->challenge?->toHeader());
+    }
+
+    public function testAResultThatPassesCanAddHeaders(): void
+    {
+        $response = $this->serve($this->fixed(new ZitadelProceed(headers: ['DPoP-Nonce' => 'n'])));
+
+        self::assertSame(299, $response->getStatusCode());
+        self::assertSame('n', $response->getHeaderLine('DPoP-Nonce'));
+    }
+
+    public function testCookiesAreSecureExceptOnTheOwnMachine(): void
+    {
+        $cookie = new ZitadelCookie('a', '1', null, secure: false);
+        $hosts = [
+            'app.example.com' => true, 'localhost.evil.example' => true, '10.0.0.2:8080' => true,
+            'localhost:3000' => false, '127.0.0.1' => false, '[::1]:8080' => false, 'app.localhost' => false,
+        ];
+        $results = [
+            'session' => new ZitadelProceed(cookies: [$cookie]),
+            'redirect' => new ZitadelRedirect(new \Uri\Rfc3986\Uri('/'), [$cookie]),
+            'refusal' => new ZitadelRefuse(401, ZitadelErrorCode::LoginRequired, cookies: [$cookie]),
+        ];
+        $handler = self::createStub(RequestHandlerInterface::class);
+        $handler->method('handle')->willReturn(new Response(200));
+        foreach ($hosts as $host => $secure) {
+            foreach ($results as $name => $result) {
+                $guard = self::createStub(ZitadelGuardInterface::class);
+                $guard->method('decide')->willReturn($result);
+                $request = new ServerRequest('GET', '/', ['Host' => $host]);
+                $set = new ZitadelGuardMiddleware($guard, $this->http())->process($request, $handler)->getHeaderLine('Set-Cookie');
+
+                self::assertSame($secure, str_contains($set, '; Secure'), $host . ' ' . $name);
+            }
+        }
+        self::assertFalse($cookie->secure);
     }
 }

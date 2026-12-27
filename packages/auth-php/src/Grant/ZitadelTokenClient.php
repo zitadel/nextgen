@@ -11,16 +11,21 @@ use Zitadel\Auth\Credential\ZitadelRefreshToken;
 use Zitadel\Auth\Credential\ZitadelTokenRequest;
 use Zitadel\Auth\Failure\ZitadelAuthException;
 use Zitadel\Auth\Failure\ZitadelCredentialFailedException;
+use Zitadel\Auth\Failure\ZitadelProofInvalidException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Failure\ZitadelTokenInvalidException;
 use Zitadel\Auth\Identifier\ZitadelScope;
+use Zitadel\Auth\Internal\Dpop;
 use Zitadel\Auth\Internal\Form;
 use Zitadel\Auth\Internal\Json;
+use Zitadel\Auth\Internal\Nonces;
+use Zitadel\Auth\Internal\ProofHeaders;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Internal\Transport;
 use Zitadel\Auth\Metadata\ZitadelDiscovery;
 use Zitadel\Auth\Metadata\ZitadelServerMetadata;
 use Zitadel\Auth\Port\ZitadelServices;
+use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Telemetry\ZitadelAttributes;
 
 /**
@@ -30,13 +35,23 @@ final readonly class ZitadelTokenClient
 {
     /**
      * @param list<string>|null $trustedHosts hosts that can be private; the issuer host by default
+     * @param ZitadelDPoPSender|null $dpop binds the tokens of the grants to its key (RFC 9449)
      */
     public function __construct(
         private ZitadelServices $services,
         private ZitadelDiscovery $discovery,
         private ZitadelCredentialInterface $credential,
         private ?array $trustedHosts = null,
+        private ?ZitadelDPoPSender $dpop = null,
+        private Nonces $nonces = new Nonces(),
     ) {}
+
+    /** A client that proves itself in another way, and keeps the binding of its tokens. */
+    public function withCredential(ZitadelCredentialInterface $credential): self
+    {
+        // The server and its nonces stay the same.
+        return new self($this->services, $this->discovery, $credential, $this->trustedHosts, $this->dpop, $this->nonces);
+    }
 
     public function metadata(): ZitadelServerMetadata
     {
@@ -58,12 +73,21 @@ final readonly class ZitadelTokenClient
             return $this->request($endpoint, $form);
         }
         $grant = $form['grant_type'] ?? '';
-        $grant = is_string($grant) ? $grant : '';
+
+        return $this->measured(is_string($grant) ? $grant : '', fn(): array => $this->request($endpoint, $form));
+    }
+
+    /**
+     * @param \Closure(): array<string, mixed> $request
+     * @return array<string, mixed>
+     */
+    private function measured(string $grant, \Closure $request): array
+    {
         $measured = [ZitadelAttributes::GRANT_TYPE => $grant];
 
-        return Telemetry::span(ZitadelAttributes::SPAN_TOKEN_REQUEST, $measured, function (\Closure $set) use ($endpoint, $form, $measured): array {
+        return Telemetry::span(ZitadelAttributes::SPAN_TOKEN_REQUEST, $measured, function (\Closure $set) use ($request, $measured): array {
             try {
-                $answer = $this->request($endpoint, $form);
+                $answer = $request();
             } catch (ZitadelAuthException $e) {
                 if ($e->serverError !== null) {
                     $set(ZitadelAttributes::SERVER_ERROR, $e->serverError);
@@ -81,11 +105,42 @@ final readonly class ZitadelTokenClient
     }
 
     /**
+     * Sends a grant to the token endpoint. With DPoP, a server that asks for its nonce gets the
+     * request once more, with fresh parameters.
+     *
+     * @return array<string, mixed>
+     */
+    private function grant(ZitadelGrantInterface $grant): array
+    {
+        $parameters = $grant->parameters();
+        $type = $parameters['grant_type'] ?? '';
+
+        return $this->measured(is_string($type) ? $type : '', function () use ($grant, $parameters): array {
+            if ($this->dpop === null) {
+                return $this->request('token_endpoint', $parameters);
+            }
+            // A server without DPoP would give a bearer token.
+            if (!in_array($this->dpop->algorithm, $this->metadata()->strings('dpop_signing_alg_values_supported'), true)) {
+                throw new ZitadelServerRefusedException('The server does not accept these DPoP proofs.', standard: Dpop::STANDARD);
+            }
+            try {
+                return $this->request('token_endpoint', $parameters, $this->dpop);
+            } catch (ZitadelServerRefusedException $e) {
+                if ($e->serverError !== 'use_dpop_nonce' || !$e->getPrevious() instanceof ProofHeaders) {
+                    throw $e;
+                }
+
+                return $this->request('token_endpoint', $grant->parameters(), $this->dpop);
+            }
+        });
+    }
+
+    /**
      * @param non-empty-string $endpoint
      * @param array<string, string|list<string>> $form
      * @return array<string, mixed>
      */
-    private function request(string $endpoint, #[\SensitiveParameter] array $form): array
+    private function request(string $endpoint, #[\SensitiveParameter] array $form, ?ZitadelDPoPSender $dpop = null): array
     {
         $metadata = $this->metadata();
         $address = $metadata->endpoint($endpoint);
@@ -100,8 +155,11 @@ final readonly class ZitadelTokenClient
         foreach ($authenticated->headers as $name => $value) {
             $request = $request->withHeader($name, $value);
         }
+        $key = $address->toString();
+        $request = $dpop?->prove($request, null, $this->nonces->get($key)) ?? $request;
         $trusted = $http->uriFactory->createUri($metadata->issuer->value)->getHost();
-        [$status, $body] = new Transport($http, $this->trustedHosts ?? [$trusted])->send($request);
+        [$status, $body, $response] = new Transport($http, $this->trustedHosts ?? [$trusted])->send($request);
+        $nonce = $dpop === null ? '' : $this->nonces->keep($key, $response);
         $answer = Json::object($body);
         if ($status === 200) {
             return $answer ?? [];
@@ -110,6 +168,7 @@ final readonly class ZitadelTokenClient
         $description = is_string($answer['error_description'] ?? null) ? $answer['error_description'] : null;
         throw new ZitadelServerRefusedException(
             'The server refused the request.',
+            previous: $nonce === '' ? null : new ProofHeaders([Dpop::NONCE_HEADER => $nonce]),
             serverError: $error,
             serverDescription: $description,
         );
@@ -120,11 +179,15 @@ final readonly class ZitadelTokenClient
      */
     public function send(ZitadelGrantInterface $grant): ZitadelTokenSet
     {
-        $answer = $this->post('token_endpoint', $grant->parameters());
+        $answer = $this->grant($grant);
         $type = $answer['token_type'] ?? null;
         $access = $answer['access_token'] ?? null;
-        if (!is_string($access) || $access === '' || !is_string($type) || strcasecmp($type, 'Bearer') !== 0) {
-            throw new ZitadelTokenInvalidException('The server answered with no usable token.');
+        $wanted = $this->dpop === null ? 'Bearer' : 'DPoP';
+        if (!is_string($access) || $access === '' || !is_string($type) || strcasecmp($type, $wanted) !== 0) {
+            // A bearer token is never used in the place of a bound one.
+            throw $this->dpop === null
+                ? new ZitadelTokenInvalidException('The server answered with no usable token.')
+                : new ZitadelProofInvalidException('The server answered with no bound token.', standard: Dpop::STANDARD);
         }
         $refresh = $answer['refresh_token'] ?? null;
         $id = $answer['id_token'] ?? null;

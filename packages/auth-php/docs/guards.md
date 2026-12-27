@@ -60,7 +60,7 @@ function apiGuard(ZitadelAuth $auth): ZitadelGuardInterface
 }
 ```
 
-`reject()` checks tokens locally, so it takes JWT access tokens. It refuses a token that is bound to a key.
+`reject()` checks tokens locally, so it takes JWT access tokens. It refuses a token that is bound to a key, unless you give `reject()` the public `address` of the API and `proofs` that check that key. See [stolen token protection](stolen-token-protection.md).
 
 ## Write an own guard
 

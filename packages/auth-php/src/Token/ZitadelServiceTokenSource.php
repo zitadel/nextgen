@@ -17,6 +17,7 @@ use Zitadel\Auth\Internal\ProofSource;
 use Zitadel\Auth\Internal\Telemetry;
 use Zitadel\Auth\Port\ZitadelCacheInterface;
 use Zitadel\Auth\Port\ZitadelServices;
+use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Proof\ZitadelProofSenderInterface;
 
 /**
@@ -56,6 +57,10 @@ final class ZitadelServiceTokenSource implements ZitadelTokenSourceInterface, Pr
         ?ZitadelProofSenderInterface $proof = null,
     ): self {
         $sealer = $secrets === [] ? null : new ZitadelSealer($secrets);
+        // A bound token is of use only with its key.
+        if ($proof instanceof ZitadelDPoPSender) {
+            $owner .= "\0dpop:" . $proof->thumbprint;
+        }
         $key = 'zitadel:token:' . Base64Url::encode(hash('sha256', Json::encode([$owner, $grant->parameters()]), true));
 
         return new self($client, $grant, $services->clock, $sealer === null ? null : $services->cache, $sealer, $key, $proof);

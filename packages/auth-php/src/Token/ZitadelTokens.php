@@ -40,7 +40,6 @@ final readonly class ZitadelTokens
 {
     /**
      * @param list<ZitadelSecret> $secrets seal the cached service tokens
-     * @param list<string>|null $trustedHosts hosts that can have a private address
      */
     public function __construct(
         private ZitadelTokenRenewer $renewer,
@@ -48,7 +47,6 @@ final readonly class ZitadelTokens
         private ZitadelDiscovery $discovery,
         private ZitadelServices $services,
         private array $secrets = [],
-        private ?array $trustedHosts = null,
         private ?ZitadelProofSenderInterface $proof = null,
         private ZitadelDialectInterface $dialect = new ZitadelV4Dialect(),
     ) {}
@@ -160,7 +158,7 @@ final readonly class ZitadelTokens
         array $scopes = [],
         ?ZitadelResourceUrl $resource = null,
     ): ZitadelServiceTokenSource {
-        $client = new ZitadelTokenClient($this->services, $this->discovery, $credential, $this->trustedHosts);
+        $client = $this->client->withCredential($credential);
         $grant = new ZitadelServiceGrant($scopes, $resource);
         $id = $credential->authenticate(new ZitadelTokenRequest($this->discovery->metadata()->endpoint('token_endpoint'), []))
             ->parameters['client_id'] ?? null;

@@ -9,10 +9,14 @@ use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 use Zitadel\Auth\Credential\ZitadelAccessToken;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Proof\ZitadelDPoPSender;
 use Zitadel\Auth\Proof\ZitadelProofSenderInterface;
 use Zitadel\Auth\Testkit\ZitadelScriptedTransport;
+use Zitadel\Auth\Tests\DpopKeys;
+use Zitadel\Auth\Tests\DpopServer;
 use Zitadel\Auth\Token\ZitadelAuthorizedClient;
 use Zitadel\Auth\Token\ZitadelTokenSourceInterface;
 
@@ -72,5 +76,48 @@ final class ClientTest extends TestCase
         };
 
         return new ZitadelAuthorizedClient($this->inner, $source, ['https://api.test', 'http://plain.example.com', 'http://127.0.0.1:8080'], $signed ? $proof : null);
+    }
+
+    public function testClientSendsAProofAndTheNonce(): void
+    {
+        $server = new DpopServer(static fn(RequestInterface $request): ResponseInterface => DpopServer::proof($request)->get('nonce') === 'n-1'
+            ? new Response(200)
+            : new Response(401, ['DPoP-Nonce' => 'n-1', 'WWW-Authenticate' => 'DPoP error="use_dpop_nonce"']));
+        $client = $this->boundClient($server);
+        $request = new Request('POST', 'https://api.test/x', body: 'order');
+
+        self::assertSame(200, $client->sendRequest($request)->getStatusCode());
+        self::assertCount(2, $server->requests);
+        $sent = array_last($server->requests);
+        self::assertNotNull($sent);
+        self::assertSame('DPoP t', $sent->getHeaderLine('Authorization'));
+        self::assertSame('order', (string) $sent->getBody());
+        // The nonce is kept for the next call.
+        $client->sendRequest($request);
+        self::assertCount(3, $server->requests);
+    }
+
+    public function testAProofNeverGoesToAnotherOrigin(): void
+    {
+        $server = new DpopServer(static fn(): ResponseInterface => new Response(200));
+
+        $this->boundClient($server)->sendRequest(new Request('GET', 'https://evil.example/x', ['Authorization' => 'Bearer caller']));
+
+        $sent = array_last($server->requests);
+        self::assertNotNull($sent);
+        self::assertFalse($sent->hasHeader('DPoP'));
+        self::assertFalse($sent->hasHeader('Authorization'));
+    }
+
+    private function boundClient(DpopServer $server): ZitadelAuthorizedClient
+    {
+        $source = new class implements ZitadelTokenSourceInterface {
+            public function token(): ZitadelAccessToken
+            {
+                return new ZitadelAccessToken('t');
+            }
+        };
+
+        return new ZitadelAuthorizedClient($server, $source, ['https://api.test'], new ZitadelDPoPSender(DpopKeys::es256()));
     }
 }

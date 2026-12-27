@@ -100,6 +100,37 @@ Entries without a rule need a token. A caller without a token may initialize and
 
 A list shows each caller only what that caller may use; To show an entry to every caller who can list, set `visibleToEveryone: true` in its `ZitadelAccess`, or set it on the gate for all entries and `false` on a rule to keep one out. It only changes the list: a call still needs what the rule asks for.
 
+## Bound tokens
+
+A gate can ask for a DPoP proof on each request with a token. See [stolen token protection](stolen-token-protection.md).
+
+```php
+use Mcp\Server\Capability\Registry;
+use Psr\Clock\ClockInterface;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
+use Zitadel\Auth\Mcp\ZitadelAccess;
+use Zitadel\Auth\Mcp\ZitadelMcpGate;
+use Zitadel\Auth\Mcp\ZitadelProof;
+use Zitadel\Auth\Proof\ZitadelDPoPChecker;
+use Zitadel\Auth\Proof\ZitadelReplayGuard;
+use Zitadel\Auth\ZitadelAuth;
+
+function boundGate(ZitadelAuth $auth, Registry $registry, ClockInterface $clock): ZitadelMcpGate
+{
+    $checker = new ZitadelDPoPChecker(new ZitadelReplayGuard($auth->services->cache), $clock, allowBearer: true);
+
+    return new ZitadelMcpGate($auth, $registry, new ZitadelResourceUrl('https://api.example.com/mcp'), proofs: [$checker]);
+}
+
+/** @return array<string, mixed> */
+function paymentRule(): array
+{
+    return [ZitadelAccess::KEY => new ZitadelAccess(proof: ZitadelProof::DPoP)];
+}
+```
+
+To require a proof for some entries only, allow bearer tokens and give those entries the rule `proof`. To require it for every request, leave out `allowBearer` and set `anonymousListing: false`. The gate refuses to start without it. An entry with a DPoP rule needs a checker, else a call gets 500.
+
 ## What the gate refuses
 
 Unless an entry is visible to everyone, a list holds only what the caller can call. The gate removes an entry when the kind of caller, the role, the team or the policy refuses it. An entry stays when the user only needs more scope or a stronger login, because the refusal of the call tells the client how to get it. Entries of resource templates, and COAZ mappings that read the arguments of a call, are decided at the call. The policy is asked once for each listed entry.

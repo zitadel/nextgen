@@ -115,6 +115,8 @@ A controller can type-hint `?ZitadelPrincipal` or `?ZitadelUserSession` behind a
 
 ## Signed requests and webhooks
 
+For DPoP (RFC 9449), bind a `ZitadelDPoPChecker` in the container and name it in `proofs`. Give it the `ZitadelReplayGuard` of the container. To send proofs, set the `dpop` option of a bound `ZitadelAuthOptions`. See [stolen token protection](../docs/stolen-token-protection.md).
+
 A signed message is accepted once. The library remembers it in the cache store `replay_store`, which is the default store of Laravel. All servers must share it, so do not use `array` in production. Inject `ZitadelReplayGuard` into your own `ZitadelHttpSignatureChecker`, and name that checker in `proofs`. The guard gets the body of the request, so a changed body is refused. PHP does not give the raw body of a `multipart/form-data` request, so the checker refuses such requests.
 
 With `ZITADEL_WEBHOOK_KEY` set, inject `ZitadelWebhookVerifier`:

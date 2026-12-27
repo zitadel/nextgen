@@ -160,6 +160,7 @@ final class ZitadelAuthFactory
             logoutReceivers: $base->logoutReceivers,
             defaultGuard: $base->defaultGuard,
             signingKeys: $base->signingKeys,
+            dpop: $base->dpop,
         );
 
         return new ZitadelAuth($config, ZitadelHttp::from($client, $factory), $cache, $merged);

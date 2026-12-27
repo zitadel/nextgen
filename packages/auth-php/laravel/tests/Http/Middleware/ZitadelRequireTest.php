@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Laravel\Tests\Http\Middleware;
 
+use GuzzleHttp\Psr7\HttpFactory;
+use GuzzleHttp\Psr7\Request as PsrRequest;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,15 +15,27 @@ use Orchestra\Testbench\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ServerRequestInterface;
 use Zitadel\Auth\Authorize\ZitadelAssurance;
+use Zitadel\Auth\Credential\ZitadelAccessToken;
+use Zitadel\Auth\Credential\ZitadelSealer;
+use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Guard\ZitadelProceed;
 use Zitadel\Auth\Laravel\Http\Middleware\ZitadelRequire;
 use Zitadel\Auth\Laravel\Testing\InteractsWithZitadel;
+use Zitadel\Auth\Laravel\Tests\DpopKeys;
 use Zitadel\Auth\Laravel\ZitadelServiceProvider;
 use Zitadel\Auth\Permission\ZitadelAnswer;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelQuestion;
+use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Port\ZitadelMemoryCache;
+use Zitadel\Auth\Proof\ZitadelDPoPChecker;
+use Zitadel\Auth\Proof\ZitadelDPoPSender;
+use Zitadel\Auth\Proof\ZitadelReplayGuard;
+use Zitadel\Auth\Testkit\ZitadelFakeIssuer;
+use Zitadel\Auth\Testkit\ZitadelFixedClock;
+use Zitadel\Auth\ZitadelAuth;
 
 final class ZitadelRequireTest extends TestCase
 {
@@ -193,5 +207,43 @@ final class ZitadelRequireTest extends TestCase
         $this->get('/required')->assertRedirect('/sign-in?next=%2Frequired');
         $this->get('/authenticated')->assertRedirect('/sign-in?next=%2Fauthenticated');
         $this->get('/sign-in')->assertStatus(500);
+    }
+
+    public function testAProtectedApiChecksDPoP(): void
+    {
+        $url = 'http://localhost/api';
+        $issuer = new ZitadelFakeIssuer(new HttpFactory(), new HttpFactory());
+        $factory = new HttpFactory();
+        $auth = new ZitadelAuth($issuer->config(), ZitadelHttp::from($issuer, $factory), new ZitadelMemoryCache());
+        $sealer = new ZitadelSealer([new ZitadelSecret(str_repeat('k', 32))]);
+        $clock = new ZitadelFixedClock(time());
+        app()->instance(ZitadelAuth::class, $auth);
+        app()->instance('checker', new ZitadelDPoPChecker(
+            new ZitadelReplayGuard(new ZitadelMemoryCache()),
+            $clock,
+            window: new \DateInterval('PT60S'),
+            nonce: $sealer,
+            allowBearer: true,
+        ));
+        config()->set('zitadel.resources.orders', ['url' => $url, 'proofs' => ['checker']]);
+        Route::get('/api', static fn(): string => 'ok')->middleware(ZitadelRequire::api('orders'));
+        $sender = new ZitadelDPoPSender(DpopKeys::es256(), $clock);
+        $now = $clock->now()->getTimestamp();
+        $token = new ZitadelAccessToken($issuer->sign([
+            'sub' => 'ada',
+            'aud' => [$url],
+            'client_id' => 'app',
+            'auth_time' => $now,
+            'cnf' => ['jkt' => $sender->thumbprint],
+        ], $now));
+        $proven = $sender->prove(new PsrRequest('GET', $url), $token, $sealer->seal('dpop-nonce', (string) ($now - 45)));
+
+        $passed = $this->get('/api', ['Authorization' => $proven->getHeaderLine('Authorization'), 'DPoP' => $proven->getHeaderLine('DPoP')]);
+        $refused = $this->get('/api', ['Authorization' => 'Bearer a.b.c']);
+
+        $passed->assertOk();
+        self::assertNotNull($passed->headers->get('DPoP-Nonce'));
+        $refused->assertUnauthorized();
+        self::assertCount(2, $refused->headers->all('WWW-Authenticate'));
     }
 }

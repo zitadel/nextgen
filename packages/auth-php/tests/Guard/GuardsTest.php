@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Zitadel\Auth\Tests\Guard;
 
+use Nyholm\Psr7\ServerRequest;
 use OpenTelemetry\API\Instrumentation\Configurator;
 use OpenTelemetry\SDK\Trace\SpanDataInterface;
 use OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter;
@@ -18,16 +19,24 @@ use Zitadel\Auth\Authorize\ZitadelAuthorizeAnswer;
 use Zitadel\Auth\Authorize\ZitadelAuthorizeRequest;
 use Zitadel\Auth\Authorize\ZitadelAuthorizeStepInterface;
 use Zitadel\Auth\Config\ZitadelSignInOptions;
+use Zitadel\Auth\Credential\ZitadelAccessToken;
+use Zitadel\Auth\Dialect\ZitadelExpectation;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
+use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
+use Zitadel\Auth\Dialect\ZitadelV4Dialect;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
 use Zitadel\Auth\Failure\ZitadelErrorCode;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
+use Zitadel\Auth\Guard\ZitadelAllGuards;
 use Zitadel\Auth\Guard\ZitadelGuardInterface;
 use Zitadel\Auth\Guard\ZitadelGuardMiddleware;
 use Zitadel\Auth\Guard\ZitadelLoginGuard;
 use Zitadel\Auth\Guard\ZitadelProceed;
 use Zitadel\Auth\Guard\ZitadelRefuse;
+use Zitadel\Auth\Guard\ZitadelRejectGuard;
+use Zitadel\Auth\Identifier\ZitadelAudience;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
@@ -38,9 +47,13 @@ use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelAnswer;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
+use Zitadel\Auth\Proof\ZitadelDPoPChecker;
+use Zitadel\Auth\Proof\ZitadelDPoPSender;
+use Zitadel\Auth\Proof\ZitadelReplayGuard;
 use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Testkit\ZitadelFakeUser;
 use Zitadel\Auth\Tests\AuthTestCase;
+use Zitadel\Auth\Tests\DpopKeys;
 use Zitadel\Auth\Tests\HostedFixture;
 use Zitadel\Auth\ZitadelAuthOptions;
 
@@ -521,5 +534,71 @@ final class GuardsTest extends AuthTestCase
         $this->expectException(ZitadelConfigInvalidException::class);
 
         self::fail('Accepted: ' . $this->hostedAuth()->guards->signedOut('//evil.example')::class);
+    }
+
+    public function testARejectGuardChecksProofs(): void
+    {
+        $api = 'https://orders.example.com';
+        $sender = new ZitadelDPoPSender(DpopKeys::es256(), $this->clock);
+        $claims = ['sub' => 'ada', 'auth_time' => 1_700_000_000, 'cnf' => ['jkt' => $sender->thumbprint]];
+        $verifier = self::createStub(ZitadelTokenVerifierInterface::class);
+        $verifier->method('verify')->willReturnCallback(
+            static fn() => new ZitadelV4Dialect()->principal(new ZitadelClaims($claims)),
+        );
+        $expectation = new ZitadelExpectation($this->issuer->issuer, [new ZitadelAudience($api)]);
+        $checker = new ZitadelDPoPChecker(new ZitadelReplayGuard($this->cache), $this->clock);
+        $plain = new ZitadelRejectGuard($verifier, expectation: $expectation);
+        $proven = new ZitadelRejectGuard($verifier, expectation: $expectation, address: new ZitadelResourceUrl($api), proofs: [$checker]);
+        $signed = static function () use ($sender, $api): ServerRequest {
+            $proof = $sender->prove(new ServerRequest('GET', $api . '/orders'), new ZitadelAccessToken('at'));
+            self::assertInstanceOf(ServerRequest::class, $proof);
+
+            return $proof->withUri(new \Nyholm\Psr7\Uri('/orders'));
+        };
+        $bearer = new ServerRequest('GET', '/orders', ['Authorization' => 'Bearer at']);
+        $cases = [
+            'a bound token as bearer' => [$proven, $bearer, 'DPoP error="invalid_token"'],
+            'a bound bearer token, no proofs' => [$plain, $bearer, 'Bearer error="invalid_token"'],
+            'DPoP without a checker' => [$plain, $signed(), 'Bearer error="invalid_token"'],
+            'no token' => [$proven, new ServerRequest('GET', '/orders'), 'DPoP algs='],
+        ];
+        self::assertInstanceOf(ZitadelProceed::class, $proven->decide($signed()));
+        foreach ($cases as $name => [$guard, $request, $says]) {
+            $result = $guard->decide($request);
+
+            self::assertInstanceOf(ZitadelRefuse::class, $result, $name);
+            self::assertSame(401, $result->status, $name);
+            self::assertStringContainsString($says, (string) $result->challenge?->toHeader(), $name);
+        }
+        $broken = [
+            'no expectation' => static fn() => new ZitadelRejectGuard($verifier, address: new ZitadelResourceUrl($api), proofs: [$checker]),
+            'plain http' => static fn() => new ZitadelRejectGuard($verifier, expectation: $expectation, address: new ZitadelResourceUrl('http://orders.example.com'), proofs: [$checker]),
+            'no checker' => static fn() => new ZitadelRejectGuard($verifier, expectation: $expectation, address: new ZitadelResourceUrl($api)),
+            'no address' => static fn() => new ZitadelRejectGuard($verifier, expectation: $expectation, proofs: [$checker]),
+        ];
+        foreach ($broken as $name => $build) {
+            try {
+                $build();
+                self::fail($name);
+            } catch (ZitadelConfigInvalidException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function testAllKeepsTheHeadersOfEveryGuard(): void
+    {
+        $adding = function (string $name, string $value): ZitadelGuardInterface {
+            $guard = self::createStub(ZitadelGuardInterface::class);
+            $guard->method('decide')->willReturn(new ZitadelProceed(headers: [$name => $value]));
+
+            return $guard;
+        };
+        $all = new ZitadelAllGuards($adding('DPoP-Nonce', 'n'), $adding('X-Other', 'o'), $adding('X-Other', 'p'));
+
+        $result = $all->decide($this->request());
+
+        self::assertInstanceOf(ZitadelProceed::class, $result);
+        self::assertSame(['DPoP-Nonce' => 'n', 'X-Other' => ['o', 'p']], $result->headers);
     }
 }

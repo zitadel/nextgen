@@ -23,6 +23,7 @@ final readonly class ZitadelAccess implements \JsonSerializable
      * @param bool|null $visibleToEveryone who sees the entry in a list: every caller, or only one
      *                                     who may use it. It allows no call. Null takes the
      *                                     setting of the gate
+     * @param ZitadelProof|null $proof the proof of possession that the entry needs
      */
     public function __construct(
         public array $scopes = [],
@@ -32,6 +33,7 @@ final readonly class ZitadelAccess implements \JsonSerializable
         public bool $public = false,
         public array $callers = [],
         public ?bool $visibleToEveryone = null,
+        public ?ZitadelProof $proof = null,
     ) {
         if (in_array('', [...$scopes, ...$roles, ...($login->acr ?? [])], true)) {
             throw new ZitadelConfigInvalidException(self::KEY, 'has an empty name');
@@ -39,7 +41,7 @@ final readonly class ZitadelAccess implements \JsonSerializable
         if ($login !== null && $login->maxAgeSeconds !== null && $login->maxAgeSeconds < 1) {
             throw new ZitadelConfigInvalidException(self::KEY, 'has an age that is not positive');
         }
-        if ($public && ($scopes !== [] || $roles !== [] || $team !== null || $login !== null || $callers !== [] || $visibleToEveryone !== null)) {
+        if ($public && ($scopes !== [] || $roles !== [] || $team !== null || $login !== null || $callers !== [] || $visibleToEveryone !== null || $proof !== null)) {
             throw new ZitadelConfigInvalidException(self::KEY, 'is public and also has a rule');
         }
     }
@@ -66,7 +68,7 @@ final readonly class ZitadelAccess implements \JsonSerializable
         }
         $bad = new ZitadelConfigInvalidException(self::KEY, 'is not well formed');
         $rule = Json::map($value) ?? throw $bad;
-        if (array_diff(array_keys($rule), ['public', 'scopes', 'roles', 'team', 'login', 'callers', 'visibleToEveryone']) !== []) {
+        if (array_diff(array_keys($rule), ['public', 'scopes', 'roles', 'team', 'login', 'callers', 'visibleToEveryone', 'proof']) !== []) {
             throw $bad;
         }
         $names = static function (mixed $list) use ($bad): array {
@@ -113,6 +115,11 @@ final readonly class ZitadelAccess implements \JsonSerializable
             }
         }
 
+        $proof = null;
+        if (array_key_exists('proof', $rule)) {
+            $proof = is_string($rule['proof']) ? ZitadelProof::tryFrom($rule['proof']) ?? throw $bad : throw $bad;
+        }
+
         return new self(
             $names($rule['scopes'] ?? []),
             $names($rule['roles'] ?? []),
@@ -121,6 +128,7 @@ final readonly class ZitadelAccess implements \JsonSerializable
             $flag($rule['public'] ?? false),
             $callers,
             array_key_exists('visibleToEveryone', $rule) ? $flag($rule['visibleToEveryone']) : null,
+            $proof,
         );
     }
 
@@ -136,6 +144,7 @@ final readonly class ZitadelAccess implements \JsonSerializable
             ...($this->login === null ? [] : ['login' => $this->login->jsonSerialize()]),
             ...($this->callers === [] ? [] : ['callers' => array_map(static fn(ZitadelPrincipalKind $k): string => $k->value, $this->callers)]),
             ...($this->visibleToEveryone === null ? [] : ['visibleToEveryone' => $this->visibleToEveryone]),
+            ...($this->proof === null ? [] : ['proof' => $this->proof->value]),
         ];
     }
 }

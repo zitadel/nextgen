@@ -359,4 +359,13 @@ final class FailureTest extends TestCase
             'acr_values' => 'mfa', 'max_age' => '300', 'resource_metadata' => 'https://x/.well-known/oauth-protected-resource',
         ]);
     }
+
+    public function testADPoPChallengeNamesTheAlgorithms(): void
+    {
+        $header = 'DPoP error="use_dpop_nonce", algs="ES256 EdDSA"';
+        $challenge = new ZitadelChallenge('DPoP', ['error' => 'use_dpop_nonce', 'algs' => 'ES256 EdDSA']);
+
+        self::assertSame($header, $challenge->toHeader());
+        self::assertSame($header, ZitadelChallenge::fromHeader($header)?->toHeader());
+    }
 }

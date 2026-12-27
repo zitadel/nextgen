@@ -50,3 +50,5 @@ For an API, add an entry under `zitadel.resources`, use `zitadel.authenticator.<
 - [README.md](README.md): settings, the full configuration, webhooks, replaced parts and tests with `loginWithZitadel`.
 - [examples/web](examples/web/README.md): a runnable application.
 - [The main library](../SKILL.md): API protection, permissions and MCP.
+
+For DPoP (RFC 9449), name a `ZitadelDPoPChecker` service in the `proofs` of an API, and set the `dpop` option to send proofs. See `../docs/stolen-token-protection.md`.

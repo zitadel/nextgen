@@ -49,7 +49,7 @@ A token counts as a person when it has `auth_time`, `acr`, `amr` or `sid`, or wh
 
 ## Answers
 
-A request without a token gets 401 with `resource_metadata` in `WWW-Authenticate`; a bad or expired token gets 401 with `error="invalid_token"`; a missing scope gets 403 with `error="insufficient_scope"`; a missing role or a wrong kind of caller gets 403; an unreachable server gets 503. A token in the query, or two `Authorization` headers, gets 400 (RFC 6750). A token that is bound to a key (`cnf`) is refused, unless one of the `proofs` checks that key.
+A request without a token gets 401 with `resource_metadata` in `WWW-Authenticate`; a bad or expired token gets 401 with `error="invalid_token"`; a missing scope gets 403 with `error="insufficient_scope"`; a missing role or a wrong kind of caller gets 403; an unreachable server gets 503. A token in the query, or two `Authorization` headers, gets 400 (RFC 6750). A token that is bound to a key (`cnf`) is refused, unless one of the `proofs` checks that key. To accept only tokens that a stolen copy cannot use, add a `ZitadelDPoPChecker` to `proofs`. See [stolen token protection](stolen-token-protection.md).
 
 ## Local or at the server
 

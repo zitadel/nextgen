@@ -11,13 +11,23 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelServerUnavailableException;
+use Zitadel\Auth\Grant\ZitadelTokenSet;
+use Zitadel\Auth\Identifier\ZitadelSessionId;
+use Zitadel\Auth\Port\ZitadelFileLocker;
+use Zitadel\Auth\Port\ZitadelMemoryCache;
+use Zitadel\Auth\Session\ZitadelCookie;
 use Zitadel\Auth\Session\ZitadelSessions;
+use Zitadel\Auth\Session\ZitadelUserSession;
+use Zitadel\Auth\Session\ZitadelUserSessionSourceInterface;
 use Zitadel\Auth\Symfony\Security\ZitadelSessionAuthenticator;
 use Zitadel\Auth\Symfony\Security\ZitadelToken;
 use Zitadel\Auth\Symfony\Security\ZitadelUserFactory;
 use Zitadel\Auth\Symfony\Tests\Fixtures;
 use Zitadel\Auth\Symfony\Tests\Kernel;
+use Zitadel\Auth\Symfony\ZitadelAuthFactory;
 use Zitadel\Auth\Symfony\ZitadelRequestAdapter;
+use Zitadel\Auth\Testkit\ZitadelFixedClock;
+use Zitadel\Auth\ZitadelAuthOptions;
 
 final class ZitadelSessionAuthenticatorTest extends TestCase
 {
@@ -81,5 +91,39 @@ final class ZitadelSessionAuthenticatorTest extends TestCase
 
         self::assertSame(503, $authenticator->start($request)->getStatusCode());
         self::assertSame([], $server->requests);
+    }
+
+    public function testTheCookiesOfTheGuardAreSecureExceptOnTheOwnMachine(): void
+    {
+        $issuer = Fixtures::issuer();
+        $now = time();
+        $session = new ZitadelUserSession(
+            id: new ZitadelSessionId('s'),
+            userId: $issuer->user('ada')->id,
+            tokens: new ZitadelTokenSet($issuer->user('ada')->token('app'), $now + 3600),
+            createdAt: $now - 600,
+            lastUsed: $now - 600,
+            clock: new ZitadelFixedClock($now),
+        );
+        $source = self::createStub(ZitadelUserSessionSourceInterface::class);
+        $source->method('load')->willReturn($session);
+        $source->method('save')->willReturn([new ZitadelCookie('a', '1', 60, secure: false)]);
+        $auth = ZitadelAuthFactory::create(
+            Fixtures::SETTINGS,
+            '/auth/callback',
+            $issuer,
+            new Psr17Factory(),
+            new ZitadelMemoryCache(),
+            new ZitadelFileLocker(),
+            options: new ZitadelAuthOptions(sessionSource: $source),
+        );
+        $authenticator = new ZitadelSessionAuthenticator($auth, new ZitadelRequestAdapter(new Psr17Factory()), new ZitadelUserFactory(), self::createStub(Security::class));
+
+        foreach (['http://app.example.com/a' => true, 'http://localhost/a' => false] as $url => $secure) {
+            $cookies = $authenticator->start(Request::create($url))->headers->getCookies();
+
+            self::assertCount(1, $cookies, $url);
+            self::assertSame($secure, $cookies[0]->isSecure(), $url);
+        }
     }
 }

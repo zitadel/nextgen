@@ -12,6 +12,7 @@ use Zitadel\Auth\Dialect\ZitadelExpectation;
 use Zitadel\Auth\Dialect\ZitadelPrincipalKind;
 use Zitadel\Auth\Dialect\ZitadelTokenVerifierInterface;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
+use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelRole;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Identifier\ZitadelTeamId;
@@ -24,6 +25,7 @@ use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Permission\ZitadelRoleDecider;
 use Zitadel\Auth\Permission\ZitadelScopeDecider;
 use Zitadel\Auth\Port\ZitadelHttp;
+use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
 use Zitadel\Auth\Session\ZitadelSessions;
 
 /**
@@ -102,10 +104,14 @@ final readonly class ZitadelGuards
      * For an API: a session or, for services, an access token. No login starts.
      *
      * @param list<ZitadelPrincipalKind> $callers
+     * @param ZitadelResourceUrl|null $address the public address of the API, for proofs
+     * @param list<ZitadelProofCheckerInterface> $proofs checkers of the proofs of a token
      */
     public function reject(
         array $callers = [ZitadelPrincipalKind::User],
         ?ZitadelExpectation $expectation = null,
+        ?ZitadelResourceUrl $address = null,
+        array $proofs = [],
     ): ZitadelGuardInterface {
         return $this->verifier === null ? new RefuseAll() : new ZitadelRejectGuard(
             $this->verifier,
@@ -113,6 +119,8 @@ final readonly class ZitadelGuards
             $expectation,
             $this->sessions,
             $this->dialect,
+            $address,
+            $proofs,
         );
     }
 
