@@ -1,5 +1,7 @@
 # mcp
 
+Run `make demo` in this folder. It starts everything, walks you through the demo and stops everything at the end.
+
 The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server logs the callers in, and OpenFGA decides through AuthZEN who can add and delete. The [demo](../../../auth-testdata/demo/README.md) describes the users and the data.
 
 | Tool | Who can call it |

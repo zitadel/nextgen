@@ -2,12 +2,24 @@
 
 An MCP server with to-do lists. It shows login and authorization without ZITADEL. The mock login server says who calls. OpenFGA says what the caller can do, and the server asks it through AuthZEN.
 
-You need Docker, Python 3 and the toolchain of one library. All ports are on `localhost`: 8080 (mock), 8081 (OpenFGA) and 3002 (MCP server).
+You need Docker, Python 3, `make` and the toolchain of one library. All ports are on `localhost`: 8080 (mock), 8081 (OpenFGA) and 3002 (MCP server).
 
 | User | Groceries | Work |
 |---|---|---|
 | alice | owner | nothing |
 | bob | editor | owner |
+
+## One command
+
+In the `examples/mcp` folder of one library, run:
+
+```sh
+make demo
+```
+
+It builds the MCP server, starts the login server and OpenFGA, and walks you through the story. Press Enter for each step, and sign in as `alice` or `bob` when the browser opens. At the end it stops everything. `make serve` starts only the servers, for your own MCP client. `make check` runs the story without a browser.
+
+The next sections do the same steps by hand.
 
 ## Start the login server and OpenFGA
 

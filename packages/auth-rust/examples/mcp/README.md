@@ -1,5 +1,7 @@
 # mcp
 
+Run `make demo` in this folder. It starts everything, walks you through the demo and stops everything at the end.
+
 A to-do list as an MCP server at http://localhost:3002/mcp. The mock login server says who calls, and OpenFGA says what the caller can do, through AuthZEN. The tools, rules, users and start data are in the [to-do demo](../../../auth-testdata/demo/README.md). This server behaves the same as the servers of the other languages.
 
 You need Docker, Python 3 and Rust. The ports 8080, 8081 and 3002 on `localhost` must be free.

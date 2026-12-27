@@ -4,6 +4,7 @@
 todo.py                              runs the scenario and ends with 0 if all is right
 todo.py call TOOL [name=value ...]   logs in through your browser and calls a tool
 todo.py list                         logs in through your browser and lists the tools
+todo.py walk                         walks you through the demo, one step for each Enter
 """
 
 import base64
@@ -203,9 +204,48 @@ def scenario():
     sys.exit(1 if failures else 0)
 
 
+def step(title, action):
+    input(f"\n{title}\nPress Enter...")
+    said = action()
+    print("  " + said.replace("\n", "\n  "))
+    return said
+
+
+def walk():
+    """The demo for an audience. The two logins happen in the browser."""
+    step("1. Call the server without a login.",
+         lambda: f"HTTP {send(SERVER, b'{}', {'Content-Type': 'application/json'})[0]}: refused")
+    people = {}
+
+    def login(name):
+        print(f"  Type {name} on the login page and sign in.")
+        people[name] = Client(browser_login())
+        return "Logged in as " + people[name].call("whoami")
+
+    step("2. Log in as alice.", lambda: login("alice"))
+    step("3. Alice lists the to-dos.", lambda: people["alice"].call("list_todos"))
+    step("4. Log in as bob.", lambda: login("bob"))
+    added = step("5. Bob, an editor of groceries, adds a to-do.",
+                 lambda: people["bob"].call("add_todo", listId="groceries", title="Buy eggs"))
+    todo = added.split()[1] if added.startswith("added ") else "g1"
+    step("6. Bob tries to delete it. Only the owner can.",
+         lambda: people["bob"].call("delete_todo", listId="groceries", todoId=todo))
+    step("7. Alice, the owner, deletes it.",
+         lambda: people["alice"].call("delete_todo", listId="groceries", todoId=todo))
+    compose("pause", "openfga")
+    try:
+        step("8. OpenFGA is now switched off. Alice tries to delete a to-do.",
+             lambda: people["alice"].call("delete_todo", listId="groceries", todoId="g1"))
+    finally:
+        compose("unpause", "openfga")
+    print("\nEnd of the demo.")
+
+
 def main(arguments):
     if not arguments:
         scenario()
+    if arguments == ["walk"]:
+        return walk()
     client = Client(browser_login())
     if arguments[0] == "list":
         print(client.ask("tools/list", {}))

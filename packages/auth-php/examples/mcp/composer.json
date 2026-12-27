@@ -12,5 +12,5 @@
         "zitadel/auth": "@dev"
     },
     "repositories": [{ "type": "path", "url": "../.." }],
-    "config": { "sort-packages": true }
+    "config": { "lock": false, "sort-packages": true }
 }
