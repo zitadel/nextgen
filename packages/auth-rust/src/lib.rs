@@ -3,6 +3,9 @@
 pub mod auth;
 pub mod authorize;
 pub mod authzen;
+#[cfg(feature = "mcp-rmcp-3")]
+#[cfg_attr(docsrs, doc(cfg(feature = "mcp")))]
+pub mod client;
 pub mod config;
 pub mod credential;
 pub mod dialect;
@@ -18,12 +21,12 @@ pub mod identifier;
 pub mod jose;
 pub mod login;
 pub mod logout;
-#[cfg(feature = "mcp-rmcp-3")]
-#[cfg_attr(docsrs, doc(cfg(feature = "mcp")))]
-pub mod mcp;
 pub mod metadata;
 pub mod middleware;
 pub mod permission;
+#[cfg(feature = "mcp-rmcp-3")]
+#[cfg_attr(docsrs, doc(cfg(feature = "mcp")))]
+pub mod policy;
 pub mod port;
 pub mod proof;
 pub mod proxy;

@@ -13,7 +13,8 @@ This one module holds the packages below. You import only what you use.
 | Package | Content |
 | --- | --- |
 | `go.zitadel.com/auth` | Login with PKCE, sessions, logout, guards, token checks, job tokens, webhooks, AuthZEN |
-| `go.zitadel.com/auth/mcp` (package `mcpauth`) | Protects an MCP server, and connects to other MCP servers |
+| `go.zitadel.com/auth/policy` | Protects an MCP server: the policy of each tool, resource and prompt |
+| `go.zitadel.com/auth/client` | Connects a program to other MCP servers |
 | `go.zitadel.com/auth/otelauth` | OpenTelemetry |
 
 ## Supported frameworks
@@ -167,24 +168,24 @@ client := token.Client(source)
 
 ## Protect an MCP server
 
-The gate checks the token of each request, publishes where to log in, and applies the rule of each tool. [docs/mcp.md](docs/mcp.md) shows scopes, visibility, fine-grained authorization, DPoP and a test run with curl.
+The endpoint checks the token of each request, publishes where to log in, and applies the policy of each tool. [docs/mcp.md](docs/mcp.md) shows scopes, visibility, fine-grained authorization, DPoP and a test run with curl.
 
 ```go
 server := mcp.NewServer(&mcp.Implementation{Name: "todos", Version: "1"}, nil)
-mcp.AddTool(server, &mcp.Tool{Name: "delete", Meta: mcpauth.Rule(mcpauth.ZitadelAccess{Roles: []string{"admin"}})}, deleteTool)
-gate, err := mcpauth.Serve(a, func(*http.Request) *mcp.Server { return server },
-	mcpauth.WithResourceURL("https://api.example.com/mcp"))
+mcp.AddTool(server, &mcp.Tool{Name: "delete", Meta: policy.Roles("admin")}, deleteTool)
+endpoint, err := policy.MCP(a, func(*http.Request) *mcp.Server { return server },
+	policy.WithResourceURL("https://api.example.com/mcp"))
 if err != nil {
 	return err
 }
-mux.Handle("/mcp", gate)
-mux.Handle("/.well-known/", gate)
+mux.Handle("/mcp", endpoint)
+mux.Handle("/.well-known/", endpoint)
 ```
 
-A tool handler reads the caller with `mcpauth.CallerFrom`. A program connects to another MCP server with a client. The error holds the address of the login page when the user must log in.
+A tool handler reads the caller with `policy.CallerFrom`. A program connects to another MCP server with a client. The error holds the address of the login page when the user must log in.
 
 ```go
-client, err := mcpauth.NewClient(a, mcpauth.WithRedirectURL("https://app.example.com/mcp/callback"))
+client, err := client.NewClient(a, client.WithRedirectURL("https://app.example.com/mcp/callback"))
 if err != nil {
 	return err
 }
@@ -414,7 +415,7 @@ Options of the loopback login:
 - `WithRequest(o ZitadelLoginStartOptions)`
 - `WithTimeout(d time.Duration)`
 
-Options of `mcpauth.Serve`:
+Options of `policy.MCP` and `policy.Serve`:
 
 - `WithStreamableHTTPOptions(o *mcp.StreamableHTTPOptions)`
 - `WithResourceURL(address identifier.ZitadelResourceURL)`
@@ -429,10 +430,11 @@ Options of `mcpauth.Serve`:
 - `WithAnonymousListing(allowed bool)`
 - `WithVisibleToEveryone(everyone bool)`
 - `WithIntrospection()`
-- `WithCoaz(evaluator ZitadelCoazEvaluator)`
+- `WithDecider(evaluator ZitadelCoazEvaluator)`
+- `WithAuthZen(address string)` (builds the AuthZEN decider with the default settings; give it or `WithDecider`, not both)
 - `WithExpressionEvaluator(evaluator authzen.ZitadelExpressionEvaluator)`
 
-Options of `token.Client` and `mcpauth.NewClient`:
+Options of `token.Client` and `client.NewClient`:
 
 - `WithProof(sender proof.ZitadelProofSender)`
 - `WithBaseTransport(base http.RoundTripper)`
@@ -444,7 +446,7 @@ Options of `token.Client` and `mcpauth.NewClient`:
 - `WithServerScopes(scopes ...identifier.ZitadelScope)` (the scopes that an MCP server may ask for. By default every scope but the reserved `urn:zitadel:`, `team:` and `idp:` ones.)
 - `WithMaxStepUps(n int)`
 
-Options of `mcpauth.NewClientDocument`:
+Options of `client.NewClientDocument`:
 
 - `WithSigner(signer jose.ZitadelSigner)`
 - `WithCacheFor(d time.Duration)`
@@ -489,12 +491,12 @@ Some calls take a struct:
 - `logout.ZitadelLogoutStartOptions`: `ReturnTo`, `RevokeTokens`
 - `authorize.ZitadelAssurance`: `MFA`, `MaxAge`, `ACRValues`
 - `authzen.ZitadelAuthZenConfig`: `Endpoint`, `TokenSource`, `MaxEvaluations`, `IDEncoding`, `Timeout`
-- `mcpauth.ZitadelAccess`: `Public`, `Scopes`, `Roles`, `Team`, `Login` (`MFA`, `MaxAgeSeconds`, `Acr`), `Callers`
-- `mcpauth.ZitadelURLQuestion`: `Path`, `Message`, `TTL`
+- `policy.ZitadelPolicy`: `Public`, `Scopes`, `Roles`, `Team`, `Login` (`MFA`, `MaxAgeSeconds`, `Acr`), `Callers`
+- `policy.ZitadelURLQuestion`: `Path`, `Message`, `TTL`
 
 ### Zitadel v4
 
-A signed access token of v4 has no `scope`, `amr` or `auth_time` claim. The library counts it as the token of a user when its `aud` contains its `client_id`, which is true for a login and false for a machine. This was tested with Zitadel v4.2.0. A route that needs scopes or a strong login needs introspection for v4 tokens: use `resource.WithIntrospection()` or `mcpauth.WithIntrospection()`.
+A signed access token of v4 has no `scope`, `amr` or `auth_time` claim. The library counts it as the token of a user when its `aud` contains its `client_id`, which is true for a login and false for a machine. This was tested with Zitadel v4.2.0. A route that needs scopes or a strong login needs introspection for v4 tokens: use `resource.WithIntrospection()` or `policy.WithIntrospection()`.
 
 ## Testing
 

@@ -13,6 +13,8 @@ use std::time::Duration;
 use bytes::Bytes;
 
 use crate::authorize::{ZitadelAuthorizeAnswer, ZitadelAuthorizeRequest, ZitadelAuthorizeStep};
+#[cfg(feature = "mcp")]
+use crate::client::{ZitadelRegistration, ZitadelTokenStore};
 use crate::credential::{
     ZitadelAccessToken, ZitadelCredential, ZitadelRefreshToken, ZitadelTokenRequest,
 };
@@ -26,8 +28,6 @@ use crate::jose::{
 };
 use crate::login::ZitadelLoginHook;
 use crate::logout::ZitadelLogoutReceiver;
-#[cfg(feature = "mcp")]
-use crate::mcp::{ZitadelRegistration, ZitadelTokenStore};
 #[cfg(feature = "mcp")]
 use crate::metadata::ZitadelServerMetadata;
 use crate::permission::{ZitadelDecider, ZitadelQuestion};

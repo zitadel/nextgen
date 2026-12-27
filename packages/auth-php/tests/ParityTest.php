@@ -105,6 +105,10 @@ final class ParityTest extends TestCase
             if ($top === 'Internal') {
                 continue;
             }
+            // A file of functions has no class, so it names no public type.
+            if (preg_match('/^(final |abstract |readonly )*(class|interface|enum|trait) /m', (string) file_get_contents($file->getPathname())) !== 1) {
+                continue;
+            }
             $key = $area !== '' ? $area : $top;
             $names[] = [self::AREAS[$key] ?? strtolower($key), $file->getBasename('.php')];
         }

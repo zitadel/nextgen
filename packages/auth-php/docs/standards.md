@@ -14,14 +14,14 @@
 | JWT access tokens (RFC 9068) | `ZitadelLocalVerifier` |
 | JWT assertions (RFC 7523) | `ZitadelSignedCredential`, assertion grant |
 | Authorization server metadata (RFC 8414), OpenID discovery | Discovery |
-| Protected resource metadata (RFC 9728) | `resource()->document()`, `ZitadelMcpGate` |
+| Protected resource metadata (RFC 9728) | `resource()->document()`, `ZitadelMcpEndpoint` |
 | OpenID Connect RP-Initiated Logout and Back-Channel Logout | Logout |
 | DPoP (RFC 9449), tokens bound to a key | `dpop` option, `ZitadelDPoPSender`, `ZitadelDPoPChecker` |
 | HTTP message signatures (RFC 9421), content digest (RFC 9530) | Signature sender and checker |
 | Problem details (RFC 9457) | `problemDetails`, `ZitadelProblem` |
 | Client ID Metadata Documents | `ZitadelClientDocument` |
-| MCP authorization | `ZitadelMcpGate`, `ZitadelMcpClient` |
-| OpenID AuthZEN Authorization API 1.0, COAZ for MCP | `ZitadelAuthZenDecider`, gate option `coaz` |
+| MCP authorization | `ZitadelMcpEndpoint`, `ZitadelMcpClient` |
+| OpenID AuthZEN Authorization API 1.0, COAZ for MCP | `ZitadelAuthZenDecider`, `authzen` or `decider` option |
 
 ## ZITADEL versions
 

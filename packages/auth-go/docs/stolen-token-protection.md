@@ -38,7 +38,7 @@ if err != nil {
 api, err := a.Resource("https://api.example.com", resource.WithProofs(dpop))
 ```
 
-The same checker works with `guard.WithProofs` on a reject guard, and with `mcpauth.WithProofs` on an MCP server.
+The same checker works with `guard.WithProofs` on a reject guard, and with `policy.WithProofs` on an MCP server.
 
 Check the proof of a request only one time. In `guard.All`, put one guard that checks proofs first. Add guards that read the caller, such as a role or a step-up guard, after it. A second guard that checks proofs refuses the request, because the proof was used.
 

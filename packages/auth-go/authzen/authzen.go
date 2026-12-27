@@ -260,7 +260,7 @@ type decision struct {
 	Decision *bool `json:"decision"`
 }
 
-// Evaluate answers questions that all must be allowed, as the MCP gate asks
+// Evaluate answers questions that all must be allowed, as the MCP endpoint asks
 // them: the decision point can stop at the first no, and the questions after it
 // are not allowed. Every error means that no question is allowed.
 func (d *ZitadelAuthZenDecider) Evaluate(ctx context.Context, questions []ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {

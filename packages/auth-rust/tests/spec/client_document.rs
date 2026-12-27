@@ -1,5 +1,5 @@
 use axum::Router;
-use zitadel_auth::mcp::{ZitadelClientDocument, ZitadelClientInfo};
+use zitadel_auth::client::{ZitadelClientDocument, ZitadelClientInfo};
 
 use crate::fixture::app;
 

@@ -10,7 +10,6 @@ use Zitadel\Auth\Internal\Address;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Internal\ProofSource;
 use Zitadel\Auth\Internal\Transport;
-use Zitadel\Auth\Mcp\ZitadelCoazEvaluatorInterface;
 use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelAnswer;
 use Zitadel\Auth\Permission\ZitadelDeciderInterface;
@@ -84,7 +83,7 @@ final class ZitadelAuthZenDecider implements ZitadelDeciderInterface, ZitadelCoa
     }
 
     /**
-     * Answers questions that all must be allowed, as the MCP gate asks them: the decision point can
+     * Answers questions that all must be allowed, as the MCP endpoint asks them: the decision point can
      * stop at the first no, and the questions after it are not allowed.
      *
      * @param list<ZitadelEvaluation> $evaluations

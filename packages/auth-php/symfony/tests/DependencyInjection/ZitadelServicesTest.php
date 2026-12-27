@@ -11,11 +11,11 @@ use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
 use Symfony\Component\HttpClient\Psr18Client;
-use Zitadel\Auth\Mcp\ZitadelAccess;
+use Zitadel\Auth\Policy\ZitadelPolicy;
 use Zitadel\Auth\Port\ZitadelFileLocker;
 use Zitadel\Auth\Proof\ZitadelReplayGuard;
 use Zitadel\Auth\Resource\ZitadelProtectedResource;
-use Zitadel\Auth\Symfony\Mcp\ZitadelMcpGateFactory;
+use Zitadel\Auth\Symfony\Mcp\ZitadelMcpEndpointFactory;
 use Zitadel\Auth\Symfony\Port\ZitadelSymfonyCache;
 use Zitadel\Auth\Symfony\Port\ZitadelSymfonyLocker;
 use Zitadel\Auth\Symfony\Tests\Fixtures;
@@ -43,18 +43,18 @@ final class ZitadelServicesTest extends TestCase
         self::assertInstanceOf(ZitadelProtectedResource::class, Fixtures::service($kernel, 'zitadel.resource.orders'));
     }
 
-    public function testGivesTheGatesTheVisibilityOfTheConfiguration(): void
+    public function testGivesTheEndpointsTheVisibilityOfTheConfiguration(): void
     {
         foreach ([false, true] as $everyone) {
-            $gates = Fixtures::service(Fixtures::kernel(new Kernel(['mcp' => ['visible_to_everyone' => $everyone]])), ZitadelMcpGateFactory::class);
-            self::assertInstanceOf(ZitadelMcpGateFactory::class, $gates);
+            $endpoints = Fixtures::service(Fixtures::kernel(new Kernel(['mcp' => ['visible_to_everyone' => $everyone]])), ZitadelMcpEndpointFactory::class);
+            self::assertInstanceOf(ZitadelMcpEndpointFactory::class, $endpoints);
             $registry = new Registry();
-            $registry->registerTool(new Tool('wipe', null, ['type' => 'object', 'properties' => [], 'required' => null], null, null, meta: ZitadelAccess::meta(roles: ['admin'])), static fn(): string => '');
+            $registry->registerTool(new Tool('wipe', null, ['type' => 'object', 'properties' => [], 'required' => null], null, null, meta: \Zitadel\Auth\Policy\roles('admin')), static fn(): string => '');
             $handler = self::createStub(RequestHandlerInterface::class);
             $handler->method('handle')->willReturn(new Response(200, ['Content-Type' => 'application/json'], '{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"wipe"}]}}'));
             $request = new ServerRequest('POST', 'https://api.example.com/mcp', ['Host' => 'api.example.com'], '{"jsonrpc":"2.0","id":1,"method":"tools/list"}');
 
-            $response = $gates->create($registry, 'https://api.example.com/mcp')->process($request, $handler);
+            $response = $endpoints->create($registry, 'https://api.example.com/mcp')->process($request, $handler);
 
             self::assertSame($everyone, str_contains((string) $response->getBody(), 'wipe'));
         }

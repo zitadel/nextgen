@@ -30,7 +30,7 @@ let dpop = ZitadelDPoPChecker::new(ZitadelReplayGuard::new(cache), clock);
 let api = auth.resource(address).proof(dpop);
 ```
 
-The same checker works with `proofs(address, checkers)` on a reject guard, and with `proof(checker)` on an MCP gate.
+The same checker works with `proofs(address, checkers)` on a reject guard, and with `proof(checker)` on an MCP endpoint.
 
 Check the proof of a request only one time. In `ZitadelAllGuards`, put one guard that checks proofs first. Add guards that read the caller, such as a role or a step-up guard, after it. A second guard that checks proofs refuses the request, because the proof was used.
 
@@ -47,9 +47,9 @@ The API compares the address in the proof with the public address that you gave 
 
 A signature on the request proves that the sender has a private key (RFC 9421). A stolen token is then not enough.
 
-`ZitadelHttpSignatureSender` signs a request. `ZitadelHttpSignatureChecker` checks it. Add the checker to an API with `.proof(checker)` or to the MCP gate with `.proof(checker)`.
+`ZitadelHttpSignatureSender` signs a request. `ZitadelHttpSignatureChecker` checks it. Add the checker to an API with `.proof(checker)` or to the MCP endpoint with `.proof(checker)`.
 
-`ZitadelHttpSignatureChecker` refuses a signature that covers one name twice, more than 32 names, or more than 64 KiB of signed data. For a protected resource or the MCP gate, the signed authority is the one of the public address of the API.
+`ZitadelHttpSignatureChecker` refuses a signature that covers one name twice, more than 32 names, or more than 64 KiB of signed data. For a protected resource or the MCP endpoint, the signed authority is the one of the public address of the API.
 
 `ZitadelHttpSignatureChecker` refuses a signature that was used before. It keeps the used signatures in the memory of the process. With several servers, give it a shared cache with `replay_guard(..)`.
 

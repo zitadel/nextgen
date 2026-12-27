@@ -224,32 +224,32 @@ Details: [API protection](docs/api-protection.md) and [tokens](docs/tokens.md).
 ```ts
 import type { ZitadelAuth } from "@zitadel/auth";
 import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
-import { rule, ZitadelMcpGate } from "@zitadel/auth/mcp";
+import { create, ZitadelMcpEndpoint } from "@zitadel/auth/policy";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 
 declare const auth: ZitadelAuth;
 
 function createServer(): McpServer {
   const server = new McpServer({ name: "todos", version: "1" });
-  server.registerTool("delete_todo", { _meta: rule({ roles: ["admin"] }) }, async () => ({
+  server.registerTool("delete_todo", { _meta: create({ roles: ["admin"] }) }, async () => ({
     content: [{ type: "text" as const, text: "deleted" }],
   }));
   return server;
 }
 
-export default new ZitadelMcpGate(auth, createMcpHandler(createServer), {
+export default new ZitadelMcpEndpoint(auth, createMcpHandler(createServer), {
   resourceUrl: ZitadelResourceUrl.from("https://mcp.example.com/mcp"),
 });
 ```
 
-A rule has `public`, `roles`, `scopes`, `callers`, `team`, `login` or `visibleToEveryone`. A tool without a rule needs a valid token. A tool with `coaz(...)` needs the `coaz` option of the gate. A browser client on another origin needs the `origins` option. A list shows only what the caller can call, unless `visibleToEveryone` is `true` in a rule or in the gate options. Visibility never lets a call pass. A list is one list without a cursor. A caller without a token can list, unless `anonymousListing` is `false`. It sees the `public` entries, the entries with no rule and no mapping, and the entries that are visible to everyone. It can also read and end a session that was opened without a token. At most 1,000 such sessions are open at a time. One more closes the least recently used one, which then gets 404. A session opened without a token goes to the first caller with one, which ends the GET stream opened without a token. The gate refuses arguments whose keys differ from declared names only in letter case.
+A rule has `public`, `roles`, `scopes`, `callers`, `team`, `login` or `visibleToEveryone`. A tool without a rule needs a valid token. A tool with `coaz(...)` needs a `decider` or `authzen` option of the endpoint. A browser client on another origin needs the `origins` option. A list shows only what the caller can call, unless `visibleToEveryone` is `true` in a rule or in the endpoint options. Visibility never lets a call pass. A list is one list without a cursor. A caller without a token can list, unless `anonymousListing` is `false`. It sees the `public` entries, the entries with no rule and no mapping, and the entries that are visible to everyone. It can also read and end a session that was opened without a token. At most 1,000 such sessions are open at a time. One more closes the least recently used one, which then gets 404. A session opened without a token goes to the first caller with one, which ends the GET stream opened without a token. The endpoint refuses arguments whose keys differ from declared names only in letter case.
 
 Your application can also call protected MCP servers.
 
 ```ts
 import type { ZitadelAuth } from "@zitadel/auth";
 import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
-import { ZitadelMcpClient } from "@zitadel/auth/mcp";
+import { ZitadelMcpClient } from "@zitadel/auth/client";
 
 declare const auth: ZitadelAuth;
 

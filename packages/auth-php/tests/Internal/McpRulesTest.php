@@ -11,7 +11,6 @@ use Mcp\Server\Capability\Registry;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Zitadel\Auth\Internal\McpRules;
-use Zitadel\Auth\Mcp\ZitadelAccess;
 
 final class McpRulesTest extends TestCase
 {
@@ -19,7 +18,7 @@ final class McpRulesTest extends TestCase
     {
         $registry = new Registry();
         $registry->registerTool(
-            new Tool('t', null, ['type' => 'object', 'properties' => [], 'required' => null], null, null, meta: ZitadelAccess::meta(['a'])),
+            new Tool('t', null, ['type' => 'object', 'properties' => [], 'required' => null], null, null, meta: \Zitadel\Auth\Policy\scopes('a')),
             static fn(): string => '',
         );
         $rules = new McpRules($registry);
@@ -35,7 +34,7 @@ final class McpRulesTest extends TestCase
     public function testDoesNotLetATemplateServeAnotherSpellingOfAResource(string $resource, string $uri, bool $found): void
     {
         $registry = new Registry();
-        $registry->registerResource(new ResourceDefinition($resource, 'secret', meta: ZitadelAccess::meta(roles: ['admin'])), static fn(): string => '');
+        $registry->registerResource(new ResourceDefinition($resource, 'secret', meta: \Zitadel\Auth\Policy\roles('admin')), static fn(): string => '');
         $registry->registerResourceTemplate(new ResourceTemplate((str_starts_with($resource, 'doc:') ? 'doc' : 'https') . '://{host}/{page}', 'open'), static fn(): string => '');
 
         self::assertSame($found, new McpRules($registry)->find('resources/read', ['uri' => $uri])['found']);

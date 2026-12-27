@@ -20,7 +20,7 @@ description: Use when adding Zitadel login, logout, token checks, permissions or
 go get go.zitadel.com/auth
 ```
 
-The one module holds login, API protection, MCP (`mcpauth`) and OpenTelemetry (`otelauth`). The library supports `net/http` and routers that take `func(http.Handler) http.Handler` with `guard.Middleware`. For Gin, also run `go get go.zitadel.com/auth/gin`, a separate module: call `ginauth.Register(router, a)` for the login routes and add `ginauth.Require(guard)` to a route. Import it as `ginauth "go.zitadel.com/auth/gin"`. The folder `gin/examples/web` has a full example with login, a protected page and logout: run `make serve` there.
+The one module holds login, API protection, MCP (`policy` and `client`) and OpenTelemetry (`otelauth`). The library supports `net/http` and routers that take `func(http.Handler) http.Handler` with `guard.Middleware`. For Gin, also run `go get go.zitadel.com/auth/gin`, a separate module: call `ginauth.Register(router, a)` for the login routes and add `ginauth.Require(guard)` to a route. Import it as `ginauth "go.zitadel.com/auth/gin"`. The folder `gin/examples/web` has a full example with login, a protected page and logout: run `make serve` there.
 
 `auth.New` checks the configuration and does no network call. The file `examples/README.md` lists the variables.
 
@@ -198,29 +198,29 @@ body, err := verifier.Verify(r)
 
 Follow `docs/mcp.md` for scopes, visibility, AuthZEN, DPoP and the production checklist.
 
-Each tool, resource and prompt can have a rule. An entry without a rule needs a token.
+Each tool, resource and prompt can have a policy. An entry without a policy needs a token.
 
 ```go
 server := mcp.NewServer(&mcp.Implementation{Name: "todos", Version: "1"}, nil)
-mcp.AddTool(server, &mcp.Tool{Name: "delete", Meta: mcpauth.Rule(mcpauth.ZitadelAccess{Roles: []string{"admin"}})}, deleteTool)
-gate, err := mcpauth.Serve(a, func(*http.Request) *mcp.Server { return server },
-	mcpauth.WithResourceURL("https://api.example.com/mcp")) // add mcpauth.WithAllowedOrigins for web pages of other origins
+mcp.AddTool(server, &mcp.Tool{Name: "delete", Meta: policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}})}, deleteTool)
+endpoint, err := policy.MCP(a, func(*http.Request) *mcp.Server { return server },
+	policy.WithResourceURL("https://api.example.com/mcp")) // add policy.WithAllowedOrigins for web pages of other origins
 if err != nil {
 	return err
 }
-mux.Handle("/mcp", gate)
-mux.Handle("/.well-known/", gate)
+mux.Handle("/mcp", endpoint)
+mux.Handle("/.well-known/", endpoint)
 ```
 
 ```go
-client, err := mcpauth.NewClient(a, mcpauth.WithRedirectURL("https://app.example.com/mcp/callback"))
+client, err := client.NewClient(a, client.WithRedirectURL("https://app.example.com/mcp/callback"))
 if err != nil {
 	return err
 }
 web, err := client.Connect(ctx, "https://tools.example.com/mcp", "user-1")
 ```
 
-A caller without a token can list the public entries and the entries without a rule or a mapping. `mcpauth.WithVisibleToEveryone(true)`, or `VisibleToEveryone` on a rule, shows an entry to every caller who can list. It never allows a call. The first caller with a token claims a session that was opened without one.
+A caller without a token can list the public entries and the entries without a policy or a mapping. `policy.WithVisibleToEveryone(true)`, or `VisibleToEveryone` on a policy, shows an entry to every caller who can list. It never allows a call. The first caller with a token claims a session that was opened without one.
 
 ## Sessions and logout
 
@@ -337,6 +337,6 @@ token := issuer.Token(testkit.NewFakeUser("ada", testkit.WithRole("admin")), "ht
 testkit.TestCache(t, func(*testing.T) port.ZitadelCache { return port.NewMemoryCache(time.Now, 0) })
 ```
 
-The package `mcp/testkit` has `TestRegistration` and `TestTokenStore`.
+The package `client/testkit` has `TestRegistration` and `TestTokenStore`.
 
 The option `testkit.AsService()` makes the fake caller a service. The request then holds a principal and no session.

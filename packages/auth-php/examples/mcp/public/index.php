@@ -19,11 +19,7 @@ use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
 use Zitadel\Auth\AuthZen\ZitadelIdEncoding;
 use Zitadel\Auth\Config\ZitadelAuthConfig;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
-use Zitadel\Auth\Mcp\ZitadelAccess;
-use Zitadel\Auth\Mcp\ZitadelCoaz;
-use Zitadel\Auth\Mcp\ZitadelCoazEvaluation;
-use Zitadel\Auth\Mcp\ZitadelCoazResource;
-use Zitadel\Auth\Mcp\ZitadelMcpGate;
+use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
 use Zitadel\Auth\Port\ZitadelHttp;
 use Zitadel\Auth\Port\ZitadelPdoCache;
 use Zitadel\Auth\ZitadelAuth;
@@ -90,7 +86,7 @@ final class Todos
         return 'added ' . $id . ' to ' . $list;
     }
 
-    /** The gate only checked the list, so a to-do of another list must not be found. */
+    /** The endpoint only checked the list, so a to-do of another list must not be found. */
     public function delete(string $list, string $id): string
     {
         if (!isset($this->lists[$list][$id])) {
@@ -109,9 +105,7 @@ final class Todos
  */
 function onList(string $action): array
 {
-    $evaluation = new ZitadelCoazEvaluation($action, new ZitadelCoazResource('list', '$params.arguments.listId'));
-
-    return [ZitadelCoaz::KEY => new ZitadelCoaz($evaluation)->jsonSerialize()];
+    return \Zitadel\Auth\Policy\coaz($action, 'list', \Zitadel\Auth\Policy\arg('listId'));
 }
 
 /**
@@ -134,7 +128,7 @@ $factory = new Psr17Factory();
 // The time limit also counts for the questions to the decision point.
 $client = new Client(['timeout' => 3, 'allow_redirects' => false]);
 
-// PHP forgets everything between two requests, so the cache is in a file. The gate keeps there
+// PHP forgets everything between two requests, so the cache is in a file. The endpoint keeps there
 // which session was opened without a login.
 $database = new PDO('sqlite:' . sys_get_temp_dir() . '/zitadel-example-mcp.sqlite');
 $database->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -152,19 +146,19 @@ if ($endpoint === '') {
 }
 
 $registry = new Registry();
-$gate = new ZitadelMcpGate(
+$mcp = new ZitadelMcpEndpoint(
     $auth,
     $registry,
     new ZitadelResourceUrl(RESOURCE),
     // The demo shows its tools before the login. A call still needs what its rule asks for.
     visibleToEveryone: true,
     // A direct call to OpenFGA needs encoded IDs.
-    coaz: new ZitadelAuthZenDecider($auth, $endpoint, idEncoding: ZitadelIdEncoding::OpenFga),
+    decider: new ZitadelAuthZenDecider($auth, $endpoint, idEncoding: ZitadelIdEncoding::OpenFga),
 );
 
 $registry->registerTool(
     new Tool('whoami', title: null, inputSchema: schema([]), description: 'Says who you are.', annotations: null),
-    static fn(RequestContext $context): string => $gate->caller($context)->id->value ?? 'nobody',
+    static fn(RequestContext $context): string => $mcp->caller($context)->id->value ?? 'nobody',
 );
 $registry->registerTool(
     new Tool(
@@ -173,7 +167,7 @@ $registry->registerTool(
         inputSchema: schema([]),
         description: 'Lists the to-dos of all lists.',
         annotations: null,
-        meta: ZitadelAccess::meta(scopes: ['todos:read']),
+        meta: \Zitadel\Auth\Policy\scopes('todos:read'),
     ),
     static fn(): string => Todos::with(static fn(Todos $todos): string => $todos->lines()),
 );
@@ -211,20 +205,20 @@ $server = Server::builder()
     ->build();
 
 $request = new ServerRequestCreator($factory, $factory, $factory, $factory)->fromGlobals();
-// `nyholm/psr7-server` adds a second `Host` header, and the gate accepts exactly one.
+// `nyholm/psr7-server` adds a second `Host` header, and the endpoint accepts exactly one.
 $request = $request->withHeader('Host', $request->getHeader('Host')[0] ?? '');
 
 $response = match ($request->getUri()->getPath()) {
-    '/.well-known/oauth-protected-resource/mcp' => $gate->metadata()->handle($request),
+    '/.well-known/oauth-protected-resource/mcp' => $mcp->metadata()->handle($request),
     '/mcp' => $server->run(new StreamableHttpTransport(
         $request,
         $factory,
         $factory,
-        // The gate runs after the CORS and DNS rebinding protection of the SDK.
+        // The endpoint runs after the CORS and DNS rebinding protection of the SDK.
         middleware: [
             new CorsMiddleware(),
             new DnsRebindingProtectionMiddleware(['localhost'], responseFactory: $factory, streamFactory: $factory),
-            $gate,
+            $mcp,
         ],
     )),
     default => $factory->createResponse(404),

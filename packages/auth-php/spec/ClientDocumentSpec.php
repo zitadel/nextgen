@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use Nyholm\Psr7\ServerRequest;
 use Psr\Http\Message\ResponseInterface;
+use Zitadel\Auth\Client\ZitadelClientDocument;
+use Zitadel\Auth\Client\ZitadelClientDocumentHandler;
+use Zitadel\Auth\Client\ZitadelClientInfo;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
-use Zitadel\Auth\Mcp\ZitadelClientDocument;
-use Zitadel\Auth\Mcp\ZitadelClientDocumentHandler;
-use Zitadel\Auth\Mcp\ZitadelClientInfo;
 use Zitadel\Auth\Spec\SpecFixture;
 
 const ZITADEL_DOCUMENT = 'https://app.example.com/oauth/client.json';

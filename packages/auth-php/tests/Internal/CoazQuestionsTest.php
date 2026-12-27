@@ -14,7 +14,7 @@ use Zitadel\Auth\Identifier\ZitadelUserId;
 use Zitadel\Auth\Internal\CoazQuestions;
 use Zitadel\Auth\Internal\Json;
 use Zitadel\Auth\Jose\ZitadelClaims;
-use Zitadel\Auth\Mcp\ZitadelCoaz;
+use Zitadel\Auth\Policy\ZitadelPolicy;
 use Zitadel\Auth\Tests\Vectors;
 
 final class CoazQuestionsTest extends TestCase
@@ -85,7 +85,7 @@ final class CoazQuestionsTest extends TestCase
 
         new CoazQuestions(new ZitadelCelSubset())->questions(
             $principal,
-            [ZitadelCoaz::KEY => ['evaluations' => [$entry]]],
+            [ZitadelPolicy::COAZ_KEY => ['evaluations' => [$entry]]],
             'tools/call',
             [],
             'server',

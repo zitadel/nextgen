@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Testkit;
 
 use PHPUnit\Framework\TestCase;
-use Zitadel\Auth\Mcp\ZitadelTokenStoreInterface;
+use Zitadel\Auth\Client\ZitadelTokenStoreInterface;
 
 /**
  * The rules of a token store.

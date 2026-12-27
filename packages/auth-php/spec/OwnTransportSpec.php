@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 use Psr\Http\Message\RequestInterface;
 use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
+use Zitadel\Auth\Client\ZitadelMcpClient;
 use Zitadel\Auth\Credential\ZitadelSecret;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
 use Zitadel\Auth\Identifier\ZitadelScope;
 use Zitadel\Auth\Jose\ZitadelPemSigner;
 use Zitadel\Auth\Logout\ZitadelLogoutStartOptions;
-use Zitadel\Auth\Mcp\ZitadelMcpClient;
 use Zitadel\Auth\Permission\ZitadelAction;
 use Zitadel\Auth\Permission\ZitadelObjectRef;
 use Zitadel\Auth\Spec\MockServer;

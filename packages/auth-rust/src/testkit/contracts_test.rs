@@ -377,7 +377,7 @@ mod application_contracts {
     #[cfg(feature = "mcp")]
     #[tokio::test]
     async fn mcp_token_store() {
-        use crate::mcp::ZitadelMemoryTokenStore;
+        use crate::client::ZitadelMemoryTokenStore;
         let clock = Arc::new(ZitadelSystemClock);
         test_token_store(Arc::new(ZitadelMemoryTokenStore::new(clock))).await;
     }
@@ -385,7 +385,7 @@ mod application_contracts {
     #[cfg(feature = "mcp")]
     #[tokio::test]
     async fn mcp_registration() {
-        use crate::mcp::ZitadelFixedRegistration;
+        use crate::client::ZitadelFixedRegistration;
         let issuer: crate::identifier::ZitadelIssuer = "https://login.test".parse().unwrap();
         let server = ZitadelServerMetadata::new(
             &issuer,

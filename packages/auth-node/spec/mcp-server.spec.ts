@@ -1,19 +1,19 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 
 import { ZitadelResourceUrl } from "../src/identifier/identifier.ts";
-import { rule } from "../src/mcp/rule.ts";
-import { ZitadelMcpGate } from "../src/mcp/gate.ts";
+import { create } from "../src/policy/policy.ts";
+import { ZitadelMcpEndpoint } from "../src/policy/endpoint.ts";
 import { api, application } from "./fixture.ts";
 
 describe("a protected MCP server", () => {
   it("refuses a call without a token and names its login server", async () => {
     await using app = await application("zitadel");
-    const gate = new ZitadelMcpGate(
+    const endpoint = new ZitadelMcpEndpoint(
       app.auth,
       createMcpHandler(() => new McpServer({ name: "todos", version: "1" })),
       { resourceUrl: ZitadelResourceUrl.from("https://mcp.example.com/mcp") },
     );
-    const response = await gate.fetch(
+    const response = await endpoint.fetch(
       new Request("https://mcp.example.com/mcp", {
         method: "POST",
         headers: {
@@ -38,19 +38,19 @@ describe("a protected MCP server", () => {
   ])("answers an admin that calls %s with %i", async (name, status) => {
     await using app = await application("zitadel");
     const url = api;
-    const gate = new ZitadelMcpGate(
+    const endpoint = new ZitadelMcpEndpoint(
       app.auth,
       createMcpHandler(() => {
         const server = new McpServer({ name: "todos", version: "1" });
         const done = async () => ({ content: [{ type: "text" as const, text: "done" }] });
         server.registerTool("add", {}, done);
-        server.registerTool("wipe", { _meta: rule({ roles: ["owner"] }) }, done);
+        server.registerTool("wipe", { _meta: create({ roles: ["owner"] }) }, done);
         return server;
       }),
       { resourceUrl: ZitadelResourceUrl.from(url) },
     );
     const token = await app.auth.tokens.service({ resource: ZitadelResourceUrl.from(url) }).token();
-    const response = await gate.fetch(
+    const response = await endpoint.fetch(
       new Request(url, {
         method: "POST",
         headers: {
@@ -68,7 +68,7 @@ describe("a protected MCP server", () => {
 describe("a call that the MCP server refuses", () => {
   async function send(headers: Record<string, string>, host = "orders.example.com") {
     await using app = await application("zitadel");
-    const gate = new ZitadelMcpGate(
+    const endpoint = new ZitadelMcpEndpoint(
       app.auth,
       createMcpHandler(() => new McpServer({ name: "todos", version: "1" })),
       { resourceUrl: ZitadelResourceUrl.from(api) },
@@ -78,7 +78,7 @@ describe("a call that the MCP server refuses", () => {
       headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "a" } }),
     });
-    return (await gate.fetch(request)).status;
+    return (await endpoint.fetch(request)).status;
   }
 
   it("refuses a token that is not one", async () => {

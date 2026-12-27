@@ -42,7 +42,7 @@ export const orders = auth.resource(ZitadelResourceUrl.from("https://orders.exam
 });
 ```
 
-The same checker works with `proofs` on a reject guard and on `ZitadelMcpGate`.
+The same checker works with `proofs` on a reject guard and on `ZitadelMcpEndpoint`.
 
 Check the proof of a request only one time. In a `ZitadelAllGuards`, put one guard that checks proofs first. Add guards that read the caller, such as a role or a step-up guard, after it. A second guard that checks proofs refuses the request, because the proof was used.
 

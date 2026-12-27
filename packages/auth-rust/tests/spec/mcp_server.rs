@@ -5,7 +5,7 @@ use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
 use zitadel_auth::dialect::ZitadelPrincipalKind;
-use zitadel_auth::mcp::{ZitadelMcpGate, ZitadelMcpServer};
+use zitadel_auth::policy::{ZitadelMcpEndpoint, ZitadelMcpServer};
 
 use crate::fixture::{API, App, app};
 
@@ -25,23 +25,26 @@ impl Orders {
 #[tool_handler(router = Self::tool_router())]
 impl ServerHandler for Orders {}
 
-/// Puts an MCP server with one tool behind the gate of the application.
+/// Puts an MCP server with one tool behind the endpoint of the application.
 pub fn serve_mcp(app: &mut App) -> String {
     let address = format!("{}/mcp", app.url);
-    let gate = ZitadelMcpGate::builder(&app.auth)
+    let endpoint = ZitadelMcpEndpoint::builder(&app.auth)
         .resource_url(address.parse().unwrap())
         .audiences([API.parse().unwrap()])
         .callers([ZitadelPrincipalKind::User, ZitadelPrincipalKind::Service])
         .build()
         .unwrap();
-    let service = gate.serve(
+    let service = endpoint.serve(
         |_| Ok(ZitadelMcpServer::new(Orders)),
         Arc::new(LocalSessionManager::default()),
         StreamableHttpServerConfig::default(),
     );
     app.serve(
         Router::new()
-            .route_service("/.well-known/oauth-protected-resource/mcp", gate.metadata())
+            .route_service(
+                "/.well-known/oauth-protected-resource/mcp",
+                endpoint.metadata(),
+            )
             .route_service("/mcp", service),
     );
     address

@@ -1,20 +1,20 @@
 # MCP
 
-The package `go.zitadel.com/auth/mcp` (package `mcpauth`) protects an MCP server and lets a program connect to other MCP servers.
+The package `go.zitadel.com/auth/policy` protects an MCP server. The package `go.zitadel.com/auth/client` lets a program connect to other MCP servers.
 
 ## Secure an MCP server
 
-The library puts a gate in front of the MCP endpoint of the official Go SDK. The gate publishes where to log in, checks the token of each request and applies the rule of each tool, resource and prompt before the SDK sees the call.
+The library puts an endpoint in front of the MCP endpoint of the official Go SDK. The endpoint publishes where to log in, checks the token of each request and applies the policy of each tool, resource and prompt before the SDK sees the call.
 
 ## What you need
 
 In Zitadel, you need these settings:
 
-- An application for the MCP server, with a client ID. Add a client secret if the server asks Zitadel about tokens (`mcpauth.WithIntrospection()`).
+- An application for the MCP server, with a client ID. Add a client secret if the server asks Zitadel about tokens (`policy.WithIntrospection()`).
 - JWT as the access token type.
-- "User roles in the access token" turned on, if a rule asks for a role. A role counts only in an active team.
-- The resource address of the server as an audience of the token. If your server cannot put it there, accept the client or project ID with `mcpauth.WithAudiences`. The server then logs a warning, because other programs use that audience too.
-- With Zitadel v4, a signed token has no `scope`, `amr` or `auth_time` claim. For scope rules and login rules, use `mcpauth.WithIntrospection()`.
+- "User roles in the access token" turned on, if a policy asks for a role. A role counts only in an active team.
+- The resource address of the server as an audience of the token. If your server cannot put it there, accept the client or project ID with `policy.WithAudiences`. The server then logs a warning, because other programs use that audience too.
+- With Zitadel v4, a signed token has no `scope`, `amr` or `auth_time` claim. For scope and login policies, use `policy.WithIntrospection()`.
 
 The library reads these environment variables with `config.FromEnv`:
 
@@ -30,30 +30,30 @@ The example server also reads `AUTHZEN_ENDPOINT`, the address of the policy engi
 
 ```go
 server := mcp.NewServer(&mcp.Implementation{Name: "todos", Version: "1"}, nil)
-gate, err := mcpauth.Serve(a, func(*http.Request) *mcp.Server { return server },
-	mcpauth.WithResourceURL("https://api.example.com/mcp"))
+endpoint, err := policy.MCP(a, func(*http.Request) *mcp.Server { return server },
+	policy.WithResourceURL("https://api.example.com/mcp"))
 if err != nil {
 	return err
 }
-mux.Handle("/mcp", gate)
-mux.Handle("/.well-known/", gate)
+mux.Handle("/mcp", endpoint)
+mux.Handle("/.well-known/", endpoint)
 ```
 
-`mcpauth.WithResourceURL` is required. It is the public address of the endpoint and the default audience of its tokens.
+`policy.WithResourceURL` is required. It is the public address of the endpoint and the default audience of its tokens. `policy.MCP` is the short form of the constructor `policy.Serve`. Both take the same options, and `policy.MCP` calls `policy.Serve`.
 
-The gate serves the protected resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource/mcp`. It names the login server and the scopes of your rules. A request that needs a token and has none gets 401. The `WWW-Authenticate` header holds the address of the metadata, and an MCP client starts the login from there.
+The endpoint serves the protected resource metadata (RFC 9728) at `/.well-known/oauth-protected-resource/mcp`. It names the login server and the scopes of your policies. A request that needs a token and has none gets 401. The `WWW-Authenticate` header holds the address of the metadata, and an MCP client starts the login from there.
 
-Each entry without a rule needs a token. A tool handler reads the caller with `mcpauth.CallerFrom`. By default only users can call. To accept services too, use `mcpauth.WithCallers(dialect.UserKind(), dialect.ServiceKind())`.
+Each entry without a policy needs a token. A tool handler reads the caller with `policy.CallerFrom`. By default only users can call. To accept services too, use `policy.WithCallers(dialect.UserKind(), dialect.ServiceKind())`.
 
 ## Require scopes per tool
 
 ```go
-mcp.AddTool(server, &mcp.Tool{Name: "delete", Meta: mcpauth.Rule(mcpauth.ZitadelAccess{Scopes: []string{"todos:write"}})}, deleteTool)
+mcp.AddTool(server, &mcp.Tool{Name: "delete", Meta: policy.Create(policy.ZitadelPolicy{Scopes: []string{"todos:write"}})}, deleteTool)
 ```
 
-The caller needs all scopes of the rule. Without one of them, the answer is 403 with `error="insufficient_scope"` and the needed scopes. `mcpauth.WithScopes` asks for scopes on every call.
+The caller needs all scopes of the policy. Without one of them, the answer is 403 with `error="insufficient_scope"` and the needed scopes. `policy.WithScopes` asks for scopes on every call.
 
-A rule can also ask for more:
+A policy can also ask for more:
 
 - `Roles` needs one of the roles in the active team.
 - `Team` needs an active team. With `Argument`, that argument of the call must name the team.
@@ -65,11 +65,11 @@ A wrong role, team or kind of caller gets 403.
 
 ## Control who sees each tool
 
-A list shows only the entries that the rules of kind, role and team allow. A caller without a token sees public entries and entries without a rule, unless they have a mapping. A list still shows an entry that needs a scope or a stronger login, so that a client can ask for it.
+A list shows only the entries that the policies of kind, role and team allow. A caller without a token sees public entries and entries without a policy, unless they have a mapping. A list still shows an entry that needs a scope or a stronger login, so that a client can ask for it.
 
-- `mcpauth.WithAnonymousListing(false)` asks for a token for every list.
-- `mcpauth.WithVisibleToEveryone(true)` shows every entry to every caller who can list.
-- `ZitadelAccess.VisibleToEveryone` sets this for one entry, and overrides the setting of the gate. In `_meta` it is `visibleToEveryone`.
+- `policy.WithAnonymousListing(false)` asks for a token for every list.
+- `policy.WithVisibleToEveryone(true)` shows every entry to every caller who can list.
+- `ZitadelPolicy.VisibleToEveryone` sets this for one entry, and overrides the setting of the endpoint. In `_meta` it is `visibleToEveryone`.
 
 Visibility never allows a call. The call of a shown entry is checked as before.
 
@@ -79,53 +79,48 @@ A list comes as one page without `nextCursor`, because a cursor of the MCP SDK n
 
 ## Fine-grained authorization
 
-A rule cannot say "the owner of this list". For that, the gate asks a policy engine with the AuthZEN API. A COAZ mapping in the `_meta` of an entry says which question a call asks.
+A policy cannot say "the owner of this list". For that, the endpoint asks a policy engine with the AuthZEN API. A COAZ mapping in the `_meta` of an entry says which question a call asks. `policy.Coaz` writes a mapping for one question, and `policy.Arg` names a tool argument as the resource ID.
 
 ```go
-decider, err := authzen.New(a, authzen.ZitadelAuthZenConfig{Endpoint: os.Getenv("AUTHZEN_ENDPOINT")})
+mcp.AddTool(server, &mcp.Tool{Name: "delete", Meta: policy.Coaz("can_delete_todo", "list", policy.Arg("listId"))}, deleteTool)
+endpoint, err := policy.MCP(a, func(*http.Request) *mcp.Server { return server },
+	policy.WithResourceURL("https://api.example.com/mcp"), policy.WithAuthZen(os.Getenv("AUTHZEN_ENDPOINT")))
 if err != nil {
 	return err
 }
-mcp.AddTool(server, &mcp.Tool{Name: "delete", Meta: mcpauth.Coaz(mcpauth.ZitadelCoazEvaluation{
-	Action:   "can_delete_todo",
-	Resource: mcpauth.ZitadelCoazResource{Type: "list", ID: "$params.arguments.listId"},
-})}, deleteTool)
-gate, err := mcpauth.Serve(a, func(*http.Request) *mcp.Server { return server },
-	mcpauth.WithResourceURL("https://api.example.com/mcp"), mcpauth.WithCoaz(decider))
-if err != nil {
-	return err
-}
-mux.Handle("/mcp", gate)
+mux.Handle("/mcp", endpoint)
 ```
 
-The subject of the question is the `sub` claim of the token. A value that starts with `$` is an expression over `token` and `params`. The built-in evaluator knows a subset of CEL. `mcpauth.WithExpressionEvaluator` takes a full library.
+`policy.WithAuthZen` builds the AuthZEN decider with the default settings. For your own settings, build it with `authzen.New` and give it to `policy.WithDecider` instead. Give one of the two, not both, and an empty address is refused. A mapping with no decider is not listed, and a call to it is refused.
+
+The subject of the question is the `sub` claim of the token. A value that starts with `$` is an expression over `token` and `params`. The built-in evaluator knows a subset of CEL. `policy.WithExpressionEvaluator` takes a full library.
 
 A denied call is a JSON-RPC error with code -32001 and HTTP status 200. If the engine gives no answer, the call is refused with code -32603.
 
-The mapping only says what the gate asks. The tool must still check that the objects it changes belong to the object in the question. In the example, `delete_todo` looks for the to-do in the named list only.
+The mapping only says what the endpoint asks. The tool must still check that the objects it changes belong to the object in the question. In the example, `delete_todo` looks for the to-do in the named list only.
 
 OpenFGA works through its AuthZEN API, which its server offers with `--experimentals=authzen`. Set `IDEncoding: authzen.IDEncodingOpenFGA` for a direct call to it. The library has no OpenFGA client of its own.
 
-A mapping needs `mcpauth.WithCoaz`. Without it, the entry is not listed and a call gets 500.
+A mapping needs a decider, given with `policy.WithAuthZen` or `policy.WithDecider`. Without one, the entry is not listed and a call gets 500.
 
 ## Sender-bound tokens (DPoP)
 
-A bound token is useless without the private key of its owner. A gate can ask for a DPoP proof (RFC 9449) on each request with a token. See `stolen-token-protection.md`.
+A bound token is useless without the private key of its owner. The endpoint can ask for a DPoP proof (RFC 9449) on each request with a token. See `stolen-token-protection.md`.
 
 ```go
 dpop, err := proof.NewDPoPChecker(proof.NewReplayGuard(a.Cache()), time.Now, proof.WithAllowBearer())
 if err != nil {
 	return err
 }
-gate, err := mcpauth.Serve(a, func(*http.Request) *mcp.Server { return server },
-	mcpauth.WithResourceURL("https://api.example.com/mcp"), mcpauth.WithProofs(dpop))
+endpoint, err := policy.MCP(a, func(*http.Request) *mcp.Server { return server },
+	policy.WithResourceURL("https://api.example.com/mcp"), policy.WithProofs(dpop))
 if err != nil {
 	return err
 }
-mux.Handle("/mcp", gate)
+mux.Handle("/mcp", endpoint)
 ```
 
-To require a proof for some entries only, allow bearer tokens and give those entries the rule `mcpauth.ZitadelAccess{Proof: mcpauth.ProofDPoP()}`. To require it for every request, leave out `proof.WithAllowBearer()` and add `mcpauth.WithAnonymousListing(false)`. The gate refuses to start without it. An entry with a DPoP rule needs a checker, else a call gets 500.
+To require a proof for some entries only, allow bearer tokens and give those entries the policy `policy.ZitadelPolicy{Proof: policy.ProofDPoP()}`. To require it for every request, leave out `proof.WithAllowBearer()` and add `policy.WithAnonymousListing(false)`. The endpoint refuses to start without it. An entry with a DPoP policy needs a checker, else a call gets 500.
 
 The MCP client of this library does not send proofs.
 
@@ -133,9 +128,9 @@ The MCP client of this library does not send proofs.
 
 The first caller with a token claims a session that was opened without one, so that a client can log in without a new session. After that the owner never changes. Another caller gets 404. A request without a token gets 401 when it needs a token, such as a tool call, and else 404. While a session has no owner, a caller without a token can also read its stream with `GET` and end it with `DELETE`, unless anonymous listing is off. The claim closes a stream that was opened without a token.
 
-The server factory chose the server of the session before the login, so do not choose it by caller. At most 1000 sessions that were opened without a token can be open. The next one closes the one that was used longest ago, which then gets 404. A session with no request for 30 minutes closes. To change the time, set `SessionTimeout` with `mcpauth.WithStreamableHTTPOptions`.
+The server factory chose the server of the session before the login, so do not choose it by caller. At most 1000 sessions that were opened without a token can be open. The next one closes the one that was used longest ago, which then gets 404. A session with no request for 30 minutes closes. To change the time, set `SessionTimeout` with `policy.WithStreamableHTTPOptions`.
 
-A request with an `Origin` header must come from the origin of the resource address. To accept a web page of another origin, use `mcpauth.WithAllowedOrigins("https://app.example.com")`. The server answers the preflight request for an accepted origin, with the headers that an MCP client sends. All other origins get 403. A `Host` header that does not match the resource address gets 421. `mcpauth.WithHosts` changes the accepted hosts.
+A request with an `Origin` header must come from the origin of the resource address. To accept a web page of another origin, use `policy.WithAllowedOrigins("https://app.example.com")`. The server answers the preflight request for an accepted origin, with the headers that an MCP client sends. All other origins get 403. A `Host` header that does not match the resource address gets 421. `policy.WithHosts` changes the accepted hosts.
 
 ## Try it
 
@@ -191,10 +186,10 @@ curl -i -X POST http://localhost:3002/mcp -H 'Origin: https://evil.example.com' 
 
 ## Production checklist
 
-- Serve the endpoint with HTTPS, and set `mcpauth.WithResourceURL` to the public address.
-- Give each tool that changes data a rule or a mapping.
+- Serve the endpoint with HTTPS, and set `policy.WithResourceURL` to the public address.
+- Give each tool that changes data a policy or a mapping.
 - Check in the tool that each object belongs to the object of the question.
-- Keep `mcpauth.WithAudiences` empty if you can.
+- Keep `policy.WithAudiences` empty if you can.
 - Decide what callers without a token can list.
 - With several servers, share the cache of the DPoP replay guard. MCP sessions stay in the memory of one server, so send each client to the same server.
 - Allow only the origins of your own web pages.
@@ -209,7 +204,7 @@ curl -i -X POST http://localhost:3002/mcp -H 'Origin: https://evil.example.com' 
 ## Client
 
 ```go
-client, err := mcpauth.NewClient(a, mcpauth.WithRedirectURL("https://app.example.com/mcp/callback"))
+client, err := client.NewClient(a, client.WithRedirectURL("https://app.example.com/mcp/callback"))
 if err != nil {
 	return err
 }
@@ -220,6 +215,6 @@ The error holds the address of the login page when the user must log in. Finish 
 
 ## Scopes that a server asks for
 
-The MCP server names the scopes that the client asks the login server for, in its discovery document and in a challenge. By default the client takes no reserved scope from a server: `urn:zitadel:` scopes give access to Zitadel or to another project, and `team:` and `idp:` scopes choose the team and the login. `mcpauth.WithServerScopes("orders:read")` limits a server to the listed scopes, and a listed reserved scope is then taken too. `mcpauth.WithLoginScopes` adds scopes of your own.
+The MCP server names the scopes that the client asks the login server for, in its discovery document and in a challenge. By default the client takes no reserved scope from a server: `urn:zitadel:` scopes give access to Zitadel or to another project, and `team:` and `idp:` scopes choose the team and the login. `client.WithServerScopes("orders:read")` limits a server to the listed scopes, and a listed reserved scope is then taken too. `client.WithLoginScopes` adds scopes of your own.
 
-The client does not check the audience of the token that it receives. A Zitadel token can name the project and other clients of it as audiences, so such a check would refuse normal tokens. Use `mcpauth.WithAllowedIssuers` to limit the login servers.
+The client does not check the audience of the token that it receives. A Zitadel token can name the project and other clients of it as audiences, so such a check would refuse normal tokens. Use `client.WithAllowedIssuers` to limit the login servers.

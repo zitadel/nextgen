@@ -1,0 +1,363 @@
+package policy_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"go.zitadel.com/auth"
+	"go.zitadel.com/auth/authzen"
+	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/permission"
+	"go.zitadel.com/auth/policy"
+	"go.zitadel.com/auth/testkit"
+)
+
+func TestListsShowWhatTheCallerCanCall(t *testing.T) {
+	t.Parallel()
+	for _, w := range []world{guarded(t, true, nil), guarded(t, false, nil)} {
+		lists(t, w)
+	}
+}
+
+func lists(t *testing.T, w world) {
+	t.Helper()
+	for name, c := range map[string]struct {
+		token        string
+		shows, hides []string
+	}{
+		"no token": {"", []string{`"open"`, `"plain"`}, []string{`"secret"`}},
+		"no role":  {w.token("low"), []string{`"open"`, `"plain"`}, []string{`"secret"`}},
+		"role":     {w.token("boss", testkit.WithTeam("acme"), testkit.WithRole("admin")), []string{`"secret"`}, nil},
+	} {
+		header := map[string]string{}
+		if w.stateful {
+			res, _ := w.send(t, c.token, initialize)
+			header["Mcp-Session-Id"] = res.Header.Get("Mcp-Session-Id")
+		}
+		_, out := w.do(t, http.MethodPost, c.token, rpc("tools/list", `{}`), header)
+		for _, s := range c.shows {
+			if !strings.Contains(out, s) {
+				t.Error(name, "misses", s, out)
+			}
+		}
+		for _, s := range c.hides {
+			if strings.Contains(out, s) {
+				t.Error(name, "shows", s, out)
+			}
+		}
+	}
+}
+
+func TestThePolicyFiltersLists(t *testing.T) {
+	t.Parallel()
+	p := &recording{deny: map[string]bool{"tool/plain": true, "tool/both": true, "doc/mapped": true, "list/": true}}
+	w := guarded(t, true, p)
+	token := w.token("boss", testkit.WithTeam("acme"), testkit.WithRole("admin"))
+	_, tools := w.send(t, token, rpc("tools/list", `{}`))
+	// The mapping of onlist reads an argument, so only a call can ask about it.
+	for name, shown := range map[string]bool{"open": true, "secret": true, "onlist": true, "plain": false, "both": false} {
+		if strings.Contains(tools, `"name":"`+name+`"`) != shown {
+			t.Error(name, tools)
+		}
+	}
+	if _, resources := w.send(t, token, rpc("resources/list", `{}`)); strings.Contains(resources, "file:///mapped") {
+		t.Error(resources)
+	}
+	if _, templates := w.send(t, token, rpc("resources/templates/list", `{}`)); !strings.Contains(templates, "file:///items/{name}") {
+		t.Error(templates)
+	}
+}
+
+type deaf struct{}
+
+func (deaf) Evaluate(context.Context, []authzen.ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {
+	return nil, errors.New("down")
+}
+
+func TestAListWithoutAPolicyAnswerFails(t *testing.T) {
+	t.Parallel()
+	w := guarded(t, true, listsOnly{})
+	if _, out := w.send(t, w.token("low"), rpc("tools/list", `{}`)); strings.Contains(out, `"tools"`) || !strings.Contains(out, "permission_missing") {
+		t.Error(out)
+	}
+}
+
+// listsOnly allows the list itself and then answers nothing about its entries.
+type listsOnly struct{}
+
+func (listsOnly) Evaluate(ctx context.Context, q []authzen.ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {
+	if q[0].Resource.Type == "mcp_server" {
+		return []permission.ZitadelAnswer{{Allowed: true}}, nil
+	}
+	return deaf{}.Evaluate(ctx, q)
+}
+
+// stopping answers as a decision point that stops at the first no.
+type stopping struct{ deny map[string]bool }
+
+func (s stopping) Evaluate(_ context.Context, q []authzen.ZitadelEvaluation) ([]permission.ZitadelAnswer, error) {
+	out := make([]permission.ZitadelAnswer, len(q))
+	for i, question := range q {
+		if s.deny[question.Resource.ID] {
+			break
+		}
+		out[i].Allowed = true
+	}
+	return out, nil
+}
+
+func TestADenialDoesNotHideTheEntriesAfterIt(t *testing.T) {
+	t.Parallel()
+	w := guarded(t, true, stopping{deny: map[string]bool{"both": true, "open": true}})
+	_, out := w.send(t, w.token("boss", testkit.WithTeam("acme"), testkit.WithRole("admin")), rpc("tools/list", `{}`))
+	for name, shown := range map[string]bool{"onlist": true, "plain": true, "secret": true, "both": false, "open": false} {
+		if strings.Contains(out, `"name":"`+name+`"`) != shown {
+			t.Error(name, out)
+		}
+	}
+}
+
+// paged serves a new server with one entry on each page.
+func paged(t *testing.T, more ...string) *policy.ZitadelMCPEndpoint {
+	t.Helper()
+	a, err := auth.New(testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now())).Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := mcp.NewServer(&mcp.Implementation{Name: "x", Version: "1"}, &mcp.ServerOptions{PageSize: 1})
+	for name, meta := range map[string]mcp.Meta{
+		"a_open":    policy.Create(policy.ZitadelPolicy{Public: true}),
+		"b_payroll": policy.Create(policy.ZitadelPolicy{Roles: []string{"admin"}}),
+		"c_open":    policy.Create(policy.ZitadelPolicy{Public: true}),
+		"d_hidden":  policy.Create(policy.ZitadelPolicy{Scopes: []string{"todos:read"}}),
+	} {
+		mcp.AddTool(server, &mcp.Tool{Name: name, Meta: meta, InputSchema: map[string]any{"type": "object"}}, tool)
+	}
+	for _, name := range more {
+		public := policy.Create(policy.ZitadelPolicy{Public: true})
+		mcp.AddTool(server, &mcp.Tool{Name: name, Meta: public, InputSchema: map[string]any{"type": "object"}}, tool)
+	}
+	endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server },
+		policy.WithResourceURL("http://localhost/mcp"),
+		policy.WithStreamableHTTPOptions(&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return endpoint
+}
+
+func listOf(endpoint http.Handler) string { return post(endpoint, rpc("tools/list", `{}`)) }
+
+func post(endpoint http.Handler, body string) string {
+	r := httptest.NewRequest(http.MethodPost, "http://localhost/mcp", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Accept", "application/json, text/event-stream")
+	w := httptest.NewRecorder()
+	endpoint.ServeHTTP(w, r)
+	return w.Body.String()
+}
+
+// A cursor of the server names the last entry of its page, also a hidden one.
+func TestAFilteredListIsOnePageWithoutACursor(t *testing.T) {
+	t.Parallel()
+	out := listOf(paged(t))
+	if !strings.Contains(out, "a_open") || !strings.Contains(out, "c_open") || strings.Contains(out, "nextCursor") ||
+		strings.Contains(out, "payroll") || strings.Contains(out, "hidden") {
+		t.Error(out)
+	}
+}
+
+func TestTheFirstRequestsAreFilteredToo(t *testing.T) {
+	t.Parallel()
+	for range 200 {
+		endpoint := paged(t)
+		start := make(chan struct{})
+		var wait sync.WaitGroup
+		var leaked atomic.Bool
+		for range 16 {
+			wait.Go(func() {
+				<-start
+				if out := listOf(endpoint); strings.Contains(out, "payroll") || strings.Contains(out, "hidden") {
+					leaked.Store(true)
+				}
+			})
+		}
+		close(start)
+		wait.Wait()
+		if leaked.Load() {
+			t.Fatal("an unfiltered list")
+		}
+	}
+}
+
+// Four entries are on the first pages. 96 more make 100 pages, which is the most.
+func TestAtMost100PagesAreRead(t *testing.T) {
+	t.Parallel()
+	for count, served := range map[int]bool{96: true, 97: false} {
+		more := make([]string, count)
+		for i := range more {
+			more[i] = fmt.Sprintf("e%03d", i)
+		}
+		endpoint := paged(t, more...)
+		if out := listOf(endpoint); strings.Contains(out, `"name":"a_open"`) != served {
+			t.Error(count, "list", out)
+		}
+		// The policies are read from the same pages.
+		if out := post(endpoint, call("a_open", "")); strings.Contains(out, "caller=anonymous") != served {
+			t.Error(count, "call", out)
+		}
+	}
+}
+
+func TestSharedVisibilityVectors(t *testing.T) {
+	t.Parallel()
+	v := loadEndpointVectors(t)
+	for _, everyone := range []bool{false, true} {
+		entries := map[string]mcp.Meta{}
+		for name, rule := range v.Visibility.Entries {
+			entries[name] = ruleMeta(rule)
+		}
+		w := guardedEntries(t, entries, policy.WithVisibleToEveryone(everyone))
+		tokens := v.tokens(w)
+		for _, c := range v.Visibility.Lists {
+			if c.VisibleToEveryone != everyone {
+				continue
+			}
+			expectLists(t, w, tokens[c.Caller], c.Names)
+		}
+		for _, c := range v.Visibility.Calls {
+			if res, out := w.send(t, tokens[c.Caller], call(c.Name, "")); res.StatusCode != c.Status {
+				t.Error(everyone, c.Caller, c.Name, res.StatusCode, out)
+			}
+		}
+	}
+}
+
+func ruleMeta(rule map[string]any) mcp.Meta {
+	if rule == nil {
+		return mcp.Meta{}
+	}
+	return mcp.Meta{policy.AccessKey: rule}
+}
+
+// expectLists asks for every list and compares the names in it.
+func expectLists(t *testing.T, w world, token string, want []string) {
+	t.Helper()
+	for method, field := range map[string]string{"tools/list": "tools", "prompts/list": "prompts",
+		"resources/list": "resources", "resources/templates/list": "resourceTemplates"} {
+		res, out := w.send(t, token, rpc(method, `{}`))
+		var answer struct {
+			Result map[string]json.RawMessage
+		}
+		var entries []struct{ Name string }
+		if json.Unmarshal([]byte(out), &answer) != nil || json.Unmarshal(answer.Result[field], &entries) != nil {
+			t.Fatal(method, res.StatusCode, out)
+		}
+		var names []string
+		for _, entry := range entries {
+			names = append(names, entry.Name)
+		}
+		slices.Sort(names)
+		if !slices.Equal(names, want) {
+			t.Error(method, names, "want", want)
+		}
+	}
+}
+
+// guardedEntries serves each entry as a tool, prompt, resource and template.
+func guardedEntries(t *testing.T, entries map[string]mcp.Meta, opts ...policy.ZitadelPolicyOption) world {
+	t.Helper()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	a, err := auth.New(issuer.Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := mcp.NewServer(&mcp.Implementation{Name: "x", Version: "1"}, nil)
+	for name, meta := range entries {
+		mcp.AddTool(server, &mcp.Tool{Name: name, Meta: meta, InputSchema: map[string]any{"type": "object"}}, tool)
+		server.AddPrompt(&mcp.Prompt{Name: name, Meta: meta},
+			func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+				return &mcp.GetPromptResult{}, nil
+			})
+		read := func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			return &mcp.ReadResourceResult{}, nil
+		}
+		server.AddResource(&mcp.Resource{Name: name, URI: "item://" + name, Meta: meta}, read)
+		server.AddResourceTemplate(&mcp.ResourceTemplate{Name: name, URITemplate: "item://" + name + "/{id}", Meta: meta}, read)
+	}
+	mux := http.NewServeMux()
+	web := httptest.NewServer(mux)
+	t.Cleanup(web.Close)
+	endpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server }, append(opts,
+		policy.WithResourceURL(identifier.ZitadelResourceURL(web.URL+"/mcp")),
+		policy.WithStreamableHTTPOptions(&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux.Handle("/mcp", endpoint)
+	return world{url: web.URL, api: web.URL + "/mcp", issuer: issuer}
+}
+
+func TestSharedMalformedVisibilityIsRefused(t *testing.T) {
+	t.Parallel()
+	rules := map[string]mcp.Meta{}
+	for i, rule := range loadEndpointVectors(t).Visibility.Malformed {
+		rules[fmt.Sprintf("malformed%d", i)] = mcp.Meta{policy.AccessKey: rule}
+	}
+	w := serveRules(t, rules)
+	ada := w.issuer.Token(testkit.NewFakeUser("ada"), identifier.ZitadelResourceURL(w.api))
+	for name := range rules {
+		if res, out := w.send(t, ada, call(name, "")); res.StatusCode != http.StatusInternalServerError {
+			t.Error(name, res.StatusCode, out)
+		}
+	}
+}
+
+func TestSharedPolicyVisibilityVectors(t *testing.T) {
+	t.Parallel()
+	v := loadEndpointVectors(t)
+	entries := map[string]mcp.Meta{}
+	for name, e := range v.Policy.Entries {
+		entries[name] = ruleMeta(e.Rule)
+		if e.Mapped {
+			entries[name] = joined(entries[name], policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
+				Action: "use", Resource: policy.ZitadelCoazResource{Type: "entry", ID: name},
+			}}}))
+		}
+	}
+	for _, c := range v.Policy.AnonymousLists {
+		p := &recording{}
+		w := guardedEntries(t, entries, policy.WithDecider(p), policy.WithVisibleToEveryone(c.VisibleToEveryone))
+		expectLists(t, w, "", c.Names)
+		for _, answer := range v.Policy.AnonymousCalls {
+			if res, out := w.send(t, "", call(answer.Name, "")); res.StatusCode != answer.Status {
+				t.Error(answer.Name, res.StatusCode, out)
+			}
+		}
+		if len(p.seen) != 0 {
+			t.Error("the policy was asked about a caller without a token", p.seen)
+		}
+	}
+}
+
+// joined puts the keys of several _meta values into one.
+func joined(parts ...mcp.Meta) mcp.Meta {
+	out := mcp.Meta{}
+	for _, part := range parts {
+		maps.Copy(out, part)
+	}
+	return out
+}

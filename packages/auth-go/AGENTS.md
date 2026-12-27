@@ -7,7 +7,7 @@ The Go auth library of Zitadel, module `go.zitadel.com/auth`.
 - Related types share one file, with one test file beside it.
 - `../auth-testdata/layout.json` lists every source file and test case. Change it with every new one; the `parity` task of `auth-testdata` checks it.
 - Public names are listed in `../auth-testdata/parity.json`. Change it with every new name.
-- One main module holds login, API protection, MCP (`mcp/`, package `mcpauth`), monitoring (`otelauth/`) and the `net/http` middleware. It depends on `go-jose`, the official MCP Go SDK and OpenTelemetry.
+- One main module holds login, API protection, MCP (`policy/` for the policy of an MCP server, `client/` for connecting to MCP servers), monitoring (`otelauth/`) and the `net/http` middleware. It depends on `go-jose`, the official MCP Go SDK and OpenTelemetry.
 - A framework gets a module of its own, such as `gin/`, so that only its users depend on it. Do not add a module for anything else, and do not add a framework to the main module.
 
 ## Supported frameworks

@@ -36,7 +36,7 @@ const context = `func _(t *testing.T, ctx context.Context, w http.ResponseWriter
 
 var paths = map[string]string{
 	"auth": "go.zitadel.com/auth", "ginauth": "go.zitadel.com/auth/gin", "otelauth": "go.zitadel.com/auth/otelauth",
-	"mcpauth": "go.zitadel.com/auth/mcp", "gin": "github.com/gin-gonic/gin",
+	"policy": "go.zitadel.com/auth/policy", "client": "go.zitadel.com/auth/client", "gin": "github.com/gin-gonic/gin",
 	"mcp": "github.com/modelcontextprotocol/go-sdk/mcp", "context": "context", "errors": "errors", "fmt": "fmt",
 	"log": "log", "http": "net/http", "os": "os", "time": "time", "testing": "testing",
 }

@@ -2,8 +2,8 @@ use rmcp::ServiceExt as _;
 use rmcp::model::CallToolRequestParams;
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
+use zitadel_auth::client::ZitadelMcpClient;
 use zitadel_auth::failure::ZitadelAuthError;
-use zitadel_auth::mcp::ZitadelMcpClient;
 
 use crate::fixture::{app_with, location};
 use crate::mcp_server::serve_mcp;

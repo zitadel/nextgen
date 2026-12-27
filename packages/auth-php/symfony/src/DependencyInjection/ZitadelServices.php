@@ -27,7 +27,7 @@ use Zitadel\Auth\Symfony\Controller\ZitadelResourceMetadataController;
 use Zitadel\Auth\Symfony\Controller\ZitadelRouteController;
 use Zitadel\Auth\Symfony\EventListener\ZitadelLogoutListener;
 use Zitadel\Auth\Symfony\EventListener\ZitadelSessionListener;
-use Zitadel\Auth\Symfony\Mcp\ZitadelMcpGateFactory;
+use Zitadel\Auth\Symfony\Mcp\ZitadelMcpEndpointFactory;
 use Zitadel\Auth\Symfony\Port\ZitadelSymfonyCache;
 use Zitadel\Auth\Symfony\Port\ZitadelSymfonyLocker;
 use Zitadel\Auth\Symfony\Port\ZitadelSymfonySessionStore;
@@ -173,7 +173,7 @@ final class ZitadelServices
         // The MCP parts need the optional package `mcp/sdk`.
         if (interface_exists(RegistryInterface::class)) {
             $mcp = is_array($config['mcp'] ?? null) ? $config['mcp'] : [];
-            $services->set(ZitadelMcpGateFactory::class)
+            $services->set(ZitadelMcpEndpointFactory::class)
                 ->args([service(ZitadelAuth::class), $mcp['origins'] ?? [], $mcp['visible_to_everyone'] ?? false])
                 ->public();
         }

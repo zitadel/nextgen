@@ -1,10 +1,10 @@
 # MCP
 
-Feature `mcp` has a gate in front of an MCP server and a client for MCP servers. It works with `rmcp` 3.
+Feature `mcp` has an endpoint in front of an MCP server and a client for MCP servers. It works with `rmcp` 3.
 
 ## Secure an MCP server
 
-An MCP server gives tools to AI agents. The gate stands in front of your `rmcp` server. It checks the token and the rules of each request before the server sees it. This guide adds login first, then rules for each tool, then finer checks. A runnable server with all of this is in [`examples/mcp`](../examples/mcp/README.md).
+An MCP server gives tools to AI agents. The endpoint stands in front of your `rmcp` server. It checks the token and the rules of each request before the server sees it. This guide adds login first, then rules for each tool, then finer checks. A runnable server with all of this is in [`examples/mcp`](../examples/mcp/README.md).
 
 ## What you need
 
@@ -17,24 +17,26 @@ An MCP server gives tools to AI agents. The gate stands in front of your `rmcp` 
 
 ```rust,ignore
 let auth = ZitadelAuth::builder(ZitadelAuthConfig::from_env(std::env::vars_os())?).build()?;
-let gate = ZitadelMcpGate::builder(&auth)
+let endpoint = policy::mcp(&auth)
     .resource_url("https://mcp.example.com/mcp".parse()?)
     .build()?;
-let service = gate.serve(
+let service = endpoint.serve(
     |_| Ok(ZitadelMcpServer::new(Todos)),
     Arc::new(LocalSessionManager::default()),
     StreamableHttpServerConfig::default(),
 );
 let app = Router::new()
-    .route_service("/.well-known/oauth-protected-resource/mcp", gate.metadata())
+    .route_service("/.well-known/oauth-protected-resource/mcp", endpoint.metadata())
     .route_service("/mcp", service);
 ```
 
-A call without a token gets 401. The answer has a `WWW-Authenticate` header that names the metadata document (RFC 9728), so a client can find the login server. Serve `gate.metadata()` at the address above, or the client cannot log in.
+A call without a token gets 401. The answer has a `WWW-Authenticate` header that names the metadata document (RFC 9728), so a client can find the login server. Serve `endpoint.metadata()` at the address above, or the client cannot log in.
 
-The gate accepts users only. Add `.callers(..)` to accept services. A tool reads the caller with `mcp::caller(&parts)`.
+`policy::mcp(&auth)` is the function form of the raw constructor `ZitadelMcpEndpoint::builder(&auth)`. Both return the same builder, so use either.
 
-`serve` puts the gate in front of the server of `rmcp`. The factory gets the request, so it can build a different server for each caller. A session keeps the server that it was opened with. The gate checks every request of the session against the rules of that server, and the same server answers it. Tool rules come from the tools of the server. `ZitadelMcpServer::new(server)` holds the rules of prompts and resources with `.prompts(router)`, `.resource_rules(..)` and `.resource_mappings(..)`, so each server has its own.
+The endpoint accepts users only. Add `.callers(..)` to accept services. A tool reads the caller with `policy::caller(&parts)`.
+
+`serve` puts the endpoint in front of the server of `rmcp`. The factory gets the request, so it can build a different server for each caller. A session keeps the server that it was opened with. The endpoint checks every request of the session against the rules of that server, and the same server answers it. Tool rules come from the tools of the server. `ZitadelMcpServer::new(server)` holds the rules of prompts and resources with `.prompts(router)`, `.resource_rules(..)` and `.resource_mappings(..)`, so each server has its own.
 
 ## Require scopes per tool
 
@@ -43,12 +45,14 @@ A tool, prompt or resource has its own rule in `_meta`. Every listed scope is ne
 ```rust,ignore
 #[tool(
     description = "Deletes a to-do.",
-    meta = mcp::rule(ZitadelAccess::new().scopes(["todos:delete"]))
+    meta = policy::scopes(["todos:delete"])
 )]
 fn delete_todo(&self) -> String { /* .. */ }
 ```
 
-Give the router to the gate with `.tools(Todos::tool_router())`, so that the metadata lists the scopes. A token without the scope gets 403 with `error="insufficient_scope"` and the scope to ask for.
+`policy::roles(..)` and `policy::scopes(..)` are short forms. `policy::create(ZitadelPolicy::new()...)` takes every field at once, and `ZitadelPolicy::public()` makes an entry without a token.
+
+Give the router to the endpoint with `.tools(Todos::tool_router())`, so that the metadata lists the scopes. A token without the scope gets 403 with `error="insufficient_scope"` and the scope to ask for.
 
 A rule can ask for more than scopes.
 
@@ -58,64 +62,78 @@ A rule can ask for more than scopes.
 | `.team(ZitadelTeamRule::required())` | an active team |
 | `.team(ZitadelTeamRule::argument("teamId"))` | the argument `teamId` names the active team |
 | `.login(ZitadelLoginRule::mfa().max_age_seconds(300))` | a second factor and a recent login, else 401 |
-| `ZitadelAccess::public()` | nothing, not even a token |
+| `ZitadelPolicy::public()` | nothing, not even a token |
 
 A tool without a rule needs a valid token and nothing more.
 
 ## Control who sees each tool
 
-By default a list shows a caller only the tools, prompts and resources that the rules of kind, role and team allow. A missing scope, a login rule or a team argument does not hide an entry, because the refusal of the call tells the client how to get it. With `.coaz(decider)` the gate also asks the policy about each tool, prompt and resource that it lists. The gate reads at most 100 pages of the server and returns them as one page, without `nextCursor`. An entry whose mapping reads the arguments of a call stays in the list, and so does a template, because the answer is only known at the call. The gate reads every answer of the server for these lists, not only the answer to a list request. Two requests with the same `id` can swap their answers, so this is necessary. An answer that the gate cannot read is an error. Without an answer of the policy the list is an error. A list without a token asks no policy. It shows the public entries, the entries that are visible to everyone and the entries that have no rule and no mapping. `anonymous_listing(false)` refuses such a list.
+By default a list shows a caller only the tools, prompts and resources that the rules of kind, role and team allow. A missing scope, a login rule or a team argument does not hide an entry, because the refusal of the call tells the client how to get it. With a decider, the endpoint also asks the policy about each tool, prompt and resource that it lists. The endpoint reads at most 100 pages of the server and returns them as one page, without `nextCursor`. An entry whose mapping reads the arguments of a call stays in the list, and so does a template, because the answer is only known at the call. The endpoint reads every answer of the server for these lists, not only the answer to a list request. Two requests with the same `id` can swap their answers, so this is necessary. An answer that the endpoint cannot read is an error. Without an answer of the policy the list is an error. A list without a token asks no policy. It shows the public entries, the entries that are visible to everyone and the entries that have no rule and no mapping. `anonymous_listing(false)` refuses such a list.
 
-You can choose who sees an entry. `ZitadelMcpGate::builder(..).visible_to_everyone(true)` lists every entry to every caller who can list, also to a caller without a token. A rule overrides this for its entry: `ZitadelAccess::new().visible_to_everyone(true)` or `(false)`, which is `visibleToEveryone` in `_meta`. With `false`, only a caller that the rule of kind, role and team allows sees the entry. Visibility never allows a call: the call of a shown entry is checked as before.
+You can choose who sees an entry. `ZitadelMcpEndpoint::builder(..).visible_to_everyone(true)` lists every entry to every caller who can list, also to a caller without a token. A rule overrides this for its entry: `ZitadelPolicy::new().visible_to_everyone(true)` or `(false)`, which is `visibleToEveryone` in `_meta`. With `false`, only a caller that the rule of kind, role and team allows sees the entry. Visibility never allows a call: the call of a shown entry is checked as before.
 
 ## Fine-grained authorization
 
-Scopes and roles do not say which object a caller can change. For that, the gate asks a policy server with the AuthZEN API before the tool runs. `mcp::coaz` maps the arguments of a call to that question: an action, the kind of the object and its ID.
+Scopes and roles do not say which object a caller can change. For that, the endpoint asks a policy server with the AuthZEN API before the tool runs. `policy::coaz` maps the arguments of a call to that question: an action, the kind of the object and its ID. `policy::arg` names an argument of the call as the ID.
 
 ```rust,ignore
 #[tool(
     description = "Deletes a to-do. Owners of the list can do this.",
-    meta = mcp::coaz(ZitadelCoazEvaluation::new("can_delete_todo", "list", "$params.arguments.listId"))
+    meta = policy::coaz("can_delete_todo", "list", policy::arg("listId"))
 )]
 fn delete_todo(&self, Parameters(old): Parameters<Removal>) -> String { /* .. */ }
 
-let decider = ZitadelAuthZenDecider::builder(&auth)
-    .endpoint("https://pdp.example.com")
-    .build()?;
-let gate = ZitadelMcpGate::builder(&auth)
+// The short form: the AuthZEN decider at this address, with the default settings.
+let endpoint = policy::mcp(&auth)
     .resource_url(address)
     .tools(Todos::tool_router())
-    .coaz(decider)
+    .authzen("https://pdp.example.com")
     .build()?;
 ```
 
-A refusal is a JSON-RPC error with code `-32001` and HTTP status 200. If the policy server gives no answer, the call is refused with code `-32603`. The gate does not start when a tool has a mapping and the gate has no `.coaz(..)`.
+For other settings, build the decider yourself and give it with `.decider(..)`:
 
-The gate checks only what the question names. In the example it checks the list, so the tool must still refuse a to-do of another list.
+```rust,ignore
+let decider = ZitadelAuthZenDecider::builder(&auth)
+    .endpoint("https://pdp.example.com")
+    .id_encoding(ZitadelIdEncoding::OpenFga)
+    .build()?;
+let endpoint = policy::mcp(&auth)
+    .resource_url(address)
+    .tools(Todos::tool_router())
+    .decider(decider)
+    .build()?;
+```
 
-OpenFGA answers the AuthZEN API. For a direct call to an OpenFGA server, add `.id_encoding(ZitadelIdEncoding::OpenFga)` to the decider. The [to-do demo](../../auth-testdata/demo/README.md) does this.
+Give `.decider(..)` or `.authzen(..)`, not both. A build with both, or with an empty address, is `config_invalid`.
 
-With `.coaz(decider)` the gate asks the policy about each call of a caller with a token. The policy decides about a caller, so a call of an entry with a mapping needs a token and answers 401 without one. A list needs no token. A public entry without a mapping stays open.
+A refusal is a JSON-RPC error with code `-32001` and HTTP status 200. If the policy server gives no answer, the call is refused with code `-32603`. The endpoint does not start when a tool has a mapping and the endpoint has no decider.
 
-`ZitadelMcpServer::resource_mappings` sets the question for a resource or a resource template. A request for a resource with a mapping is an error without `.coaz(..)` on the gate. A resource whose URI has no `{` is a single resource. Another spelling of its URI, such as one with a query, a userinfo, a default port or a dot after the host, gets 403, also when a template matches it. One `subscriptions/listen` can name at most 19 resources.
+The endpoint checks only what the question names. In the example it checks the list, so the tool must still refuse a to-do of another list.
+
+OpenFGA answers the AuthZEN API. For a direct call to an OpenFGA server, add `.id_encoding(ZitadelIdEncoding::OpenFga)` to the decider, as above. The [to-do demo](../../auth-testdata/demo/README.md) does this.
+
+With a decider the endpoint asks the policy about each call of a caller with a token. The policy decides about a caller, so a call of an entry with a mapping needs a token and answers 401 without one. A list needs no token. A public entry without a mapping stays open.
+
+`ZitadelMcpServer::resource_mappings` sets the question for a resource or a resource template. A request for a resource with a mapping is an error without a decider on the endpoint. A resource whose URI has no `{` is a single resource. Another spelling of its URI, such as one with a query, a userinfo, a default port or a dot after the host, gets 403, also when a template matches it. One `subscriptions/listen` can name at most 19 resources.
 
 ## Sender-bound tokens (DPoP)
 
-A gate can ask for a DPoP proof on each request with a token. See [stolen token protection](stolen-token-protection.md).
+An endpoint can ask for a DPoP proof on each request with a token. See [stolen token protection](stolen-token-protection.md).
 
 ```rust,ignore
 let guard = ZitadelReplayGuard::new(cache);
 let dpop = ZitadelDPoPChecker::new(guard, Arc::new(ZitadelSystemClock)).allow_bearer();
-let gate = ZitadelMcpGate::builder(&auth).resource_url(address).proof(dpop).build()?;
+let endpoint = ZitadelMcpEndpoint::builder(&auth).resource_url(address).proof(dpop).build()?;
 ```
 
-To require a proof for some entries only, allow bearer tokens and give those entries the rule `ZitadelAccess::new().proof(ZitadelProof::DPoP)`. To require it for every request, leave out `allow_bearer()` and add `anonymous_listing(false)`. The gate refuses to start without it. An entry with a DPoP rule needs a checker, else a call gets 500.
+To require a proof for some entries only, allow bearer tokens and give those entries the rule `ZitadelPolicy::new().proof(ZitadelProof::DPoP)`. To require it for every request, leave out `allow_bearer()` and add `anonymous_listing(false)`. The endpoint refuses to start without it. An entry with a DPoP rule needs a checker, else a call gets 500.
 
 ## Sessions, origins and browser clients
 
-A session belongs to the caller who opened it. Another caller gets 404. An unknown session also gets 404. A session that was opened without a token goes to the first caller who sends a token with it, so a client can log in without a new session. After that, every other caller gets 404, also one without a token. The claim closes each `GET` stream that was opened without a token. A request without a token that the rules refuse gets 401 in every session. A caller without a token can also `GET` and `DELETE` a session that it opened, unless `anonymous_listing(false)` is set. `DELETE` answers 204. The gate keeps at most 1000 sessions without a token. The next one closes the session that was used longest ago, and that session then gets 404. A session without a token stops after 30 minutes without use.
+A session belongs to the caller who opened it. Another caller gets 404. An unknown session also gets 404. A session that was opened without a token goes to the first caller who sends a token with it, so a client can log in without a new session. After that, every other caller gets 404, also one without a token. The claim closes each `GET` stream that was opened without a token. A request without a token that the rules refuse gets 401 in every session. A caller without a token can also `GET` and `DELETE` a session that it opened, unless `anonymous_listing(false)` is set. `DELETE` answers 204. The endpoint keeps at most 1000 sessions without a token. The next one closes the session that was used longest ago, and that session then gets 404. A session without a token stops after 30 minutes without use.
 
-A request with an `Origin` header must name the origin of the server, or one of `allowed_origins`. Other origins get 403. The gate answers the CORS preflight of an accepted origin and sets the CORS headers of each answer, so you do not need a CORS layer. The preflight also allows the `Mcp-Param-` headers that the page asks for.
+A request with an `Origin` header must name the origin of the server, or one of `allowed_origins`. Other origins get 403. The endpoint answers the CORS preflight of an accepted origin and sets the CORS headers of each answer, so you do not need a CORS layer. The preflight also allows the `Mcp-Param-` headers that the page asks for.
 
 A request with a `Host` header other than the host of the resource address gets 421. Behind a proxy that changes the host, list the hosts with `.hosts(..)`.
 
@@ -155,7 +173,7 @@ The calls with a token need a login and an MCP session. `python3 todo.py` in the
 
 ## Resource addresses
 
-The gate reads a resource URI as the client writes it. A URI that is not a key of your table must be in normal form. The gate answers 403 to these URIs:
+The endpoint reads a resource URI as the client writes it. A URI that is not a key of your table must be in normal form. The endpoint answers 403 to these URIs:
 
 - a URI with a `.` or `..` host or segment, or with an empty segment inside the path
 - a URI with a backslash, a fragment or a control character

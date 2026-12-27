@@ -8,10 +8,10 @@ To start this server, run `pnpm install` and `pnpm turbo run build --filter=@zit
 
 ## How it is secured
 
-- `ZitadelMcpGate` in `src/main.ts` checks the token before the MCP server sees a call. The token must name `http://localhost:3002/mcp` as its audience.
+- `ZitadelMcpEndpoint` in `src/main.ts` checks the token before the MCP server sees a call. The token must name `http://localhost:3002/mcp` as its audience.
 - `list_todos` has a rule with the scope `todos:read`.
-- `add_todo` and `delete_todo` have a `coaz` mapping. The gate asks OpenFGA through AuthZEN about the list in the call.
-- `delete_todo` looks for the to-do only in the list that the gate checked.
+- `add_todo` and `delete_todo` have a `coaz` mapping. The endpoint asks OpenFGA through AuthZEN about the list in the call.
+- `delete_todo` looks for the to-do only in the list that the endpoint checked.
 
 The [guide to secure an MCP server](../../docs/mcp.md) explains each step.
 
@@ -40,6 +40,6 @@ The answer is 401.
 | `add_todo` | An editor of the list |
 | `delete_todo` | An owner of the list |
 
-A client sees all four tools before the login, because the gate has `visibleToEveryone`. Each call is still checked.
+A client sees all four tools before the login, because the endpoint has `visibleToEveryone`. Each call is still checked.
 
-The gate asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.
+The endpoint asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.

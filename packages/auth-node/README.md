@@ -155,25 +155,25 @@ More: [API protection](docs/api-protection.md) and [tokens](docs/tokens.md).
 
 ## Protect an MCP server
 
-`ZitadelMcpGate` checks the token and the rule of each tool before the MCP server sees the call.
+`ZitadelMcpEndpoint` checks the token and the rule of each tool before the MCP server sees the call.
 
 ```ts
 import type { ZitadelAuth } from "@zitadel/auth";
 import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
-import { rule, ZitadelMcpGate } from "@zitadel/auth/mcp";
+import { create, ZitadelMcpEndpoint } from "@zitadel/auth/policy";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 
 declare const auth: ZitadelAuth;
 
 function createServer(): McpServer {
   const server = new McpServer({ name: "todos", version: "1" });
-  server.registerTool("delete_todo", { _meta: rule({ roles: ["admin"] }) }, async () => ({
+  server.registerTool("delete_todo", { _meta: create({ roles: ["admin"] }) }, async () => ({
     content: [{ type: "text" as const, text: "deleted" }],
   }));
   return server;
 }
 
-export default new ZitadelMcpGate(auth, createMcpHandler(createServer), {
+export default new ZitadelMcpEndpoint(auth, createMcpHandler(createServer), {
   resourceUrl: ZitadelResourceUrl.from("https://mcp.example.com/mcp"),
 });
 ```
@@ -372,7 +372,7 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 
 ### MCP
 
-`ZitadelMcpGate`:
+`ZitadelMcpEndpoint`:
 
 | Option | Meaning |
 | --- | --- |
@@ -390,7 +390,8 @@ The library reads no other variable. `ZITADEL_SIGNING_KEY` in the examples is a 
 | `rulesPerRequest` | Read the rules on every request. |
 | `mfaAcrValues` | `acr` values that count as a second factor. |
 | `proofs` | Extra proofs of each call. |
-| `coaz` | Asks a policy decision point. |
+| `decider` | Asks a policy decision point for the COAZ questions. Give this or `authzen`. |
+| `authzen` | Address of an AuthZEN decision point, with the default settings. Give this or `decider`. |
 | `expressionEvaluator` | Fills mapping expressions. |
 
 `ZitadelMcpClient` takes `registrations`, `store`, `redirectUrl`, `scopes`, `allowedIssuers`, `maxStepUps` and `serverScopes` (by default every scope of a server but the reserved `urn:zitadel:`, `team:` and `idp:` ones).

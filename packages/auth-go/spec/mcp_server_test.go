@@ -9,10 +9,10 @@ import (
 
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/identifier"
-	mcpauth "go.zitadel.com/auth/mcp"
+	"go.zitadel.com/auth/policy"
 )
 
-// serveMCP puts an MCP server with one tool behind the gate of the application.
+// serveMCP puts an MCP server with one tool behind the endpoint of the application.
 func serveMCP(t *testing.T, a app) string {
 	t.Helper()
 	server := mcp.NewServer(&mcp.Implementation{Name: "orders", Version: "1"}, nil)
@@ -20,15 +20,15 @@ func serveMCP(t *testing.T, a app) string {
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "none"}}}, nil, nil
 	})
 	address := a.url + "/mcp"
-	gate, err := mcpauth.Serve(a.auth, func(*http.Request) *mcp.Server { return server },
-		mcpauth.WithResourceURL(identifier.ZitadelResourceURL(address)),
-		mcpauth.WithAudiences("https://orders.example.com"),
-		mcpauth.WithCallers(dialect.UserKind(), dialect.ServiceKind()))
+	endpoint, err := policy.Serve(a.auth, func(*http.Request) *mcp.Server { return server },
+		policy.WithResourceURL(identifier.ZitadelResourceURL(address)),
+		policy.WithAudiences("https://orders.example.com"),
+		policy.WithCallers(dialect.UserKind(), dialect.ServiceKind()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.mux.Handle("/mcp", gate)
-	a.mux.Handle("/.well-known/", gate)
+	a.mux.Handle("/mcp", endpoint)
+	a.mux.Handle("/.well-known/", endpoint)
 	return address
 }
 

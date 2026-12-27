@@ -23,7 +23,7 @@ use Zitadel\Auth\Jose\ZitadelThumbprint;
 
 /**
  * Checks DPoP proofs (RFC 9449 4.3). Give it to a protected resource, to the reject guard or to
- * the MCP gate. The request must have the public address of the API as its URI.
+ * the MCP endpoint. The request must have the public address of the API as its URI.
  */
 final readonly class ZitadelDPoPChecker implements SchemeChecker
 {

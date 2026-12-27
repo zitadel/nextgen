@@ -1,6 +1,6 @@
 # zitadel-auth
 
-Login and API protection with [ZITADEL](https://zitadel.com) for Rust. It works with any `tower` server and has a gate for MCP servers (feature `mcp`). axum and Actix Web have their own crates. The library is not released yet.
+Login and API protection with [ZITADEL](https://zitadel.com) for Rust. It works with any `tower` server and has an endpoint for MCP servers (feature `mcp`). axum and Actix Web have their own crates. The library is not released yet.
 
 ## Supported frameworks
 
@@ -151,7 +151,7 @@ The guard accepts users only. Use `.callers(..)` to accept services. Signed toke
 
 ## Protect an MCP server
 
-The gate checks the token before the server sees the request. A tool, prompt or resource can have its own rule for scopes, roles, team or login, and a policy server can decide about single objects. The guide [Secure an MCP server](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/mcp.md) goes through each step.
+The endpoint checks the token before the server sees the request. A tool, prompt or resource can have its own rule for scopes, roles, team or login, and a policy server can decide about single objects. The guide [Secure an MCP server](https://github.com/zitadel/nextgen/blob/main/packages/auth-rust/docs/mcp.md) goes through each step.
 
 ```rust,no_run
 use std::sync::Arc;
@@ -161,14 +161,14 @@ use rmcp::transport::streamable_http_server::session::local::LocalSessionManager
 use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth::mcp::{ZitadelAccess, ZitadelMcpGate, ZitadelMcpServer, rule};
+use zitadel_auth::policy::{self, ZitadelMcpServer};
 
 #[derive(Clone)]
 struct Todos;
 
 #[tool_router]
 impl Todos {
-    #[tool(description = "Deletes a task", meta = rule(ZitadelAccess::new().roles(["admin"])))]
+    #[tool(description = "Deletes a task", meta = policy::roles(["admin"]))]
     #[allow(clippy::unused_self)]
     fn delete(&self) -> String {
         "deleted".to_owned()
@@ -179,18 +179,18 @@ impl Todos {
 impl ServerHandler for Todos {}
 
 fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
-    let gate = ZitadelMcpGate::builder(auth)
+    let endpoint = policy::mcp(auth)
         .resource_url("https://mcp.example.com/mcp".parse()?)
         .tools(Todos::tool_router())
         .build()?;
     // The factory gets the request. A session keeps its server and the rules of that server.
-    let service = gate.serve(
+    let service = endpoint.serve(
         |_| Ok(ZitadelMcpServer::new(Todos)),
         Arc::new(LocalSessionManager::default()),
         StreamableHttpServerConfig::default(),
     );
     Ok(Router::new()
-        .route_service("/.well-known/oauth-protected-resource/mcp", gate.metadata())
+        .route_service("/.well-known/oauth-protected-resource/mcp", endpoint.metadata())
         .route_service("/mcp", service))
 }
 ```
@@ -200,7 +200,7 @@ The library also connects a program to other MCP servers with `ZitadelMcpClient`
 ```rust,no_run
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::failure::ZitadelAuthError;
-use zitadel_auth::mcp::ZitadelMcpClient;
+use zitadel_auth::client::ZitadelMcpClient;
 
 async fn connect(auth: &ZitadelAuth) -> Result<(), Box<dyn std::error::Error>> {
     let client = ZitadelMcpClient::new(auth)?.redirect_url("https://app.example.com/mcp/callback".parse()?);
@@ -385,7 +385,7 @@ Other builders have their own options.
 | `auth.resource(address)` | `audiences`, `issuer`, `token_type`, `scopes`, `roles`, `callers` (default users), `verifier`, `proof`, `problem_details` |
 | `ZitadelLoginStartOptions` | `return_to`, `scopes`, `resource`, `resources`, `project`, `team`, `login_hint`, `idp_hint`, `ui_locales`, `prompt`, `assurance` |
 | `ZitadelLogoutStartOptions` | `return_to`, `revoke_tokens` |
-| `ZitadelMcpGate::builder` | `resource_url`, `metadata_url`, `audiences`, `scopes`, `callers`, `proof`, `verifier`, `hosts`, `mfa_acr_values`, `body_limit`, `anonymous_listing` (default on), `visible_to_everyone` (default off), `coaz`, `expression_evaluator`, `tools`, `allowed_origins` |
+| `ZitadelMcpEndpoint::builder` | `resource_url`, `metadata_url`, `audiences`, `scopes`, `callers`, `proof`, `verifier`, `hosts`, `mfa_acr_values`, `body_limit`, `anonymous_listing` (default on), `visible_to_everyone` (default off), `coaz`, `expression_evaluator`, `tools`, `allowed_origins` |
 | `ZitadelMcpServer::new` | `prompts`, `resource_rules`, `resource_mappings` |
 | `ZitadelMcpClient` | `registration`, `store`, `redirect_url`, `scopes`, `allowed_issuers`, `server_scopes` (the scopes that an MCP server can ask for; by default every scope but the reserved `urn:zitadel:`, `team:` and `idp:` ones), `max_step_ups` (default 2) |
 | `ZitadelAuthZenDecider::builder` | `endpoint`, `token_source`, `max_evaluations` (default 20), `id_encoding`, `timeout` |

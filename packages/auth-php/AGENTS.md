@@ -13,7 +13,7 @@ Run them from this directory.
 
 ## Rules
 
-- `src/Mcp/` is the only part that uses `mcp/sdk`. It is a `suggest` dependency.
+- `src/Policy/` and `src/Client/` are the only parts that use `mcp/sdk`. It is a `suggest` dependency. `src/Policy/functions.php` holds the only public functions (`roles`, `scopes`, `coaz`, `arg`, `create`, `mcp`, `caller`), so they keep their short names.
 - Public names start with `Zitadel`. Interfaces end in `Interface`.
 - One class in each file (PSR-4). The test files and the test case names are those of `../auth-testdata/layout.json`, so one test file can cover several classes.
 - PHPStan ignores, `@var` overrides and silencing casts are not allowed.

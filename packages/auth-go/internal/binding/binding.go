@@ -1,5 +1,5 @@
 // Package binding decides how a token was sent and whether that fits the key
-// that it is bound to. The resource guard, the API guards and the MCP gate
+// that it is bound to. The resource guard, the API guards and the MCP endpoint
 // share it.
 package binding
 

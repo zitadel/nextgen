@@ -39,7 +39,7 @@ Route::get('/admin', static fn() => 'admin')->middleware(ZitadelRequire::role('a
 
 - `zitadel.resources` with `ZitadelRequire::api('<name>')` protects an API and publishes its metadata.
 - Inject `ZitadelReplayGuard` for signature checks and `ZitadelWebhookVerifier` for webhooks. Their cache store (`replay_store`) must be shared.
-- Inject `ZitadelMcpGateFactory` for an MCP server. Set `mcp.origins` for browser clients of another origin.
+- Inject `ZitadelMcpEndpointFactory` for an MCP server. Set `mcp.origins` for browser clients of another origin.
 - Set `authzen.endpoint` for `zitadel.action:` abilities.
 
 For DPoP (RFC 9449), name a `ZitadelDPoPChecker` service in the `proofs` of an API, and set the `dpop` option to send proofs. See `../docs/stolen-token-protection.md`.

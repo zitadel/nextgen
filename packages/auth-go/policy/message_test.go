@@ -1,0 +1,58 @@
+package policy
+
+import "testing"
+
+func TestParse(t *testing.T) {
+	t.Parallel()
+	m, err := parse([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"x","arguments":{"team_id":"a","Name":"data"}}}`))
+	if err != nil || m.method != "tools/call" || m.name != "x" || m.arguments["team_id"] != "a" {
+		t.Fatal(m, err)
+	}
+	for _, bad := range []string{
+		`[{"method":"ping"}]`,
+		`{"method":"ping","method":"tools/call"}`,
+		`{"method":"ping","Method":"tools/call"}`,
+		`{"Method":"tools/call"}`,
+		`{"method":"tools/call","params":{"Name":"x"}}`,
+		`{"method":"tools/call","params":{"name":"a","arguments":{"t":1,"t":2}}}`,
+		`{"method":1}`,
+		`{"method":"ping"} {}`,
+		``,
+	} {
+		if _, err := parse([]byte(bad)); err == nil {
+			t.Error(bad)
+		}
+	}
+}
+
+// Where the endpoint and the server could read two different entries, the message is
+// refused or read as the server reads it.
+func TestParseAgreesWithTheServer(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]string{
+		`{"method":"tools/call","params":{"name":"a","ref":{"name":"b"}}}`:                      "a",
+		`{"method":"prompts/get","params":{"name":"a","ref":{"type":"ref/prompt","name":"b"}}}`: "a",
+		`{"method":"completion/complete","params":{"ref":{"type":"ref/prompt","name":"b"}}}`:    "b",
+	} {
+		if m, err := parse([]byte(body)); err != nil || m.name != want {
+			t.Error(body, m.name, err)
+		}
+	}
+	m, err := parse([]byte(`{"method":"resources/read","params":{"uri":"file:///a","ref":{"uri":"file:///b"}}}`))
+	if err != nil || m.uri != "file:///a" {
+		t.Error(m.uri, err)
+	}
+	for _, bad := range []string{
+		`{"method":"tools/call","param` + "\u017f" + `":{"name":"x"}}`,
+		`{"method":"tools/call","params":{"name":"x","argument` + "\u017f" + `":{}}}`,
+		`{"method":"tools/call","params":{"name":"x","arguments":{"listId":"a","li` + "\u017f" + `tId":"b"}}}`,
+		`{"method":"tools/call","params":{"name":"x","arguments":{"li` + "\u017f" + `tId":"b"}}}`,
+		`{"method":"tools/call","params":{"name":"x","arguments":{"to` + "\u212a" + `en":"b"}}}`,
+		`{"method":"tools/call","params":{"name":"x","arguments":{"id":9007199254740993}}}`,
+		`{"method":"tools/call","params":{"name":"x\ud800"}}`,
+	} {
+		if _, err := parse([]byte(bad)); err == nil {
+			t.Error(bad)
+		}
+	}
+}

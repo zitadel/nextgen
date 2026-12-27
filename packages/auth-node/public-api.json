@@ -38,18 +38,36 @@
         "ZitadelAuthZenSource",
         "ZitadelCoazEvaluation",
         "ZitadelCoazEvaluator",
-        "ZitadelCoazMapping",
         "ZitadelCoazResource",
         "ZitadelEntity",
         "ZitadelEvaluation",
         "ZitadelExpressionEvaluator",
         "ZitadelIdEncoding",
-        "celSubset",
-        "checkCoaz",
-        "coaz",
-        "coazKey",
-        "coazQuestions",
-        "fillCoaz"
+        "celSubset"
+      ]
+    },
+    "./client": {
+      "source": "src/client/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelClientDocument",
+        "ZitadelClientInfo",
+        "ZitadelFixedRegistration",
+        "ZitadelMcpClient",
+        "ZitadelMcpClientOptions",
+        "ZitadelMemoryTokenStore",
+        "ZitadelRegisteredClient",
+        "ZitadelRegistration",
+        "ZitadelTokenStore"
+      ]
+    },
+    "./client/testkit": {
+      "source": "src/client/testkit/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelContractCase",
+        "registrationContract",
+        "tokenStoreContract"
       ]
     },
     "./config": {
@@ -217,49 +235,6 @@
         "ZitadelLogoutTarget"
       ]
     },
-    "./mcp": {
-      "source": "src/mcp/index.ts",
-      "kind": "other",
-      "extras": [
-        "ZitadelAccess",
-        "ZitadelAccessInput",
-        "ZitadelClientDocument",
-        "ZitadelClientInfo",
-        "ZitadelFixedRegistration",
-        "ZitadelLoginRule",
-        "ZitadelMcpAuthInfo",
-        "ZitadelMcpClient",
-        "ZitadelMcpClientOptions",
-        "ZitadelMcpGate",
-        "ZitadelMcpGateOptions",
-        "ZitadelMcpHandler",
-        "ZitadelMemoryTokenStore",
-        "ZitadelProof",
-        "ZitadelQuestionResult",
-        "ZitadelRegisteredClient",
-        "ZitadelRegistration",
-        "ZitadelServerCard",
-        "ZitadelTeamRule",
-        "ZitadelTokenStore",
-        "ZitadelToolContext",
-        "ZitadelUrlAnswer",
-        "ZitadelUrlQuestion",
-        "ZitadelUrlQuestionState",
-        "caller",
-        "coaz",
-        "parseAccess",
-        "rule"
-      ]
-    },
-    "./mcp/testkit": {
-      "source": "src/mcp/testkit/index.ts",
-      "kind": "other",
-      "extras": [
-        "ZitadelContractCase",
-        "registrationContract",
-        "tokenStoreContract"
-      ]
-    },
     "./metadata": {
       "source": "src/metadata/index.ts",
       "kind": "other",
@@ -304,6 +279,39 @@
         "ZitadelRoleDecider",
         "ZitadelScopeDecider",
         "ZitadelSubject"
+      ]
+    },
+    "./policy": {
+      "source": "src/policy/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelCoazEvaluation",
+        "ZitadelCoazEvaluator",
+        "ZitadelCoazMapping",
+        "ZitadelCoazResource",
+        "ZitadelLoginRule",
+        "ZitadelMcpAuthInfo",
+        "ZitadelMcpEndpoint",
+        "ZitadelMcpEndpointOptions",
+        "ZitadelMcpHandler",
+        "ZitadelPolicy",
+        "ZitadelPolicyMeta",
+        "ZitadelProof",
+        "ZitadelQuestionResult",
+        "ZitadelServerCard",
+        "ZitadelTeamRule",
+        "ZitadelToolContext",
+        "ZitadelUrlAnswer",
+        "ZitadelUrlQuestion",
+        "ZitadelUrlQuestionState",
+        "arg",
+        "caller",
+        "coaz",
+        "create",
+        "mcp",
+        "parsePolicy",
+        "roles",
+        "scopes"
       ]
     },
     "./port": {

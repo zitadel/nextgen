@@ -24,6 +24,6 @@ for (const { name, run } of cacheContract(createCache)) {
 | Login and logout | `authorizeStepContract`, `loginHookContract`, `logoutReceiverContract` |
 | Access | `deciderContract`, `guardContract`, `dialectContract` |
 
-`@zitadel/auth/mcp/testkit` has `tokenStoreContract` and `registrationContract`.
+`@zitadel/auth/client/testkit` has `tokenStoreContract` and `registrationContract`.
 
 Pass your part to the `ZitadelAuth` options, for example `cache`, `locker`, `fetch`, `decider`, `dialect`, or `credential`.

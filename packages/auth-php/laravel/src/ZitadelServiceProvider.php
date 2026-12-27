@@ -56,7 +56,7 @@ use Zitadel\Auth\Laravel\Auth\ZitadelUser;
 use Zitadel\Auth\Laravel\Auth\ZitadelUserResolverInterface;
 use Zitadel\Auth\Laravel\Console\ZitadelCheckCommand;
 use Zitadel\Auth\Laravel\Http\Middleware\ZitadelSessionMiddleware;
-use Zitadel\Auth\Laravel\Mcp\ZitadelMcpGateFactory;
+use Zitadel\Auth\Laravel\Mcp\ZitadelMcpEndpointFactory;
 use Zitadel\Auth\Laravel\Port\ZitadelLaravelCache;
 use Zitadel\Auth\Laravel\Port\ZitadelLaravelLocker;
 use Zitadel\Auth\Login\ZitadelLogin;
@@ -247,10 +247,10 @@ final class ZitadelServiceProvider extends ServiceProvider
         });
         // The MCP parts need the optional package `mcp/sdk`.
         if (interface_exists(RegistryInterface::class)) {
-            $this->app->singletonIf(ZitadelMcpGateFactory::class, static function (Application $app): ZitadelMcpGateFactory {
+            $this->app->singletonIf(ZitadelMcpEndpointFactory::class, static function (Application $app): ZitadelMcpEndpointFactory {
                 $origins = $app->make(Repository::class)->get('zitadel.mcp.origins', []);
 
-                return new ZitadelMcpGateFactory(
+                return new ZitadelMcpEndpointFactory(
                     $app->make(ZitadelAuth::class),
                     is_array($origins) ? array_values(array_filter($origins, is_string(...))) : [],
                     $app->make(Repository::class)->get('zitadel.mcp.visible_to_everyone', false) === true,

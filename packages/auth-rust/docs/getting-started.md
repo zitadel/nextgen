@@ -30,6 +30,6 @@ The examples in `examples/` show an API, a web application and an MCP server.
 | --- | --- |
 | `tokio` (default) | the clock, sleep and tasks of tokio |
 | `reqwest` (default) | the HTTP client |
-| `mcp` | the MCP gate and the MCP client |
+| `mcp` | the MCP endpoint and the MCP client |
 | `opentelemetry` | metrics on the global meter |
 | `testkit` | a login server in memory and contract tests |

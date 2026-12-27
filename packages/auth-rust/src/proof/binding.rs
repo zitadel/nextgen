@@ -1,5 +1,5 @@
 //! How a token was sent, and whether that fits the key that it is bound to. The resource
-//! guard, the API guards and the MCP gate share it.
+//! guard, the API guards and the MCP endpoint share it.
 
 use super::dpop::ZitadelDPoPChecker;
 use super::signature::{ZitadelProofChecker, without_default_port};

@@ -51,6 +51,18 @@
       "import": "./dist/authzen/index.mjs",
       "default": "./dist/authzen/index.mjs"
     },
+    "./client": {
+      "@zitadel/source": "./src/client/index.ts",
+      "types": "./dist/client/index.d.mts",
+      "import": "./dist/client/index.mjs",
+      "default": "./dist/client/index.mjs"
+    },
+    "./client/testkit": {
+      "@zitadel/source": "./src/client/testkit/index.ts",
+      "types": "./dist/client/testkit/index.d.mts",
+      "import": "./dist/client/testkit/index.mjs",
+      "default": "./dist/client/testkit/index.mjs"
+    },
     "./config": {
       "@zitadel/source": "./src/config/index.ts",
       "types": "./dist/config/index.d.mts",
@@ -111,18 +123,6 @@
       "import": "./dist/logout/index.mjs",
       "default": "./dist/logout/index.mjs"
     },
-    "./mcp": {
-      "@zitadel/source": "./src/mcp/index.ts",
-      "types": "./dist/mcp/index.d.mts",
-      "import": "./dist/mcp/index.mjs",
-      "default": "./dist/mcp/index.mjs"
-    },
-    "./mcp/testkit": {
-      "@zitadel/source": "./src/mcp/testkit/index.ts",
-      "types": "./dist/mcp/testkit/index.d.mts",
-      "import": "./dist/mcp/testkit/index.mjs",
-      "default": "./dist/mcp/testkit/index.mjs"
-    },
     "./metadata": {
       "@zitadel/source": "./src/metadata/index.ts",
       "types": "./dist/metadata/index.d.mts",
@@ -146,6 +146,12 @@
       "types": "./dist/permission/index.d.mts",
       "import": "./dist/permission/index.mjs",
       "default": "./dist/permission/index.mjs"
+    },
+    "./policy": {
+      "@zitadel/source": "./src/policy/index.ts",
+      "types": "./dist/policy/index.d.mts",
+      "import": "./dist/policy/index.mjs",
+      "default": "./dist/policy/index.mjs"
     },
     "./port": {
       "@zitadel/source": "./src/port/index.ts",

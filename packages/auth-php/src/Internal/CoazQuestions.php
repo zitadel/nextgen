@@ -9,7 +9,7 @@ use Zitadel\Auth\AuthZen\ZitadelEvaluation;
 use Zitadel\Auth\AuthZen\ZitadelExpressionEvaluatorInterface;
 use Zitadel\Auth\Dialect\ZitadelPrincipal;
 use Zitadel\Auth\Failure\ZitadelConfigInvalidException;
-use Zitadel\Auth\Mcp\ZitadelCoaz;
+use Zitadel\Auth\Policy\ZitadelPolicy;
 
 /**
  * Builds the AuthZEN questions of one MCP message, from the declared mapping or from the default
@@ -38,7 +38,7 @@ final readonly class CoazQuestions
         $own = [];
         if ($method === 'subscriptions/listen') {
             foreach ($subscribed as $uri => $entry) {
-                if (!array_key_exists(ZitadelCoaz::KEY, $entry)) {
+                if (!array_key_exists(ZitadelPolicy::COAZ_KEY, $entry)) {
                     continue;
                 }
                 array_push($own, ...$this->questions($principal, $entry, 'resources/subscribe', ['uri' => $uri], $server) ?? []);
@@ -47,8 +47,8 @@ final readonly class CoazQuestions
                 $params['notifications'] = $notifications;
             }
         }
-        $templates = array_key_exists(ZitadelCoaz::KEY, $meta)
-            ? $this->declared($meta[ZitadelCoaz::KEY])
+        $templates = array_key_exists(ZitadelPolicy::COAZ_KEY, $meta)
+            ? $this->declared($meta[ZitadelPolicy::COAZ_KEY])
             : $this->defaults($method, $params, $server);
         if ($templates === null) {
             return null;

@@ -7,13 +7,13 @@ import (
 	"net/http"
 	"testing"
 
-	mcpauth "go.zitadel.com/auth/mcp"
+	"go.zitadel.com/auth/client"
 )
 
 func TestTheClientDocumentIsServed(t *testing.T) {
 	t.Parallel()
 	const address = "https://app.example.com/oauth/client.json"
-	document, err := mcpauth.NewClientDocument(address, mcpauth.ZitadelClientInfo{
+	document, err := client.NewClientDocument(address, client.ZitadelClientInfo{
 		Name: "Orders", RedirectURLs: []string{"https://app.example.com/callback"},
 	})
 	if err != nil {
@@ -30,9 +30,9 @@ func TestTheClientDocumentIsServed(t *testing.T) {
 
 func TestAClientDocumentNeedsAnAddressThatCanBeAClientID(t *testing.T) {
 	t.Parallel()
-	info := mcpauth.ZitadelClientInfo{Name: "Orders", RedirectURLs: []string{"https://app.example.com/callback"}}
+	info := client.ZitadelClientInfo{Name: "Orders", RedirectURLs: []string{"https://app.example.com/callback"}}
 	for _, address := range []string{"http://app.example.com/client.json", "https://app.example.com"} {
-		if _, err := mcpauth.NewClientDocument(address, info); !errors.Is(err, auth.ErrConfigInvalid) {
+		if _, err := client.NewClientDocument(address, info); !errors.Is(err, auth.ErrConfigInvalid) {
 			t.Error(address, err)
 		}
 	}

@@ -15,17 +15,17 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Zitadel\Auth\AuthZen\ZitadelAuthZenDecider;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
-use Zitadel\Auth\Mcp\ZitadelAccess;
-use Zitadel\Auth\Mcp\ZitadelMcpGate;
+use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
+use Zitadel\Auth\Policy\ZitadelPolicy;
 
 /**
- * An MCP server of the official SDK behind the gate of the library.
+ * An MCP server of the official SDK behind the endpoint of the library.
  */
 final class SpecMcpServer implements RequestHandlerInterface
 {
     public const string ADDRESS = 'https://mcp.example.com/mcp';
 
-    public private(set) ZitadelMcpGate $gate;
+    public private(set) ZitadelMcpEndpoint $endpoint;
 
     /** @var list<string> the tools that ran */
     public array $ran = [];
@@ -34,13 +34,13 @@ final class SpecMcpServer implements RequestHandlerInterface
 
     private ?string $session = null;
 
-    /** @param array<string, ZitadelAccess|null> $tools the access rule of each tool */
+    /** @param array<string, ZitadelPolicy|null> $tools the access rule of each tool */
     public function __construct(SpecFixture $app, array $tools, bool $decide = false)
     {
         $registry = new Registry();
         foreach ($tools as $name => $rule) {
             $registry->registerTool(
-                new Tool($name, null, ['type' => 'object', 'properties' => [], 'required' => []], null, null, meta: $rule === null ? null : [ZitadelAccess::KEY => $rule]),
+                new Tool($name, null, ['type' => 'object', 'properties' => [], 'required' => []], null, null, meta: $rule?->meta()),
                 function (RequestContext $context) use ($name): string {
                     $this->ran[] = $name;
 
@@ -48,11 +48,11 @@ final class SpecMcpServer implements RequestHandlerInterface
                 },
             );
         }
-        $this->gate = new ZitadelMcpGate(
+        $this->endpoint = new ZitadelMcpEndpoint(
             $app->auth,
             $registry,
             new ZitadelResourceUrl(self::ADDRESS),
-            coaz: $decide ? new ZitadelAuthZenDecider($app->auth, $app->server . '/mcp') : null,
+            decider: $decide ? new ZitadelAuthZenDecider($app->auth, $app->server . '/mcp') : null,
         );
         $this->server = Server::builder()->setServerInfo('spec', '1.0')->setRegistry($registry)->build();
         $app->router->hosts['mcp.example.com'] = $this;
@@ -60,18 +60,18 @@ final class SpecMcpServer implements RequestHandlerInterface
 
     private function callerOf(RequestContext $context): string
     {
-        return $this->gate->caller($context)->id->value ?? 'none';
+        return $this->endpoint->caller($context)->id->value ?? 'none';
     }
 
     #[\Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         if (str_starts_with($request->getUri()->getPath(), '/.well-known/')) {
-            return $this->gate->metadata()->handle($request);
+            return $this->endpoint->metadata()->handle($request);
         }
         $factory = new Psr17Factory();
 
-        return $this->server->run(new StreamableHttpTransport($request, $factory, $factory, middleware: [$this->gate]));
+        return $this->server->run(new StreamableHttpTransport($request, $factory, $factory, middleware: [$this->endpoint]));
     }
 
     /**

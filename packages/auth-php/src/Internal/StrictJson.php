@@ -6,13 +6,13 @@ namespace Zitadel\Auth\Internal;
 
 /**
  * Tells whether a JSON-RPC message can be read in two ways. A parser takes one of two equal keys,
- * so the gate and the server could decide on different values.
+ * so the endpoint and the server could decide on different values.
  *
  * @internal
  */
 final class StrictJson
 {
-    /** The members that the gate reads. Another spelling could be read by the server only. */
+    /** The members that the endpoint reads. Another spelling could be read by the server only. */
     private const array KNOWN = ['jsonrpc', 'id', 'method', 'params', 'name', 'uri', 'arguments', 'ref', 'type', 'result', 'error'];
 
     /**

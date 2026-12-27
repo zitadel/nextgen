@@ -1,0 +1,29 @@
+package client_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"go.zitadel.com/auth/client"
+)
+
+func TestClientDocument(t *testing.T) {
+	t.Parallel()
+	info := client.ZitadelClientInfo{Name: "Agent", RedirectURLs: []string{"https://a.example.com/cb"}}
+	for _, bad := range []string{"http://a.example.com/c.json", "https://a.example.com", "https://a.example.com/../c", "https://u@a.example.com/c"} {
+		if _, err := client.NewClientDocument(bad, info); err == nil {
+			t.Error(bad)
+		}
+	}
+	d, err := client.NewClientDocument("https://a.example.com/oauth/client.json", info, client.WithCacheFor(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	d.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/oauth/client.json", nil))
+	if rec.Header().Get("Cache-Control") != "public, max-age=60" || rec.Code != 200 {
+		t.Fatal(rec.Header(), rec.Code)
+	}
+}

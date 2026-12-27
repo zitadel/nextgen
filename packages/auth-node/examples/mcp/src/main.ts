@@ -1,12 +1,12 @@
-// A to-do list as an MCP server. The login server says who calls, and the gate of the
+// A to-do list as an MCP server. The login server says who calls, and the endpoint of the
 // library asks OpenFGA through AuthZEN what the caller may do.
 import { createServer as createHttpServer } from "node:http";
 
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { ZitadelAuth, ZitadelAuthConfig } from "@zitadel/auth";
-import { coaz, ZitadelAuthZenDecider } from "@zitadel/auth/authzen";
+import { ZitadelAuthZenDecider } from "@zitadel/auth/authzen";
 import { ZitadelResourceUrl } from "@zitadel/auth/identifier";
-import { caller, rule, ZitadelMcpGate } from "@zitadel/auth/mcp";
+import { arg, caller, coaz, create, ZitadelMcpEndpoint } from "@zitadel/auth/policy";
 import { toNodeHandler } from "@zitadel/auth/node";
 import { z } from "zod";
 
@@ -25,13 +25,7 @@ const text = (value: string) => ({ content: [{ type: "text" as const, text: valu
 const listId = z.string().describe("the ID of the list");
 
 // Asks whether the caller has the permission on the list of the call.
-const onList = (action: string) =>
-  coaz({
-    evaluation: {
-      action: { name: action },
-      resource: { type: "list", id: "$params.arguments.listId" },
-    },
-  });
+const onList = (action: string) => coaz(action, "list", arg("listId"));
 
 function createServer(): McpServer {
   const server = new McpServer({ name: "todo-demo", version: "1" });
@@ -40,7 +34,7 @@ function createServer(): McpServer {
   );
   server.registerTool(
     "list_todos",
-    { description: "Lists the to-dos of all lists.", _meta: rule({ scopes: ["todos:read"] }) },
+    { description: "Lists the to-dos of all lists.", _meta: create({ scopes: ["todos:read"] }) },
     () =>
       text(
         [...lists]
@@ -76,7 +70,7 @@ function createServer(): McpServer {
       _meta: onList("can_delete_todo"),
     },
     (input) => {
-      // The gate only checked the list, so a to-do of another list must not be found.
+      // The endpoint only checked the list, so a to-do of another list must not be found.
       const todos = lists.get(input.listId) ?? [];
       const at = todos.findIndex((todo) => todo.id === input.todoId);
       if (at < 0) {
@@ -100,9 +94,9 @@ const decider = new ZitadelAuthZenDecider(auth, {
   idEncoding: "openfga",
   timeoutMs: 3000,
 });
-const gate = new ZitadelMcpGate(auth, createMcpHandler(createServer), {
+const mcp = new ZitadelMcpEndpoint(auth, createMcpHandler(createServer), {
   resourceUrl: ZitadelResourceUrl.from(resource),
-  coaz: decider,
+  decider,
   // A client sees the tools before the login. Each call is still checked.
   visibleToEveryone: true,
 });
@@ -110,7 +104,7 @@ const gate = new ZitadelMcpGate(auth, createMcpHandler(createServer), {
 const handle = toNodeHandler((request) => {
   const { pathname } = new URL(request.url);
   return pathname === "/mcp" || pathname.startsWith("/.well-known/")
-    ? gate.fetch(request)
+    ? mcp.fetch(request)
     : Promise.resolve(new Response(null, { status: 404 }));
 });
 createHttpServer(handle).listen(3002, "localhost", () => console.log(`listening on ${resource}`));

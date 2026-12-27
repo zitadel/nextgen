@@ -1,5 +1,5 @@
 // Command mcp is a to-do list as an MCP server. The login server says who calls,
-// the gate of the library asks OpenFGA through AuthZEN what the caller may do.
+// the endpoint of the library asks OpenFGA through AuthZEN what the caller may do.
 package main
 
 import (
@@ -18,7 +18,7 @@ import (
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/authzen"
 	"go.zitadel.com/auth/config"
-	mcpauth "go.zitadel.com/auth/mcp"
+	"go.zitadel.com/auth/policy"
 )
 
 // The address is the same for the demo server of every language.
@@ -52,7 +52,7 @@ func text(s string) *mcp.CallToolResult {
 }
 
 func whoami(_ context.Context, req *mcp.CallToolRequest, _ nothing) (*mcp.CallToolResult, any, error) {
-	caller, _ := mcpauth.CallerFrom(req)
+	caller, _ := policy.CallerFrom(req)
 	return text(string(caller.ID())), nil, nil
 }
 
@@ -81,7 +81,7 @@ func (t *todos) add(_ context.Context, _ *mcp.CallToolRequest, in addition) (*mc
 }
 
 // delete removes a to-do of the list that the caller was allowed to change. The
-// gate only checked the list, so a to-do of another list must not be found.
+// The endpoint only checked the list, so a to-do of another list must not be found.
 func (t *todos) delete(_ context.Context, _ *mcp.CallToolRequest, in removal) (*mcp.CallToolResult, any, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -95,10 +95,10 @@ func (t *todos) delete(_ context.Context, _ *mcp.CallToolRequest, in removal) (*
 
 // onList asks whether the caller has the permission on the list of the call.
 func onList(action string) mcp.Meta {
-	return mcpauth.Coaz(mcpauth.ZitadelCoazEvaluation{
+	return policy.Create(policy.ZitadelPolicy{Coaz: []policy.ZitadelCoazEvaluation{{
 		Action:   action,
-		Resource: mcpauth.ZitadelCoazResource{Type: "list", ID: "$params.arguments.listId"},
-	})
+		Resource: policy.ZitadelCoazResource{Type: "list", ID: "$params.arguments.listId"},
+	}}})
 }
 
 func newServer() *mcp.Server {
@@ -110,7 +110,7 @@ func newServer() *mcp.Server {
 	mcp.AddTool(server, &mcp.Tool{Name: "whoami", Description: "Says who you are."}, whoami)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "list_todos", Description: "Lists the to-dos of all lists.",
-		Meta: mcpauth.Rule(mcpauth.ZitadelAccess{Scopes: []string{"todos:read"}}),
+		Meta: policy.Create(policy.ZitadelPolicy{Scopes: []string{"todos:read"}}),
 	}, store.list)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "add_todo", Description: "Adds a to-do. Editors of the list can do this.",
@@ -144,14 +144,14 @@ func run() error {
 		return err
 	}
 	server := newServer()
-	gate, err := mcpauth.Serve(a, func(*http.Request) *mcp.Server { return server },
-		mcpauth.WithResourceURL(resource), mcpauth.WithCoaz(decider))
+	mcpEndpoint, err := policy.Serve(a, func(*http.Request) *mcp.Server { return server },
+		policy.WithResourceURL(resource), policy.WithDecider(decider))
 	if err != nil {
 		return err
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", gate)
-	mux.Handle("/.well-known/", gate)
+	mux.Handle("/mcp", mcpEndpoint)
+	mux.Handle("/.well-known/", mcpEndpoint)
 	web := &http.Server{Addr: address, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	log.Printf("listening on %s", resource)
 	return web.ListenAndServe()

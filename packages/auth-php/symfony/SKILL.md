@@ -43,7 +43,7 @@ security:
 #[IsGranted('zitadel.mfa')]              // a stronger login
 ```
 
-For an API, add an entry under `zitadel.resources`, use `zitadel.authenticator.<name>` on a stateless firewall, and add `access_control: [{ path: ^/api/, roles: IS_AUTHENTICATED_FULLY }]`. Without that rule, a request without a token reaches the controller. For an MCP server, inject `ZitadelMcpGateFactory`.
+For an API, add an entry under `zitadel.resources`, use `zitadel.authenticator.<name>` on a stateless firewall, and add `access_control: [{ path: ^/api/, roles: IS_AUTHENTICATED_FULLY }]`. Without that rule, a request without a token reaches the controller. For an MCP server, inject `ZitadelMcpEndpointFactory`.
 
 ## More
 

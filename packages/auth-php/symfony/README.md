@@ -199,7 +199,7 @@ Set `webhook.decrypter` to the ID of a `ZitadelDecrypterInterface` service for e
 
 To secure an MCP server (scopes, visibility, policies and a checklist), read the [guide](https://github.com/zitadel/nextgen/blob/main/packages/auth-php/docs/mcp.md).
 
-Install `mcp/sdk`, and inject `ZitadelMcpGateFactory`. `create()` returns the PSR-15 middleware for the transport of the server. The gate answers 403 to a browser page of another origin. Name further origins of browser clients:
+Install `mcp/sdk`, and inject `ZitadelMcpEndpointFactory`. `create()` returns the PSR-15 middleware for the transport of the server. The endpoint answers 403 to a browser page of another origin. Name further origins of browser clients:
 
 ```yaml
 zitadel:

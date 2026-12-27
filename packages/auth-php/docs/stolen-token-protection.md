@@ -59,7 +59,7 @@ function boundApi(ZitadelAuth $auth, ClockInterface $clock, ZitadelCacheInterfac
 }
 ```
 
-The same checker works with `$auth->guards->reject(address: ..., proofs: ...)`, and with the `proofs` of a `ZitadelMcpGate`.
+The same checker works with `$auth->guards->reject(address: ..., proofs: ...)`, and with the `proofs` of a `ZitadelMcpEndpoint`.
 
 Check the proof of a request only one time. In `all()`, put one guard that checks proofs first. Add guards that read the caller, such as a role or a step-up guard, after it. A second guard that checks proofs refuses the request, because the proof was used.
 

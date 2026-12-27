@@ -13,12 +13,12 @@ The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server lo
 
 ## How it is secured
 
-- `mcpauth.Serve` checks every token. A call without one gets 401 with the address of the metadata.
-- `list_todos` has a scope rule. A token without the scope gets 403 `insufficient_scope`.
+- `policy.Serve` checks every token. A call without one gets 401 with the address of the metadata.
+- `list_todos` has a scope policy. A token without the scope gets 403 `insufficient_scope`.
 - `add_todo` and `delete_todo` have a COAZ mapping. A denied call gets the JSON-RPC error -32001.
 
 The page [docs/mcp.md](../../docs/mcp.md) explains each step and has `curl` commands for this server. `make check` runs the whole story without a browser.
 
 ## The list of a call
 
-The gate asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.
+The endpoint asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.

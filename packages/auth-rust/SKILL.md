@@ -142,14 +142,14 @@ use rmcp::transport::streamable_http_server::session::local::LocalSessionManager
 use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
 use zitadel_auth::auth::ZitadelAuth;
-use zitadel_auth::mcp::{ZitadelAccess, ZitadelMcpGate, ZitadelMcpServer, rule};
+use zitadel_auth::policy::{self, ZitadelMcpServer};
 
 #[derive(Clone)]
 struct Todos;
 
 #[tool_router]
 impl Todos {
-    #[tool(description = "Deletes a task", meta = rule(ZitadelAccess::new().roles(["admin"])))]
+    #[tool(description = "Deletes a task", meta = policy::roles(["admin"]))]
     #[allow(clippy::unused_self)]
     fn delete(&self) -> String {
         "deleted".to_owned()
@@ -160,23 +160,23 @@ impl Todos {
 impl ServerHandler for Todos {}
 
 fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
-    let gate = ZitadelMcpGate::builder(auth)
+    let endpoint = policy::mcp(auth)
         .resource_url("https://mcp.example.com/mcp".parse()?)
         .tools(Todos::tool_router())
         .build()?;
     // The factory gets the request. A session keeps its server and the rules of that server.
-    let service = gate.serve(
+    let service = endpoint.serve(
         |_| Ok(ZitadelMcpServer::new(Todos)),
         Arc::new(LocalSessionManager::default()),
         StreamableHttpServerConfig::default(),
     );
     Ok(Router::new()
-        .route_service("/.well-known/oauth-protected-resource/mcp", gate.metadata())
+        .route_service("/.well-known/oauth-protected-resource/mcp", endpoint.metadata())
         .route_service("/mcp", service))
 }
 ```
 
-A tool without a rule needs a token to call, and a list without a token shows it. A page of another origin gets 403 unless it is in `allowed_origins`. A list shows a caller only what that caller can use, unless the gate or a rule sets `visible_to_everyone`, which allows no call. The first token claims a session that was opened without one. The factory returns a `ZitadelMcpServer`, which holds the server with the rules of its prompts and resources. A resource address that is not a key of `resource_rules` must be in normal form. `.tools(router)` lists the rules of the tools in the metadata. A tool reads the caller with `mcp::caller(&parts)`. A program connects to other MCP servers with `ZitadelMcpClient`, and on `LoginRequired` it sends the user to the login address.
+A tool without a rule needs a token to call, and a list without a token shows it. A page of another origin gets 403 unless it is in `allowed_origins`. A list shows a caller only what that caller can use, unless the endpoint or a rule sets `visible_to_everyone`, which allows no call. The first token claims a session that was opened without one. The factory returns a `ZitadelMcpServer`, which holds the server with the rules of its prompts and resources. A resource address that is not a key of `resource_rules` must be in normal form. `.tools(router)` lists the rules of the tools in the metadata. A tool reads the caller with `policy::caller(&parts)`. A program connects to other MCP servers with `client::ZitadelMcpClient`, and on `LoginRequired` it sends the user to the login address.
 
 ## Sessions and logout
 

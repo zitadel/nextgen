@@ -136,20 +136,20 @@ function api(ZitadelAuth $auth, ServerRequestInterface $request, RequestHandlerI
 
 ## Protect an MCP server
 
-`ZitadelMcpGate` is PSR-15 middleware in front of the server of `mcp/sdk`. It checks every token and applies the rule in the `_meta` of each tool, prompt and resource. `metadata()` serves the RFC 9728 document. The [guide to secure an MCP server](docs/mcp.md) covers scopes, tool visibility, policies, bound tokens, sessions and a production checklist. It also covers the MCP client. [examples/mcp](examples/mcp/README.md) is a server that you can run.
+`ZitadelMcpEndpoint` is PSR-15 middleware in front of the server of `mcp/sdk`. It checks every token and applies the rule in the `_meta` of each tool, prompt and resource. `metadata()` serves the RFC 9728 document. The [guide to secure an MCP server](docs/mcp.md) covers scopes, tool visibility, policies, bound tokens, sessions and a production checklist. It also covers the MCP client. [examples/mcp](examples/mcp/README.md) is a server that you can run.
 
 ```php
 use Mcp\Server\Capability\Registry;
+use Zitadel\Auth\Policy;
 use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
-use Zitadel\Auth\Mcp\ZitadelAccess;
-use Zitadel\Auth\Mcp\ZitadelMcpGate;
+use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
 use Zitadel\Auth\ZitadelAuth;
 
-/** Give the gate and the MCP server the same registry. */
-function gate(ZitadelAuth $auth, Registry $registry): ZitadelMcpGate
+/** Give the endpoint and the MCP server the same registry. */
+function endpoint(ZitadelAuth $auth, Registry $registry): ZitadelMcpEndpoint
 {
-    return new ZitadelMcpGate(
+    return new ZitadelMcpEndpoint(
         $auth,
         $registry,
         new ZitadelResourceUrl('https://mcp.example.com/mcp'),
@@ -164,11 +164,11 @@ function gate(ZitadelAuth $auth, Registry $registry): ZitadelMcpGate
  */
 function deleteRule(): array
 {
-    return ZitadelAccess::meta(scopes: ['todos:delete']);
+    return Policy\scopes('todos:delete');
 }
 ```
 
-The gate lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`, and refuses an entry with a COAZ mapping when it has no decision point. A role rule needs an active team in the token. See [docs/mcp.md](docs/mcp.md).
+The endpoint lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`, and refuses an entry with a COAZ mapping when it has no decider. A role rule needs an active team in the token. See [docs/mcp.md](docs/mcp.md).
 
 ## Sessions and logout
 

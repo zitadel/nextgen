@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Zitadel\Auth\Testkit;
 
 use PHPUnit\Framework\TestCase;
-use Zitadel\Auth\Mcp\ZitadelRegistrationInterface;
+use Zitadel\Auth\Client\ZitadelRegistrationInterface;
 use Zitadel\Auth\Metadata\ZitadelServerMetadata;
 
 /**

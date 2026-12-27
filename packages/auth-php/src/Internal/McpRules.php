@@ -8,7 +8,7 @@ use Mcp\Schema\PromptArgument;
 use Mcp\Server\Capability\Registry\ResourceReference;
 use Mcp\Server\Capability\Registry\ResourceTemplateReference;
 use Mcp\Server\Capability\RegistryInterface;
-use Zitadel\Auth\Mcp\ZitadelAccess;
+use Zitadel\Auth\Policy\ZitadelPolicy;
 
 /**
  * Finds the `_meta` of the entry that a message names, in the registry of the MCP server.
@@ -42,7 +42,7 @@ final readonly class McpRules
             default => '',
         };
         if ($kind === '') {
-            // A method that the gate does not know, and that names an entry, cannot be resolved.
+            // A method that the endpoint does not know, and that names an entry, cannot be resolved.
             $found = in_array($method, self::PLAIN, true) || str_starts_with($method, 'notifications/')
                 || array_intersect_key($params, ['name' => true, 'uri' => true, 'ref' => true]) === [];
 
@@ -113,8 +113,8 @@ final readonly class McpRules
             }
         }
         foreach ($metas as $meta) {
-            if (isset($meta[ZitadelAccess::KEY])) {
-                array_push($scopes, ...ZitadelAccess::fromMeta($meta[ZitadelAccess::KEY])->scopes);
+            if (isset($meta[ZitadelPolicy::KEY])) {
+                array_push($scopes, ...ZitadelPolicy::fromMeta($meta[ZitadelPolicy::KEY])->scopes);
             }
         }
 
@@ -123,7 +123,7 @@ final readonly class McpRules
 
     /**
      * The resource or template that the server serves for the address: it is asked itself, so
-     * that the gate and the server cannot choose differently. A template gets no address that a
+     * that the endpoint and the server cannot choose differently. A template gets no address that a
      * handler can read as another one: else it can reach a protected resource under its own rule.
      *
      * @return array{found: bool, meta: array<array-key, mixed>, kind: string}|null

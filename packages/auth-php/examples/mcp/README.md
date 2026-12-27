@@ -13,7 +13,7 @@ The to-do demo as an MCP server at http://localhost:3002/mcp. The mock server lo
 
 The demo sets `visibleToEveryone`, so a client sees the four tools before it logs in; a call still needs a login.
 
-The gate asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.
+The endpoint asks about the list that the call names. The tool `delete_todo` then looks for the to-do in that list only. Without this check, the owner of one list can delete a to-do of another list.
 
 The to-dos are in a file in the temporary folder, because PHP forgets everything between two requests. Each new server process starts with the start data.
 
@@ -21,9 +21,9 @@ The to-dos are in a file in the temporary folder, because PHP forgets everything
 
 All of it is in `public/index.php`.
 
-- `ZitadelMcpGate` checks the token of every call and serves the discovery document at `/.well-known/oauth-protected-resource/mcp`.
-- `list_todos` needs the scope `todos:read`, set with `ZitadelAccess::meta`.
-- `add_todo` and `delete_todo` ask OpenFGA through AuthZEN about the list in the arguments, set with `ZitadelCoaz`.
+- `ZitadelMcpEndpoint` checks the token of every call and serves the discovery document at `/.well-known/oauth-protected-resource/mcp`.
+- `list_todos` needs the scope `todos:read`, set with `scopes()`.
+- `add_todo` and `delete_todo` ask OpenFGA through AuthZEN about the list in the arguments, set with `coaz()`.
 - The sessions and the cache are in files, because PHP keeps no memory between two requests.
 
 The [guide](../../docs/mcp.md) explains each part.

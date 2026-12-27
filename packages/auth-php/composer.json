@@ -21,7 +21,7 @@
     "phpunit/phpunit": "Needed for the contract classes in Zitadel\\Auth\\Testkit",
     "ext-pdo": "Needed for ZitadelPdoCache",
     "ext-redis": "Needed for ZitadelRedisCache",
-    "mcp/sdk": "Needed for the Mcp classes, to protect an MCP server"
+    "mcp/sdk": "Needed for the MCP classes, to secure an MCP server"
   },
   "conflict": {
     "mcp/sdk": "<0.10 || >=0.11"
@@ -46,7 +46,8 @@
   "autoload": {
     "psr-4": {
       "Zitadel\\Auth\\": "src/"
-    }
+    },
+    "files": ["src/Policy/functions.php"]
   },
   "autoload-dev": {
     "psr-4": {

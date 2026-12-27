@@ -1,4 +1,4 @@
-//! A client and a gate that talk over a real socket, with a login server in memory.
+//! A client and an endpoint that talk over a real socket, with a login server in memory.
 
 use std::sync::Arc;
 
@@ -16,11 +16,10 @@ use rmcp::transport::streamable_http_server::StreamableHttpServerConfig;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt as _};
 use zitadel_auth::auth::ZitadelAuth;
+use zitadel_auth::client::ZitadelMcpClient;
 use zitadel_auth::config::ZitadelAuthConfig;
 use zitadel_auth::failure::ZitadelAuthError;
-use zitadel_auth::mcp::{
-    ZitadelAccess, ZitadelMcpClient, ZitadelMcpGate, ZitadelMcpServer, caller, rule,
-};
+use zitadel_auth::policy::{ZitadelMcpEndpoint, ZitadelMcpServer, ZitadelPolicy, caller, create};
 use zitadel_auth::port::{ZitadelHttpClient, ZitadelReqwestClient};
 use zitadel_auth::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock};
 
@@ -55,7 +54,7 @@ impl Todos {
         let schema = serde_json::Map::from_iter([("type".to_owned(), "object".into())]);
         let mut tool = Tool::new(name, name, schema);
         if name == "delete" {
-            tool.meta = Some(rule(ZitadelAccess::new().scopes(["todos:delete"])));
+            tool.meta = Some(create(ZitadelPolicy::new().scopes(["todos:delete"])));
         }
         tool
     }
@@ -132,18 +131,21 @@ async fn a_client_logs_in_and_calls_a_tool_behind_the_gate() {
         .clock(clock.clone())
         .build()
         .unwrap();
-    let gate = ZitadelMcpGate::builder(&auth)
+    let endpoint = ZitadelMcpEndpoint::builder(&auth)
         .resource_url(address.parse().unwrap())
         .build()
         .unwrap();
     let config = StreamableHttpServerConfig::default();
-    let service = gate.serve(
+    let service = endpoint.serve(
         |_| Ok(ZitadelMcpServer::new(Todos)),
         Arc::new(LocalSessionManager::default()),
         config,
     );
     let app = Router::new()
-        .route_service("/.well-known/oauth-protected-resource/mcp", gate.metadata())
+        .route_service(
+            "/.well-known/oauth-protected-resource/mcp",
+            endpoint.metadata(),
+        )
         .route_service("/mcp", service);
     tokio::spawn(async move { axum::serve(listener, app).await });
 

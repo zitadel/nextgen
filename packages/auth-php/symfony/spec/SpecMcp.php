@@ -12,19 +12,19 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Zitadel\Auth\Identifier\ZitadelAudience;
-use Zitadel\Auth\Mcp\ZitadelMcpGate;
-use Zitadel\Auth\Symfony\Mcp\ZitadelMcpGateFactory;
+use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
+use Zitadel\Auth\Symfony\Mcp\ZitadelMcpEndpointFactory;
 use Zitadel\Auth\Symfony\ZitadelRequestAdapter;
 
-/** An MCP server of an application, behind the gate. */
+/** An MCP server of an application, behind the endpoint. */
 final class SpecMcp
 {
     private readonly Registry $registry;
 
-    private ?ZitadelMcpGate $gate = null;
+    private ?ZitadelMcpEndpoint $endpoint = null;
 
     public function __construct(
-        private readonly ZitadelMcpGateFactory $gates,
+        private readonly ZitadelMcpEndpointFactory $endpoints,
         private readonly ZitadelRequestAdapter $adapter,
     ) {
         $this->registry = new Registry();
@@ -42,7 +42,7 @@ final class SpecMcp
             $this->adapter->toPsrWithBody($request),
             $factory,
             $factory,
-            middleware: [$this->gate()],
+            middleware: [$this->endpoint()],
         );
 
         return $this->adapter->toSymfony($server->run($transport));
@@ -50,7 +50,7 @@ final class SpecMcp
 
     public function metadata(Request $request): Response
     {
-        return $this->adapter->toSymfony($this->gate()->metadata()->handle($this->adapter->toPsr($request)));
+        return $this->adapter->toSymfony($this->endpoint()->metadata()->handle($this->adapter->toPsr($request)));
     }
 
     /** @param array<string, mixed> $params */
@@ -71,8 +71,8 @@ final class SpecMcp
         ));
     }
 
-    private function gate(): ZitadelMcpGate
+    private function endpoint(): ZitadelMcpEndpoint
     {
-        return $this->gate ??= $this->gates->create($this->registry, 'http://localhost/mcp', audiences: [new ZitadelAudience('test-client')]);
+        return $this->endpoint ??= $this->endpoints->create($this->registry, 'http://localhost/mcp', audiences: [new ZitadelAudience('test-client')]);
     }
 }

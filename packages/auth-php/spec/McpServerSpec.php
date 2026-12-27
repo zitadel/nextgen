@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Nyholm\Psr7\ServerRequest;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
-use Zitadel\Auth\Mcp\ZitadelAccess;
+use Zitadel\Auth\Policy\ZitadelPolicy;
 use Zitadel\Auth\Spec\SpecFixture;
 use Zitadel\Auth\Spec\SpecMcpServer;
 use Zitadel\Auth\Spec\SpecRouter;
@@ -17,8 +17,8 @@ function zitadelMcp(string $issuer = 'mcp'): array
 
     return [$app, new SpecMcpServer($app, [
         'echo' => null,
-        'delete' => new ZitadelAccess(scopes: ['files:delete']),
-        'admin' => new ZitadelAccess(roles: ['owner']),
+        'delete' => new ZitadelPolicy(scopes: ['files:delete']),
+        'admin' => new ZitadelPolicy(roles: ['owner']),
     ])];
 }
 

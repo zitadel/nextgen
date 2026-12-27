@@ -8,16 +8,16 @@ use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Zitadel\Auth\Client\ZitadelClientDocument;
+use Zitadel\Auth\Client\ZitadelClientInfo;
+use Zitadel\Auth\Client\ZitadelMcpClient;
 use Zitadel\Auth\Failure\ZitadelCallbackInvalidException;
 use Zitadel\Auth\Failure\ZitadelIssuerNotAllowedException;
 use Zitadel\Auth\Failure\ZitadelLoginRequiredException;
 use Zitadel\Auth\Failure\ZitadelServerRefusedException;
 use Zitadel\Auth\Identifier\ZitadelIssuer;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
-use Zitadel\Auth\Mcp\ZitadelAccess;
-use Zitadel\Auth\Mcp\ZitadelClientDocument;
-use Zitadel\Auth\Mcp\ZitadelClientInfo;
-use Zitadel\Auth\Mcp\ZitadelMcpClient;
+use Zitadel\Auth\Policy\ZitadelPolicy;
 use Zitadel\Auth\Spec\SpecFixture;
 use Zitadel\Auth\Spec\SpecMcpServer;
 use Zitadel\Auth\Spec\SpecParts;
@@ -29,7 +29,7 @@ function zitadelRemoteMcp(): array
         'allowedPrivateHosts' => ['127.0.0.1', 'mcp.example.com', 'named.example.com'],
     ]);
 
-    return [$app, new SpecMcpServer($app, ['echo' => null, 'delete' => new ZitadelAccess(scopes: ['files:delete'])])];
+    return [$app, new SpecMcpServer($app, ['echo' => null, 'delete' => new ZitadelPolicy(scopes: ['files:delete'])])];
 }
 
 /** The address of the login that the client asks for. */

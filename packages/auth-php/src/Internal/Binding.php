@@ -15,7 +15,7 @@ use Zitadel\Auth\Proof\ZitadelProofCheckerInterface;
 
 /**
  * Decides how a token was sent and whether that fits the key that it is bound to. The resource
- * guard, the guard of an API and the MCP gate share it.
+ * guard, the guard of an API and the MCP endpoint share it.
  *
  * @internal
  */

@@ -23,7 +23,7 @@ MCP support is part of `zitadel/auth`. In a Laravel or Symfony application, use 
 - Under PHP-FPM give a shared cache, never `ZitadelMemoryCache`.
 - ZITADEL v4: add the project ID to `audiences`, and give the API a client secret, because access tokens are opaque.
 - A `client_id` equal to `sub` or `username` is a machine, so the caller is a service. Otherwise a token with `auth_time`, `acr`, `amr` or `sid`, or with its `client_id` in `aud`, is a person.
-- Do not write your own token checks. Use a guard, a resource or the gate.
+- Do not write your own token checks. Use a guard, a resource or the endpoint.
 - Logout is `POST`.
 
 ## Getting started
@@ -150,16 +150,16 @@ Details: [API protection](docs/api-protection.md), [tokens](docs/tokens.md).
 
 ```php
 use Mcp\Server\Capability\Registry;
+use Zitadel\Auth\Policy;
 use Zitadel\Auth\Identifier\ZitadelAudience;
 use Zitadel\Auth\Identifier\ZitadelResourceUrl;
-use Zitadel\Auth\Mcp\ZitadelAccess;
-use Zitadel\Auth\Mcp\ZitadelMcpGate;
+use Zitadel\Auth\Policy\ZitadelMcpEndpoint;
 use Zitadel\Auth\ZitadelAuth;
 
-/** Give the gate and the MCP server the same registry. */
-function gate(ZitadelAuth $auth, Registry $registry): ZitadelMcpGate
+/** Give the endpoint and the MCP server the same registry. */
+function endpoint(ZitadelAuth $auth, Registry $registry): ZitadelMcpEndpoint
 {
-    return new ZitadelMcpGate(
+    return new ZitadelMcpEndpoint(
         $auth,
         $registry,
         new ZitadelResourceUrl('https://mcp.example.com/mcp'),
@@ -174,13 +174,13 @@ function gate(ZitadelAuth $auth, Registry $registry): ZitadelMcpGate
  */
 function deleteRule(): array
 {
-    return ZitadelAccess::meta(scopes: ['todos:delete']);
+    return Policy\scopes('todos:delete');
 }
 ```
 
 Details and the production checklist: [Secure an MCP server](docs/mcp.md).
 
-The gate lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`, and refuses an entry with a COAZ mapping when it has no decision point. A role rule needs an active team in the token. `ZitadelHttpSignatureChecker` and `ZitadelDPoPChecker` need a `ZitadelReplayGuard` and `ZitadelWebhookVerifier` needs a cache, both shared by all servers.
+The endpoint lets a caller without a token list the entries that need no rule or are public, shows in a list only what the caller can call unless `visibleToEveryone` says otherwise, refuses an `Origin` that is not listed in `origins`, and refuses an entry with a COAZ mapping when it has no decider. A role rule needs an active team in the token. `ZitadelHttpSignatureChecker` and `ZitadelDPoPChecker` need a `ZitadelReplayGuard` and `ZitadelWebhookVerifier` needs a cache, both shared by all servers.
 
 ## Tokens bound to a key
 

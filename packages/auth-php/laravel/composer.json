@@ -21,7 +21,7 @@
     "zitadel/auth": "self.version"
   },
   "suggest": {
-    "mcp/sdk": "Needed for `ZitadelMcpGateFactory`, to protect an MCP server"
+    "mcp/sdk": "Needed for `ZitadelMcpEndpointFactory`, to protect an MCP server"
   },
   "require-dev": {
     "friendsofphp/php-cs-fixer": "^3.89",

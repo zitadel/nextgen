@@ -217,94 +217,6 @@
         "StartWithoutSessionAndForeignReturn"
       ]
     },
-    "mcp": {
-      "card": [
-        "ServerCardAndCatalog"
-      ],
-      "client": [
-        "ConnectLogsInAndCallsTheServer",
-        "ConnectRefusesPrivateAndPlainAddresses",
-        "OnlyPublicAddressesAreDialed",
-        "RenewalAndStepUps",
-        "TheTokenStaysBelowTheServerAddress"
-      ],
-      "coaz": [
-        "AnonymousCallersDoNotSkipThePolicy",
-        "Coaz",
-        "CoazMappingVectors",
-        "CoazVectors",
-        "SubscriptionsFollowTheMappings"
-      ],
-      "filter": [
-        "ADenialDoesNotHideTheEntriesAfterIt",
-        "AFilteredListIsOnePageWithoutACursor",
-        "AListWithoutAPolicyAnswerFails",
-        "AtMost100PagesAreRead",
-        "ListsShowWhatTheCallerCanCall",
-        "SharedMalformedVisibilityIsRefused",
-        "SharedPolicyVisibilityVectors",
-        "SharedVisibilityVectors",
-        "TheFirstRequestsAreFilteredToo",
-        "ThePolicyFiltersLists"
-      ],
-      "gate": [
-        "ACallerWithoutATokenReadsAndEndsItsSession",
-        "AClaimedSessionClosesItsAnonymousStream",
-        "AClientThatLogsInAfterConnectingKeepsItsSession",
-        "ADPoPRuleNeedsAChecker",
-        "AGateWithoutBearerTokens",
-        "AMappingNeedsAPolicyEngine",
-        "AResourceAddressMustBeInNormalForm",
-        "ARoleRuleNeedsAnActiveTeam",
-        "ASessionBelongsToOneCaller",
-        "ASessionKeepsTheRulesOfItsServer",
-        "ASpanCarriesTheReasonOfARefusal",
-        "AStatefulSessionWorksWithTheSDKClient",
-        "ATemplateDoesNotBypassTheRuleOfAResource",
-        "AToolThatNeedsDPoP",
-        "AnEntryOfANewKindIsFoundAfterTheFirstRead",
-        "AnotherSiteIsRefused",
-        "Configuration",
-        "DiscoveryDocumentsAndHosts",
-        "Gate",
-        "MCPVectors",
-        "SessionsWithoutATokenAreBounded",
-        "SharedAddressVectors",
-        "SharedNoAnonymousListingVectors",
-        "SharedSessionVectors",
-        "SharedURIVectors",
-        "SubscriptionsAndCallersWithoutAToken",
-        "TheChallengeNamesTheScopes",
-        "TheNamedEntryIsTheOneThatIsChecked",
-        "TheRulesAreReadOnceAndAgainAfterAChange"
-      ],
-      "message": [
-        "Parse",
-        "ParseAgreesWithTheServer"
-      ],
-      "question": [
-        "AskURL"
-      ],
-      "registration": [
-        "ClientDocument"
-      ],
-      "rule": [
-        "ParseRule",
-        "RuleWritesTheProof",
-        "RuleWritesTheVisibility"
-      ],
-      "store": [
-        "MemoryTokenStore"
-      ]
-    },
-    "mcp/testkit": {
-      "registration_contract": [
-        "FixedRegistration"
-      ],
-      "token_store_contract": [
-        "MemoryTokenStore"
-      ]
-    },
     "metadata": {
       "metadata": [
         "AServerThatIsDownIsNotARefusal",
@@ -498,6 +410,98 @@
         "Verify",
         "WebhookVectors"
       ]
+    },
+    "policy": {
+      "card": [
+        "ServerCardAndCatalog"
+      ],
+      "coaz": [
+        "AnonymousCallersDoNotSkipThePolicy",
+        "Coaz",
+        "CoazMappingVectors",
+        "CoazVectors",
+        "SubscriptionsFollowTheMappings"
+      ],
+      "filter": [
+        "ADenialDoesNotHideTheEntriesAfterIt",
+        "AFilteredListIsOnePageWithoutACursor",
+        "AListWithoutAPolicyAnswerFails",
+        "AtMost100PagesAreRead",
+        "ListsShowWhatTheCallerCanCall",
+        "SharedMalformedVisibilityIsRefused",
+        "SharedPolicyVisibilityVectors",
+        "SharedVisibilityVectors",
+        "TheFirstRequestsAreFilteredToo",
+        "ThePolicyFiltersLists"
+      ],
+      "endpoint": [
+        "ACallerWithoutATokenReadsAndEndsItsSession",
+        "AClaimedSessionClosesItsAnonymousStream",
+        "AClientThatLogsInAfterConnectingKeepsItsSession",
+        "ADPoPRuleNeedsAChecker",
+        "AGateWithoutBearerTokens",
+        "AMappingNeedsAPolicyEngine",
+        "AResourceAddressMustBeInNormalForm",
+        "ARoleRuleNeedsAnActiveTeam",
+        "ASessionBelongsToOneCaller",
+        "ASessionKeepsTheRulesOfItsServer",
+        "ASpanCarriesTheReasonOfARefusal",
+        "AStatefulSessionWorksWithTheSDKClient",
+        "ATemplateDoesNotBypassTheRuleOfAResource",
+        "AToolThatNeedsDPoP",
+        "AnEntryOfANewKindIsFoundAfterTheFirstRead",
+        "AnotherSiteIsRefused",
+        "Configuration",
+        "DiscoveryDocumentsAndHosts",
+        "Gate",
+        "MCPVectors",
+        "SessionsWithoutATokenAreBounded",
+        "SharedAddressVectors",
+        "SharedNoAnonymousListingVectors",
+        "SharedSessionVectors",
+        "SharedURIVectors",
+        "SubscriptionsAndCallersWithoutAToken",
+        "TheChallengeNamesTheScopes",
+        "TheNamedEntryIsTheOneThatIsChecked",
+        "TheRulesAreReadOnceAndAgainAfterAChange",
+        "DecisionOptions"
+      ],
+      "message": [
+        "Parse",
+        "ParseAgreesWithTheServer"
+      ],
+      "question": [
+        "AskURL"
+      ],
+      "policy": [
+        "ParseRule",
+        "RuleWritesTheProof",
+        "RuleWritesTheVisibility",
+        "PolicyVectors"
+      ]
+    },
+    "client": {
+      "client": [
+        "ConnectLogsInAndCallsTheServer",
+        "ConnectRefusesPrivateAndPlainAddresses",
+        "OnlyPublicAddressesAreDialed",
+        "RenewalAndStepUps",
+        "TheTokenStaysBelowTheServerAddress"
+      ],
+      "registration": [
+        "ClientDocument"
+      ],
+      "store": [
+        "MemoryTokenStore"
+      ]
+    },
+    "client/testkit": {
+      "registration_contract": [
+        "FixedRegistration"
+      ],
+      "token_store_contract": [
+        "MemoryTokenStore"
+      ]
     }
   },
   "checked": [
@@ -552,10 +556,10 @@
   },
   "missingModules": {
     "rust": {
-      "mcp/testkit": "Rust has the MCP contracts in testkit."
+      "client/testkit": "Rust has the MCP contracts in testkit."
     },
     "php": {
-      "mcp/testkit": "PHP has the MCP contracts in Testkit."
+      "client/testkit": "PHP has the MCP contracts in Testkit."
     }
   },
   "testExceptions": {
@@ -570,8 +574,8 @@
     },
     "php": {
       "auth/auth#DecoratorRunsAfterAllOptions": "PHP has no decorator: every part is a named argument of ZitadelAuthOptions.",
-      "mcp/gate#AClaimedSessionClosesItsAnonymousStream": "The PHP MCP SDK has no standalone stream: StreamableHttpTransport answers GET with 405, so a claimed session has no anonymous stream to close.",
-      "testkit/issuer#TheFakeLoginRedirectsOnlyToSafeAddresses": "The fake issuer of PHP serves no authorization address, so it redirects nowhere."
+      "testkit/issuer#TheFakeLoginRedirectsOnlyToSafeAddresses": "The fake issuer of PHP serves no authorization address, so it redirects nowhere.",
+      "policy/endpoint#AClaimedSessionClosesItsAnonymousStream": "The PHP MCP SDK has no standalone stream: StreamableHttpTransport answers GET with 405, so a claimed session has no anonymous stream to close."
     }
   }
 }

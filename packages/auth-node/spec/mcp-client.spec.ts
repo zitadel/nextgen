@@ -1,6 +1,6 @@
 import { ZitadelResourceUrl } from "../src/identifier/identifier.ts";
-import { ZitadelMcpClient } from "../src/mcp/client.ts";
-import { ZitadelMcpGate } from "../src/mcp/gate.ts";
+import { ZitadelMcpClient } from "../src/client/client.ts";
+import { ZitadelMcpEndpoint } from "../src/policy/endpoint.ts";
 import { api, application } from "./fixture.ts";
 
 describe("a client of an MCP server", () => {
@@ -14,18 +14,18 @@ describe("a client of an MCP server", () => {
 
   it("logs in and reaches a protected server", async () => {
     const url = api;
-    let gate: ZitadelMcpGate | undefined;
+    let endpoint: ZitadelMcpEndpoint | undefined;
     await using app = await application("zitadel", {
       allowedPrivateHosts: ["orders.example.com", "localhost", "127.0.0.1"],
       // The MCP server has no network address: its requests stay in this process.
       fetch: async (input, init) => {
         const request = new Request(input, init);
         return new URL(request.url).host === "orders.example.com"
-          ? (gate as ZitadelMcpGate).fetch(request)
+          ? (endpoint as ZitadelMcpEndpoint).fetch(request)
           : fetch(request);
       },
     });
-    gate = new ZitadelMcpGate(
+    endpoint = new ZitadelMcpEndpoint(
       app.auth,
       { fetch: async () => new Response("reached") },
       { resourceUrl: ZitadelResourceUrl.from(url) },

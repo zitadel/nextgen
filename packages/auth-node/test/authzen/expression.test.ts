@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { coaz, coazQuestions, fillCoaz } from "../../src/authzen/authzen.ts";
+import { coazQuestions, fillCoaz } from "../../src/policy/coaz.ts";
+import { create } from "../../src/policy/policy.ts";
 import { celSubset } from "../../src/authzen/expression.ts";
 
 const input = { token: { sub: "u" }, params: { arguments: { id: "7", list: [1] } } };
@@ -47,7 +48,7 @@ describe("CELSubset", () => {
   });
 
   it("builds the meta key and fills the question", () => {
-    expect(coaz({ evaluation })).toHaveProperty(["net.openid.authzen/coaz-mcp"]);
+    expect(create({ coaz: [evaluation] })).toHaveProperty(["net.openid.authzen/coaz-mcp"]);
     expect(fillCoaz(evaluation, input)).toEqual({
       subject: { type: "identity", id: "u" },
       action: "refund",
@@ -61,7 +62,7 @@ describe("CELSubset", () => {
     { resource: { type: "x", id: "$a.b" } },
     { for_each: "x" },
   ])("refuses the mapping %j", (change) => {
-    expect(() => coaz({ evaluation: { ...evaluation, ...change } as never })).toThrow(
+    expect(() => create({ coaz: [{ ...evaluation, ...change } as never] })).toThrow(
       "config_invalid (coaz)",
     );
   });
