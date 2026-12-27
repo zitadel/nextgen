@@ -79,4 +79,4 @@ The checker refuses a signature that was used before. It keeps used signatures i
 
 A token with a `cnf` claim names the key of its owner. The API accepts such a token only with a checker that compares that key. The signature checker compares the `jkt` value, but only when the API has no DPoP checker. A checker of your own does this when it implements `proof.ZitadelBindingChecker`.
 
-The signature covers a digest of the body. A `POST`, `PUT` or `PATCH` request has one also when the body is empty. The checker refuses a multipart body.
+The signature covers a digest of the body. A `POST`, `PUT` or `PATCH` request has one also when the body is empty. The checker refuses a multipart body. It also refuses a signature that covers one name twice, more than 32 names, or more than 64 KiB of signed data. With `guard.WithProofs` or a resource, the signed authority is the one of the public address of the API.

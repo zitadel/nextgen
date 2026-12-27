@@ -111,8 +111,84 @@ func TestConnectRefusesPrivateAndPlainAddresses(t *testing.T) {
 	}
 }
 
+// asked returns the scopes of the login address.
+func asked(t *testing.T, err error) string {
+	t.Helper()
+	failed, ok := errors.AsType[*auth.ZitadelAuthError](err)
+	if !ok || failed.LoginURL == nil {
+		t.Fatal(err)
+	}
+	return failed.LoginURL.Query().Get("scope")
+}
+
+// A server picks the scopes that it asks for, so it must not pick those of
+// ZITADEL.
+func serverScopes(t *testing.T) {
+	t.Helper()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
+	cfg := issuer.Config()
+	cfg.RedirectURL = "http://localhost:9/callback"
+	const projects = "urn:zitadel:iam:org:project:id:zitadel:aud"
+	var address string
+	var stepUp bool
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/.well-known/oauth-protected-resource"):
+			_, _ = fmt.Fprintf(w, `{"resource":%q,"authorization_servers":[%q],"scopes_supported":["read","x %s","URN:Zitadel:iam:user","team:other","idp:evil"]}`,
+				address, cfg.Issuer, projects)
+		case stepUp && r.Header.Get("Authorization") != "":
+			w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="more `+projects+`"`)
+			w.WriteHeader(403)
+		case r.Header.Get("Authorization") == "":
+			w.WriteHeader(401)
+		}
+	}))
+	t.Cleanup(web.Close)
+	address = web.URL + "/mcp"
+	a, err := auth.New(cfg, local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		options       []mcpauth.ZitadelClientOption
+		first, second string
+	}{
+		"by default": {nil, "read x", "more read x"},
+		"the app's list": {[]mcpauth.ZitadelClientOption{mcpauth.WithServerScopes("read", projects)},
+			"read " + projects, "read " + projects},
+		"none":             {[]mcpauth.ZitadelClientOption{mcpauth.WithServerScopes()}, "", ""},
+		"the app asks too": {[]mcpauth.ZitadelClientOption{mcpauth.WithLoginScopes(projects)}, "read " + projects + " x", "more read " + projects + " x"},
+	} {
+		client, err := mcpauth.NewClient(a, c.options...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stepUp = false
+		_, err = client.Connect(t.Context(), address, "u")
+		if got := asked(t, err); got != c.first {
+			t.Error(name, got)
+		}
+		if _, err := client.Finish(follow(t, err), "u"); err != nil {
+			t.Fatal(name, err)
+		}
+		stepUp = true
+		connected, err := client.Connect(t.Context(), address, "u")
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		res, err := connected.Get(address)
+		if err == nil {
+			_ = res.Body.Close()
+		}
+		if got := asked(t, errors.Unwrap(err)); got != c.second {
+			t.Error(name, "step-up", got)
+		}
+	}
+}
+
 func TestRenewalAndStepUps(t *testing.T) {
 	t.Parallel()
+	t.Run("a server cannot ask for reserved scopes", serverScopes)
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
 	cfg := issuer.Config()
 	cfg.RedirectURL = "http://localhost:9/callback"

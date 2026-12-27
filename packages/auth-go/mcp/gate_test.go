@@ -404,6 +404,27 @@ func TestMCPVectors(t *testing.T) {
 
 func TestTheRulesAreReadOnceAndAgainAfterAChange(t *testing.T) {
 	t.Parallel()
+	t.Run("unknown names do not read the lists each time", func(t *testing.T) {
+		var lists atomic.Int32
+		w := serveRules(t, map[string]mcp.Meta{"plain": nil}, func(s *mcp.Server) {
+			s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+				return func(ctx context.Context, method string, r mcp.Request) (mcp.Result, error) {
+					if method == "tools/list" {
+						lists.Add(1)
+					}
+					return next(ctx, method, r)
+				}
+			})
+		})
+		start := time.Now()
+		for range 20 {
+			w.send(t, "", call("nope", ""))
+		}
+		// One read at first, and one more for each interval.
+		if got, most := lists.Load(), 2+int32(time.Since(start)/time.Second); got > most {
+			t.Error("lists", got)
+		}
+	})
 	var reads atomic.Int32
 	var server *mcp.Server
 	w := serveRules(t, map[string]mcp.Meta{"plain": nil}, func(s *mcp.Server) {
@@ -526,6 +547,13 @@ func (p *recording) Evaluate(_ context.Context, questions []authzen.ZitadelEvalu
 // Without an engine the server has no mappings, which need one.
 func guarded(t *testing.T, stateless bool, engine mcpauth.ZitadelCoazEvaluator, opts ...mcpauth.ZitadelGateOption) world {
 	t.Helper()
+	w, _ := guardedServer(t, stateless, engine, opts...)
+	return w
+}
+
+// guardedServer is guarded that also gives the server.
+func guardedServer(t *testing.T, stateless bool, engine mcpauth.ZitadelCoazEvaluator, opts ...mcpauth.ZitadelGateOption) (world, *mcp.Server) {
+	t.Helper()
 	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Now()))
 	a, err := auth.New(issuer.Config())
 	if err != nil {
@@ -587,7 +615,7 @@ func guarded(t *testing.T, stateless bool, engine mcpauth.ZitadelCoazEvaluator, 
 	}
 	mux.Handle("/mcp", gate)
 	mux.Handle("/.well-known/", gate)
-	return world{url: web.URL, api: web.URL + "/mcp", issuer: issuer, stateful: !stateless}
+	return world{url: web.URL, api: web.URL + "/mcp", issuer: issuer, stateful: !stateless}, server
 }
 
 func (w world) token(user string, opts ...testkit.ZitadelFakeUserOption) string {
@@ -816,20 +844,45 @@ func TestASessionBelongsToOneCaller(t *testing.T) {
 
 func TestSessionsWithoutATokenAreBounded(t *testing.T) {
 	t.Parallel()
-	w := guarded(t, false, nil)
-	body := initialize
-	status := 0
-	for range 1100 {
-		res, _ := w.send(t, "", body)
-		if status = res.StatusCode; status != 200 {
-			break
+	w, server := guardedServer(t, false, nil)
+	open := func() string {
+		t.Helper()
+		res, out := w.send(t, "", initialize)
+		if res.StatusCode != http.StatusOK {
+			t.Fatal(res.Status, out)
 		}
+		return res.Header.Get("Mcp-Session-Id")
 	}
-	if status != http.StatusTooManyRequests {
-		t.Fatal(status)
+	list := func(session string) int {
+		t.Helper()
+		res, _ := w.do(t, http.MethodPost, "", rpc("tools/list", `{}`), map[string]string{"Mcp-Session-Id": session})
+		return res.StatusCode
 	}
-	if res, out := w.send(t, w.token("alice"), body); res.StatusCode != 200 {
-		t.Error("a caller with a token", res.StatusCode, out)
+	first, second := open(), open()
+	// The second one is now the one that was used longest ago.
+	if list(first) != http.StatusOK {
+		t.Fatal("the first session")
+	}
+	for range 999 {
+		open()
+	}
+	if got := list(second); got != http.StatusNotFound {
+		t.Error("the oldest session", got)
+	}
+	if got := list(first); got != http.StatusOK {
+		t.Error("a session that was used", got)
+	}
+	// The SDK forgets the dropped session too.
+	held := func() (n int) {
+		for range server.Sessions() {
+			n++
+		}
+		return n
+	}
+	for end := time.Now().Add(5 * time.Second); held() > 1000; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("sessions of the SDK", held())
+		}
 	}
 }
 

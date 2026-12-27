@@ -513,10 +513,6 @@ func (g *ZitadelMCPGate) endpoint(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
 		return
 	}
-	if id == "" && !present && r.Method == http.MethodPost && !g.stateless() && g.crowded() {
-		http.Error(w, http.StatusText(http.StatusTooManyRequests), http.StatusTooManyRequests)
-		return
-	}
 	if g.options.coaz != nil && !principal.IsZero() && !g.decide(w, r, principal, checked) {
 		return
 	}
@@ -692,28 +688,72 @@ func (g *ZitadelMCPGate) claim(id string, p dialect.ZitadelPrincipal) bool {
 	return true
 }
 
-// crowded reports that there is no room for one more session without a token.
-// The SDK closes an idle session, so the gate forgets it too.
-func (g *ZitadelMCPGate) crowded() bool {
+// dropped is a session that the gate no longer keeps.
+type dropped struct {
+	id      string
+	session *gateSession
+}
+
+// makeRoom forgets the sessions that the SDK closed as idle and, while there is
+// no room for one more, the one that was used longest ago: among those without
+// a token when anonymous is true, else among all. It needs the lock.
+func (g *ZitadelMCPGate) makeRoom(anonymous bool) []dropped {
+	var out []dropped
+	limit := maxSessions
+	if anonymous {
+		limit = maxAnonymous
+	}
+	for {
+		count, oldest := 0, ""
+		for id, s := range g.sessions {
+			if time.Since(s.seen) > g.idle && g.idle > 0 && s.owner == "" {
+				delete(g.sessions, id)
+				continue
+			}
+			if anonymous && s.owner != "" {
+				continue
+			}
+			count++
+			if oldest == "" || s.seen.Before(g.sessions[oldest].seen) {
+				oldest = id
+			}
+		}
+		if count < limit {
+			return out
+		}
+		out = append(out, dropped{oldest, g.sessions[oldest]})
+		delete(g.sessions, oldest)
+	}
+}
+
+// end closes a dropped session in the SDK too, which would else keep it until
+// it is idle.
+func (g *ZitadelMCPGate) end(d dropped) {
 	g.mu.Lock()
-	defer g.mu.Unlock()
-	open := 0
-	for id, s := range g.sessions {
-		switch {
-		case s.owner != "":
-		case time.Since(s.seen) > g.idle:
-			delete(g.sessions, id)
-		default:
-			open++
+	streams := slices.Collect(maps.Keys(d.session.streams))
+	g.mu.Unlock()
+	for _, stream := range streams {
+		stream.end()
+	}
+	for session := range d.session.server.Sessions() {
+		if session.ID() == d.id {
+			// Close waits for the running calls of the session.
+			go func() { _ = session.Close() }()
 		}
 	}
-	return open >= maxAnonymous
 }
 
 func (g *ZitadelMCPGate) remember(r *http.Request, status int, opened string, server *mcp.Server, p dialect.ZitadelPrincipal) {
 	if g.stateless() || status < http.StatusOK || status >= http.StatusMultipleChoices {
 		return
 	}
+	var out []dropped
+	// This runs after the lock is released, which ending a session needs.
+	defer func() {
+		for _, d := range out {
+			g.end(d)
+		}
+	}()
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if r.Method == http.MethodDelete {
@@ -724,12 +764,10 @@ func (g *ZitadelMCPGate) remember(r *http.Request, status int, opened string, se
 		return
 	}
 	// A dropped session gets 404 and the client opens a new one.
-	for id := range g.sessions {
-		if len(g.sessions) < maxSessions {
-			break
-		}
-		delete(g.sessions, id)
+	if p.IsZero() {
+		out = g.makeRoom(true)
 	}
+	out = append(out, g.makeRoom(false)...)
 	g.sessions[opened] = &gateSession{server: server, owner: owner(p), seen: time.Now()}
 }
 
@@ -783,6 +821,8 @@ type serverLists struct {
 	close   func()
 	read    *entries
 	closed  bool
+	// missed is when an unknown entry last made the lists be read again.
+	missed time.Time
 }
 
 func (g *ZitadelMCPGate) serverLists(server *mcp.Server) *serverLists {
@@ -817,15 +857,21 @@ func (l *serverLists) drop() {
 	l.session, l.close, l.read = nil, nil, nil
 }
 
+// relistInterval limits how often an unknown entry makes the lists be read
+// again, because any caller can name one.
+const relistInterval = time.Second
+
 // use gives the lists to look, and reads them first when there are none, when
-// the server reported a change, or when look finds no entry.
+// the server reported a change, or when look finds no entry and no unknown
+// entry did so shortly before.
 func (l *serverLists) use(ctx context.Context, server *mcp.Server, look func(entries) error) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.read != nil && !l.stale.Load() {
-		if err := look(*l.read); !errors.Is(err, errUnknownEntry) {
+		if err := look(*l.read); !errors.Is(err, errUnknownEntry) || time.Since(l.missed) < relistInterval {
 			return err
 		}
+		l.missed = time.Now()
 		// A new session learns a kind of entry that the server did not have.
 		l.drop()
 	}

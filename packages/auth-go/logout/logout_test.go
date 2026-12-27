@@ -33,7 +33,21 @@ type app struct {
 	logout   *logout.ZitadelLogout
 }
 
-func newApp(t *testing.T, stored bool) app {
+// failing is a session store whose first deletion fails.
+type failing struct {
+	*session.ZitadelMemoryStore
+	failed bool
+}
+
+func (f *failing) DeleteByServerSession(ctx context.Context, id identifier.ZitadelServerSessionID) error {
+	if !f.failed {
+		f.failed = true
+		return errors.New("the store is down")
+	}
+	return f.ZitadelMemoryStore.DeleteByServerSession(ctx, id)
+}
+
+func newApp(t *testing.T, stored bool, wrap ...func(*session.ZitadelMemoryStore) session.ZitadelUserSessionStore) app {
 	t.Helper()
 	clock := testkit.NewFixedClock(time.Unix(1_700_000_000, 0))
 	issuer := testkit.NewFakeIssuer(t, clock)
@@ -51,7 +65,11 @@ func newApp(t *testing.T, stored bool) app {
 		t.Fatal(err)
 	}
 	a := app{issuer: issuer, clock: clock, store: session.NewMemoryStore()}
-	a.sessions, err = session.NewStored(a.store, sealer, cfg.Lifetime, clock.Now, session.Insecure())
+	var store session.ZitadelUserSessionStore = a.store
+	for _, w := range wrap {
+		store = w(a.store)
+	}
+	a.sessions, err = session.NewStored(store, sealer, cfg.Lifetime, clock.Now, session.Insecure())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,6 +211,27 @@ func TestBackChannel(t *testing.T) {
 	if w.Code != http.StatusMethodNotAllowed {
 		t.Fatal(w.Code)
 	}
+	t.Run("a message can come again after a failure of the store", func(t *testing.T) {
+		b := newApp(t, true, func(s *session.ZitadelMemoryStore) session.ZitadelUserSessionStore {
+			return &failing{ZitadelMemoryStore: s}
+		})
+		again, err := b.logout.BackChannel()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.logIn(t)
+		message := b.issuer.LogoutToken("", "sid-ada")
+		for i, want := range []int{http.StatusServiceUnavailable, http.StatusOK, http.StatusBadRequest} {
+			w := httptest.NewRecorder()
+			again.ServeHTTP(w, post(message))
+			if w.Code != want {
+				t.Error(i, w.Code)
+			}
+		}
+		if _, found, _ := b.store.Read(t.Context(), "session-ada"); found {
+			t.Fatal("session kept")
+		}
+	})
 }
 
 func TestBackChannelNeedsAnIndex(t *testing.T) {

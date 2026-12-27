@@ -250,7 +250,8 @@ func (l *ZitadelLogin) accept(ctx context.Context, params url.Values, attempt Zi
 	}
 	// One use for each attempt, also when the cookie is replayed.
 	sum := sha256.Sum256([]byte(attempt.State))
-	added, err := l.parts.Services.Cache.AddIfAbsent(ctx, "zitadel:attempt:"+base64.RawURLEncoding.EncodeToString(sum[:]), attemptLife)
+	key := "zitadel:attempt:" + base64.RawURLEncoding.EncodeToString(sum[:])
+	added, err := l.parts.Services.Cache.AddIfAbsent(ctx, key, attemptLife)
 	if err != nil {
 		return none, nil, failure.StoreUnavailable(err)
 	}
@@ -259,6 +260,15 @@ func (l *ZitadelLogin) accept(ctx context.Context, params url.Values, attempt Zi
 	}
 	set, err := l.parts.Tokens.Send(ctx, grant.ZitadelCodeGrant{Code: params.Get("code"), RedirectURL: redirect, Verifier: attempt.Verifier, Resources: attempt.Resources})
 	if err != nil {
+		// Anybody can start a login and send a code that is refused. Such an
+		// entry must not stay, or they fill the cache of the replay checks. The
+		// cache has no delete, so the entry gets a short life, also when the
+		// client is gone by now.
+		release, cancel := context.WithTimeout(context.WithoutCancel(ctx), l.parts.Services.Timeout)
+		defer cancel()
+		if putErr := l.parts.Services.Cache.Put(release, key, nil, time.Second); putErr != nil {
+			l.parts.Services.Logger.WarnContext(ctx, "a login attempt was not released", "code", failure.CodeOf(putErr))
+		}
 		return none, nil, err
 	}
 	if len(set.Scopes) == 0 {

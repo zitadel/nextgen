@@ -93,6 +93,14 @@ func Public(r *http.Request, address *url.URL) *http.Request {
 	u := *r.URL
 	u.Scheme, u.Host = address.Scheme, address.Host
 	out.URL = &u
+	// A client names no default port in the Host header that it signs.
+	out.Host = address.Host
+	switch address.Scheme {
+	case "https":
+		out.Host = strings.TrimSuffix(out.Host, ":443")
+	case "http":
+		out.Host = strings.TrimSuffix(out.Host, ":80")
+	}
 	return out
 }
 

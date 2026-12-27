@@ -1,11 +1,13 @@
 package guard
 
 import (
+	"context"
 	"errors"
 	"go.zitadel.com/auth/port"
 	"go.zitadel.com/auth/telemetry"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -121,7 +123,21 @@ func sessionResult(p ZitadelGuardParts, r *http.Request) (result ZitadelGuardRes
 	if err != nil {
 		return Refuse(http.StatusUnauthorized, codeOf(err), WithCause(err)), true
 	}
+	if refused, cross := crossSite(r); cross {
+		return refused.WithCookies(cookies...), true
+	}
 	return Proceed(principal, &s).WithCookies(cookies...), true
+}
+
+// crossSite refuses a write that a browser sends for another origin. A browser
+// adds the cookie of a session by itself, so the cookie alone does not show
+// that the application asked. GET, HEAD and OPTIONS pass, and so does a client
+// that is no browser.
+func crossSite(r *http.Request) (ZitadelGuardResult, bool) {
+	if err := http.NewCrossOriginProtection().Check(r); err != nil {
+		return Refuse(http.StatusForbidden, failure.CodePermissionMissing, WithCause(err)), true
+	}
+	return ZitadelGuardResult{}, false
 }
 
 func codeOf(err error) failure.ZitadelErrorCode {
@@ -209,15 +225,24 @@ type ZitadelRejectGuard struct {
 	options  options
 	// address is the public address of the API, or nil without proofs.
 	address *url.URL
+	// tokenOnly is a guard without sessions, also without one that a middleware
+	// put into the context.
+	tokenOnly bool
 }
 
-// NewReject accepts a session, or an access token when an expectation is set.
-// The caller kind service needs an expectation.
+// NewReject accepts an access token when an expectation is set. It takes no
+// session, which NewSessionReject does. The caller kind service needs an
+// expectation.
 func NewReject(verifier dialect.ZitadelTokenVerifier, opts ...ZitadelGuardOption) (*ZitadelRejectGuard, error) {
-	return newReject(ZitadelGuardParts{}, verifier, opts)
+	g, err := newReject(ZitadelGuardParts{}, verifier, opts)
+	if g != nil {
+		g.tokenOnly = true
+	}
+	return g, err
 }
 
-// NewSessionReject is NewReject that also accepts sessions of the parts.
+// NewSessionReject is NewReject that also accepts sessions of the parts. A
+// write with a session must come from the application itself.
 func NewSessionReject(parts ZitadelGuardParts, opts ...ZitadelGuardOption) (*ZitadelRejectGuard, error) {
 	return newReject(parts, parts.Verifier, opts)
 }
@@ -275,7 +300,11 @@ func (g *ZitadelRejectGuard) decide(r *http.Request) ZitadelGuardResult {
 			return g.token(r, scheme, value)
 		}
 	}
-	result, found := sessionResult(g.parts, r)
+	var result ZitadelGuardResult
+	var found bool
+	if !g.tokenOnly {
+		result, found = sessionResult(g.parts, r)
+	}
 	if !found {
 		opts := []ZitadelRefuseOption{}
 		for _, c := range binding.Challenges(failure.ZitadelChallenge{}, "", g.options.proofs) {
@@ -286,17 +315,43 @@ func (g *ZitadelRejectGuard) decide(r *http.Request) ZitadelGuardResult {
 	return g.pass(result)
 }
 
-func (g *ZitadelRejectGuard) token(r *http.Request, scheme, value string) ZitadelGuardResult {
+// again decides about a caller that an earlier guard of All has checked. The
+// expectation and the kinds of this guard apply too.
+func (g *ZitadelRejectGuard) again(r *http.Request, c checkedCaller) ZitadelGuardResult {
+	if g.options.expect != nil {
+		value, scheme, err := binding.Token(r)
+		if err != nil {
+			return g.unauthorized(scheme, "invalid_request", codeOf(err), err, nil)
+		}
+		if scheme != "" {
+			if _, refused, ok := g.verify(r, scheme, value); !ok {
+				return refused
+			}
+		}
+	}
+	return g.pass(Proceed(c.principal, c.session))
+}
+
+func (g *ZitadelRejectGuard) verify(r *http.Request, scheme, value string) (dialect.ZitadelPrincipal, ZitadelGuardResult, bool) {
+	var none dialect.ZitadelPrincipal
 	token, err := credential.NewAccessToken(value)
 	if err != nil {
-		return g.unauthorized(scheme, "invalid_token", codeOf(err), err, nil)
+		return none, g.unauthorized(scheme, "invalid_token", codeOf(err), err, nil), false
 	}
 	principal, err := g.verifier.Verify(r.Context(), token, *g.options.expect)
 	if failure.CodeOf(err) == failure.CodeServerUnavailable || failure.CodeOf(err) == failure.CodeStoreUnavailable {
-		return Refuse(http.StatusServiceUnavailable, codeOf(err), WithCause(err))
+		return none, Refuse(http.StatusServiceUnavailable, codeOf(err), WithCause(err)), false
 	}
 	if err != nil {
-		return g.unauthorized(scheme, "invalid_token", codeOf(err), err, nil)
+		return none, g.unauthorized(scheme, "invalid_token", codeOf(err), err, nil), false
+	}
+	return principal, ZitadelGuardResult{}, true
+}
+
+func (g *ZitadelRejectGuard) token(r *http.Request, scheme, value string) ZitadelGuardResult {
+	principal, refusedToken, ok := g.verify(r, scheme, value)
+	if !ok {
+		return refusedToken
 	}
 	checked := r
 	if g.address != nil {
@@ -321,17 +376,86 @@ func (g *ZitadelRejectGuard) pass(result ZitadelGuardResult) ZitadelGuardResult 
 	return result
 }
 
-// current returns the caller that an outer guard passed, or decides with inner.
+// checkedCaller is the caller that an earlier guard of All has checked. Only
+// All sets it: a principal that a middleware put into the context never
+// replaces a guard.
+type checkedCaller struct {
+	principal dialect.ZitadelPrincipal
+	session   *session.ZitadelUserSession
+	// passed are the guards that authenticated and passed, each with what it
+	// found.
+	passed []passedGuard
+}
+
+type passedGuard struct {
+	guard     ZitadelGuard
+	principal dialect.ZitadelPrincipal
+	session   *session.ZitadelUserSession
+}
+
+type checkedCallerKey struct{}
+
+// authenticating is the guard that finds the caller for g, inside the guards
+// that only check the caller.
+func authenticating(g ZitadelGuard) ZitadelGuard {
+	switch w := g.(type) {
+	case *ZitadelPermissionGuard:
+		return authenticating(w.inner)
+	case *ZitadelAssuranceGuard:
+		return authenticating(w.inner)
+	case *ZitadelActorGuard:
+		return authenticating(w.inner)
+	case *ZitadelAllGuards:
+		return authenticating(w.guards[0])
+	}
+	return g
+}
+
+// same reports the very same guard. A guard of the application that is not a
+// pointer is never the same, because it need not be comparable.
+func same(a, b ZitadelGuard) bool {
+	return a != nil && reflect.TypeOf(a).Kind() == reflect.Pointer && a == b
+}
+
+// current decides with inner, which finds the caller of the request.
 func current(inner ZitadelGuard, r *http.Request) ZitadelGuardResult {
-	if p, ok := PrincipalFrom(r.Context()); ok {
+	c, checked := r.Context().Value(checkedCallerKey{}).(checkedCaller)
+	// The guard that already passed in this All does not authenticate twice,
+	// because a proof works once. Any other guard always runs.
+	for _, p := range c.passed {
+		if same(p.guard, inner) {
+			return Proceed(p.principal, p.session)
+		}
+	}
+	switch g := inner.(type) {
+	case nil:
+		// Without an inner guard the caller comes from the request.
+		if checked {
+			return Proceed(c.principal, c.session)
+		}
+		p, ok := PrincipalFrom(r.Context())
+		if !ok {
+			return Refuse(http.StatusUnauthorized, failure.CodeLoginRequired)
+		}
 		var s *session.ZitadelUserSession
 		if found, ok := session.From(r.Context()); ok {
+			if refused, cross := crossSite(r); cross {
+				return refused
+			}
 			s = &found
 		}
 		return Proceed(p, s)
-	}
-	if inner == nil {
-		return Refuse(http.StatusUnauthorized, failure.CodeLoginRequired)
+	// A login guard only reads the session, which an earlier one did.
+	case *ZitadelLoginGuard:
+		if checked {
+			return Proceed(c.principal, c.session)
+		}
+	// Without proofs a token can be checked again. A guard with proofs checks
+	// them itself.
+	case *ZitadelRejectGuard:
+		if checked && len(g.options.proofs) == 0 && (!g.tokenOnly || c.session == nil) {
+			return g.again(r, c)
+		}
 	}
 	// A built-in inner guard is part of this decision and not a second one.
 	if part, ok := inner.(interface {
@@ -520,6 +644,7 @@ func All(guards ...ZitadelGuard) (*ZitadelAllGuards, error) {
 func (a *ZitadelAllGuards) Decide(r *http.Request) ZitadelGuardResult {
 	var out ZitadelGuardResult
 	out.outcome = proceed
+	checked, _ := r.Context().Value(checkedCallerKey{}).(checkedCaller)
 	for _, g := range a.guards {
 		result := g.Decide(r)
 		if !result.Allowed() {
@@ -533,7 +658,15 @@ func (a *ZitadelAllGuards) Decide(r *http.Request) ZitadelGuardResult {
 		}
 		out.cookies = append(out.cookies, result.cookies...)
 		out = out.WithHeaders(result.header)
-		r = r.WithContext(result.Context(r.Context()))
+		ctx := result.Context(r.Context())
+		if !result.principal.IsZero() {
+			checked.passed = append(slices.Clip(checked.passed), passedGuard{authenticating(g), result.principal, result.session})
+		}
+		if !out.principal.IsZero() {
+			checked.principal, checked.session = out.principal, out.session
+			ctx = context.WithValue(ctx, checkedCallerKey{}, checked)
+		}
+		r = r.WithContext(ctx)
 	}
 	return out
 }

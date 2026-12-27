@@ -11,6 +11,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -100,6 +101,57 @@ func TestSignature(t *testing.T) {
 	if _, err := checker.Check(httptest.NewRequest(http.MethodGet, "/", nil), nil); !errors.Is(err, failure.CodeProofInvalid) {
 		t.Fatal(err)
 	}
+	t.Run("a default port is not signed", func(t *testing.T) {
+		r, _ := http.NewRequest(http.MethodGet, "https://shop.example.com:443/orders", nil)
+		out, err := sender.Prove(r, nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		served := httptest.NewRequest(http.MethodGet, "https://shop.example.com/orders", nil)
+		served.Header = out.Header
+		if _, err := checker.Check(served, nil); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("the covered components are limited", func(t *testing.T) {
+		// Each request carries a valid signature over the components that it
+		// lists, so only the limit can refuse it.
+		many := make([]string, 40)
+		for i := range many {
+			many[i] = "x-" + strconv.Itoa(i)
+		}
+		for name, c := range map[string]struct {
+			extra []string
+			value string
+			ok    bool
+		}{
+			"one more":              {[]string{"x-a"}, "v", true},
+			"a repeated name":       {[]string{"x-a", "x-a"}, "v", false},
+			"repeated, in capitals": {[]string{"x-a", "X-A"}, "v", false},
+			"too many names":        {many, "v", false},
+			"too much to sign":      {[]string{"x-a"}, strings.Repeat("v", 70_000), false},
+		} {
+			r := httptest.NewRequest(http.MethodGet, "https://shop.example.com/orders", nil)
+			lines := `"@method": GET` + "\n" + `"@authority": shop.example.com` + "\n" +
+				`"@path": /orders` + "\n" + `"@query": ?` + "\n"
+			names := `"@method" "@authority" "@path" "@query"`
+			for _, header := range c.extra {
+				r.Header.Set(header, c.value)
+				names += " " + strconv.Quote(header)
+				lines += strconv.Quote(header) + ": " + c.value + "\n"
+			}
+			params := "(" + names + ");created=" + strconv.FormatInt(now.Unix(), 10) + ";nonce=" + strconv.Quote(name)
+			signature, err := key.Sign(t.Context(), []byte(lines+`"@signature-params": `+params))
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.Header.Set("Signature-Input", "sig1="+params)
+			r.Header.Set("Signature", "sig1=:"+base64.StdEncoding.EncodeToString(signature)+":")
+			if _, err := checker.Check(r, nil); (err == nil) != c.ok {
+				t.Error(name, err)
+			}
+		}
+	})
 }
 
 func TestSignatureVectors(t *testing.T) {

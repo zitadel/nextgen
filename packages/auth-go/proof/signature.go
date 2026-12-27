@@ -43,6 +43,11 @@ const (
 	maxBody  = 1 << 20
 	label    = "sig1"
 	sigError = "RFC 9421"
+	// The names and the size of the signed data are limited, because an
+	// attacker writes the list and the data is built before the signature is
+	// checked.
+	maxComponents = 32
+	maxBase       = 64 << 10
 )
 
 func invalid() error {
@@ -144,9 +149,15 @@ func component(r *http.Request, name string) (string, bool) {
 	if len(values) == 0 {
 		return "", false
 	}
-	for i := range values {
-		values[i] = strings.TrimSpace(values[i])
+	size := 0
+	trimmed := make([]string, len(values))
+	for i, v := range values {
+		trimmed[i] = strings.TrimSpace(v)
+		if size += len(trimmed[i]) + 2; size > maxBase {
+			return "", false
+		}
 	}
+	values = trimmed
 	return strings.Join(values, ", "), true
 }
 
@@ -157,7 +168,13 @@ func base(r *http.Request, names []string, params string) ([]byte, bool) {
 		if !ok {
 			return nil, false
 		}
+		if b.Len()+len(value) > maxBase {
+			return nil, false
+		}
 		b.WriteString(strconv.Quote(name) + ": " + value + "\n")
+	}
+	if b.Len()+len(params) > maxBase {
+		return nil, false
 	}
 	b.WriteString(`"@signature-params": ` + params)
 	return []byte(b.String()), true
@@ -175,6 +192,16 @@ func (s *ZitadelHTTPSignatureSender) Prove(request *http.Request, token *credent
 		if r.Body, err = request.GetBody(); err != nil {
 			return nil, invalid()
 		}
+	}
+	// A checker knows the public address without a default port.
+	if r.Host == "" {
+		r.Host = r.URL.Host
+	}
+	switch r.URL.Scheme {
+	case "https":
+		r.Host = strings.TrimSuffix(r.Host, ":443")
+	case "http":
+		r.Host = strings.TrimSuffix(r.Host, ":80")
 	}
 	names := []string{"@method", "@authority", "@path", "@query"}
 	if token != nil {
@@ -200,7 +227,10 @@ func (s *ZitadelHTTPSignatureSender) Prove(request *http.Request, token *credent
 	if s.tag != "" {
 		params += ";tag=" + strconv.Quote(s.tag)
 	}
-	signed, _ := base(r, names, params)
+	signed, ok := base(r, names, params)
+	if !ok {
+		return nil, failure.New(failure.CodeCredentialFailed, failure.Standard(sigError))
+	}
 	signature, err := s.signer.Sign(r.Context(), signed)
 	if err != nil {
 		return nil, failure.New(failure.CodeCredentialFailed, failure.Cause(err))
@@ -282,11 +312,14 @@ func parseInput(value string) (input, bool) {
 		return input{}, false
 	}
 	in := input{raw: raw, params: map[string]string{}}
+	// A header is named without regard to case, so each name is taken once.
+	seen := map[string]bool{}
 	for item := range strings.FieldsSeq(list) {
 		name, err := strconv.Unquote(item)
-		if err != nil {
+		if err != nil || len(in.names) == maxComponents || seen[strings.ToLower(name)] {
 			return input{}, false
 		}
+		seen[strings.ToLower(name)] = true
 		in.names = append(in.names, name)
 	}
 	for item := range strings.SplitSeq(strings.TrimPrefix(rest, ";"), ";") {

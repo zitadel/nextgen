@@ -36,6 +36,17 @@ func TestPublicDoesNotChangeTheRequest(t *testing.T) {
 	if got.URL.String() != "https://api.example.com/a%2Fb?c=1" || r.URL.Host != "" {
 		t.Fatal(got.URL, r.URL)
 	}
+	// A checker reads the authority from Host, which the caller chose.
+	for address, host := range map[string]string{
+		"https://api.example.com":      "api.example.com",
+		"https://api.example.com:443":  "api.example.com",
+		"https://api.example.com:8443": "api.example.com:8443",
+	} {
+		u, _ := url.Parse(address)
+		if got := binding.Public(r, u); got.Host != host || r.Host != "example.com" {
+			t.Error(address, got.Host, r.Host)
+		}
+	}
 }
 
 func TestChallengesWithoutADPoPChecker(t *testing.T) {

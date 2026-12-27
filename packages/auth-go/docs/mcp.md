@@ -54,7 +54,7 @@ To require a proof for some entries only, allow bearer tokens and give those ent
 
 ## Sessions
 
-The first caller with a token claims a session that was opened without one, so that a client can log in without a new session. After that the owner never changes. Another caller gets 404. A request without a token gets 401 when it needs a token, such as a tool call, and else 404. While a session has no owner, a caller without a token can also read its stream with `GET` and end it with `DELETE`, unless anonymous listing is off. The claim closes a stream that was opened without a token. The server factory chose the server of the session before the login, so do not choose it by caller. At most 1000 sessions that were opened without a token can be open. The next one gets 429. A session with no request for 30 minutes closes. To change the time, set `SessionTimeout` with `mcpauth.WithStreamableHTTPOptions`.
+The first caller with a token claims a session that was opened without one, so that a client can log in without a new session. After that the owner never changes. Another caller gets 404. A request without a token gets 401 when it needs a token, such as a tool call, and else 404. While a session has no owner, a caller without a token can also read its stream with `GET` and end it with `DELETE`, unless anonymous listing is off. The claim closes a stream that was opened without a token. The server factory chose the server of the session before the login, so do not choose it by caller. At most 1000 sessions that were opened without a token can be open. The next one closes the one that was used longest ago, which then gets 404. A session with no request for 30 minutes closes. To change the time, set `SessionTimeout` with `mcpauth.WithStreamableHTTPOptions`.
 
 ## Web pages
 
@@ -71,3 +71,9 @@ web, err := client.Connect(ctx, "https://tools.example.com/mcp", "user-1")
 ```
 
 The error holds the address of the login page when the user must log in. Finish the login in the callback with `client.Finish`. A program without a user calls `client.ConnectService`.
+
+## Scopes that a server asks for
+
+The MCP server names the scopes that the client asks the login server for, in its discovery document and in a challenge. By default the client takes no reserved scope from a server: `urn:zitadel:` scopes give access to Zitadel or to another project, and `team:` and `idp:` scopes choose the team and the login. `mcpauth.WithServerScopes("orders:read")` limits a server to the listed scopes, and a listed reserved scope is then taken too. `mcpauth.WithLoginScopes` adds scopes of your own.
+
+The client does not check the audience of the token that it receives. A Zitadel token can name the project and other clients of it as audiences, so such a check would refuse normal tokens. Use `mcpauth.WithAllowedIssuers` to limit the login servers.

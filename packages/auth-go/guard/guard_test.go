@@ -11,6 +11,7 @@ import (
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/guard"
+	"go.zitadel.com/auth/testkit"
 )
 
 type fixed guard.ZitadelGuardResult
@@ -81,6 +82,10 @@ func TestRejectConfiguration(t *testing.T) {
 	w := serve(g, get())
 	if w.Code != 401 || !strings.HasPrefix(w.Header().Get("WWW-Authenticate"), "Bearer") {
 		t.Fatal(w.Code, w.Header())
+	}
+	// A guard for tokens takes no session that a middleware put there.
+	if w := serve(g, testkit.NewFakeUser("ada").Request(http.MethodGet, "/")); w.Code != 401 {
+		t.Fatal("a session", w.Code)
 	}
 }
 

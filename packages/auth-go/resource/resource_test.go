@@ -302,6 +302,22 @@ func TestDPoP(t *testing.T) {
 	strict := []resource.ZitadelResourceOption{resource.WithProofs(a.checker(t))}
 	mixed := []resource.ZitadelResourceOption{resource.WithProofs(a.checker(t, proof.WithAllowBearer()))}
 	const url = api + "/orders"
+	t.Run("one proof passes the same guard twice in All", func(t *testing.T) {
+		protected, err := resource.NewProtectedResource(a.parts, api, strict...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all, err := guard.All(protected.Guard(), guard.NewActor(protected.Guard(), nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		guard.Middleware(all)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).
+			ServeHTTP(w, request(t, client.sender, "DPoP", client.token, url))
+		if w.Code != http.StatusOK {
+			t.Fatal(w.Code, w.Header())
+		}
+	})
 	for name, c := range map[string]struct {
 		scheme, token, proof string
 		opts                 []resource.ZitadelResourceOption

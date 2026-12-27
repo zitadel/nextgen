@@ -1,11 +1,13 @@
 package jose_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -54,6 +56,70 @@ func TestKeySetCachesAndLimitsRequests(t *testing.T) {
 	if err := get("k1"); err != nil || calls != before+1 {
 		t.Fatal("no refresh", calls, err)
 	}
+	t.Run("a request that ends or a failure does not lift the limit", func(t *testing.T) {
+		var calls atomic.Int32
+		var down atomic.Bool
+		release, asked := make(chan struct{}), make(chan struct{}, 1)
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			calls.Add(1)
+			if down.Load() {
+				asked <- struct{}{}
+				<-release
+				w.WriteHeader(http.StatusBadGateway)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{json.RawMessage(jwk)}})
+		}))
+		defer server.Close()
+		address, _ := url.Parse(server.URL)
+		var seconds atomic.Int64
+		clock := func() time.Time { return time.Unix(1000+seconds.Load(), 0) }
+		set := jose.NewKeySet(server.Client(), address, port.NewMemoryCache(clock, 0), clock)
+		if _, err := set.Keys(t.Context(), "k1", jose.ES256); err != nil {
+			t.Fatal(err)
+		}
+		seconds.Store(60)
+		down.Store(true)
+		// The request that starts the fetch is already over.
+		ended, cancel := context.WithCancel(t.Context())
+		cancel()
+		first := make(chan error, 1)
+		go func() {
+			_, err := set.Keys(ended, "unknown", jose.ES256)
+			first <- err
+		}()
+		select {
+		case <-asked:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the fetch ended with its request")
+		}
+		// A known key does not wait for the fetch of another one.
+		known := make(chan error, 1)
+		go func() {
+			_, err := set.Keys(t.Context(), "k1", jose.ES256)
+			known <- err
+		}()
+		select {
+		case err := <-known:
+			if err != nil {
+				t.Error(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Error("a known key waited")
+		}
+		close(release)
+		if err := <-first; !errors.Is(err, failure.CodeServerUnavailable) {
+			t.Fatal(err)
+		}
+		for range 3 {
+			if _, err := set.Keys(t.Context(), "unknown", jose.ES256); !errors.Is(err, failure.CodeServerUnavailable) {
+				t.Fatal(err)
+			}
+		}
+		if got := calls.Load(); got != 2 {
+			t.Fatal("calls", got)
+		}
+	})
 }
 
 func TestKeySetUnavailable(t *testing.T) {

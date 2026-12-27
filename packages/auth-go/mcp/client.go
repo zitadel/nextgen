@@ -43,8 +43,11 @@ type clientOptions struct {
 	store         ZitadelTokenStore
 	redirect      string
 	scopes        []identifier.ZitadelScope
-	issuers       []identifier.ZitadelIssuer
-	maxStepUps    int
+	// serverScopes are the scopes that a server may ask for. Nil means every
+	// scope that ZITADEL does not reserve.
+	serverScopes []identifier.ZitadelScope
+	issuers      []identifier.ZitadelIssuer
+	maxStepUps   int
 }
 
 // ZitadelClientOption changes an MCP client.
@@ -68,6 +71,17 @@ func WithRedirectURL(address string) ZitadelClientOption {
 // WithLoginScopes asks for further scopes at every login.
 func WithLoginScopes(scopes ...identifier.ZitadelScope) ZitadelClientOption {
 	return func(o *clientOptions) { o.scopes = slices.Clone(scopes) }
+}
+
+// WithServerScopes sets the scopes that an MCP server may ask for, in its
+// discovery document or in a challenge. Without it a server may ask for every
+// scope except the reserved urn:zitadel:, team: and idp: scopes, which give
+// access to ZITADEL and to other projects, or choose the team and the login. With it, only the listed scopes are taken from a
+// server, and a listed reserved scope is taken too. It does not limit the scopes
+// of WithLoginScopes.
+func WithServerScopes(scopes ...identifier.ZitadelScope) ZitadelClientOption {
+	// An empty list allows none, and is not the same as no list.
+	return func(o *clientOptions) { o.serverScopes = append([]identifier.ZitadelScope{}, scopes...) }
 }
 
 // WithAllowedIssuers limits the login servers.
@@ -263,6 +277,30 @@ func (c *ZitadelMCPClient) fetch(ctx context.Context, address string, withBody b
 	return res.StatusCode, res.Header, body, err
 }
 
+// reserved start the scopes with a meaning of ZITADEL: the urn scopes of v4, and
+// the team and identity provider scopes of v5.
+var reserved = []string{"urn:zitadel:", "team:", "idp:"}
+
+// fromServer keeps the scopes that a server may ask for. One entry of a server
+// can hold several scopes, because a space separates them in the request.
+func (c *ZitadelMCPClient) fromServer(entries []string) []string {
+	var out []string
+	for _, entry := range entries {
+		for _, scope := range strings.Fields(entry) {
+			allowed := !slices.ContainsFunc(reserved, func(start string) bool {
+				return strings.HasPrefix(strings.ToLower(scope), start)
+			})
+			if c.options.serverScopes != nil {
+				allowed = slices.Contains(c.options.serverScopes, identifier.ZitadelScope(scope))
+			}
+			if allowed {
+				out = append(out, scope)
+			}
+		}
+	}
+	return out
+}
+
 // discover finds the login server of an MCP server (RFC 9728, RFC 8414).
 func (c *ZitadelMCPClient) discover(ctx context.Context, server *url.URL) (metadata.ZitadelServerMetadata, []string, error) {
 	var none metadata.ZitadelServerMetadata
@@ -318,7 +356,7 @@ func (c *ZitadelMCPClient) discover(ctx context.Context, server *url.URL) (metad
 		scopes = document.Scopes
 	}
 	m, err := c.loginServer(ctx, issuer, name)
-	return m, scopes, err
+	return m, c.fromServer(scopes), err
 }
 
 func (c *ZitadelMCPClient) loginServer(ctx context.Context, issuer *url.URL, name identifier.ZitadelIssuer) (metadata.ZitadelServerMetadata, error) {
@@ -676,7 +714,7 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 		if challenge.MaxAgeSeconds != nil {
 			parameters.Set("max_age", strconv.Itoa(*challenge.MaxAgeSeconds))
 		}
-		return nil, t.client.startLogin(ctx, t.owner, t.server, append(slices.Clone(current.Scopes), challenge.Scope...), parameters, current.StepUps+1)
+		return nil, t.client.startLogin(ctx, t.owner, t.server, t.client.fromServer(append(slices.Clone(current.Scopes), challenge.Scope...)), parameters, current.StepUps+1)
 	case res.StatusCode == http.StatusUnauthorized && challenge.Error == "invalid_token" && (r.Body == nil || r.GetBody != nil):
 		_ = res.Body.Close()
 		renewed, err := t.token(ctx, current.Access)

@@ -71,6 +71,64 @@ func TestBuiltInGuards(t *testing.T) {
 			t.Error(w.Header().Get("WWW-Authenticate"))
 		}
 	}
+	t.Run("a principal in the context skips no guard", func(t *testing.T) {
+		t.Parallel()
+		grace := testkit.NewFakeUser("grace", testkit.WithTeam("acme"))
+		// The request as a session middleware leaves it.
+		behind := func() *http.Request {
+			r := grace.Request(http.MethodGet, "/admin")
+			s := grace.Session()
+			p, err := s.Principal(dialect.NewV4())
+			if err != nil {
+				t.Fatal(err)
+			}
+			return r.WithContext(guard.Proceed(p, &s).Context(r.Context()))
+		}
+		recent := authorize.ZitadelAssurance{MaxAge: 100000 * time.Hour}
+		overRole, err := guard.NewStepUp(parts(), admin, recent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		actor := guard.NewActor(admin, nil)
+		login := guards.Login()
+		afterLogin, _ := guard.All(login, overRole)
+		nested, _ := guard.All(login, actor)
+		for name, g := range map[string]guard.ZitadelGuard{
+			"role": admin, "step up over role": overRole, "actor over role": actor,
+			"step up after a login in all": afterLogin, "actor after a login in all": nested,
+		} {
+			if w := serve(g, behind()); w.Code != http.StatusForbidden {
+				t.Error(name, w.Code)
+			}
+		}
+	})
+	t.Run("a write of a session comes from the application", func(t *testing.T) {
+		t.Parallel()
+		for name, c := range map[string]struct {
+			method, site, origin string
+			status               int
+		}{
+			"cross-site post":   {http.MethodPost, "cross-site", "", 403},
+			"same-site delete":  {http.MethodDelete, "same-site", "", 403},
+			"another origin":    {http.MethodPut, "", "https://evil.example", 403},
+			"same-origin post":  {http.MethodPost, "same-origin", "", 299},
+			"cross-site get":    {http.MethodGet, "cross-site", "", 299},
+			"a client, no sign": {http.MethodPost, "", "", 299},
+		} {
+			for guarded, g := range map[string]guard.ZitadelGuard{"login": guards.Login(), "role": admin, "reject": reject} {
+				r := ada.Request(c.method, "/admin")
+				if c.site != "" {
+					r.Header.Set("Sec-Fetch-Site", c.site)
+				}
+				if c.origin != "" {
+					r.Header.Set("Origin", c.origin)
+				}
+				if w := serve(g, r); w.Code != c.status {
+					t.Error(name, guarded, w.Code)
+				}
+			}
+		}
+	})
 	if _, err := guard.All(); err == nil {
 		t.Error("empty")
 	}
@@ -399,6 +457,57 @@ func TestARejectGuardChecksProofs(t *testing.T) {
 			t.Error(name, w.Code, w.Header())
 		}
 	}
+	t.Run("all checks a proof once and every guard runs", func(t *testing.T) {
+		t.Parallel()
+		role, err := guard.NewRole(proven, "admin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		services, err := guard.NewReject(verifier, expect, guard.WithCallers(dialect.ServiceKind()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, c := range map[string]struct {
+			second guard.ZitadelGuard
+			status int
+		}{
+			"the same proof":         {guard.NewActor(proven, nil), 299},
+			"a role":                 {guard.NewActor(role, nil), 403},
+			"another kind of caller": {guard.NewActor(services, nil), 403},
+		} {
+			all, err := guard.All(proven, c.second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if w := serve(all, signed()); w.Code != c.status {
+				t.Error(name, w.Code, w.Header())
+			}
+		}
+		// The proofs of another guard are checked too, whatever an earlier one
+		// checked.
+		either, err := proof.NewDPoPChecker(replay, time.Now, proof.WithAllowBearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		lenient, err := guard.NewReject(claimed{claims: jose.ZitadelClaims{"sub": "ada", "auth_time": float64(1_700_000_000)}}, expect, guard.WithProofs(api, either))
+		if err != nil {
+			t.Fatal(err)
+		}
+		strict, err := guard.NewReject(claimed{claims: jose.ZitadelClaims{"sub": "ada", "auth_time": float64(1_700_000_000)}}, expect, guard.WithProofs(api, checker))
+		if err != nil {
+			t.Fatal(err)
+		}
+		mixed, _ := guard.All(lenient, guard.NewActor(strict, nil))
+		if w := serve(mixed, bearer()); w.Code != http.StatusUnauthorized {
+			t.Error("the proofs of the second guard", w.Code)
+		}
+		// A guard that asks for a proof checks it when no earlier one did.
+		// A guard without proofs refuses a token that is bound to a key.
+		unproven, _ := guard.All(adding{"X-A", "b"}, guard.NewActor(proven, nil))
+		if w := serve(unproven, bearer()); w.Code != http.StatusUnauthorized {
+			t.Error("bound token as bearer", w.Code)
+		}
+	})
 	for name, opts := range map[string][]guard.ZitadelGuardOption{
 		"no expectation": {guard.WithProofs(api, checker)},
 		"plain http":     {expect, guard.WithProofs("http://orders.example.com", checker)},

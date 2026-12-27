@@ -439,6 +439,7 @@ Options of `token.Client` and `mcpauth.NewClient`:
 - `WithRedirectURL(address string)`
 - `WithLoginScopes(scopes ...identifier.ZitadelScope)`
 - `WithAllowedIssuers(issuers ...identifier.ZitadelIssuer)`
+- `WithServerScopes(scopes ...identifier.ZitadelScope)` (the scopes that an MCP server may ask for. By default every scope but the reserved `urn:zitadel:`, `team:` and `idp:` ones.)
 - `WithMaxStepUps(n int)`
 
 Options of `mcpauth.NewClientDocument`:
@@ -461,7 +462,7 @@ Options of `webhook.NewVerifier`:
 - `WithTolerance(d time.Duration)`
 - `WithBodyLimit(bytes int64)`
 - `WithReplayGuard(g proof.ZitadelReplayGuard)`
-- `WithDecrypter(d jose.ZitadelDecrypter)`
+- `WithDecrypter(d jose.ZitadelDecrypter)` (a body that is not encrypted is then refused)
 - `WithIssuerKeys(keys func(context.Context) (*jose.ZitadelKeySet, error))`
 
 Options of `testkit.NewFakeUser`:

@@ -57,7 +57,8 @@ func WithReplayGuard(g proof.ZitadelReplayGuard) ZitadelWebhookOption {
 	return func(v *ZitadelWebhookVerifier) { v.replay = &g }
 }
 
-// WithDecrypter opens encrypted bodies. It needs WithIssuerKeys.
+// WithDecrypter opens encrypted bodies, and refuses a body that is not
+// encrypted. It needs WithIssuerKeys.
 func WithDecrypter(d jose.ZitadelDecrypter) ZitadelWebhookOption {
 	return func(v *ZitadelWebhookVerifier) { v.decrypter = d }
 }
@@ -142,13 +143,13 @@ func (v *ZitadelWebhookVerifier) Verify(r *http.Request) ([]byte, error) {
 			return nil, invalid()
 		}
 	}
-	if v.decrypter == nil || json.Valid(body) {
-		if v.decrypter == nil && !json.Valid(body) {
-			return nil, invalid()
-		}
-		return body, nil
+	if v.decrypter != nil {
+		return v.open(r.Context(), body)
 	}
-	return v.open(r.Context(), body)
+	if !json.Valid(body) {
+		return nil, invalid()
+	}
+	return body, nil
 }
 
 // open decrypts the body and checks the signed token inside. The reason of a

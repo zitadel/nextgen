@@ -124,6 +124,7 @@ func TestEncryptedBody(t *testing.T) {
 		ok          bool
 	}{
 		"opened":        {inner, "a.b.c.d.e", true},
+		"not encrypted": {inner, `{"user":"ada"}`, false},
 		"cannot open":   {inner, "x.y.z.w.v", false},
 		"not signed":    {`{"user":"ada"}`, "a.b.c.d.e", false},
 		"bad signature": {inner[:len(inner)-4] + "AAAA", "a.b.c.d.e", false},

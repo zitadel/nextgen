@@ -37,6 +37,15 @@ type ZitadelKeySet struct {
 	keys    []ZitadelPublicKey
 	fetched time.Time
 	tried   time.Time
+	// failed is the error of the last fetch, nil after a success.
+	failed  error
+	pending *fetch
+}
+
+// fetch is the one fetch that is under way.
+type fetch struct {
+	done chan struct{}
+	err  error
 }
 
 // NewKeySet builds a key set that reads the keys address.
@@ -56,38 +65,124 @@ func NewFixedKeySet(keys ...ZitadelPublicKey) *ZitadelKeySet {
 }
 
 // Keys returns the keys that can have signed a token with this key ID and
-// algorithm.
+// algorithm. One fetch runs at a time, and it does not end with the request
+// that started it. A request whose key is known does not wait for the fetch of
+// another one.
 func (s *ZitadelKeySet) Keys(ctx context.Context, keyID identifier.ZitadelKeyID, alg string) ([]ZitadelPublicKey, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.fixed {
-		now := s.clock()
-		missing := len(s.match(keyID, alg)) == 0
-		stale := now.Sub(s.fetched) >= keyRefresh
-		if (missing || stale) && (s.tried.IsZero() || now.Sub(s.tried) >= keyLimit) {
-			// The first load can come from the shared cache.
-			first := len(s.keys) == 0
-			s.tried = now
-			err := s.load(ctx, first)
-			// The shared cache can be older than the key of this token.
-			if err == nil && first && s.tried.IsZero() && keyID != "" && len(s.match(keyID, alg)) == 0 {
-				s.tried = now
-				err = s.load(ctx, false)
-			}
-			if err != nil && len(s.match(keyID, alg)) == 0 {
-				s.tried = time.Time{}
-				return nil, err
-			}
+	for {
+		s.mu.Lock()
+		found := s.match(keyID, alg)
+		if s.fixed {
+			s.mu.Unlock()
+			return known(found)
 		}
-		if len(s.keys) == 0 {
+		now := s.clock()
+		if len(found) > 0 && now.Sub(s.fetched) < keyRefresh {
+			s.mu.Unlock()
+			return found, nil
+		}
+		if running := s.pending; running != nil {
+			s.mu.Unlock()
+			if len(found) > 0 {
+				return found, nil
+			}
+			select {
+			case <-running.done:
+			case <-ctx.Done():
+				return nil, failure.New(failure.CodeServerUnavailable, failure.Cause(ctx.Err()))
+			}
+			if running.err != nil {
+				return nil, running.err
+			}
+			continue
+		}
+		if !s.tried.IsZero() && now.Sub(s.tried) < keyLimit {
+			failed, empty := s.failed, len(s.keys) == 0
+			s.mu.Unlock()
+			switch {
+			case len(found) > 0:
+				return found, nil
+			// The key can be a new one that the failed fetch would have brought.
+			case failed != nil:
+				return nil, failed
+			case empty:
+				return nil, failure.New(failure.CodeServerUnavailable)
+			}
+			return known(found)
+		}
+		running := &fetch{done: make(chan struct{})}
+		s.pending, s.tried = running, now
+		first, fetched := len(s.keys) == 0, s.fetched
+		s.mu.Unlock()
+		s.run(context.WithoutCancel(ctx), running, first, fetched, keyID, alg)
+		s.mu.Lock()
+		found, empty := s.match(keyID, alg), len(s.keys) == 0
+		s.mu.Unlock()
+		switch {
+		case len(found) > 0:
+			return found, nil
+		case running.err != nil:
+			return nil, running.err
+		case empty:
 			return nil, failure.New(failure.CodeServerUnavailable)
 		}
+		return known(found)
 	}
-	found := s.match(keyID, alg)
+}
+
+func known(found []ZitadelPublicKey) ([]ZitadelPublicKey, error) {
 	if len(found) == 0 {
 		return nil, failure.New(failure.CodeTokenInvalid)
 	}
 	return found, nil
+}
+
+// run does the one fetch. It does not hold the lock while it waits.
+func (s *ZitadelKeySet) run(ctx context.Context, running *fetch, first bool, fetched time.Time,
+	keyID identifier.ZitadelKeyID, alg string) {
+	ctx, cancel := context.WithTimeout(ctx, port.DefaultTimeout)
+	defer cancel()
+	// The waiters go on also after a panic in a cache or an observer.
+	defer func() {
+		s.mu.Lock()
+		s.pending = nil
+		s.mu.Unlock()
+		close(running.done)
+	}()
+	cacheKey := "zitadel:keys:" + s.url.String()
+	// The first load can come from the shared cache.
+	if first {
+		if raw, ok, err := s.cache.Get(ctx, cacheKey); err == nil && ok {
+			if keys, err := parseKeys(raw); err == nil {
+				s.mu.Lock()
+				s.keys, s.fetched, s.tried, s.failed = keys, s.clock(), time.Time{}, nil
+				fetched = s.fetched
+				enough := keyID == "" || len(s.match(keyID, alg)) > 0
+				s.mu.Unlock()
+				// The shared cache can be older than the key of this token.
+				if enough {
+					return
+				}
+				s.mu.Lock()
+				s.tried = s.clock()
+				s.mu.Unlock()
+			}
+		}
+	}
+	keys, raw, err := s.load(ctx, fetched)
+	s.mu.Lock()
+	running.err, s.failed = err, err
+	if err == nil {
+		s.keys, s.fetched = keys, s.clock()
+	} else if len(s.keys) == 0 {
+		// Without any key the next request tries again.
+		s.tried = time.Time{}
+	}
+	s.mu.Unlock()
+	if err == nil {
+		// A failing cache only costs another fetch.
+		_ = s.cache.Put(ctx, cacheKey, raw, keyCache)
+	}
 }
 
 // Load fetches the keys, so that a start-up check finds a wrong address.
@@ -110,22 +205,12 @@ func (s *ZitadelKeySet) match(keyID identifier.ZitadelKeyID, alg string) []Zitad
 	return out
 }
 
-func (s *ZitadelKeySet) load(ctx context.Context, useCache bool) (err error) {
-	cacheKey := "zitadel:keys:" + s.url.String()
-	if useCache {
-		if raw, ok, err := s.cache.Get(ctx, cacheKey); err == nil && ok {
-			if keys, err := parseKeys(raw); err == nil {
-				s.keys = keys
-				s.tried = time.Time{}
-				s.fetched = s.clock()
-				return nil
-			}
-		}
-	}
+// load reads the keys address. fetched is the time of the keys that there are.
+func (s *ZitadelKeySet) load(ctx context.Context, fetched time.Time) (keys []ZitadelPublicKey, raw []byte, err error) {
 	reason := "start"
 	switch {
-	case s.fetched.IsZero():
-	case s.clock().Sub(s.fetched) >= keyRefresh:
+	case fetched.IsZero():
+	case s.clock().Sub(fetched) >= keyRefresh:
 		reason = "refresh"
 	default:
 		reason = "unknown_key"
@@ -134,23 +219,20 @@ func (s *ZitadelKeySet) load(ctx context.Context, useCache bool) (err error) {
 	defer func() { end(err, telemetry.ZitadelAttribute{Key: telemetry.AttributeKeysReason, Value: reason}) }()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url.String(), nil)
 	if err != nil {
-		return failure.ConfigInvalid("keysUrl", failure.Cause(err))
+		return nil, nil, failure.ConfigInvalid("keysUrl", failure.Cause(err))
 	}
 	res, err := wire.Do(ctx, s.client, port.DefaultTimeout, req)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	if res.Status != http.StatusOK {
-		return failure.New(failure.CodeServerUnavailable)
+		return nil, nil, failure.New(failure.CodeServerUnavailable)
 	}
-	keys, err := parseKeys(res.Body)
+	keys, err = parseKeys(res.Body)
 	if err != nil {
-		return failure.New(failure.CodeServerUnavailable, failure.Cause(err))
+		return nil, nil, failure.New(failure.CodeServerUnavailable, failure.Cause(err))
 	}
-	s.keys, s.fetched = keys, s.clock()
-	// A failing cache only costs another fetch.
-	_ = s.cache.Put(ctx, cacheKey, res.Body, keyCache)
-	return nil
+	return keys, res.Body, nil
 }
 
 func parseKeys(raw []byte) ([]ZitadelPublicKey, error) {

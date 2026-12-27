@@ -13,8 +13,10 @@ import (
 	"go.zitadel.com/auth"
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
+	"go.zitadel.com/auth/dialect"
 	ginauth "go.zitadel.com/auth/gin"
 	"go.zitadel.com/auth/gin/ginauthtest"
+	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/testkit"
 )
@@ -36,6 +38,8 @@ func app(t *testing.T, before ...gin.HandlerFunc) *gin.Engine {
 	show := func(c *gin.Context) { c.String(http.StatusOK, "%s", ginauth.CurrentPrincipal(c).ID()) }
 	router.GET("/account", ginauth.Require(a.Guards().Login()), show)
 	router.GET("/admin", ginauth.Require(admin), show)
+	router.GET("/support", ginauth.Require(guard.NewActor(admin, nil)), show)
+	router.POST("/account", ginauth.Require(a.Guards().Login()), show)
 	return router
 }
 
@@ -67,6 +71,27 @@ func TestRegisterAndRequire(t *testing.T) {
 	boss := app(t, ginauthtest.NewFakeUser("boss", testkit.WithTeam("acme"), testkit.WithRole("admin")).Middleware())
 	if w := get(boss, "/admin"); w.Code != http.StatusOK || w.Body.String() != "boss" {
 		t.Fatal(w.Code, w.Body)
+	}
+	// A caller in the context, as the session middleware leaves it, does not
+	// take the place of the guard inside another one.
+	user := testkit.NewFakeUser("ada")
+	behind := app(t, func(c *gin.Context) {
+		s := user.Session()
+		p, err := s.Principal(dialect.NewV4())
+		if err != nil {
+			t.Error(err)
+		}
+		c.Request = c.Request.WithContext(guard.Proceed(p, &s).Context(c.Request.Context()))
+	})
+	if w := get(behind, "/support"); w.Code != http.StatusForbidden {
+		t.Fatal("actor over role", w.Code, w.Body)
+	}
+	r := httptest.NewRequest(http.MethodPost, "/account", nil)
+	r.Header.Set("Sec-Fetch-Site", "cross-site")
+	w := httptest.NewRecorder()
+	behind.ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Fatal("cross-site write", w.Code)
 	}
 }
 

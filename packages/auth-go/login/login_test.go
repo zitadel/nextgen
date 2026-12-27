@@ -180,9 +180,16 @@ func TestFinishRefusals(t *testing.T) {
 			t.Error(name, err)
 		}
 	}
+	// A code that the server refuses leaves no entry that lasts, or anybody
+	// could fill the cache of the replay checks with logins.
+	if _, err := a.login.Finish(change(func(q url.Values) { q.Set("code", "junk") })); err == nil {
+		t.Fatal("a junk code")
+	}
+	a.clock.Advance(2 * time.Second)
 	if _, err := a.login.Finish(callback); err != nil {
 		t.Fatal(err)
 	}
+	a.clock.Advance(2 * time.Second)
 	if _, err := a.login.Finish(callback); !errors.Is(err, failure.CodeCallbackInvalid) {
 		t.Fatal("replay", err)
 	}

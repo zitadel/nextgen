@@ -131,6 +131,8 @@ type ZitadelProtectedResource struct {
 	options     options
 	metadataURL string
 	address     *url.URL
+	// guard is one instance, so that guard.All knows it again.
+	guard ZitadelResourceGuard
 }
 
 // NewProtectedResource needs the public address of the API, which is its
@@ -155,7 +157,9 @@ func NewProtectedResource(parts ZitadelResourceParts, address identifier.Zitadel
 	}
 	o.audiences = append([]identifier.ZitadelAudience{address.Audience()}, o.audiences...)
 	metadataURL := &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/.well-known/oauth-protected-resource" + strings.TrimSuffix(u.Path, "/")}
-	return &ZitadelProtectedResource{parts: parts, url: address, options: o, metadataURL: metadataURL.String(), address: u}, nil
+	p := &ZitadelProtectedResource{parts: parts, url: address, options: o, metadataURL: metadataURL.String(), address: u}
+	p.guard.resource = p
+	return p, nil
 }
 
 // URL is the address of the API.
@@ -193,7 +197,7 @@ func (p *ZitadelProtectedResource) Verify(ctx context.Context, token credential.
 
 // Guard protects the routes of the API.
 func (p *ZitadelProtectedResource) Guard() *ZitadelResourceGuard {
-	return &ZitadelResourceGuard{resource: p}
+	return &p.guard
 }
 
 // ZitadelResourceGuard answers 401 and 403 with the challenges of RFC 6750.

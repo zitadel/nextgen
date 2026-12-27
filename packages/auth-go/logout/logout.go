@@ -4,6 +4,7 @@ package logout
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
 	"go.zitadel.com/auth/telemetry"
@@ -236,7 +237,8 @@ type ZitadelBackChannelReceiver struct {
 
 const logoutEvent = "http://schemas.openid.net/event/backchannel-logout"
 
-// ServeHTTP answers 200 when the sessions ended, and 400 otherwise.
+// ServeHTTP answers 200 when the sessions ended, 503 when they could not be
+// ended now, and 400 for a message that is refused.
 func (b *ZitadelBackChannelReceiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.Method != http.MethodPost {
@@ -249,7 +251,12 @@ func (b *ZitadelBackChannelReceiver) ServeHTTP(w http.ResponseWriter, r *http.Re
 	end(err, telemetry.ZitadelAttribute{Key: telemetry.AttributeLogoutKind, Value: "back_channel"})
 	if err != nil {
 		b.parts.Services.Logger.WarnContext(ctx, "logout message refused", "code", failure.CodeOf(err))
-		problem := failure.ZitadelProblem{Status: http.StatusBadRequest, Title: "logout failed"}
+		status := http.StatusBadRequest
+		// The message can be good, so the server sends it again.
+		if code := failure.CodeOf(err); code == failure.CodeServerUnavailable || code == failure.CodeStoreUnavailable {
+			status = http.StatusServiceUnavailable
+		}
+		problem := failure.ZitadelProblem{Status: status, Title: "logout failed"}
 		problem.Write(w)
 	}
 }
@@ -298,17 +305,25 @@ func (b *ZitadelBackChannelReceiver) receive(ctx context.Context, w http.Respons
 	if err := c.CheckTime(now, b.parts.Leeway); err != nil {
 		return err
 	}
-	first, err := b.replay.First(ctx, "logout", jti, expires.Sub(now)+b.parts.Leeway)
-	if err != nil {
-		return err
-	}
-	if !first {
+	// The message counts as used only after the sessions ended, so that the
+	// server can send it again after a failure.
+	sum := sha256.Sum256([]byte(jti))
+	if _, seen, err := b.parts.Services.Cache.Get(ctx, "zitadel:replay:logout:"+base64.RawURLEncoding.EncodeToString(sum[:])); err != nil {
+		return failure.StoreUnavailable(err)
+	} else if seen {
 		return invalid
 	}
 	target := ZitadelLogoutTarget{UserID: identifier.ZitadelUserID(sub), ServerSessionID: identifier.ZitadelServerSessionID(sid)}
 	err = target.end(ctx, b.index)
 	if err != nil {
 		return failure.StoreUnavailable(err)
+	}
+	first, err := b.replay.First(ctx, "logout", jti, expires.Sub(now)+b.parts.Leeway)
+	if err != nil {
+		return err
+	}
+	if !first {
+		return invalid
 	}
 	return nil
 }
