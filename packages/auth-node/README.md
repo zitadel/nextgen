@@ -418,10 +418,10 @@ More: [testing](docs/testing.md).
 
 | Example | Start it |
 | --- | --- |
-| [`examples/web`](examples/web/README.md) | `make serve`, with the mock login server. Needs Docker. |
-| [`examples/hosted`](examples/hosted/README.md) | `make serve`, with your own ZITADEL server |
-| [`examples/api`](examples/api/README.md) | `pnpm start`, with a fake login server |
-| [`examples/mcp`](examples/mcp/README.md) | `make demo`, with the mock login server and OpenFGA. Needs Docker. |
+| [`examples/web`](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/web/README.md) | `make serve`, with the mock login server. Needs Docker. |
+| [`examples/hosted`](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/hosted/README.md) | `make serve`, with your own ZITADEL server |
+| [`examples/api`](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/api/README.md) | `pnpm start`, with a fake login server |
+| [`examples/mcp`](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/mcp/README.md) | `make demo`, with the mock login server and OpenFGA. Needs Docker. |
  The guides are in `docs/`, and [standards](docs/standards.md) lists the standards.
 
 ## License

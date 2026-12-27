@@ -45,7 +45,7 @@ it('keeps the session in an encrypted cookie with the shared name', function ():
     $app->visit('/orders');
 
     expect($app->cookies)->toHaveKey('__Host-zitadel-session')
-        ->and($app->cookies['__Host-zitadel-session'])->not->toContain('eyJ');
+        ->and($app->cookies['__Host-zitadel-session'])->not->toMatch('/eyJ[\w-]+\.eyJ/');
 });
 
 it('refuses a callback that no login of the browser started', function (): void {

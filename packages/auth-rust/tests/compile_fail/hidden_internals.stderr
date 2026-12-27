@@ -45,10 +45,16 @@ error[E0624]: method `services` is private
   |     pub(crate) fn services(&self) -> &ZitadelServices {
   |     ------------------------------------------------- private method defined here
 
+error[E0599]: no method named `parts` found for reference `&ZitadelAuth` in the current scope
+ --> tests/compile_fail/hidden_internals.rs:9:18
+  |
+9 |     let _ = auth.parts();
+  |                  ^^^^^ method not found in `&ZitadelAuth`
+
 error[E0624]: method `cookie_name` is private
-  --> tests/compile_fail/hidden_internals.rs:12:21
+  --> tests/compile_fail/hidden_internals.rs:13:21
    |
-12 |     let _ = session.cookie_name();
+13 |     let _ = session.cookie_name();
    |                     ^^^^^^^^^^^ private method
    |
   ::: src/session/sources.rs
@@ -57,9 +63,9 @@ error[E0624]: method `cookie_name` is private
    |     ------------------------------------------ private method defined here
 
 error[E0277]: the trait bound `ZitadelAuthError: From<ParseError>` is not satisfied
-  --> tests/compile_fail/hidden_internals.rs:16:13
+  --> tests/compile_fail/hidden_internals.rs:17:13
    |
-16 |     let _ = zitadel_auth::failure::ZitadelAuthError::from(
+17 |     let _ = zitadel_auth::failure::ZitadelAuthError::from(
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `From<ParseError>` is not implemented for `ZitadelAuthError`
    |
 help: the trait `From<ParseError>` is not implemented for `ZitadelAuthError`
@@ -71,9 +77,9 @@ help: the trait `From<ParseError>` is not implemented for `ZitadelAuthError`
    = help: for that trait implementation, expected `ZitadelResourceTokenError`, found `ParseError`
 
 error[E0277]: the trait bound `ZitadelAuthError: From<std::io::Error>` is not satisfied
-  --> tests/compile_fail/hidden_internals.rs:19:11
+  --> tests/compile_fail/hidden_internals.rs:20:11
    |
-19 |     error.into()
+20 |     error.into()
    |           ^^^^ the trait `From<std::io::Error>` is not implemented for `ZitadelAuthError`
    |
 help: the trait `From<std::io::Error>` is not implemented for `ZitadelAuthError`

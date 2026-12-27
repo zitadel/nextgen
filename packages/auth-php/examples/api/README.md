@@ -20,12 +20,31 @@ set -a && . ./.env && set +a
 php -S localhost:3001 -t public public/index.php
 ```
 
-## Call
+## How it is secured
+
+`public/index.php` builds one resource with `$auth->resource()`, and `$auth->guards->middleware()` puts it in front of each route.
+
+- The resource checks the access token: signature or introspection, expiry and audience (`ZITADEL_PROJECT_ID`).
+- It requires the scope `orders:read`, and accepts users and services.
+- `/admin/orders` also requires the role `admin`.
+- `/.well-known/oauth-protected-resource` tells a client where to log in (RFC 9728).
+
+## Try it
+
+The discovery document returns 200:
+
+```sh
+curl -i "http://localhost:3001/.well-known/oauth-protected-resource"
+```
+
+A call without a token returns 401:
 
 ```sh
 curl -i "http://localhost:3001/orders"
-curl -i -H "Authorization: Bearer $TOKEN" "http://localhost:3001/orders"
-curl "http://localhost:3001/.well-known/oauth-protected-resource"
 ```
 
-Without a token the answer is 401, with a token that lacks the scope 403, and with a good token 200.
+A call with a token returns 200. A token without the scope returns 403. Set `TOKEN` to an access token of your project first:
+
+```sh
+curl -i -H "Authorization: Bearer $TOKEN" "http://localhost:3001/orders"
+```

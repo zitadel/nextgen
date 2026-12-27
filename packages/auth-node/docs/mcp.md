@@ -106,9 +106,9 @@ export const gate = new ZitadelMcpGate(auth, handler, {
 });
 ```
 
-The subject is always the caller. Set `idEncoding: "openfga"` if the service is OpenFGA. A refusal gives a JSON-RPC error with the code -32001. A decision point that does not answer refuses the call with -32603. A tool with `coaz(...)` on a gate without the `coaz` option gives 500, so it never runs unchecked.
+The subject is always the caller. Set `idEncoding: "openfga"` if the service is OpenFGA. A refusal is HTTP 200 with a JSON-RPC error with the code -32001, not 403. A decision point that does not answer refuses the call with -32603. A tool with `coaz(...)` on a gate without the `coaz` option gives 500, so it never runs unchecked.
 
-The gate only checks what the mapping names. If the mapping names a list, the tool must still make sure that the to-do is in that list. See [the to-do example](../examples/mcp/README.md).
+The gate only checks what the mapping names. If the mapping names a list, the tool must still make sure that the to-do is in that list. See [the to-do example](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/mcp/README.md).
 
 ## Sender-bound tokens (DPoP)
 

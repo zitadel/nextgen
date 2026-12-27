@@ -122,7 +122,7 @@ Unless an entry is visible to everyone, a list holds only what the caller can ca
 
 ## Fine-grained authorization
 
-Pass a `ZitadelAuthZenDecider` as the `coaz` option of the gate. Every call, list and read then asks the policy decision point, and every doubt refuses. An entry can name its own question in `_meta`; without one, the default mapping of the COAZ binding applies.
+Pass a `ZitadelAuthZenDecider` as the `coaz` option of the gate. Every call, list and read then asks the policy decision point, and every doubt refuses. A refusal is HTTP 200 with the JSON-RPC error `-32001` and the message `permission_missing`, not 403. If the policy decision point gives no answer, the error is `-32603`. An entry can name its own question in `_meta`; without one, the default mapping of the COAZ binding applies.
 
 ```php
 use Mcp\Server\Capability\Registry;

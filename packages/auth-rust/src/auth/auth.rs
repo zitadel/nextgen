@@ -222,6 +222,7 @@ impl ZitadelAuthBuilder {
         if let Some(session) = &hosted {
             parts.session_source = Some(Arc::new(session.clone()));
         }
+        #[cfg(test)]
         let resolved = parts.clone();
         let services = parts.services;
         let algorithms = parts.algorithms;
@@ -358,6 +359,7 @@ impl ZitadelAuthBuilder {
                 verifier,
                 deciders,
                 dialect,
+                #[cfg(test)]
                 parts: resolved,
                 mfa_values: self.mfa_values,
                 default_guard,
@@ -627,6 +629,7 @@ struct Inner {
     verifier: Arc<dyn ZitadelTokenVerifier>,
     deciders: Deciders,
     dialect: Arc<dyn ZitadelDialect>,
+    #[cfg(test)]
     parts: ZitadelParts,
     mfa_values: Vec<String>,
     default_guard: Option<Arc<dyn ZitadelGuard>>,
@@ -818,8 +821,9 @@ impl ZitadelAuth {
             .unwrap_or_else(|| Arc::new(self.reject_guard())))
     }
 
-    /// The replaceable parts, for code that builds further helpers on them.
-    pub fn parts(&self) -> &ZitadelParts {
+    /// The replaceable parts as the decorator left them.
+    #[cfg(test)]
+    pub(crate) fn parts(&self) -> &ZitadelParts {
         &self.inner.parts
     }
 

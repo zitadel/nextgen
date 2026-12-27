@@ -61,13 +61,13 @@ const apiOnly = (issuer: ZitadelFakeIssuer) =>
   issuer.config({ redirectUrl: undefined, secrets: undefined, lifetime: undefined });
 
 describe("Configuration", () => {
-  it("gives its cache, clock, time limit and fetch", async () => {
+  it("gives its cache and clock, not its transport", async () => {
     const issuer = await ZitadelFakeIssuer.create();
     const auth = new ZitadelAuth(issuer.config(), { fetch: issuer.fetch });
     expect(auth.cache).toBe(auth.services.cache);
     expect(auth.clock).toBe(auth.services.clock);
-    expect(auth.timeoutMs).toBe(auth.services.timeoutMs);
-    expect(auth.fetch).toBe(auth.services.fetch);
+    expect("fetch" in auth).toBe(false);
+    expect("timeoutMs" in auth).toBe(false);
   });
   it("makes no call when it is built", async () => {
     const issuer = await ZitadelFakeIssuer.create();

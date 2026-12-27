@@ -44,4 +44,4 @@ Set `trustForwardedHeaders` to read `X-Forwarded-Host`, `-Proto` and `-For`, or 
 
 `toNodeHandler` tells the proxy the address of the browser. On another platform, pass the `clientAddress` option.
 
-The [example](../examples/hosted/README.md) is a complete application.
+The [example](https://github.com/zitadel/nextgen/blob/main/packages/auth-node/examples/hosted/README.md) is a complete application.

@@ -6,6 +6,7 @@ use zitadel_auth::logout::ZitadelBackChannelReceiver;
 
 fn services(auth: &ZitadelAuth) {
     let _ = auth.services();
+    let _ = auth.parts();
 }
 
 fn hosted(session: &zitadel_auth::session::ZitadelHostedSession) {

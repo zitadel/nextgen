@@ -263,20 +263,6 @@ export class ZitadelAuth {
     return this.services.clock;
   }
 
-  /**
-   * The time limit of each call of the library.
-   */
-  get timeoutMs(): number {
-    return this.services.timeoutMs;
-  }
-
-  /**
-   * The function that makes the calls of the library.
-   */
-  get fetch(): typeof fetch {
-    return this.services.fetch;
-  }
-
   get sessions(): ZitadelSessions {
     return this.#needWeb().sessions;
   }

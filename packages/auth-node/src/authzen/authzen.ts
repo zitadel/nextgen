@@ -7,6 +7,7 @@ import type {
   ZitadelQuestion,
   ZitadelSubject,
 } from "../permission/permission.ts";
+import type { ZitadelAuth } from "../auth.ts";
 import type { ZitadelCallOptions } from "../port/port.ts";
 import type { ZitadelTokenSource } from "../token/token.ts";
 import { celSubset, type ZitadelExpressionEvaluator } from "./expression.ts";
@@ -143,14 +144,23 @@ export class ZitadelAuthZenDecider implements ZitadelDecider, ZitadelCoazEvaluat
 
   readonly #clients = new Map<string, typeof fetch>();
 
-  constructor(auth: ZitadelAuthZenSource, options: ZitadelAuthZenConfig = {}) {
+  constructor(auth: ZitadelAuth | ZitadelAuthZenSource, options: ZitadelAuthZenConfig = {}) {
     if (options.endpoint !== undefined && !isEndpoint(options.endpoint)) {
       throw new ZitadelAuthError("config_invalid", { field: "endpoint" });
     }
     if (options.maxEvaluations !== undefined && !(options.maxEvaluations >= 1)) {
       throw new ZitadelAuthError("config_invalid", { field: "maxEvaluations" });
     }
-    this.#source = auth;
+    // What the decider needs of `ZitadelAuth` is not public there.
+    this.#source =
+      "services" in auth
+        ? {
+            issuer: auth.issuer,
+            fetch: auth.services.fetch,
+            timeoutMs: auth.services.timeoutMs,
+            serviceTokenSource: () => auth.serviceTokenSource(),
+          }
+        : auth;
     this.#options = options;
   }
 
