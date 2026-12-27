@@ -1,3 +1,4 @@
+use super::dpop::{ZitadelDPoPChecker, ZitadelDPoPSender};
 use super::replay::ZitadelReplayGuard;
 use crate::credential::ZitadelAccessToken;
 use crate::failure::{Result, ZitadelAuthError};
@@ -26,6 +27,12 @@ pub trait ZitadelProofSender: Send + Sync {
         token: Option<&ZitadelAccessToken>,
         nonce: Option<&str>,
     ) -> Result<http::Request<Bytes>>;
+
+    /// The sender itself when it makes DPoP proofs.
+    #[doc(hidden)]
+    fn dpop(&self) -> Option<&ZitadelDPoPSender> {
+        None
+    }
 }
 
 /// Checks the proof of an incoming request.
@@ -44,6 +51,12 @@ pub trait ZitadelProofChecker: Send + Sync {
     fn binds_key(&self, _claims: &ZitadelClaims) -> bool {
         false
     }
+
+    /// The checker itself when it checks the proofs of the `DPoP` scheme.
+    #[doc(hidden)]
+    fn dpop(&self) -> Option<&ZitadelDPoPChecker> {
+        None
+    }
 }
 
 #[async_trait]
@@ -55,6 +68,10 @@ impl<T: ZitadelProofSender + ?Sized> ZitadelProofSender for Arc<T> {
         nonce: Option<&str>,
     ) -> Result<http::Request<Bytes>> {
         (**self).prove(request, token, nonce).await
+    }
+
+    fn dpop(&self) -> Option<&ZitadelDPoPSender> {
+        (**self).dpop()
     }
 }
 

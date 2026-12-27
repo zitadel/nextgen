@@ -483,7 +483,7 @@ impl ZitadelChallenge {
 
     /// Reads the first `Bearer` or `DPoP` challenge of the `WWW-Authenticate` headers.
     pub fn parse<'a>(headers: impl IntoIterator<Item = &'a str>) -> Option<Self> {
-        const NAMES: [&str; 7] = [
+        const NAMES: [&str; 8] = [
             "realm",
             "error",
             "error_description",
@@ -491,6 +491,7 @@ impl ZitadelChallenge {
             "acr_values",
             "max_age",
             "resource_metadata",
+            "algs",
         ];
         for header in headers {
             let header = header.trim();
@@ -509,6 +510,19 @@ impl ZitadelChallenge {
             return Some(Self { scheme, parameters });
         }
         None
+    }
+
+    /// The same challenge of the `DPoP` scheme (RFC 9449), which names the algorithms.
+    pub(crate) fn dpop(mut self, algorithms: &[&str]) -> Self {
+        self.scheme = "DPoP";
+        self.with("algs", algorithms.join(" "))
+    }
+
+    /// The same challenge without what went wrong.
+    pub(crate) fn without_error(mut self) -> Self {
+        self.parameters
+            .retain(|(name, _)| !matches!(*name, "error" | "error_description"));
+        self
     }
 
     /// The value of a parameter, such as `error`.

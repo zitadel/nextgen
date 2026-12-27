@@ -2,6 +2,7 @@ use super::*;
 use crate::dialect::{ZitadelPrincipalKind, ZitadelV5Dialect};
 use crate::failure::Result;
 use crate::guard::{ZitadelRejectGuard, from_fn};
+use crate::proof::binding::{self, Scheme};
 use http_body_util::BodyExt as _;
 use tower_layer::Layer;
 use tower_service::Service;
@@ -84,8 +85,11 @@ fn read(values: &[&str], uri: &str) -> Result<Option<String>> {
             .headers_mut()
             .append(http::header::AUTHORIZATION, value.parse().unwrap());
     }
-    let found = crate::resource::bearer_token(&request.into_parts().0)?;
-    Ok(found.map(|token| token.reveal().to_owned()))
+    match binding::token(&request.into_parts().0) {
+        Ok(Some((Scheme::Bearer, token))) => Ok(Some(token.reveal().to_owned())),
+        Ok(_) => Ok(None),
+        Err(unreadable) => Err(unreadable.error),
+    }
 }
 
 fn refuses_to_read(values: &[&str], uri: &str) {
@@ -176,4 +180,70 @@ async fn a_refusal_has_no_body_without_problem_details() {
     assert_eq!(response.status(), 403);
     let body = response.into_body().collect().await.unwrap().to_bytes();
     assert!(body.is_empty(), "{body:?}");
+}
+
+#[test]
+fn a_bearer_token_is_not_a_dpop_token() {
+    assert_eq!(read(&["DPoP at"], "/").unwrap(), None);
+}
+
+#[tokio::test]
+async fn a_result_that_passes_can_add_headers() {
+    let adds = from_fn(|_| async {
+        let mut proceed = ZitadelProceed::default();
+        proceed
+            .headers
+            .insert("dpop-nonce", HeaderValue::from_static("n"));
+        ZitadelGuardResult::Proceed(proceed)
+    });
+    let response = serve(adds).await;
+    assert_eq!(response.status(), 203);
+    assert_eq!(response.headers()["dpop-nonce"], "n");
+}
+
+/// The cookie of each answer of a guard to a request for this host.
+async fn cookies_for(host: &str) -> [String; 3] {
+    let cookie = || vec![HeaderValue::from_static("a=1; Path=/")];
+    let mut out = Vec::new();
+    for answer in 0..3 {
+        let guard = from_fn(move |_| async move {
+            match answer {
+                0 => ZitadelGuardResult::Proceed(ZitadelProceed {
+                    cookies: cookie(),
+                    ..ZitadelProceed::default()
+                }),
+                1 => ZitadelGuardResult::Redirect(crate::login::ZitadelRedirect {
+                    location: "/".parse().unwrap(),
+                    cookies: cookie(),
+                }),
+                _ => refused(refusal(StatusCode::FORBIDDEN, false), cookie()),
+            }
+        });
+        let request = http::Request::get("/")
+            .header(http::header::HOST, host)
+            .body(ZitadelBody::empty())
+            .unwrap();
+        let mut service = guard.into_layer().layer(Passed);
+        let response = service.call(request).await.unwrap();
+        let set = &response.headers()[http::header::SET_COOKIE];
+        out.push(set.to_str().unwrap().to_owned());
+    }
+    out.try_into().unwrap()
+}
+
+#[tokio::test]
+async fn cookies_are_secure_except_on_the_own_machine() {
+    for (host, secure) in [
+        ("app.example.com", true),
+        ("localhost.evil.example", true),
+        ("10.0.0.2:8080", true),
+        ("localhost:3000", false),
+        ("127.0.0.1", false),
+        ("[::1]:8080", false),
+        ("app.localhost", false),
+    ] {
+        for cookie in cookies_for(host).await {
+            assert_eq!(cookie.ends_with("; Secure"), secure, "{host}: {cookie}");
+        }
+    }
 }

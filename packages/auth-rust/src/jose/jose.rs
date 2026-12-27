@@ -145,7 +145,7 @@ impl ZitadelPublicKey {
     }
 
     /// The required members of the JWK, in the order of RFC 7638.
-    fn required_members(&self) -> Value {
+    pub(crate) fn required_members(&self) -> Value {
         fn ec(crv: &str, point: &[u8]) -> Value {
             let half = (point.len() - 1) / 2;
             json!({"crv": crv, "kty": "EC", "x": encode(&point[1..=half]), "y": encode(&point[1 + half..])})
@@ -561,6 +561,11 @@ impl ZitadelJwt {
     /// A header member that is a string.
     pub fn header(&self, name: &str) -> Option<&str> {
         self.header.get(name).and_then(Value::as_str)
+    }
+
+    /// A header member of any type.
+    pub(crate) fn header_value(&self, name: &str) -> Option<&Value> {
+        self.header.get(name)
     }
 
     /// The claims. Trust them only after `verify`.

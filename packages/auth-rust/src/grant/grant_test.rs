@@ -1,6 +1,8 @@
 use super::*;
 use crate::credential::{ZitadelPublicCredential, ZitadelSecret};
+use crate::jose::ZitadelJwt;
 use crate::port::ZitadelHttpClient;
+use crate::proof::ZitadelDPoPSender;
 use crate::testkit::{ZitadelFixedClock, ec_signer, services};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -434,4 +436,127 @@ async fn refresh_vectors() {
         let code = renewer.renew(old()).await.err().map(|e| e.code().as_str());
         assert_eq!(code, case["error"].as_str(), "{}", case["name"]);
     }
+}
+
+/// A token client with DPoP, whose server names these algorithms. It counts the token
+/// requests.
+fn dpop_client(
+    algorithms: &'static [&'static str],
+    answer: impl Fn(&str, &ZitadelJwt) -> (u16, Value, Option<&'static str>) + Send + Sync + 'static,
+) -> (ZitadelTokenClient, Arc<AtomicUsize>) {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let server = Bound {
+        algorithms,
+        calls: calls.clone(),
+        answer: Box::new(answer),
+    };
+    let services = services(server, ZitadelFixedClock::at(1000));
+    let sender = ZitadelDPoPSender::new(ec_signer()).unwrap();
+    (client(&services).0.proof_sender(Arc::new(sender)), calls)
+}
+
+type Proven = dyn Fn(&str, &ZitadelJwt) -> (u16, Value, Option<&'static str>) + Send + Sync;
+
+struct Bound {
+    algorithms: &'static [&'static str],
+    calls: Arc<AtomicUsize>,
+    answer: Box<Proven>,
+}
+
+#[async_trait]
+impl ZitadelHttpClient for Bound {
+    async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+        let path = request.uri().path().to_owned();
+        let at = |path: &str| format!("https://issuer.test{path}");
+        let mut nonce = None;
+        let (status, body) = if path.starts_with("/.well-known/") {
+            (
+                200,
+                json!({"issuer": "https://issuer.test", "token_endpoint": at("/token"),
+                    "revocation_endpoint": at("/revoke"), "jwks_uri": at("/keys"),
+                    "dpop_signing_alg_values_supported": self.algorithms}),
+            )
+        } else if path == "/revoke" {
+            // A revocation has no proof.
+            let proven = request.headers().contains_key("dpop");
+            (if proven { 400 } else { 200 }, json!({}))
+        } else {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let proof = request.headers()["dpop"].to_str().unwrap();
+            let (status, body, next) = (self.answer)(&path, &ZitadelJwt::parse(proof)?);
+            nonce = next;
+            (status, body)
+        };
+        let mut response = http::Response::new(Bytes::from(body.to_string()));
+        *response.status_mut() = http::StatusCode::from_u16(status).unwrap();
+        if let Some(nonce) = nonce {
+            let value = http::HeaderValue::from_static(nonce);
+            response.headers_mut().insert("dpop-nonce", value);
+        }
+        Ok(response)
+    }
+}
+
+#[tokio::test]
+async fn a_dpop_token_request() {
+    let (client, calls) = dpop_client(&["ES256"], |_, proof| {
+        let claims = proof.unverified_claims();
+        let good = claims.string("htm") == Some("POST")
+            && claims.string("htu") == Some("https://issuer.test/token")
+            && claims.get("ath").is_none();
+        if !good {
+            (400, json!({"error": "invalid_dpop_proof"}), None)
+        } else if claims.string("nonce") != Some("n-1") {
+            (400, json!({"error": "use_dpop_nonce"}), Some("n-1"))
+        } else {
+            (
+                200,
+                json!({"access_token": "at", "token_type": "DPoP"}),
+                None,
+            )
+        }
+    });
+    for want in [2, 3] {
+        let set = client.send(&ZitadelServiceGrant::default()).await.unwrap();
+        assert_eq!(set.access_token.reveal(), "at");
+        assert_eq!(calls.load(Ordering::SeqCst), want);
+    }
+    // Another credential keeps the binding.
+    let other = client
+        .clone()
+        .with_credential(Arc::new(ZitadelPublicCredential));
+    other.send(&ZitadelServiceGrant::default()).await.unwrap();
+    client.revoke("at").await.unwrap();
+}
+
+#[tokio::test]
+async fn a_dpop_client_never_takes_a_bearer_token() {
+    let bearer = |_: &str, _: &ZitadelJwt| {
+        (
+            200,
+            json!({"access_token": "at", "token_type": "Bearer"}),
+            None,
+        )
+    };
+    let refusal = async |client: ZitadelTokenClient| {
+        let sent = client.send(&ZitadelServiceGrant::default()).await;
+        sent.err().map(|e| e.code().as_str())
+    };
+    let (client, _) = dpop_client(&["ES256"], bearer);
+    assert_eq!(refusal(client).await, Some("proof_invalid"));
+    for algorithms in [&[] as &[&str], &["EdDSA"]] {
+        let (client, calls) = dpop_client(algorithms, bearer);
+        assert_eq!(
+            refusal(client).await,
+            Some("server_refused"),
+            "{algorithms:?}"
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+    // A server that keeps asking for a nonce gets one retry.
+    let (client, calls) = dpop_client(&["ES256"], |_, _| {
+        (400, json!({"error": "use_dpop_nonce"}), Some("n"))
+    });
+    assert_eq!(refusal(client).await, Some("server_refused"));
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
 }

@@ -107,7 +107,7 @@ fn app(auth: &ZitadelAuth) -> Result<Router, Box<dyn std::error::Error>> {
 }
 ```
 
-`api.document()` serves the metadata of the API (RFC 9728). The guard accepts users only. Add `.callers(..)` to accept services.
+`api.document()` serves the metadata of the API (RFC 9728). The guard accepts users only. Add `.callers(..)` to accept services. For DPoP-bound tokens (RFC 9449), add `.proof(ZitadelDPoPChecker::new(..))`. A proof names the path of the API, and `Router::nest` removes a prefix before the guard, so put the guard in front of a nested router.
 
 ## Testing
 

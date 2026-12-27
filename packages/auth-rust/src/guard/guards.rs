@@ -3,17 +3,22 @@ use super::guard::{
 };
 use crate::authorize::ZitadelAssurance;
 use crate::config::{ZitadelSignInOptions, parse_local_path};
+use crate::credential::ZitadelAccessToken;
 use crate::dialect::{
     ZitadelDialect, ZitadelExpectation, ZitadelPrincipal, ZitadelPrincipalKind,
     ZitadelTokenVerifier,
 };
+use crate::failure::ZitadelChallenge;
 use crate::failure::{Result, ZitadelAuthError};
+use crate::identifier::ZitadelResourceUrl;
 use crate::identifier::{ZitadelTeamId, ZitadelUserId};
 use crate::login::{
     ZitadelLogin, ZitadelLoginStartOptions, ZitadelRedirect, login_page_url, pending_sign_in,
 };
 use crate::permission::{Deciders, ZitadelObjectRef, ZitadelQuestion, ZitadelSubject};
 use crate::port::ZitadelClock;
+use crate::proof::ZitadelProofChecker;
+use crate::proof::binding::{self, Scheme, Unreadable};
 use crate::session::{Checked, Entry, ZitadelSessions, ZitadelUserSession};
 use async_trait::async_trait;
 use http::{HeaderMap, HeaderValue, StatusCode};
@@ -49,7 +54,7 @@ impl ZitadelGuard for ZitadelAllGuards {
                         proceed.principal = Some(principal);
                     }
                     proceed.cookies.extend(next.cookies);
-                    proceed.headers.extend(next.headers);
+                    crate::proof::binding::append(&mut proceed.headers, next.headers);
                     if let Some(session) = next.session {
                         request.parts.extensions.insert(session.clone());
                         proceed.session = Some(session);
@@ -624,6 +629,8 @@ impl ZitadelGuard for ZitadelActorGuard {
 pub struct ZitadelRejectGuard {
     callers: Vec<ZitadelPrincipalKind>,
     tokens: Option<(Arc<dyn ZitadelTokenVerifier>, ZitadelExpectation)>,
+    address: Option<ZitadelResourceUrl>,
+    proofs: Vec<Arc<dyn ZitadelProofChecker>>,
     sessions: Option<ZitadelSessions>,
     dialect: Arc<dyn ZitadelDialect>,
 }
@@ -634,6 +641,8 @@ impl ZitadelRejectGuard {
         Self {
             callers: vec![ZitadelPrincipalKind::User],
             tokens: None,
+            address: None,
+            proofs: Vec::new(),
             sessions: None,
             dialect,
         }
@@ -647,7 +656,7 @@ impl ZitadelRejectGuard {
     }
 
     /// Also passes access tokens of this issuer and these audiences. A token that is bound to a
-    /// key (`cnf`) is refused.
+    /// key (`cnf`) is refused without a checker of [`proofs`](Self::proofs) for that key.
     #[must_use]
     pub fn tokens(
         mut self,
@@ -656,6 +665,24 @@ impl ZitadelRejectGuard {
     ) -> Self {
         self.tokens = Some((verifier, expectation));
         self
+    }
+
+    /// Checks proofs, such as DPoP, on the access tokens. It needs the public address of the
+    /// API, and [`tokens`](Self::tokens) first.
+    ///
+    /// # Errors
+    /// `config_invalid` for no checker, and for a guard without `tokens`.
+    pub fn proofs(
+        mut self,
+        address: ZitadelResourceUrl,
+        checkers: impl IntoIterator<Item = Arc<dyn ZitadelProofChecker>>,
+    ) -> Result<Self> {
+        self.proofs.extend(checkers);
+        if self.tokens.is_none() || self.proofs.is_empty() {
+            return Err(ZitadelAuthError::config_invalid("proofs"));
+        }
+        self.address = Some(address);
+        Ok(self)
     }
 
     /// The kinds of callers that pass. The default is users only.
@@ -677,15 +704,63 @@ impl ZitadelRejectGuard {
     }
 
     /// A refusal for a token, with the `error` of RFC 6750.
-    fn unauthorized(error: ZitadelAuthError, name: &str) -> ZitadelGuardResult {
+    fn unauthorized(&self, error: ZitadelAuthError, scheme: Scheme, name: &str) -> ZitadelRefuse {
         let mut refuse = ZitadelRefuse::from(error);
         refuse.status = StatusCode::UNAUTHORIZED;
         if name == "invalid_request" {
             refuse.status = StatusCode::BAD_REQUEST;
         }
-        if let Ok(value) = HeaderValue::from_str(&format!("Bearer error=\"{name}\"")) {
-            refuse.headers.insert(http::header::WWW_AUTHENTICATE, value);
+        let challenge = ZitadelChallenge::bearer().with("error", name);
+        binding::write(
+            &mut refuse.headers,
+            &binding::challenges(challenge, Some(scheme), &self.proofs),
+        );
+        refuse
+    }
+
+    /// The decision about a request with a token.
+    async fn token(
+        &self,
+        request: &ZitadelGuardRequest,
+        verifier: &Arc<dyn ZitadelTokenVerifier>,
+        expectation: &ZitadelExpectation,
+        scheme: Scheme,
+        token: &ZitadelAccessToken,
+    ) -> ZitadelGuardResult {
+        let principal = match verifier.verify(token, expectation).await {
+            Ok(principal) => principal,
+            Err(error) if error.status() == StatusCode::SERVICE_UNAVAILABLE => {
+                return ZitadelGuardResult::refuse(error);
+            }
+            Err(error) => {
+                return ZitadelGuardResult::Refuse(self.unauthorized(
+                    error,
+                    scheme,
+                    "invalid_token",
+                ));
+            }
+        };
+        let (headers, refusal) = binding::check(
+            &request.parts,
+            &request.body.clone().unwrap_or_default(),
+            self.address.as_ref().map(ZitadelResourceUrl::as_str),
+            scheme,
+            &principal.claims,
+            &self.proofs,
+        )
+        .await;
+        let Some(refusal) = refusal else {
+            return self.pass(ZitadelProceed {
+                principal: Some(principal),
+                headers,
+                ..ZitadelProceed::default()
+            });
+        };
+        if refusal.status == StatusCode::SERVICE_UNAVAILABLE {
+            return ZitadelGuardResult::refuse(refusal.error);
         }
+        let mut refuse = self.unauthorized(refusal.error, scheme, &refusal.name);
+        binding::append(&mut refuse.headers, headers);
         ZitadelGuardResult::Refuse(refuse)
     }
 
@@ -709,25 +784,26 @@ impl ZitadelGuard for ZitadelRejectGuard {
         Some("reject")
     }
 
+    // A DPoP proof does not need the body.
+    fn body_limit(&self) -> usize {
+        if self.proofs.iter().all(|p| p.dpop().is_some()) {
+            0
+        } else {
+            1024 * 1024
+        }
+    }
+
     async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
         if let Some((verifier, expectation)) = &self.tokens {
-            match crate::resource::bearer_token(&request.parts) {
-                Err(error) => return Self::unauthorized(error, "invalid_request"),
-                Ok(Some(token)) => {
-                    return match verifier.verify(&token, expectation).await {
-                        // Nothing here proves the key that a token is bound to.
-                        Ok(principal) if principal.claims.get("cnf").is_some() => {
-                            Self::unauthorized(ZitadelAuthError::ProofInvalid, "invalid_token")
-                        }
-                        Ok(principal) => self.pass(ZitadelProceed {
-                            principal: Some(principal),
-                            ..ZitadelProceed::default()
-                        }),
-                        Err(error) if error.status() == StatusCode::SERVICE_UNAVAILABLE => {
-                            ZitadelGuardResult::refuse(error)
-                        }
-                        Err(error) => Self::unauthorized(error, "invalid_token"),
-                    };
+            match binding::token(&request.parts) {
+                Err(Unreadable { scheme, error }) => {
+                    let refuse = self.unauthorized(error, scheme, "invalid_request");
+                    return ZitadelGuardResult::Refuse(refuse);
+                }
+                Ok(Some((scheme, token))) => {
+                    return self
+                        .token(&request, verifier, expectation, scheme, &token)
+                        .await;
                 }
                 Ok(None) => {}
             }
@@ -755,9 +831,9 @@ impl ZitadelGuard for ZitadelRejectGuard {
             },
             Ok((None, cleared)) => {
                 let mut refuse = ZitadelRefuse::from(ZitadelAuthError::login_required(None));
-                refuse.headers.insert(
-                    http::header::WWW_AUTHENTICATE,
-                    HeaderValue::from_static("Bearer"),
+                binding::write(
+                    &mut refuse.headers,
+                    &binding::challenges(ZitadelChallenge::bearer(), None, &self.proofs),
                 );
                 refused(refuse, cleared)
             }

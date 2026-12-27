@@ -75,6 +75,59 @@ pub struct ZitadelProceed {
     pub headers: HeaderMap,
 }
 
+impl ZitadelProceed {
+    /// The cookie of a guard as the answer to this host carries it. It only travels over
+    /// `https`, except to the own machine, where development runs on `http`.
+    #[doc(hidden)]
+    pub fn secure_cookie(request: &http::request::Parts, cookie: HeaderValue) -> HeaderValue {
+        secure(own_machine(request), cookie)
+    }
+}
+
+fn own_machine(request: &http::request::Parts) -> bool {
+    let host = request
+        .headers
+        .get(http::header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .or_else(|| request.uri.authority().map(http::uri::Authority::as_str));
+    host.and_then(|host| url::Url::parse(&format!("http://{host}")).ok())
+        .is_some_and(|url| crate::identifier::is_loopback(&url))
+}
+
+fn secure(own_machine: bool, cookie: HeaderValue) -> HeaderValue {
+    let marked = |text: &str| {
+        text.split(';')
+            .any(|p| p.trim().eq_ignore_ascii_case("secure"))
+    };
+    let secured = match cookie.to_str() {
+        Ok(text) if !own_machine && !marked(text) => {
+            HeaderValue::from_str(&format!("{text}; Secure")).ok()
+        }
+        _ => None,
+    };
+    let Some(mut secured) = secured else {
+        return cookie;
+    };
+    secured.set_sensitive(cookie.is_sensitive());
+    secured
+}
+
+/// Marks every cookie of an answer that a guard wrote alone.
+fn secure_cookies(own_machine: bool, headers: &mut HeaderMap) {
+    let cookies: Vec<_> = headers
+        .get_all(http::header::SET_COOKIE)
+        .iter()
+        .cloned()
+        .collect();
+    if cookies.is_empty() {
+        return;
+    }
+    headers.remove(http::header::SET_COOKIE);
+    for cookie in cookies {
+        headers.append(http::header::SET_COOKIE, secure(own_machine, cookie));
+    }
+}
+
 /// The request ends here.
 #[derive(Debug)]
 pub struct ZitadelRefuse {
@@ -308,6 +361,7 @@ where
         let mut inner = std::mem::replace(&mut self.inner, clone);
         Box::pin(async move {
             let (parts, body) = request.into_parts();
+            let local = own_machine(&parts);
             let limit = guard.body_limit();
             let (body, buffered) = if limit == 0 {
                 (ZitadelBody::new(body), None)
@@ -339,19 +393,27 @@ where
                     }
                     let request = http::Request::from_parts(seen.parts, body);
                     let mut response = inner.call(request).await.map_err(Into::into)?;
-                    response.headers_mut().extend(proceed.headers);
+                    crate::proof::binding::append(response.headers_mut(), proceed.headers);
                     if !proceed.cookies.is_empty() {
                         crate::proxy::private(response.headers_mut());
                     }
                     for cookie in proceed.cookies {
                         response
                             .headers_mut()
-                            .append(http::header::SET_COOKIE, cookie);
+                            .append(http::header::SET_COOKIE, secure(local, cookie));
                     }
                     Ok(response.map(ZitadelBody::new))
                 }
-                ZitadelGuardResult::Redirect(redirect) => Ok(redirect.found()),
-                ZitadelGuardResult::Refuse(refuse) => Ok(refuse.into_response()),
+                ZitadelGuardResult::Redirect(redirect) => {
+                    let mut response: http::Response<ZitadelBody> = redirect.found();
+                    secure_cookies(local, response.headers_mut());
+                    Ok(response)
+                }
+                ZitadelGuardResult::Refuse(refuse) => {
+                    let mut response = refuse.into_response();
+                    secure_cookies(local, response.headers_mut());
+                    Ok(response)
+                }
             }
         })
     }

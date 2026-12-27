@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Once;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::time::Duration;
 
 use base64::Engine as _;
 use rmcp::handler::server::router::prompt::PromptRoute;
@@ -24,9 +25,14 @@ use tracing::{Event, Metadata, Subscriber};
 use super::*;
 use crate::authzen::ZitadelEvaluation;
 use crate::config::ZitadelAuthConfig;
+use crate::credential::{ZitadelAccessToken, ZitadelSealer, ZitadelSecret};
 use crate::dialect::ZitadelDialect as _;
 use crate::permission::ZitadelAnswer;
-use crate::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock};
+use crate::port::ZitadelMemoryCache;
+use crate::proof::{
+    ZitadelDPoPChecker, ZitadelDPoPSender, ZitadelProofSender as _, ZitadelReplayGuard,
+};
+use crate::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock, ec_signer};
 
 pub(in crate::mcp) const API: &str = "https://mcp.test/mcp";
 pub(in crate::mcp) const START: u64 = 1_800_000_000;
@@ -1684,7 +1690,7 @@ mod another_site_is_refused {
                 ),
                 (
                     "access-control-expose-headers",
-                    "Mcp-Session-Id, WWW-Authenticate",
+                    "Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce",
                 ),
                 ("access-control-max-age", "600"),
             ] {
@@ -1732,7 +1738,7 @@ mod another_site_is_refused {
         assert_eq!(head["access-control-allow-origin"], "https://mcp.test");
         assert_eq!(
             head["access-control-expose-headers"],
-            "Mcp-Session-Id, WWW-Authenticate"
+            "Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce"
         );
     }
 }
@@ -2289,4 +2295,268 @@ mod a_session_keeps_the_rules_of_its_server {
         let body = call("do", &json!({}));
         assert_eq!(world.step(Some(&ada), "POST", "unknown", &body).await, 404);
     }
+}
+
+/// A gate over one tool that needs DPoP, one that also needs a scope, a plain and a public one.
+struct Proving {
+    world: World,
+    /// The clock of the proofs.
+    clock: ZitadelFixedClock,
+    sender: ZitadelDPoPSender,
+    bound: String,
+}
+
+fn proof_tools() -> Todos {
+    let mut todos = Todos::with_tools(&json!({
+        "pay": ruled(&json!({"proof": "dpop", "scopes": ["pay"]})),
+        "proof": ruled(&json!({"proof": "dpop"})),
+        "plain": {},
+        "open": ruled(&json!({"public": true})),
+    }));
+    // Two rules apply to a document, and only one of them asks for a proof.
+    todos.rules = vec![
+        (
+            "doc://{name}".into(),
+            ZitadelAccess::new().proof(ZitadelProof::DPoP),
+        ),
+        ("doc://{+path}".into(), ZitadelAccess::new().scopes(["pay"])),
+    ];
+    for (template, _) in &todos.rules {
+        todos.templates.insert(template.clone(), json!({}));
+    }
+    todos
+}
+
+/// `checker` sets the DPoP checker, `None` leaves it out.
+async fn proving(
+    checker: Option<fn(ZitadelDPoPChecker) -> ZitadelDPoPChecker>,
+    setup: impl FnOnce(ZitadelMcpGateBuilder) -> ZitadelMcpGateBuilder,
+) -> Proving {
+    let clock = ZitadelFixedClock::at(START);
+    let world = world(proof_tools(), false, |b| {
+        let clock = Arc::new(clock.clone());
+        let cache = ZitadelMemoryCache::new(clock.clone());
+        let guard = ZitadelReplayGuard::new(Arc::new(cache));
+        setup(match checker {
+            Some(change) => b.proof(change(ZitadelDPoPChecker::new(guard, clock))),
+            None => b,
+        })
+    });
+    let sender = ZitadelDPoPSender::new(ec_signer())
+        .unwrap()
+        .clock(Arc::new(clock.clone()));
+    let claims = json!({"iss": ZitadelFakeIssuer::ISSUER, "aud": API, "sub": "ada",
+        "auth_time": START, "jti": "b", "exp": START + 600,
+        "cnf": {"jkt": sender.thumbprint().as_str()}});
+    let bound = world.issuer.sign("at+jwt", &claims).await;
+    Proving {
+        world,
+        clock,
+        sender,
+        bound,
+    }
+}
+
+impl Proving {
+    /// Sends a message. The answer is the status, the headers and the challenges with the body.
+    async fn send(
+        &self,
+        scheme: &str,
+        token: &str,
+        body: String,
+        nonce: Option<&str>,
+    ) -> (u16, http::HeaderMap, String) {
+        let mut headers = Vec::new();
+        if scheme == "DPoP" {
+            let request = http::Request::post(API).body(Bytes::new()).unwrap();
+            let token = ZitadelAccessToken::new(token);
+            let signed = self.sender.prove(request, Some(&token), nonce).await;
+            let signed = signed.unwrap();
+            for name in ["authorization", "dpop"] {
+                headers.push((name, signed.headers()[name].to_str().unwrap().to_owned()));
+            }
+        } else if !scheme.is_empty() {
+            headers.push(("authorization", format!("{scheme} {token}")));
+        }
+        let headers: Vec<_> = headers.iter().map(|(n, v)| (*n, v.as_str())).collect();
+        let (status, head, text) = self
+            .world
+            .request("POST", "/mcp", None, &headers, body.into_bytes())
+            .await;
+        let challenges: Vec<_> = head
+            .get_all(header::WWW_AUTHENTICATE)
+            .iter()
+            .map(|v| v.to_str().unwrap())
+            .collect();
+        let says = format!("{}\n{text}", challenges.join("\n"));
+        (status, head, says)
+    }
+
+    /// Calls a tool.
+    async fn call(&self, scheme: &str, token: &str, name: &str) -> (u16, String) {
+        let (status, _, says) = self.send(scheme, token, call(name, &json!({})), None).await;
+        (status, says)
+    }
+
+    async fn bearer(&self) -> String {
+        self.world.token("bob").await
+    }
+}
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn a_tool_that_needs_dpop() {
+    let gate = proving(Some(ZitadelDPoPChecker::allow_bearer), |b| b).await;
+    let bearer = gate.bearer().await;
+    let bound = gate.bound.as_str();
+    #[rustfmt::skip]
+    let cases = [
+        ("a proven call", "DPoP", bound, "proof", 200, "caller=ada", ""),
+        ("a plain tool", "DPoP", bound, "plain", 200, "caller=ada", ""),
+        ("bearer on a plain tool", "Bearer", &bearer, "plain", 200, "caller=bob", ""),
+        ("a public tool", "", "", "open", 200, "caller=anonymous", ""),
+        ("a bearer token", "Bearer", &bearer, "proof", 401, r#"DPoP error="invalid_token""#, "Bearer"),
+        ("no token", "", "", "proof", 401, "DPoP resource_metadata=", "Bearer"),
+        ("a stolen token", "Bearer", bound, "open", 401, r#"Bearer error="invalid_token""#, "caller="),
+        ("a missing scope", "DPoP", bound, "pay", 403, r#"DPoP error="insufficient_scope", scope="pay""#, "Bearer"),
+        ("no token, plain tool", "", "", "plain", 401, "Bearer resource_metadata=", ""),
+    ];
+    for (name, scheme, token, tool, status, says, not) in cases {
+        let (got, text) = gate.call(scheme, token, tool).await;
+        assert_eq!(got, status, "{name}: {text}");
+        assert!(text.contains(says), "{name}: {text}");
+        if !not.is_empty() {
+            assert!(!text.contains(not), "{name}: {text}");
+        }
+    }
+
+    // One rule of a resource that asks for a proof binds the others.
+    let (status, _, says) = gate.send("DPoP", bound, read("doc://x"), None).await;
+    assert_eq!(status, 403, "{says}");
+    assert!(
+        says.contains(r#"DPoP error="insufficient_scope""#),
+        "{says}"
+    );
+    assert!(!says.contains("Bearer"), "{says}");
+
+    // The scopes of the gate and of the rule are named once.
+    let scoped = proving(Some(ZitadelDPoPChecker::allow_bearer), |b| {
+        b.scopes(["a".parse().unwrap(), "pay".parse().unwrap()])
+    })
+    .await;
+    let holds = ZitadelFakeUser::new("bob").scope("a").scope("pay");
+    let holds = scoped.world.token_of(&holds).await;
+    let (status, says) = scoped.call("Bearer", &holds, "pay").await;
+    assert_eq!(status, 401, "{says}");
+    assert!(says.contains(r#"scope="a pay""#), "{says}");
+
+    // Every challenge names the own address of the metadata.
+    let named = proving(Some(ZitadelDPoPChecker::allow_bearer), |b| {
+        b.metadata_url(Url::parse("https://mcp.test/custom").unwrap())
+    })
+    .await;
+    let (status, says) = named.call("Bearer", "bad", "plain").await;
+    assert_eq!(status, 401, "{says}");
+    let custom = r#"resource_metadata="https://mcp.test/custom""#;
+    assert_eq!(says.matches(custom).count(), 2, "{says}");
+
+    // A new nonce reaches the client with a refusal and with an answer.
+    let asks = proving(
+        Some(|c| {
+            let secret = ZitadelSecret::new("0123456789abcdef0123456789abcdef");
+            c.allow_bearer()
+                .nonce(ZitadelSealer::new(&[secret]).unwrap())
+        }),
+        |b| b,
+    )
+    .await;
+    let plain = || call("plain", &json!({}));
+    let (status, head, says) = asks.send("DPoP", &asks.bound, plain(), None).await;
+    assert_eq!(status, 401, "{says}");
+    assert!(says.contains("use_dpop_nonce"), "{says}");
+    let nonce = head["dpop-nonce"].to_str().unwrap().to_owned();
+    asks.clock.advance(Duration::from_secs(180));
+    for (tool, expected) in [("plain", 200), ("pay", 403)] {
+        let body = call(tool, &json!({}));
+        let (status, head, says) = asks.send("DPoP", &asks.bound, body, Some(&nonce)).await;
+        assert_eq!(status, expected, "{says}");
+        assert!(head.contains_key("dpop-nonce"), "{tool}: {head:?}");
+    }
+
+    // A proof names the address of the endpoint, wherever the gate is mounted.
+    let request = http::Request::post(API).body(Bytes::new()).unwrap();
+    let token = ZitadelAccessToken::new(gate.bound.as_str());
+    let signed = gate
+        .sender
+        .prove(request, Some(&token), None)
+        .await
+        .unwrap();
+    let headers: Vec<_> = ["authorization", "dpop"]
+        .iter()
+        .map(|n| (*n, signed.headers()[*n].to_str().unwrap()))
+        .collect();
+    let body = call("plain", &json!({})).into_bytes();
+    let (status, _, text) = gate
+        .world
+        .request("POST", "/inner", None, &headers, body)
+        .await;
+    assert_eq!(status, 200, "{text}");
+}
+
+#[tokio::test]
+async fn a_gate_without_bearer_tokens() {
+    let clock = ZitadelFixedClock::at(START);
+    let (_, auth) = application(&clock);
+    let cache = ZitadelMemoryCache::new(Arc::new(clock.clone()));
+    let checker =
+        ZitadelDPoPChecker::new(ZitadelReplayGuard::new(Arc::new(cache)), Arc::new(clock));
+    let refused = builder(&auth).proof(checker).build().map(|_| ());
+    assert!(
+        matches!(refused, Err(ZitadelAuthError::ConfigInvalid { .. })),
+        "anonymous listing"
+    );
+
+    let gate = proving(Some(|c| c), |b| b.anonymous_listing(false)).await;
+    let bearer = gate.bearer().await;
+    let bound = gate.bound.as_str();
+    #[rustfmt::skip]
+    let cases = [
+        ("a proven call", "DPoP", bound, "plain", 200, "caller=ada"),
+        ("a public rule", "DPoP", bound, "open", 500, ""),
+        ("a bearer token", "Bearer", &bearer, "plain", 401, r#"DPoP error="invalid_token""#),
+        ("no token", "", "", "open", 401, "DPoP resource_metadata="),
+    ];
+    for (name, scheme, token, tool, status, says) in cases {
+        let (got, text) = gate.call(scheme, token, tool).await;
+        assert_eq!(got, status, "{name}: {text}");
+        assert!(text.contains(says), "{name}: {text}");
+        assert!(!text.contains("Bearer "), "{name}: {text}");
+    }
+    let (status, _, text) = gate
+        .world
+        .request(
+            "GET",
+            "/.well-known/oauth-protected-resource/mcp",
+            None,
+            &[],
+            Vec::new(),
+        )
+        .await;
+    assert_eq!(status, 200, "{text}");
+    assert!(
+        text.contains(r#""dpop_bound_access_tokens_required":true"#),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn a_dpop_rule_needs_a_checker() {
+    let gate = proving(None, |b| b).await;
+    let bearer = gate.bearer().await;
+    let (status, text) = gate.call("Bearer", &bearer, "proof").await;
+    assert_eq!(status, 500, "{text}");
+    // The list shows it: only a call needs the checker.
+    let (status, _, text) = gate.send("Bearer", &bearer, list(), None).await;
+    assert_eq!(status, 200, "{text}");
+    assert!(text.contains(r#""name":"proof""#), "{text}");
 }

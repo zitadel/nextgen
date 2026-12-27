@@ -9,12 +9,13 @@ use crate::identifier::{
 use crate::jose::{ZitadelJwt, ZitadelSigner};
 use crate::metadata::ZitadelDiscovery;
 use crate::port::ZitadelServices;
-use crate::proof::ZitadelProofSender;
+use crate::proof::{ZitadelDPoPSender, ZitadelProofSender};
 use crate::telemetry::{self, Operation};
 use async_trait::async_trait;
 use bytes::Bytes;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use url::Url;
 
@@ -320,12 +321,21 @@ impl ZitadelTokenSet {
         }
     }
 
-    fn from_answer(body: &Value, now: u64) -> Result<Self> {
+    /// `bound` says that the token must be bound to the key of a DPoP proof.
+    fn from_answer(body: &Value, now: u64, bound: bool) -> Result<Self> {
         let text = |name: &str| body.get(name).and_then(Value::as_str);
+        let kind = if bound { "DPoP" } else { "Bearer" };
         let access = text("access_token")
             .filter(|t| !t.is_empty())
-            .filter(|_| text("token_type").is_some_and(|t| t.eq_ignore_ascii_case("bearer")))
-            .ok_or_else(|| ZitadelAuthError::token_invalid("token_type"))?;
+            .filter(|_| text("token_type").is_some_and(|t| t.eq_ignore_ascii_case(kind)))
+            .ok_or_else(|| {
+                // A bearer token is never used in the place of a bound one.
+                if bound {
+                    ZitadelAuthError::ProofInvalid
+                } else {
+                    ZitadelAuthError::token_invalid("token_type")
+                }
+            })?;
         // An answer without a lifetime gives a token that does not expire here.
         let life = match body.get("expires_in").filter(|v| !v.is_null()) {
             Some(value) => Some(
@@ -360,6 +370,8 @@ pub struct ZitadelTokenClient {
     discovery: ZitadelDiscovery,
     pub(crate) services: ZitadelServices,
     proof: Option<Arc<dyn ZitadelProofSender>>,
+    /// The last `DPoP-Nonce` of each endpoint.
+    nonces: Arc<Mutex<HashMap<Url, String>>>,
 }
 
 impl ZitadelTokenClient {
@@ -384,6 +396,7 @@ impl ZitadelTokenClient {
             discovery,
             services,
             proof: None,
+            nonces: Arc::default(),
         }
     }
 
@@ -392,7 +405,8 @@ impl ZitadelTokenClient {
         self
     }
 
-    /// Adds a proof to each request.
+    /// Adds a proof to each request. A [`ZitadelDPoPSender`](crate::ZitadelDPoPSender) goes
+    /// only to the token endpoint, and binds the tokens to its key (RFC 9449).
     #[must_use]
     pub fn proof_sender(mut self, proof: Arc<dyn ZitadelProofSender>) -> Self {
         self.proof = Some(proof);
@@ -442,10 +456,27 @@ impl ZitadelTokenClient {
             let parameters = parameters?;
             let metadata = self.discovery.metadata().await?;
             let now = self.services.unix_now();
-            let body = self
-                .post(metadata.token_endpoint()?.clone(), parameters)
-                .await?;
-            ZitadelTokenSet::from_answer(&body, now)
+            let endpoint = metadata.token_endpoint()?.clone();
+            let sender = self.proof.as_ref().and_then(|p| p.dpop());
+            // A server without DPoP would give a bearer token.
+            if sender.is_some_and(|s| {
+                let listed = &metadata.dpop_signing_alg_values_supported;
+                !listed.iter().any(|a| a == s.algorithm())
+            }) {
+                return Err(ZitadelAuthError::server_refused(None, None));
+            }
+            let (mut body, asked) = self.post(endpoint.clone(), parameters, true).await;
+            // A server that asks for its nonce gets the request once more, with fresh
+            // parameters.
+            if sender.is_some()
+                && asked
+                && matches!(&body, Err(ZitadelAuthError::ServerRefused { server_error, .. })
+                    if server_error.as_deref() == Some("use_dpop_nonce"))
+            {
+                let parameters = grant.parameters().await?;
+                body = self.post(endpoint, parameters, true).await.0;
+            }
+            ZitadelTokenSet::from_answer(&body?, now, sender.is_some())
         };
         match answer.await {
             Ok(set) => Ok((grant_type, set)),
@@ -460,7 +491,9 @@ impl ZitadelTokenClient {
             .revocation_endpoint
             .clone()
             .ok_or_else(|| ZitadelAuthError::server_refused(None, None))?;
-        self.post(endpoint, pairs(&[("token", token)])).await?;
+        self.post(endpoint, pairs(&[("token", token)]), false)
+            .await
+            .0?;
         Ok(())
     }
 
@@ -475,14 +508,36 @@ impl ZitadelTokenClient {
             .run(async {
                 let metadata = self.discovery.metadata().await?;
                 let endpoint = metadata.introspection_endpoint()?.clone();
-                self.post(endpoint, pairs(&[("token", token)])).await
+                self.post(endpoint, pairs(&[("token", token)]), false)
+                    .await
+                    .0
             })
             .await;
         operation.end(&result);
         result
     }
 
-    async fn post(&self, endpoint: Url, form: Vec<(String, String)>) -> Result<Value> {
+    /// Sends the form. The flag says that the server named a nonce for a DPoP proof.
+    /// `token` says that this is the token endpoint.
+    async fn post(
+        &self,
+        endpoint: Url,
+        form: Vec<(String, String)>,
+        token: bool,
+    ) -> (Result<Value>, bool) {
+        let mut asked = false;
+        let body = self.answer(endpoint, form, token, &mut asked).await;
+        (body, asked)
+    }
+
+    async fn answer(
+        &self,
+        endpoint: Url,
+        form: Vec<(String, String)>,
+        token: bool,
+        asked: &mut bool,
+    ) -> Result<Value> {
+        let address = endpoint.clone();
         let request = ZitadelTokenRequest {
             client_id: self.client_id.clone(),
             issuer: self.issuer.clone(),
@@ -502,10 +557,21 @@ impl ZitadelTokenClient {
             )
             .body(Bytes::from(body))?;
         message.headers_mut().extend(request.headers);
-        if let Some(proof) = &self.proof {
-            message = proof.prove(message, None, None).await?;
+        let bound = self.proof.as_ref().is_some_and(|p| p.dpop().is_some());
+        if let Some(proof) = self.proof.as_ref().filter(|_| token || !bound) {
+            let nonce = self.nonces().get(&address).cloned();
+            message = proof.prove(message, None, nonce.as_deref()).await?;
         }
         let response = self.services.send(message).await?;
+        let nonce = response
+            .headers()
+            .get("dpop-nonce")
+            .and_then(|v| v.to_str().ok())
+            .filter(|n| bound && !n.is_empty());
+        if let Some(nonce) = nonce {
+            *asked = true;
+            self.nonces().insert(address, nonce.to_owned());
+        }
         tracing::Span::current().record(
             crate::telemetry::ATTRIBUTE_STATUS_CODE,
             response.status().as_u16(),
@@ -528,6 +594,17 @@ impl ZitadelTokenClient {
             text("error"),
             text("error_description"),
         ))
+    }
+}
+
+impl ZitadelTokenClient {
+    /// The sender of DPoP proofs, to whose key the tokens of this client are bound.
+    pub(crate) fn dpop(&self) -> Option<ZitadelDPoPSender> {
+        self.proof.as_ref().and_then(|p| p.dpop()).cloned()
+    }
+
+    fn nonces(&self) -> std::sync::MutexGuard<'_, HashMap<Url, String>> {
+        self.nonces.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -561,6 +638,10 @@ pub struct ZitadelTokenRenewer {
 }
 
 impl ZitadelTokenRenewer {
+    pub(crate) fn dpop(&self) -> Option<ZitadelDPoPSender> {
+        self.client.dpop()
+    }
+
     const PURPOSE: &'static str = "renewal";
     const REUSE: Duration = Duration::from_secs(60);
     const LEASE: Duration = Duration::from_secs(30);

@@ -2,13 +2,21 @@ use super::super::guard::ZitadelGuardExt as _;
 use super::*;
 use crate::credential::ZitadelAccessToken;
 use crate::dialect::{ZitadelV4Dialect, ZitadelV5Dialect};
+use crate::identifier::{ZitadelAudience, ZitadelResourceUrl};
 use crate::identifier::{ZitadelRole, ZitadelScope};
 use crate::middleware::tests::App;
 use crate::permission::{ZitadelAction, ZitadelAnswer, ZitadelDecider, ZitadelObjectRef};
+use crate::port::ZitadelMemoryCache;
 use crate::port::{ZitadelBody, ZitadelSystemClock};
+use crate::proof::{
+    ZitadelDPoPChecker, ZitadelDPoPSender, ZitadelProofChecker, ZitadelProofSender as _,
+    ZitadelReplayGuard,
+};
 use crate::testkit::ZitadelFakeUser;
+use crate::testkit::ec_signer;
+use bytes::Bytes;
 use http::Method;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::convert::Infallible;
 use std::fmt::{Debug, Write as _};
 use std::sync::Mutex;
@@ -730,4 +738,133 @@ fn a_signed_out_guard_needs_a_local_target() {
     let error = auth.guards().signed_out("//evil.example").err().unwrap();
 
     assert_eq!(error.code().as_str(), "config_invalid");
+}
+
+/// Accepts every token with the claims.
+struct Claimed(Value);
+
+#[async_trait]
+impl ZitadelTokenVerifier for Claimed {
+    async fn verify(
+        &self,
+        _: &ZitadelAccessToken,
+        _: &ZitadelExpectation,
+    ) -> Result<ZitadelPrincipal> {
+        let claims = self.0.as_object().cloned().unwrap_or_default();
+        ZitadelV5Dialect.principal(&claims.into())
+    }
+}
+
+#[tokio::test]
+async fn a_reject_guard_checks_proofs() {
+    const API: &str = "https://orders.example.com";
+    let clock = Arc::new(ZitadelSystemClock);
+    let sender = ZitadelDPoPSender::new(ec_signer()).unwrap();
+    let checker = || -> Arc<dyn ZitadelProofChecker> {
+        let cache = ZitadelMemoryCache::new(ZitadelSystemClock);
+        let replay = ZitadelReplayGuard::new(Arc::new(cache));
+        Arc::new(ZitadelDPoPChecker::new(replay, clock.clone()))
+    };
+    let claims = json!({"sub": "ada", "auth_time": 1_700_000_000,
+        "cnf": {"jkt": sender.thumbprint().as_str()}});
+    let expectation = ZitadelExpectation::new(
+        "https://id.example.com".parse().unwrap(),
+        vec![ZitadelAudience::new(API)],
+    )
+    .unwrap();
+    let plain = || {
+        ZitadelRejectGuard::new(dialect())
+            .tokens(Arc::new(Claimed(claims.clone())), expectation.clone())
+    };
+    let address = || API.parse::<ZitadelResourceUrl>().unwrap();
+    let proven = plain().proofs(address(), [checker()]).unwrap();
+    let unproven = plain();
+    let request = http::Request::get("https://orders.example.com/orders")
+        .body(Bytes::new())
+        .unwrap();
+    let token = ZitadelAccessToken::new("at");
+    let signed = sender.prove(request, Some(&token), None).await.unwrap();
+    let mut signed = signed.into_parts().0;
+    signed.uri = "/orders".parse().unwrap();
+    let bearer = http::Request::get("/orders")
+        .header("authorization", "Bearer at")
+        .body(())
+        .unwrap()
+        .into_parts()
+        .0;
+    let none = http::Request::new(()).into_parts().0;
+    for (name, guard, parts, want, says) in [
+        ("a proven token", &proven, signed.clone(), 200, ""),
+        (
+            "a bound token as bearer",
+            &proven,
+            bearer.clone(),
+            401,
+            r#"DPoP error="invalid_token""#,
+        ),
+        (
+            "a bound bearer token, no proofs",
+            &unproven,
+            bearer,
+            401,
+            r#"Bearer error="invalid_token""#,
+        ),
+        (
+            "DPoP without a checker",
+            &unproven,
+            signed,
+            401,
+            r#"Bearer error="invalid_token""#,
+        ),
+        ("no token", &proven, none, 401, "DPoP algs="),
+    ] {
+        let result = guard.decide(ZitadelGuardRequest::new(parts)).await;
+        assert_eq!(status(&result), want, "{name}");
+        if let ZitadelGuardResult::Refuse(refuse) = result {
+            let challenge = refuse.headers["www-authenticate"].to_str().unwrap();
+            assert!(challenge.contains(says), "{name}: {challenge}");
+        }
+    }
+    // The type of the address refuses plain `http`.
+    assert!(
+        "http://orders.example.com"
+            .parse::<ZitadelResourceUrl>()
+            .is_err()
+    );
+    let without_tokens = ZitadelRejectGuard::new(dialect());
+    for (name, outcome) in [
+        (
+            "no expectation",
+            without_tokens.proofs(address(), [checker()]),
+        ),
+        ("no checker", plain().proofs(address(), [])),
+    ] {
+        assert_eq!(code(outcome), Some("config_invalid"), "{name}");
+    }
+}
+
+/// Proceeds with one header.
+fn adding(name: &'static str, value: &'static str) -> Arc<dyn ZitadelGuard> {
+    Arc::new(crate::guard::from_fn(move |_| async move {
+        let mut proceed = ZitadelProceed::default();
+        proceed
+            .headers
+            .append(name, http::HeaderValue::from_static(value));
+        ZitadelGuardResult::Proceed(proceed)
+    }))
+}
+
+#[tokio::test]
+async fn all_keeps_the_headers_of_every_guard() {
+    let guards = [
+        adding("dpop-nonce", "n"),
+        adding("x-other", "o"),
+        adding("x-other", "p"),
+    ];
+    let all = ZitadelAllGuards::new(guards).unwrap();
+    let ZitadelGuardResult::Proceed(proceed) = all.decide(request(None)).await else {
+        panic!("refused")
+    };
+    assert_eq!(proceed.headers["dpop-nonce"], "n");
+    assert_eq!(proceed.headers.get_all("x-other").iter().count(), 2);
 }

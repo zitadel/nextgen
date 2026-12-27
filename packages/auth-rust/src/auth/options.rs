@@ -4,9 +4,10 @@ use crate::authorize::ZitadelAuthorizeStep;
 use crate::config::ZitadelAuthConfig;
 use crate::credential::ZitadelCredential;
 use crate::dialect::{ZitadelDialect, ZitadelTokenVerifier, ZitadelV4Dialect};
+use crate::failure::Result;
 use crate::guard::ZitadelGuard;
 use crate::identifier::ZitadelProjectId;
-use crate::jose::{ZitadelAlgorithm, ZitadelPublicKey};
+use crate::jose::{ZitadelAlgorithm, ZitadelPublicKey, ZitadelSigner};
 use crate::login::ZitadelLoginHook;
 use crate::logout::ZitadelLogoutReceiver;
 use crate::metadata::ZitadelServerMetadata;
@@ -15,7 +16,7 @@ use crate::port::{
     ZitadelCache, ZitadelClock, ZitadelHttpClient, ZitadelLocker, ZitadelRandom, ZitadelRuntime,
     ZitadelSystemClock, ZitadelSystemRandom,
 };
-use crate::proof::ZitadelProofSender;
+use crate::proof::{ZitadelDPoPSender, ZitadelProofSender};
 use crate::session::{ZitadelSessionIndex, ZitadelUserSessionSource, ZitadelUserSessionStore};
 use std::sync::Arc;
 use std::time::Duration;
@@ -42,6 +43,7 @@ pub struct ZitadelAuthBuilder {
     pub(crate) algorithms: Vec<Arc<dyn ZitadelAlgorithm>>,
     pub(crate) steps: Vec<Arc<dyn ZitadelAuthorizeStep>>,
     pub(crate) proof_sender: Option<Arc<dyn ZitadelProofSender>>,
+    pub(crate) dpop: Option<Result<ZitadelDPoPSender>>,
     pub(crate) hooks: Vec<Arc<dyn ZitadelLoginHook>>,
     pub(crate) receivers: Vec<(String, Arc<dyn ZitadelLogoutReceiver>)>,
     pub(crate) verifier: Option<Arc<dyn ZitadelTokenVerifier>>,
@@ -83,6 +85,7 @@ impl ZitadelAuthBuilder {
             algorithms: Vec::new(),
             steps: Vec::new(),
             proof_sender: None,
+            dpop: None,
             hooks: Vec::new(),
             receivers: Vec::new(),
             verifier: None,
@@ -140,6 +143,13 @@ impl ZitadelAuthBuilder {
         proof_sender,
         ZitadelProofSender
     );
+    /// Binds the tokens to the key of this signer (RFC 9449). The token requests and the
+    /// authorized clients send DPoP proofs. The key must sign with `ES256` or `EdDSA`, and
+    /// it cannot be used together with [`proof_sender`](Self::proof_sender).
+    pub fn dpop(mut self, signer: impl ZitadelSigner + 'static) -> Self {
+        self.dpop = Some(ZitadelDPoPSender::new(signer));
+        self
+    }
     part!(
         /// Turns an access token into a caller.
         token_verifier,

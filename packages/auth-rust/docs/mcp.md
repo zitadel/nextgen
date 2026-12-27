@@ -43,6 +43,18 @@ The gate reads a resource URI as the client writes it. A URI that is not a key o
 
 A rule also applies to the same URI with or without a slash at the end, and with or without a slash before the host. A resource that matches no key of the table gets 403.
 
+## Bound tokens
+
+A gate can ask for a DPoP proof on each request with a token. See [stolen token protection](stolen-token-protection.md).
+
+```rust,ignore
+let guard = ZitadelReplayGuard::new(cache);
+let dpop = ZitadelDPoPChecker::new(guard, Arc::new(ZitadelSystemClock)).allow_bearer();
+let gate = ZitadelMcpGate::builder(&auth).resource_url(address).proof(dpop).build()?;
+```
+
+To require a proof for some entries only, allow bearer tokens and give those entries the rule `ZitadelAccess::new().proof(ZitadelProof::DPoP)`. To require it for every request, leave out `allow_bearer()` and add `anonymous_listing(false)`. The gate refuses to start without it. An entry with a DPoP rule needs a checker, else a call gets 500.
+
 ## Sessions and origins
 
 A session belongs to the caller who opened it. Another caller gets 404. An unknown session also gets 404. A session that was opened without a token goes to the first caller who sends a token with it, so a client can log in without a new session. After that, every other caller gets 404, also one without a token. The claim closes each `GET` stream that was opened without a token. A request without a token that the rules refuse gets 401 in every session. A caller without a token can also `GET` and `DELETE` a session that it opened, unless `anonymous_listing(false)` is set. `DELETE` answers 204. The gate keeps at most 1000 sessions without a token. After that, it answers 429 to a new one. A session without a token stops after 30 minutes without use.

@@ -2,9 +2,11 @@ use std::sync::{Arc, Mutex};
 
 use super::*;
 use crate::config::ZitadelAuthConfig;
+use crate::credential::ZitadelAccessToken;
 use crate::credential::ZitadelSecret;
 use crate::permission::{ZitadelAction, ZitadelObjectRef};
 use crate::port::ZitadelHttpClient;
+use crate::proof::ZitadelDPoPSender;
 use crate::testkit::{ZitadelFakeIssuer, ZitadelFixedClock};
 
 const PDP: &str = "https://pdp.test";
@@ -456,4 +458,58 @@ async fn evaluate_all_asks_for_every_answer() {
     let got = decider(&engine).ask_evaluations(&two(), false).await;
     assert_eq!(allowed(&got.unwrap()), [true, false]);
     assert!(engine.body(0).contains("execute_all"));
+}
+
+/// A source of a DPoP-bound token.
+struct Bound(ZitadelDPoPSender);
+
+#[async_trait]
+impl ZitadelTokenSource for Bound {
+    async fn token(&self) -> Result<ZitadelAccessToken> {
+        Ok(ZitadelAccessToken::new("at"))
+    }
+
+    fn dpop(&self) -> Option<ZitadelDPoPSender> {
+        Some(self.0.clone())
+    }
+}
+
+/// An engine that records how the token came.
+#[derive(Clone, Default)]
+struct Proofs(Arc<Mutex<Vec<(String, bool)>>>);
+
+#[async_trait]
+impl ZitadelHttpClient for Proofs {
+    async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+        let authorization = request.headers()["authorization"].to_str().unwrap();
+        let signed = request.headers().contains_key("dpop");
+        self.0
+            .lock()
+            .unwrap()
+            .push((authorization.to_owned(), signed));
+        Ok(http::Response::new(Bytes::from_static(
+            br#"{"decision":true}"#,
+        )))
+    }
+}
+
+#[tokio::test]
+async fn a_bound_token_goes_with_a_proof() {
+    let engine = Proofs::default();
+    let services = crate::testkit::services(engine.clone(), ZitadelFixedClock::at(1000));
+    let auth = application(&self::engine());
+    let mut builder = ZitadelAuthZenDecider::builder(&auth)
+        .token_source(Bound(
+            ZitadelDPoPSender::new(crate::testkit::ec_signer()).unwrap(),
+        ))
+        .endpoint(PDP);
+    builder.services = services;
+    let answers = builder
+        .build()
+        .unwrap()
+        .ask_evaluations(&[question("a")], false)
+        .await
+        .unwrap();
+    assert!(answers[0].allowed);
+    assert_eq!(*engine.0.lock().unwrap(), [("DPoP at".to_owned(), true)]);
 }

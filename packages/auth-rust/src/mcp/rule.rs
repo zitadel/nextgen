@@ -76,6 +76,15 @@ impl ZitadelLoginRule {
     }
 }
 
+/// The proof of possession that an entry needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub enum ZitadelProof {
+    /// Only DPoP-bound tokens with a valid proof (RFC 9449).
+    #[serde(rename = "dpop")]
+    DPoP,
+}
+
 /// The rule of one tool, prompt or resource. Every field is optional.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -95,6 +104,9 @@ pub struct ZitadelAccess {
     /// The login rule.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login: Option<ZitadelLoginRule>,
+    /// The proof of possession that the entry needs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proof: Option<ZitadelProof>,
     /// Narrows the callers of the gate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub callers: Option<Vec<ZitadelPrincipalKind>>,
@@ -160,6 +172,13 @@ impl ZitadelAccess {
     #[must_use]
     pub fn login(mut self, login: ZitadelLoginRule) -> Self {
         self.login = Some(login);
+        self
+    }
+
+    /// The proof of possession that the entry needs.
+    #[must_use]
+    pub fn proof(mut self, proof: ZitadelProof) -> Self {
+        self.proof = Some(proof);
         self
     }
 

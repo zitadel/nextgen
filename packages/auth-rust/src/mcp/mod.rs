@@ -28,5 +28,7 @@ pub use registration::{
     ZitadelClientDocument, ZitadelClientInfo, ZitadelFixedRegistration, ZitadelRegisteredClient,
     ZitadelRegistration,
 };
-pub use rule::{ZitadelAccess, ZitadelLoginRule, ZitadelTeamRule, caller, meta, rule};
+pub use rule::{
+    ZitadelAccess, ZitadelLoginRule, ZitadelProof, ZitadelTeamRule, caller, meta, rule,
+};
 pub use store::{ZitadelMemoryTokenStore, ZitadelTokenStore};

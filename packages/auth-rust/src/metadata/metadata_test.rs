@@ -124,7 +124,7 @@ mod parse_refusals {
 
 #[test]
 fn document_round_trip() {
-    let written = r#"{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token","jwks_uri":"https://id.example.com/keys"}"#;
+    let written = r#"{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token","jwks_uri":"https://id.example.com/keys","dpop_signing_alg_values_supported":["ES256"]}"#;
     let document: ZitadelServerMetadata = serde_json::from_str(written).unwrap();
     assert_eq!(serde_json::to_string(&document).unwrap(), written);
 }

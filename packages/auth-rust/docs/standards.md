@@ -15,9 +15,10 @@ The library follows these standards.
 | RFC 9470 | stronger login before a risky action |
 | RFC 7523, RFC 10070 | signed client assertions |
 | RFC 9421 | signed requests |
+| RFC 9449 | DPoP, tokens bound to a key |
 | RFC 9457 | problem details |
 | OpenID Connect back-channel logout | logout messages |
 | AuthZEN | permission questions |
 | MCP authorization | the MCP gate and client |
 
-DPoP, pushed authorization requests, signed authorization requests, the device flow, token exchange and MCP client registration at the login server are not part of this version.
+Pushed authorization requests, signed authorization requests, the device flow, token exchange and MCP client registration at the login server are not part of this version.

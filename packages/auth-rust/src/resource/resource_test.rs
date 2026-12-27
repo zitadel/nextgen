@@ -1,13 +1,19 @@
 use super::*;
 use crate::auth::ZitadelAuth;
 use crate::config::ZitadelAuthConfig;
+use crate::credential::{ZitadelSealer, ZitadelSecret};
 use crate::guard::ZitadelGuardExt as _;
 use crate::jose::{ZitadelClaims, ZitadelPublicKey, ZitadelSigner as _};
 use crate::port::ZitadelClock as _;
-use crate::proof::ZitadelHttpSignatureChecker;
+use crate::port::ZitadelMemoryCache;
+use crate::proof::{
+    ZitadelDPoPChecker, ZitadelDPoPSender, ZitadelHttpSignatureChecker, ZitadelHttpSignatureSender,
+    ZitadelProofSender as _, ZitadelReplayGuard,
+};
 use crate::testkit::{ZitadelFakeIssuer, ZitadelFakeUser, ZitadelFixedClock, ec_signer};
 use http_body_util::BodyExt as _;
 use serde_json::{Value, json};
+use std::time::Duration;
 use tower_layer::Layer as _;
 use tower_service::Service;
 
@@ -516,8 +522,8 @@ mod a_bound_token_needs_a_check_of_its_key {
         let app = app();
         let token = app.token("at+jwt", json!({})).await;
         let answer = call(&app.resource().proof(Down), "/", &bearer(&token)).await;
-        assert_eq!(answer.status, 401);
-        assert!(answer.challenge.contains("error=\"invalid_token\""));
+        assert_eq!(answer.status, 503);
+        assert_eq!(answer.challenge, "");
     }
 
     #[tokio::test]
@@ -589,5 +595,313 @@ mod every_challenge_names_the_scopes {
     #[tokio::test]
     async fn with_a_bad_token() {
         names_the_scopes(&bearer("x.y.z")).await;
+    }
+}
+
+fn dpop_sender(app: &App) -> ZitadelDPoPSender {
+    ZitadelDPoPSender::new(ec_signer())
+        .unwrap()
+        .clock(Arc::new(app.clock.clone()))
+}
+
+fn dpop_checker(app: &App) -> ZitadelDPoPChecker {
+    let clock = Arc::new(app.clock.clone());
+    let cache = ZitadelMemoryCache::new(clock.clone());
+    ZitadelDPoPChecker::new(ZitadelReplayGuard::new(Arc::new(cache)), clock)
+}
+
+/// A token of the fake issuer that is bound to the key of the sender.
+async fn dpop_token(app: &App, sender: &ZitadelDPoPSender) -> String {
+    let cnf = json!({"cnf": {"jkt": sender.thumbprint().as_str()}, "exp": NOW + 3600});
+    app.token("at+jwt", cnf).await
+}
+
+/// The proof of a request to this address.
+async fn proof_for(
+    sender: &ZitadelDPoPSender,
+    address: &str,
+    token: &str,
+    nonce: Option<&str>,
+) -> HeaderValue {
+    let request = http::Request::get(address).body(Bytes::new()).unwrap();
+    let token = ZitadelAccessToken::new(token);
+    let signed = sender.prove(request, Some(&token), nonce).await.unwrap();
+    signed.headers()["dpop"].clone()
+}
+
+/// The answer to the request as the server sees it: a relative address and a `Host` header.
+async fn received(
+    resource: &ZitadelProtectedResource,
+    authorization: &str,
+    proof: Option<HeaderValue>,
+) -> (u16, String, HeaderMap) {
+    let mut request = http::Request::get("/orders").header(header::HOST, "evil.example.com");
+    if !authorization.is_empty() {
+        request = request.header(header::AUTHORIZATION, authorization);
+    }
+    if let Some(proof) = proof {
+        request = request.header("dpop", proof);
+    }
+    let mut service = resource.guard().into_layer().layer(Ok200);
+    let response = service
+        .call(request.body(ZitadelBody::empty()).unwrap())
+        .await
+        .unwrap();
+    let challenges = response.headers().get_all(header::WWW_AUTHENTICATE);
+    let says: Vec<_> = challenges.iter().map(|v| v.to_str().unwrap()).collect();
+    let status = response.status().as_u16();
+    (status, says.join("\n"), response.headers().clone())
+}
+
+type Case<'a> = (
+    &'a str,
+    &'a str,
+    &'a str,
+    &'a str,
+    &'a dyn Fn() -> ZitadelProtectedResource,
+    u16,
+    &'a [&'a str],
+);
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn dpop() {
+    let app = app();
+    let sender = dpop_sender(&app);
+    let bound = dpop_token(&app, &sender).await;
+    let unbound = app.token("at+jwt", json!({})).await;
+    let url = "https://orders.example.com/orders";
+    let strict = || app.resource().proof(dpop_checker(&app));
+    let mixed = || app.resource().proof(dpop_checker(&app).allow_bearer());
+    let plain = || app.resource();
+    let scoped = || strict().scopes(["x".parse().unwrap()]);
+    let cases: [Case; 14] = [
+        ("a proven token", "DPoP", &bound, url, &strict, 200, &[]),
+        (
+            "the htu of the Host header",
+            "DPoP",
+            &bound,
+            "https://evil.example.com/orders",
+            &strict,
+            401,
+            &[r#"DPoP error="invalid_dpop_proof""#],
+        ),
+        (
+            "no proof",
+            "DPoP",
+            &bound,
+            "",
+            &strict,
+            401,
+            &[r#"DPoP error="invalid_dpop_proof""#],
+        ),
+        (
+            "no token",
+            "",
+            "",
+            "",
+            &strict,
+            401,
+            &[
+                "DPoP resource_metadata=",
+                r#"algs="RS256 PS256 ES256 ES384 EdDSA""#,
+            ],
+        ),
+        (
+            "a stolen token as bearer",
+            "Bearer",
+            &bound,
+            "",
+            &strict,
+            401,
+            &[r#"DPoP error="invalid_token""#],
+        ),
+        (
+            "a stolen token, bearer allowed",
+            "Bearer",
+            &bound,
+            "",
+            &mixed,
+            401,
+            &[r#"Bearer error="invalid_token""#],
+        ),
+        (
+            "a bound bearer token with proof",
+            "Bearer",
+            &bound,
+            url,
+            &mixed,
+            401,
+            &[r#"Bearer error="invalid_token""#],
+        ),
+        (
+            "an unbound token",
+            "Bearer",
+            &unbound,
+            "",
+            &strict,
+            401,
+            &[r#"DPoP error="invalid_token""#],
+        ),
+        (
+            "an unbound token, bearer allowed",
+            "Bearer",
+            &unbound,
+            "",
+            &mixed,
+            200,
+            &[],
+        ),
+        (
+            "an unbound token as DPoP",
+            "DPoP",
+            &unbound,
+            url,
+            &mixed,
+            401,
+            &[r#"DPoP error="invalid_token""#, "Bearer resource_metadata"],
+        ),
+        (
+            "no token, bearer allowed",
+            "",
+            "",
+            "",
+            &mixed,
+            401,
+            &["Bearer resource_metadata", "DPoP resource_metadata"],
+        ),
+        (
+            "DPoP on an API without a checker",
+            "DPoP",
+            &bound,
+            url,
+            &plain,
+            401,
+            &[r#"Bearer error="invalid_token""#],
+        ),
+        (
+            "an unbound DPoP token, no checker",
+            "DPoP",
+            &unbound,
+            url,
+            &plain,
+            401,
+            &[r#"Bearer error="invalid_token""#],
+        ),
+        (
+            "a missing scope",
+            "DPoP",
+            &bound,
+            url,
+            &scoped,
+            403,
+            &[r#"DPoP error="insufficient_scope", scope="x""#],
+        ),
+    ];
+    for (case, scheme, token, signed_for, resource, status, says) in cases {
+        let authorization = if scheme.is_empty() {
+            String::new()
+        } else {
+            format!("{scheme} {token}")
+        };
+        let proof = match signed_for {
+            "" => None,
+            address => Some(proof_for(&sender, address, token, None).await),
+        };
+        let (got, challenge, _) = received(&resource(), &authorization, proof).await;
+        assert_eq!(got, status, "{case}: {challenge}");
+        for part in says {
+            assert!(challenge.contains(part), "{case}: {challenge}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_dpop_nonce_reaches_the_client() {
+    let app = app();
+    let sender = dpop_sender(&app);
+    let token = dpop_token(&app, &sender).await;
+    let secret = ZitadelSecret::new("0123456789abcdef0123456789abcdef");
+    let sealer = ZitadelSealer::new(&[secret]).unwrap();
+    let resource = app.resource().proof(dpop_checker(&app).nonce(sealer));
+    let authorization = format!("DPoP {token}");
+    let send = async |nonce: Option<&str>| {
+        let url = "https://orders.example.com/orders";
+        let proof = proof_for(&sender, url, &token, nonce).await;
+        received(&resource, &authorization, Some(proof)).await
+    };
+    let (status, challenge, headers) = send(None).await;
+    let nonce = headers["dpop-nonce"].to_str().unwrap().to_owned();
+    assert_eq!(status, 401);
+    assert!(
+        challenge.contains(r#"error="use_dpop_nonce""#),
+        "{challenge}"
+    );
+    assert_eq!(send(Some(&nonce)).await.0, 200);
+    // An old nonce passes, and the answer carries the next one.
+    app.clock.advance(Duration::from_secs(180));
+    let (status, _, headers) = send(Some(&nonce)).await;
+    assert!(
+        status == 200 && headers.contains_key("dpop-nonce"),
+        "{status}"
+    );
+}
+
+#[test]
+fn the_document_of_a_dpop_api() {
+    let app = app();
+    for (resource, algorithms, required) in [
+        (app.resource(), false, false),
+        (app.resource().proof(dpop_checker(&app)), true, true),
+        (
+            app.resource().proof(dpop_checker(&app).allow_bearer()),
+            true,
+            false,
+        ),
+    ] {
+        let document = serde_json::to_value(resource.document()).unwrap();
+        let listed = document.get("dpop_signing_alg_values_supported");
+        assert_eq!(listed.map(|l| l[0] == "RS256"), algorithms.then_some(true));
+        let bound = document.get("dpop_bound_access_tokens_required");
+        assert_eq!(bound, required.then_some(&json!(true)));
+    }
+}
+
+#[tokio::test]
+async fn a_body_stays_readable_after_a_check() {
+    let app = app();
+    let private = ec_signer();
+    let key = private.public_key().clone();
+    let clock = Arc::new(app.clock.clone());
+    let sender = ZitadelHttpSignatureSender::new(private).clock(clock.clone());
+    let resource = app
+        .resource()
+        .proof(ZitadelHttpSignatureChecker::new([key], clock));
+    let token = ZitadelAccessToken::new(app.token("at+jwt", json!({})).await);
+    let request = http::Request::post("https://orders.example.com/orders")
+        .body(Bytes::from_static(b"order"))
+        .unwrap();
+    let signed = sender.prove(request, Some(&token), None).await.unwrap();
+    let request = signed.map(ZitadelBody::from);
+    let mut service = resource.guard().into_layer().layer(Echo);
+    let response = service.call(request).await.unwrap();
+    assert_eq!(response.status(), 200);
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(body, "order");
+}
+
+/// Answers with the body of the request.
+#[derive(Clone)]
+struct Echo;
+
+impl Service<http::Request<ZitadelBody>> for Echo {
+    type Response = http::Response<ZitadelBody>;
+    type Error = Infallible;
+    type Future = std::future::Ready<std::result::Result<Self::Response, Infallible>>;
+    fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<std::result::Result<(), Infallible>> {
+        Poll::Ready(Ok(()))
+    }
+    fn call(&mut self, request: http::Request<ZitadelBody>) -> Self::Future {
+        std::future::ready(Ok(http::Response::new(request.into_body())))
     }
 }

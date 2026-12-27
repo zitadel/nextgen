@@ -115,7 +115,7 @@ fn app(
 }
 ```
 
-The guard accepts users only. Add `.callers(..)` to accept services. The metadata of the API (RFC 9728) has no Actix route in this crate.
+The guard accepts users only. Add `.callers(..)` to accept services. For DPoP-bound tokens (RFC 9449), add `.proof(ZitadelDPoPChecker::new(..))`. A cookie that a guard sets is `Secure`, except on the own machine. The metadata of the API (RFC 9728) has no Actix route in this crate.
 
 ## Testing
 

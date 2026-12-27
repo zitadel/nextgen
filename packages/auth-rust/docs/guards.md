@@ -19,7 +19,7 @@ The login guard sends a `GET` or `HEAD` request without a session to the login p
 
 The permission and step-up guards of `auth.guards()` find the session themselves. You do not add the login guard before them. The step-up guard sends a page load to a stronger login, and answers other requests with a challenge.
 
-`reject()` passes users with a session. To pass access tokens too, add `tokens(verifier, expectation)`. To pass services, call `callers` after it. A request without a session or a token gets 401. A caller of another kind gets 403. A token that is bound to a key (`cnf`) gets 401, because this guard does not prove the key.
+`reject()` passes users with a session. To pass access tokens too, add `tokens(verifier, expectation)`. To pass services, call `callers` after it. A request without a session or a token gets 401. A caller of another kind gets 403. A token that is bound to a key (`cnf`) gets 401, because this guard does not prove the key. With `proofs(address, checkers)` after `tokens`, the guard checks DPoP proofs against the public address of the API.
 
 In the hosted login, `login()` sends a page load to your login page, and `signed_out(path)` keeps signed-in users away from it. A guard answers 503 when the server cannot be asked.
 

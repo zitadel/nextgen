@@ -4,8 +4,12 @@ mod flows;
 
 use actix_web::http::StatusCode;
 use actix_web::{App, HttpResponse, test, web};
+use http::HeaderValue;
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::config::ZitadelAuthConfig;
+use zitadel_auth::failure::ZitadelAuthError;
+use zitadel_auth::guard::{ZitadelGuardResult, ZitadelProceed, ZitadelRefuse, from_fn};
+use zitadel_auth::login::ZitadelRedirect;
 use zitadel_auth::testkit::{ZitadelFakeIssuer, ZitadelFixedClock};
 use zitadel_auth_actix::{ZitadelRequire, configure};
 
@@ -69,4 +73,60 @@ async fn a_guarded_page_sends_a_page_load_to_the_login_server() {
     let request = test::TestRequest::get().uri("/private").to_request();
     let response = test::call_service(&app, request).await;
     assert_eq!(response.status(), StatusCode::FOUND);
+}
+
+#[actix_web::test]
+async fn a_guard_cookie_is_secure_except_on_the_own_machine() {
+    let proceeds = || {
+        ZitadelRequire::new(from_fn(|_| async {
+            let mut proceed = ZitadelProceed::default();
+            proceed.cookies.push(HeaderValue::from_static("a=1"));
+            ZitadelGuardResult::Proceed(proceed)
+        }))
+    };
+    let redirects = || {
+        ZitadelRequire::new(from_fn(|_| async {
+            let cookies = vec![HeaderValue::from_static("a=1")];
+            ZitadelGuardResult::Redirect(ZitadelRedirect::new("/in", cookies).unwrap())
+        }))
+    };
+    let refuses = || {
+        ZitadelRequire::new(from_fn(|_| async {
+            let mut refuse = ZitadelRefuse::from(ZitadelAuthError::login_required(None));
+            refuse
+                .headers
+                .insert("set-cookie", HeaderValue::from_static("a=1"));
+            ZitadelGuardResult::Refuse(refuse)
+        }))
+    };
+    let app = test::init_service(
+        App::new()
+            .service(
+                web::resource("/proceed")
+                    .wrap(proceeds())
+                    .to(HttpResponse::Ok),
+            )
+            .service(
+                web::resource("/redirect")
+                    .wrap(redirects())
+                    .to(HttpResponse::Ok),
+            )
+            .service(
+                web::resource("/refuse")
+                    .wrap(refuses())
+                    .to(HttpResponse::Ok),
+            ),
+    )
+    .await;
+    for path in ["/proceed", "/redirect", "/refuse"] {
+        for (host, expected) in [("app.test", "a=1; Secure"), ("localhost:8080", "a=1")] {
+            let request = test::TestRequest::get()
+                .uri(path)
+                .insert_header(("host", host))
+                .to_request();
+            let response = test::call_service(&app, request).await;
+            let cookie = response.headers().get("set-cookie").unwrap();
+            assert_eq!(cookie.to_str().unwrap(), expected, "{path} on {host}");
+        }
+    }
 }

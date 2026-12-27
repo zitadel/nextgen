@@ -373,6 +373,7 @@ The builder `ZitadelAuth::builder(config)` has these options.
 | `mfa_acr_values` | `acr` values that count as MFA | `mfa` |
 | `allowed_private_hosts` | Hosts that can resolve to a private address, for development | none |
 | `server_metadata` | Addresses of the server, instead of discovery | discovery |
+| `dpop` | Signer of DPoP proofs on token requests, ES256 or EdDSA | none |
 | `signing_keys` | Signing keys, instead of `jwks_uri` | `jwks_uri` |
 | `decorator` | Wraps the parts after all settings | none |
 | `projects` | Projects that the tokens of a login must name | none |
@@ -390,8 +391,11 @@ Other builders have their own options.
 | `ZitadelAuthZenDecider::builder` | `endpoint`, `token_source`, `max_evaluations` (default 20), `id_encoding`, `timeout` |
 | `ZitadelWebhookVerifier::new` | `tolerance` (default 5 minutes), `body_limit` (default 1 MiB), `replay_guard`, `decrypter` |
 | `ZitadelHttpSignatureSender`, `ZitadelHttpSignatureChecker` | `clock`, `tag`, `max_age` (default 1 minute), `replay_guard` |
+| `ZitadelDPoPSender` | `clock` |
+| `ZitadelDPoPChecker` | `algorithms`, `window` (default 5 minutes), `nonce`, `allow_bearer` |
+| `auth.guards().reject()` | `tokens`, `callers`, `proofs` |
 
-The other parts are in [docs/](docs/getting-started.md): tokens of the application itself, [stolen token protection](docs/stolen-token-protection.md) (RFC 9421), [your own implementations](docs/own-implementations.md), [standards](docs/standards.md) and [errors](docs/errors.md).
+The other parts are in [docs/](docs/getting-started.md): tokens of the application itself, [stolen token protection](docs/stolen-token-protection.md) (DPoP and RFC 9421), [your own implementations](docs/own-implementations.md), [standards](docs/standards.md) and [errors](docs/errors.md).
 
 ## Testing
 

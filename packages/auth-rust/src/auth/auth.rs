@@ -233,8 +233,14 @@ impl ZitadelAuthBuilder {
             discovery.clone(),
             services.clone(),
         );
-        if let Some(proof) = self.proof_sender {
-            client = client.proof_sender(proof);
+        match (self.dpop, self.proof_sender) {
+            (Some(_), Some(_)) => return Err(ZitadelAuthError::config_invalid("proof_sender")),
+            (Some(sender), None) => {
+                let sender = sender?.clock(Arc::clone(&services.clock));
+                client = client.proof_sender(Arc::new(sender));
+            }
+            (None, Some(proof)) => client = client.proof_sender(proof),
+            (None, None) => {}
         }
         let keys = Arc::new(tokio::sync::OnceCell::new_with(
             (!self.signing_keys.is_empty()).then(|| ZitadelKeySet::fixed(self.signing_keys)),

@@ -435,3 +435,23 @@ async fn a_hosted_logout_clears_the_cookie_when_the_server_is_down() {
     assert_eq!(redirect.location.to_string(), "/bye");
     assert_eq!(redirect.cookies.len(), 1);
 }
+
+#[tokio::test]
+async fn logout_only_returns_to_this_site() {
+    let app = app();
+    for (asked, expected) in [
+        ("/orders?page=2", "/orders?page=2"),
+        ("/", "/"),
+        ("//evil.example.com", "/"),
+        (r"/\evil.example.com", "/"),
+        ("/%2F%2Fevil.example.com", "/"),
+        ("/%5Cevil.example.com", "/"),
+        ("https://evil.example.com/a", "/"),
+        ("javascript:alert(1)", "/"),
+        ("orders", "/"),
+    ] {
+        let options = ZitadelLogoutStartOptions::new().return_to(asked);
+        let redirect = app.logout.start(&request("/", &[]), options).await.unwrap();
+        assert_eq!(redirect.location.to_string(), expected, "{asked}");
+    }
+}

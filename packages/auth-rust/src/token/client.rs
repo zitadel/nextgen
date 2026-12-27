@@ -1,19 +1,23 @@
 use super::token::ZitadelTokenSource;
-use crate::failure::Result;
+use crate::credential::ZitadelAccessToken;
+use crate::failure::{Result, ZitadelChallenge};
 use crate::identifier::ZitadelResourceUrl;
 use crate::port::ZitadelHttpClient;
-use crate::proof::ZitadelProofSender;
+use crate::proof::{ZitadelDPoPSender, ZitadelProofSender};
 use async_trait::async_trait;
 use bytes::Bytes;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
-/// Sends requests with a token in the `Authorization` header.
+/// Sends requests with a token in the `Authorization` header. A token that is bound to a key
+/// goes with the scheme `DPoP` and a proof (RFC 9449).
 #[derive(Clone)]
 pub struct ZitadelAuthorizedClient<C> {
     inner: C,
     source: Arc<dyn ZitadelTokenSource>,
     origin: url::Origin,
     proof: Option<Arc<dyn ZitadelProofSender>>,
+    /// The last `DPoP-Nonce` of the API.
+    nonce: Arc<Mutex<Option<String>>>,
 }
 
 impl<C: ZitadelHttpClient> ZitadelAuthorizedClient<C> {
@@ -28,6 +32,7 @@ impl<C: ZitadelHttpClient> ZitadelAuthorizedClient<C> {
             source: Arc::new(source),
             origin: url::Url::parse(api.as_str())?.origin(),
             proof: None,
+            nonce: Arc::default(),
         })
     }
 
@@ -45,6 +50,13 @@ impl<C: ZitadelHttpClient> ZitadelHttpClient for ZitadelAuthorizedClient<C> {
         let target = url::Url::parse(&request.uri().to_string())?;
         if target.origin() == self.origin {
             let token = self.source.token().await?;
+            let dpop = match &self.proof {
+                Some(proof) => proof.dpop().cloned(),
+                None => self.source.dpop(),
+            };
+            if let Some(sender) = dpop {
+                return proven(&self.inner, &sender, &self.nonce, request, &token).await;
+            }
             let mut value = http::HeaderValue::from_str(&format!("Bearer {}", token.reveal()))?;
             value.set_sensitive(true);
             request
@@ -56,6 +68,47 @@ impl<C: ZitadelHttpClient> ZitadelHttpClient for ZitadelAuthorizedClient<C> {
         }
         self.inner.send(request).await
     }
+}
+
+/// The nonce to use now, after the new one of an answer is kept.
+fn keep(nonce: &Mutex<Option<String>>, next: Option<&str>) -> Option<String> {
+    let mut kept = nonce.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(next) = next.filter(|n| !n.is_empty()) {
+        *kept = Some(next.to_owned());
+    }
+    kept.clone()
+}
+
+/// Sends a request with a DPoP proof, and once more when the API asks for its nonce.
+pub(crate) async fn proven<C: ZitadelHttpClient + ?Sized>(
+    inner: &C,
+    sender: &ZitadelDPoPSender,
+    nonce: &Mutex<Option<String>>,
+    request: http::Request<Bytes>,
+    token: &ZitadelAccessToken,
+) -> Result<http::Response<Bytes>> {
+    let first = sender
+        .prove(request.clone(), Some(token), keep(nonce, None).as_deref())
+        .await?;
+    let response = inner.send(first).await?;
+    let named = response.headers().get("dpop-nonce");
+    let next = keep(nonce, named.and_then(|v| v.to_str().ok()));
+    let asked = response.status() == http::StatusCode::UNAUTHORIZED
+        && named.is_some()
+        && response
+            .headers()
+            .get_all(http::header::WWW_AUTHENTICATE)
+            .iter()
+            .filter_map(|v| ZitadelChallenge::parse(v.to_str().ok()))
+            .any(|c| c.parameter("error") == Some("use_dpop_nonce"));
+    if !asked {
+        return Ok(response);
+    }
+    let again = sender.prove(request, Some(token), next.as_deref()).await?;
+    let response = inner.send(again).await?;
+    let named = response.headers().get("dpop-nonce");
+    keep(nonce, named.and_then(|v| v.to_str().ok()));
+    Ok(response)
 }
 
 #[cfg(test)]

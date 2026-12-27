@@ -7,6 +7,7 @@ use crate::grant::{
 use crate::identifier::{ZitadelProjectId, ZitadelResourceUrl};
 use crate::jose::ZitadelJwt;
 use crate::port::ZitadelServices;
+use crate::proof::ZitadelDPoPSender;
 use crate::session::ZitadelUserSession;
 use async_trait::async_trait;
 use std::sync::Arc;
@@ -17,12 +18,22 @@ use std::time::Duration;
 pub trait ZitadelTokenSource: Send + Sync {
     /// The token.
     async fn token(&self) -> Result<ZitadelAccessToken>;
+
+    /// The sender of the DPoP proofs that the token needs.
+    #[doc(hidden)]
+    fn dpop(&self) -> Option<ZitadelDPoPSender> {
+        None
+    }
 }
 
 #[async_trait]
 impl<T: ZitadelTokenSource + ?Sized> ZitadelTokenSource for Arc<T> {
     async fn token(&self) -> Result<ZitadelAccessToken> {
         (**self).token().await
+    }
+
+    fn dpop(&self) -> Option<ZitadelDPoPSender> {
+        (**self).dpop()
     }
 }
 
@@ -60,6 +71,13 @@ impl ZitadelServiceTokenSource {
         services: ZitadelServices,
         key: &str,
     ) -> Self {
+        let mut key = key.to_owned();
+        // A bound token works with one key only, so keys never share a token. The place is
+        // the one of all libraries: after the client.
+        if let Some(sender) = client.dpop() {
+            let at = key.find('\0').unwrap_or(key.len());
+            key.insert_str(at, &format!("\0dpop:{}", sender.thumbprint().as_str()));
+        }
         Self {
             client,
             grant: Arc::new(grant),
@@ -102,6 +120,10 @@ struct CachedToken {
 
 #[async_trait]
 impl ZitadelTokenSource for ZitadelServiceTokenSource {
+    fn dpop(&self) -> Option<ZitadelDPoPSender> {
+        self.client.dpop()
+    }
+
     async fn token(&self) -> Result<ZitadelAccessToken> {
         let mut current = self.current.lock().await;
         if let Some(set) = current.as_ref().filter(|s| self.fresh(s)) {
@@ -147,10 +169,15 @@ impl ZitadelTokenSource for ZitadelServiceTokenSource {
 /// The token of the logged-in user of a session.
 struct SessionToken {
     session: ZitadelUserSession,
+    dpop: Option<ZitadelDPoPSender>,
 }
 
 #[async_trait]
 impl ZitadelTokenSource for SessionToken {
+    fn dpop(&self) -> Option<ZitadelDPoPSender> {
+        self.dpop.clone()
+    }
+
     async fn token(&self) -> Result<ZitadelAccessToken> {
         self.session.access_token().cloned()
     }
@@ -199,6 +226,7 @@ impl ZitadelTokens {
     pub fn session(&self, session: &ZitadelUserSession) -> Arc<dyn ZitadelTokenSource> {
         Arc::new(SessionToken {
             session: session.clone(),
+            dpop: self.renewer.dpop(),
         })
     }
 

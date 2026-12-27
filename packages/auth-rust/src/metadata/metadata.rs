@@ -43,6 +43,9 @@ pub struct ZitadelServerMetadata {
     /// The PKCE methods that the server names.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub code_challenge_methods_supported: Vec<String>,
+    /// The algorithms of DPoP proofs that the server names (RFC 9449).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dpop_signing_alg_values_supported: Vec<String>,
     /// How a client can prove itself at the token endpoint.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub token_endpoint_auth_methods_supported: Vec<String>,
@@ -68,6 +71,7 @@ impl ZitadelServerMetadata {
             scopes_supported: Vec::new(),
             token_endpoint_auth_methods_supported: Vec::new(),
             code_challenge_methods_supported: Vec::new(),
+            dpop_signing_alg_values_supported: Vec::new(),
         }
     }
 

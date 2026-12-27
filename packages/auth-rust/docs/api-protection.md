@@ -13,4 +13,6 @@ The guard checks signed tokens locally with the keys of the server. It asks the 
 
 `resource.document()` is the metadata of the API (RFC 9728). `.problem_details()` answers refusals with a JSON body (RFC 9457).
 
-`.proof(checker)` also checks a signature of the request. See [stolen token protection](stolen-token-protection.md). A checker that cannot answer refuses the token with 401 and `invalid_token`, but an outage of the login server gives 503.
+`.proof(checker)` also checks a signature of the request. See [stolen token protection](stolen-token-protection.md). A checker that refuses the token gives 401 and `invalid_token`. An outage of the login server or of the store of a checker gives 503.
+
+To accept only tokens that a stolen copy cannot use, add a DPoP checker with `.proof(checker)`. See [stolen token protection](stolen-token-protection.md).

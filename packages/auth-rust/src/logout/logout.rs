@@ -151,6 +151,7 @@ impl ZitadelLogout {
                 .return_to
                 .as_deref()
                 .and_then(|r| return_to(&origin, r))
+                .filter(|path| is_local(path))
                 .unwrap_or_else(|| default_return_to.clone());
             let cookies = session.sign_out(request).await;
             return ZitadelRedirect::new(&target, cookies);
@@ -160,6 +161,7 @@ impl ZitadelLogout {
             .return_to
             .as_deref()
             .and_then(|r| return_to(&p.redirect_url, r))
+            .filter(|path| is_local(path))
             .unwrap_or_else(|| p.default_return_to.clone());
         let Some(session) = p.sessions.load(request).await? else {
             return ZitadelRedirect::new(&target, Vec::new());
@@ -231,10 +233,17 @@ impl ZitadelLogout {
         if !bool::from(state.as_bytes().ct_eq(answered.as_bytes())) {
             return Err(invalid());
         }
-        let target =
-            return_to(&p.redirect_url, target).unwrap_or_else(|| p.default_return_to.clone());
+        let target = return_to(&p.redirect_url, target)
+            .filter(|path| is_local(path))
+            .unwrap_or_else(|| p.default_return_to.clone());
         ZitadelRedirect::new(&target, vec![jar.clear(name)?])
     }
+}
+
+/// A path of this site. A browser reads `//` and `/\` as the start of another one. It is the
+/// last check before the value is redirected to.
+fn is_local(path: &str) -> bool {
+    path.starts_with('/') && !path.starts_with("//") && !path.starts_with("/\\")
 }
 
 /// Which sessions a logout message ends.

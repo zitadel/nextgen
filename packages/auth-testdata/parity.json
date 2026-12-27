@@ -545,6 +545,7 @@
       "WithRegistrations",
       "WithResourceURL",
       "WithScopes",
+      "WithServerScopes",
       "WithSigner",
       "WithStore",
       "WithStreamableHTTPOptions",
@@ -1005,6 +1006,7 @@
       "ZitadelMcpGateOptions",
       "ZitadelMcpHandler",
       "ZitadelMemoryTokenStore",
+      "ZitadelProof",
       "ZitadelQuestionResult",
       "ZitadelRegisteredClient",
       "ZitadelRegistration",
@@ -1068,6 +1070,8 @@
       "systemClock"
     ],
     "proof": [
+      "ZitadelDPoPChecker",
+      "ZitadelDPoPSender",
       "ZitadelHttpSignatureChecker",
       "ZitadelHttpSignatureSender",
       "ZitadelProofChecker",
@@ -1340,6 +1344,7 @@
       "ZitadelMcpClient",
       "ZitadelMcpGate",
       "ZitadelMemoryTokenStore",
+      "ZitadelProof",
       "ZitadelRegisteredClient",
       "ZitadelRegistrationInterface",
       "ZitadelServerCard",
@@ -1376,6 +1381,8 @@
       "ZitadelServices"
     ],
     "proof": [
+      "ZitadelDPoPChecker",
+      "ZitadelDPoPSender",
       "ZitadelHttpSignatureChecker",
       "ZitadelHttpSignatureSender",
       "ZitadelProofCheckerInterface",
@@ -1653,6 +1660,7 @@
       "ZitadelMcpServer",
       "ZitadelMcpTransportClient",
       "ZitadelMemoryTokenStore",
+      "ZitadelProof",
       "ZitadelRegisteredClient",
       "ZitadelRegistration",
       "ZitadelServerCard",
@@ -1705,6 +1713,8 @@
       "ZitadelTokioRuntime"
     ],
     "proof": [
+      "ZitadelDPoPChecker",
+      "ZitadelDPoPSender",
       "ZitadelHttpSignatureChecker",
       "ZitadelHttpSignatureSender",
       "ZitadelProofChecker",

@@ -15,7 +15,9 @@ use http_body_util::{BodyExt, Full};
 use zitadel_auth::auth::ZitadelAuth;
 use zitadel_auth::dialect::ZitadelPrincipal;
 use zitadel_auth::failure::ZitadelAuthError;
-use zitadel_auth::guard::{ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelRefuse};
+use zitadel_auth::guard::{
+    ZitadelGuard, ZitadelGuardRequest, ZitadelGuardResult, ZitadelProceed, ZitadelRefuse,
+};
 use zitadel_auth::port::ZitadelBody;
 use zitadel_auth::session::{ZitadelSessions, ZitadelUserSession};
 
@@ -69,6 +71,22 @@ fn parts(request: &HttpRequest) -> http::request::Parts {
 
 /// The session middleware asked about this request, with this outcome.
 struct Checked(Option<ZitadelAuthError>);
+
+/// Marks the cookies in the headers of an answer.
+fn secure_headers(
+    secure: &impl Fn(Vec<http::HeaderValue>) -> Vec<http::HeaderValue>,
+    headers: &mut http::HeaderMap,
+) {
+    let cookies = headers.get_all(http::header::SET_COOKIE);
+    let cookies: Vec<_> = cookies.iter().cloned().collect();
+    if cookies.is_empty() {
+        return;
+    }
+    headers.remove(http::header::SET_COOKIE);
+    for cookie in secure(cookies) {
+        headers.append(http::header::SET_COOKIE, cookie);
+    }
+}
 
 /// Appends the cookies of a session. Such an answer is for one browser only.
 fn set_cookies(headers: &mut actix_web::http::header::HeaderMap, cookies: &[http::HeaderValue]) {
@@ -219,6 +237,14 @@ where
                 let again: BoxedPayloadStream = Box::pin(again);
                 request.set_payload(again.into());
             }
+            // Cookies of a guard travel over `https` only, except to the own machine.
+            let asked = seen.parts.clone();
+            let secure = |cookies: Vec<http::HeaderValue>| {
+                cookies
+                    .into_iter()
+                    .map(|c| ZitadelProceed::secure_cookie(&asked, c))
+                    .collect::<Vec<_>>()
+            };
             match guard.decide(seen).await {
                 ZitadelGuardResult::Proceed(proceed) => {
                     if let Some(principal) = proceed.principal {
@@ -235,15 +261,18 @@ where
                             .iter()
                             .map(|(n, v)| (n.as_str(), v.as_bytes())),
                     );
-                    set_cookies(answer.headers_mut(), &proceed.cookies);
+                    set_cookies(answer.headers_mut(), &secure(proceed.cookies));
                     Ok(answer.map_into_left_body())
                 }
-                ZitadelGuardResult::Redirect(redirect) => {
+                ZitadelGuardResult::Redirect(mut redirect) => {
+                    redirect.cookies = secure(redirect.cookies);
                     let answer = response(redirect.found()).await;
                     Ok(request.into_response(answer).map_into_right_body())
                 }
                 ZitadelGuardResult::Refuse(refuse) => {
-                    let answer = response(refuse.into_response()).await;
+                    let mut answer = refuse.into_response();
+                    secure_headers(&secure, answer.headers_mut());
+                    let answer = response(answer).await;
                     Ok(request.into_response(answer).map_into_right_body())
                 }
             }

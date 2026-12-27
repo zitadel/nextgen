@@ -34,7 +34,7 @@ mod parse_rule {
 
     #[test]
     fn other_unknown_key_is_refused() {
-        assert!(ZitadelAccess::read(&json!({"proof": "dpop"})).is_err());
+        assert!(ZitadelAccess::read(&json!({"proofs": "dpop"})).is_err());
     }
 
     #[test]
@@ -122,5 +122,38 @@ mod rule_writes_the_visibility {
             serde_json::to_string(&meta).unwrap(),
             r#"{"com.zitadel/access":{"visibleToEveryone":false}}"#
         );
+    }
+}
+
+mod rule_writes_the_proof {
+    use super::*;
+
+    #[test]
+    fn a_proof_is_read_as_it_is_written() {
+        let access = ZitadelAccess::new().proof(ZitadelProof::DPoP);
+        let meta = rule(access.clone());
+        assert_eq!(meta.0[ZitadelAccess::KEY], json!({"proof": "dpop"}));
+        assert_eq!(ZitadelAccess::of(Some(&meta)).unwrap(), Some(access));
+    }
+
+    #[test]
+    fn another_value_is_refused() {
+        for value in [
+            json!("mtls"),
+            json!(""),
+            json!("DPoP"),
+            json!(true),
+            json!(null),
+        ] {
+            assert!(
+                ZitadelAccess::read(&json!({ "proof": value })).is_err(),
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_public_entry_has_no_proof() {
+        assert!(ZitadelAccess::read(&json!({"public": true, "proof": "dpop"})).is_err());
     }
 }

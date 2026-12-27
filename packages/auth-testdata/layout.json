@@ -525,7 +525,9 @@
     },
     "rust": {
       "lib.rs": "The crate root.",
-      "vectors.rs": "Reads the shared vectors in tests."
+      "vectors.rs": "Reads the shared vectors in tests.",
+      "proof/binding.rs": "The code of Go internal/binding, which this crate keeps private.",
+      "proof/binding_test.rs": "Test of proof/binding.rs."
     },
     "node": {
       "src/node/": "Parts that need Node.js, kept out of edge builds.",
@@ -558,7 +560,9 @@
   },
   "testExceptions": {
     "go": {},
-    "rust": {},
+    "rust": {
+      "testkit/issuer#TheFakeLoginRedirectsOnlyToSafeAddresses": "The fake issuer of Rust only returns the query of the answer, so it redirects nowhere."
+    },
     "node": {
       "auth/auth#DecoratorRunsAfterAllOptions": "Node has no decorator: ZitadelAuthOptions replaces the parts.",
       "login/login#Loopback": "The loopback login needs Node; test/node/loopback-login.test.ts covers it.",
@@ -566,7 +570,8 @@
     },
     "php": {
       "auth/auth#DecoratorRunsAfterAllOptions": "PHP has no decorator: every part is a named argument of ZitadelAuthOptions.",
-      "mcp/gate#AClaimedSessionClosesItsAnonymousStream": "The PHP MCP SDK has no standalone stream: StreamableHttpTransport answers GET with 405, so a claimed session has no anonymous stream to close."
+      "mcp/gate#AClaimedSessionClosesItsAnonymousStream": "The PHP MCP SDK has no standalone stream: StreamableHttpTransport answers GET with 405, so a claimed session has no anonymous stream to close.",
+      "testkit/issuer#TheFakeLoginRedirectsOnlyToSafeAddresses": "The fake issuer of PHP serves no authorization address, so it redirects nowhere."
     }
   }
 }

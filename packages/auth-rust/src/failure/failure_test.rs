@@ -301,3 +301,14 @@ mod challenge_vectors {
         }
     }
 }
+
+#[test]
+fn a_dpop_challenge_names_the_algorithms() {
+    let challenge = ZitadelChallenge::bearer()
+        .with("error", "use_dpop_nonce")
+        .dpop(&["ES256", "EdDSA"]);
+    let want = r#"DPoP error="use_dpop_nonce", algs="ES256 EdDSA""#;
+    assert_eq!(challenge.to_string(), want);
+    let read = ZitadelChallenge::parse([want]).map(|c| c.to_string());
+    assert_eq!(read.as_deref(), Some(want));
+}

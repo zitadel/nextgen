@@ -2,6 +2,7 @@ use crate::auth::ZitadelAuth;
 use crate::failure::{Result, ZitadelAuthError};
 use crate::identifier::secure_url;
 use crate::permission::{ZitadelAnswer, ZitadelDecider, ZitadelQuestion, ZitadelSubject};
+use crate::port::ZitadelHttpClient;
 use crate::port::ZitadelServices;
 use crate::token::ZitadelTokenSource;
 use async_trait::async_trait;
@@ -133,7 +134,18 @@ impl ZitadelAuthZenDeciderBuilder {
             discovered: Arc::default(),
             max_evaluations: self.max_evaluations,
             id_encoding: self.id_encoding,
+            nonce: Arc::default(),
         })
+    }
+}
+
+/// The policy engine as the client that sends a proof.
+struct Engine<'a>(&'a ZitadelServices);
+
+#[async_trait]
+impl ZitadelHttpClient for Engine<'_> {
+    async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+        self.0.send(request).await
     }
 }
 
@@ -147,6 +159,8 @@ pub struct ZitadelAuthZenDecider {
     discovered: Arc<tokio::sync::OnceCell<Endpoints>>,
     max_evaluations: usize,
     id_encoding: ZitadelIdEncoding,
+    /// The last `DPoP-Nonce` of the engine.
+    nonce: Arc<std::sync::Mutex<Option<String>>>,
 }
 
 /// The addresses of the policy engine.
@@ -198,7 +212,10 @@ impl ZitadelAuthZenDecider {
 
     /// The answer of the engine. `None` when it has no such address.
     async fn call(&self, request: http::Request<Bytes>) -> Result<Option<Value>> {
-        let response = self.services.send(request).await?;
+        Self::read(&self.services.send(request).await?)
+    }
+
+    fn read(response: &http::Response<Bytes>) -> Result<Option<Value>> {
         if response.status() == http::StatusCode::NOT_FOUND {
             return Ok(None);
         }
@@ -247,12 +264,22 @@ impl ZitadelAuthZenDecider {
 
     async fn post(&self, address: &Url, body: &Value) -> Result<Option<Value>> {
         let token = self.token_source.token().await?;
-        let mut bearer = http::HeaderValue::from_str(&format!("Bearer {}", token.reveal()))?;
-        bearer.set_sensitive(true);
-        let request = http::Request::post(address.as_str())
-            .header(http::header::AUTHORIZATION, bearer)
+        let message = http::Request::post(address.as_str())
             .header(http::header::CONTENT_TYPE, "application/json")
             .body(Bytes::from(serde_json::to_vec(body).map_err(|_| failed())?))?;
+        // A bound token goes with a proof.
+        if let Some(sender) = self.token_source.dpop() {
+            let engine = Engine(&self.services);
+            let response =
+                crate::token::proven(&engine, &sender, &self.nonce, message, &token).await?;
+            return Self::read(&response);
+        }
+        let mut bearer = http::HeaderValue::from_str(&format!("Bearer {}", token.reveal()))?;
+        bearer.set_sensitive(true);
+        let mut request = message;
+        request
+            .headers_mut()
+            .insert(http::header::AUTHORIZATION, bearer);
         self.call(request).await
     }
 

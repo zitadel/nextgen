@@ -34,13 +34,14 @@ use crate::identifier::{
 };
 use crate::port::{BoxError, ZitadelBody};
 use crate::proof::ZitadelProofChecker;
+use crate::proof::binding::{self, Scheme};
 use crate::resource::{ZitadelProtectedResource, ZitadelResourceDocument};
 use crate::telemetry::{self, Operation};
 
 use super::coaz::{self, ZitadelCoazEvaluation, ZitadelCoazEvaluator};
 use super::filter;
 use super::message::{self, Message};
-use super::{ZitadelAccess, ZitadelServerCard};
+use super::{ZitadelAccess, ZitadelProof, ZitadelServerCard};
 
 const RESOURCE_PREFIX: &str = "/.well-known/oauth-protected-resource";
 const SERVER_PATH: &str = "/.well-known/oauth-authorization-server";
@@ -509,6 +510,8 @@ struct Checked {
     server: Backend,
     /// The session of a `GET` without a token, whose stream the claim of the session ends.
     anonymous_stream: Option<String>,
+    /// The headers of the proof, such as a new `DPoP-Nonce`.
+    headers: http::HeaderMap,
 }
 
 /// The most questions of a list in one call of the engine.
@@ -698,6 +701,13 @@ impl ZitadelMcpGateBuilder {
         }
         if self.callers.is_empty() {
             return Err(ZitadelAuthError::config_invalid("callers"));
+        }
+        // Without bearer tokens nothing is served to a caller without one.
+        if self.anonymous
+            && binding::dpop(&self.proofs).is_some()
+            && !binding::allows_bearer(&self.proofs)
+        {
+            return Err(ZitadelAuthError::config_invalid("anonymous_listing"));
         }
         // A mapping that nothing reads would leave its entry without the decision it asks for.
         let mapped = self
@@ -1083,7 +1093,7 @@ impl ZitadelMcpGate {
         headers.append(header::VARY, HeaderValue::from_static("Origin"));
         headers.insert(
             header::ACCESS_CONTROL_EXPOSE_HEADERS,
-            HeaderValue::from_static("Mcp-Session-Id, WWW-Authenticate"),
+            HeaderValue::from_static("Mcp-Session-Id, WWW-Authenticate, DPoP-Nonce"),
         );
     }
 
@@ -1153,8 +1163,37 @@ impl ZitadelMcpGate {
         (path == SERVER_PATH).then_some(Kind::Server)
     }
 
-    /// A refusal that tells the client where to log in.
-    fn challenge(&self, code: StatusCode, challenge: ZitadelChallenge) -> Response {
+    /// The scopes of the gate and of these rules.
+    fn needed(&self, rules: &[ZitadelAccess]) -> Vec<String> {
+        let mut scopes = self.inner.scopes.clone();
+        for scope in rules.iter().flat_map(|r| &r.scopes) {
+            if !scopes.contains(scope) {
+                scopes.push(scope.clone());
+            }
+        }
+        scopes
+    }
+
+    /// A rule that the proofs of the gate cannot serve.
+    fn provable(&self, rule: &ZitadelAccess) -> Result<()> {
+        let proofs = &self.inner.resource.proofs;
+        if rule.proof == Some(ZitadelProof::DPoP) && binding::dpop(proofs).is_none()
+            || rule.public && !binding::allows_bearer(proofs)
+        {
+            return Err(ZitadelAuthError::config_invalid(ZitadelAccess::KEY));
+        }
+        Ok(())
+    }
+
+    /// A refusal that tells the client where to log in. With `bound`, only the `DPoP` scheme
+    /// is offered.
+    fn challenge(
+        &self,
+        code: StatusCode,
+        challenge: ZitadelChallenge,
+        scheme: Option<Scheme>,
+        bound: bool,
+    ) -> Response {
         let named = challenge.to_string().contains("scope=\"");
         let challenge =
             if code == StatusCode::UNAUTHORIZED && !named && !self.inner.scopes.is_empty() {
@@ -1171,10 +1210,14 @@ impl ZitadelMcpGate {
             Some(address) => challenge.with("resource_metadata", address.as_str()),
             None => challenge,
         };
+        // The one `DPoP` challenge of a bound entry carries the error.
+        let scheme = if bound { Some(Scheme::DPoP) } else { scheme };
+        let mut all = binding::challenges(challenge, scheme, &self.inner.resource.proofs);
+        if bound {
+            all.truncate(1);
+        }
         let mut response = status(code);
-        response
-            .headers_mut()
-            .insert(header::WWW_AUTHENTICATE, challenge.header_value());
+        binding::write(response.headers_mut(), &all);
         response
     }
 
@@ -1512,6 +1555,8 @@ impl ZitadelMcpGate {
         principal: &ZitadelPrincipal,
         rule: &ZitadelAccess,
         message: &Message,
+        scheme: Option<Scheme>,
+        bound: bool,
     ) -> std::result::Result<(), Response> {
         let forbidden = || {
             because(
@@ -1563,7 +1608,7 @@ impl ZitadelMcpGate {
                 .with("error", "insufficient_scope")
                 .with("scope", rule.scopes.join(" "));
             return Err(because(
-                self.challenge(StatusCode::FORBIDDEN, challenge),
+                self.challenge(StatusCode::FORBIDDEN, challenge, scheme, bound),
                 ZitadelErrorCode::PermissionMissing,
             ));
         }
@@ -1579,7 +1624,7 @@ impl ZitadelMcpGate {
             .map_err(|error| {
                 ZitadelChallenge::for_error(&error).map_or_else(forbidden, |challenge| {
                     because(
-                        self.challenge(StatusCode::UNAUTHORIZED, challenge),
+                        self.challenge(StatusCode::UNAUTHORIZED, challenge, scheme, bound),
                         error.code(),
                     )
                 })
@@ -1641,6 +1686,7 @@ impl ZitadelMcpGate {
         message: &Message,
         stream: bool,
         server: &Backend,
+        scheme: Option<Scheme>,
     ) -> std::result::Result<Vec<(Message, Option<Templates>)>, Response> {
         let mut targets = vec![message.clone()];
         if message.method == "subscriptions/listen" {
@@ -1657,7 +1703,15 @@ impl ZitadelMcpGate {
         }
         let mut checked = Vec::with_capacity(targets.len());
         for target in targets {
-            let found = self.entry(&target, server);
+            // The list filter shares `entry`, and shows an entry that cannot be proven.
+            let found = self.entry(&target, server).and_then(|found| {
+                for rule in &found.rules {
+                    self.provable(rule).map_err(RuleError::Malformed)?;
+                }
+                Ok(found)
+            });
+            // Several rules can apply to a resource. One that asks for a proof binds them all.
+            let bound = |found: &Found| found.rules.iter().any(|r| r.proof.is_some());
             if principal.is_none() {
                 let public = |f: &Found| !f.rules.is_empty() && f.rules.iter().all(|r| r.public);
                 let listed = self.inner.anonymous && (stream || open(&target.method));
@@ -1668,20 +1722,15 @@ impl ZitadelMcpGate {
                     .as_ref()
                     .is_ok_and(|f| !policy(f) && (public(f) || (listed && f.rules.is_empty())));
                 if !allowed {
+                    let rules = found.as_ref().map_or(&[][..], |f| f.rules.as_slice());
                     let mut challenge = ZitadelChallenge::bearer();
-                    if let Ok(found) = &found {
-                        let mut scopes = self.inner.scopes.clone();
-                        for scope in found.rules.iter().flat_map(|r| &r.scopes) {
-                            if !scopes.contains(scope) {
-                                scopes.push(scope.clone());
-                            }
-                        }
-                        if !scopes.is_empty() {
-                            challenge = challenge.with("scope", scopes.join(" "));
-                        }
+                    let scopes = self.needed(rules);
+                    if !scopes.is_empty() {
+                        challenge = challenge.with("scope", scopes.join(" "));
                     }
+                    let bound = found.as_ref().is_ok_and(bound);
                     return Err(because(
-                        self.challenge(StatusCode::UNAUTHORIZED, challenge),
+                        self.challenge(StatusCode::UNAUTHORIZED, challenge, scheme, bound),
                         ZitadelErrorCode::LoginRequired,
                     ));
                 }
@@ -1705,8 +1754,21 @@ impl ZitadelMcpGate {
                 }
             })?;
             if let Some(principal) = principal {
+                // A token that reached this point with the `DPoP` scheme is bound and proven.
+                let bound = bound(&found);
+                if bound && scheme != Some(Scheme::DPoP) {
+                    let scopes = self.needed(&found.rules);
+                    let mut challenge = ZitadelChallenge::bearer().with("error", "invalid_token");
+                    if !scopes.is_empty() {
+                        challenge = challenge.with("scope", scopes.join(" "));
+                    }
+                    return Err(because(
+                        self.challenge(StatusCode::UNAUTHORIZED, challenge, scheme, true),
+                        ZitadelErrorCode::ProofInvalid,
+                    ));
+                }
                 for rule in found.rules.iter().filter(|r| !r.public) {
-                    self.allow(principal, rule, &target)?;
+                    self.allow(principal, rule, &target, scheme, bound)?;
                 }
             }
             if matches!(target.method.as_str(), "tools/call" | "prompts/get")
@@ -1855,8 +1917,9 @@ impl ZitadelMcpGate {
         message: &Message,
         stream: bool,
         server: &Backend,
+        scheme: Option<Scheme>,
     ) -> std::result::Result<(), Response> {
-        let targets = self.rules(principal, message, stream, server)?;
+        let targets = self.rules(principal, message, stream, server, scheme)?;
         if let Some(principal) = principal {
             self.decide(principal, targets, message).await?;
         }
@@ -1875,8 +1938,13 @@ impl ZitadelMcpGate {
     ) -> std::result::Result<(), Response> {
         // A `GET` and a `DELETE` carry no message: they read the stream of a session and end it.
         let stream = matches!(parts.method, Method::GET | Method::DELETE);
+        let scheme = binding::token(parts)
+            .ok()
+            .flatten()
+            .map(|(scheme, _)| scheme);
         if principal.is_none() {
-            self.authorize(None, message, stream, server).await?;
+            self.authorize(None, message, stream, server, scheme)
+                .await?;
         }
         if let Some(id) = id
             && !self.session_allowed(id, principal)
@@ -1887,17 +1955,18 @@ impl ZitadelMcpGate {
             ));
         }
         if principal.is_some() {
-            self.authorize(principal, message, stream, server).await?;
+            self.authorize(principal, message, stream, server, scheme)
+                .await?;
         }
         Ok(())
     }
 
-    /// The caller of a request with a token.
+    /// The caller of a request with a token, and the headers of its proof for the answer.
     async fn authenticate(
         &self,
         parts: &http::request::Parts,
         bytes: &Bytes,
-    ) -> std::result::Result<Option<ZitadelPrincipal>, Response> {
+    ) -> std::result::Result<Option<(ZitadelPrincipal, http::HeaderMap)>, Response> {
         let present = parts.headers.contains_key(header::AUTHORIZATION)
             || parts.uri.query().is_some_and(|q| {
                 url::form_urlencoded::parse(q.as_bytes()).any(|(k, _)| k == "access_token")
@@ -1907,7 +1976,12 @@ impl ZitadelMcpGate {
         }
         let challenge = || {
             because(
-                self.challenge(StatusCode::UNAUTHORIZED, ZitadelChallenge::bearer()),
+                self.challenge(
+                    StatusCode::UNAUTHORIZED,
+                    ZitadelChallenge::bearer(),
+                    None,
+                    false,
+                ),
                 ZitadelErrorCode::LoginRequired,
             )
         };
@@ -1915,26 +1989,53 @@ impl ZitadelMcpGate {
         copy.method = parts.method.clone();
         copy.uri = parts.uri.clone();
         copy.headers = parts.headers.clone();
+        // The `htu` of a proof is the resource address, wherever the gate is mounted.
+        if binding::dpop(&self.inner.resource.proofs).is_some() {
+            let path = self.inner.address.path();
+            let path = match parts.uri.query() {
+                Some(query) => format!("{path}?{query}"),
+                None => path.to_owned(),
+            };
+            if let Ok(uri) = path.parse() {
+                copy.uri = uri;
+            }
+        }
         let mut guarded = ZitadelGuardRequest::new(copy);
         guarded.body = Some(bytes.clone());
         match self.inner.resource.decide(guarded).await {
             ZitadelGuardResult::Proceed(proceed) => {
-                proceed.principal.map(Some).ok_or_else(challenge)
+                let headers = proceed.headers;
+                proceed
+                    .principal
+                    .map(|principal| Some((principal, headers)))
+                    .ok_or_else(challenge)
             }
             ZitadelGuardResult::Refuse(refuse) => {
                 let reason = refuse.code;
                 let mut response = refuse.into_response();
                 if let Some(address) = &self.inner.metadata_url
                     && let Ok(default) = ZitadelResourceDocument::address(&self.inner.resource_url)
-                    && let Some(value) = response
-                        .headers()
-                        .get(header::WWW_AUTHENTICATE)
-                        .and_then(|v| v.to_str().ok())
-                    && let Ok(value) = value.replace(default.as_str(), address.as_str()).parse()
                 {
-                    response
-                        .headers_mut()
-                        .insert(header::WWW_AUTHENTICATE, value);
+                    let values: Vec<_> = response
+                        .headers()
+                        .get_all(header::WWW_AUTHENTICATE)
+                        .iter()
+                        .map(|value| {
+                            value
+                                .to_str()
+                                .ok()
+                                .and_then(|v| {
+                                    v.replace(default.as_str(), address.as_str()).parse().ok()
+                                })
+                                .unwrap_or_else(|| value.clone())
+                        })
+                        .collect();
+                    response.headers_mut().remove(header::WWW_AUTHENTICATE);
+                    for value in values {
+                        response
+                            .headers_mut()
+                            .append(header::WWW_AUTHENTICATE, value);
+                    }
                 }
                 Err(because(response, reason))
             }
@@ -2017,17 +2118,25 @@ impl ZitadelMcpGate {
                     )
                 };
                 let server = server.clone().ok_or_else(unknown)?;
-                let principal = self.authenticate(&parts, &bytes).await?;
-                self.admit(&parts, principal.as_ref(), &message, &server, id.as_deref())
-                    .await?;
-                Ok::<_, Response>((principal, server))
+                let (principal, headers) = self.authenticate(&parts, &bytes).await?.unzip();
+                let headers = headers.unwrap_or_default();
+                if let Err(mut answer) = self
+                    .admit(&parts, principal.as_ref(), &message, &server, id.as_deref())
+                    .await
+                {
+                    binding::append(answer.headers_mut(), headers);
+                    return Err(answer);
+                }
+                Ok::<_, Response>((principal, server, headers))
             })
             .await;
         operation.end_code(outcome.as_ref().err().and_then(refusal));
-        let (principal, server) = outcome?;
+        let (principal, server, headers) = outcome?;
         let anonymous_stream = id.filter(|_| principal.is_none() && parts.method == Method::GET);
         if self.refuses_session(&parts, principal.as_ref()) {
-            return Err(status(StatusCode::TOO_MANY_REQUESTS));
+            let mut answer = status(StatusCode::TOO_MANY_REQUESTS);
+            binding::append(answer.headers_mut(), headers);
+            return Err(answer);
         }
         // A caller cannot bring its own values.
         parts.extensions.remove::<ZitadelPrincipal>();
@@ -2049,6 +2158,7 @@ impl ZitadelMcpGate {
             call: message.id,
             server,
             anonymous_stream,
+            headers,
         })
     }
 }
@@ -2125,6 +2235,7 @@ where
                 call,
                 server,
                 anonymous_stream,
+                headers,
             } = checked;
             let ends = (request.method() == Method::DELETE)
                 .then(|| request.headers().get(SESSION).cloned())
@@ -2165,6 +2276,7 @@ where
                     ),
                 };
             }
+            binding::append(response.headers_mut(), headers);
             ZitadelMcpGate::expose(origin, &mut response);
             Ok(response)
         })

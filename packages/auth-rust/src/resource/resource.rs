@@ -10,10 +10,11 @@ use crate::identifier::{
     ZitadelAudience, ZitadelIssuer, ZitadelResourceUrl, ZitadelRole, ZitadelScope,
 };
 use crate::port::ZitadelBody;
-use crate::proof::ZitadelProofChecker;
+use crate::proof::binding::{self, Scheme, Unreadable};
+use crate::proof::{ZitadelDPoPChecker, ZitadelProofChecker};
 use async_trait::async_trait;
 use bytes::Bytes;
-use http::{HeaderValue, Method, StatusCode, header};
+use http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use std::collections::BTreeSet;
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -33,6 +34,12 @@ pub struct ZitadelResourceDocument {
     pub scopes_supported: Vec<ZitadelScope>,
     /// How a token is sent.
     pub bearer_methods_supported: Vec<&'static str>,
+    /// The algorithms of DPoP proofs, when the API accepts them (RFC 9449).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dpop_signing_alg_values_supported: Vec<&'static str>,
+    /// True when a token must come with a DPoP proof.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub dpop_bound_access_tokens_required: bool,
 }
 
 /// Serves the document, for example at [`ZitadelResourceDocument::address`].
@@ -92,36 +99,6 @@ pub struct ZitadelProtectedResource {
     verifier: Arc<dyn ZitadelTokenVerifier>,
     pub(crate) proofs: Vec<Arc<dyn ZitadelProofChecker>>,
     problem_details: bool,
-}
-
-/// The one token of the request. Another scheme than `Bearer` is no token.
-pub(crate) fn bearer_token(parts: &http::request::Parts) -> Result<Option<ZitadelAccessToken>> {
-    // A token in the address is refused (FR-065).
-    let in_query = parts.uri.query().is_some_and(|q| {
-        url::form_urlencoded::parse(q.as_bytes()).any(|(k, _)| k == "access_token")
-    });
-    if in_query {
-        return Err(ZitadelAuthError::token_invalid("token in the address"));
-    }
-    let mut values = parts.headers.get_all(http::header::AUTHORIZATION).iter();
-    let Some(value) = values.next() else {
-        return Ok(None);
-    };
-    if values.next().is_some() {
-        return Err(ZitadelAuthError::token_invalid("two tokens"));
-    }
-    let value = value
-        .to_str()
-        .map_err(|_| ZitadelAuthError::token_invalid("scheme"))?;
-    let (scheme, token) = value.split_once(' ').unwrap_or((value, ""));
-    if !scheme.eq_ignore_ascii_case("bearer") {
-        return Ok(None);
-    }
-    let token = token.trim();
-    if token.is_empty() || token.contains([' ', ',']) {
-        return Err(ZitadelAuthError::token_invalid("scheme"));
-    }
-    Ok(Some(ZitadelAccessToken::new(token)))
 }
 
 impl ZitadelProtectedResource {
@@ -220,6 +197,9 @@ impl ZitadelProtectedResource {
             authorization_servers: vec![self.issuer.clone()],
             scopes_supported: self.scopes.clone(),
             bearer_methods_supported: vec!["header"],
+            dpop_signing_alg_values_supported: binding::dpop(&self.proofs)
+                .map_or_else(Vec::new, ZitadelDPoPChecker::accepted_algorithms),
+            dpop_bound_access_tokens_required: !binding::allows_bearer(&self.proofs),
         }
     }
 
@@ -239,25 +219,30 @@ impl ZitadelProtectedResource {
     }
 
     /// Checks a token and the rules of this resource. A token that is bound to a key (`cnf`)
-    /// is refused, because only a check of a whole request can prove the key.
+    /// is refused, because only a check of a whole request can prove the key. An API that
+    /// needs DPoP refuses every token here.
     pub async fn check(&self, token: &ZitadelAccessToken) -> Result<ZitadelPrincipal> {
-        let principal = self.permitted(token).await?;
-        if principal.claims.get("cnf").is_some() {
+        let principal = self.verify(token).await?;
+        if principal.claims.get("cnf").is_some() || !binding::allows_bearer(&self.proofs) {
             return Err(ZitadelAuthError::ProofInvalid);
         }
+        self.permitted(&principal).map_err(|(_, error)| error)?;
         Ok(principal)
     }
 
-    async fn permitted(&self, token: &ZitadelAccessToken) -> Result<ZitadelPrincipal> {
-        let principal = self.verify(token).await?;
+    /// The rules of callers, scopes and roles. The text is the `error` of the challenge.
+    fn permitted(
+        &self,
+        principal: &ZitadelPrincipal,
+    ) -> std::result::Result<(), (&'static str, ZitadelAuthError)> {
+        let denied = || ZitadelAuthError::permission_missing(Vec::new());
         if !self.callers.contains(&principal.kind) {
-            return Err(ZitadelAuthError::permission_missing(Vec::new()));
+            return Err(("", denied()));
         }
         if !self.scopes.iter().all(|s| principal.has_scope(s)) {
             let all: BTreeSet<_> = self.scopes.iter().map(ToString::to_string).collect();
-            return Err(ZitadelAuthError::permission_missing(
-                all.into_iter().collect(),
-            ));
+            let error = ZitadelAuthError::permission_missing(all.into_iter().collect());
+            return Err(("insufficient_scope", error));
         }
         let team = principal.team.as_ref();
         let has_roles = self
@@ -265,122 +250,126 @@ impl ZitadelProtectedResource {
             .iter()
             .all(|r| team.is_some() && principal.has_role(r, team));
         if !has_roles {
-            return Err(ZitadelAuthError::permission_missing(Vec::new()));
+            return Err(("", denied()));
         }
-        Ok(principal)
+        Ok(())
     }
 
-    async fn authorize(
+    /// A refusal with the challenges of RFC 6750 and RFC 9449.
+    fn refuse(
         &self,
-        request: &ZitadelGuardRequest,
-    ) -> std::result::Result<(ZitadelPrincipal, http::HeaderMap), (Source, ZitadelAuthError)> {
-        let principal = self
-            .proven(request)
-            .await
-            .map_err(|error| (Source::Token, error))?;
-        let body = request.body.clone().unwrap_or_default();
-        let mut headers = http::HeaderMap::new();
-        for proof in &self.proofs {
-            headers.extend(
-                proof
-                    .check(&request.parts, &body, &principal.claims)
-                    .await
-                    .map_err(|error| (Source::Proof, error))?,
-            );
+        status: StatusCode,
+        scheme: Option<Scheme>,
+        name: &str,
+        error: ZitadelAuthError,
+    ) -> ZitadelRefuse {
+        let insufficient = name == "insufficient_scope";
+        let mut challenge = ZitadelChallenge::bearer();
+        if !name.is_empty() {
+            challenge = challenge.with("error", name);
         }
-        Ok((principal, headers))
-    }
-
-    /// The caller of the token of a request, before the checkers see the request.
-    async fn proven(&self, request: &ZitadelGuardRequest) -> Result<ZitadelPrincipal> {
-        let token =
-            bearer_token(&request.parts)?.ok_or_else(|| ZitadelAuthError::login_required(None))?;
-        let principal = self.permitted(&token).await?;
-        // A token that is bound to a key is good only with the check of that binding.
-        if principal.claims.get("cnf").is_some()
-            && !self.proofs.iter().any(|p| p.binds_key(&principal.claims))
-        {
-            return Err(ZitadelAuthError::ProofInvalid);
+        // A client asks for these scopes when it logs in.
+        if (status == StatusCode::UNAUTHORIZED || insufficient) && !self.scopes.is_empty() {
+            let scopes: Vec<_> = self.scopes.iter().map(ToString::to_string).collect();
+            challenge = challenge.with("scope", scopes.join(" "));
         }
-        Ok(principal)
-    }
-
-    fn invalid_request(&self, error: ZitadelAuthError) -> ZitadelRefuse {
-        let mut refuse = self.refuse(error);
-        refuse.status = StatusCode::BAD_REQUEST;
-        let mut challenge = ZitadelChallenge::bearer().with("error", "invalid_request");
+        // Clients find the login server through the challenge (RFC 9728 section 5.1).
         if let Ok(document) = ZitadelResourceDocument::address(&self.address) {
             challenge = challenge.with("resource_metadata", document.as_str());
         }
-        refuse
-            .headers
-            .insert(header::WWW_AUTHENTICATE, challenge.header_value());
-        refuse
-    }
-
-    fn refuse(&self, error: ZitadelAuthError) -> ZitadelRefuse {
         let mut refuse = ZitadelRefuse::from(error);
-        // Clients find the login server through the challenge (RFC 9728 section 5.1).
-        let challenge = refuse
-            .headers
-            .get(http::header::WWW_AUTHENTICATE)
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_owned);
-        // A client asks for these scopes when it logs in.
-        let challenge = challenge.map(|challenge| {
-            if refuse.status != StatusCode::UNAUTHORIZED
-                || self.scopes.is_empty()
-                || challenge.contains("scope=\"")
-            {
-                return challenge;
-            }
-            let scopes: Vec<_> = self.scopes.iter().map(ToString::to_string).collect();
-            let separator = if challenge.contains('=') { "," } else { "" };
-            let scope = ZitadelChallenge::bearer()
-                .with("scope", scopes.join(" "))
-                .to_string();
-            let parameter = scope.trim_start_matches("Bearer ");
-            let challenge = format!("{challenge}{separator} {parameter}");
-            if let Ok(value) = http::HeaderValue::from_str(&challenge) {
-                refuse.headers.insert(http::header::WWW_AUTHENTICATE, value);
-            }
-            challenge
-        });
-        if let (Some(challenge), Ok(document)) =
-            (challenge, ZitadelResourceDocument::address(&self.address))
-        {
-            let separator = if challenge.contains('=') { "," } else { "" };
-            let metadata = ZitadelChallenge::bearer()
-                .with("resource_metadata", document.as_str())
-                .to_string();
-            let parameter = metadata.trim_start_matches("Bearer ");
-            if let Ok(value) =
-                http::HeaderValue::from_str(&format!("{challenge}{separator} {parameter}"))
-            {
-                refuse.headers.insert(http::header::WWW_AUTHENTICATE, value);
-            }
-        }
+        refuse.status = status;
+        binding::write(
+            &mut refuse.headers,
+            &binding::challenges(challenge, scheme, &self.proofs),
+        );
         if self.problem_details {
             refuse = refuse.with_problem();
         }
         refuse
     }
+
+    async fn authorize(
+        &self,
+        request: &ZitadelGuardRequest,
+    ) -> std::result::Result<(ZitadelPrincipal, HeaderMap), Box<ZitadelRefuse>> {
+        let (scheme, token) = match binding::token(&request.parts) {
+            Ok(Some(found)) => found,
+            Ok(None) => {
+                let error = ZitadelAuthError::login_required(None);
+                return Err(Box::new(self.refuse(
+                    StatusCode::UNAUTHORIZED,
+                    None,
+                    "",
+                    error,
+                )));
+            }
+            // Two headers, a token in the address or a malformed header (RFC 6750 section 3.1).
+            Err(Unreadable { scheme, error }) => {
+                let status = StatusCode::BAD_REQUEST;
+                return Err(Box::new(self.refuse(
+                    status,
+                    Some(scheme),
+                    "invalid_request",
+                    error,
+                )));
+            }
+        };
+        let used = Some(scheme);
+        let principal = match self.verify(&token).await {
+            Ok(principal) => principal,
+            // The token may be good: the server did not say so. No challenge.
+            Err(
+                error @ (ZitadelAuthError::ServerUnavailable { .. }
+                | ZitadelAuthError::StoreUnavailable { .. }
+                | ZitadelAuthError::ServerRefused { .. }),
+            ) => return Err(Box::new(unanswered(error))),
+            Err(error) if error.status() == StatusCode::UNAUTHORIZED => {
+                return Err(Box::new(self.refuse(
+                    error.status(),
+                    used,
+                    "invalid_token",
+                    error,
+                )));
+            }
+            Err(error) => return Err(Box::new(ZitadelRefuse::from(error))),
+        };
+        let body = request.body.clone().unwrap_or_default();
+        let (headers, refusal) = binding::check(
+            &request.parts,
+            &body,
+            Some(self.address.as_str()),
+            scheme,
+            &principal.claims,
+            &self.proofs,
+        )
+        .await;
+        let (mut refuse, headers) = if let Some(refusal) = refusal {
+            if refusal.status == StatusCode::SERVICE_UNAVAILABLE {
+                return Err(Box::new(unanswered(refusal.error)));
+            }
+            let refuse = self.refuse(refusal.status, used, &refusal.name, refusal.error);
+            (refuse, headers)
+        } else {
+            match self.permitted(&principal) {
+                Ok(()) => return Ok((principal, headers)),
+                Err((name, error)) => {
+                    let refuse = self.refuse(StatusCode::FORBIDDEN, used, name, error);
+                    (refuse, headers)
+                }
+            }
+        };
+        binding::append(&mut refuse.headers, headers);
+        Err(Box::new(refuse))
+    }
 }
 
-/// Which part of the check of a request failed.
-enum Source {
-    Token,
-    Proof,
-}
-
-/// True when a server did not give an answer.
-fn outage(error: &ZitadelAuthError) -> bool {
-    matches!(
-        error,
-        ZitadelAuthError::ServerUnavailable { .. }
-            | ZitadelAuthError::StoreUnavailable { .. }
-            | ZitadelAuthError::ServerRefused { .. }
-    )
+/// 503 without a challenge.
+fn unanswered(error: ZitadelAuthError) -> ZitadelRefuse {
+    let mut refuse = ZitadelRefuse::from(error);
+    refuse.status = StatusCode::SERVICE_UNAVAILABLE;
+    refuse.headers.clear();
+    refuse
 }
 
 #[async_trait]
@@ -390,41 +379,18 @@ impl ZitadelGuard for ZitadelProtectedResource {
     }
 
     async fn decide(&self, request: ZitadelGuardRequest) -> ZitadelGuardResult {
-        // Two headers, a token in the address or a malformed header (RFC 6750 section 3.1).
-        if let Err(error) = bearer_token(&request.parts) {
-            return ZitadelGuardResult::Refuse(self.invalid_request(error));
-        }
         match self.authorize(&request).await {
             Ok((principal, headers)) => ZitadelGuardResult::Proceed(ZitadelProceed {
                 principal: Some(principal),
                 headers,
                 ..ZitadelProceed::default()
             }),
-            // A checker that cannot answer refuses the token, as in Go.
-            Err((Source::Proof, error)) if outage(&error) => {
-                let code = error.code();
-                let mut refuse = self.refuse(ZitadelAuthError::token_invalid("proof"));
-                refuse.code = code;
-                ZitadelGuardResult::Refuse(refuse)
-            }
-            // The token may be good: the server did not say so. No challenge, as in Go.
-            Err((
-                _,
-                error @ (ZitadelAuthError::ServerUnavailable { .. }
-                | ZitadelAuthError::StoreUnavailable { .. }
-                | ZitadelAuthError::ServerRefused { .. }),
-            )) => {
-                let mut refuse = ZitadelRefuse::from(error);
-                refuse.status = StatusCode::SERVICE_UNAVAILABLE;
-                refuse.headers.clear();
-                ZitadelGuardResult::Refuse(refuse)
-            }
-            Err((_, error)) => ZitadelGuardResult::Refuse(self.refuse(error)),
+            Err(refuse) => ZitadelGuardResult::Refuse(*refuse),
         }
     }
 
     fn body_limit(&self) -> usize {
-        if self.proofs.is_empty() {
+        if self.proofs.iter().all(|p| p.dpop().is_some()) {
             0
         } else {
             1024 * 1024

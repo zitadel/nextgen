@@ -1,5 +1,6 @@
 use super::*;
 use crate::auth::ZitadelAuth;
+use crate::credential::ZitadelSealer;
 use crate::credential::{ZitadelRefreshToken, ZitadelSecret};
 use crate::dialect::{ZitadelV4Dialect, ZitadelV5Dialect};
 use crate::grant::tests::client;
@@ -8,10 +9,13 @@ use crate::grant::{
     ZitadelTokenSet,
 };
 use crate::identifier::{ZitadelResourceUrl, ZitadelUserId};
+use crate::port::ZitadelHttpClient;
+use crate::proof::ZitadelDPoPSender;
 use crate::session::tests::web_config;
 use crate::testkit::{
     ZitadelFakeIssuer, ZitadelFixedClock, ZitadelScriptedTransport, ec_signer, services,
 };
+use bytes::Bytes;
 use serde_json::{Value, json};
 
 const API: &str = "https://api.example.com";
@@ -577,4 +581,54 @@ mod a_resource_without_a_grant_on_nextgen_needs_a_login {
         let error = refused(&ZitadelV4Dialect, "", "invalid_target").await;
         assert_refused(error, "invalid_target");
     }
+}
+
+/// A login server that gives a new token for each request, bound when it has a proof.
+#[derive(Clone, Default)]
+struct Issuing(Arc<std::sync::atomic::AtomicUsize>);
+
+#[async_trait]
+impl ZitadelHttpClient for Issuing {
+    async fn send(&self, request: http::Request<Bytes>) -> Result<http::Response<Bytes>> {
+        let at = |path: &str| format!("https://issuer.test{path}");
+        let body = if request.uri().path().starts_with("/.well-known/") {
+            json!({"issuer": "https://issuer.test", "token_endpoint": at("/token"),
+                "jwks_uri": at("/keys"), "dpop_signing_alg_values_supported": ["ES256"]})
+        } else {
+            let n = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let kind = if request.headers().contains_key("dpop") {
+                "DPoP"
+            } else {
+                "Bearer"
+            };
+            json!({"access_token": format!("at-{n}"), "token_type": kind, "expires_in": 600})
+        };
+        Ok(http::Response::new(Bytes::from(body.to_string())))
+    }
+}
+
+#[tokio::test]
+async fn bound_tokens_are_not_shared_between_keys() {
+    let clock = ZitadelFixedClock::at(NOW);
+    let services = services(Issuing::default(), clock);
+    let sealer = ZitadelSealer::new(&[ZitadelSecret::new("s".repeat(32))]).unwrap();
+    let with = async |sender: Option<&ZitadelDPoPSender>| {
+        let (mut client, _) = client(&services);
+        if let Some(sender) = sender {
+            client = client.proof_sender(Arc::new(sender.clone()));
+        }
+        let grant = ZitadelServiceGrant::default();
+        let sealer = Some(sealer.clone());
+        let source =
+            ZitadelServiceTokenSource::new(client, grant, sealer, services.clone(), "app\0\0");
+        source.token().await.unwrap().reveal().to_owned()
+    };
+    let key = || ZitadelDPoPSender::new(ec_signer()).unwrap();
+    let (first, second) = (key(), key());
+    let bearer = with(None).await;
+    let bound = with(Some(&first)).await;
+    assert_ne!(bound, bearer);
+    assert_ne!(with(Some(&second)).await, bound);
+    assert_eq!(with(Some(&first)).await, bound);
+    assert_eq!(with(None).await, bearer);
 }

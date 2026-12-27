@@ -108,8 +108,8 @@ pub use port::{
     ZitadelServices, ZitadelSystemClock, ZitadelSystemRandom,
 };
 pub use proof::{
-    ZitadelHttpSignatureChecker, ZitadelHttpSignatureSender, ZitadelProofChecker,
-    ZitadelProofSender, ZitadelReplayGuard,
+    ZitadelDPoPChecker, ZitadelDPoPSender, ZitadelHttpSignatureChecker, ZitadelHttpSignatureSender,
+    ZitadelProofChecker, ZitadelProofSender, ZitadelReplayGuard,
 };
 pub use resource::{
     ZitadelLocalVerifier, ZitadelProtectedResource, ZitadelRemoteVerifier, ZitadelResourceDocument,
