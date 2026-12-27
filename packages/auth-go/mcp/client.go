@@ -286,7 +286,7 @@ var reserved = []string{"urn:zitadel:", "team:", "idp:"}
 func (c *ZitadelMCPClient) fromServer(entries []string) []string {
 	var out []string
 	for _, entry := range entries {
-		for _, scope := range strings.Fields(entry) {
+		for scope := range strings.FieldsSeq(entry) {
 			allowed := !slices.ContainsFunc(reserved, func(start string) bool {
 				return strings.HasPrefix(strings.ToLower(scope), start)
 			})
