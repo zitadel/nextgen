@@ -147,6 +147,15 @@ describe("ParseChallengeWithoutBearer", () => {
     expect(ZitadelChallenge.parse(["Basic x", "Bearer"])?.toString()).toBe("Bearer");
     expect(ZitadelChallenge.parse("Basic x")).toBeUndefined();
   });
+
+  it.each([
+    ["a run of dashes", `Bearer ${"-".repeat(200_000)}`],
+    ["quoted values that never end", `Bearer ${'a="\\'.repeat(50_000)}`],
+  ])("reads %s quickly", (_name, header) => {
+    const start = performance.now();
+    expect(ZitadelChallenge.parse(header)?.error).toBeUndefined();
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });
 
 describe("ErrorVectors", () => {

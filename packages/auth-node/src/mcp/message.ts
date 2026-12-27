@@ -51,8 +51,11 @@ export const listings: Readonly<Record<string, Listing>> = {
  * ```
  */
 export function parseStrict(text: string): unknown {
-  const tokens = text.match(/"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}[\]:,]/g) ?? [];
+  // Parsing comes first, so only valid JSON is split. The closing quote is optional
+  // so that the split cannot fail and start again inside a string.
   const value: unknown = JSON.parse(text);
+  const tokens =
+    text.match(/"[^"\\]*(?:\\.[^"\\]*)*"?|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}[\]:,]/g) ?? [];
   const stack: { keys: Set<string> | undefined; key: string }[] = [];
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index] as string;

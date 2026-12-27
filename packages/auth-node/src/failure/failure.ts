@@ -163,7 +163,9 @@ export class ZitadelAuthError<C extends ZitadelErrorCode = ZitadelErrorCode> ext
   }
 }
 
-const parameter = /([A-Za-z0-9_.-]+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^\s,"]*))/g;
+// Every part after the name is optional, so a match never fails and never starts
+// again inside the same text: a hostile header costs one pass.
+const parameter = /([A-Za-z0-9_.-]+)(?:\s*(=)\s*(?:"([^"\\]*(?:\\.[^"\\]*)*)("?)|([^\s,"]*)))?/g;
 const words = (value: string): readonly string[] => value.split(/\s+/).filter(Boolean);
 
 /**
@@ -224,8 +226,13 @@ export class ZitadelChallenge {
       }
       const found = new Map<string, string>();
       for (const match of rest.matchAll(parameter)) {
-        const value = match[2]?.replace(/\\(.)/g, "$1") ?? (match[3] as string);
-        found.set((match[1] as string).toLowerCase(), value);
+        const [, name = "", equals, quoted, closing, plain = ""] = match;
+        if (equals === undefined) {
+          continue;
+        }
+        // A quoted value that never ends is no value.
+        const value = closing === '"' ? (quoted as string).replace(/\\(.)/g, "$1") : plain;
+        found.set(name.toLowerCase(), value);
       }
       const list = (name: string) => {
         const value = found.get(name);

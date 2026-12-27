@@ -35,4 +35,10 @@ describe("Parse", () => {
   ])("refuses %j", async (bad) => {
     expect(() => parseStrict(bad), bad).toThrow();
   });
+
+  it("refuses a string that never ends", () => {
+    const start = performance.now();
+    expect(() => parseStrict(`"${'\\"'.repeat(100_000)}`)).toThrow(SyntaxError);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });

@@ -34,7 +34,7 @@ const order = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551
 
 function secondForm(header: string): string {
   const bytes = Buffer.from(header.slice("sig1=:".length, -1), "base64");
-  const half = order - BigInt(`0x${bytes.subarray(32).toString("hex")}`);
+  const half: bigint = order - BigInt(`0x${bytes.subarray(32).toString("hex")}`);
   const other = Buffer.from(half.toString(16).padStart(64, "0"), "hex");
   return `sig1=:${Buffer.concat([bytes.subarray(0, 32), other]).toString("base64")}:`;
 }
