@@ -36,5 +36,6 @@
   ],
   "tsconfig": "tsconfig.lib.json",
   "readme": "README.md",
-  "out": "dist/api-docs"
+  "out": "dist/api-docs",
+  "treatWarningsAsErrors": false
 }
