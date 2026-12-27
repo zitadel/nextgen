@@ -16,9 +16,12 @@ import (
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/binding"
 	"go.zitadel.com/auth/internal/requestctx"
+	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/login"
 	"go.zitadel.com/auth/permission"
+	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/session"
 )
 
@@ -48,6 +51,9 @@ type options struct {
 	team      identifier.ZitadelTeamID
 	teamGiven bool
 	signIn    *config.ZitadelSignInOptions
+	address   identifier.ZitadelResourceURL
+	proofs    []proof.ZitadelProofChecker
+	proved    bool
 }
 
 // ZitadelGuardOption changes a built-in guard.
@@ -61,6 +67,14 @@ func WithCallers(kinds ...dialect.ZitadelPrincipalKind) ZitadelGuardOption {
 // WithExpectation sets the issuer and audiences of accepted tokens.
 func WithExpectation(e dialect.ZitadelExpectation) ZitadelGuardOption {
 	return func(o *options) { o.expect = &e }
+}
+
+// WithProofs checks proofs, such as DPoP, on the tokens of a reject guard. It
+// needs the public address of the API and an expectation.
+func WithProofs(address identifier.ZitadelResourceURL, checkers ...proof.ZitadelProofChecker) ZitadelGuardOption {
+	return func(o *options) {
+		o.address, o.proofs, o.proved = address, append(o.proofs, checkers...), true
+	}
 }
 
 // InTeam asks for a role in this team, not in the active one.
@@ -193,6 +207,8 @@ type ZitadelRejectGuard struct {
 	parts    ZitadelGuardParts
 	verifier dialect.ZitadelTokenVerifier
 	options  options
+	// address is the public address of the API, or nil without proofs.
+	address *url.URL
 }
 
 // NewReject accepts a session, or an access token when an expectation is set.
@@ -221,15 +237,27 @@ func newReject(parts ZitadelGuardParts, verifier dialect.ZitadelTokenVerifier, o
 	} else if slices.Contains(o.callers, dialect.ServiceKind()) {
 		return nil, failure.ConfigInvalid("expectation")
 	}
-	return &ZitadelRejectGuard{parts: parts, verifier: verifier, options: o}, nil
+	g := &ZitadelRejectGuard{parts: parts, verifier: verifier, options: o}
+	if o.proved {
+		u, err := url.Parse(string(o.address))
+		if err != nil || !wire.Secure(u) || o.expect == nil || len(o.proofs) == 0 || slices.Contains(o.proofs, nil) {
+			return nil, failure.ConfigInvalid("proofs")
+		}
+		g.address = u
+	}
+	return g, nil
 }
 
-func unauthorized(errorName string, cause error) ZitadelGuardResult {
+func (g *ZitadelRejectGuard) unauthorized(scheme, errorName string, code failure.ZitadelErrorCode, cause error, header http.Header) ZitadelGuardResult {
 	status := http.StatusUnauthorized
 	if errorName == "invalid_request" {
 		status = http.StatusBadRequest
 	}
-	return Refuse(status, codeOf(cause), WithCause(cause), WithChallenge(failure.ZitadelChallenge{Error: errorName}))
+	opts := []ZitadelRefuseOption{WithCause(cause)}
+	for _, c := range binding.Challenges(failure.ZitadelChallenge{Error: errorName}, scheme, g.options.proofs) {
+		opts = append(opts, WithChallenge(c))
+	}
+	return Refuse(status, code, opts...).WithHeaders(header)
 }
 
 // Decide passes a caller of an accepted kind.
@@ -238,32 +266,52 @@ func (g *ZitadelRejectGuard) Decide(r *http.Request) ZitadelGuardResult {
 }
 
 func (g *ZitadelRejectGuard) decide(r *http.Request) ZitadelGuardResult {
-	value, present, err := BearerToken(r)
 	if g.options.expect != nil {
+		value, scheme, err := binding.Token(r)
 		if err != nil {
-			return unauthorized("invalid_request", err)
+			return g.unauthorized(scheme, "invalid_request", codeOf(err), err, nil)
 		}
-		if present {
-			token, err := credential.NewAccessToken(value)
-			if err != nil {
-				return unauthorized("invalid_token", err)
-			}
-			principal, err := g.verifier.Verify(r.Context(), token, *g.options.expect)
-			if failure.CodeOf(err) == failure.CodeServerUnavailable || failure.CodeOf(err) == failure.CodeStoreUnavailable {
-				return Refuse(http.StatusServiceUnavailable, codeOf(err), WithCause(err))
-			}
-			if err != nil {
-				return unauthorized("invalid_token", err)
-			}
-			return g.pass(Proceed(principal, nil))
+		if scheme != "" {
+			return g.token(r, scheme, value)
 		}
 	}
 	result, found := sessionResult(g.parts, r)
 	if !found {
-		return Refuse(http.StatusUnauthorized, failure.CodeLoginRequired,
-			WithChallenge(failure.ZitadelChallenge{})).WithCookies(result.cookies...)
+		opts := []ZitadelRefuseOption{}
+		for _, c := range binding.Challenges(failure.ZitadelChallenge{}, "", g.options.proofs) {
+			opts = append(opts, WithChallenge(c))
+		}
+		return Refuse(http.StatusUnauthorized, failure.CodeLoginRequired, opts...).WithCookies(result.cookies...)
 	}
 	return g.pass(result)
+}
+
+func (g *ZitadelRejectGuard) token(r *http.Request, scheme, value string) ZitadelGuardResult {
+	token, err := credential.NewAccessToken(value)
+	if err != nil {
+		return g.unauthorized(scheme, "invalid_token", codeOf(err), err, nil)
+	}
+	principal, err := g.verifier.Verify(r.Context(), token, *g.options.expect)
+	if failure.CodeOf(err) == failure.CodeServerUnavailable || failure.CodeOf(err) == failure.CodeStoreUnavailable {
+		return Refuse(http.StatusServiceUnavailable, codeOf(err), WithCause(err))
+	}
+	if err != nil {
+		return g.unauthorized(scheme, "invalid_token", codeOf(err), err, nil)
+	}
+	checked := r
+	if g.address != nil {
+		checked = binding.Public(r, g.address)
+	}
+	header, refused := binding.Check(checked, scheme, principal.Claims(), g.options.proofs)
+	// A checker that reads the body leaves it readable for the handler.
+	r.Body, r.GetBody = checked.Body, checked.GetBody
+	if refused != nil {
+		if refused.Status == http.StatusServiceUnavailable {
+			return Refuse(refused.Status, refused.Code, WithCause(refused.Cause))
+		}
+		return g.unauthorized(scheme, refused.Name, refused.Code, refused.Cause, header)
+	}
+	return g.pass(Proceed(principal, nil).WithHeaders(header))
 }
 
 func (g *ZitadelRejectGuard) pass(result ZitadelGuardResult) ZitadelGuardResult {
@@ -296,7 +344,10 @@ func current(inner ZitadelGuard, r *http.Request) ZitadelGuardResult {
 
 func observed(observer port.ZitadelObserver, name string, r *http.Request, decide func(*http.Request) ZitadelGuardResult) ZitadelGuardResult {
 	ctx, end := port.ZitadelServices{Observer: observer}.Observe(r.Context(), telemetry.SpanGuardDecide)
-	result := decide(r.WithContext(ctx))
+	observedRequest := r.WithContext(ctx)
+	result := decide(observedRequest)
+	// A checker that reads the body leaves it readable for the handler.
+	r.Body, r.GetBody = observedRequest.Body, observedRequest.GetBody
 	outcome := "refuse"
 	switch result.outcome {
 	case proceed:
@@ -481,6 +532,7 @@ func (a *ZitadelAllGuards) Decide(r *http.Request) ZitadelGuardResult {
 			out.session = result.session
 		}
 		out.cookies = append(out.cookies, result.cookies...)
+		out = out.WithHeaders(result.header)
 		r = r.WithContext(result.Context(r.Context()))
 	}
 	return out

@@ -169,3 +169,15 @@ func TestChallengeVectors(t *testing.T) {
 		}
 	}
 }
+
+func TestADPoPChallengeNamesTheAlgorithms(t *testing.T) {
+	t.Parallel()
+	c := failure.ZitadelChallenge{Scheme: "DPoP", Error: "use_dpop_nonce", Algs: []string{"ES256", "EdDSA"}}
+	want := `DPoP error="use_dpop_nonce", algs="ES256 EdDSA"`
+	if got := c.String(); got != want {
+		t.Fatal(got)
+	}
+	if got, ok := failure.ParseChallenge([]string{want}); !ok || got.String() != want {
+		t.Fatal(got)
+	}
+}

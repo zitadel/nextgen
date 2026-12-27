@@ -5,12 +5,14 @@ package guard
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"slices"
-	"strings"
 
 	"go.zitadel.com/auth/dialect"
 	"go.zitadel.com/auth/failure"
+	"go.zitadel.com/auth/internal/binding"
 	"go.zitadel.com/auth/internal/requestctx"
+	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/login"
 	"go.zitadel.com/auth/session"
 )
@@ -96,6 +98,22 @@ func (r ZitadelGuardResult) WithCookies(cookies ...*http.Cookie) ZitadelGuardRes
 	return r
 }
 
+// WithHeaders returns a copy that also adds the headers to the answer, such as
+// a new DPoP-Nonce for a request that can pass.
+func (r ZitadelGuardResult) WithHeaders(header http.Header) ZitadelGuardResult {
+	merged := r.header.Clone()
+	if merged == nil {
+		merged = http.Header{}
+	}
+	for name, values := range header {
+		for _, v := range values {
+			merged.Add(name, v)
+		}
+	}
+	r.header = merged
+	return r
+}
+
 // Allowed reports whether the request can pass.
 func (r ZitadelGuardResult) Allowed() bool { return r.outcome == proceed }
 
@@ -118,7 +136,7 @@ func (r ZitadelGuardResult) Session() (*session.ZitadelUserSession, bool) {
 // Write sends the answer. For a request that can pass it only sets the cookies.
 func (r ZitadelGuardResult) Write(w http.ResponseWriter, request *http.Request) {
 	for _, c := range r.cookies {
-		http.SetCookie(w, c)
+		setCookie(w, request, c)
 	}
 	// The cookies of a guard are those of a session, which no cache may keep.
 	// The middleware in front of the guard can have written them already.
@@ -129,9 +147,12 @@ func (r ZitadelGuardResult) Write(w http.ResponseWriter, request *http.Request) 
 	}
 	switch r.outcome {
 	case proceed:
+		for name, values := range r.header {
+			w.Header()[name] = append(w.Header()[name], values...)
+		}
 	case redirect:
 		for _, c := range r.redirect.Cookies {
-			http.SetCookie(w, c)
+			setCookie(w, request, c)
 		}
 		if r.redirect.Location == nil {
 			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
@@ -156,6 +177,14 @@ func (r ZitadelGuardResult) Write(w http.ResponseWriter, request *http.Request) 
 	default:
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 	}
+}
+
+// setCookie writes a cookie that only travels over https, except to the own
+// machine, where development runs on http.
+func setCookie(w http.ResponseWriter, r *http.Request, c *http.Cookie) {
+	out := *c
+	out.Secure = c.Secure || !wire.Loopback((&url.URL{Host: r.Host}).Hostname())
+	http.SetCookie(w, &out)
 }
 
 // Context returns a context with the caller and the session of the result.
@@ -196,27 +225,15 @@ func Middleware(g ZitadelGuard) func(http.Handler) http.Handler {
 }
 
 // BearerToken reads the access token of a request. It gives present=false
-// without one, and an error when the request is ambiguous: two headers, or a
-// token in the query (RFC 6750).
+// without one, also for a token of the DPoP scheme, and an error when the
+// request is ambiguous: two headers, or a token in the query (RFC 6750).
 func BearerToken(r *http.Request) (token string, present bool, err error) {
-	invalid := failure.New(failure.CodeTokenInvalid, failure.Server("invalid_request", ""))
-	if r.URL.Query().Has("access_token") {
-		return "", true, invalid
+	token, scheme, err := binding.Token(r)
+	if err != nil {
+		return "", true, err
 	}
-	values := r.Header.Values("Authorization")
-	if len(values) == 0 {
+	if scheme != binding.Bearer {
 		return "", false, nil
 	}
-	if len(values) > 1 {
-		return "", true, invalid
-	}
-	scheme, value, _ := strings.Cut(values[0], " ")
-	if !strings.EqualFold(scheme, "Bearer") {
-		return "", false, nil
-	}
-	value = strings.TrimSpace(value)
-	if value == "" || strings.ContainsAny(value, " ,") {
-		return "", true, invalid
-	}
-	return value, true, nil
+	return token, true, nil
 }

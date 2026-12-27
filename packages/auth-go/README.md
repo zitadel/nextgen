@@ -333,6 +333,7 @@ Options of `auth.New`:
 - `WithAlgorithms(a jose.ZitadelStandardAlgorithms)`
 - `WithAuthorizeSteps(steps ...authorize.ZitadelAuthorizeStep)`
 - `WithProofSender(sender proof.ZitadelProofSender)`
+- `WithDPoP(signer jose.ZitadelSigner)`
 - `WithLoginHooks(hooks ...login.ZitadelLoginHook)`
 - `WithLogoutReceiver(path string, handler logout.ZitadelLogoutReceiver)`
 - `WithTokenVerifier(v dialect.ZitadelTokenVerifier)`
@@ -362,6 +363,13 @@ Options of `a.Resource`:
 - `WithIntrospection(opts ...ZitadelIntrospectionOption)`
 - `WithProblemDetails()`
 
+Options of `proof.NewDPoPChecker` (see `docs/stolen-token-protection.md`):
+
+- `WithDPoPAlgorithms(algorithms ...string)`
+- `WithWindow(d time.Duration)`
+- `WithNonce(sealer credential.ZitadelSealer)`
+- `WithAllowBearer()`
+
 Options of `resource.WithIntrospection`:
 
 - `CacheFor(d time.Duration)`
@@ -370,6 +378,7 @@ Options of the guards of `a.Guards()`:
 
 - `WithCallers(kinds ...dialect.ZitadelPrincipalKind)`
 - `WithExpectation(e dialect.ZitadelExpectation)`
+- `WithProofs(address identifier.ZitadelResourceURL, checkers ...proof.ZitadelProofChecker)`
 - `InTeam(team identifier.ZitadelTeamID)`
 
 Options of `guard.Refuse`, in your own guard:

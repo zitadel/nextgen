@@ -37,6 +37,21 @@ A tool handler reads the caller with `mcpauth.CallerFrom`. The option `mcpauth.W
 
 A caller without a token can list the entries, unless you set `mcpauth.WithAnonymousListing(false)`. To show every entry to every caller who can list, set `mcpauth.WithVisibleToEveryone(true)`. A rule overrides this for its entry with `ZitadelAccess.VisibleToEveryone`, which is `visibleToEveryone` in `_meta`. With `false`, only a caller that the rule of kind, role and team allows sees the entry. A policy engine is not asked about an entry that everyone sees. Visibility never allows a call: the call of a shown entry is checked as before.
 
+## Bound tokens
+
+A gate can ask for a DPoP proof on each request with a token. See `stolen-token-protection.md`.
+
+```go
+dpop, err := proof.NewDPoPChecker(proof.NewReplayGuard(a.Services().Cache), time.Now, proof.WithAllowBearer())
+if err != nil {
+	return err
+}
+gate, err = mcpauth.Serve(a, func(*http.Request) *mcp.Server { return server },
+	mcpauth.WithResourceURL("https://api.example.com/mcp"), mcpauth.WithProofs(dpop))
+```
+
+To require a proof for some entries only, allow bearer tokens and give those entries the rule `mcpauth.ZitadelAccess{Proof: mcpauth.ProofDPoP()}`. To require it for every request, leave out `proof.WithAllowBearer()` and add `mcpauth.WithAnonymousListing(false)`. The gate refuses to start without it. An entry with a DPoP rule needs a checker, else a call gets 500.
+
 ## Sessions
 
 The first caller with a token claims a session that was opened without one, so that a client can log in without a new session. After that the owner never changes. Another caller gets 404. A request without a token gets 401 when it needs a token, such as a tool call, and else 404. While a session has no owner, a caller without a token can also read its stream with `GET` and end it with `DELETE`, unless anonymous listing is off. The claim closes a stream that was opened without a token. The server factory chose the server of the session before the login, so do not choose it by caller. At most 1000 sessions that were opened without a token can be open. The next one gets 429. A session with no request for 30 minutes closes. To change the time, set `SessionTimeout` with `mcpauth.WithStreamableHTTPOptions`.

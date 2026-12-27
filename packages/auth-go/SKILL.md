@@ -12,7 +12,7 @@ description: Use when adding Zitadel login, logout, token checks, permissions or
 3. Protect a route with a guard. Do not read the session and decide in the handler.
 4. Compare errors with `errors.Is` and the codes, not with their text.
 5. Use `testkit` in test files only. The memory store, cache and lock are for one process.
-6. Version 1 does not have DPoP, PAR, JAR, the device grant, token exchange or dynamic client registration.
+6. Version 1 does not have PAR, JAR, the device grant, token exchange or dynamic client registration.
 
 ## Getting started
 
@@ -168,6 +168,20 @@ if err != nil {
 	return err
 }
 api, err := a.Resource("https://api.example.com", resource.WithProofs(checker))
+```
+
+DPoP (RFC 9449) is the standard form of the same idea. The token is bound to a key, and every request carries a proof that is signed with that key. Read `docs/stolen-token-protection.md` before you use it.
+
+```go
+a, err := auth.New(cfg, auth.WithDPoP(signer)) // ES256 or EdDSA: token requests and token.Client send proofs
+```
+
+```go
+dpop, err := proof.NewDPoPChecker(proof.NewReplayGuard(a.Services().Cache), time.Now)
+if err != nil {
+	return err
+}
+api, err := a.Resource("https://api.example.com", resource.WithProofs(dpop))
 ```
 
 A call from Zitadel to your application is checked with a webhook verifier.

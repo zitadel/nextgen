@@ -59,7 +59,7 @@ func TestParseRefusals(t *testing.T) {
 
 func TestDocumentRoundTrip(t *testing.T) {
 	t.Parallel()
-	in := `{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token","jwks_uri":"https://id.example.com/keys"}`
+	in := `{"issuer":"https://id.example.com","token_endpoint":"https://id.example.com/token","jwks_uri":"https://id.example.com/keys","dpop_signing_alg_values_supported":["ES256"]}`
 	m, err := metadata.Parse([]byte(in), "https://id.example.com")
 	if err != nil {
 		t.Fatal(err)

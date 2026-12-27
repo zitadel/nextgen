@@ -1,8 +1,10 @@
 package guard_test
 
 import (
+	"go.zitadel.com/auth/login"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -88,5 +90,49 @@ func TestARefusalHasNoBodyWithoutProblemDetails(t *testing.T) {
 	guard.Refuse(http.StatusForbidden, failure.CodePermissionMissing).Write(w, httptest.NewRequest(http.MethodGet, "/", nil))
 	if w.Code != http.StatusForbidden || w.Body.Len() != 0 {
 		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
+func TestABearerTokenIsNotADPoPToken(t *testing.T) {
+	t.Parallel()
+	r := get()
+	r.Header.Set("Authorization", "DPoP at")
+	if token, present, err := guard.BearerToken(r); token != "" || present || err != nil {
+		t.Fatal(token, present, err)
+	}
+}
+
+func TestAResultThatPassesCanAddHeaders(t *testing.T) {
+	t.Parallel()
+	result := guard.Proceed(dialect.ZitadelPrincipal{}, nil).WithHeaders(http.Header{"Dpop-Nonce": {"n"}})
+	w := httptest.NewRecorder()
+	result.Write(w, get())
+	if w.Header().Get("DPoP-Nonce") != "n" || !result.Allowed() {
+		t.Fatal(w.Header())
+	}
+}
+
+func TestCookiesAreSecureExceptOnTheOwnMachine(t *testing.T) {
+	t.Parallel()
+	insecure := &http.Cookie{Name: "a", Value: "1"}
+	for host, secure := range map[string]bool{
+		"app.example.com": true, "localhost.evil.example": true, "10.0.0.2:8080": true,
+		"localhost:3000": false, "127.0.0.1": false, "[::1]:8080": false, "app.localhost": false,
+	} {
+		for name, result := range map[string]guard.ZitadelGuardResult{
+			"session":  guard.Proceed(dialect.ZitadelPrincipal{}, nil).WithCookies(insecure),
+			"redirect": guard.Redirect(login.ZitadelRedirect{Location: &url.URL{Path: "/"}, Cookies: []*http.Cookie{insecure}}),
+		} {
+			r := get()
+			r.Host = host
+			w := httptest.NewRecorder()
+			result.Write(w, r)
+			if got := w.Result().Cookies(); len(got) != 1 || got[0].Secure != secure {
+				t.Error(host, name, w.Header())
+			}
+		}
+	}
+	if insecure.Secure {
+		t.Error("the cookie of the caller was changed")
 	}
 }

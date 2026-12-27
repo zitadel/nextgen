@@ -17,6 +17,7 @@
 | RFC 9068 | Access token type |
 | RFC 9207 | Issuer of the login answer |
 | RFC 9421 | Signed requests |
+| RFC 9449 | DPoP, tokens bound to a key |
 | RFC 9457 | Problem details |
 | RFC 9470 | Step-up login |
 | RFC 9728 | Protected resource metadata |
@@ -25,4 +26,4 @@
 | AuthZEN 1.0 | Policy decisions |
 | Model Context Protocol authorization | MCP servers and clients |
 
-Version 1 does not have DPoP, PAR, JAR, the device grant, token exchange or dynamic client registration.
+Version 1 does not have PAR, JAR, the device grant, token exchange or dynamic client registration.

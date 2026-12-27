@@ -163,6 +163,10 @@ func (s *ZitadelServiceTokenSource) Token(ctx context.Context) (credential.Zitad
 }
 
 func (t *ZitadelTokens) source(client *grant.ZitadelTokenClient, g grant.ZitadelGrant, identity string, o options) *ZitadelServiceTokenSource {
+	// A bound token works with one key only, so keys never share a token.
+	if key, ok := t.parts.Proof.(binder); ok {
+		identity += "\x00dpop:" + string(key.Thumbprint())
+	}
 	sum := sha256.Sum256([]byte(identity + "\x00" + string(o.resource) + "\x00" + strings.Join(identifier.Strings(o.scopes), " ")))
 	return &ZitadelServiceTokenSource{tokens: t, client: client, grant: g, resource: o.resource, key: "zitadel:token:" + base64.RawURLEncoding.EncodeToString(sum[:])}
 }

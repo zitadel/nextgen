@@ -30,6 +30,7 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/binding"
 	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/resource"
 )
@@ -173,6 +174,10 @@ func Serve(a *auth.ZitadelAuth, factory func(*http.Request) *mcp.Server, opts ..
 		resource.WithAudiences(o.audiences...), resource.WithScopes(o.scopes...),
 		resource.WithCallers(o.callers...), resource.WithProofs(o.proofs...),
 	}
+	if _, dpop := binding.Scheme(o.proofs); dpop && !binding.AllowsBearer(o.proofs) && o.anonymous {
+		// Without bearer tokens nothing is served to a caller without one.
+		return nil, failure.ConfigInvalid("anonymousListing")
+	}
 	if o.introspect {
 		ro = append(ro, resource.WithIntrospection())
 	}
@@ -230,6 +235,12 @@ func Serve(a *auth.ZitadelAuth, factory func(*http.Request) *mcp.Server, opts ..
 	}, nil)(handler)
 	g.next = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := guard.PrincipalFrom(r.Context()); ok {
+			// The SDK reads the Bearer scheme only. The gate already checked
+			// the proof, so the SDK gets a copy with the other scheme.
+			if token, scheme, err := binding.Token(r); err == nil && scheme == binding.DPoP {
+				r = r.Clone(r.Context())
+				r.Header.Set("Authorization", binding.Bearer+" "+token)
+			}
 			authenticated.ServeHTTP(w, r)
 			return
 		}
@@ -298,7 +309,7 @@ func (g *ZitadelMCPGate) crossOrigin(w http.ResponseWriter, r *http.Request) boo
 	h := w.Header()
 	h.Set("Access-Control-Allow-Origin", values[0])
 	h.Add("Vary", "Origin")
-	h.Set("Access-Control-Expose-Headers", sessionHeader+", WWW-Authenticate")
+	h.Set("Access-Control-Expose-Headers", sessionHeader+", WWW-Authenticate, DPoP-Nonce")
 	if r.Method != http.MethodOptions || r.Header.Get("Access-Control-Request-Method") == "" {
 		return false
 	}
@@ -419,14 +430,27 @@ func (g *ZitadelMCPGate) endpoint(w http.ResponseWriter, r *http.Request) {
 	// one learns nothing about the entries.
 	var principal dialect.ZitadelPrincipal
 	present := r.Header.Get("Authorization") != "" || r.URL.Query().Has("access_token")
+	_, scheme, _ := binding.Token(r)
 	if present {
-		result := g.resource.Guard().Decide(r)
+		// The htu of a proof is the resource address, wherever the gate is
+		// mounted.
+		checked := r
+		if _, dpop := binding.Scheme(g.options.proofs); dpop {
+			checked = r.WithContext(r.Context())
+			u := *r.URL
+			u.Path, u.RawPath = g.address.Path, g.address.RawPath
+			checked.URL = &u
+		}
+		result := g.resource.Guard().Decide(checked)
+		r.Body = checked.Body
 		if !result.Allowed() {
 			refused(w, result.Code())
 			result.Write(w, r)
 			return
 		}
 		principal, _ = result.Principal()
+		// It adds the headers of the proof, such as a new DPoP-Nonce.
+		result.Write(w, r)
 		r = r.WithContext(result.Context(r.Context()))
 	}
 	id := r.Header.Get(sessionHeader)
@@ -447,7 +471,11 @@ func (g *ZitadelMCPGate) endpoint(w http.ResponseWriter, r *http.Request) {
 		if err == nil && m.method == "tools/call" {
 			tool = m.name
 		}
+		if err == nil && e.hasRule {
+			err = g.provable(e.rule)
+		}
 		public := err == nil && e.hasRule && e.rule.Public
+		bound := e.rule.Proof == ProofDPoP()
 		// A policy decides about a caller, so every entry with a mapping needs a
 		// token. A list without one shows only what needs no decision.
 		policy := e.mapping != nil
@@ -455,14 +483,21 @@ func (g *ZitadelMCPGate) endpoint(w http.ResponseWriter, r *http.Request) {
 		// and end it.
 		stream := r.Method == http.MethodGet || r.Method == http.MethodDelete
 		if !present && (policy || !public && (err != nil || !g.options.anonymous || !stream && !open(target.method) || e.hasRule)) {
-			g.challenge(w, http.StatusUnauthorized, failure.ZitadelChallenge{Scope: g.needed(e.rule)})
+			g.challenge(w, http.StatusUnauthorized, failure.ZitadelChallenge{Scope: g.needed(e.rule)}, scheme, bound)
 			return
 		}
 		if err != nil {
 			g.broken(w, err)
 			return
 		}
-		if e.hasRule && !e.rule.Public && !g.allow(w, principal, e.rule, target) {
+		// A token that reached this point with the DPoP scheme is bound and
+		// proven.
+		if bound && scheme != binding.DPoP {
+			g.challenge(w, http.StatusUnauthorized,
+				failure.ZitadelChallenge{Error: "invalid_token", Scope: g.needed(e.rule)}, scheme, true)
+			return
+		}
+		if e.hasRule && !e.rule.Public && !g.allow(w, principal, e.rule, target, scheme) {
 			return
 		}
 		if (m.method == "tools/call" || m.method == "prompts/get") && misspelled(target.arguments, e.names) {
@@ -982,17 +1017,39 @@ func named(m message) ([]message, error) {
 	return out, nil
 }
 
-func (g *ZitadelMCPGate) challenge(w http.ResponseWriter, status int, c failure.ZitadelChallenge) {
+// provable reports a rule that the proofs of the gate cannot serve.
+func (g *ZitadelMCPGate) provable(rule ZitadelAccess) error {
+	_, dpop := binding.Scheme(g.options.proofs)
+	if rule.Proof == ProofDPoP() && !dpop || rule.Public && !binding.AllowsBearer(g.options.proofs) {
+		return failure.ConfigInvalid(AccessKey)
+	}
+	return nil
+}
+
+// challenge refuses a call. With bound, only the DPoP scheme is offered.
+func (g *ZitadelMCPGate) challenge(w http.ResponseWriter, status int, c failure.ZitadelChallenge, scheme string, bound bool) {
 	c.ResourceMetadata = g.resource.MetadataURL()
-	switch c.Error {
-	case "insufficient_scope":
+	switch {
+	case c.Error == "insufficient_scope":
 		refused(w, failure.CodePermissionMissing)
-	case "insufficient_user_authentication":
+	case c.Error == "insufficient_user_authentication":
 		refused(w, failure.CodeAssuranceRequired)
+	case c.Error == "invalid_token" && bound:
+		refused(w, failure.CodeProofInvalid)
 	default:
 		refused(w, failure.CodeLoginRequired)
 	}
-	w.Header().Set("WWW-Authenticate", c.String())
+	w.Header().Del("WWW-Authenticate")
+	for _, one := range binding.Challenges(c, scheme, g.options.proofs) {
+		if bound && one.Scheme != binding.DPoP {
+			continue
+		}
+		// The one DPoP challenge of a bound entry carries the error.
+		if bound {
+			one.Error = c.Error
+		}
+		w.Header().Add("WWW-Authenticate", one.String())
+	}
 	http.Error(w, http.StatusText(status), status)
 }
 
@@ -1010,7 +1067,7 @@ func (g *ZitadelMCPGate) broken(w http.ResponseWriter, err error) {
 
 // allow applies the rule in the order of the specification: kind, role, team,
 // scope and login.
-func (g *ZitadelMCPGate) allow(w http.ResponseWriter, p dialect.ZitadelPrincipal, rule ZitadelAccess, m message) bool {
+func (g *ZitadelMCPGate) allow(w http.ResponseWriter, p dialect.ZitadelPrincipal, rule ZitadelAccess, m message, scheme string) bool {
 	forbidden := func() bool {
 		refused(w, failure.CodePermissionMissing)
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
@@ -1026,7 +1083,7 @@ func (g *ZitadelMCPGate) allow(w http.ResponseWriter, p dialect.ZitadelPrincipal
 	}
 	for _, scope := range rule.Scopes {
 		if !p.HasScope(identifier.ZitadelScope(scope)) {
-			g.challenge(w, http.StatusForbidden, failure.ZitadelChallenge{Error: "insufficient_scope", Scope: rule.Scopes})
+			g.challenge(w, http.StatusForbidden, failure.ZitadelChallenge{Error: "insufficient_scope", Scope: rule.Scopes}, scheme, rule.Proof == ProofDPoP())
 			return false
 		}
 	}
@@ -1044,7 +1101,7 @@ func (g *ZitadelMCPGate) allow(w http.ResponseWriter, p dialect.ZitadelPrincipal
 	if rule.Login.MaxAgeSeconds > 0 {
 		c.MaxAgeSeconds = &rule.Login.MaxAgeSeconds
 	}
-	g.challenge(w, http.StatusUnauthorized, c)
+	g.challenge(w, http.StatusUnauthorized, c, scheme, rule.Proof == ProofDPoP())
 	return false
 }
 

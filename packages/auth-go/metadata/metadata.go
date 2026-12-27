@@ -34,6 +34,8 @@ type ZitadelServerMetadata struct {
 	ClientIDMetadataDocument bool
 	ScopesSupported          []string
 	CodeChallengeMethods     []string
+	// DPoPSigningAlgValues are the algorithms of DPoP proofs (RFC 9449).
+	DPoPSigningAlgValues []string
 }
 
 type document struct {
@@ -49,6 +51,7 @@ type document struct {
 	ClientIDMetadataDocument bool     `json:"client_id_metadata_document_supported,omitempty"`
 	ScopesSupported          []string `json:"scopes_supported,omitempty"`
 	CodeChallengeMethods     []string `json:"code_challenge_methods_supported,omitempty"`
+	DPoPSigningAlgValues     []string `json:"dpop_signing_alg_values_supported,omitempty"`
 }
 
 // Parse reads a metadata document. Its issuer must equal the expected one,
@@ -67,6 +70,7 @@ func Parse(data []byte, issuer identifier.ZitadelIssuer) (ZitadelServerMetadata,
 		ClientIDMetadataDocument: d.ClientIDMetadataDocument,
 		ScopesSupported:          d.ScopesSupported,
 		CodeChallengeMethods:     d.CodeChallengeMethods,
+		DPoPSigningAlgValues:     d.DPoPSigningAlgValues,
 	}
 	for text, target := range map[string]**url.URL{
 		d.AuthorizationEndpoint: &m.AuthorizationEndpoint,
@@ -110,6 +114,7 @@ func (m ZitadelServerMetadata) Document() ([]byte, error) {
 		ClientIDMetadataDocument: m.ClientIDMetadataDocument,
 		ScopesSupported:          m.ScopesSupported,
 		CodeChallengeMethods:     m.CodeChallengeMethods,
+		DPoPSigningAlgValues:     m.DPoPSigningAlgValues,
 	})
 }
 

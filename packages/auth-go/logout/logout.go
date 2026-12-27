@@ -77,9 +77,17 @@ func (l *ZitadelLogout) stateCookie(value string, age int) *http.Cookie {
 
 func (l *ZitadelLogout) returnTo(value string) string {
 	if r, ok := login.ParseReturnTo(value, nil); ok {
-		return r.URL().String()
+		if local := r.URL().String(); isLocalURL(local) {
+			return local
+		}
 	}
 	return l.parts.DefaultReturnTo
+}
+
+// isLocalURL reports a path of this site. A browser reads "//" and "/\" as the
+// start of another one. It is the last check before the value is redirected to.
+func isLocalURL(value string) bool {
+	return strings.HasPrefix(value, "/") && !strings.HasPrefix(value, "//") && !strings.HasPrefix(value, `/\`)
 }
 
 // Start ends the session in the application and returns the address that ends

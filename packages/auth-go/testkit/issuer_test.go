@@ -2,6 +2,7 @@ package testkit_test
 
 import (
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -44,5 +45,27 @@ func TestTransportAndIssuer(t *testing.T) {
 	token, err := jose.Parse(issuer.Token(testkit.NewFakeUser("ada", testkit.WithRole("admin")), "https://api"))
 	if err != nil || token.Claims.String("sub") != "ada" {
 		t.Fatal(err)
+	}
+}
+
+func TestTheFakeLoginRedirectsOnlyToSafeAddresses(t *testing.T) {
+	t.Parallel()
+	issuer := testkit.NewFakeIssuer(t, testkit.NewFixedClock(time.Unix(1000, 0)))
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	for redirect, status := range map[string]int{
+		issuer.Config().RedirectURL: 302, "https://app.example.com/auth/callback": 302,
+		"http://evil.example.com/": 400, "//evil.example.com": 400, "javascript:alert(1)": 400,
+		"https://a@app.example.com/": 400, "https://app.example.com/#x": 400, "/relative": 400,
+	} {
+		res, err := client.Get(issuer.URL + "/authorize?" + url.Values{
+			"client_id": {string(issuer.Config().ClientID)}, "redirect_uri": {redirect},
+		}.Encode())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != status {
+			t.Error(redirect, res.StatusCode)
+		}
 	}
 }

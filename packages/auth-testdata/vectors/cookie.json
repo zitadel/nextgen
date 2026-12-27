@@ -29,7 +29,8 @@
     "renewal",
     "service-token",
     "mcp-question",
-    "mcp-client"
+    "mcp-client",
+    "dpop-nonce"
   ],
   "payloads": [
     {

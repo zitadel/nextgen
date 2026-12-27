@@ -2,19 +2,25 @@ package guard_test
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"errors"
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/session"
 	"go.zitadel.com/auth/telemetry"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -327,5 +333,107 @@ func TestASignedOutGuardNeedsALocalTarget(t *testing.T) {
 	t.Parallel()
 	if _, err := guard.NewGuards(hosted(t, 200)).SignedOut("//evil.example"); !errors.Is(err, failure.CodeConfigInvalid) {
 		t.Fatal(err)
+	}
+}
+
+func TestARejectGuardChecksProofs(t *testing.T) {
+	t.Parallel()
+	const api = "https://orders.example.com"
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := jose.FromCryptoSigner(private, jose.ES256, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender, err := proof.NewDPoPSender(signer, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replay := proof.NewReplayGuard(port.NewMemoryCache(time.Now, 100))
+	checker, err := proof.NewDPoPChecker(replay, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims := jose.ZitadelClaims{"sub": "ada", "auth_time": float64(1_700_000_000), "cnf": map[string]any{"jkt": string(sender.Thumbprint())}}
+	verifier := claimed{claims: claims}
+	expect := guard.WithExpectation(dialect.ZitadelExpectation{Issuer: "https://id.example.com", Audiences: []identifier.ZitadelAudience{api}})
+	plain, err := guard.NewReject(verifier, expect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proven, err := guard.NewReject(verifier, expect, guard.WithProofs(api, checker))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed := func() *http.Request {
+		access, _ := credential.NewAccessToken("at")
+		out, err := sender.Prove(httptest.NewRequest(http.MethodGet, api+"/orders", nil), &access, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest(http.MethodGet, "/orders", nil)
+		r.Header = out.Header
+		return r
+	}
+	bearer := func() *http.Request {
+		r := httptest.NewRequest(http.MethodGet, "/orders", nil)
+		r.Header.Set("Authorization", "Bearer at")
+		return r
+	}
+	for name, c := range map[string]struct {
+		g      guard.ZitadelGuard
+		r      *http.Request
+		status int
+		says   string
+	}{
+		"a proven token":                  {proven, signed(), 299, ""},
+		"a bound token as bearer":         {proven, bearer(), 401, `DPoP error="invalid_token"`},
+		"a bound bearer token, no proofs": {plain, bearer(), 401, `Bearer error="invalid_token"`},
+		"DPoP without a checker":          {plain, signed(), 401, `Bearer error="invalid_token"`},
+		"no token":                        {proven, get(), 401, "DPoP algs="},
+	} {
+		w := serve(c.g, c.r)
+		if w.Code != c.status || !strings.Contains(w.Header().Get("WWW-Authenticate"), c.says) {
+			t.Error(name, w.Code, w.Header())
+		}
+	}
+	for name, opts := range map[string][]guard.ZitadelGuardOption{
+		"no expectation": {guard.WithProofs(api, checker)},
+		"plain http":     {expect, guard.WithProofs("http://orders.example.com", checker)},
+		"no checker":     {expect, guard.WithProofs(api)},
+		"a nil checker":  {expect, guard.WithProofs(api, nil)},
+	} {
+		if _, err := guard.NewReject(verifier, opts...); !errors.Is(err, failure.CodeConfigInvalid) {
+			t.Error(name, err)
+		}
+	}
+}
+
+// claimed accepts every token with the claims.
+type claimed struct{ claims jose.ZitadelClaims }
+
+func (c claimed) Verify(_ context.Context, token credential.ZitadelAccessToken, _ dialect.ZitadelExpectation) (dialect.ZitadelPrincipal, error) {
+	return dialect.NewV4().Principal(c.claims, token)
+}
+
+type adding struct{ name, value string }
+
+func (a adding) Decide(*http.Request) guard.ZitadelGuardResult {
+	return guard.Proceed(dialect.ZitadelPrincipal{}, nil).WithHeaders(http.Header{a.name: {a.value}})
+}
+
+func TestAllKeepsTheHeadersOfEveryGuard(t *testing.T) {
+	t.Parallel()
+	all, err := guard.All(adding{"Dpop-Nonce", "n"}, adding{"X-Other", "o"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	all.Decide(r).Write(w, r)
+	if w.Header().Get("DPoP-Nonce") != "n" || w.Header().Get("X-Other") != "o" {
+		t.Fatal(w.Header())
 	}
 }

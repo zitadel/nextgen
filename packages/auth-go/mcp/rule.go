@@ -31,6 +31,12 @@ type ZitadelLoginRule struct {
 	Acr           []string `json:"acr,omitempty"`
 }
 
+// ZitadelProof is the proof that an entry needs.
+type ZitadelProof struct{ name string }
+
+// ProofDPoP accepts only DPoP-bound tokens with a valid proof (RFC 9449).
+func ProofDPoP() ZitadelProof { return ZitadelProof{"dpop"} }
+
 // ZitadelAccess is the rule of one entry. All fields are optional.
 type ZitadelAccess struct {
 	// Public entries need no token. No other field can be set with it.
@@ -46,6 +52,8 @@ type ZitadelAccess struct {
 	Roles []string
 	Team  ZitadelTeamRule
 	Login ZitadelLoginRule
+	// Proof is the proof of possession that the entry needs.
+	Proof ZitadelProof
 	// Callers narrows the callers of the gate.
 	Callers []dialect.ZitadelPrincipalKind
 }
@@ -58,11 +66,12 @@ type wireAccess struct {
 	Team    *ZitadelTeamRule  `json:"team,omitempty"`
 	Login   *ZitadelLoginRule `json:"login,omitempty"`
 	Callers []string          `json:"callers,omitempty"`
+	Proof   string            `json:"proof,omitempty"`
 }
 
 // Rule returns the _meta of an entry.
 func Rule(a ZitadelAccess) mcp.Meta {
-	w := wireAccess{Public: a.Public, Visible: a.VisibleToEveryone, Scopes: a.Scopes, Roles: a.Roles}
+	w := wireAccess{Public: a.Public, Visible: a.VisibleToEveryone, Scopes: a.Scopes, Roles: a.Roles, Proof: a.Proof.name}
 	if a.Team != (ZitadelTeamRule{}) {
 		w.Team = &a.Team
 	}
@@ -111,6 +120,12 @@ func parseRule(meta map[string]any) (ZitadelAccess, bool, error) {
 	}
 	if _, set := keys["visibleToEveryone"]; set && w.Visible == nil {
 		return a, true, malformed
+	}
+	if _, set := keys["proof"]; set {
+		if w.Proof != ProofDPoP().name {
+			return a, true, malformed
+		}
+		a.Proof = ProofDPoP()
 	}
 	if a.Public && len(keys) > 1 {
 		return a, true, malformed

@@ -23,6 +23,7 @@ import (
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/metadata"
 	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/testkit"
 	"go.zitadel.com/auth/token"
 )
@@ -269,5 +270,39 @@ func TestAResourceWithoutAGrantOnNextgenNeedsALogin(t *testing.T) {
 		if !ok || refused.Code != c.code || login != c.login || refused.ServerError != c.refusal {
 			t.Fatal(c.refusal, err, login)
 		}
+	}
+}
+
+func TestBoundTokensAreNotSharedBetweenKeys(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	clock := testkit.NewFixedClock(time.Unix(1_700_000_000, 0))
+	cache := port.NewMemoryCache(clock.Now, 10)
+	services := port.ZitadelServices{Clock: clock.Now, Cache: cache}.WithDefaults()
+	secret, _ := credential.NewSecret("0123456789abcdef0123456789abcdef")
+	sealer, _ := credential.NewSealer([]credential.ZitadelSecret{secret})
+	cfg, _ := a.issuer.Config().WithDefaults()
+	source := func(ctx context.Context) (metadata.ZitadelServerMetadata, error) {
+		return metadata.NewDiscovery(services.HTTPClient, port.NewMemoryCache(clock.Now, 1), clock.Now).Discover(ctx, cfg.Issuer)
+	}
+	client, _ := credential.NewSecretCredential("", cfg.ClientSecret)
+	grants := grant.NewTokenClient(services, source, client, cfg.ClientID)
+	with := func(sender proof.ZitadelProofSender) string {
+		tokens := token.NewTokens(token.ZitadelTokensParts{
+			Services: services, Tokens: grants, Sealer: sealer, ClientID: cfg.ClientID, Proof: sender,
+		})
+		s, err := tokens.Service(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return get(t, s)
+	}
+	first, second := dpopSender(t), dpopSender(t)
+	bearer, bound := with(nil), with(first)
+	if bound == bearer || with(second) == bound {
+		t.Fatal("a token of another key was used again")
+	}
+	if with(first) != bound || with(nil) != bearer {
+		t.Fatal("not cached")
 	}
 }

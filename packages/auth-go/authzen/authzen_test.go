@@ -1,8 +1,13 @@
 package authzen_test
 
 import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"go.zitadel.com/auth/proof"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -220,5 +225,41 @@ func TestEvaluateAllAsksForEveryAnswer(t *testing.T) {
 	two := []authzen.ZitadelEvaluation{question("a"), question("b")}
 	if got, err := d.EvaluateAll(t.Context(), two); err != nil || !got[0].Allowed || got[1].Allowed || !strings.Contains(p.bodies[0], "execute_all") {
 		t.Fatal(got, err, p.bodies)
+	}
+}
+
+// boundSource is a source of a DPoP-bound token.
+type boundSource struct{ sender *proof.ZitadelDPoPSender }
+
+func (boundSource) Token(context.Context) (credential.ZitadelAccessToken, error) {
+	return credential.NewAccessToken("at")
+}
+
+func (s boundSource) ProofSender() proof.ZitadelProofSender { return s.sender }
+
+func TestABoundTokenGoesWithAProof(t *testing.T) {
+	t.Parallel()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := jose.FromCryptoSigner(key, jose.ES256, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender, err := proof.NewDPoPSender(signer, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var authorization, signed string
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authorization, signed = r.Header.Get("Authorization"), r.Header.Get("DPoP")
+		_, _ = io.WriteString(w, `{"decision":true}`)
+	}))
+	t.Cleanup(s.Close)
+	d := decider(t, authzen.ZitadelAuthZenConfig{Endpoint: s.URL, TokenSource: boundSource{sender}})
+	got, err := d.Evaluate(t.Context(), []authzen.ZitadelEvaluation{question("a")})
+	if err != nil || !got[0].Allowed || authorization != "DPoP at" || signed == "" {
+		t.Fatal(got, err, authorization, signed)
 	}
 }

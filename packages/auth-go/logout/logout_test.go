@@ -272,3 +272,18 @@ func TestAHostedLogoutClearsTheCookieWhenTheServerIsDown(t *testing.T) {
 		t.Fatal(redirect, err)
 	}
 }
+
+func TestLogoutOnlyReturnsToThisSite(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, true)
+	for value, want := range map[string]string{
+		"/orders?page=2": "/orders?page=2", "/": "/",
+		"//evil.example.com": "/", `/\evil.example.com`: "/", "/%2F%2Fevil.example.com": "/",
+		"/%5Cevil.example.com": "/", "https://evil.example.com/a": "/", "javascript:alert(1)": "/", "orders": "/",
+	} {
+		redirect, err := a.logout.Start(request("/", nil), logout.ZitadelLogoutStartOptions{ReturnTo: value})
+		if err != nil || redirect.Location.String() != want {
+			t.Error(value, redirect.Location, err)
+		}
+	}
+}

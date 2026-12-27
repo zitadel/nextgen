@@ -226,6 +226,8 @@ type ZitadelChallenge struct {
 	ACRValues        []string
 	MaxAgeSeconds    *int
 	ResourceMetadata string
+	// Algs are the algorithms of DPoP proofs (RFC 9449).
+	Algs []string
 }
 
 var quoter = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\r", "", "\n", "")
@@ -247,6 +249,7 @@ func (c ZitadelChallenge) String() string {
 		params = append(params, "max_age="+strconv.Itoa(*c.MaxAgeSeconds))
 	}
 	add("resource_metadata", c.ResourceMetadata)
+	add("algs", strings.Join(c.Algs, " "))
 	scheme := c.Scheme
 	if scheme == "" {
 		scheme = "Bearer"
@@ -281,6 +284,8 @@ func ParseChallenge(headers []string) (ZitadelChallenge, bool) {
 				if n, err := strconv.Atoi(value); err == nil && n >= 0 {
 					c.MaxAgeSeconds = &n
 				}
+			case "algs":
+				c.Algs = strings.Fields(value)
 			case "resource_metadata":
 				c.ResourceMetadata = value
 			}

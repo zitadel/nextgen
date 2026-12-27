@@ -43,3 +43,22 @@ func TestRuleWritesTheVisibility(t *testing.T) {
 		}
 	}
 }
+
+func TestRuleWritesTheProof(t *testing.T) {
+	t.Parallel()
+	raw, err := json.Marshal(Rule(ZitadelAccess{Proof: ProofDPoP()}))
+	if err != nil || string(raw) != `{"com.zitadel/access":{"proof":"dpop"}}` {
+		t.Fatal(string(raw), err)
+	}
+	if a, ok, err := parseRule(Rule(ZitadelAccess{Proof: ProofDPoP()})); !ok || err != nil || a.Proof != ProofDPoP() {
+		t.Fatal(a, ok, err)
+	}
+	for _, bad := range []any{"mtls", "", "DPoP", true, nil} {
+		if _, _, err := parseRule(map[string]any{AccessKey: map[string]any{"proof": bad}}); err == nil {
+			t.Error(bad)
+		}
+	}
+	if _, _, err := parseRule(map[string]any{AccessKey: map[string]any{"public": true, "proof": "dpop"}}); err == nil {
+		t.Error("public with a proof")
+	}
+}

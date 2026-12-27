@@ -24,6 +24,7 @@ import (
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/metadata"
 	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/proof"
 )
 
 func client(t *testing.T, h http.HandlerFunc) (*grant.ZitadelTokenClient, port.ZitadelServices) {
@@ -211,5 +212,109 @@ func TestRefreshVectors(t *testing.T) {
 		if c.Error == "" && err != nil || c.Error != "" && !errors.Is(err, c.Error) {
 			t.Error(c.Name, err)
 		}
+	}
+}
+
+func dpopClient(t *testing.T, algorithms []string, h http.HandlerFunc) *grant.ZitadelTokenClient {
+	t.Helper()
+	s := httptest.NewServer(h)
+	t.Cleanup(s.Close)
+	token, _ := url.Parse(s.URL + "/token")
+	revoke, _ := url.Parse(s.URL + "/revoke")
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := jose.FromCryptoSigner(private, jose.ES256, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender, err := proof.NewDPoPSender(signer, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := func(context.Context) (metadata.ZitadelServerMetadata, error) {
+		return metadata.ZitadelServerMetadata{Issuer: "https://id", TokenEndpoint: token, RevocationEndpoint: revoke,
+			DPoPSigningAlgValues: algorithms}, nil
+	}
+	services := port.ZitadelServices{HTTPClient: s.Client()}.WithDefaults()
+	return grant.NewTokenClient(services, source, credential.NewPublicCredential(), "app").WithDPoP(sender)
+}
+
+func TestADPoPTokenRequest(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	c := dpopClient(t, []string{"ES256"}, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/revoke" {
+			if r.Header.Get("DPoP") != "" {
+				w.WriteHeader(http.StatusBadRequest)
+			}
+			return
+		}
+		calls.Add(1)
+		signed, err := jose.Parse(r.Header.Get("DPoP"))
+		if err != nil || signed.Claims.String("htm") != "POST" || !strings.HasSuffix(signed.Claims.String("htu"), "/token") ||
+			signed.Claims["ath"] != nil {
+			answer(w, 400, `{"error":"invalid_dpop_proof"}`)
+			return
+		}
+		if signed.Claims.String("nonce") != "n-1" {
+			w.Header().Set("DPoP-Nonce", "n-1")
+			answer(w, 400, `{"error":"use_dpop_nonce"}`)
+			return
+		}
+		answer(w, 200, `{"access_token":"at","token_type":"DPoP"}`)
+	})
+	for i, want := range []int32{2, 3} {
+		set, err := c.Send(t.Context(), grant.ZitadelServiceGrant{})
+		if err != nil || set.AccessToken.Reveal() != "at" || calls.Load() != want {
+			t.Fatal(i, err, calls.Load())
+		}
+	}
+	// Another credential keeps the binding.
+	if _, err := c.WithCredential(credential.NewPublicCredential(), "other").Send(t.Context(), grant.ZitadelServiceGrant{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := grant.NewRevocation(c).Revoke(t.Context(), mustToken(t)); err != nil {
+		t.Fatal("a revocation has a proof", err)
+	}
+}
+
+func mustToken(t *testing.T) credential.ZitadelAccessToken {
+	t.Helper()
+	token, err := credential.NewAccessToken("at")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
+func TestADPoPClientNeverTakesABearerToken(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	bearer := func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		answer(w, 200, `{"access_token":"at","token_type":"Bearer"}`)
+	}
+	set, err := dpopClient(t, []string{"ES256"}, bearer).Send(t.Context(), grant.ZitadelServiceGrant{})
+	if !errors.Is(err, failure.CodeProofInvalid) || !set.AccessToken.IsZero() {
+		t.Fatal(err)
+	}
+	for _, algorithms := range [][]string{nil, {"EdDSA"}} {
+		calls.Store(0)
+		_, err := dpopClient(t, algorithms, bearer).Send(t.Context(), grant.ZitadelServiceGrant{})
+		if !errors.Is(err, failure.CodeServerRefused) || calls.Load() != 0 {
+			t.Error(algorithms, err, calls.Load())
+		}
+	}
+	// A server that keeps asking for a nonce gets one retry.
+	calls.Store(0)
+	_, err = dpopClient(t, []string{"ES256"}, func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.Header().Set("DPoP-Nonce", "n")
+		answer(w, 400, `{"error":"use_dpop_nonce"}`)
+	}).Send(t.Context(), grant.ZitadelServiceGrant{})
+	if !errors.Is(err, failure.CodeServerRefused) || calls.Load() != 2 {
+		t.Fatal(err, calls.Load())
 	}
 }

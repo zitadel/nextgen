@@ -18,6 +18,7 @@ import (
 	"go.zitadel.com/auth/config"
 	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/jose"
 )
 
@@ -181,6 +182,13 @@ func (f *ZitadelFakeIssuer) keys(w http.ResponseWriter, _ *http.Request) {
 	write(w, http.StatusOK, map[string]any{"keys": []json.RawMessage{key}})
 }
 
+// isValidRedirect accepts what the library accepts as a redirect URL: https,
+// or http to the own machine, without user info or fragment.
+func isValidRedirect(target string) bool {
+	u, err := url.Parse(target)
+	return err == nil && wire.Secure(u) && u.User == nil && u.Fragment == ""
+}
+
 func (f *ZitadelFakeIssuer) authorize(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	to, err := url.Parse(q.Get("redirect_uri"))
@@ -193,7 +201,12 @@ func (f *ZitadelFakeIssuer) authorize(w http.ResponseWriter, r *http.Request) {
 	f.codes[code] = q
 	f.mu.Unlock()
 	to.RawQuery = url.Values{"code": {code}, "state": {q.Get("state")}, "iss": {f.URL}}.Encode()
-	http.Redirect(w, r, to.String(), http.StatusFound)
+	target := to.String()
+	if !isValidRedirect(target) {
+		write(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
+		return
+	}
+	http.Redirect(w, r, target, http.StatusFound)
 }
 
 func (f *ZitadelFakeIssuer) token(w http.ResponseWriter, r *http.Request) {

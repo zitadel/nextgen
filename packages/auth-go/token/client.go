@@ -2,15 +2,19 @@ package token
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 
+	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/grant"
 	"go.zitadel.com/auth/identifier"
 	"go.zitadel.com/auth/internal/wire"
+	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/proof"
 )
 
@@ -37,6 +41,13 @@ type transport struct {
 
 	mu     sync.Mutex
 	origin string
+	// nonce is the last DPoP-Nonce of the origin.
+	nonce string
+}
+
+// binder is a sender of DPoP proofs, which alone takes the nonce of a server.
+type binder interface {
+	Thumbprint() jose.ZitadelThumbprint
 }
 
 // ZitadelClientOption changes a token client.
@@ -107,13 +118,72 @@ func (t *transport) RoundTrip(r *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 	out := r.Clone(r.Context())
-	if t.sender != nil {
+	if t.sender == nil {
+		out.Header.Set("Authorization", "Bearer "+token.Reveal())
+		return t.base.RoundTrip(out)
+	}
+	if _, dpop := t.sender.(binder); !dpop {
 		if out, err = t.sender.Prove(out, &token, ""); err != nil {
 			closeBody(r)
 			return nil, err
 		}
-	} else {
-		out.Header.Set("Authorization", "Bearer "+token.Reveal())
+		return t.base.RoundTrip(out)
 	}
-	return t.base.RoundTrip(out)
+	return t.proven(out, token)
+}
+
+func (t *transport) swapNonce(next string) string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if next != "" {
+		t.nonce = next
+	}
+	return t.nonce
+}
+
+// asksForNonce reports the answer use_dpop_nonce of an API.
+func asksForNonce(res *http.Response) bool {
+	return res.StatusCode == http.StatusUnauthorized && res.Header.Get("DPoP-Nonce") != "" &&
+		slices.ContainsFunc(res.Header.Values("WWW-Authenticate"), func(value string) bool {
+			c, ok := failure.ParseChallenge([]string{value})
+			return ok && c.Error == "use_dpop_nonce"
+		})
+}
+
+// proven sends a request with a DPoP proof, and once more when the server asks
+// for its nonce and the body can be read again.
+func (t *transport) proven(r *http.Request, token credential.ZitadelAccessToken) (*http.Response, error) {
+	var again *http.Request
+	if r.Body == nil || r.Body == http.NoBody || r.GetBody != nil {
+		again = r.Clone(r.Context())
+	}
+	out, err := t.sender.Prove(r, &token, t.swapNonce(""))
+	if err != nil {
+		closeBody(r)
+		return nil, err
+	}
+	res, err := t.base.RoundTrip(out)
+	if err != nil {
+		return nil, err
+	}
+	nonce := t.swapNonce(res.Header.Get("DPoP-Nonce"))
+	if again == nil || !asksForNonce(res) {
+		return res, nil
+	}
+	if again.GetBody != nil {
+		if again.Body, err = again.GetBody(); err != nil {
+			return res, nil
+		}
+	}
+	if out, err = t.sender.Prove(again, &token, nonce); err != nil {
+		closeBody(again)
+		_ = res.Body.Close()
+		return nil, err
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 1<<16))
+	_ = res.Body.Close()
+	if res, err = t.base.RoundTrip(out); err == nil {
+		t.swapNonce(res.Header.Get("DPoP-Nonce"))
+	}
+	return res, err
 }

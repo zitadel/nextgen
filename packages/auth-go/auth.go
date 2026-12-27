@@ -25,6 +25,7 @@ import (
 	"go.zitadel.com/auth/middleware"
 	"go.zitadel.com/auth/permission"
 	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/proxy"
 	"go.zitadel.com/auth/resource"
 	"go.zitadel.com/auth/session"
@@ -79,6 +80,14 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 		s.parts.Services.Timeout = cfg.Timeout
 	}
 	s.parts.Services = s.parts.Services.WithDefaults()
+	if s.dpopGiven {
+		if s.proofSender != nil {
+			return nil, failure.ConfigInvalid("proofSender")
+		}
+		if s.proofSender, err = proof.NewDPoPSender(s.dpop, s.parts.Services.Clock); err != nil {
+			return nil, err
+		}
+	}
 	if s.parts.Dialect == nil {
 		s.parts.Dialect = dialect.NewV4()
 	}
@@ -160,6 +169,9 @@ func New(cfg config.ZitadelAuthConfig, opts ...ZitadelOption) (*ZitadelAuth, err
 	services := a.parts.Services
 	a.discovery = metadata.NewDiscovery(services.HTTPClient, services.Cache, services.Clock).Observed(services.Observer)
 	a.tokenClient = grant.NewTokenClient(services, a.Metadata, a.parts.Credential, cfg.ClientID)
+	if dpop, ok := s.proofSender.(*proof.ZitadelDPoPSender); ok {
+		a.tokenClient = a.tokenClient.WithDPoP(dpop)
+	}
 	renewer := grant.NewTokenRenewer(a.tokenClient, sealer, services)
 	var resourceLogin func(identifier.ZitadelResourceURL) *url.URL
 	if web {

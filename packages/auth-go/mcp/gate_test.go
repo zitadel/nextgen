@@ -2,11 +2,18 @@ package mcpauth_test
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"go.zitadel.com/auth/credential"
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/internal/vectors"
+	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/telemetry"
 	"io"
 	"maps"
@@ -1132,5 +1139,175 @@ func TestAClaimedSessionClosesItsAnonymousStream(t *testing.T) {
 	// Its place is free for the owner.
 	if owned := open(ada); owned.StatusCode != http.StatusOK {
 		t.Error(owned.Status)
+	}
+}
+
+// dpopGate serves one tool that needs DPoP, one plain tool and one public tool.
+type dpopGate struct {
+	url, api      string
+	sender        *proof.ZitadelDPoPSender
+	bound, bearer string
+}
+
+func serveDPoP(t *testing.T, rules map[string]mcp.Meta, opts []proof.ZitadelDPoPOption, gate ...mcpauth.ZitadelGateOption) (dpopGate, error) {
+	t.Helper()
+	clock := testkit.NewFixedClock(time.Now())
+	issuer := testkit.NewFakeIssuer(t, clock)
+	a, err := auth.New(issuer.Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := jose.FromCryptoSigner(private, jose.ES256, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender, err := proof.NewDPoPSender(signer, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := mcp.NewServer(&mcp.Implementation{Name: "billing", Version: "1"}, nil)
+	for name, rule := range rules {
+		mcp.AddTool(server, &mcp.Tool{Name: name, Meta: rule, InputSchema: map[string]any{"type": "object"}}, tool)
+	}
+	mux := http.NewServeMux()
+	web := httptest.NewServer(mux)
+	t.Cleanup(web.Close)
+	api := web.URL + "/mcp"
+	all := []mcpauth.ZitadelGateOption{
+		mcpauth.WithResourceURL(identifier.ZitadelResourceURL(api)),
+		mcpauth.WithStreamableHTTPOptions(&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}),
+	}
+	if opts != nil {
+		checker, err := proof.NewDPoPChecker(proof.NewReplayGuard(port.NewMemoryCache(time.Now, 100)), time.Now, opts...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all = append(all, mcpauth.WithProofs(checker))
+	}
+	g, err := mcpauth.Serve(a, func(*http.Request) *mcp.Server { return server }, append(all, gate...)...)
+	if err != nil {
+		return dpopGate{}, err
+	}
+	mux.Handle("/mcp", g)
+	mux.Handle("/.well-known/", g)
+	now := time.Now().Unix()
+	bound := issuer.Sign("at+jwt", jose.ZitadelClaims{
+		"iss": issuer.URL, "aud": api, "sub": "ada", "auth_time": float64(now), "jti": "b", "exp": float64(now + 600),
+		"cnf": map[string]any{"jkt": string(sender.Thumbprint())},
+	})
+	return dpopGate{url: web.URL, api: api, sender: sender, bound: bound,
+		bearer: issuer.Token(testkit.NewFakeUser("bob"), identifier.ZitadelResourceURL(api))}, nil
+}
+
+func (g dpopGate) call(t *testing.T, scheme, token, name string) (int, string) {
+	t.Helper()
+	r, err := http.NewRequest(http.MethodPost, g.api, strings.NewReader(call(name, "")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scheme == "DPoP" {
+		access, _ := credential.NewAccessToken(token)
+		if r, err = g.sender.Prove(r, &access, ""); err != nil {
+			t.Fatal(err)
+		}
+	} else if token != "" {
+		r.Header.Set("Authorization", scheme+" "+token)
+	}
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Accept", "application/json, text/event-stream")
+	res, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	body, _ := io.ReadAll(res.Body)
+	return res.StatusCode, strings.Join(res.Header.Values("WWW-Authenticate"), "\n") + "\n" + string(body)
+}
+
+func dpopRules() map[string]mcp.Meta {
+	return map[string]mcp.Meta{
+		"pay":   mcpauth.Rule(mcpauth.ZitadelAccess{Proof: mcpauth.ProofDPoP(), Scopes: []string{"pay"}}),
+		"proof": mcpauth.Rule(mcpauth.ZitadelAccess{Proof: mcpauth.ProofDPoP()}),
+		"plain": nil,
+		"open":  mcpauth.Rule(mcpauth.ZitadelAccess{Public: true}),
+	}
+}
+
+func TestAToolThatNeedsDPoP(t *testing.T) {
+	t.Parallel()
+	g, err := serveDPoP(t, dpopRules(), []proof.ZitadelDPoPOption{proof.WithAllowBearer()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		scheme, token, tool string
+		status              int
+		says, not           string
+	}{
+		"a proven call":          {"DPoP", g.bound, "proof", 200, "caller=ada", ""},
+		"a plain tool":           {"DPoP", g.bound, "plain", 200, "caller=ada", ""},
+		"bearer on a plain tool": {"Bearer", g.bearer, "plain", 200, "caller=bob", ""},
+		"a public tool":          {"", "", "open", 200, "caller=anonymous", ""},
+		"a bearer token":         {"Bearer", g.bearer, "proof", 401, `DPoP error="invalid_token"`, "Bearer"},
+		"no token":               {"", "", "proof", 401, "DPoP resource_metadata=", "Bearer"},
+		"a stolen token":         {"Bearer", g.bound, "open", 401, `Bearer error="invalid_token"`, "caller="},
+		"a missing scope":        {"DPoP", g.bound, "pay", 403, `DPoP error="insufficient_scope", scope="pay"`, "Bearer"},
+		"no token, plain tool":   {"", "", "plain", 401, "Bearer resource_metadata=", ""},
+	} {
+		status, says := g.call(t, c.scheme, c.token, c.tool)
+		if status != c.status || !strings.Contains(says, c.says) || (c.not != "" && strings.Contains(says, c.not)) {
+			t.Error(name, status, says)
+		}
+	}
+}
+
+func TestAGateWithoutBearerTokens(t *testing.T) {
+	t.Parallel()
+	strict := []proof.ZitadelDPoPOption{}
+	if _, err := serveDPoP(t, dpopRules(), strict); !errors.Is(err, failure.CodeConfigInvalid) {
+		t.Fatal("anonymous listing", err)
+	}
+	g, err := serveDPoP(t, dpopRules(), strict, mcpauth.WithAnonymousListing(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		scheme, token, tool string
+		status              int
+		says                string
+	}{
+		"a proven call":  {"DPoP", g.bound, "plain", 200, "caller=ada"},
+		"a public rule":  {"DPoP", g.bound, "open", 500, ""},
+		"a bearer token": {"Bearer", g.bearer, "plain", 401, `DPoP error="invalid_token"`},
+		"no token":       {"", "", "open", 401, "DPoP resource_metadata="},
+	} {
+		status, says := g.call(t, c.scheme, c.token, c.tool)
+		if status != c.status || !strings.Contains(says, c.says) || strings.Contains(says, "Bearer ") {
+			t.Error(name, status, says)
+		}
+	}
+	res, err := http.Get(g.url + "/.well-known/oauth-protected-resource/mcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	body, _ := io.ReadAll(res.Body)
+	if !strings.Contains(string(body), `"dpop_bound_access_tokens_required":true`) {
+		t.Error(string(body))
+	}
+}
+
+func TestADPoPRuleNeedsAChecker(t *testing.T) {
+	t.Parallel()
+	g, err := serveDPoP(t, dpopRules(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, says := g.call(t, "Bearer", g.bearer, "proof"); status != 500 {
+		t.Fatal(status, says)
 	}
 }

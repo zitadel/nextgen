@@ -26,6 +26,8 @@ type settings struct {
 	parts        ZitadelParts
 	server       *metadata.ZitadelServerMetadata
 	proofSender  proof.ZitadelProofSender
+	dpop         jose.ZitadelSigner
+	dpopGiven    bool
 	receivers    []receiver
 	defaultGuard guard.ZitadelGuard
 	signingKeys  []jose.ZitadelPublicKey
@@ -101,6 +103,13 @@ func WithAuthorizeSteps(steps ...authorize.ZitadelAuthorizeStep) ZitadelOption {
 // WithProofSender adds a proof to the requests of token clients.
 func WithProofSender(sender proof.ZitadelProofSender) ZitadelOption {
 	return func(s *settings) { s.proofSender = sender }
+}
+
+// WithDPoP binds the tokens of the application to the key of the signer, and
+// sends a proof with each token request and each call with a token (RFC 9449).
+// It cannot be used together with WithProofSender.
+func WithDPoP(signer jose.ZitadelSigner) ZitadelOption {
+	return func(s *settings) { s.dpop, s.dpopGiven = signer, true }
 }
 
 // WithLoginHooks runs the hooks after each login.

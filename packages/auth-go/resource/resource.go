@@ -17,6 +17,7 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/guard"
 	"go.zitadel.com/auth/identifier"
+	"go.zitadel.com/auth/internal/binding"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/proof"
 )
@@ -95,6 +96,9 @@ type ZitadelResourceDocument struct {
 	AuthorizationServers   []identifier.ZitadelIssuer    `json:"authorization_servers"`
 	ScopesSupported        []identifier.ZitadelScope     `json:"scopes_supported,omitempty"`
 	BearerMethodsSupported []string                      `json:"bearer_methods_supported"`
+	// The members of DPoP (RFC 9449), set when the API accepts proofs.
+	DPoPSigningAlgValuesSupported []string `json:"dpop_signing_alg_values_supported,omitempty"`
+	DPoPBoundAccessTokensRequired bool     `json:"dpop_bound_access_tokens_required,omitempty"`
 }
 
 // ServeHTTP answers with the document.
@@ -126,6 +130,7 @@ type ZitadelProtectedResource struct {
 	url         identifier.ZitadelResourceURL
 	options     options
 	metadataURL string
+	address     *url.URL
 }
 
 // NewProtectedResource needs the public address of the API, which is its
@@ -150,7 +155,7 @@ func NewProtectedResource(parts ZitadelResourceParts, address identifier.Zitadel
 	}
 	o.audiences = append([]identifier.ZitadelAudience{address.Audience()}, o.audiences...)
 	metadataURL := &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/.well-known/oauth-protected-resource" + strings.TrimSuffix(u.Path, "/")}
-	return &ZitadelProtectedResource{parts: parts, url: address, options: o, metadataURL: metadataURL.String()}, nil
+	return &ZitadelProtectedResource{parts: parts, url: address, options: o, metadataURL: metadataURL.String(), address: u}, nil
 }
 
 // URL is the address of the API.
@@ -161,10 +166,15 @@ func (p *ZitadelProtectedResource) MetadataURL() string { return p.metadataURL }
 
 // Document is the metadata of the resource. Serve it at MetadataURL.
 func (p *ZitadelProtectedResource) Document() ZitadelResourceDocument {
-	return ZitadelResourceDocument{
+	d := ZitadelResourceDocument{
 		Resource: p.url, AuthorizationServers: []identifier.ZitadelIssuer{p.parts.Issuer},
 		ScopesSupported: slices.Clone(p.options.scopes), BearerMethodsSupported: []string{"header"},
 	}
+	if dpop, ok := binding.Scheme(p.options.proofs); ok {
+		d.DPoPSigningAlgValuesSupported = dpop.Algorithms()
+		d.DPoPBoundAccessTokensRequired = !binding.AllowsBearer(p.options.proofs)
+	}
+	return d
 }
 
 // Expectation is what a token of this API must say.
@@ -189,29 +199,31 @@ func (p *ZitadelProtectedResource) Guard() *ZitadelResourceGuard {
 // ZitadelResourceGuard answers 401 and 403 with the challenges of RFC 6750.
 type ZitadelResourceGuard struct{ resource *ZitadelProtectedResource }
 
-func (g *ZitadelResourceGuard) refuse(status int, errorName string, code failure.ZitadelErrorCode, cause error, header http.Header) guard.ZitadelGuardResult {
+func (g *ZitadelResourceGuard) refuse(status int, scheme, errorName string, code failure.ZitadelErrorCode, cause error, header http.Header) guard.ZitadelGuardResult {
 	challenge := failure.ZitadelChallenge{Error: errorName, ResourceMetadata: g.resource.metadataURL}
 	if status == http.StatusUnauthorized || errorName == "insufficient_scope" {
 		challenge.Scope = identifier.Strings(g.resource.options.scopes)
 	}
-	opts := []guard.ZitadelRefuseOption{guard.WithCause(cause), guard.WithChallenge(challenge)}
-	for name, values := range header {
-		for _, v := range values {
-			opts = append(opts, guard.WithHeader(name, v))
-		}
+	opts := []guard.ZitadelRefuseOption{guard.WithCause(cause)}
+	for _, c := range binding.Challenges(challenge, scheme, g.resource.options.proofs) {
+		opts = append(opts, guard.WithChallenge(c))
 	}
 	if g.resource.options.problems {
 		opts = append(opts, guard.WithProblem(failure.ZitadelProblem{
 			Title: http.StatusText(status), Status: status, Extensions: map[string]any{"code": string(code)},
 		}))
 	}
-	return guard.Refuse(status, code, opts...)
+	return guard.Refuse(status, code, opts...).WithHeaders(header)
 }
 
-// Decide accepts exactly one bearer token in the Authorization header.
+// Decide accepts exactly one access token in the Authorization header, with
+// the Bearer scheme, or with the DPoP scheme and a DPoP checker.
 func (g *ZitadelResourceGuard) Decide(r *http.Request) guard.ZitadelGuardResult {
 	ctx, end := port.ZitadelServices{Observer: g.resource.parts.Observer}.Observe(r.Context(), telemetry.SpanGuardDecide)
-	result := g.decide(r.WithContext(ctx))
+	public := binding.Public(r.WithContext(ctx), g.resource.address)
+	result := g.decide(public)
+	// A checker that reads the body leaves it readable for the handler.
+	r.Body, r.GetBody = public.Body, public.GetBody
 	outcome := "refuse"
 	if result.Allowed() {
 		outcome = "proceed"
@@ -223,57 +235,46 @@ func (g *ZitadelResourceGuard) Decide(r *http.Request) guard.ZitadelGuardResult 
 }
 
 func (g *ZitadelResourceGuard) decide(r *http.Request) guard.ZitadelGuardResult {
-	value, present, err := guard.BearerToken(r)
+	value, scheme, err := binding.Token(r)
 	if err != nil {
-		return g.refuse(http.StatusBadRequest, "invalid_request", failure.CodeTokenInvalid, err, nil)
+		return g.refuse(http.StatusBadRequest, scheme, "invalid_request", failure.CodeTokenInvalid, err, nil)
 	}
-	if !present {
-		return g.refuse(http.StatusUnauthorized, "", failure.CodeLoginRequired, nil, nil)
+	if scheme == "" {
+		return g.refuse(http.StatusUnauthorized, scheme, "", failure.CodeLoginRequired, nil, nil)
 	}
 	token, err := credential.NewAccessToken(value)
 	if err != nil {
-		return g.refuse(http.StatusUnauthorized, "invalid_token", failure.CodeTokenInvalid, err, nil)
+		return g.refuse(http.StatusUnauthorized, scheme, "invalid_token", failure.CodeTokenInvalid, err, nil)
 	}
 	principal, err := g.resource.Verify(r.Context(), token)
 	if code := failure.CodeOf(err); code == failure.CodeServerUnavailable || code == failure.CodeStoreUnavailable || code == failure.CodeServerRefused {
 		return guard.Refuse(http.StatusServiceUnavailable, code, guard.WithCause(err))
 	}
 	if err != nil {
-		return g.refuse(http.StatusUnauthorized, "invalid_token", codeOr(err, failure.CodeTokenInvalid), err, nil)
+		return g.refuse(http.StatusUnauthorized, scheme, "invalid_token", codeOr(err, failure.CodeTokenInvalid), err, nil)
 	}
-	claims := principal.Claims()
-	// A token that is bound to a key is worthless without a check of that key.
-	if _, bound := claims["cnf"]; bound && !slices.ContainsFunc(g.resource.options.proofs, binds) {
-		return g.refuse(http.StatusUnauthorized, "invalid_token", failure.CodeProofInvalid, nil, nil)
-	}
-	for _, checker := range g.resource.options.proofs {
-		header, err := checker.Check(r, claims)
-		if err != nil {
-			return g.refuse(http.StatusUnauthorized, "invalid_token", codeOr(err, failure.CodeProofInvalid), err, header)
+	header, refused := binding.Check(r, scheme, principal.Claims(), g.resource.options.proofs)
+	if refused != nil {
+		if refused.Status == http.StatusServiceUnavailable {
+			return guard.Refuse(refused.Status, refused.Code, guard.WithCause(refused.Cause))
 		}
+		return g.refuse(refused.Status, scheme, refused.Name, refused.Code, refused.Cause, header)
 	}
 	options := g.resource.options
 	if !slices.Contains(options.callers, principal.Kind()) {
-		return g.refuse(http.StatusForbidden, "", failure.CodePermissionMissing, nil, nil)
+		return g.refuse(http.StatusForbidden, scheme, "", failure.CodePermissionMissing, nil, header)
 	}
 	for _, scope := range options.scopes {
 		if !principal.HasScope(scope) {
-			return g.refuse(http.StatusForbidden, "insufficient_scope", failure.CodePermissionMissing, nil, nil)
+			return g.refuse(http.StatusForbidden, scheme, "insufficient_scope", failure.CodePermissionMissing, nil, header)
 		}
 	}
 	for _, role := range options.roles {
 		if principal.Team() == "" || !principal.HasRole(role, principal.Team()) {
-			return g.refuse(http.StatusForbidden, "", failure.CodePermissionMissing, nil, nil)
+			return g.refuse(http.StatusForbidden, scheme, "", failure.CodePermissionMissing, nil, header)
 		}
 	}
-	return guard.Proceed(principal, nil)
-}
-
-// binds reports a checker that compares the cnf claim with the key of the
-// proof.
-func binds(c proof.ZitadelProofChecker) bool {
-	b, ok := c.(proof.ZitadelBindingChecker)
-	return ok && b.ChecksBinding()
+	return guard.Proceed(principal, nil).WithHeaders(header)
 }
 
 func codeOr(err error, fallback failure.ZitadelErrorCode) failure.ZitadelErrorCode {

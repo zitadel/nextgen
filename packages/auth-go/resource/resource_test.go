@@ -231,3 +231,225 @@ func TestEveryChallengeNamesTheScopes(t *testing.T) {
 		}
 	}
 }
+
+// dpopClient is a client with its key, and the token of the fake issuer that is
+// bound to it.
+type dpopClient struct {
+	sender *proof.ZitadelDPoPSender
+	token  string
+}
+
+func (a app) dpopClient(t *testing.T) dpopClient {
+	t.Helper()
+	sender := dpopSender(t, a.clock.Now)
+	now := float64(a.clock.Now().Unix())
+	return dpopClient{sender: sender, token: a.issuer.Sign("at+jwt", jose.ZitadelClaims{
+		"iss": a.issuer.URL, "aud": api, "sub": "ada", "auth_time": now, "jti": "bound", "exp": now + 3600,
+		"cnf": map[string]any{"jkt": string(sender.Thumbprint())},
+	})}
+}
+
+func dpopSender(t *testing.T, clock func() time.Time) *proof.ZitadelDPoPSender {
+	t.Helper()
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := jose.FromCryptoSigner(private, jose.ES256, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender, err := proof.NewDPoPSender(signer, clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sender
+}
+
+func (a app) checker(t *testing.T, opts ...proof.ZitadelDPoPOption) *proof.ZitadelDPoPChecker {
+	t.Helper()
+	c, err := proof.NewDPoPChecker(proof.NewReplayGuard(port.NewMemoryCache(a.clock.Now, 100)), a.clock.Now, opts...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// request is what the server sees: a relative address and a Host header.
+func request(t *testing.T, sender *proof.ZitadelDPoPSender, scheme, token, signedFor string) *http.Request {
+	t.Helper()
+	r := httptest.NewRequest(http.MethodGet, "/orders", nil)
+	r.Host = "evil.example.com"
+	if signedFor != "" {
+		access, _ := credential.NewAccessToken(token)
+		out, err := sender.Prove(httptest.NewRequest(http.MethodGet, signedFor, nil), &access, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("DPoP", out.Header.Get("DPoP"))
+	}
+	if scheme != "" {
+		r.Header.Set("Authorization", scheme+" "+token)
+	}
+	return r
+}
+
+func TestDPoP(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	client := a.dpopClient(t)
+	unbound := a.issuer.Token(testkit.NewFakeUser("ada"), api)
+	strict := []resource.ZitadelResourceOption{resource.WithProofs(a.checker(t))}
+	mixed := []resource.ZitadelResourceOption{resource.WithProofs(a.checker(t, proof.WithAllowBearer()))}
+	const url = api + "/orders"
+	for name, c := range map[string]struct {
+		scheme, token, proof string
+		opts                 []resource.ZitadelResourceOption
+		status               int
+		says                 []string
+	}{
+		"a proven token":                    {"DPoP", client.token, url, strict, 200, nil},
+		"the htu of the Host header":        {"DPoP", client.token, "https://evil.example.com/orders", strict, 401, []string{`DPoP error="invalid_dpop_proof"`}},
+		"no proof":                          {"DPoP", client.token, "", strict, 401, []string{`DPoP error="invalid_dpop_proof"`}},
+		"no token":                          {"", "", "", strict, 401, []string{`DPoP resource_metadata=`, `algs="RS256 PS256 ES256 ES384 EdDSA"`}},
+		"a stolen token as bearer":          {"Bearer", client.token, "", strict, 401, []string{`DPoP error="invalid_token"`}},
+		"a stolen token, bearer allowed":    {"Bearer", client.token, "", mixed, 401, []string{`Bearer error="invalid_token"`}},
+		"a bound bearer token with proof":   {"Bearer", client.token, url, mixed, 401, []string{`Bearer error="invalid_token"`}},
+		"an unbound token":                  {"Bearer", unbound, "", strict, 401, []string{`DPoP error="invalid_token"`}},
+		"an unbound token, bearer allowed":  {"Bearer", unbound, "", mixed, 200, nil},
+		"an unbound token as DPoP":          {"DPoP", unbound, url, mixed, 401, []string{`DPoP error="invalid_token"`, "Bearer resource_metadata"}},
+		"no token, bearer allowed":          {"", "", "", mixed, 401, []string{"Bearer resource_metadata", "DPoP resource_metadata"}},
+		"DPoP on an API without a checker":  {"DPoP", client.token, url, nil, 401, []string{`Bearer error="invalid_token"`}},
+		"an unbound DPoP token, no checker": {"DPoP", unbound, url, nil, 401, []string{`Bearer error="invalid_token"`}},
+		"a missing scope":                   {"DPoP", client.token, url, append(strict[:1:1], resource.WithScopes("x")), 403, []string{`DPoP error="insufficient_scope", scope="x"`}},
+	} {
+		protected, err := resource.NewProtectedResource(a.parts, api, c.opts...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		guard.Middleware(protected.Guard())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).
+			ServeHTTP(w, request(t, client.sender, c.scheme, c.token, c.proof))
+		got := strings.Join(w.Header().Values("WWW-Authenticate"), "\n")
+		if w.Code != c.status {
+			t.Error(name, w.Code, got)
+		}
+		for _, says := range c.says {
+			if !strings.Contains(got, says) {
+				t.Error(name, got)
+			}
+		}
+	}
+}
+
+func TestADPoPNonceReachesTheClient(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	client := a.dpopClient(t)
+	secret, err := credential.NewSecret("0123456789abcdef0123456789abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealer, err := credential.NewSealer([]credential.ZitadelSecret{secret})
+	if err != nil {
+		t.Fatal(err)
+	}
+	protected, err := resource.NewProtectedResource(a.parts, api, resource.WithProofs(a.checker(t, proof.WithNonce(sealer))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := guard.Middleware(protected.Guard())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	send := func(nonce string) *httptest.ResponseRecorder {
+		access, _ := credential.NewAccessToken(client.token)
+		r, err := client.sender.Prove(httptest.NewRequest(http.MethodGet, api+"/orders", nil), &access, nonce)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+	first := send("")
+	nonce := first.Header().Get("DPoP-Nonce")
+	if first.Code != 401 || nonce == "" || !strings.Contains(first.Header().Get("WWW-Authenticate"), `error="use_dpop_nonce"`) {
+		t.Fatal(first.Code, first.Header())
+	}
+	if w := send(nonce); w.Code != 200 {
+		t.Fatal(w.Code, w.Header())
+	}
+	// An old nonce passes, and the answer carries the next one.
+	a.clock.Advance(3 * time.Minute)
+	if w := send(nonce); w.Code != 200 || w.Header().Get("DPoP-Nonce") == "" {
+		t.Error("no new nonce", w.Code, w.Header())
+	}
+}
+
+func TestTheDocumentOfADPoPAPI(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	for name, c := range map[string]struct {
+		opts []resource.ZitadelResourceOption
+		want []string
+		not  string
+	}{
+		"bearer": {nil, nil, "dpop"},
+		"DPoP": {[]resource.ZitadelResourceOption{resource.WithProofs(a.checker(t))},
+			[]string{`"dpop_signing_alg_values_supported":["RS256",`, `"dpop_bound_access_tokens_required":true`}, "nothing"},
+		"both": {[]resource.ZitadelResourceOption{resource.WithProofs(a.checker(t, proof.WithAllowBearer()))},
+			[]string{`"dpop_signing_alg_values_supported"`}, "dpop_bound_access_tokens_required"},
+	} {
+		protected, err := resource.NewProtectedResource(a.parts, api, c.opts...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		protected.Document().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		for _, want := range c.want {
+			if !strings.Contains(w.Body.String(), want) {
+				t.Error(name, w.Body.String())
+			}
+		}
+		if strings.Contains(w.Body.String(), c.not) {
+			t.Error(name, w.Body.String())
+		}
+	}
+}
+
+func TestABodyStaysReadableAfterACheck(t *testing.T) {
+	t.Parallel()
+	a := newApp(t)
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := jose.FromCryptoSigner(private, jose.ES256, "agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender, err := proof.NewHTTPSignatureSender(signer, proof.WithSenderClock(a.clock.Now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signature, err := proof.NewHTTPSignatureChecker([]jose.ZitadelPublicKey{signer.PublicKey()}, a.clock.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	protected, err := resource.NewProtectedResource(a.parts, api, resource.WithProofs(signature))
+	if err != nil {
+		t.Fatal(err)
+	}
+	access, _ := credential.NewAccessToken(a.issuer.Token(testkit.NewFakeUser("ada"), api))
+	out, err := sender.Prove(httptest.NewRequest(http.MethodPost, api+"/orders", strings.NewReader("order")), &access, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodPost, api+"/orders", strings.NewReader("order"))
+	r.Header = out.Header
+	w := httptest.NewRecorder()
+	guard.Middleware(protected.Guard())(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(w, r.Body)
+	})).ServeHTTP(w, r)
+	if w.Code != 200 || w.Body.String() != "order" {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}

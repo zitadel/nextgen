@@ -24,6 +24,7 @@
         "ProtectedAPI"
       ],
       "options": [
+        "DPoPNeedsAKeyThatItCanUse",
         "MissingPartsAreRefused"
       ],
       "parts": [
@@ -44,6 +45,7 @@
     },
     "authzen": {
       "authzen": [
+        "ABoundTokenGoesWithAProof",
         "AnAnswerThatIsTooLongIsNoAnswer",
         "DecideAsksForEveryAnswerAndFindsTheDecisionPoint",
         "DiscoveryOfTheDecisionPoint",
@@ -98,6 +100,7 @@
     },
     "failure": {
       "failure": [
+        "ADPoPChallengeNamesTheAlgorithms",
         "ChallengeCannotInjectHeaderLines",
         "ChallengeRoundTrip",
         "ChallengeVectors",
@@ -112,6 +115,8 @@
     },
     "grant": {
       "grant": [
+        "ADPoPClientNeverTakesABearerToken",
+        "ADPoPTokenRequest",
         "Parameters",
         "RefreshVectors",
         "RenewOnceForParallelCallers",
@@ -124,8 +129,11 @@
     },
     "guard": {
       "guard": [
+        "ABearerTokenIsNotADPoPToken",
         "ARefusalHasNoBodyWithoutProblemDetails",
+        "AResultThatPassesCanAddHeaders",
         "BearerToken",
+        "CookiesAreSecureExceptOnTheOwnMachine",
         "RejectConfiguration",
         "Results"
       ],
@@ -137,10 +145,12 @@
         "AHostedUserPassesTheLoginGuard",
         "ALoginPageBehindItsGuardIsAnError",
         "ARefusalWithoutACauseIsRecorded",
+        "ARejectGuardChecksProofs",
         "ARoleGuardNeedsATeam",
         "ASignedOutGuardNeedsALocalTarget",
         "AVisitorOfTheSignedOutPageHasNoCaller",
         "ActorGuard",
+        "AllKeepsTheHeadersOfEveryGuard",
         "BuiltInGuards",
         "PermissionGuard",
         "SignedOutGuard"
@@ -200,6 +210,7 @@
         "AHostedLogoutClearsTheCookieWhenTheServerIsDown",
         "BackChannel",
         "BackChannelNeedsAnIndex",
+        "LogoutOnlyReturnsToThisSite",
         "LogoutVectors",
         "RevocationSkipsAResourceWithoutAToken",
         "StartAndFinish",
@@ -237,9 +248,11 @@
         "ThePolicyFiltersLists"
       ],
       "gate": [
-        "AClaimedSessionClosesItsAnonymousStream",
         "ACallerWithoutATokenReadsAndEndsItsSession",
+        "AClaimedSessionClosesItsAnonymousStream",
         "AClientThatLogsInAfterConnectingKeepsItsSession",
+        "ADPoPRuleNeedsAChecker",
+        "AGateWithoutBearerTokens",
         "AMappingNeedsAPolicyEngine",
         "AResourceAddressMustBeInNormalForm",
         "ARoleRuleNeedsAnActiveTeam",
@@ -248,6 +261,7 @@
         "ASpanCarriesTheReasonOfARefusal",
         "AStatefulSessionWorksWithTheSDKClient",
         "ATemplateDoesNotBypassTheRuleOfAResource",
+        "AToolThatNeedsDPoP",
         "AnEntryOfANewKindIsFoundAfterTheFirstRead",
         "AnotherSiteIsRefused",
         "Configuration",
@@ -276,6 +290,7 @@
       ],
       "rule": [
         "ParseRule",
+        "RuleWritesTheProof",
         "RuleWritesTheVisibility"
       ],
       "store": [
@@ -327,6 +342,16 @@
       ]
     },
     "proof": {
+      "dpop": [
+        "AProofNeedsOneTokenOfTheDPoPScheme",
+        "AProofWorksOnce",
+        "DPoPCheckerContract",
+        "DPoPConfiguration",
+        "DPoPNonce",
+        "DPoPSender",
+        "DPoPTargets",
+        "DPoPVectors"
+      ],
       "replay": [
         "ReplayGuard"
       ],
@@ -364,12 +389,16 @@
     },
     "resource": {
       "resource": [
+        "ABodyStaysReadableAfterACheck",
         "ABoundTokenNeedsACheckOfItsKey",
+        "ADPoPNonceReachesTheClient",
         "ARoleNeedsAnActiveTeam",
+        "DPoP",
         "DocumentAndConfiguration",
         "EveryChallengeNamesTheScopes",
         "ExpiredAndBoundAndForgedTokens",
-        "Guard"
+        "Guard",
+        "TheDocumentOfADPoPAPI"
       ],
       "verifier": [
         "IntrospectionNeedsExpiryIssuerAndStart",
@@ -439,11 +468,14 @@
       ],
       "issuer": [
         "FakeIssuerSignsTokens",
+        "TheFakeLoginRedirectsOnlyToSafeAddresses",
         "TransportAndIssuer"
       ]
     },
     "token": {
       "client": [
+        "AProofNeverGoesToAnotherOrigin",
+        "ClientSendsAProofAndTheNonce",
         "ClientSendsTheTokenToOneOriginOnly"
       ],
       "token": [
@@ -452,6 +484,7 @@
         "AccessTokenForChecksTheAudienceOfANewToken",
         "AccessTokenForRefusesAResourceThatTheLoginDidNotAskFor",
         "AssertionAndRevoke",
+        "BoundTokensAreNotSharedBetweenKeys",
         "OnlyZitadelV4NamesTheProjectAndReplacesTheAccessToken",
         "ResourceVectorAudiences",
         "ServiceTokensAreCachedUntilTheyExpire"

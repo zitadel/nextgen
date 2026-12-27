@@ -20,6 +20,7 @@ import (
 	"go.zitadel.com/auth/failure"
 	"go.zitadel.com/auth/internal/wire"
 	"go.zitadel.com/auth/permission"
+	"go.zitadel.com/auth/proof"
 	"go.zitadel.com/auth/token"
 )
 
@@ -66,6 +67,8 @@ type ZitadelAuthZenDecider struct {
 	client *http.Client
 	issuer string
 	config ZitadelAuthZenConfig
+	// bound sends a DPoP-bound token with its proof, or is nil.
+	bound *http.Client
 
 	mu       sync.Mutex
 	one, all string
@@ -119,6 +122,19 @@ func New(a *auth.ZitadelAuth, cfg ZitadelAuthZenConfig) (*ZitadelAuthZenDecider,
 	// A redirect would send the token to another place.
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	d := &ZitadelAuthZenDecider{client: &client, issuer: string(a.Config().Issuer), config: cfg}
+	if s, ok := cfg.TokenSource.(interface {
+		ProofSender() proof.ZitadelProofSender
+	}); ok {
+		if _, dpop := s.ProofSender().(*proof.ZitadelDPoPSender); dpop {
+			bound := client
+			var options []token.ZitadelClientOption
+			if client.Transport != nil {
+				options = append(options, token.WithBaseTransport(client.Transport))
+			}
+			bound.Transport = token.Client(cfg.TokenSource, options...).Transport
+			d.bound = &bound
+		}
+	}
 	if cfg.Endpoint != "" {
 		base := strings.TrimSuffix(cfg.Endpoint, "/")
 		d.one, d.all = base+onePath, base+allPath
@@ -182,10 +198,15 @@ func (d *ZitadelAuthZenDecider) call(ctx context.Context, method, address, beare
 	if body != nil {
 		r.Header.Set("Content-Type", "application/json")
 	}
-	if bearer != "" {
+	client := d.client
+	switch {
+	case bearer == "":
+	case d.bound != nil:
+		client = d.bound
+	default:
 		r.Header.Set("Authorization", "Bearer "+bearer)
 	}
-	res, err := d.client.Do(r)
+	res, err := client.Do(r)
 	if err != nil {
 		return 0, err
 	}

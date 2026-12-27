@@ -11,7 +11,9 @@ import (
 	"go.zitadel.com/auth/telemetry"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"go.zitadel.com/auth/credential"
@@ -21,6 +23,7 @@ import (
 	"go.zitadel.com/auth/jose"
 	"go.zitadel.com/auth/metadata"
 	"go.zitadel.com/auth/port"
+	"go.zitadel.com/auth/proof"
 )
 
 // ZitadelGrant is one way to get a token.
@@ -141,6 +144,10 @@ type ZitadelTokenClient struct {
 	metadata   MetadataSource
 	credential credential.ZitadelCredential
 	clientID   identifier.ZitadelClientID
+
+	dpop *proof.ZitadelDPoPSender
+	// nonces holds the last DPoP-Nonce of each endpoint.
+	nonces *sync.Map
 }
 
 // NewTokenClient needs all its helpers.
@@ -150,7 +157,17 @@ func NewTokenClient(services port.ZitadelServices, source MetadataSource, c cred
 
 // WithCredential returns a client that proves itself in another way.
 func (t *ZitadelTokenClient) WithCredential(c credential.ZitadelCredential, clientID identifier.ZitadelClientID) *ZitadelTokenClient {
-	return NewTokenClient(t.services, t.metadata, c, clientID)
+	out := NewTokenClient(t.services, t.metadata, c, clientID)
+	out.dpop, out.nonces = t.dpop, t.nonces
+	return out
+}
+
+// WithDPoP returns a client that binds its tokens to the key of the sender
+// (RFC 9449).
+func (t *ZitadelTokenClient) WithDPoP(sender *proof.ZitadelDPoPSender) *ZitadelTokenClient {
+	out := *t
+	out.dpop, out.nonces = sender, &sync.Map{}
+	return &out
 }
 
 // Metadata returns the metadata that the client uses.
@@ -162,6 +179,12 @@ func (t *ZitadelTokenClient) Metadata(ctx context.Context) (metadata.ZitadelServ
 // which the function picks from the metadata. A missing endpoint gives
 // server_refused.
 func (t *ZitadelTokenClient) Post(ctx context.Context, endpoint func(metadata.ZitadelServerMetadata) *url.URL, form url.Values) (wire.Response, error) {
+	return t.post(ctx, endpoint, form, nil)
+}
+
+// post sends the form, with a DPoP proof when a sender is given.
+func (t *ZitadelTokenClient) post(ctx context.Context, endpoint func(metadata.ZitadelServerMetadata) *url.URL, form url.Values,
+	dpop *proof.ZitadelDPoPSender) (wire.Response, error) {
 	server, err := t.metadata(ctx)
 	if err != nil {
 		return wire.Response{}, err
@@ -186,7 +209,44 @@ func (t *ZitadelTokenClient) Post(ctx context.Context, endpoint func(metadata.Zi
 	req.Header = r.Header.Clone()
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	return wire.Do(ctx, t.services.HTTPClient, t.services.Timeout, req)
+	if dpop != nil {
+		nonce, _ := t.nonces.Load(address.String())
+		value, _ := nonce.(string)
+		if req, err = dpop.Prove(req, nil, value); err != nil {
+			return wire.Response{}, err
+		}
+	}
+	res, err := wire.Do(ctx, t.services.HTTPClient, t.services.Timeout, req)
+	if next := res.Header.Get("DPoP-Nonce"); dpop != nil && next != "" {
+		t.nonces.Store(address.String(), next)
+	}
+	return res, err
+}
+
+// token sends a grant to the token endpoint. With DPoP, a server that asks for
+// its nonce gets the request once more, with fresh parameters.
+func (t *ZitadelTokenClient) token(ctx context.Context, g ZitadelGrant, form url.Values) (wire.Response, error) {
+	endpoint := func(m metadata.ZitadelServerMetadata) *url.URL { return m.TokenEndpoint }
+	if t.dpop == nil {
+		return t.post(ctx, endpoint, form, nil)
+	}
+	server, err := t.metadata(ctx)
+	if err != nil {
+		return wire.Response{}, err
+	}
+	// A server without DPoP would give a bearer token.
+	if !slices.Contains(server.DPoPSigningAlgValues, t.dpop.Algorithm()) {
+		return wire.Response{}, failure.New(failure.CodeServerRefused, failure.Standard("RFC 9449"))
+	}
+	res, err := t.post(ctx, endpoint, form, t.dpop)
+	if err != nil || res.Status == http.StatusOK || res.Header.Get("DPoP-Nonce") == "" ||
+		wire.Refused(res).ServerError != "use_dpop_nonce" {
+		return res, err
+	}
+	if form, err = g.Parameters(ctx); err != nil {
+		return wire.Response{}, err
+	}
+	return t.post(ctx, endpoint, form, t.dpop)
 }
 
 // Send gets the tokens of a grant.
@@ -205,7 +265,7 @@ func (t *ZitadelTokenClient) Send(ctx context.Context, g ZitadelGrant) (set Zita
 		return set, err
 	}
 	grantType = form.Get("grant_type")
-	res, err := t.Post(ctx, func(m metadata.ZitadelServerMetadata) *url.URL { return m.TokenEndpoint }, form)
+	res, err := t.token(ctx, g, form)
 	if err != nil {
 		return set, err
 	}
@@ -220,7 +280,15 @@ func (t *ZitadelTokenClient) Send(ctx context.Context, g ZitadelGrant) (set Zita
 	if err := wire.JSON(res, &answer); err != nil {
 		return set, err
 	}
-	if answer.AccessToken == "" || !strings.EqualFold(answer.TokenType, "Bearer") {
+	want := "Bearer"
+	if t.dpop != nil {
+		want = "DPoP"
+	}
+	if answer.AccessToken == "" || !strings.EqualFold(answer.TokenType, want) {
+		// A bearer token is never used in the place of a bound one.
+		if t.dpop != nil {
+			return set, failure.New(failure.CodeProofInvalid, failure.Standard("RFC 9449"))
+		}
 		return set, failure.New(failure.CodeTokenInvalid)
 	}
 	set.AccessToken, _ = credential.NewAccessToken(answer.AccessToken)
